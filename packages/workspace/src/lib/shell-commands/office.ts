@@ -531,13 +531,24 @@ class OfficeRun {
         }
         await this.ctx.fs.writeFile(file.spelled, outcome.bytes);
       }
+      const { stale } = outcome;
       const changed =
-        outcome.changed > 0
-          ? `, ${outcome.changed} cached ${outcome.changed === 1 ? "value was" : "values were"} stale`
+        stale.length > 0
+          ? `, ${stale.length} saved ${stale.length === 1 ? "value was" : "values were"} out of date`
           : "";
       this.out.lines.push(
-        `✓ ${this.display(file.spelled)}  ${outcome.formulas} ${outcome.formulas === 1 ? "formula" : "formulas"} recalculated${changed}, ${check ? "nothing written (--check)" : "values written"}`,
+        `✓ ${this.display(file.spelled)}  ${outcome.formulas} ${outcome.formulas === 1 ? "formula" : "formulas"} recalculated${changed}, ${check ? "nothing written (--check)" : "values written, the rest of the file left as it was"}`,
       );
+      if (stale.length > 0) {
+        const shown = stale.slice(0, 10);
+        const width = Math.max(...shown.map(({ cell }) => cell.length));
+        for (const { after, before, cell } of shown) {
+          this.out.lines.push(`  ${cell.padEnd(width)}  ${before} -> ${after}`);
+        }
+        if (stale.length > 10) {
+          this.out.lines.push(`  … and ${stale.length - 10} more`);
+        }
+      }
       if (outcome.errors.length > 0) {
         this.out.lines.push(
           `✗ ${outcome.errors.length} ${outcome.errors.length === 1 ? "error" : "errors"}`,

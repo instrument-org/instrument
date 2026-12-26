@@ -3,8 +3,12 @@
 // start together wait for each other instead of running out of memory. It is
 // in each package's vitest.config.ts, so it applies however a run starts.
 //
-// These take no turn: a run of one test file, watch mode, and any run with CI
-// set, which covers landings and the end-of-turn checks, bounded by slots of
+// A run of LARGE_RUN test files or more first waits for a landing that is
+// checking, which every other landing is queued behind, for
+// TEST_LANDING_WAIT_SECONDS at most.
+//
+// These wait for neither: a run of one test file, watch mode, and any run with
+// CI set, which covers landings and the end-of-turn checks, bounded by slots of
 // their own.
 //
 // The turn is held by a check-slot.mjs (@instrument-org/agent-hooks) that ends
@@ -15,11 +19,16 @@ import { spawn } from "node:child_process";
 import type { TestProject } from "vitest/node";
 
 import { findCheckSlot } from "./check-slot.ts";
+import { checkSlotsDir, waitForLanding } from "./wait-for-landing.ts";
 
 const TURNS = 3;
 // Most of the runs ahead end well within this; past it, one is likely stuck.
 const WAIT_SECONDS = process.env.TEST_TURN_WAIT_SECONDS ?? "300";
-/** Set once this run has a turn, for its other projects and any run inside it. */
+const LARGE_RUN = 100;
+const LANDING_WAIT_SECONDS = Number(
+  process.env.TEST_LANDING_WAIT_SECONDS ?? 300,
+);
+/** Set once this run has waited its turn, for its other projects and any run inside it. */
 const HELD = "TEST_TURN_HELD";
 
 export default async function takeTestTurn({ vitest }: TestProject) {
@@ -31,11 +40,16 @@ export default async function takeTestTurn({ vitest }: TestProject) {
   ) {
     return;
   }
+  process.env[HELD] = "1";
+  if (vitest.state.getPaths().length >= LARGE_RUN) {
+    await waitForLanding(checkSlotsDir(), {
+      maxWaitMs: LANDING_WAIT_SECONDS * 1000,
+    });
+  }
   const checkSlot = findCheckSlot();
   if (!checkSlot) {
     return;
   }
-  process.env[HELD] = "1";
   const holder = spawn(
     process.execPath,
     [

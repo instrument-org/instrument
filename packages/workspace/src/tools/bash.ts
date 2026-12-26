@@ -314,8 +314,8 @@ const bashOutputSchema = z.object({
     .optional(),
   /**
    * What the call's apps sent besides the data they answered with, where its
-   * output does not show it: files saved here, and words beside a structured
-   * result.
+   * output does not show it: files saved here, words beside a structured
+   * result, and a guide the model had not read.
    */
   appBesides: z.array(z.string()).optional(),
   /**

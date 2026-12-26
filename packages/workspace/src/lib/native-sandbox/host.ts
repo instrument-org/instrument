@@ -2,6 +2,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { realHostPath } from "../host-path";
+import { type NativeReach } from "./reach";
 
 /** The app's own environment, read live, as any process's. */
 export const appEnv: NodeJS.ProcessEnv = process.env;
@@ -15,6 +16,23 @@ export const appEnv: NodeJS.ProcessEnv = process.env;
 export function toolCaches(): string[] {
   const userCache = darwinUserCacheDir();
   return userCache ? [userCache] : [];
+}
+
+/**
+ * `~/.cache`, where the rules open it: where a chat's programs keep the
+ * models they download (`modelCachesEnvFor`). A computer nobody has used a
+ * command-line tool on has none, and neither sandbox lets a program make a
+ * folder straight in the home folder, so each makes this one first.
+ */
+export function homeCacheOpenedBy({
+  rules,
+}: NativeReach["rules"]): string | undefined {
+  return rules.find(
+    (rule) =>
+      rule.level === "allow" &&
+      rule.source === "place" &&
+      path.basename(rule.path) === ".cache",
+  )?.path;
 }
 
 /**

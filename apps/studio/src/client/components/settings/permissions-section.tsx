@@ -651,7 +651,9 @@ function EveryChatCanUse({
                 <FoldersIcon />
               </SettingsRowIcon>
             ),
-            name: "Caches",
+            name: places.caches.some((each) => each.includes("/Logs/"))
+              ? "Caches and logs"
+              : "Caches",
             path: places.caches[0] ?? "",
             status:
               appFiles === "never" ? LEVEL_LABELS.never : "Always allowed",

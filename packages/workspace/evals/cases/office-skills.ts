@@ -87,7 +87,7 @@ function filesIn(root: string, extension: string): string[] {
  * The finished files of one kind: those where the person looks (the Files
  * folder, their home folder), else those left in the agent's work folder.
  */
-function finished(
+export function finished(
   { chatId }: Context,
   extension: string,
 ): { files: string[]; inReach: boolean } {
@@ -248,7 +248,7 @@ interface FormFacts extends Opened {
  * A Python to read with. A rescore (`eval report`) has no uv to ask the app's
  * for, so it takes the one the shared runtime was built with.
  */
-async function interpreter(): Promise<string | undefined> {
+export async function interpreter(): Promise<string | undefined> {
   const managed = await managedPythonInterpreter();
   if ("path" in managed) {
     return managed.path;

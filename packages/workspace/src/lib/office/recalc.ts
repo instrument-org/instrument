@@ -27,8 +27,8 @@ export type RecalcOutcome = {
    * many cells use them or depend on one that does.
    */
   unsupported: { cells: number; functions: string[] };
-  /** Cells whose cached value the file had and LibreOffice changed. */
-  changed: number;
+  /** Cells whose cached value was out of date, and what each comes to. */
+  stale: { after: string; before: string; cell: string }[];
 };
 
 /**
@@ -85,6 +85,19 @@ function sheetLabel(name: string): string {
   return /^[A-Za-z_][\w.]*$/.test(name)
     ? name
     : `'${name.replaceAll("'", "''")}'`;
+}
+
+/** Whether two cached values are the same, two numbers apart from their last digits, which programs round differently. */
+function sameValue(before: string, after: string, numbers: boolean): boolean {
+  if (before === after || !numbers) {
+    return before === after;
+  }
+  const [a, b] = [Number(before), Number(after)];
+  return (
+    before.trim() !== "" &&
+    after.trim() !== "" &&
+    Math.abs(a - b) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b))
+  );
 }
 
 /** The cell's `<c>` element with its cached value set to `result`, or none. */
@@ -206,7 +219,7 @@ export function writeBack(
   }
 
   const errors: FormulaError[] = [];
-  let changed = 0;
+  const stale: RecalcOutcome["stale"] = [];
   const replaced = new Map<string, Buffer>();
   for (const sheet of sheets) {
     const xml = sheetXml.get(sheet.part) ?? "";
@@ -229,9 +242,17 @@ export function writeBack(
         each.cell.value !== undefined &&
         each.cell.value !== "" &&
         result !== undefined &&
-        each.cell.value !== result.value
+        !sameValue(
+          each.cell.value,
+          result.value,
+          (each.cell.type ?? "n") === "n" && result.type === "n",
+        )
       ) {
-        changed++;
+        stale.push({
+          after: result.value,
+          before: each.cell.value,
+          cell: `${sheetLabel(sheet.name)}!${each.cell.ref}`,
+        });
       }
       out +=
         xml.slice(at, each.cell.start) + withCachedValue(each.cell, result);
@@ -249,9 +270,9 @@ export function writeBack(
 
   return {
     bytes: zip.withParts(replaced),
-    changed,
     errors,
     formulas: found.length,
+    stale,
     unsupported: {
       cells: cannot.size,
       functions: [

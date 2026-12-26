@@ -49,7 +49,7 @@ export function useDropToFit({
       );
       // The room left with nothing dropped. The slot's own width can't say,
       // since it stops at nought and lets the row overflow past it.
-      const children = [...rowElement.children];
+      const children = [...rowElement.children].filter(takesRoom);
       let room =
         rowWidth -
         columnGap(rowElement) * scale * (children.length - 1) -
@@ -123,6 +123,11 @@ function setDropped(element: HTMLElement, dropped: boolean) {
   element.style.right = dropped ? "0" : "";
   element.style.visibility = dropped ? "hidden" : "";
   element.style.width = dropped ? "max-content" : "";
+}
+
+/** Whether a row's child takes room in it: a dropped one, or a popover's anchor, is out of the flow. */
+function takesRoom(child: Element) {
+  return !["absolute", "fixed"].includes(getComputedStyle(child).position);
 }
 
 function columnGap(element: Element) {

@@ -171,7 +171,7 @@ const projectWell = ({ project, groups = [], up = -1, hover = -1, folded = false
  * with the pinned `wells` under it (projectWell objects; nothing with none), the Pinned
  * heading over the first `pinned` of `groups`,
  * a line, New ⌘N, then the rest of the window's groups. At its foot the person's name
- * (Settings with a gear when `user` is "", signed out), then History and Help, with
+ * (Settings with a gear when `user` is "", signed out), then Feedback, History and Help, with
  * Help's dot when `help` is `{ dot }` (`"problem"` red for something to act on, else the
  * brand's for something new). `groups` are
  * groupRow objects, `up` the index of the group up, `hover` the one under the pointer,
@@ -219,6 +219,7 @@ const sidebar = ({
     </div>
     <div class="flex h-11 shrink-0 items-center gap-1 border-t border-border/60 pl-2">
       ${foot || `<span class="flex h-9 min-w-0 flex-1 items-center gap-1.5 px-1.5">${user ? avatar(user) : `<span class="grid size-6 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-gear-six text-[16px]"></i></span>`}<span class="truncate text-[13px] font-medium">${user || "Settings"}</span></span>`}
+      <span class="mr-1 flex h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Feedback</span>
       <span class="grid size-7 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-clock-counter-clockwise text-[16px]"></i></span>
       <span class="relative grid size-7 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-question text-[16px]"></i>${help.dot ? `<span class="absolute top-1 right-1 size-2 rounded-full ring-2 ring-[light-dark(#f2f1f0,#151312)] ${help.dot === "problem" ? "bg-destructive" : "bg-brand-600"}"></span>` : ""}</span>
     </div>

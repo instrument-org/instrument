@@ -47,3 +47,30 @@ it("measures nothing when the row renders with nothing in it changed, and fits a
   await screen.rerender(<Row count={1} wide />);
   await expect.poll(() => detail?.hasAttribute("data-dropped")).toBe(true);
 });
+
+/** A row whose detail is a child of its own, beside a popover's anchor that lies over the whole row. */
+function RowWithAnchor({ width }: { width: number }) {
+  const row = useRef<HTMLDivElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useDropToFit({ content, dropOrder: DROP_ORDER, row, slot });
+  return (
+    <div className="relative flex" ref={row} style={{ height: 40, width }}>
+      <div className="relative min-w-0 flex-1" ref={slot}>
+        <div className="w-24" ref={content} />
+      </div>
+      <button data-detail="" style={{ width: 80 }} type="button">
+        Detail
+      </button>
+      <div className="absolute inset-x-0 h-0" />
+    </div>
+  );
+}
+
+it("brings back a detail of the row's own once there is room, whatever lies over the row", async () => {
+  const screen = await render(<RowWithAnchor width={150} />);
+  const detail = screen.container.querySelector("[data-detail]");
+  expect(detail?.hasAttribute("data-dropped")).toBe(true);
+  await screen.rerender(<RowWithAnchor width={200} />);
+  await expect.poll(() => detail?.hasAttribute("data-dropped")).toBe(false);
+});

@@ -22,7 +22,8 @@ export type AppGuideHandOff = z.output<typeof AppGuideHandOffSchema>;
 /**
  * A hand-off as a command records it: with what it printed, which the bash
  * call checks against what the model is shown of its output, or none where
- * the model wrote the guide itself and has it in its own command.
+ * the model has it whatever the output: it wrote the guide itself, in its own
+ * command, or the call's result shows it beside the output.
  */
 export type RecordedAppGuide = AppGuideHandOff & { printed?: string };
 
@@ -48,12 +49,20 @@ export function recordAppGuideHandOff({
 }: {
   app: string;
   guide: string;
-  /** The command's output carrying the guide; absent where the model wrote it. */
+  /** The command's output carrying the guide; absent where the model has it apart from the output. */
   printed?: string;
 }): void {
-  storage
-    .getStore()
-    ?.push({ app, hash: appGuideHash(guide), ...(printed ? { printed } : {}) });
+  const recorded = storage.getStore();
+  const hash = appGuideHash(guide);
+  // A loop over an app's calls has its guide shown beside them once.
+  if (
+    !recorded?.some(
+      (each) =>
+        each.app === app && each.hash === hash && each.printed === printed,
+    )
+  ) {
+    recorded?.push({ app, hash, ...(printed ? { printed } : {}) });
+  }
 }
 
 /**

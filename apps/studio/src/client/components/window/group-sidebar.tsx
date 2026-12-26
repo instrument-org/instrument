@@ -18,6 +18,7 @@ import {
 import { UpdateStatusIndicator } from "@/client/components/update-status-indicator";
 import { useInlineRename } from "@/client/hooks/use-inline-rename";
 import { useLiveUser } from "@/client/hooks/use-live-user";
+import { useDropToFit } from "@/client/hooks/use-drop-to-fit";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { Input } from "@/client/components/ui/input";
@@ -85,6 +86,7 @@ import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
+import { FeedbackButton } from "./feedback-button";
 import { FeedbackQuestionCard } from "./feedback-question-card";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
@@ -175,7 +177,7 @@ export function sidebarBounds(width: number): RailBounds {
  * pinned groups under a Pinned heading while there are any, a plain line, New, and the loose groups under it, newest
  * first, among them the dashed well of a project unpinned while this window
  * had groups in it, until its last group closes; at its foot, the account,
- * the update pill, History and Help. A row dragged within
+ * the update pill, Feedback, History and Help. A row dragged within
  * the list lands where it is let go, in a well, pinned among the pinned
  * rows, or loose under New, which moves its row and files no chat; one dragged out goes
  * to a window of its own or to another window's list (`pressGroupRow`). A
@@ -1683,14 +1685,26 @@ function MacSidebarTop() {
   );
 }
 
+/** What the sidebar's foot leaves out when it runs short of room. */
+const FOOT_DROPS = ["[data-foot-feedback]"];
+
 /**
  * The sidebar's foot: the person signed in, or Settings when nobody is,
  * either opening Settings and each a link to it as well (`useScreenLink`),
  * though on a Mac a press on it that moves drags the window, not the link;
- * then an update that needs seeing to, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
+ * then an update that needs seeing to, Feedback, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
  * row's does.
  */
 function SidebarFoot() {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLButtonElement>(null);
+  const accountNeedRef = useRef<HTMLSpanElement>(null);
+  useDropToFit({
+    content: accountNeedRef,
+    dropOrder: FOOT_DROPS,
+    row: rowRef,
+    slot: accountRef,
+  });
   const { data: user, isPending } = useLiveUser();
   const settings = useScreenLink(SCREENS.settings.href, {
     open: () => {
@@ -1700,9 +1714,12 @@ function SidebarFoot() {
   });
   const windowDrag = useWindowDragPress();
   return (
-    <div className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
+    <div
+      className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
+      ref={rowRef}
+    >
       <button
-        className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
+        className="relative flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
         {...settings}
         {...(windowDrag.isOn
           ? {
@@ -1715,8 +1732,16 @@ function SidebarFoot() {
               onPointerMove: windowDrag.onPointerMove,
             }
           : {})}
+        ref={accountRef}
         type="button"
       >
+        {/* The room the account keeps: its picture and the start of a name,
+            so a long name is cut short before Feedback goes. */}
+        <span
+          aria-hidden
+          className="pointer-events-none invisible absolute left-0 h-0 w-28"
+          ref={accountNeedRef}
+        />
         {user ? (
           <>
             <Avatar className="size-6 rounded-md">
@@ -1743,6 +1768,7 @@ function SidebarFoot() {
         )}
       </button>
       <UpdateStatusIndicator />
+      <FeedbackButton />
       <HistoryButton />
       <HelpButton />
       <NoticeToasts />

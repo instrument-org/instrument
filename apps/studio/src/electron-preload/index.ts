@@ -267,16 +267,14 @@ function drawLaunchShape() {
   if (isLaunchPage || initialSetupState?.facts.hasWorkspace === false) {
     return;
   }
-  // The page is drawn at the app's zoom, which scales the shape with it. Read
-  // as it is kept, since the page's own (`webFrame`) is not yet set here.
+  // Read as it is kept, since the page's own (`webFrame`) is not yet set here.
   const kept = keptInitial.view?.[APP_ZOOM_KEY];
   const zoom = typeof kept === "number" ? clampZoom(kept) : 1;
-  const insets = keptCardInsetsOf(keptInitial.window?.[CARD_INSETS_KEY]);
   const style = document.createElement("style");
   style.textContent = launchShapeCss({
-    insets: insets && { left: insets.left / zoom, right: insets.right / zoom },
+    insets: keptCardInsetsOf(keptInitial.window?.[CARD_INSETS_KEY]),
     isMac: process.platform === "darwin",
-    zoom: 1,
+    zoom,
   });
   // Gone for good once the window frame is up, whose own band drags, so no
   // screen drawn later (the crash screen) has the shape behind it.

@@ -28,16 +28,16 @@ export function launchShapeCss({
   isMac,
   zoom,
 }: {
-  /** Where the card stood, in px from the window's edges; the full width less the gap where the window kept none. */
+  /** Where the card stood, in the window's px from its edges; the full width less the gap where the window kept none. */
   insets: CardInsets | undefined;
   isMac: boolean;
-  /** The app's zoom (`zoom.v1`), which scales everything laid out in layout px. */
+  /** The app's zoom (`zoom.v1`), which the page the shape is in is drawn at. */
   zoom: number;
 }) {
-  const px = (layout: number) => `${String(Math.round(layout * zoom))}px`;
+  const px = (layout: number) => `${String(layout)}px`;
   const top = windowCardTop(isMac);
-  const left = insets ? `${String(insets.left)}px` : px(WINDOW_CARD_GAP);
-  const right = insets ? `${String(insets.right)}px` : px(WINDOW_CARD_GAP);
+  const left = insets ? px(insets.left / zoom) : px(WINDOW_CARD_GAP);
+  const right = insets ? px(insets.right / zoom) : px(WINDOW_CARD_GAP);
   return `
 .launch-shape {
   --ground: color-mix(in oklab, #e7e5e4 25%, #f5f5f4);

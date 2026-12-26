@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { callRpc, waitForDriveHandle, waitIdle } from "../studio-app.mjs";
+import { callRpc, clipOf, waitForDriveHandle, waitIdle } from "../studio-app.mjs";
 import { describeNode, findNodes, indexTree, outline, placeOf, ROLES } from "./ax.mjs";
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
@@ -1462,15 +1462,7 @@ export function createWords(app, config = {}) {
       const { data } = await cdp.send("Page.captureScreenshot", {
         format: "png",
         fromSurface: true,
-        ...(clip && {
-          clip: {
-            height: clip.height + pad * 2,
-            scale: 1,
-            width: clip.width + pad * 2,
-            x: Math.max(0, clip.x - pad),
-            y: Math.max(0, clip.y - pad),
-          },
-        }),
+        ...(clip && { clip: await clipOf(cdp, clip, pad) }),
       });
       writeFileSync(out, Buffer.from(data, "base64"));
       return out;

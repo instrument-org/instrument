@@ -5,7 +5,7 @@ import {
   browserTargetOf,
   StoreId,
 } from "@instrument-org/workspace/electron";
-import { type WebContents } from "electron";
+import { type HandlerDetails, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -702,6 +702,58 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(false);
       guest.emit("before-mouse-event", {}, { type: "mouseDown" });
       expect(opensInFront()).toBe(true);
+    });
+
+    it("opens an agent's tab behind, under an id, only where its page can't go there itself", async () => {
+      const host = Object.assign(hostWith(1256), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
+      const { browser } = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void browser
+        .createTarget(targetId, partition, { webContentsId: 1256 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12560);
+      guests.track(guest as unknown as WebContents, "webview");
+      void browser
+        .sendCommand(targetId, "DOM.focus", {})
+        .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(100);
+      const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+      const opened = (overrides: Partial<HandlerDetails>) => {
+        vi.mocked(publisher.publish).mockClear();
+        openFromPage({
+          disposition: "foreground-tab",
+          features: "",
+          frameName: "",
+          ...overrides,
+        });
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.filter(([event]) => event === "browser.open-in-new-tab")
+          .map(([, sent]) => sent);
+      };
+
+      expect(opened({ url: "https://example.com/report" })).toEqual([]);
+      for (const overrides of [
+        { url: "blob:https://example.com/1f2e" },
+        {
+          disposition: "new-window" as const,
+          features: "noopener,width=600,height=400",
+          url: "https://example.com/share",
+        },
+      ]) {
+        expect(opened(overrides)).toEqual([
+          {
+            background: true,
+            byAgent: true,
+            tabId: expect.any(String),
+            targetId,
+            url: overrides.url,
+          },
+        ]);
+      }
     });
 
     it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {

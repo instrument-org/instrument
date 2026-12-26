@@ -10,6 +10,7 @@ import { ScheduleSchema } from "../../schemas/schedule";
 import { type Session } from "../../schemas/session";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatRecords, type SettingChange } from "../records/chat-records";
+import { putBackKeptByUnarchive } from "../records/put-back-kept-by-unarchive";
 import { SessionMessage } from "../../schemas/session/message";
 import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
@@ -212,6 +213,11 @@ interface Shared {
  * where it was: putting a chat away is not something happening in it.
  */
 export async function archiveChat(chatId: ChatId): Promise<boolean> {
+  try {
+    await putBackKeptByUnarchive(chatRecords(), chatId, sessionOfChat(chatId));
+  } catch {
+    return false;
+  }
   return saveArchived(chatId, true);
 }
 

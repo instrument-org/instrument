@@ -1,4 +1,4 @@
-import { zoomAtom } from "@/client/atoms/zoom";
+import { usePageZoom } from "@/client/lib/page-zoom";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
@@ -46,13 +46,13 @@ export function useSidePanelRoom({
   // group up puts its panel away for good where each side would get less
   // than a group of one side keeps beside it, unless the split is a pick
   // from the panel itself. The room is all the
-  // window has past the sidebar, in the app's own px, counted from the
+  // window has past the sidebar, counted from the
   // sidebar's width rather than measured, so neither its slide nor the
   // panel's moves it, and the panel coming or going never changes the room
   // that decides it. Each time, the room is kept for a group of the other
   // count of sides as well, so a group of that count coming up draws its
   // panel in or out at once, with nothing left to decide after it is drawn.
-  const zoom = useAtomValue(zoomAtom);
+  const zoom = usePageZoom();
   const groupUpSides =
     groupUp === undefined ? 1 : windowTabs.layoutOf(groupUp).sides.length;
   const otherSides = groupUpSides === 1 ? 2 : 1;
@@ -68,7 +68,7 @@ export function useSidePanelRoom({
     }
     const style = getComputedStyle(rowElement);
     const room =
-      window.innerWidth / zoom -
+      window.innerWidth -
       (isSidebarOpen ? sidebarWidth : 0) -
       Number.parseFloat(style.marginLeft) -
       Number.parseFloat(style.marginRight);

@@ -1,5 +1,3 @@
-import { cssZoomOf } from "@/client/lib/middle-truncate";
-
 /**
  * Calls back each time Crepe places one of its floating elements, named by
  * its class: the selection toolbar, the block handle. Crepe appends them on
@@ -32,13 +30,10 @@ export function watchPlacement(
 }
 
 /**
- * Puts a menu or popover on the body in a box of its own, drawn at the zoom
- * `beside` is drawn at. The body is outside the app's zoom, so the box is
- * what floating-ui measures and `placeFloat` moves, in on-screen px, and what
- * is in it zooms itself, with `--content-zoom` to divide a window length by.
- * Taking the box off the body takes the float with it.
+ * Puts a menu or popover on the body in a box of its own, which is what
+ * floating-ui measures and `placeFloat` moves. Taking the box off the body takes the float with it.
  *
- * On the body, the float would outlast the editor it belongs to, so `close`
+ * On the body, the float would outlast the editor `beside` is in, so `close`
  * is what `closeFloatsOf` runs as the editor leaves the screen. A float opened
  * from another float leaves it out, since the first closes both.
  */
@@ -47,9 +42,6 @@ export function mountFloat(
   beside: Element,
   close?: () => void,
 ): HTMLElement {
-  const zoom = String(cssZoomOf(beside));
-  float.style.setProperty("zoom", zoom);
-  float.style.setProperty("--content-zoom", zoom);
   const box = document.createElement("div");
   box.className = "md-float";
   box.append(float);

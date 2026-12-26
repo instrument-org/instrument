@@ -215,8 +215,7 @@ function ChatHeading({
     { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
     { isOff: chatRename.isEditing, tab: tabId },
   );
-  // The title's width as renaming begins, which the field opens at, read
-  // in layout px (offsetWidth, not a rect) since the app scales with CSS zoom.
+  // The title's width as renaming begins, which the field opens at.
   const [titleButton, setTitleButton] = useState<HTMLButtonElement | null>(
     null,
   );

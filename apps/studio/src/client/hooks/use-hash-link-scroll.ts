@@ -1,6 +1,4 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { flashJumpTarget } from "@/client/lib/flash-jump-target";
-import { useAtomValue } from "jotai";
 import { useCallback } from "react";
 
 import { useReleaseAutoScroll } from "../components/transcript-scroll-context";
@@ -49,7 +47,6 @@ const findFragmentTarget = (root: Document | Element, fragment: string) => {
 const LINK_KEEPS = "link";
 
 export const useHashLinkScroll = () => {
-  const zoom = useAtomValue(zoomAtom);
   const releaseAutoScroll = useReleaseAutoScroll();
   const farRows = useOptionalFarRows();
   const handleHashLinkClick = useCallback(
@@ -100,9 +97,7 @@ export const useHashLinkScroll = () => {
               // Get element position relative to scroll container
               const elementRect = element.getBoundingClientRect();
               const containerRect = scrollContainer.getBoundingClientRect();
-              // The rect delta is on-screen px (scaled by the app zoom); scrollTop
-              // and scrollTo expect layout px, so divide the delta back.
-              const relativeTop = (elementRect.top - containerRect.top) / zoom;
+              const relativeTop = elementRect.top - containerRect.top;
               const scrollOffset = scrollContainer.scrollTop;
 
               scrollContainer.scrollTo({
@@ -132,7 +127,7 @@ export const useHashLinkScroll = () => {
         }
       }
     },
-    [farRows, releaseAutoScroll, zoom],
+    [farRows, releaseAutoScroll],
   );
 
   return handleHashLinkClick;

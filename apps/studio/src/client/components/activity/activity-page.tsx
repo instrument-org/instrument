@@ -980,8 +980,6 @@ function ActivityList({
         ? SELECTION_BAR_ROOM
         : 16;
 
-  // Measured in layout px: inside the window's CSS `zoom` the default reads
-  // the on-screen rect.
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const virtualizer = useVirtualizer({
     count: items.length,

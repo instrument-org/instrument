@@ -93,9 +93,6 @@ export function WindowFrame({
     // tooltip is held below it: on macOS the traffic lights are drawn over that
     // strip of web contents and what lands under them cannot be clicked at all.
     <ChromeInsetProvider top={TOOLBAR_HEIGHT}>
-      {/* `h-full` rather than the viewport: this is drawn inside `ZoomRoot`,
-        which is already the real window scaled to the zoom the UI is laid out
-        at, so a viewport height would apply that zoom a second time. */}
       {/* Marked once the window is up, which is when it has its bar: the
         packaged-app smoke test waits for this rather than a loading frame. */}
       <div

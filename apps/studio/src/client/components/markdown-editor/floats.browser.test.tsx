@@ -18,19 +18,9 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 
-const ZOOM = 1.5;
-
 afterEach(closeMarkdownEditors);
 
-/** The editor on `markdown`, zoomed as the app's root zooms it. */
-async function openZoomed(markdown: string) {
-  const view = await openMarkdownEditor(markdown);
-  const frame = view.dom.closest<HTMLElement>(".md-editor");
-  frame?.style.setProperty("zoom", String(ZOOM));
-  return view;
-}
-
-/** A float once it is placed, and how much larger than its own lengths it is drawn. */
+/** A float once it is placed. */
 async function drawnFloat(selector: string, under: Element | DOMRect) {
   const anchor =
     under instanceof Element ? under.getBoundingClientRect() : under;
@@ -46,12 +36,11 @@ async function drawnFloat(selector: string, under: Element | DOMRect) {
   return {
     gap: Math.round(box.top - anchor.bottom),
     left: Math.round(box.left - anchor.left),
-    scale: box.width / element.offsetWidth,
   };
 }
 
-it("draws a code block's language list at the editor's zoom, under its button", async () => {
-  const view = await openZoomed("```js\nconst a = 1;\n```\n");
+it("draws a code block's language list, under its button", async () => {
+  const view = await openMarkdownEditor("```js\nconst a = 1;\n```\n");
   await expect
     .poll(() => view.dom.querySelector(".language-button"))
     .not.toBeNull();
@@ -60,13 +49,12 @@ it("draws a code block's language list at the editor's zoom, under its button", 
     throw new Error("no language button");
   }
   button.click();
-  const { gap, left, scale } = await drawnFloat(".md-lang-picker", button);
-  expect(scale).toBeCloseTo(ZOOM, 1);
+  const { gap, left } = await drawnFloat(".md-lang-picker", button);
   expect({ gap, left }).toEqual({ gap: 4, left: 0 });
 });
 
-it("draws the block menu at the editor's zoom, under its grip", async () => {
-  const view = await openZoomed("A paragraph.\n\nAnother one.\n");
+it("draws the block menu, under its grip", async () => {
+  const view = await openMarkdownEditor("A paragraph.\n\nAnother one.\n");
   await expect
     .poll(() => document.querySelector(".milkdown-block-handle"))
     .not.toBeNull();
@@ -94,28 +82,25 @@ it("draws the block menu at the editor's zoom, under its grip", async () => {
   grip.dispatchEvent(new PointerEvent("pointerdown", press));
   grip.dispatchEvent(new MouseEvent("mousedown", press));
   grip.dispatchEvent(new PointerEvent("pointerup", press));
-  const { gap, left, scale } = await drawnFloat(".md-menu", at);
-  expect(scale).toBeCloseTo(ZOOM, 1);
+  const { gap, left } = await drawnFloat(".md-menu", at);
   expect({ gap, left }).toEqual({ gap: 4, left: 0 });
 });
 
-it("draws the HTML source popover at its anchor's zoom, inside the window", async () => {
+it("draws the HTML source popover inside the window", async () => {
   const anchor = document.createElement("div");
-  anchor.style.cssText = `zoom:${String(ZOOM)};width:100px;height:20px`;
+  anchor.style.cssText = "width:100px;height:20px";
   document.body.append(anchor);
   openSourcePopover(anchor, "<b>one</b>\n".repeat(200), vi.fn());
-  const { gap, scale } = await drawnFloat(".md-html-popover", anchor);
-  expect(scale).toBeCloseTo(ZOOM, 1);
+  const { gap } = await drawnFloat(".md-html-popover", anchor);
   expect(gap).toBe(6);
   const box = document
     .querySelector(".md-html-popover")
     ?.getBoundingClientRect();
-  expect(box?.width).toBe(560 * ZOOM);
   expect(box?.bottom).toBeLessThanOrEqual(window.innerHeight - 8);
 });
 
 it("closes an editor's floats as it leaves the screen, saving the source being edited", async () => {
-  const view = await openZoomed("```js\nconst a = 1;\n```\n\nPears.\n");
+  const view = await openMarkdownEditor("```js\nconst a = 1;\n```\n\nPears.\n");
   await expect
     .poll(() => view.dom.querySelector(".language-button"))
     .not.toBeNull();
@@ -146,8 +131,8 @@ it("closes an editor's floats as it leaves the screen, saving the source being e
   expect(save).toHaveBeenCalledExactlyOnceWith("<b>two</b>");
 });
 
-it("scrolls a caret out of view back into it at the editor's zoom", async () => {
-  const view = await openZoomed("Line of text.\n\n".repeat(60));
+it("scrolls a caret out of view back into it", async () => {
+  const view = await openMarkdownEditor("Line of text.\n\n".repeat(60));
   const frame = view.dom.closest<HTMLElement>(".md-editor");
   if (!frame) {
     throw new Error("no frame");
@@ -174,8 +159,8 @@ it("scrolls a caret out of view back into it at the editor's zoom", async () => 
   });
 });
 
-it("carries a table row under the pointer and drops it at the editor's zoom", async () => {
-  const view = await openZoomed(
+it("carries a table row under the pointer and drops it", async () => {
+  const view = await openMarkdownEditor(
     "| A | B |\n|---|---|\n| a0 | b0 |\n| a1 | b1 |\n| a2 | b2 |\n| a3 | b3 |\n",
   );
   const cell = (text: string) => {

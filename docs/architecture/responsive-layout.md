@@ -4,12 +4,11 @@ How Studio decides what "narrow" means. The short version: a viewport media quer
 
 ## Why the window is the wrong number
 
-Two things sit between the window and a page, and neither moves a viewport breakpoint:
+What sits between the window and a page moves no viewport breakpoint:
 
-- **UI zoom.** The whole window scales with CSS `zoom` on `ZoomRoot` (`apps/studio/src/client/components/zoom-root.tsx`), user-adjustable 0.5x-2x. `zoom` divides every layout length below it, but media queries are evaluated against the viewport and ignore it entirely. At 2x on a 1440px window a page has 720 layout px while `matchMedia("(min-width: 1024px)")` still reports `true`.
 - **The sidebar, the side panel and split sides.** The sidebar of tab groups is dragged between 200px and 440px, and the side panel between 240px and 440px (`SIDEBAR_WIDTH_MIN`, `SIDE_PANEL_WIDTH_MAX` and the rest in `apps/studio/src/client/atoms/tab-groups.ts`); a group shown as two sides splits what is left between them, each side no narrower than 320px (`SIDE_WIDTH_MIN`). All of it changes what a page gets and none of it moves the window.
 
-They compound. A zoomed-in window with a wide sidebar out can leave a page a few hundred layout px while every viewport breakpoint still reads as desktop.
+The app's zoom is the one thing a viewport breakpoint does follow. It is Electron's page zoom (`followAppZoom`, `apps/studio/src/electron-main/windows/app-zoom.ts`), adjustable 0.5x to 2x: at 2x a 1440px window is a 720px viewport to its page, media queries included. It compounds with the rest, so a zoomed-in window with a wide sidebar out can leave a page a few hundred px.
 
 ## The shell container
 
@@ -42,35 +41,28 @@ Reach for JS last. A layout that merely _looks_ different is a container query; 
 
 Portalled dialogs are a legitimate media-query case: they are sized against the window, not against the page behind them.
 
-A short window is the window's own question, since a dialog, the sidebar and a page all lose the same height. `ZoomRoot` marks the document `data-short-window` while the window is under 700 layout px tall (`SHORT_WINDOW_HEIGHT`: its height divided by the zoom, which a `max-height` media query cannot read), and the `short:` variant in `globals.css` styles under the mark. It is for what cannot scroll and would be cut off or crowd out what the person came for: a dialog's padding, the reply box under a question card, the sidebar's rows, which become one line. A page that scrolls keeps its spacing.
+A short window is the window's own question, since a dialog, the sidebar and a page all lose the same height. `ZoomRoot` marks the document `data-short-window` while the window's page is under 700px tall (`SHORT_WINDOW_HEIGHT`), and the `short:` variant in `globals.css` styles under the mark. It is for what cannot scroll and would be cut off or crowd out what the person came for: a dialog's padding, the reply box under a question card, the sidebar's rows, which become one line. A page that scrolls keeps its spacing.
 
 A panel kept beside what a person reads in a tab (a Markdown file's outline) shows as a Mac sidebar does ([`panel-fold.ts`](../../apps/studio/src/client/lib/panel-fold.ts)): kept until put away by hand, folded while its tab is too narrow, back once there is room, with a margin so a divider drag does not flap. A built-in page folds under `PAGE_FOLD_PX` (`useIsNarrower`). A new in-tab panel uses the same rule. A width changes how a layout looks, never what a press on it does.
 
 A tab's row (`@container/tabrow`, [`tab-location-row.tsx`](../../apps/studio/src/client/components/window/tab-location-row.tsx)) gives up its controls a rung at a time as its side narrows, as a browser's toolbar does, so the address keeps its room down to the narrowest side (`SIDE_WIDTH_MIN`, 320px). The rungs are in [`tab-row-folds.ts`](../../apps/studio/src/client/components/window/tab-row-folds.ts); a folded control is listed at the top of the row's ⋮ menu, where a press presses the control itself, and a control stays in the row while its own card or menu is open. The address field is never narrower than the marks at its ends with a few letters between, so a row that still runs out of room runs past its end instead of drawing its controls over each other.
 
-## Sizing portalled content under zoom
+## Page px and window px
 
-Radix portals to `document.body`, outside the zoom root, so floating content self-applies `zoom` via `useAppZoomStyle` (`apps/studio/src/client/hooks/use-app-zoom.ts`). On a self-zoomed element, units do not all behave the same way, and getting this backwards is silent:
+The renderer has one unit, its page's px. Rects, `clientX`, `offsetWidth`, `scrollTop`, `vw` and media queries agree at every zoom, and a portal to `document.body` is as zoomed as the rest. A length is converted only where it crosses out of the page, by `pageZoom()` ([`page-zoom.ts`](../../apps/studio/src/client/lib/page-zoom.ts)):
 
-| Unit         | Behavior on a self-zoomed element                | Rule                            |
-| ------------ | ------------------------------------------------- | ------------------------------- |
-| `vw` / `vh`  | not rescaled; `100vh` renders `zoom x` the window | divide by `var(--content-zoom)` |
-| `%`          | already resolved in the element's own units       | do **not** divide               |
-| `rem` / `px` | intrinsic; the size the content needs             | do **not** divide               |
+| Length | Unit |
+| --- | --- |
+| Anything the page lays out, measures or reads off a pointer's `clientX` | page px |
+| A pointer's `screenX`, window bounds, `capturePage` rects, traffic lights | window px, `page px x zoom` |
+| A `<webview>`'s own `innerWidth` and pointer | the guest's px: window px over the guest's own zoom |
+| `env(titlebar-area-*)` | page px; Chromium converts it |
 
-Dividing an intrinsic size pins the element's rendered size while the text inside it grows, which is the one outcome zoom exists to prevent. Measured on a 1440px window at 2x, for a dialog that wants to be `32rem` wide:
+`pageZoom()` reads the zoom Chromium has applied, not `zoomAtom`, which changes a moment before the page does. `--app-zoom` on the window's root is the same number for a stylesheet, for a length that must keep its size on screen.
 
-| Expression                             | Layout px | Rendered px |
-| -------------------------------------- | --------: | ----------: |
-| `calc(32rem / z)`                      |       256 |         512 |
-| `min(32rem, calc((100% - 2rem) / z))`  |       384 |         768 |
-| `min(32rem, calc((100vw - 2rem) / z))` |       512 |        1024 |
+`DialogContent`/`AlertDialogContent` cap both axes at the window with `dialogMaxSize` ([`window-max-size.ts`](../../apps/studio/src/client/lib/window-max-size.ts)) as an inline `max-width`/`max-height` built from their `maxWidth`/`maxHeight` props, and `TooltipContent` caps its `maxWidth` with `windowMaxSize`. A dialog that wants to be 42rem wide passes `maxWidth="42rem"`; the window cap is added for it. `dialogMaxSize` caps at the window less a toolbar band's depth on each side instead of the fixed gutter, so any dialog that runs out of window keeps the same edge, clear of the band and the traffic lights. A dialog that should grow with the window up to its size, such as Settings, adds `h-full` rather than sizing itself to its content.
 
-Only the last keeps the dialog's layout room constant while letting it grow on screen. `zoomMaxSize(axis, intrinsic)` builds it, and `TooltipContent` applies it to its `maxWidth`. `DialogContent`/`AlertDialogContent` apply `dialogMaxSize` on both axes as an inline `max-width`/`max-height` from their `maxWidth`/`maxHeight` props. A dialog that wants to be 42rem wide passes `maxWidth="42rem"`; the window cap is added for it. `dialogMaxSize` caps at the window less a toolbar band's depth on each side instead of the fixed gutter, so any dialog that runs out of window keeps the same edge, clear of the band and the traffic lights. A dialog that should grow with the window up to its size, such as Settings, adds `h-full` rather than sizing itself to its content.
-
-That is a prop and an inline style rather than a Tailwind class because a class is the form of this that can go missing. `cn()` merges a caller's `max-w-*` over the primitive's own and takes the window cap with it, silently, at the call site where the author is thinking about width and not about zoom. An inline style outranks every class, so the cap cannot be merged away and the intrinsic size can only be set by passing one in. `apps/studio/src/client/components/ui/dialog-zoom.browser.test.tsx` pins both halves of the contract: an oversized dialog stays inside the window at 1x/1.5x/2x, and a dialog that already fits grows with the zoom instead of staying pinned.
-
-A viewport unit written anywhere else in the renderer is the same bug wearing different clothes, so a test walks `src/client` and fails on any `vw`/`vh` not divided by the zoom factor in scope (`use-app-zoom.test.tsx`). The same test bans `h-screen` and its siblings outright: the utility is `100vh` with nowhere to write a divisor, and inside the zoom root the window is already what `h-full` measures against.
+That is a prop and an inline style rather than a Tailwind class because a class is the form of this that can go missing. `cn()` merges a caller's `max-w-*` over the primitive's own and takes the window cap with it, silently. An inline style outranks every class, so the cap cannot be merged away. `apps/studio/src/client/components/ui/dialog-size.browser.test.tsx` holds an oversized dialog inside the window.
 
 ## Animating a width
 
@@ -93,7 +85,7 @@ A height is held the same way. A bar over a page that grows in or folds away (th
 
 ## Gotchas
 
-- **Never put a container above portalled floating UI.** floating-ui treats any element whose `container-type` isn't `normal` as a containing block for fixed-position content (`isContainingBlock` in `@floating-ui/utils/dom`) and subtracts that element's rect from every position it computes. Chrome does _not_ actually make one, so the correction is pure error: every menu, popover, tooltip and context menu shifts by the container's offset, scaled by the zoom factor. It is silent, it grows with distance from the container's origin, and near the top-left it is small enough to look plausible. A context menu landing under the cursor also puts a destructive item where the click lands. This is why `@container/app-content` wraps the route content instead of the window's content column: the portal target is the route's sibling, so the container must stay below it. Verifying that Chrome doesn't create a containing block is _not_ sufficient -- what matters is what the positioning library believes.
+- **Never put a container above portalled floating UI.** floating-ui treats any element whose `container-type` isn't `normal` as a containing block for fixed-position content (`isContainingBlock` in `@floating-ui/utils/dom`) and subtracts that element's rect from every position it computes. Chrome does _not_ actually make one, so the correction is pure error: every menu, popover, tooltip and context menu shifts by the container's offset. It is silent, it grows with distance from the container's origin, and near the top-left it is small enough to look plausible. A context menu landing under the cursor also puts a destructive item where the click lands. This is why `@container/app-content` wraps the route content instead of the window's content column: the portal target is the route's sibling, so the container must stay below it. Verifying that Chrome doesn't create a containing block is _not_ sufficient -- what matters is what the positioning library believes.
 - **A container query naming a container that has no matching ancestor does not match, silently.** There is no warning and no fallback. This is why the breakpoint variants are not globally redefined as container queries: dialogs portal outside `app-content`, and every `sm:max-w-*` on them would quietly stop applying.
-- **`getBoundingClientRect()` returns on-screen px; `offsetWidth`/`offsetHeight`, `scrollTop`/`scrollHeight`/`clientHeight`, and `ResizeObserver` return layout px.** Under zoom these differ by the zoom factor, so any code that measures with one and positions or scrolls with the other is broken at zoom != 1. Two shapes recur: a virtualizer that measures rows with the rect and positions them with `transform: translateY()` (measure with `offsetHeight`), and a scroll container whose distance-to-bottom is a rect-derived content edge minus `scrollTop`/`clientHeight` -- the mismatch strands a scroll-to-bottom affordance and defeats stick-to-bottom (compute the gap from `scrollHeight`/`scrollTop`/`clientHeight` alone). See [`docs/findings/css-zoom-rect-vs-layout-px.md`](../findings/css-zoom-rect-vs-layout-px.md).
-- **The app window has `minWidth: 900`** (`apps/studio/src/electron-main/windows/app-window.ts`), so `sm:` (640px) and `md:` (768px) are always true. Existing `sm:` and `md:` utilities are effectively unconditional, not responsive.
+- **CSS `zoom` splits an element's px in two.** Inside a box with a CSS `zoom` of its own (a Word document's pages), `getBoundingClientRect()` and `offsetWidth` differ by the factor. See [`docs/findings/css-zoom-rect-vs-layout-px.md`](../findings/css-zoom-rect-vs-layout-px.md).
+- **The app window has `minWidth: 900`** (`apps/studio/src/electron-main/windows/app-window.ts`), so `sm:` (640px) and `md:` (768px) are always true up to a zoom of 1.1 and turn false on a small window zoomed further. A layout that has to answer to its room uses the container.

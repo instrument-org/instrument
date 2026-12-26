@@ -1,12 +1,10 @@
-import { zoomAtom } from "@/client/atoms/zoom";
-import { useAtomValue } from "jotai";
 import { type RefObject, useLayoutEffect, useState } from "react";
 
-/** Layout px held between the composer and a menu of its own. */
+/** Px held between the composer and a menu of its own. */
 const COMPOSER_MENU_GAP = 8;
 
 /**
- * Layout px: the 18rem cap both composer menus carry, which is the most room
+ * The 18rem cap both composer menus carry, which is the most room
  * either can ask for. Kept in step with the `max-h-` they are capped by, and
  * only ever decides which side they open on -- a menu that opens on the side
  * with less room than this still fits, it just scrolls sooner.
@@ -20,7 +18,7 @@ interface ComposerMenuPlacement {
   side: "bottom" | "top";
   /** Radix `sideOffset`: clear of the composer, plus the gap. */
   sideOffset: number;
-  /** Layout px, the unit the menu re-applies zoom to. Unset until measured. */
+  /** Unset until measured. */
   width?: number;
 }
 
@@ -45,10 +43,6 @@ const UNMEASURED: ComposerMenuPlacement = {
  * Its collision handling is off for the same reason, and the menu's own
  * available-height cap is what keeps it inside the window instead.
  *
- * Rects are on-screen px, the space Radix applies its offsets in. The width is
- * the one value the content applies to itself, so it converts to the layout px
- * the self-zoomed content is laid out in.
- *
  * Measured when the menu opens, and again whenever the composer resizes under
  * it -- a draft growing a line while the slash menu is open moves the edge the
  * menu is held against.
@@ -69,7 +63,6 @@ export function useComposerMenuPlacement({
   bounds: HTMLElement | null;
   open: boolean;
 }): ComposerMenuPlacement {
-  const zoom = useAtomValue(zoomAtom);
   const [placement, setPlacement] = useState(UNMEASURED);
 
   useLayoutEffect(() => {
@@ -81,14 +74,13 @@ export function useComposerMenuPlacement({
     const measure = () => {
       const anchorBox = anchor.getBoundingClientRect();
       const box = bounds.getBoundingClientRect();
-      const gap = COMPOSER_MENU_GAP * zoom;
       // Below the prompt is where a list of what can be added to it reads as
       // coming from, so that is the side unless the menu cannot open there:
       // below a composer pinned to the bottom of the window there is nothing
       // but the window edge. Failing that, whichever side has more room.
-      const roomBelow = window.innerHeight - box.bottom - gap;
+      const roomBelow = window.innerHeight - box.bottom - COMPOSER_MENU_GAP;
       const side =
-        roomBelow >= COMPOSER_MENU_MAX_HEIGHT * zoom || roomBelow >= box.top
+        roomBelow >= COMPOSER_MENU_MAX_HEIGHT || roomBelow >= box.top
           ? "bottom"
           : "top";
       const next: ComposerMenuPlacement = {
@@ -97,8 +89,8 @@ export function useComposerMenuPlacement({
         sideOffset:
           (side === "bottom"
             ? box.bottom - anchorBox.bottom
-            : anchorBox.top - box.top) + gap,
-        width: box.width / zoom,
+            : anchorBox.top - box.top) + COMPOSER_MENU_GAP,
+        width: box.width,
       };
       setPlacement((current) =>
         current.alignOffset === next.alignOffset &&
@@ -119,7 +111,7 @@ export function useComposerMenuPlacement({
     return () => {
       observer.disconnect();
     };
-  }, [anchorRef, bounds, open, zoom]);
+  }, [anchorRef, bounds, open]);
 
   return placement;
 }

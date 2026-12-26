@@ -1,6 +1,6 @@
 "use client";
 
-import { useAppZoomStyle, zoomMaxSize } from "@/client/hooks/use-app-zoom";
+import { windowMaxSize } from "@/client/lib/window-max-size";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { showsFocusRing } from "@/client/lib/focus-ring";
@@ -67,10 +67,10 @@ function TooltipContent({
         collisionPadding={chromeCollisionPadding}
         data-slot="tooltip-content"
         sideOffset={sideOffset}
-        style={useAppZoomStyle({
+        style={{
           ...style,
-          maxWidth: zoomMaxSize("width", maxWidth),
-        })}
+          maxWidth: windowMaxSize("width", maxWidth),
+        }}
         {...props}
       >
         {children}

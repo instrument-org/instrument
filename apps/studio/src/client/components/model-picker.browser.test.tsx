@@ -1,4 +1,3 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noticeFor, readModelStatus } from "@/client/lib/model-status";
 import { ariaSnapshot } from "@/tests/aria-snapshot";
@@ -9,9 +8,8 @@ import {
   type ModelChoice,
 } from "@instrument-org/ai-gateway/schemas";
 import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
-import { createStore } from "jotai";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { ModelPicker } from "./model-picker";
@@ -766,11 +764,10 @@ describe("ModelPicker in a browser", () => {
 
   // The list is the one part of the panel with room to give, and nothing else
   // was giving it a ceiling: the panel took the height its contents wanted and
-  // hung off the top and bottom of the window. Zoom is where it shows up first,
-  // because a panel measured in layout pixels is drawn `zoom x` that tall.
-  it("stays inside the window with the list open and the UI zoomed in", async () => {
-    const store = createStore();
-    store.set(zoomAtom, 2);
+  // hung off the top and bottom of the window.
+  it("stays inside a short window with the list open", async () => {
+    await page.viewport(640, 450);
+    onTestFinished(() => page.viewport(1280, 900));
 
     await renderInBrowser(
       // Far enough down the window that neither side of the trigger has room
@@ -783,7 +780,6 @@ describe("ModelPicker in a browser", () => {
           selectedModel={sonnet}
         />
       </div>,
-      { store },
     );
 
     await userEvent.click(page.getByRole("combobox", { name: "Model" }));

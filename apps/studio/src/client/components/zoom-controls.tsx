@@ -392,7 +392,7 @@ export function ZoomStepperControl({
  * stepper) and fades out shortly after the last change, so the user gets
  * feedback that something changed without persistent chrome. Includes a reset
  * button; hovering the pill keeps it up so the button stays reachable. Meant to
- * mount once outside the zoomed root so it stays a constant size at any zoom.
+ * mount once per window.
  *
  * Top center because that is where the eye is while the content grows, and
  * named as the app's because the same chord zooms a page when one holds the
@@ -425,14 +425,12 @@ export function ZoomToast() {
 
   return (
     <div
-      // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window beside the zoomed root (`WindowZoomRoot`), never inside a tab
+      // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window beside its root (`WindowZoomRoot`), never inside a tab
       className={cn(
         "fixed left-1/2 z-(--layer-menu) flex -translate-x-1/2 items-center gap-1 rounded-full bg-popover py-1 pr-1 pl-3 text-xs font-medium text-popover-foreground shadow-float-md transition-opacity duration-200",
         visible ? "opacity-100" : "pointer-events-none opacity-0",
       )}
-      // On-screen px, outside the zoomed root: the bar is drawn at the zoom,
-      // so its bottom edge moves with it.
-      style={{ top: stripBand(isMacOS()) * zoom + 8 }}
+      style={{ top: stripBand(isMacOS()) + 8 }}
       onMouseEnter={() => {
         clearTimeout(hideTimer.current);
       }}

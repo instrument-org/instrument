@@ -748,7 +748,7 @@ export function AllTabsMenu({
       ) : (
         // A press on a row or a tab must not take the caret from the field.
         <div
-          className="flex h-[min(33rem,calc(100vh/var(--content-zoom)-168px))] gap-2 pl-2"
+          className="flex h-[min(33rem,calc(100vh-168px))] gap-2 pl-2"
           onMouseDown={(event) => {
             event.preventDefault();
           }}

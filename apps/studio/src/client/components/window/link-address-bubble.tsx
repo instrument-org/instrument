@@ -1,4 +1,3 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useGuest, useGuestShown } from "@/client/hooks/use-browser-targets";
 import { OverPage } from "@/client/components/window/over-page";
 import { pagePointInWindow } from "@/client/lib/browser-pool";
@@ -28,7 +27,6 @@ export function LinkAddressBubble({
 }) {
   const href = useHoveredLink(targetId);
   const pointer = useLinkPointer(targetId, href);
-  const zoomStyle = useAppZoomStyle();
   const areaRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const [right, setRight] = useState(false);
@@ -73,7 +71,6 @@ export function LinkAddressBubble({
           )}
           data-link-address
           ref={bubbleRef}
-          style={zoomStyle}
         >
           <span className="min-w-0 truncate">
             <span className={hostClass}>{host}</span>

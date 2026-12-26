@@ -8,7 +8,7 @@ import type { BrowserCommand } from "vitest/node";
  * Playwright's page mouse keeps its button and place between commands, so a
  * test can press, move a few times, look between moves, and let go when it
  * chooses, which `userEvent.dragAndDrop` cannot. Moves are in the page's
- * on-screen px, as a person's are, whatever CSS zoom lies under the pointer.
+ * own px, as a person's are at any zoom.
  */
 let at = { x: 0, y: 0 };
 

@@ -1,3 +1,5 @@
+import { LRUCache } from "lru-cache";
+
 import { type SessionMessage } from "../schemas/session/message";
 import { filesNamedIn } from "./parse-files-block";
 import { isChatFileHref, chatFilePathFromHref } from "./chat-file-href";
@@ -15,29 +17,29 @@ import { linkTargetsIn } from "./link-targets";
  * only way to know: the part was written by a watcher that had no idea what the
  * reply said.
  */
-// Keyed by the message object, so the work happens once for a message rather
-// than once per part of it, and the entry goes when the message does. A live
-// query hands out a new object per update, which is exactly when the answer
-// could have changed.
-const cache = new WeakMap<SessionMessage.WithParts, Set<string>>();
+// Keyed by the text, since a read of a chat hands out new message objects and
+// a chat's digest asks for every reply again each time one record is written.
+const cache = new LRUCache<string, ReadonlySet<string>>({
+  maxSize: 8 * 1024 * 1024,
+  sizeCalculation: (_named, text) => text.length + 1,
+});
 
 export function pathsNamedInMessage(
   message: SessionMessage.WithParts,
 ): ReadonlySet<string> {
-  const cached = cache.get(message);
-  if (cached) {
-    return cached;
-  }
-  const named = collectPaths(message);
-  cache.set(message, named);
-  return named;
-}
-
-function collectPaths(message: SessionMessage.WithParts): Set<string> {
   const text = message.parts
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n\n");
+  const cached = cache.get(text);
+  if (cached) {
+    return cached;
+  }
+  const named = collectPaths(text);
+  cache.set(text, named);
+  return named;
+}
 
+function collectPaths(text: string): Set<string> {
   const named = new Set<string>();
 
   for (const path of filesNamedIn(text)) {

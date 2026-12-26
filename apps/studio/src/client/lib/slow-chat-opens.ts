@@ -10,10 +10,10 @@ import { useEffect, useEffectEvent } from "react";
 import { afterNextPaint } from "./tab-view-state";
 
 /** A chat that comes up within this is not logged. */
-export const SLOW_OPEN_MS = 1000;
+const SLOW_OPEN_MS = 1000;
 
 /** A chat still not up after this is logged as it stands, since it may never be. */
-export const STILL_OPENING_MS = 10_000;
+const STILL_OPENING_MS = 10_000;
 
 /** An input handled longer ago than this is not what brought a chat up. */
 const INPUT_RECENT_MS = 500;

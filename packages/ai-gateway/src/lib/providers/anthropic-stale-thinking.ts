@@ -31,7 +31,7 @@ export async function isStaleThinkingRefusal(
  * The request again, asking Anthropic to drop each thinking block it cannot
  * verify rather than refuse the request. Undefined for a request that is not
  * a JSON object with thinking on, which a refusal over thinking never comes
- * from.
+ * from and which Anthropic refuses the setting on.
  */
 export function droppingStaleThinking(
   body: HeldBody,
@@ -48,7 +48,9 @@ export function droppingStaleThinking(
     parsed === null ||
     !("thinking" in parsed) ||
     typeof parsed.thinking !== "object" ||
-    parsed.thinking === null
+    parsed.thinking === null ||
+    !("type" in parsed.thinking) ||
+    (parsed.thinking.type !== "adaptive" && parsed.thinking.type !== "enabled")
   ) {
     return undefined;
   }

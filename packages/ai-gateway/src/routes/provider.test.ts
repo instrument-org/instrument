@@ -713,9 +713,13 @@ describe("Anthropic thinking it cannot verify", () => {
     type: "error",
   });
 
-  async function send(firstReply: Response) {
+  /** Sends one request per entry of `thinking`, all from `sessionId`. */
+  async function send(
+    firstReply: Response,
+    { sessionId = "ses_a", thinking = ["adaptive"] } = {},
+  ) {
     const sent: Request[] = [];
-    const replies = [firstReply, new Response("{}")];
+    const replies = [firstReply];
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>((input, init) => {
@@ -723,21 +727,26 @@ describe("Anthropic thinking it cannot verify", () => {
         return Promise.resolve(replies.shift() ?? new Response("{}"));
       }),
     );
-    const response = await gatewayWith(config).request(
-      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}/messages`,
-      {
-        body: JSON.stringify({
-          messages: [],
-          model: "claude-sonnet-5-5",
-          thinking: { type: "adaptive" },
-        }),
-        headers: {
-          "anthropic-beta": "fine-grained-tool-streaming-2025-05-14",
-          "x-api-key": "internal-gateway-key",
+    const gateway = gatewayWith(config);
+    let response = new Response();
+    for (const type of thinking) {
+      response = await gateway.request(
+        `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}/messages`,
+        {
+          body: JSON.stringify({
+            messages: [],
+            model: "claude-sonnet-5-5",
+            thinking: { type },
+          }),
+          headers: {
+            "anthropic-beta": "fine-grained-tool-streaming-2025-05-14",
+            [CLIENT_TURN_SESSION_ID_HEADER]: sessionId,
+            "x-api-key": "internal-gateway-key",
+          },
+          method: "POST",
         },
-        method: "POST",
-      },
-    );
+      );
+    }
     return { response, sent };
   }
 
@@ -760,11 +769,29 @@ describe("Anthropic thinking it cannot verify", () => {
     });
   });
 
+  it("asks for the drop up front once the session has been refused", async () => {
+    const { sent } = await send(new Response(staleThinking, { status: 400 }), {
+      sessionId: "ses_refused",
+      thinking: ["adaptive", "adaptive", "disabled"],
+    });
+    const other = await send(new Response("{}"), { sessionId: "ses_other" });
+
+    const asked = await Promise.all(
+      [...sent, ...other.sent].map(async (request) =>
+        (await request.text()).includes("drop_block"),
+      ),
+    );
+    // Refused and sent again; dropped up front; thinking off, where Anthropic
+    // refuses the setting; a session never refused.
+    expect(asked).toEqual([false, true, true, false, false]);
+  });
+
   it("passes any other refusal through unsent again", async () => {
     const { response, sent } = await send(
       new Response('{"error":{"message":"prompt is too long"}}', {
         status: 400,
       }),
+      { sessionId: "ses_too_long" },
     );
 
     expect(response.status).toBe(400);

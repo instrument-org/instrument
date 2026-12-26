@@ -113,7 +113,7 @@ export function unreadOfGone({
   );
 }
 
-/** The messages on a line whose number another line has, in a copy of the same log. */
+/** The messages and put backs, as `readsIn` names them, on a line whose number another line has, in a copy of the same log. */
 export function sharingNumbers(dir: string): Set<string> {
   const byNumber = group(
     recordsUnder(dir),
@@ -127,7 +127,11 @@ export function sharingNumbers(dir: string): Set<string> {
           new Set(lines.map(({ record }) => JSON.stringify(record))).size > 1,
       )
       .flatMap((lines) =>
-        lines.flatMap(({ record }) => record.message?.id ?? []),
+        lines.flatMap(({ record, writer }) =>
+          record.t === "putBack"
+            ? [nameOf(record, writer)]
+            : (record.message?.id ?? []),
+        ),
       ),
   );
 }

@@ -23,21 +23,8 @@ import {
 import { type KnownFacts } from "../lib/agent-facts";
 import { type AgentReader } from "../lib/follow-agent";
 
-/** The power-save blockers held now, by id. */
-const held = new Set<number>();
-let nextBlocker = 1;
 vi.mock("electron", () => ({
   powerMonitor: { on: vi.fn() },
-  powerSaveBlocker: {
-    start: () => {
-      const id = nextBlocker++;
-      held.add(id);
-      return id;
-    },
-    stop: (id: number) => {
-      held.delete(id);
-    },
-  },
 }));
 vi.mock("../lib/agent-completion-notifications", () => ({
   notifyRunStalled: vi.fn(),
@@ -159,7 +146,7 @@ describe("main's side of the scheduled runs", () => {
     reader.opened?.(client as unknown as HostClient);
   };
 
-  it("holds the computer awake while a run is under way, until it ends or its run of the host process does, and has the next run take that run up", async () => {
+  it("has the host's next run take up a run its last one ended with", async () => {
     startedAs.length = 0;
     tookUp.length = 0;
     const reader = start();
@@ -167,16 +154,8 @@ describe("main's side of the scheduled runs", () => {
     await settle();
     expect(startedAs).toEqual([HERE]);
 
-    reader.facts?.(facts([{ chatId: NEWS }]));
-    expect(held.size).toBe(1);
-    reader.facts?.(facts([]));
-    expect(held.size).toBe(0);
-
     const underWay = facts([{ chatId: NEWS, due: EIGHT_AM }]);
-    reader.facts?.(underWay);
-    expect(held.size).toBe(1);
     reader.ended?.(underWay, CRASHED);
-    expect(held.size).toBe(0);
 
     // The run died under its start, so the one after takes the run up.
     starts.fail = new WorkspaceNotStartedError();

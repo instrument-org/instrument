@@ -1,6 +1,6 @@
 import { type Chat } from "./chats";
 
-/** A chat at work, as main reads it to say which turns a crash of the host cut off. */
+/** A chat at work, as main reads it to hold the computer awake and to say which turns a crash of the host cut off. */
 export type ChatAtWork = Pick<Chat, "id" | "title">;
 
 /**

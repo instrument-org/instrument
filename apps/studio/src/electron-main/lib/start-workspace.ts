@@ -66,6 +66,7 @@ import {
   isWorkspaceNotStarted,
 } from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
+import { awakeHoldReader } from "./awake-hold";
 import { startTray } from "../tray/tray";
 
 let starting: Promise<void> | undefined;
@@ -284,6 +285,7 @@ export function startWorkspace(): Promise<void> {
             settleSendsOf(deviceId, recordsCopier, claimedBefore),
         }),
         ...agentReaders,
+        awakeHoldReader,
         linkTitlesReader,
         platformRefusalsReader,
       ]);

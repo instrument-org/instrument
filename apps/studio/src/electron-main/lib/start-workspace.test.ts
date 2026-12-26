@@ -116,6 +116,7 @@ vi.mock("../windows/tab-groups-file", () => ({
   startTabGroupsFile: counted("startTabGroupsFile"),
 }));
 vi.mock("../windows/reveal-chat", () => ({ revealChat: vi.fn() }));
+vi.mock("./awake-hold", () => ({ awakeHoldReader: { what: "awake" } }));
 vi.mock("./agent-completion-notifications", () => ({
   markTurnFromPhone: vi.fn(),
   startAgentCompletionNotifications: counted(
@@ -280,7 +281,14 @@ describe("the workspace's start in main", () => {
       writeGuidesAs: 1,
     });
     expect(followed).toEqual([
-      ["drafts", "notifications", "schedules", "link titles", "refusals"],
+      [
+        "drafts",
+        "notifications",
+        "schedules",
+        "awake",
+        "link titles",
+        "refusals",
+      ],
     ]);
   });
 

@@ -232,14 +232,15 @@ function countOnItsWay(chatId: ChatId, entry: OnItsWay = {}): () => void {
     recordChanged(chatId, "agent");
   }
   return () => {
-    const was = hasWakeOnItsWay(chatId);
     if (!entries.delete(entry)) {
       return;
     }
     if (entries.size === 0 && onItsWay.get(chatId) === entries) {
       onItsWay.delete(chatId);
     }
-    if (was && !hasWakeOnItsWay(chatId)) {
+    // Its news can go stale before this with nothing said, so the row may
+    // still read as at work.
+    if (!hasWakeOnItsWay(chatId)) {
       recordChanged(chatId, "agent");
     }
   };

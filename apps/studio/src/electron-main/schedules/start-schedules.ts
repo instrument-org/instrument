@@ -4,7 +4,7 @@ import {
   type RunUnderWay,
 } from "@instrument-org/workspace/electron";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
-import { powerMonitor, powerSaveBlocker } from "electron";
+import { powerMonitor } from "electron";
 import ms from "ms";
 
 import { notifyRunStalled } from "../lib/agent-completion-notifications";
@@ -58,29 +58,16 @@ const START_AGAIN_MS = ms("1 minute");
 
 /** Runs a run of the host process that ended had under way, by chat, for the next run's scheduler to take up. */
 const cutOff = new Map<ChatId, RunUnderWay>();
-/** The power-save blocker held while any run is under way. */
-let blocker: number | undefined;
-
-/** Holds the computer awake while any run is under way. */
-function holdAwakeFor(underWay: readonly RunUnderWay[]): void {
-  if (underWay.length > 0 && blocker === undefined) {
-    blocker = powerSaveBlocker.start("prevent-app-suspension");
-  } else if (underWay.length === 0 && blocker !== undefined) {
-    powerSaveBlocker.stop(blocker);
-    blocker = undefined;
-  }
-}
 
 /**
  * Starts this computer's scheduled chats in each run of the workspace's
  * host process, and answers the reader of what the workspace says of them:
- * it holds the computer awake while a run is under way, until the run of
- * the host process it was under way in ends, and has the next run's
- * scheduler take that run up; tells the person of a run that stalled after
- * every nudge; lists the chat of a run that ended waiting on them in the
- * sidebar; and notes whether the workspace has a scheduled chat, which the
- * app runs in the background for (`noteScheduledChats`). Tells the
- * scheduler when the computer wakes.
+ * it has the scheduler of the host's next run take up a run the last one
+ * ended with; tells the person of a run that stalled after every nudge;
+ * lists the chat of a run that ended waiting on them in the sidebar; and
+ * notes whether the workspace has a scheduled chat, which the app runs in
+ * the background for (`noteScheduledChats`). Tells the scheduler when the
+ * computer wakes.
  */
 export function startSchedules({
   deviceId,
@@ -123,10 +110,8 @@ export function startSchedules({
       for (const run of schedules.underWay) {
         cutOff.set(run.chatId, run);
       }
-      holdAwakeFor([]);
     },
-    facts: ({ schedules: { any, underWay } }) => {
-      holdAwakeFor(underWay);
+    facts: ({ schedules: { any } }) => {
       if (any !== "not read" && any !== anyScheduled) {
         anyScheduled = any;
         noteScheduledChats(any);

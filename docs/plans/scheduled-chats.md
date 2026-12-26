@@ -33,7 +33,7 @@ The scheduler lives in the main process and owns nothing but timing; a run is an
 - **Dark wakes.** A run never starts in a macOS maintenance dark wake: the computer is back asleep in seconds ([A sleeping Mac answers in dark wakes](../findings/a-sleeping-mac-answers-in-dark-wakes.md)). The device status file already knows when one is under way.
 - **No pile-up.** A chat runs at most one scheduled turn at a time. A slot that comes while the last run is still working, or while the person is mid-turn in that chat, is skipped and noted, never queued.
 - **The app must be running.** The app runs schedules only while it is open. A menu bar or tray icon keeps it alive with every window closed, and it can start at login (`app.setLoginItemSettings`, read back with `wasOpenedAtLogin`; [windows.md](../architecture/windows.md#running-with-no-window)), which scheduled chats need on every platform: nobody should set a schedule and then close the last window without knowing the app quit. The first time closing the last window (or ⌘Q on macOS) leaves the app running with something scheduled, a notification says it is still running and how to quit; the icon's Quit asks first and says how many scheduled chats won't run.
-- **Nothing wakes the computer.** Waking a Mac on a schedule needs root (`pmset`, `IOPMSchedulePowerEvent`), Windows Modern Standby stops desktop apps, and Linux freezes user space. A `powerSaveBlocker` holds the computer awake only while a run is working.
+- **Nothing wakes the computer.** Waking a Mac on a schedule needs root (`pmset`, `IOPMSchedulePowerEvent`), Windows Modern Standby stops desktop apps, and Linux freezes user space. A `powerSaveBlocker` holds the computer awake while a run, or any other chat, is working ([`awake-hold.ts`](../../apps/studio/src/electron-main/lib/awake-hold.ts)), and never for a run still to come.
 
 ## A page with no window
 
@@ -100,7 +100,7 @@ More than one computer is still new ground and needs its own review before a sch
 ## Not in phase one
 
 - **Triggers other than time.** File watchers fire only while the app runs on that computer and fire on every save and sync; events from connected apps need apps that send events, and few do. Checking on a schedule ("every 30 minutes, look for new mail from…") covers most of it. If a plain-language condition ever joins time, it is checked by a small model with the reason asked for before the yes or no, as above.
-- Keeping the computer awake, or waking it, beyond a run already under way.
+- Keeping the computer awake, or waking it, for a run still to come.
 - Running on a computer in the cloud.
 - Computer use beyond the browser (agent-desktop is the chosen layer, separately).
 

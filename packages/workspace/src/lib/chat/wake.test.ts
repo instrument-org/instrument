@@ -36,7 +36,7 @@ import {
   wakeAskers,
   wakeChatWithTaskEvent,
 } from "./wake";
-import { hasWakeOnItsWay } from "./wake-queue";
+import { enqueueWake, hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /** How long a wake waits for more news, which a case that needs one still waiting lengthens. */
@@ -854,6 +854,35 @@ describe("a wake on its way", () => {
     unsubscribe();
     expect(hasWakeOnItsWay(chatId)).toBe(false);
     expect(changes.at(-1)).toBe("agent");
+  });
+});
+
+describe("a wake whose news goes stale while it waits", () => {
+  // Nothing says so as it goes stale, so a row read while it was news would
+  // go on reading as at work.
+  it("has the chat's row read again once it is dropped", async () => {
+    const { chatId } = await chatWithTask();
+    let isNews = true;
+    const working: boolean[] = [];
+    const unsubscribe = publisher.subscribe("record.changed", (change) => {
+      if (change.id === chatId) {
+        working.push(hasWakeOnItsWay(chatId));
+      }
+    });
+
+    const dropped = enqueueWake({
+      chatId,
+      debounceMs: 20,
+      key: "jobs",
+      part: () => undefined,
+      stillNews: () => isNews,
+      workspaceRef,
+    });
+    isNews = false;
+    await dropped;
+    unsubscribe();
+
+    expect(working).toEqual([true, false]);
   });
 });
 

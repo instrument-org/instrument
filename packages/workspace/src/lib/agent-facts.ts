@@ -14,7 +14,7 @@ import { type RunUnderWay } from "./schedule/scheduler";
  */
 export interface AgentFacts {
   atWork: {
-    /** The chats at work (`chatsAtWorkOf`), for the turns a crash cuts off. */
+    /** The chats at work (`chatsAtWorkOf`), which hold the computer awake and whose turns a crash cuts off. */
     chats: "not read" | ChatAtWork[];
     /** The pages an agent with a turn running has worked in (`pagesWorkedIn`). */
     pages: BrowserTargetId[];

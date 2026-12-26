@@ -48,6 +48,11 @@ app.commandLine.appendSwitch(
   "enable-blink-features",
   blink ? `${blink},WebMCP` : "WebMCP",
 );
+// Chromium tells pages that the browser can show an account chooser of its own
+// (FedCM), which Electron has none of, so a site that signs people in through
+// it gets an error at once and nothing opens. With the feature off, the site
+// finds it missing and opens the provider's sign-in window.
+disableFeature("FedCm");
 // A page that declares no `color-scheme` gets a dark main scrollbar while it
 // prefers dark only when the browser says its own frame is dark, a setting
 // Chrome fills from its toolbar color and Electron leaves at light; dark sites
@@ -94,7 +99,7 @@ if (is.dev && fakeMicrophone) {
       fakeMicrophone,
     );
     // The sandboxed audio service cannot open the file and records silence.
-    app.commandLine.appendSwitch("disable-features", "AudioServiceSandbox");
+    disableFeature("AudioServiceSandbox");
   }
 }
 
@@ -111,6 +116,18 @@ initializeElectronLogging();
 installAISDKWarningLogger();
 noteStage("trust-system-certificates");
 trustSystemCertificates();
+
+/**
+ * Turns a Chromium feature off, beside any already off: appending the switch
+ * again replaces its value.
+ */
+function disableFeature(feature: string) {
+  const disabled = app.commandLine.getSwitchValue("disable-features");
+  app.commandLine.appendSwitch(
+    "disable-features",
+    disabled ? `${disabled},${feature}` : feature,
+  );
+}
 
 /**
  * Settles which workspace this process runs, makes a move to a folder the

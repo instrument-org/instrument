@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
-import { type Purges, purgesOf } from "./purged-chats";
+import { NO_PURGES, type Purges, purgesOf } from "./purged-chats";
 import {
   deletedAt,
   type DeletionFacts,
@@ -153,6 +153,18 @@ export async function deletesIn(
   const facts = (await ownSessionIn(dir, session))?.deletion;
   const deletes = deletesTogether(facts);
   return facts && deletes && { deletes, facts };
+}
+
+/** A copy's deletes as one, where they had read all that would keep the chat; none for a copy that is not deleted by them, or cannot be read. */
+export async function deletesThatStand(
+  chat: ChatId,
+  dir: string,
+  session: StoreId.Session,
+): Promise<MadeOver | undefined> {
+  const at = await judgeChat({ chat, dir, purges: NO_PURGES, session });
+  return typeof at === "number"
+    ? (await deletesIn(dir, session))?.deletes
+    : undefined;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   copiesStay,
   deletedByDevice,
   deletesIn,
+  deletesThatStand,
   judgeChat,
   judgeChatNow,
 } from "../../chat-deletion";
@@ -551,16 +552,40 @@ export class SimulatedComputer {
         await this.#remove(records, chat);
       }
     }
-    for (const chat of this.#deleted) {
+    const isDue = async (chat: ChatId, dir: string) => {
       const isOwn = await deletedByDevice(
-        this.chatDir(chat),
+        dir,
         SESSION,
         this.device,
         purgesOf(this.#purges, chat),
       );
       const seen = this.#seenDeleted.get(chat) ?? this.#clockMs();
       this.#seenDeleted.set(chat, seen);
-      if (isOwn || this.#clockMs() - seen >= ELSEWHERE_MS) {
+      return isOwn || this.#clockMs() - seen >= ELSEWHERE_MS;
+    };
+    for (const chat of this.#deleted) {
+      if (await isDue(chat, this.chatDir(chat))) {
+        await this.#remove(records, chat);
+      }
+    }
+    // `removeSetAside` there.
+    const setAside = await fs.promises
+      .readdir(this.layout.removedDir)
+      .catch(() => []);
+    for (const name of setAside) {
+      const { data: chat } = ChatIdSchema.safeParse(name);
+      if (
+        chat === undefined ||
+        purgesOf(this.#purges, chat).length > 0 ||
+        this.lists(chat)
+      ) {
+        continue;
+      }
+      const dir = path.join(this.layout.removedDir, name);
+      const deletes = await deletesThatStand(chat, dir, SESSION);
+      if (deletes && (await isDue(chat, dir))) {
+        this.#onPurging(chat);
+        await this.#recordPurge(chat, deletes);
         await this.#remove(records, chat);
       }
     }

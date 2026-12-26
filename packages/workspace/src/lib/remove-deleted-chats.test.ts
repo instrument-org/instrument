@@ -23,14 +23,7 @@ import { handOver } from "../test/helpers/hand-over";
 import { withTempDir } from "../test/helpers/temp-dir";
 import { closeHeldStores } from "./synced-store/held-stores";
 import { grantFolder } from "./chat/grants";
-import {
-  chatStopped,
-  deleteChat,
-  putBackDeletedChat,
-  takeDeletion,
-} from "./delete-chat";
-import { type FilesChoice } from "./kept-files";
-import { madeFilesOf } from "./made-files";
+import { chatStopped, deleteChat, takeDeletion } from "./delete-chat";
 import {
   listInvalidChatFolders,
   trashInvalidChatFolder,
@@ -145,11 +138,10 @@ async function inFolder(id: ChatId) {
   expect((await fs.readdir(inDir(FOLDER, id))).length).toBeGreaterThan(0);
 }
 
-/** Deletes the chat here, its work stopped, with `choice` made for the files it is found to have. */
-async function deleted(id = chat, choice?: FilesChoice["choice"]) {
+/** Deletes the chat here, its work stopped. */
+async function deleted(id = chat) {
   (
     await deleteChat({
-      files: choice && { choice, files: await madeFilesOf([id]) },
       id,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef(),
@@ -213,6 +205,11 @@ describe("a chat deleted here", () => {
     for (const id of [chat, other]) {
       await grantFolder({ chatId: id, path: granted, source: "card" });
     }
+    // The person's, though the chat made it.
+    const jam = inDir("Recipes", "jam.pdf");
+    await fs.mkdir(granted);
+    await fs.writeFile(jam, "made");
+    await handOver(chat, [jam], { made: [jam] });
     const steps: string[] = [];
     onTestFinished(
       onChatDeletion((step) => {
@@ -233,6 +230,7 @@ describe("a chat deleted here", () => {
 
     expect(await leftOf(chat)).toEqual([]);
     expect(trashed).toEqual([]);
+    await fs.access(jam);
     expect(await purged()).toBe(1);
     expect(Object.keys((await readPermissionSettings()).chats)).toEqual([
       other,
@@ -265,15 +263,6 @@ describe("a chat deleted here", () => {
         return Reflect.apply(real[name], fs, args) as never;
       });
     }
-    const { trashItem } = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: async (item) => {
-        step();
-        await trashItem(item);
-      },
-    });
-
     let points = 0;
     for (let after = 0; ; after += 1) {
       ends.after = Number.POSITIVE_INFINITY;
@@ -282,8 +271,7 @@ describe("a chat deleted here", () => {
         ChatIdSchema.parse(`2026-12-02-n${String(after)}`),
       );
       await madeInWorkFolder(id);
-      await handOver(id, ["prices.csv"]);
-      await deleted(id, "trash");
+      await deleted(id);
       await inFolder(id);
 
       Object.assign(ends, { after, done: 0 });
@@ -302,11 +290,6 @@ describe("a chat deleted here", () => {
 
     // One for each thing a removal writes or takes away.
     expect(points).toBeGreaterThan(5);
-    expect([...new Set(trashed)].toSorted()).toEqual(
-      Array.from({ length: points + 1 }, (_, n) =>
-        path.join("work", "w", `2026-12-02-n${String(n)}`, "prices.csv"),
-      ).toSorted(),
-    );
   });
 
   it("goes a few seconds later where a program held one of its files open, with nothing said but a report", async () => {
@@ -339,30 +322,48 @@ describe("a chat deleted here", () => {
     expect(reported).toEqual(["A deleted chat could not be removed yet"]);
   });
 
-  it("goes without a file the Trash will not take, which goes with the work folder once it will", async () => {
+  it("goes without its work folder where a file in that is held open, which goes once it is let go", async () => {
     await madeInWorkFolder();
-    await handOver(chat, ["prices.csv"]);
-    await inFolder(chat);
-    await deleted(chat, "trash");
-    const { trashItem } = getWorkspaceConfig();
-    const refusal = { stands: true };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: (item) =>
-        refusal.stands
-          ? Promise.reject(new Error("A file in it is open"))
-          : trashItem(item),
-    });
+    await deleted();
+    const work = inDir("work", "w", chat);
+    const rm = fs.rm.bind(fs);
+    const held = vi
+      .spyOn(fs, "rm")
+      .mockImplementation((item, options) =>
+        item === work ? Promise.reject(new Error("EBUSY")) : rm(item, options),
+      );
+    withoutWaits();
 
     await removals();
 
     expect(await fs.readdir(inDir(CHATS))).toEqual([]);
-    await fs.access(inDir("work", "w", chat, "prices.csv"));
-    refusal.stands = false;
+    await fs.access(path.join(work, "prices.csv"));
+    held.mockRestore();
     await relaunch();
     expect(await leftOf(chat)).toEqual([]);
-    expect(trashed).toEqual([path.join("work", "w", chat, "prices.csv")]);
-  }, 10_000);
+    expect(reported).toEqual(["A removed chat's work folder would not go yet"]);
+  });
+
+  it("takes away what leads to it once that can be, where the app had not read it yet", async () => {
+    const wanted: ChatId[] = [];
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      onChatRemoved: () => Promise.reject(new Error("Not read yet")),
+    });
+    await deleted();
+    await removals();
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      onChatRemoved: (id) => {
+        wanted.push(id);
+      },
+    });
+
+    await relaunch();
+
+    expect(wanted).toEqual([chat]);
+    expect(await leftOf(chat)).toEqual([]);
+  });
 
   it("goes where what was copied of it was forgotten with workspace.db", async () => {
     await deleted();
@@ -468,10 +469,8 @@ describe("a chat deleted on another computer", () => {
     expect(await purged()).toBe(1);
   });
 
-  it("goes with its work folder as soon as that computer's entry says it is removed, what a reply handed over from there to the Trash", async () => {
+  it("goes with its work folder as soon as that computer's entry says it is removed", async () => {
     await madeInWorkFolder();
-    await handOver(chat, ["prices.csv"]);
-    await inFolder(chat);
     const { read } = await readWhole(recordsDir(chat));
     await purgeChat(inDir(".instrument", "devices"), chat, read);
     // A copier looks at the whole workspace folder as it starts.
@@ -484,77 +483,9 @@ describe("a chat deleted on another computer", () => {
     await removals();
 
     expect(await leftOf(chat)).toEqual([]);
-    expect(trashed).toEqual([path.join("work", "w", chat, "prices.csv")]);
+    expect(trashed).toEqual([]);
     // That one's entry says all this computer's own would.
     expect(await purged()).toBe(1);
-  });
-});
-
-describe("the files a deleted chat made", () => {
-  const inRecipes = (name: string) => inDir("Recipes", name);
-  /** The chat hands over two files made in the person's folder and one only in its work folder. */
-  async function handedOver() {
-    await fs.mkdir(inRecipes(""), { recursive: true });
-    for (const name of ["jam.pdf", "plums.pdf"]) {
-      await fs.writeFile(inRecipes(name), "made");
-    }
-    await madeInWorkFolder();
-    const made = [inRecipes("jam.pdf"), inRecipes("plums.pdf")];
-    await handOver(chat, [...made, "prices.csv"], { made });
-    await inFolder(chat);
-  }
-
-  it("go to the Trash with it where the person chose that, but for one changed since", async () => {
-    await handedOver();
-    await deleted(chat, "trash");
-    expect(trashed).toEqual([]);
-    await fs.writeFile(inRecipes("plums.pdf"), "a longer one now");
-
-    // The choice outlives the app that was asked.
-    await relaunch();
-
-    expect(trashed.toSorted()).toEqual([
-      path.join("Recipes", "jam.pdf"),
-      path.join("work", "w", chat, "prices.csv"),
-    ]);
-    expect(await fs.readdir(inRecipes(""))).toEqual(["plums.pdf"]);
-    expect(await leftOf(chat)).toEqual([]);
-  });
-
-  it("stay where the person kept them, the work folder's in Downloads under a free name", async () => {
-    const downloads = inDir("Downloads");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      downloadsDir: AbsolutePathSchema.parse(downloads),
-    });
-    await fs.mkdir(downloads);
-    await fs.writeFile(path.join(downloads, "prices.csv"), "last year's");
-    await handedOver();
-
-    await deleted(chat, "keep");
-    await removals();
-
-    expect(trashed).toEqual([]);
-    expect(await fs.readdir(inRecipes(""))).toEqual(["jam.pdf", "plums.pdf"]);
-    expect(await fs.readFile(path.join(downloads, "prices.csv"), "utf8")).toBe(
-      "last year's",
-    );
-    expect(
-      await fs.readFile(path.join(downloads, "prices-2.csv"), "utf8"),
-    ).toBe("made");
-    expect(await leftOf(chat)).toEqual([]);
-  });
-
-  it("are asked about anew once the chat is back", async () => {
-    await handedOver();
-    await deleted(chat, "trash");
-    (await putBackDeletedChat(chat))._unsafeUnwrap();
-    await deleted();
-
-    await removals();
-
-    // Only what goes with the work folder, which nobody was asked about.
-    expect(trashed).toEqual([path.join("work", "w", chat, "prices.csv")]);
   });
 });
 

@@ -83,8 +83,7 @@ import {
 } from "../../lib/record-folders";
 import { deleteChat, putBackDeletedChat } from "../../lib/delete-chat";
 import { removeForGood } from "../../lib/remove-deleted-chats";
-import { FilesChoiceSchema } from "../../lib/kept-files";
-import { MadeFileSchema, madeFilesOf } from "../../lib/made-files";
+import { workFoldersWithOnlyCopies } from "../../lib/only-copies";
 import {
   offerUndo,
   takeUndoOffer,
@@ -103,6 +102,7 @@ import { StoreId } from "../../schemas/store-id";
 import { ChecklistTickSchema } from "../../schemas/checklist-tick";
 import { MessageCardEditSchema } from "../../schemas/message-card-edit";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
+import { AbsolutePathSchema } from "../../schemas/paths";
 import { type ListedAt } from "../../lib/chat/chat-list-events";
 import { chatRoutes } from "./chat";
 import { message } from "./message";
@@ -978,32 +978,24 @@ const chatOfSessionRoute = base
   .handler(({ input }) => ({ id: chatOfSession(input.sessionId) ?? null }));
 
 /**
- * The files chats made and handed to the person that are still on this
- * computer, for the question before they are deleted; none where there is
- * nothing to ask.
+ * The work folders, among these chats', with a file handed to the person that
+ * is nowhere else, for Delete to ask before they go with the chats.
  */
-const madeFilesRoute = base
+const workFoldersWithOnlyCopiesRoute = base
   .input(z.object({ ids: ChatIdSchema.array().min(1) }))
-  .output(MadeFileSchema.array())
-  .handler(({ input }) => madeFilesOf(input.ids));
+  .output(AbsolutePathSchema.array())
+  .handler(({ input }) => workFoldersWithOnlyCopies(input.ids));
 
 /**
  * Deletes chats, each with every task it started: they are out of every list
  * as this answers, and their work stops after it. Answers which were deleted
  * and which could not be, with one Undo for all of them, and where the live
  * chat list stands once they have left it. The Undo is the window's to hold
- * open (`undoOffer`), and once it is over the chats are removed for good,
- * and what the person chose for the files they made is done (`madeFiles`).
+ * open (`undoOffer`), and once it is over the chats are removed for good.
  */
 const deleteChatsRoute = base
   .input(
     z.object({
-      files: z
-        .object({
-          choice: FilesChoiceSchema.shape.choice,
-          files: MadeFileSchema.array(),
-        })
-        .optional(),
       ids: ChatIdSchema.array().min(1),
     }),
   )
@@ -1021,14 +1013,7 @@ const deleteChatsRoute = base
       input.ids.map(async (id) => {
         // Read before it goes, when its title is the list's to give.
         const title = await chatTitle(id);
-        const result = await deleteChat({
-          ...context,
-          files: input.files && {
-            choice: input.files.choice,
-            files: input.files.files.filter(({ chat }) => chat === id),
-          },
-          id,
-        });
+        const result = await deleteChat({ ...context, id });
         if (result.isOk()) {
           recordChatChange(id, title, { did: "trashed" });
         }
@@ -1532,7 +1517,6 @@ export const chats = {
   byId: chatByIdRoute,
   cardEdit: cardEditRoute,
   delete: deleteChatsRoute,
-  madeFiles: madeFilesRoute,
   discard: discardChatRoute,
   ensure: ensureChatRoute,
   findMessages: findMessagesRoute,
@@ -1577,4 +1561,5 @@ export const chats = {
   undoDelete: undoDeleteRoute,
   undoReplyFiles: undoReplyFilesRoute,
   unread: unreadChatRoute,
+  workFoldersWithOnlyCopies: workFoldersWithOnlyCopiesRoute,
 };

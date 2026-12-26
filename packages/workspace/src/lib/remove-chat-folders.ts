@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { unique } from "radashi";
-import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
@@ -11,13 +10,6 @@ import { forgetVideosOf } from "./chat/video-jobs";
 import { type Removed } from "./local-records/copier-protocol";
 import { installedRecordsCopier } from "./local-records/held-copies";
 import { removingBeside } from "./local-records/local-layout";
-import {
-  type FilesChoice,
-  FilesChoiceSchema,
-  filesToSettle,
-  forgetFilesChoice,
-  settleFile,
-} from "./kept-files";
 import { ownFolder } from "./own-file";
 import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
@@ -39,21 +31,15 @@ import { forgetIndexed } from "./workspace-index";
 const TO_TRASH = "to-trash";
 /** In a chat's `removing/` folder, its records on their way out. */
 const RECORDS = "records";
-/** In the `removing/` folder, a file for each work folder still to go, saying what is to become of the files in it. */
+/** In the `removing/` folder, a file named for each work folder still to go, with {@link TO_TRASH} in it for one that goes to the Trash. */
 const WORK = ".work";
-
-const NoteSchema = FilesChoiceSchema.extend({
-  /** Whether the whole folder goes to the Trash: nobody could read the chat, so nobody can say what is in it. */
-  isWhole: z.boolean().optional(),
-});
 
 /**
  * Removes a chat for good by its folder's name: its records from the
  * workspace folder and from this computer, what this computer keeps of it
  * (permissions, location, videos in the making, rows in `workspace.db`), and
- * its work folder. The files it made and handed to the person go where they
- * chose first (`kept-files.ts`). Nothing else removes a folder in the chats
- * folder.
+ * its work folder. Files in the person's own folders are theirs, whoever made
+ * them, and stay. Nothing else removes a folder in the chats folder.
  *
  * A note in `removing/` is made first and goes last, so a removal cut short
  * anywhere is known at the next launch (`namesRemoving`) and each step is
@@ -67,7 +53,7 @@ const NoteSchema = FilesChoiceSchema.extend({
  */
 export async function removeChatFolders(
   name: string,
-  { isScratch = false, recordsToTrash = false }: RemovalOptions = {},
+  { toTrash = false }: RemovalOptions = {},
 ): Promise<Removed> {
   const { workFoldersDir } = getWorkspaceConfig();
   return removeFolders(
@@ -76,11 +62,6 @@ export async function removeChatFolders(
       chatsDir: chatsDir(),
       copier: chatsCopy() && (installedRecordsCopier() ?? NO_COPIER),
       doneLeavingOut,
-      filesToSettle: (chatId, dir) =>
-        isScratch
-          ? Promise.resolve({ choice: "trash", files: [] })
-          : filesToSettle(chatId, dir),
-      forgetFilesChoice,
       forget: async (chat) => {
         await forgetChatPermissions(chat);
         await forgetVideosOf(chat);
@@ -89,20 +70,20 @@ export async function removeChatFolders(
       },
       forgetSessions: forgetIndexed,
       leaveOut,
+      onRemoved: async (chat) => {
+        await getWorkspaceConfig().onChatRemoved?.(chat);
+      },
       refuse: (chat) => writingChatRecords()?.refuse(chat),
-      settleFile,
       toTrash: (item) => toTrashForGood(getWorkspaceConfig(), item),
       workFoldersDir,
     },
-    { recordsToTrash },
+    { toTrash },
   );
 }
 
 interface RemovalOptions {
-  /** Whether nobody has seen the chat, so nothing in its work folder was handed to anyone. */
-  isScratch?: boolean;
-  /** Whether nobody could read the chat, so its records and its whole work folder go to the Trash. */
-  recordsToTrash?: boolean;
+  /** Whether nobody could read the chat, so nobody can say what is in it, and its folders go to the Trash. */
+  toTrash?: boolean;
 }
 
 /** What a removal asks of the app on a computer, which a simulated one answers for itself. */
@@ -110,11 +91,12 @@ export interface RemovalPlace extends WorkPlace {
   /** Takes a chat out of the workspace folder; none where the chats are read there. */
   copier: { removeForGood(chat: string): Promise<Removed> } | undefined;
   doneLeavingOut(name: string): void;
-  filesToSettle(chat: ChatId, dir: string): Promise<FilesChoice>;
   /** Forgets all this computer keeps of a chat beside its folders. */
   forget(chat: ChatId): Promise<void>;
   forgetSessions(sessions: readonly StoreId.Session[]): void;
   leaveOut(name: string): void;
+  /** Takes away what the app keeps elsewhere that leads to the chat. */
+  onRemoved(chat: ChatId): Promise<void>;
   /** Lets the chat's records go and refuses it writes, until what it answers is called. */
   refuse(chat: ChatId): Promise<() => void> | undefined;
 }
@@ -123,8 +105,6 @@ export interface RemovalPlace extends WorkPlace {
 interface WorkPlace {
   /** Where the chats are read on this computer. */
   chatsDir: string;
-  forgetFilesChoice(name: string): void;
-  settleFile: typeof settleFile;
   toTrash(item: AbsolutePath): Promise<void>;
   workFoldersDir: string;
 }
@@ -138,7 +118,7 @@ const NO_COPIER: NonNullable<RemovalPlace["copier"]> = {
 export async function removeFolders(
   name: string,
   place: RemovalPlace,
-  { recordsToTrash = false }: Pick<RemovalOptions, "recordsToTrash"> = {},
+  { toTrash = false }: RemovalOptions = {},
 ): Promise<Removed> {
   const chat = ChatIdSchema.safeParse(name);
   const removingAll = removingBeside(place.chatsDir);
@@ -148,7 +128,7 @@ export async function removeFolders(
   const release = chat.success ? await place.refuse(chat.data) : undefined;
   try {
     await fs.promises.mkdir(removing, { recursive: true });
-    if (recordsToTrash) {
+    if (toTrash) {
       await fs.promises.writeFile(path.join(removing, TO_TRASH), "");
     }
     place.leaveOut(name);
@@ -164,21 +144,14 @@ export async function removeFolders(
     }
     const records = AbsolutePathSchema.parse(path.join(place.chatsDir, name));
     const leaving = absolutePathJoin(removing, RECORDS);
-    const isWhole = await pathExists(absolutePathJoin(removing, TO_TRASH));
-    // While its records are here, which say which files it handed over.
-    await noteWorkFolder(
-      name,
-      chat.success && !isWhole
-        ? await place.filesToSettle(chat.data, records)
-        : { choice: "trash", files: [], isWhole },
-      place,
-    );
+    const goesToTrash = await pathExists(absolutePathJoin(removing, TO_TRASH));
+    await noteWorkFolder(name, goesToTrash, place);
     const sessions = unique([
       ...(await sessionsIn(records)),
       ...(await sessionsIn(leaving)),
     ]);
     if (await pathExists(records)) {
-      if (isWhole) {
+      if (goesToTrash) {
         await place.toTrash(records);
       } else {
         // In one step, so no half of it is ever read as a chat.
@@ -192,6 +165,9 @@ export async function removeFolders(
     }
     place.forgetSessions(sessions);
     await finishWorkFolder(name, place);
+    if (chat.success) {
+      await place.onRemoved(chat.data);
+    }
     await fs.promises.rm(removing, { force: true, recursive: true });
     place.doneLeavingOut(name);
     return "gone";
@@ -200,22 +176,18 @@ export async function removeFolders(
   }
 }
 
-/** Notes what is to become of a chat's work folder and files, unless a try cut short did. */
+/** Notes that a chat's work folder is still to go. */
 async function noteWorkFolder(
   name: string,
-  note: z.output<typeof NoteSchema>,
+  goesToTrash: boolean,
   place: Pick<WorkPlace, "chatsDir">,
 ): Promise<void> {
   const dir = path.join(removingBeside(place.chatsDir), WORK);
-  const file = path.join(dir, `${name}.json`);
-  if (await pathExists(AbsolutePathSchema.parse(file))) {
-    return;
-  }
   await fs.promises.mkdir(dir, { recursive: true });
-  // Whole or not there: one cut short would lose which files were chosen.
-  const writing = path.join(dir, `.${name}`);
-  await fs.promises.writeFile(writing, JSON.stringify(note));
-  await fs.promises.rename(writing, file);
+  await fs.promises.writeFile(
+    path.join(dir, name),
+    goesToTrash ? TO_TRASH : "",
+  );
 }
 
 /** The chats, by folder name, whose removal was cut short. */
@@ -224,9 +196,9 @@ export async function namesRemoving(): Promise<string[]> {
 }
 
 /**
- * Tries again at each removed chat's work folder that would not go, or whose
- * files would not. A chat that has come back since, with a message another
- * computer had, works in its folder again and keeps it.
+ * Tries again at each removed chat's work folder that would not go. A chat that
+ * has come back since, with a message another computer had, works in its folder
+ * again and keeps it.
  */
 export async function finishWorkFolders(
   isBack: (name: string) => boolean,
@@ -234,21 +206,14 @@ export async function finishWorkFolders(
   const { workFoldersDir } = getWorkspaceConfig();
   const place = {
     chatsDir: chatsDir(),
-    forgetFilesChoice,
-    settleFile,
     toTrash: (item: AbsolutePath) => toTrashForGood(getWorkspaceConfig(), item),
     workFoldersDir,
   };
-  for (const file of await namesIn(path.join(removingDir(), WORK))) {
-    if (file.startsWith(".")) {
-      continue;
-    }
-    const name = path.basename(file, ".json");
+  for (const name of await namesIn(path.join(removingDir(), WORK))) {
     if (isBack(name)) {
-      await fs.promises.rm(path.join(removingDir(), WORK, file), {
+      await fs.promises.rm(path.join(removingDir(), WORK, name), {
         force: true,
       });
-      forgetFilesChoice(name);
     } else {
       await finishWorkFolder(name, place);
     }
@@ -259,40 +224,34 @@ export async function finishWorkFolders(
 const saidStuck = new Set<string>();
 
 /**
- * Does with the files a removed chat made what is noted for it, then deletes
- * its work folder: the rest of what is in there is the agent's scratch. What
- * would not go yet stays noted, for the next try. A folder reached through a
- * link is not the chat's: the app removes as itself, outside every sandbox,
- * and a program the agent ran can put a link at any name in the work folders.
+ * Deletes a removed chat's work folder. One that would not go yet, with a
+ * file in it held open, stays noted for the next try. A folder reached
+ * through a link is not the chat's: the app removes as itself, outside every
+ * sandbox, and a program the agent ran can put a link at any name in the work
+ * folders.
  */
 async function finishWorkFolder(name: string, place: WorkPlace): Promise<void> {
-  const file = path.join(removingBeside(place.chatsDir), WORK, `${name}.json`);
-  const note = NoteSchema.safeParse(
-    await fs.promises.readFile(file, "utf8").then(JSON.parse, () => undefined),
-  ).data;
+  const note = path.join(removingBeside(place.chatsDir), WORK, name);
   const work = AbsolutePathSchema.parse(path.join(place.workFoldersDir, name));
   try {
-    for (const each of note?.files ?? []) {
-      await place.settleFile({ choice: note?.choice ?? "trash" }, each);
-    }
+    const goesToTrash = (await fs.promises.readFile(note, "utf8")) === TO_TRASH;
     if ((await pathExists(work)) && isOwn(work, place)) {
-      if (note?.isWhole) {
+      if (goesToTrash) {
         // Installed again whenever it is wanted, and on Windows the Trash
         // will not take the hard links pnpm makes in it.
         await rmrf(absolutePathJoin(work, "node_modules"));
       }
-      await (note?.isWhole && (await hasFile(work))
+      await (goesToTrash && (await hasFile(work))
         ? place.toTrash(work)
         : rmrf(work));
     }
-    await fs.promises.rm(file, { force: true });
-    place.forgetFilesChoice(name);
+    await fs.promises.rm(note, { force: true });
     saidStuck.delete(name);
   } catch (error) {
     if (!saidStuck.has(name)) {
       saidStuck.add(name);
       getWorkspaceConfig().captureException(
-        new Error("A removed chat's work folder or files would not go yet", {
+        new Error("A removed chat's work folder would not go yet", {
           cause: error,
         }),
       );

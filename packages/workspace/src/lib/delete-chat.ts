@@ -8,11 +8,6 @@ import { type WorkspaceConfig } from "../types";
 import { onChatInTurn } from "./chat-turns";
 import { TypedError } from "./errors";
 import { forgetSeenDeleted } from "./deleted-chats-seen";
-import {
-  type FilesChoice,
-  forgetFilesChoice,
-  keepFilesChoice,
-} from "./kept-files";
 import { chatDeletion, recordChanged, recordRemoved } from "./record-changes";
 import {
   chatsFoundDeleted,
@@ -48,6 +43,11 @@ export function chatStopped(id: ChatId): Promise<void> {
   return stopping.get(id) ?? Promise.resolve();
 }
 
+/** The same for every chat deleted here, whose turns and processes may be at work in a folder of the person's. */
+export async function deletedChatsStopped(): Promise<void> {
+  await Promise.all(stopping.values());
+}
+
 /**
  * Deletes a chat with every task it started. The mark is written first, and
  * once it is, the chat is out of every list and this answers; what the chat
@@ -61,14 +61,11 @@ export function chatStopped(id: ChatId): Promise<void> {
  * from another computer as it was.
  */
 export function deleteChat({
-  files,
   id,
   isDiscard = false,
   workspaceConfig,
   workspaceRef,
 }: {
-  /** What the person chose for the files the chat made, where they were asked. */
-  files?: FilesChoice;
   id: ChatId;
   /** A chat with nothing in it, which its own window takes off the screen. */
   isDiscard?: boolean;
@@ -84,7 +81,6 @@ export function deleteChat({
       if (session === undefined) {
         throw new TypedError.NotFound("That chat is not there any more.");
       }
-      await keepFilesChoice(id, files);
       const failed = await failureOf(chatRecords().deleted(id, session));
       // Its files say it where the record landed and only syncing it failed.
       const isDeleted = () => judgeChatAgain(id, { hides: false });
@@ -92,7 +88,6 @@ export function deleteChat({
         !(await isDeleted()) &&
         (failed || !(await isDeletedWithOwn(id, session, isDeleted)))
       ) {
-        forgetFilesChoice(id);
         throw (
           failed ?? new TypedError.Conflict("Something new came into the chat.")
         );
@@ -181,7 +176,6 @@ async function isDeletedWithOwn(
 function backInLists(id: ChatId): void {
   doneLeaving(id);
   forgetSeenDeleted(id);
-  forgetFilesChoice(id);
   recordChanged(id, "session");
   chatDeletion({ chat: id, did: "back" });
 }

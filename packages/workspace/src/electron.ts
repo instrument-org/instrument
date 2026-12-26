@@ -445,6 +445,7 @@ export {
   loadChatIndex,
   withholdChats,
 } from "./lib/record-folders";
+export { deletedChatsStopped } from "./lib/delete-chat";
 export { keptDeletions } from "./lib/workspace-index";
 export { workDir } from "./lib/work-dir";
 export { outputFolderPath } from "./lib/chat/output-folder";

@@ -17,7 +17,8 @@ export function removingBeside(chatsDir: string): string {
  * - `removing/<id>/`, a chat being removed for good (`remove-chat-folders.ts`),
  *   made before anything of it goes and gone last: the copier leaves the chat
  *   alone but for taking it out of the workspace folder, the index leaves it
- *   out, and the next launch finishes it;
+ *   out, and the next launch finishes it. `removing/.work/<id>` is a file for
+ *   each work folder that would not go yet;
  * - `trashed/<id>`, an empty file saying a chat trashed here is still to be
  *   taken out of the workspace folder, so the copier neither takes it in
  *   again nor sends it;

@@ -82,7 +82,7 @@ export async function trashInvalidChatFolder(
   }
   return ResultAsync.fromPromise(
     (async () => {
-      const removed = await removeChatFolders(name, { recordsToTrash: true });
+      const removed = await removeChatFolders(name, { toTrash: true });
       if (removed === "changed") {
         throw new Error("Something new came into the folder.");
       }

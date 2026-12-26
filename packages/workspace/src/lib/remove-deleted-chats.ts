@@ -174,7 +174,6 @@ async function remove(name: string): Promise<boolean> {
         : await removeJudged(id);
       if (done === "gone") {
         forgetSeenDeleted(id);
-        await getWorkspaceConfig().onChatRemoved?.(id);
         chatDeletion({ chat: id, did: "removed" });
       }
       if (done !== "changed") {

@@ -113,27 +113,23 @@ function showsIcon() {
 }
 
 /**
- * The icon for a state, in the color the bar it sits in needs. On a Mac the
- * plain icon is a template image, which the system tints for the menu bar;
- * one with a colored dot cannot be, so its glyph is black or white by the
- * system's appearance. Black or white on a Windows taskbar by its theme;
- * white on a Linux top bar. Loaded by path rather than by file name, since
+ * The icon for a state, in the one color the bar it sits in needs. On a Mac
+ * it is a template image, which the system tints for the menu bar. Black or
+ * white on a Windows taskbar by its theme; white on a Linux top bar. Loaded by path rather than by file name, since
  * the bundler renames assets.
  */
 function iconFor(state: TrayIcon): NativeImage {
-  const template = IS_MAC && state === "idle";
   const white =
     IS_LINUX ||
     (process.platform === "win32" &&
-      nativeTheme.shouldUseDarkColorsForSystemIntegratedUI) ||
-    (IS_MAC && !template && nativeTheme.shouldUseDarkColors);
+      nativeTheme.shouldUseDarkColorsForSystemIntegratedUI);
   const [oneX, twoX] = ICONS[white ? "white" : "black"][state];
   const image = nativeImage.createFromPath(oneX);
   image.addRepresentation({
     buffer: nativeImage.createFromPath(twoX).toPNG(),
     scaleFactor: 2,
   });
-  image.setTemplateImage(template);
+  image.setTemplateImage(IS_MAC);
   return image;
 }
 

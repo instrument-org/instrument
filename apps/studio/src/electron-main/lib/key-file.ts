@@ -89,7 +89,7 @@ export async function readSealed(text: string): Promise<string> {
 }
 
 /** `json` encrypted, or undefined where there is no keyring to encrypt with (a Linux desktop without one, or CI). */
-export async function seal(json: string): Promise<string | undefined> {
+async function seal(json: string): Promise<string | undefined> {
   if (is.dev) {
     return json;
   }

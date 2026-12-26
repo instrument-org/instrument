@@ -33,6 +33,9 @@ import {
   mergeViews,
   stepsView,
 } from "./records/views";
+import { settingsFileName } from "./records/file-names";
+import { recordLine } from "./records/record";
+import { DEVICE_B } from "./records/test-records";
 import { forgetChatFolders } from "./record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -169,6 +172,31 @@ function textPart(
     type: "text",
   };
 }
+
+it("renames a chat over a newer title from another computer that was not read yet", async () => {
+  const { chatId, sessionId } = await startChat();
+  const title = async () =>
+    (await ChatReads.session({ chatId, sessionId }))._unsafeUnwrap().title;
+  // Read, so the chat is held as it was before the other computer's file.
+  await title();
+  await fs.writeFile(
+    path.join(records.dirOf(chatId), settingsFileName(DEVICE_B)),
+    recordLine({
+      at: new Date(NOW.getTime() + 3_600_000),
+      device: DEVICE_B,
+      field: "title",
+      seq: 0,
+      session: sessionId,
+      t: "set",
+      value: { auto: false, text: "Theirs" },
+    }),
+  );
+
+  await renameChat(chatId, "Mine");
+  await records.service.catchUp(chatId);
+
+  expect(await title()).toBe("Mine");
+});
 
 describe("a chat written through its records", () => {
   it("gives the conversation back as it was written", async () => {

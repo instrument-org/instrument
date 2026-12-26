@@ -254,6 +254,8 @@ export class SimulatedComputer {
   async rename(chat: ChatId, title: string): Promise<string | undefined> {
     let shown: string | undefined;
     await this.#inApp(async (records) => {
+      // As `ChatWrites.setting` does.
+      await records.catchUp(chat);
       await records.setting(chat, SESSION, {
         field: "title",
         value: { auto: false, text: title },

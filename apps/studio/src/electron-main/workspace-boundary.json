@@ -308,7 +308,6 @@
       "browser-view/page-edits.ts"
     ],
     "lastScheduledRunDue": ["schedules/start-schedules.ts"],
-    "linkDarklineIfInstalled": ["lib/create-workspace-actor.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
     "listApps": [
       "browser-view/browser-sites.ts",

@@ -26,7 +26,7 @@ describe("removeFormerRuntime", () => {
     return () => fs.rm(userDataDir, { force: true, recursive: true });
   });
 
-  it("deletes what the runtime folder holds now from the root of userData, and nothing else", async () => {
+  it("deletes what the runtime folder holds now from the root of userData and a downloaded Darkline, and nothing else", async () => {
     await plant(
       "bin/node",
       "skills/pdf/SKILL.md",
@@ -36,6 +36,7 @@ describe("removeFormerRuntime", () => {
       "uv/cache/CACHEDIR.TAG",
       "indexes/index.db",
       "runtime/bin/node",
+      "runtime/darkline/1.1.1/darkline",
       "runtime/skills/pdf/SKILL.md",
       "skills-notes.txt",
       "workspace/chats/a/chat.db",

@@ -40,7 +40,7 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 
 Programs Instrument runs on the person's files, on every computer. Programs the person installed themselves (pandoc, ImageMagick, gh) run too. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.
 
-- **darkline**: PDFs through Darkline (downloaded on first use): read, export to Markdown with tables, search, OCR, fill forms, redact, merge, split, edit text, render pages.
+- **darkline**: PDFs through Darkline: read, export to Markdown with tables, search, OCR, fill forms, redact, merge, split, edit text, render pages.
 - **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` computes formulas and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.

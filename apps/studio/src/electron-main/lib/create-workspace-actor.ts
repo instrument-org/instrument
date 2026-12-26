@@ -102,7 +102,6 @@ import {
   type DeviceId,
   ensurePythonBase,
   killAllBackgroundProcesses,
-  linkDarklineIfInstalled,
   linkOfficeIfInstalled,
   loadChatIndex,
   localRecordsLayout,
@@ -464,9 +463,6 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // installed, since a launch may have made the `bin/` links anew.
   linkOfficeIfInstalled().catch((error: unknown) => {
     logger.warn("Could not link soffice", error);
-  });
-  linkDarklineIfInstalled().catch((error: unknown) => {
-    logger.warn("Could not link darkline", error);
   });
 
   // The window a quit's question hangs from: none while the app runs behind

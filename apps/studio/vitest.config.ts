@@ -51,6 +51,7 @@ const GLOBAL_DEFINES = {
   __AGENT_BROWSER_DIR__: path.dirname(
     workspacePkgRequire.resolve("agent-browser/package.json"),
   ),
+  __DARKLINE_DIR__: path.resolve(__dirname, "resources/darkline"),
   __DATA_TOOLS_DIR__: path.resolve(__dirname, "resources/data-tools"),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
   __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),

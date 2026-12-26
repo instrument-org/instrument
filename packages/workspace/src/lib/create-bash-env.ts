@@ -93,7 +93,7 @@ import {
 import { downloadedOffice } from "./office/install";
 import { createDarklineCommand } from "./shell-commands/darkline";
 import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
-import { downloadedDarkline } from "./darkline/install";
+import { DARKLINE_PATH } from "./darkline";
 import {
   createFfprobeCommand,
   FFPROBE_COMMAND,
@@ -699,7 +699,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
 const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
   {
     [AGENT_BROWSER_COMMAND.name]: agentBrowserPath,
-    [DARKLINE_COMMAND.name]: () => downloadedDarkline()?.program,
+    [DARKLINE_COMMAND.name]: () => DARKLINE_PATH,
     [FFMPEG_COMMAND.name]: () => FFMPEG_PATH,
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),

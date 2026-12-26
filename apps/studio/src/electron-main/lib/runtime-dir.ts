@@ -19,19 +19,22 @@ const FORMER_RUNTIME_ENTRY =
   /^(?:bin|uv|skills(?:\.(?:preparing|previous)-\d+)?)$/;
 
 /**
- * Deletes what the runtime folder replaced at the root of `userDataDir`.
- * Nothing is carried over, since all of it is made again on use: the
- * managed Python and the caches by downloading them again.
+ * Deletes what the runtime folder replaced at the root of `userDataDir`, and
+ * the Darkline that builds before it shipped in the app downloaded into the
+ * runtime folder. Nothing is carried over, since the app has its own Darkline
+ * and the rest is made again on use: the managed Python and the caches by
+ * downloading them again.
  */
 export async function removeFormerRuntime(
   userDataDir = app.getPath("userData"),
 ): Promise<void> {
   const entries = await fs.readdir(userDataDir).catch(() => []);
   await Promise.all(
-    entries
-      .filter((entry) => FORMER_RUNTIME_ENTRY.test(entry))
-      .map((entry) =>
-        fs.rm(path.join(userDataDir, entry), { force: true, recursive: true }),
-      ),
+    [
+      ...entries.filter((entry) => FORMER_RUNTIME_ENTRY.test(entry)),
+      path.join("runtime", "darkline"),
+    ].map((entry) =>
+      fs.rm(path.join(userDataDir, entry), { force: true, recursive: true }),
+    ),
   );
 }

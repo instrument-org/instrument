@@ -426,6 +426,9 @@ async function downloadAndUnpack(
       path.join(staging, INSTALL_RECORD),
       `${JSON.stringify({ soffice: relative, version: OFFICE_VERSION })}\n`,
     );
+    // One there is broken, or it would have been used, and a rename does not
+    // replace a folder with files in it.
+    await fs.rm(versionDir(), { force: true, recursive: true });
     await fs.rename(staging, versionDir());
     progress(
       `Installed LibreOffice ${OFFICE_VERSION} in ${Math.round((Date.now() - started) / 1000)}s.`,

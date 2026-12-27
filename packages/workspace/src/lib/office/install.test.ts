@@ -59,4 +59,14 @@ describe("ensureOffice", () => {
       1,
     );
   });
+
+  it("replaces an installed copy whose program is gone", async () => {
+    execa.mockResolvedValue({ all: "", exitCode: 0 });
+    await ensureOffice();
+    const { soffice = "" } = downloadedOffice() ?? {};
+    await fs.rm(soffice);
+
+    expect(await ensureOffice()).toMatchObject({ soffice });
+    expect(downloadedOffice()).toMatchObject({ soffice });
+  });
 });

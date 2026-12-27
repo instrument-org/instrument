@@ -141,7 +141,10 @@ import {
   goBackToFullScreen,
   returnToFullScreen,
 } from "@/electron-main/windows/full-screen-return";
-import { trackWindowBounds } from "@/electron-main/windows/window-bounds";
+import {
+  noteMadeAt,
+  trackWindowBounds,
+} from "@/electron-main/windows/window-bounds";
 import { folderHref } from "@/shared/computer-href";
 import { is } from "@electron-toolkit/utils";
 import {
@@ -1431,6 +1434,9 @@ function createAppWindow(
     new BrowserWindow(
       appWindowOptions(id, { bounds: bounds ?? remembered.bounds, isSpare }),
     );
+  if (!early) {
+    noteMadeAt(window, bounds ?? remembered.bounds);
+  }
   const webContentsId = window.webContents.id;
   // Named before it loads: its preload asks for what it kept as it does.
   nameAppWindow(webContentsId, id);

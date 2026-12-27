@@ -56,7 +56,7 @@ export function onChat(
   return { screen: "conversation", tabs };
 }
 
-function reply(ctx: Context): string {
+export function reply(ctx: Context): string {
   return said(ctx.sessions)
     .map((one) => one.text)
     .join("\n");

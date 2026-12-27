@@ -127,6 +127,8 @@ import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
+import { DOCUMENTS_FOLDER_EVALS } from "./documents-folder";
+import { OFFICE_FILES_EVALS } from "./office-files";
 import { OFFICE_SKILLS_EVALS } from "./office-skills";
 import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { PICTURES_AND_COLORS_EVALS } from "./pictures-and-colors";
@@ -243,6 +245,8 @@ export const EVALS = [
   ...LOOK_BACK_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
+  ...DOCUMENTS_FOLDER_EVALS,
+  ...OFFICE_FILES_EVALS,
   ...OFFICE_SKILLS_EVALS,
   ...PICTURES_AND_COLORS_EVALS,
   ...DATA_TOOLS_EVALS,

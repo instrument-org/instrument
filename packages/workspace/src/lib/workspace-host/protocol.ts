@@ -713,6 +713,7 @@ export type StartValues = Pick<
   | "appVersion"
   | "deviceId"
   | "directoryIconsDir"
+  | "documentReader"
   | "knownFolders"
   | "legacyTasks"
   | "macAppsServer"

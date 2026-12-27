@@ -16,6 +16,7 @@ import {
 } from "@/electron-main/lib/mac-native";
 import { getDirectoryIconsDir } from "@/electron-main/lib/directory-icons";
 import { getRegistryDir } from "@/electron-main/lib/registry-dir";
+import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { getRuntimeDir } from "@/electron-main/lib/runtime-dir";
 import {
   getMxcExecPath,
@@ -61,6 +62,16 @@ export function appStartValues({
     machineDir: workspaceMachineDir(),
     programs: {
       directoryIconsDir: getDirectoryIconsDir(),
+      // Read in threads the agent's shell starts, as a file of its own.
+      documentReader: {
+        wasmPath: getResourcePath("vendor", "pdfium.wasm"),
+        workerPath: path.join(
+          app.getAppPath(),
+          "out",
+          "main",
+          "document-text-worker.js",
+        ),
+      },
       ...(process.platform === "darwin"
         ? {
             // The Mac apps' MCP server, run as Node by this executable, so

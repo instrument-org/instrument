@@ -1,6 +1,6 @@
 /**
  * A cell's number as a spreadsheet shows it under its number format code, for
- * a workbook's thumbnail. The common codes come out as Excel prints them:
+ * text read from a workbook. The common codes come out as Excel prints them:
  * General, fixed decimals with or without thousands, percents, scientific,
  * quoted and escaped text around the number, a section for negatives and for
  * zero, and dates and times. A code this does not read (fractions, a

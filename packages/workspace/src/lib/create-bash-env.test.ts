@@ -61,6 +61,7 @@ describe("createBashDescription", () => {
         "git",
         "node",
         "darkline",
+        "documents",
         "office",
         "pnpm",
         "pnx",

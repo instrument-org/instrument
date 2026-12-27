@@ -40,6 +40,7 @@ export const WORKER_CONFIG_KEYS = [
   "userDataDir",
   // Where the folder rules are read from, live, for each command.
   "workspaceMachineDir",
+  "documentReader",
   "macHelperBinPath",
   "seatbeltHelperPath",
   "mxcExecPath",

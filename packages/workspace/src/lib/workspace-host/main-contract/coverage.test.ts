@@ -81,6 +81,7 @@ const VALUES = {
   chatsDir: "host",
   deviceId: "start",
   directoryIconsDir: "start",
+  documentReader: "start",
   knownFolders: "start",
   legacyTasksDir: "host",
   macAppsServer: "start",

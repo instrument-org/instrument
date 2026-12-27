@@ -4,12 +4,7 @@ import { crc32, deflateSync } from "node:zlib";
 
 // With its extension, since a test runs the worker in Node from source.
 import { imageViewSize, PREVIEW_LIMITS } from "../image-view-size.ts";
-
-/** Pages by number, the first being 1, both ends included. */
-export interface PageRange {
-  first: number;
-  last: number;
-}
+import { type PageRange, pagesIn } from "./page-ranges.ts";
 
 /** Which pages of a PDF to go through, and where to pick up again. */
 interface PagesWanted {
@@ -68,17 +63,6 @@ export type PdfAnswer =
   | { state: "locked" }
   /** PDFium found no document in the bytes. */
   | { state: "unreadable" };
-
-/** The pages of a document `ranges` name, each once, in order. */
-export function pagesIn(ranges: PageRange[], pageCount: number): number[] {
-  const pages = new Set<number>();
-  for (const { first, last } of ranges) {
-    for (let page = first; page <= Math.min(last, pageCount); page++) {
-      pages.add(page);
-    }
-  }
-  return [...pages].toSorted((a, b) => a - b);
-}
 
 /** PDFium's FPDF_ERR_PASSWORD. */
 const ERROR_PASSWORD = 4;

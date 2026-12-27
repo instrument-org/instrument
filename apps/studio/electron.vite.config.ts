@@ -562,6 +562,11 @@ export default defineConfig(({ command }) => {
             "bash-worker": createRequire(import.meta.url).resolve(
               "@instrument-org/workspace/bash-worker",
             ),
+            // Reads documents in a thread the agent's shell starts
+            // (`main-services/start-values.ts` says where it is).
+            "document-text-worker": createRequire(import.meta.url).resolve(
+              "@instrument-org/workspace/document-text-worker",
+            ),
             // The Mac apps' MCP server, which the app runs as Node by its
             // own executable (`macAppsServerPath`), as its own file.
             "mac-apps-server": createRequire(import.meta.url).resolve(

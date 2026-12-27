@@ -47,6 +47,11 @@ import {
   readPdf,
   zoomPdfPage,
 } from "../lib/pdf-pages/read-pdf";
+import {
+  isOfficeFile,
+  OFFICE_READ_TOKENS,
+  readOfficeFile,
+} from "../lib/office-text/office-text";
 import { roomForRead } from "../lib/room-for-read";
 import { FFPROBE_COMMAND } from "../lib/shell-commands/ffprobe";
 import { systemNote } from "../model-text/notes/system-note";
@@ -162,6 +167,7 @@ function describeReadableMedia(model: AIGatewayModel.Type) {
   const canRead = [
     ...readable.map(({ plural }) => plural),
     seesPages ? "PDFs" : "the text of PDFs",
+    "Word, PowerPoint and Excel files",
   ];
   const cannotRead =
     unreadable.length > 0
@@ -172,6 +178,7 @@ function describeReadableMedia(model: AIGatewayModel.Type) {
     seesPages
       ? `Open a PDF here to answer from it: you get its text and a picture of each page, up to ${MAX_PAGE_PICTURES} at a time.`
       : "",
+    "Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out.",
     cannotRead,
   ]
     .filter(Boolean)
@@ -518,6 +525,56 @@ async function readPdfFile({
   }
 }
 
+/** What a Word, PowerPoint or Excel file says, as text. */
+async function readOffice({
+  bytes,
+  fixedPath,
+  input,
+  modifiedAt,
+  room,
+  signal,
+}: {
+  bytes: Buffer;
+  fixedPath: string;
+  input: { limit?: number; offset?: number; pages?: string };
+  modifiedAt: number;
+  room: (wanted: number) => Promise<number>;
+  signal: AbortSignal;
+}) {
+  const typed = input.pages?.trim() ?? "";
+  const ranges = typed === "" ? undefined : parsePages(typed);
+  if (typed !== "" && ranges === undefined) {
+    return executeError(
+      `\`${INPUT_PARAMS.pages}\` names slides by number, as "3", "11-20" or "3,5,8-10", and "${typed}" doesn't.`,
+    );
+  }
+  const read = await readOfficeFile({
+    bytes,
+    filePath: fixedPath,
+    limit: input.limit,
+    offset: input.offset,
+    room: await room(OFFICE_READ_TOKENS),
+    signal,
+    slides: ranges && { ranges, typed },
+  });
+  if ("refused" in read) {
+    return executeError(read.refused);
+  }
+  const lines = read.content.split("\n").length;
+  return ok({
+    content: read.content,
+    displayedLines: lines,
+    filePath: fixedPath,
+    hasMoreLines: false,
+    modifiedAt,
+    office: { summary: read.summary },
+    offset: 1,
+    state: "exists" as const,
+    totalLines: lines,
+    truncatedByBytes: false,
+  });
+}
+
 /** The bytes at the head of a file that tell text from binary. */
 const BINARY_SNIFF_BYTES = 1024;
 
@@ -603,6 +660,16 @@ async function readOpenedFile({
       ? bytesSource(opened.bytes)
       : await fileSource(opened.handle);
   const head = Buffer.from(await source.read(0, BINARY_SNIFF_BYTES));
+  if (isOfficeFile(target, head)) {
+    return readOffice({
+      bytes: await whole(),
+      fixedPath: displayPath,
+      input,
+      modifiedAt,
+      room,
+      signal,
+    });
+  }
   // isBinaryFile looks at no more than the first 512 bytes.
   if (!(await isBinaryFile(head))) {
     // UTF-16 is read whole and paged as UTF-8, since the pager finds lines
@@ -714,7 +781,7 @@ const readFileCapability = defineCapability({
       .string()
       .optional()
       .meta({
-        description: `PDFs only. The pages to read, as "3", "11-20" or "3,5,8-10" (defaults to all of them, as text, with pictures of the first ${MAX_PAGE_PICTURES})`,
+        description: `PDFs and PowerPoint files only. The pages or slides to read, as "3", "11-20" or "3,5,8-10" (defaults to all of them, as text, with pictures of a PDF's first ${MAX_PAGE_PICTURES})`,
       }),
     [INPUT_PARAMS.region]: RegionSchema.optional().meta({
       description:
@@ -1069,6 +1136,13 @@ const readFileCapability = defineCapability({
           };
         }
 
+        if (output.office) {
+          return {
+            type: "text",
+            value: `${output.office.summary}\n\n${output.content}`,
+          };
+        }
+
         if (output.content === "") {
           // Without this an empty file renders as a single blank numbered line,
           // which is indistinguishable from a file holding one empty line.
@@ -1140,6 +1214,10 @@ const readFileCapability = defineCapability({
           filePath: z.string(),
           hasMoreLines: z.boolean(),
           modifiedAt: z.number(),
+          // What a Word, PowerPoint or Excel file is and has in all, and what is
+          // not in `content`. A build that knows none of this shows the text
+          // alone, which says itself where something is left out.
+          office: z.object({ summary: z.string() }).optional(),
           offset: z.number(),
           // A PDF's pages, whose text is `content`. A build that knows none of
           // this shows the text alone.

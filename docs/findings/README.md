@@ -102,6 +102,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.
 - [Non-Anthropic models get no cache breakpoints](non-anthropic-models-get-no-cache-breakpoints.md): resolved 2026-09-10, no code change: the gate is right and stays.
+- [`darkline ocr` crashes when the app is on another drive](ocr-crashes-when-the-app-is-on-another-drive.md)
 - [One permission decision, expressed four times](one-permission-decision-expressed-four-times.md): open.
 - [`agent-browser open` returned before the page had loaded](open-returns-before-the-page-loads.md): fixed and measured, 2026-09-21;
 - [What the orchestrator can reach, and whether attachment is the right shape for it](orchestrator-file-access-model.md): still open, checked 2026-10-02.

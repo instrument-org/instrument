@@ -1069,6 +1069,11 @@ export interface WorkspaceConfig {
   trashItemUndoably?: (path: AbsolutePath) => Promise<null | string>;
   /** Puts back what `trashItemUndoably` moved, by its id; throws with why it can't. */
   putBackFromTrash?: (id: string) => Promise<void>;
+  /**
+   * The built worker that reads documents (`document-text/worker.ts`) and the
+   * PDFium it uses. Absent, the worker runs from source (tests, scripts).
+   */
+  documentReader?: { wasmPath: string; workerPath: string };
   // Path to the bundled `uv` binary (escape hatch for python/pip/uv commands).
   uvBinPath: AbsolutePath;
   // The bundled uutils binaries (`coreutils`, `find`, `xargs`, `diffutils`,

@@ -3048,12 +3048,14 @@ code[data-stream-frame=""] {
    either shade. Its green and red are the other theme's, the ones drawn on a
    surface like it. */
 .toast-hud {
-  --toast-bg: rgb(28 28 32 / 0.76);
-  --toast-fg: rgb(255 255 255 / 0.94);
-  --toast-muted: rgb(255 255 255 / 0.7);
-  --toast-fill: rgb(255 255 255 / 0.12);
-  --toast-fill-hover: rgb(255 255 255 / 0.2);
-  --toast-edge: rgb(255 255 255 / 0.1);
+  --toast-bg: rgb(28 28 32 / 0.92);
+  --toast-fg: rgb(255 255 255 / 0.96);
+  --toast-muted: rgb(255 255 255 / 0.72);
+  --toast-fill: rgb(255 255 255 / 0.16);
+  --toast-fill-hover: rgb(255 255 255 / 0.24);
+  /* What sets a toast apart from a page of its own shade, such as a light
+     web page in dark mode. */
+  --toast-edge: rgb(255 255 255 / 0.16);
   --toast-shine: rgb(255 255 255 / 0.08);
   --toast-shadow: rgb(0 0 0 / 0.18);
   --toast-success: var(--success-300);
@@ -3062,7 +3064,7 @@ code[data-stream-frame=""] {
   --toast-warning: var(--warning-300);
   /* Under what leads a toast: a file's or a chat's icon, and a logo, whose
      own color may be as dark as the glass, so it sits on a darker ground. */
-  --toast-tile: rgb(255 255 255 / 0.1);
+  --toast-tile: rgb(255 255 255 / 0.12);
   --toast-plate: rgb(0 0 0 / 0.38);
   /* Developer mode's blue, which a page of the other shade draws: light mode
      reaches for 700, so on this dark glass 700 is the light blue. */
@@ -3093,19 +3095,19 @@ code[data-stream-frame=""] {
 }
 
 .dark .toast-hud {
-  --toast-bg: rgb(250 249 247 / 0.84);
+  --toast-bg: rgb(250 249 247 / 0.96);
   --toast-fg: #1c1a19;
-  --toast-muted: rgb(28 26 25 / 0.7);
-  --toast-fill: rgb(0 0 0 / 0.07);
-  --toast-fill-hover: rgb(0 0 0 / 0.12);
-  --toast-edge: rgb(0 0 0 / 0.08);
+  --toast-muted: rgb(28 26 25 / 0.72);
+  --toast-fill: rgb(0 0 0 / 0.09);
+  --toast-fill-hover: rgb(0 0 0 / 0.14);
+  --toast-edge: rgb(0 0 0 / 0.16);
   --toast-shine: rgb(255 255 255 / 0.9);
   --toast-shadow: rgb(0 0 0 / 0.3);
   --toast-success: var(--success-700);
   --toast-error: var(--error-500);
   /* Amber that still reads yellow on the light glass. */
   --toast-warning: #d19a00;
-  --toast-tile: rgb(0 0 0 / 0.05);
+  --toast-tile: rgb(0 0 0 / 0.07);
   --toast-plate: rgb(0 0 0 / 0.05);
   /* Dark mode reaches for developer 300, so on this light glass 300 is the
      dark blue. */

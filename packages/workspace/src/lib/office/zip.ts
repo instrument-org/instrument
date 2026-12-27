@@ -29,11 +29,15 @@ type Entry = {
 };
 
 export class ZipPackage {
-  private constructor(
-    private readonly bytes: Buffer,
-    private readonly entries: Entry[],
-    private readonly comment: Buffer,
-  ) {}
+  private readonly bytes: Buffer;
+  private readonly entries: Entry[];
+  private readonly comment: Buffer;
+
+  private constructor(bytes: Buffer, entries: Entry[], comment: Buffer) {
+    this.bytes = bytes;
+    this.entries = entries;
+    this.comment = comment;
+  }
 
   static read(bytes: Uint8Array): ZipPackage {
     const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -97,8 +101,8 @@ export class ZipPackage {
     return this.entries.some((entry) => entry.name === name);
   }
 
-  /** A part's bytes, inflated. */
-  get(name: string): Buffer | undefined {
+  /** A part's bytes, inflated, up to `maxBytes`. */
+  get(name: string, maxBytes = MAX_PART_BYTES): Buffer | undefined {
     const entry = this.entries.find((each) => each.name === name);
     if (!entry) {
       return undefined;
@@ -117,7 +121,7 @@ export class ZipPackage {
       return Buffer.from(data);
     }
     if (entry.method === 8) {
-      if (entry.size > MAX_PART_BYTES) {
+      if (entry.size > maxBytes) {
         throw new Error(`ZIP part ${name} is too large to read`);
       }
       // No larger than the directory says, so a part that claims to be small

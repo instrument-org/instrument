@@ -23,6 +23,7 @@ import { DEVICE_A, header } from "../records/test-records";
 import { markChat } from "../../test/helpers/chat-marks";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
+import { docxBytes } from "../../test/helpers/office-bytes";
 import { createTsxBashWorker } from "../../test/helpers/tsx-bash-worker";
 import {
   type BashEnvOptions,
@@ -189,6 +190,16 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
   });
 
   // The worker has no projects store: main reads the projects for it.
+  it("reads documents, asking for nothing only main has", async () => {
+    await fs.writeFile(
+      path.join(workDir(chatId), "work", "kite.docx"),
+      docxBytes("<w:p><w:r><w:t>red kite</w:t></w:r></w:p>"),
+    );
+    expect(
+      await remoteBash().exec("documents search -l kite work"),
+    ).toMatchObject({ exitCode: 0, stdout: "work/kite.docx\n" });
+  });
+
   it("names the folder of the project the chat is filed under", async () => {
     const made = await chatFor();
     await fs.mkdir(workDir(made), { recursive: true });

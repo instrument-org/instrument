@@ -20,8 +20,13 @@ import {
   type WorkspaceFsLayout,
   hostPathOf,
 } from "../workspace-fs-layout";
+import { documentsNotSearched } from "../../model-text/commands/documents-command";
+import { DOCUMENT_KINDS, extensionOf } from "../document-text/kinds";
+import { quoted } from "../office-text/phrases";
 import { recordRefusals } from "./command-runs";
-import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { kindsOf } from "./documents";
+// oxlint-disable-next-line studio/native-command-helper -- execShim lists the documents a search passed over and is never piped anything
+import { binaryStdout, execShim, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 
@@ -176,6 +181,12 @@ export function createRgCommand({
       return { exitCode: 2, stderr: `${searched.error}\n`, stdout: "" };
     }
     const leftOut = bridged.leftOut.map((line) => `${line}\n`).join("");
+    const documents = documentsPassedOver(args, {
+      env,
+      hostCwd,
+      layout,
+      readsStdin: stdin !== undefined || ctx.stdinConnected === true,
+    });
 
     return run(
       RG_DISK_PATH,
@@ -198,7 +209,7 @@ export function createRgCommand({
           ? { stdin: { input: Buffer.alloc(0) } }
           : {}),
       },
-      (result) => {
+      async (result) => {
         if (result.isMaxBuffer) {
           // The prefix it wrote is dropped rather than returned: piped onward
           // it reads as a complete listing, and a filter over it silently
@@ -216,12 +227,103 @@ export function createRgCommand({
         return {
           exitCode: leftOut === "" ? (result.exitCode ?? 1) : 2,
           ...streams,
-          stderr: `${streams.stderr}${leftOut}`,
+          stderr: `${streams.stderr}${leftOut}${await documents}`,
           ...binaryStdout(result),
         };
       },
     );
   });
+}
+
+/**
+ * Longest a search waits to learn which documents it passed over, past which
+ * it says nothing of them: a folder that size is no one's folder of documents.
+ */
+const DOCUMENTS_LOOK_MS = 1500;
+
+/** Flags that already say which files to search, or search none. */
+const CHOOSES_FILES =
+  /^(?:--(?:files|glob|iglob|type|type-not|type-list|version|help|pcre2-version)(?:=.*)?|-[a-zA-Z]*[gtTVh].*)$/;
+
+/**
+ * What to say of the documents where a search went, which ripgrep passes over
+ * as binary without a word, so nothing found reads as not there. Nothing where
+ * the search chose its files by name or type, or read a pipe.
+ */
+async function documentsPassedOver(
+  args: readonly string[],
+  {
+    env,
+    hostCwd,
+    layout,
+    readsStdin,
+  }: {
+    env: Record<string, string>;
+    hostCwd: string;
+    layout: WorkspaceFsLayout;
+    readsStdin: boolean;
+  },
+): Promise<string> {
+  if (args.some((arg) => CHOOSES_FILES.test(arg))) {
+    return "";
+  }
+  const words = args.filter((arg) => !arg.startsWith("-"));
+  const onDisk = words.filter(
+    (word, at) =>
+      word !== "" &&
+      // The first word is the pattern unless another names what to search.
+      (at > 0 || words.length > 1) &&
+      existsSync(hostOperand(hostCwd, word)),
+  );
+  if (onDisk.length === 0 && readsStdin) {
+    return "";
+  }
+  const searched = withAppDataLeftOut(onDisk, layout, hostCwd, {
+    sandboxed: nativeCommandsSandboxed(),
+  });
+  if ("error" in searched) {
+    return "";
+  }
+  const tooLong = AbortSignal.timeout(DOCUMENTS_LOOK_MS);
+  try {
+    const listed = await execShim(
+      RG_DISK_PATH,
+      [
+        "--no-config",
+        "--path-separator=/",
+        "--files",
+        "--no-messages",
+        ...Object.keys(DOCUMENT_KINDS).flatMap((extension) => [
+          "--iglob",
+          `*.${extension}`,
+        ]),
+        ...searched.args,
+      ],
+      {
+        // Not the command's signal, which ends once it hands its output on.
+        cancelSignal: tooLong,
+        cwd: hostCwd,
+        env,
+        maxBuffer: { stdout: RG_MAX_STDOUT },
+        stdin: "ignore",
+      },
+    );
+    // One named as an operand is listed whatever its extension.
+    const files = String(listed.stdout)
+      .split("\n")
+      .filter((file) => Object.hasOwn(DOCUMENT_KINDS, extensionOf(file)));
+    if (tooLong.aborted || files.length === 0) {
+      return "";
+    }
+    const pattern = words[0] !== undefined && !onDisk.includes(words[0]);
+    const where = onDisk.length > 0 ? ` ${onDisk.map(quoted).join(" ")}` : "";
+    return `${documentsNotSearched(
+      kindsOf(files),
+      `documents search ${pattern ? quoted(words[0] ?? "") : "'<pattern>'"}${where}`,
+    )}\n`;
+  } catch {
+    return "";
+  }
 }
 
 /**

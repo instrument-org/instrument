@@ -19,6 +19,7 @@ import {
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { docxBytes } from "../test/helpers/office-bytes";
 import { pdfBytes } from "../test/helpers/pdf-bytes";
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { runTool } from "../test/helpers/run-tool";
@@ -163,6 +164,39 @@ afterAll(async () => {
 });
 
 describe("ReadFile", () => {
+  it("gives a Word file's text under what it is, by line or whole", async () => {
+    const filePath = await probe(
+      "notice.docx",
+      docxBytes(
+        ["Mow the green", "Rake the path"]
+          .map((text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`)
+          .join(""),
+      ),
+    );
+    const value = await readText({ filePath });
+    // A build that knows nothing of `office` shows this alone, as a whole file.
+    expect(value).toMatchObject({
+      content: "Mow the green\nRake the path",
+      hasMoreLines: false,
+      offset: 1,
+      totalLines: 2,
+    });
+    const shown = ReadFile.toModelOutput({
+      input: { explanation: "read", filePath },
+      output: value,
+      toolCallId: "1",
+    });
+    expect(shown.type === "text" && shown.value).toMatch(
+      /^Word file: `\.\/notice\.docx`, its whole text\..*\n\nMow the green\n/,
+    );
+    expect((await readText({ filePath, offset: 2 })).content).toBe(
+      "[Line 1 is not here.]\nRake the path",
+    );
+    expect(
+      (await read({ filePath, pages: "two" }))._unsafeUnwrapErr().message,
+    ).toContain('"two" doesn\'t');
+  });
+
   it("lists a directory's entries instead of reading it", async () => {
     expect(await readValue({ filePath: "./a-folder" })).toMatchObject({
       entries: ["built-in.ts", "external-module.ts"],
@@ -447,10 +481,10 @@ describe("ReadFile", () => {
       textOnly: await mediaLine(["inputText", "outputText", "tools"]),
     }).toMatchInlineSnapshot(`
       {
-        "everyMedium": "- You can read images, audio files, video files, and PDFs by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time.",
-        "noAudioOrVideo": "- You can read images and PDFs by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
-        "onlyPictures": "- You can read images and PDFs by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
-        "textOnly": "- You can read the text of PDFs by using this tool. This model cannot take images, audio files, or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
+        "everyMedium": "- You can read images, audio files, video files, PDFs, and Word, PowerPoint and Excel files by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out.",
+        "noAudioOrVideo": "- You can read images, PDFs, and Word, PowerPoint and Excel files by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
+        "onlyPictures": "- You can read images, PDFs, and Word, PowerPoint and Excel files by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
+        "textOnly": "- You can read the text of PDFs and Word, PowerPoint and Excel files by using this tool. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out. This model cannot take images, audio files, or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
       }
     `);
   });

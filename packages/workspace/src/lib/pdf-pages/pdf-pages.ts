@@ -1,9 +1,8 @@
 import { createRequire } from "node:module";
 
 import { runInWorker, type WorkerFactory } from "../run-in-worker";
+import { type PageRange, pagesIn } from "./page-ranges";
 import {
-  type PageRange,
-  pagesIn,
   type PdfAnswer,
   type PdfJob,
   type PdfPage,

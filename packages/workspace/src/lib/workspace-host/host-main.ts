@@ -2,6 +2,8 @@ import ms from "ms";
 
 import { setHtmlToMarkdownWorkerFactory } from "../html-to-markdown/convert";
 import createHtmlToMarkdownWorker from "../html-to-markdown/worker?nodeWorker";
+import { setOfficeTextWorkerFactory } from "../office-text/office-text";
+import createOfficeTextWorker from "../office-text/worker?nodeWorker";
 import { setPdfWorker } from "../pdf-pages/pdf-pages";
 import createPdfPagesWorker from "../pdf-pages/worker?nodeWorker";
 import { pdfiumWasmPath } from "../pictures/pdfium-wasm";
@@ -89,10 +91,11 @@ watchParent({
 
 // Where each worker's code is, which only this build knows: Studio's build
 // emits each as a chunk of its own. Pages web_fetch reads turn into Markdown
-// in a thread, under a time limit, as PDFs are read, pictures are encoded, joined and drawn
+// in a thread, under a time limit, as PDFs and Office files are read, pictures are encoded, joined and drawn
 // in a thread of their own, and folder watchers open and close in a thread
 // of their own, where a slow close holds no chat.
 setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+setOfficeTextWorkerFactory(createOfficeTextWorker);
 setPdfWorker({ start: createPdfPagesWorker, wasmPath: pdfiumWasmPath() });
 setPictureWorkerFactory(createPictureWorker);
 installWatcherWorker();

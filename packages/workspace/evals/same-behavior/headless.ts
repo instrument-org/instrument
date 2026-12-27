@@ -162,6 +162,7 @@ const START_VALUE_NAMES = Object.keys({
   appVersion: true,
   deviceId: true,
   directoryIconsDir: true,
+  documentReader: true,
   knownFolders: true,
   legacyTasks: true,
   macAppsServer: true,

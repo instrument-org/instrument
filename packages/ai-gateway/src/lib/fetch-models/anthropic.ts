@@ -6,7 +6,6 @@ import { AIGatewayModelURI } from "../../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
 import { canonicalizeAnthropicModelId } from "../canonicalize-model-id";
-import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { generateModelName } from "../generate-model-name";
 import { featuresByModelId } from "../get-model-features";
@@ -15,6 +14,7 @@ import { modelReleaseDate, parseModelDate } from "../parse-model-date";
 import { apiURL } from "../providers/api-url";
 import { getProviderMetadata } from "../providers/metadata";
 import { setProviderAuthHeaders } from "../providers/set-auth-headers";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
 const ModelSchema = z.object({
   created_at: z.string().optional(),
@@ -23,14 +23,7 @@ const ModelSchema = z.object({
   type: z.string().optional(),
 });
 
-type Model = z.infer<typeof ModelSchema>;
-
-const AnthropicModelsResponseSchema = z.object({
-  data: z.array(ModelSchema),
-  first_id: z.string().optional(),
-  has_more: z.boolean().optional(),
-  last_id: z.string().optional(),
-});
+const PageSchema = z.object({ has_more: z.boolean().optional() });
 
 type MinimalProviderConfig = Pick<
   AIGatewayProviderConfig.Type,
@@ -39,83 +32,69 @@ type MinimalProviderConfig = Pick<
 
 export function fetchAndParseAnthropicModels(
   config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
 ) {
   return Result.gen(function* () {
     const data = yield* fetchAnthropicModels(config);
     const metadata = getProviderMetadata(config.type);
 
-    const modelsResult = yield* Result.try(
-      () => AnthropicModelsResponseSchema.parse(data),
-      (error) =>
-        new TypedError.Parse(`Failed to validate models from ${config.type}`, {
-          cause: error,
-        }),
-    );
-
-    if (modelsResult.has_more) {
+    const listed = yield* listedModels(data, "data", config);
+    if (PageSchema.safeParse(data).data?.has_more) {
       console.warn(
         "Anthropic models response indicates pagination (has_more: true), but pagination is not supported",
       );
     }
 
     const author = config.type;
-    const modelMap = new Map<
-      string,
-      {
-        canonicalModelId: AIGatewayModel.CanonicalId;
-        model: Model;
-      }
-    >();
+    const read = yield* readModels({
+      config,
+      listed,
+      onDropped,
+      schema: ModelSchema,
+      toModel: (model) => {
+        const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(
+          canonicalizeAnthropicModelId(model.id),
+        );
+        const params = { provider: config.type, providerConfigId: config.id };
+        const tags: AIGatewayModel.ModelTag[] = [];
+        if (isModelNew(model.created_at)) {
+          tags.push("new");
+        }
 
-    for (const model of modelsResult.data) {
-      const normalizedModelId = canonicalizeAnthropicModelId(model.id);
-      const canonicalModelId =
-        AIGatewayModel.CanonicalIdSchema.parse(normalizedModelId);
+        return {
+          createdAt: parseModelDate(model.created_at),
+          model: addHeuristicTags(
+            {
+              author,
+              canonicalId,
+              ...featuresByModelId(canonicalId),
+              name: model.display_name ?? generateModelName(canonicalId),
+              params,
+              providerId: AIGatewayModel.ProviderIdSchema.parse(model.id),
+              providerName: config.displayName ?? metadata.name,
+              releasedAt: modelReleaseDate(model.created_at),
+              tags,
+              uri: AIGatewayModelURI.fromModel({
+                author,
+                canonicalId,
+                params,
+              }),
+            },
+            config,
+          ),
+        };
+      },
+    });
 
-      const existing = modelMap.get(canonicalModelId);
-      const shouldReplace =
-        !existing ||
-        parseModelDate(model.created_at) >
-          parseModelDate(existing.model.created_at);
-
-      if (shouldReplace) {
-        modelMap.set(canonicalModelId, {
-          canonicalModelId,
-          model,
-        });
+    // A dated release and its alias are one model, listed as the newer.
+    const newest = new Map<string, (typeof read)[number]>();
+    for (const each of read) {
+      const kept = newest.get(each.model.canonicalId);
+      if (!kept || each.createdAt > kept.createdAt) {
+        newest.set(each.model.canonicalId, each);
       }
     }
-
-    return [...modelMap.values()].map(({ canonicalModelId, model }) => {
-      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
-
-      const tags: AIGatewayModel.ModelTag[] = [];
-      if (isModelNew(model.created_at)) {
-        tags.push("new");
-      }
-
-      const params = { provider: config.type, providerConfigId: config.id };
-
-      return addHeuristicTags(
-        {
-          author,
-          canonicalId: canonicalModelId,
-          ...featuresByModelId(canonicalModelId),
-          name: model.display_name ?? generateModelName(canonicalModelId),
-          params,
-          providerId,
-          providerName: config.displayName ?? metadata.name,
-          releasedAt: modelReleaseDate(model.created_at),
-          tags,
-          uri: AIGatewayModelURI.fromModel({
-            author,
-            canonicalId: canonicalModelId,
-            params,
-          }),
-        },
-        config,
-      );
-    });
+    return [...newest.values()].map(({ model }) => model);
   });
 }
 

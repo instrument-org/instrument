@@ -4,8 +4,8 @@ import { z } from "zod";
 import { AIGatewayModel } from "../../schemas/model";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
-import { TypedError } from "../errors";
 import { mapOpenRouterShapedModel } from "./map-openrouter-shaped-model";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
 const OpenRouterModelSchema = z.object({
   architecture: z.object({
@@ -76,59 +76,49 @@ const OpenRouterModelSchema = z.object({
   supported_parameters: z.array(z.string()).nullish(),
 });
 
-const OpenRouterModelsResponseSchema = z.object({
-  data: z.array(OpenRouterModelSchema),
-});
-
 export function parseOpenRouterModelsList({
   config,
   data,
+  onDropped,
 }: {
   config: AIGatewayProviderConfig.Type;
   data: unknown;
+  onDropped?: OnDropped;
 }) {
   return Result.gen(function* () {
-    const modelsResult = yield* Result.try(
-      () => OpenRouterModelsResponseSchema.parse(data),
-      (error) =>
-        new TypedError.Parse(`Failed to validate models from ${config.type}`, {
-          cause: error,
-        }),
-    );
+    const listed = yield* listedModels(data, "data", config);
+    const validModels = yield* readModels({
+      config,
+      listed,
+      onDropped,
+      schema: OpenRouterModelSchema,
+      toModel: (model) => {
+        const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
+        const split = splitOpenRouterProviderId(providerId);
+        if (!split) {
+          return undefined;
+        }
 
-    const validModels: AIGatewayModel.Type[] = [];
-    for (const model of modelsResult.data) {
-      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
-      const split = splitOpenRouterProviderId(providerId);
-      // A single catalog entry with an id shape we cannot split must not take
-      // down the provider's whole list, so skip it like the other filters do.
-      if (!split) {
-        continue;
-      }
+        const { author, modelId } = split;
+        // A batch variant is the same model behind a queued endpoint that answers
+        // within hours, so it can never serve a turn the user is waiting on.
+        if (modelId.endsWith(":batch")) {
+          return undefined;
+        }
 
-      const { author, modelId } = split;
-      // A batch variant is the same model behind a queued endpoint that answers
-      // within hours, so it can never serve a turn the user is waiting on.
-      if (modelId.endsWith(":batch")) {
-        continue;
-      }
+        const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(modelId);
 
-      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(modelId);
+        const mapped = mapOpenRouterShapedModel({
+          author,
+          canonicalId,
+          config,
+          model,
+          providerId,
+        });
 
-      const mapped = mapOpenRouterShapedModel({
-        author,
-        canonicalId,
-        config,
-        model,
-        providerId,
-      });
-
-      if (!mapped.features.includes("tools")) {
-        continue;
-      }
-
-      validModels.push(mapped);
-    }
+        return mapped.features.includes("tools") ? mapped : undefined;
+      },
+    });
 
     const baseModelsWithExacto = new Set<string>();
 

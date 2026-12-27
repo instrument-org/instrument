@@ -5,16 +5,14 @@ import { AIGatewayModel } from "../../schemas/model";
 import { AIGatewayModelURI } from "../../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
-import { TypedError } from "../errors";
 import { generateModelName } from "../generate-model-name";
 import { featuresByModelId } from "../get-model-features";
 import { openCodeAuthor } from "../opencode";
 import { getProviderMetadata } from "../providers/metadata";
 import { fetchOpenAICompatibleModels } from "./openai-compatible";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
-const ModelsResponseSchema = z.object({
-  data: z.array(z.object({ id: z.string() })),
-});
+const ModelSchema = z.object({ id: z.string() });
 
 /**
  * OpenCode's model list, in OpenAI's shape but carrying only ids worth
@@ -24,37 +22,37 @@ const ModelsResponseSchema = z.object({
  */
 export function fetchAndParseOpenCodeModels(
   config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
 ) {
   return Result.gen(function* () {
     const data = yield* fetchOpenAICompatibleModels(config);
-    const response = yield* Result.try(
-      () => ModelsResponseSchema.parse(data),
-      (error) =>
-        new TypedError.Parse(`Failed to validate models from ${config.type}`, {
-          cause: error,
-        }),
-    );
-
+    const listed = yield* listedModels(data, "data", config);
     const metadata = getProviderMetadata(config.type);
-    return response.data.map(({ id }) => {
-      const providerId = AIGatewayModel.ProviderIdSchema.parse(id);
-      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(id);
-      const author = openCodeAuthor(id);
-      const params = { provider: config.type, providerConfigId: config.id };
-      return addHeuristicTags(
-        {
-          author,
-          canonicalId,
-          ...featuresByModelId(canonicalId),
-          name: generateModelName(canonicalId),
-          params,
-          providerId,
-          providerName: config.displayName ?? metadata.name,
-          tags: [],
-          uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
-        },
-        config,
-      );
+    return yield* readModels({
+      config,
+      listed,
+      onDropped,
+      schema: ModelSchema,
+      toModel: ({ id }) => {
+        const providerId = AIGatewayModel.ProviderIdSchema.parse(id);
+        const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(id);
+        const author = openCodeAuthor(id);
+        const params = { provider: config.type, providerConfigId: config.id };
+        return addHeuristicTags(
+          {
+            author,
+            canonicalId,
+            ...featuresByModelId(canonicalId),
+            name: generateModelName(canonicalId),
+            params,
+            providerId,
+            providerName: config.displayName ?? metadata.name,
+            tags: [],
+            uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
+          },
+          config,
+        );
+      },
     });
   });
 }

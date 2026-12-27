@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { askLocalServer, type LocalServerConfig } from "./ask-local-server";
+import { arrayOfFitting } from "./read-models";
 
 /**
  * Tokens of context a chat needs to work in. A chat's first request (system
@@ -26,7 +27,7 @@ const LlamaCppPropsSchema = z.object({
 
 /** LM Studio's own API: the window each loaded model was loaded with. */
 const LMStudioModelsSchema = z.object({
-  data: z.array(
+  data: arrayOfFitting(
     z.object({
       id: z.string().optional(),
       loaded_context_length: TokensSchema.optional(),
@@ -37,7 +38,7 @@ const LMStudioModelsSchema = z.object({
 
 /** Ollama: the window each running model was loaded with. */
 const OllamaRunningSchema = z.object({
-  models: z.array(
+  models: arrayOfFitting(
     z.object({
       context_length: TokensSchema.optional(),
       name: z.string().optional(),
@@ -47,7 +48,7 @@ const OllamaRunningSchema = z.object({
 
 /** vLLM and SGLang: the window each served model has, in the model list. */
 const VLLMModelsSchema = z.object({
-  data: z.array(
+  data: arrayOfFitting(
     z.object({
       id: z.string().optional(),
       max_model_len: TokensSchema.nullish(),

@@ -178,7 +178,7 @@ A message asked of one computer, or begun by it, can be moved to another (`moveT
 - **Each computer's run is kept apart** (`run-order.ts`). What the first writes after the second began has ids among or after the second's, and is read above the notes the second's turn begins with, so the session's end, its history and its transcript are the newest run's. The feed sends the order with a message that does not go by its id.
 - **The second's turn is told of the first** (`movedFrom` on its computer notes): that it stopped partway, may still be at work, or finished.
 
-Where another device uses the workspace, a computer that slept holds the next step of any turn for `WAKE_HOLD_MS` (`wake-hold.ts`), so a stop, a move or a message made meanwhile has a chance to arrive before it goes on. It never waits longer, so a computer that is offline goes on. A command already running, or a request the provider already took, is not held.
+Where another device uses the workspace, a computer that slept, or was offline for a minute or more, holds the next step of any turn for `WAKE_HOLD_MS` from waking or from the connection's return (`wake-hold.ts`), so a stop, a move or a message made meanwhile has a chance to arrive before it goes on. It never waits for the connection itself, so a computer that wakes offline goes on. A command already running, or a request the provider already took, is not held.
 
 ### A turn another computer began by itself
 

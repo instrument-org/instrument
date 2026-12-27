@@ -155,11 +155,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### R. `visiblePieceOf` treats clips larger than the visible viewport as visible when `clip.scale < 1`, truncating the capture
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [capture-clip.ts:113](/packages/workspace/src/lib/pictures/capture-clip.ts#L113), [capture-clip.ts:196](/packages/workspace/src/lib/pictures/capture-clip.ts#L196)
 - What: `visiblePieceOf` computes `width = Math.floor(viewport.clientWidth / clip.scale)` and checks `clip.x + clip.width <= viewport.pageX + width`. When `clip.scale < 1` (e.g. `0.5` on a `1000px` viewport, giving `width = 2000`), a clip extending past `viewport.clientWidth` passes `inside`, so `captureClip` sends `captureBeyondViewport: false` and Chromium truncates the capture to the visible viewport.
 - Fix: Bound `inside` by `Math.min(viewport.clientWidth, width)` and `Math.min(viewport.clientHeight, height)` (and guard non-positive/non-finite `clip.scale`).
+- Note: confirmed with a capture in the app. agent-browser only ever asks for a scale of 1, so it takes a script of the agent's own over the browser's debugging address to reach it.
 
 ### S. `srgbConversionOf` throws `RangeError` on a truncated single-gamma (`count === 1`) ICC `curv` tag
 

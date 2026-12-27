@@ -325,6 +325,32 @@ describe("captureClip", () => {
     });
   });
 
+  it.each([
+    { beyond: false, height: 800, name: "inside the viewport", width: 1280 },
+    { beyond: true, height: 800, name: "wider than it", width: 2000 },
+    { beyond: true, height: 1400, name: "taller than it", width: 1280 },
+  ])(
+    "reaches beyond the viewport only where a clip scaled down does: one $name",
+    async ({ beyond, height, width }) => {
+      const send = guest(200);
+
+      await captureClip({
+        join,
+        request: {
+          captureBeyondViewport: false,
+          clip: { height, scale: 0.5, width, x: 0, y: 0 },
+          format: "png",
+        },
+        send,
+        viewport: VIEWPORT,
+      });
+
+      expect(
+        send.mock.calls.map(([request]) => request.captureBeyondViewport),
+      ).toEqual([beyond]);
+    },
+  );
+
   it("takes a zoomed page's clip in pieces the size its zoom draws the viewport", async () => {
     const send = guest(200);
 

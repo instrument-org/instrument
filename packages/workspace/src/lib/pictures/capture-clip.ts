@@ -98,8 +98,9 @@ export function viewportPiecesOf(
 }
 
 /**
- * The piece that is the visible viewport, for a clip that lies inside it,
- * which is then taken without reaching beyond the viewport: the capture
+ * The piece that is the visible viewport, for a clip that lies inside it
+ * and comes out no larger than it, which is then taken without reaching
+ * beyond the viewport: the capture
  * agent-browser asks for of an element in view, which fires no `resize` on
  * the page. Undefined for a clip that does not.
  */
@@ -115,8 +116,12 @@ function visiblePieceOf(
   const inside =
     clip.x >= viewport.pageX &&
     clip.y >= viewport.pageY &&
-    clip.x + clip.width <= viewport.pageX + width &&
-    clip.y + clip.height <= viewport.pageY + height;
+    // Scaled down, a clip larger than the viewport comes out no larger than
+    // it, but the page past the viewport is not drawn.
+    clip.x + clip.width <=
+      viewport.pageX + Math.min(viewport.clientWidth, width) &&
+    clip.y + clip.height <=
+      viewport.pageY + Math.min(viewport.clientHeight, height);
   return inside
     ? {
         clip: {

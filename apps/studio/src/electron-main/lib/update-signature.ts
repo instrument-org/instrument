@@ -261,14 +261,17 @@ function windowsPowerShellEnv() {
 
 /**
  * Reads the signature of every executable under `folder`, in one PowerShell
- * process. Windows only.
+ * process. Windows only. `folder` is written out in full first: Windows gives
+ * an account whose folder name is over 8 characters a temp folder in short
+ * form (`C:\Users\WINDOW~1`), PowerShell lists the files in it by their long
+ * paths, and each report's path is what is left of one past the folder's.
  */
 export async function readSignatures(
   folder: string,
 ): Promise<SignatureReport[]> {
   const script = [
     "$ErrorActionPreference = 'Stop'",
-    "$root = (Resolve-Path -LiteralPath $env:INSTRUMENT_SIGNATURE_ROOT).Path",
+    "$root = $env:INSTRUMENT_SIGNATURE_ROOT",
     "$files = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.node' }",
     "$out = foreach ($f in $files) {",
     "  $s = Get-AuthenticodeSignature -LiteralPath $f.FullName",
@@ -287,7 +290,10 @@ export async function readSignatures(
       script,
     ],
     {
-      env: { ...windowsPowerShellEnv(), INSTRUMENT_SIGNATURE_ROOT: folder },
+      env: {
+        ...windowsPowerShellEnv(),
+        INSTRUMENT_SIGNATURE_ROOT: fs.realpathSync.native(folder),
+      },
       maxBuffer: 64 * 1024 * 1024,
       timeout: 5 * 60_000,
       windowsHide: true,

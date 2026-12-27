@@ -236,7 +236,7 @@ Load the `instrument-commit-message` skill before writing any commit message (a 
 
 A commit that fixes a problem report carries `Report: <fingerprint>` (`feedback:<id>`), `Report: <fingerprint> (partly)` when it leaves part open, or `Related-report: <fingerprint>` for a change that fixes nothing; one made for a teammate's Slack ask carries `Slack: <link to the thread's first message>`. Once it is on `main` the reports worker ties, resolves and replies, so nothing is resolved by hand and you never post to the thread.
 
-Reading a report, writing back to the person who sent it, or tying a commit after the fact: `problem-reports` skill.
+Reading a report or a PostHog error-tracking link, closing an issue no commit fixes, writing back to the person who sent a report, or tying a commit after the fact: `problem-reports` skill.
 
 ## Repository knowledge base
 

@@ -1,11 +1,20 @@
 ---
 name: problem-reports
-description: "Read problem reports people send from the app (feedback, crashes, hangs, errors) and tie fixes to them. Use when reading a report or a #customers card, writing back to the person who sent one, recording what you learned about one, tying a commit to a report or a Slack thread, including one that went out without its line, or when the person pastes or relays an ask from someone outside the app (a text, an email, a DM), which can be filed as a report."
+description: "Read problem reports people send from the app (feedback, crashes, hangs, errors) and PostHog Error Tracking issues, and tie fixes to them. Use when given a PostHog error-tracking link (us.posthog.com/.../error-tracking/<id>), reading or resolving an error issue, reading a report or a #customers card, writing back to the person who sent one, recording what you learned about one, tying a commit to a report or a Slack thread, including one that went out without its line, or when the person pastes or relays an ask from someone outside the app (a text, an email, a DM), which can be filed as a report."
 ---
 
 # Problem reports
 
 Feedback, crashes, hangs and errors people send from the app are problem reports, each with a fingerprint (`feedback:<id>`), read with the reports CLI in the `internal` reference (`agent-reference get internal --path`). A #customers card's text names the report's id, linked to its page (`reports.instrument.work/reports/<id>`), which `pnpm --filter @instrument/reports reports files <id>` reads there; `reports show <fingerprint>` lists the issue's reports, the commits made for it and its history.
+
+## PostHog error issues
+
+An issue in PostHog Error Tracking (an exception from Studio, the API or the website) is in the same CLI, with the fingerprint `posthog:<the id in its link>`:
+
+- `reports show posthog:<id>` gives its status, counts and history. Its events and their properties are only in PostHog.
+- A commit that fixes it carries `Report: posthog:<id>`, as for a report.
+- One no commit fixes (a bot, a canceled load) is closed with `reports resolve posthog:<id> --note "<why>"`, once the person agrees. PostHog reopens it if the error happens again; `reports archive` keeps it closed.
+- The reports worker copies the status to PostHog within ten minutes and updates the #alerts card, so closing one needs no PostHog key and no browser.
 
 ## Tying a fix to its report
 

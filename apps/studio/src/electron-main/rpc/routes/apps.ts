@@ -100,7 +100,6 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
-import { recordPersonAction } from "../../lib/actions";
 import { AppStatusSchema, statusOf } from "../../lib/app-connection";
 import { usedInBrowser } from "@/electron-main/browser-view/browser-sites";
 import { readSiteNames } from "@/electron-main/browser-view/site-names";
@@ -1602,59 +1601,13 @@ const rename = base
   });
 
 /**
- * Take the key or sign-in away; the app stays, for connecting again. An
- * app's slug ends every connection it has, and one connection's name
- * (`asana.api`, or `asana.tools` for the app's own) ends that one. The
- * person asked from the app's page, so the action log keeps it, by the
- * app's name.
+ * The workspace's app of a service was removed, so the hosts the connect
+ * banner offered it on are forgotten and the banner can offer it there again.
  */
-const disconnect = base
-  .input(z.object({ slug: AppSlugSchema }))
-  .handler(async ({ input }) => {
-    const { appConnections, appStore } = hostClient().internal;
-    const name = await actionName(input.slug);
-    if (splitWay(input.slug).way === undefined) {
-      await appConnections.disconnectWholeApp({ slug: input.slug });
-    } else {
-      const { app } = await appStore.loadApp({ slug: input.slug });
-      await appConnections.disconnectApp({ slug: app?.slug ?? input.slug });
-    }
-    recordPersonAction({ did: "disconnected", kind: "app", name });
-  });
-
-/** An app as the action log names it, and one of its connections as the `app` command does too. */
-async function actionName(slug: string): Promise<string> {
-  const name = await appName(slug);
-  return splitWay(slug).way === undefined
-    ? name
-    : `one connection to ${name} (${slug})`;
-}
-
-/**
- * The app out of the apps store, with everything the other stores hold about
- * it, and the hosts the connect banner offered its service on forgotten, so
- * the banner can offer it there again. One of its further connections goes
- * alone, and leaves the rest of the app as it is.
- */
-const remove = base
-  .input(z.object({ slug: AppSlugSchema }))
-  .handler(async ({ input }) => {
-    const host = hostClient().internal;
-    const loaded = await host.appStore.loadApp({ slug: input.slug });
-    const name = await actionName(input.slug);
-    const entry =
-      loaded.app !== undefined && splitWay(input.slug).way === undefined
-        ? catalogEntryForApp(input.slug, loaded.app.manifest)
-        : undefined;
-    await host.appConnections.disconnectWholeApp({
-      event: "removed",
-      slug: input.slug,
-    });
-    await host.apps.forgetSharedLook({ slug: input.slug });
-    await host.apps.removeApp({ slug: input.slug });
-    await host.apps.removeLocalServer({ slug: input.slug });
-    await host.appStore.appChanged({ slug: input.slug });
-    recordPersonAction({ did: "removed", kind: "app", name });
+const connectBannerServiceRemoved = base
+  .input(z.object({ service: z.string().min(1) }))
+  .handler(({ input }) => {
+    const entry = getAppCatalog().find(({ slug }) => slug === input.service);
     if (entry !== undefined) {
       forgetConnectBannerHosts(
         connectBannerHostsOffering({ entry, hosts: readConnectBannerHosts() }),
@@ -1924,9 +1877,9 @@ export const apps = {
   catalogByMeaning,
   connectBannerAt,
   connectBannerFailed,
+  connectBannerServiceRemoved,
   connectBannerShown,
   serviceAt,
-  disconnect,
   dropToSetUp,
   closeReadyToSetUp,
   closeStepsCard,
@@ -1942,7 +1895,6 @@ export const apps = {
   packagePublished,
   readyToSetUpClosed,
   read,
-  remove,
   rename,
   setLook,
   siteNameAt,

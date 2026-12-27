@@ -110,7 +110,7 @@ export function AiAppAccounts({
 
 export function DisconnectSite({ name, slug }: { name: string; slug: string }) {
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${name}`, { cause: error });
       },

@@ -21,7 +21,10 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      call: () => null,
+      call: (route, input) => {
+        served.mutations.push([route, input]);
+        return route === "workspace.apps.remove" ? {} : null;
+      },
       mutate: (route, input) => {
         served.mutations.push([route, input]);
         return served.answers[route]?.(input as { slug: string }) ?? null;
@@ -456,7 +459,7 @@ describe("an app with several connections", () => {
       await screen.findByRole("menuitem", { name: "Disconnect" }),
     );
     await vi.waitFor(() => {
-      expect(sent("apps.disconnect")).toEqual([{ slug: "asana" }]);
+      expect(sent("workspace.apps.disconnect")).toEqual([{ slug: "asana" }]);
     });
   });
 
@@ -470,7 +473,7 @@ describe("an app with several connections", () => {
       await screen.findByRole("menuitem", { name: "Disconnect" }),
     );
     await vi.waitFor(() => {
-      expect(sent("apps.disconnect")).toEqual([{ slug }]);
+      expect(sent("workspace.apps.disconnect")).toEqual([{ slug }]);
     });
   });
 
@@ -488,7 +491,7 @@ describe("an app with several connections", () => {
     ).toBeTruthy();
     press("Remove");
     await vi.waitFor(() => {
-      expect(sent("apps.remove")).toEqual([{ slug: "asana.api" }]);
+      expect(sent("workspace.apps.remove")).toEqual([{ slug: "asana.api" }]);
     });
   });
 

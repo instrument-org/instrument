@@ -107,6 +107,7 @@ import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -1112,13 +1113,12 @@ function NewAccountRow({
       startNow();
     }
   }, [startDue]);
-  const remove = useMutation(
-    rpcClient.apps.remove.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t cancel adding the account", { cause: error });
-      },
-    }),
-  );
+  const remove = useMutation({
+    mutationFn: removeApp,
+    onError: (error) => {
+      toast.error("Couldn’t cancel adding the account", { cause: error });
+    },
+  });
   // Which side the sign-in page is on, when it is across from this page.
   const tabs = windowTabs.allTabs;
   const pageTab = tabs.find((tab) => tab.id === groupTab?.id);

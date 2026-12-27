@@ -47,6 +47,7 @@ import { WindowContext } from "@/client/components/window/context";
 import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -230,22 +231,21 @@ function useAppMenu({
     },
   });
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${name}`, { cause: error });
       },
     }),
   );
-  const remove = useMutation(
-    rpcClient.apps.remove.mutationOptions({
-      onError: (error) => {
-        toast.error(`Couldn’t remove ${name}`, { cause: error });
-      },
-      onSuccess: () => {
-        onRemoved?.();
-      },
-    }),
-  );
+  const remove = useMutation({
+    mutationFn: removeApp,
+    onError: (error) => {
+      toast.error(`Couldn’t remove ${name}`, { cause: error });
+    },
+    onSuccess: () => {
+      onRemoved?.();
+    },
+  });
 
   const items = ({ Item, Separator }: MenuComponents) => {
     const check = [

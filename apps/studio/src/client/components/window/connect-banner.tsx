@@ -7,6 +7,7 @@ import {
 } from "@/client/components/ui/popover";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { WINDOW_LAYERS } from "@/client/lib/window-layers";
@@ -433,7 +434,7 @@ function Banner({
         action: {
           label: UNDO_LABEL,
           onClick: () => {
-            rpcClient.apps.remove.call({ slug }).catch((error: unknown) => {
+            removeApp({ slug }).catch((error: unknown) => {
               toast.error(`Couldn’t remove ${offer.name}`, { cause: error });
             });
           },

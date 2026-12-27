@@ -71,7 +71,6 @@ vi.mock("@/client/rpc/client", async () => {
           },
         },
         markWebSignedIn: { mutationOptions: mutation(mocks.markWebSignedIn) },
-        remove: { call: mocks.remove },
         serviceAt: {
           queryOptions: (options: { input: unknown }) => ({
             ...options,
@@ -83,6 +82,7 @@ vi.mock("@/client/rpc/client", async () => {
       },
       workspace: {
         apps: {
+          remove: { call: mocks.remove },
           setUp: { mutationOptions: mutation(mocks.setUp) },
         },
       },

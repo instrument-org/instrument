@@ -2,12 +2,18 @@ import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { forgetSharedLook } from "../../lib/apps/account-look";
+import { recordAction } from "../../lib/actions/log";
+import { catalogEntryForApp } from "../../lib/apps/catalog";
 import {
   bundledMacApp,
   macosRefusalError,
 } from "../../lib/apps/bundled-mac-app";
+import { splitWay } from "../../lib/apps/app-ways";
 import { appChanged } from "../../lib/apps/changed";
 import {
+  disconnectApp,
+  disconnectWholeApp,
   forgetAccount,
   readConnection,
   recordHostsAnswered,
@@ -28,7 +34,10 @@ import {
   type AppSlug,
   AppSlugSchema,
 } from "../../lib/apps/manifest";
-import { describeLocalLaunch } from "../../lib/apps/mcp/local-server";
+import {
+  describeLocalLaunch,
+  removeLocalServer,
+} from "../../lib/apps/mcp/local-server";
 import { setUpFromDirectory } from "../../lib/apps/set-up";
 import { settleConnection } from "../../lib/apps/settle-connection";
 import {
@@ -36,6 +45,7 @@ import {
   type AppInfo,
   dropServiceToSetUp,
   loadApp,
+  removeApp,
 } from "../../lib/apps/store";
 import { type AppTestReport, runAppTest } from "../../lib/apps/test-app";
 import { waitInChat } from "../../lib/chat/asks";
@@ -559,10 +569,74 @@ const replaceCredential = appBase
     return { outcome: "replaced" } as const;
   });
 
+/**
+ * Take the key or sign-in away; the app stays, for connecting again. An
+ * app's slug ends every connection it has, and one connection's name
+ * (`asana.api`, or `asana.tools` for the app's own) ends that one. The
+ * person asked from the app's page, so the action log keeps it, by the
+ * app's name.
+ */
+const disconnect = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .handler(async ({ input: { slug } }) => {
+    const loaded = await loadApp(slug);
+    const app = loaded.isOk() ? loaded.value : undefined;
+    if (splitWay(slug).way === undefined) {
+      await disconnectWholeApp(slug);
+    } else {
+      await disconnectApp(app?.slug ?? slug);
+    }
+    recordAction({
+      did: "disconnected",
+      kind: "app",
+      name: actionName(slug, app),
+    });
+  });
+
+/** An app as the action log names it, and one of its connections as the `app` command does too. */
+function actionName(slug: AppSlug, app: AppInfo | undefined): string {
+  const name = app?.name ?? slug;
+  return splitWay(slug).way === undefined
+    ? name
+    : `one connection to ${name} (${slug})`;
+}
+
+/**
+ * The app out of the apps store, with everything the other stores hold about
+ * it. One of its further connections goes alone, and leaves the rest of the
+ * app as it is. Answers the directory's service a whole app reached, where
+ * there is one, which the window tells the connect banner (`removeApp` in
+ * the window's `lib`).
+ */
+const remove = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(z.object({ service: z.string().optional() }))
+  .handler(async ({ input: { slug } }) => {
+    const loaded = await loadApp(slug);
+    const app = loaded.isOk() ? loaded.value : undefined;
+    const service =
+      app !== undefined && splitWay(slug).way === undefined
+        ? catalogEntryForApp(slug, app.manifest)?.slug
+        : undefined;
+    await disconnectWholeApp(slug, { event: "removed" });
+    await forgetSharedLook(slug);
+    await removeApp(slug);
+    await removeLocalServer(slug);
+    await appChanged(slug);
+    recordAction({
+      did: "removed",
+      kind: "app",
+      name: actionName(slug, app),
+    });
+    return { ...(service !== undefined && { service }) };
+  });
+
 export const apps = {
   allow,
   allowKeyHosts,
+  disconnect,
   dismiss,
+  remove,
   replaceCredential,
   setCredential,
   setUp,

@@ -54,6 +54,7 @@ import {
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
 import { useModalBack } from "@/client/hooks/use-modal-back";
+import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { hostsInWords } from "@instrument-org/shared/key-address-copy";
@@ -394,7 +395,7 @@ function ConnectionMenu({
     ? connection.slug
     : `${app.slug}.${ownWayId(connection) ?? ""}`;
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${name}`, {
           cause: error,
@@ -403,13 +404,12 @@ function ConnectionMenu({
       },
     }),
   );
-  const remove = useMutation(
-    rpcClient.apps.remove.mutationOptions({
-      onError: (error) => {
-        toast.error(`Couldn’t remove ${name}`, { cause: error, line: title });
-      },
-    }),
-  );
+  const remove = useMutation({
+    mutationFn: removeApp,
+    onError: (error) => {
+      toast.error(`Couldn’t remove ${name}`, { cause: error, line: title });
+    },
+  });
   const isKey = isKeyed(connection);
   return (
     <>

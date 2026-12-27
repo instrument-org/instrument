@@ -194,7 +194,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-130 procedures only main may call, and the 211 of the window port below.
+125 procedures only main may call, and the 213 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -216,8 +216,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.recordAction` | call |
 | `internal.activity.removeActions` | call |
 | `internal.activity.removeOwnActivity` | call |
-| `internal.appConnections.disconnectApp` | call |
-| `internal.appConnections.disconnectWholeApp` | call |
 | `internal.appConnections.namedAppAccounts` | call |
 | `internal.appSignIns.start` | call |
 | `internal.appSignIns.stop` | call |
@@ -238,13 +236,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.computersConnectedOn` | call |
 | `internal.apps.connections` | call |
 | `internal.apps.dropServiceToSetUp` | call |
-| `internal.apps.forgetSharedLook` | call |
 | `internal.apps.keyHosts` | call |
 | `internal.apps.listMcpTools` | call |
 | `internal.apps.markSignedOutOfSite` | call |
 | `internal.apps.nameAppAccount` | call |
-| `internal.apps.removeApp` | call |
-| `internal.apps.removeLocalServer` | call |
 | `internal.apps.renameApp` | call |
 | `internal.apps.runAppTest` | call |
 | `internal.apps.searchAppCatalogByMeaning` | call |
@@ -355,7 +350,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-211 procedures, served to each window on a port of its own and to main on the host port.
+213 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -363,7 +358,9 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.activity.list` | call |
 | `workspace.apps.allow` | call |
 | `workspace.apps.allowKeyHosts` | call |
+| `workspace.apps.disconnect` | call |
 | `workspace.apps.dismiss` | call |
+| `workspace.apps.remove` | call |
 | `workspace.apps.replaceCredential` | call |
 | `workspace.apps.setCredential` | call |
 | `workspace.apps.setUp` | call |

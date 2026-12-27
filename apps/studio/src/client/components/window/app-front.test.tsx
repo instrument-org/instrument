@@ -30,7 +30,7 @@ vi.mock("@/client/rpc/client", async () => ({
     {
       call: (route, input) => {
         served.calls.push([route, input]);
-        return null;
+        return route === "workspace.apps.remove" ? {} : null;
       },
       mutate: (route, input) => {
         served.mutations.push([route, input]);
@@ -290,7 +290,7 @@ describe("a service's command line", () => {
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.disconnect", { slug: "gmail-cli" }],
+        ["workspace.apps.disconnect", { slug: "gmail-cli" }],
       ]);
     });
   });
@@ -367,8 +367,8 @@ describe("adding an account", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
-      expect(served.mutations).toContainEqual([
-        "apps.remove",
+      expect(served.calls).toContainEqual([
+        "workspace.apps.remove",
         { slug: "gmail-3" },
       ]);
     });

@@ -101,7 +101,7 @@ export function CommandLineRow({
   app: Extract<App, { type: "cli" }>;
 }) {
   const disconnect = useMutation(
-    rpcClient.apps.disconnect.mutationOptions({
+    rpcClient.workspace.apps.disconnect.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t disconnect ${command}`, { cause: error });
       },

@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 
+import { recordAction } from "../../lib/actions/log";
 import { waitInChat } from "../../lib/chat/asks";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
@@ -56,6 +57,12 @@ vi.mock(import("../../lib/chat/asks"), async (importOriginal) => ({
   waitInChat: vi.fn(),
 }));
 
+// The person's action log, whose own tests are its own.
+vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  recordAction: vi.fn(() => true),
+}));
+
 const tested = vi.mocked(runAppTest);
 const kept = getWorkspaceConfig().apps;
 
@@ -91,6 +98,7 @@ beforeEach(() => {
   said = [];
   canSave = true;
   vi.mocked(waitInChat).mockClear();
+  vi.mocked(recordAction).mockClear();
   onTestFinished(
     publisher.subscribe("app.event", ({ event, slug }) => {
       said.push({ event, slug });
@@ -288,6 +296,79 @@ describe("dismiss", () => {
       ...(asked.hosts && { declinedHosts: asked.hosts }),
     });
     expect(said).toEqual([{ event: "declined", slug: "drive" }]);
+  });
+});
+
+describe("taking an app away", () => {
+  const NOTION = {
+    auth: { kind: "oauth" },
+    type: "mcp",
+    url: "https://mcp.notion.com/mcp",
+  };
+  const NOTION_API = {
+    auth: { kind: "bearer" },
+    service: "notion",
+    test: { path: "/v1/users/me" },
+    type: "api",
+    url: "https://api.notion.com",
+  };
+  const isHere = async (slug: string) => (await loadApp(slug)).isOk();
+
+  beforeEach(async () => {
+    await seed("notion", NOTION, { status: "connected" });
+    await seed("notion.api", NOTION_API, { status: "connected" });
+  });
+
+  it("ends every connection of an app at once, and leaves it set up", async () => {
+    await call(apps.disconnect, { slug: "notion" }, options());
+
+    expect(await readConnection("notion")).toBeUndefined();
+    expect(await readConnection("notion.api")).toBeUndefined();
+    expect(await isHere("notion")).toBe(true);
+    expect(said).toEqual([{ event: "disconnected", slug: "notion" }]);
+    expect(recordAction).toHaveBeenCalledWith({
+      did: "disconnected",
+      kind: "app",
+      name: "Notion",
+    });
+  });
+
+  it("ends the app's own connection alone by its name among the others", async () => {
+    await call(apps.disconnect, { slug: "notion.tools" }, options());
+
+    expect(await readConnection("notion")).toBeUndefined();
+    expect((await readConnection("notion.api"))?.status).toBe("connected");
+    expect(recordAction).toHaveBeenCalledWith({
+      did: "disconnected",
+      kind: "app",
+      name: "one connection to Notion (notion.tools)",
+    });
+  });
+
+  it("takes an app out with its connections, by the name it had, and answers the service it reached", async () => {
+    await expect(
+      call(apps.remove, { slug: "notion" }, options()),
+    ).resolves.toEqual({ service: "notion" });
+
+    expect(await isHere("notion")).toBe(false);
+    expect(await isHere("notion.api")).toBe(false);
+    expect(await readConnection("notion.api")).toBeUndefined();
+    expect(said).toEqual([{ event: "removed", slug: "notion" }]);
+    expect(recordAction).toHaveBeenCalledWith({
+      did: "removed",
+      kind: "app",
+      name: "Notion",
+    });
+  });
+
+  it("takes one further connection out alone, whose service still has its app", async () => {
+    await expect(
+      call(apps.remove, { slug: "notion.api" }, options()),
+    ).resolves.toEqual({});
+
+    expect(await isHere("notion")).toBe(true);
+    expect(await isHere("notion.api")).toBe(false);
+    expect((await readConnection("notion"))?.status).toBe("connected");
   });
 });
 

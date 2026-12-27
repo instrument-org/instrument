@@ -37,7 +37,6 @@ vi.mock("@/client/rpc/client", async () => {
         markWebSignedIn: {
           mutationOptions: mutation(mocks.markWebSignedIn),
         },
-        remove: { mutationOptions: mutation(() => Promise.resolve()) },
         serviceAt: {
           queryOptions: () => ({
             queryFn: mocks.service,
@@ -74,6 +73,7 @@ vi.mock("@/client/rpc/client", async () => {
       },
       workspace: {
         apps: {
+          remove: { mutationOptions: mutation(() => Promise.resolve()) },
           setUp: { mutationOptions: mutation(mocks.setUp) },
         },
 

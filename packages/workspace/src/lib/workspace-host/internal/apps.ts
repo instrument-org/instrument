@@ -13,7 +13,6 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import {
   AccountLookRefused,
   accountLooks,
-  forgetSharedLook,
   setAccountLook,
 } from "../../apps/account-look";
 import {
@@ -33,7 +32,6 @@ import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
 import { toWireError } from "../../bash-worker/protocol";
 import { signedInOnSite } from "../../apps/settle-connection";
 import { markSignedOutOfSite } from "../../apps/signed-out-of-site";
-import { removeLocalServer } from "../../apps/mcp/local-server";
 import { withAppMcpClient } from "../../apps/mcp/run";
 import {
   addWay,
@@ -49,7 +47,6 @@ import {
   AppRenameRefused,
   dropServiceToSetUp,
   loadApp,
-  removeApp,
   renameApp,
 } from "../../apps/store";
 import { runAppTest } from "../../apps/test-app";
@@ -275,10 +272,6 @@ export const apps = {
   dropServiceToSetUp: base
     .input(type<{ service: string }>())
     .handler(({ input }) => dropServiceToSetUp(input.service)),
-  /** Forgets the look an app about to be removed shares with no other (`forgetSharedLook`). */
-  forgetSharedLook: base
-    .input(type<{ slug: Parameters<typeof forgetSharedLook>[0] }>())
-    .handler(({ input }) => forgetSharedLook(input.slug)),
   /**
    * The further addresses of each app's service its key goes to, by slug:
    * those one given now would go to as well (`given`), and those the saved
@@ -340,12 +333,6 @@ export const apps = {
         },
       );
     }),
-  removeApp: base
-    .input(type<{ slug: Parameters<typeof removeApp>[0] }>())
-    .handler(({ input }) => removeApp(input.slug)),
-  removeLocalServer: base
-    .input(type<{ slug: string }>())
-    .handler(({ input }) => removeLocalServer(input.slug)),
   /** Gives an app another name; a name the app refuses is a bad request. */
   renameApp: base
     .input(type<{ name: string; slug: Parameters<typeof renameApp>[0] }>())

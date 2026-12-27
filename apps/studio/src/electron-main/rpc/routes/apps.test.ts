@@ -891,29 +891,3 @@ describe("addConnection", () => {
     expect(mocks.appChanged).not.toHaveBeenCalled();
   });
 });
-
-describe("disconnect", () => {
-  it("ends every connection of an app at once", async () => {
-    await writeAsana();
-    await call(apps.disconnect, { slug: "asana" }, options);
-    expect(mocks.disconnectWholeApp).toHaveBeenCalledWith("asana");
-    expect(mocks.disconnectApp).not.toHaveBeenCalled();
-    expect(mocks.recordPersonAction).toHaveBeenCalledWith({
-      did: "disconnected",
-      kind: "app",
-      name: "Asana",
-    });
-  });
-
-  it("ends one connection alone by its own name", async () => {
-    await writeAsana();
-    await call(apps.disconnect, { slug: "asana.api" }, options);
-    expect(mocks.disconnectApp).toHaveBeenCalledWith("asana.api");
-    expect(mocks.disconnectWholeApp).not.toHaveBeenCalled();
-    expect(mocks.recordPersonAction).toHaveBeenCalledWith({
-      did: "disconnected",
-      kind: "app",
-      name: "one connection to Asana (asana.api)",
-    });
-  });
-});

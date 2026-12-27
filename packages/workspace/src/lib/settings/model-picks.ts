@@ -26,6 +26,7 @@ import {
 import { deviceHeldIn } from "../launch/launch-device-id";
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { report } from "../reporter";
+import { hasUnreadableCopy } from "../unreadable-copies";
 import { withUnknownFieldsOf } from "../synced-store/synced-record";
 import { type SyncedStore } from "../synced-store/synced-store";
 import {
@@ -642,6 +643,12 @@ class ModelPicks {
    * whose, dated at the epoch. Fails where the log cannot be read, with the
    * model used and the kind not read. A chat model that stood in for another
    * stands in for it still.
+   *
+   * Where `agent-state.json` was set aside as damaged
+   * (`setAsideDamagedRecords`), the kind was taken before and may have changed
+   * since. A chat model is then taken again only where the log's newest change
+   * is to it, and an image or video model, which the app clears with no line,
+   * never is. The store has what somebody chose since.
    */
   async #takenFrom(kind: ModelKind): Promise<KeptModel> {
     const { name, old: from } = KINDS[kind];
@@ -650,15 +657,22 @@ class ModelPicks {
     if (model === undefined) {
       return {};
     }
+    const isTakenBefore = hasUnreadableCopy(this.#file("agentState"));
+    if (isTakenBefore && kind !== "chat-model") {
+      return {};
+    }
     const choice = ModelChoiceSchema.safeParse(old.defaultModelChoice).data;
     const insteadOf = textIn(old, "defaultModelStandsInFor");
-    if (insteadOf !== undefined) {
-      return {
-        own: { at: 0, by: "unknown", model: insteadOf },
-        standIn: { choice, insteadOf, until: "plan", use: model },
-      };
+    const nobodys: KeptModel =
+      insteadOf === undefined
+        ? { own: { at: 0, by: "unknown", choice, model } }
+        : {
+            own: { at: 0, by: "unknown", model: insteadOf },
+            standIn: { choice, insteadOf, until: "plan", use: model },
+          };
+    if (insteadOf !== undefined && !isTakenBefore) {
+      return nobodys;
     }
-    const nobodys: KeptModel = { own: { at: 0, by: "unknown", choice, model } };
     let change: LoggedAction | undefined;
     try {
       change = await newestActionIn(
@@ -673,6 +687,9 @@ class ModelPicks {
       throw error;
     }
     if (change?.kind !== "setting" || change.value !== modelWords(model)) {
+      return isTakenBefore ? {} : nobodys;
+    }
+    if (insteadOf !== undefined) {
       return nobodys;
     }
     return change.by === "app"

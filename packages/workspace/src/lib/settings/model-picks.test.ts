@@ -1,4 +1,7 @@
-import { ModelChoiceSchema } from "@instrument-org/ai-gateway/schemas";
+import {
+  AIGatewayModelURI,
+  ModelChoiceSchema,
+} from "@instrument-org/ai-gateway/schemas";
 import {
   DEFAULT_MODEL_SETTING,
   IMAGE_MODEL_SETTING,
@@ -14,6 +17,7 @@ import { spyOnReports } from "../../test/helpers/report-spy";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { ActionLog, actionsDir } from "../actions/log";
 import { modelWords } from "../actions/model-words";
+import { setAsideDamagedRecord } from "../json-record-file";
 import { MACHINE_STATE_FILE_NAME } from "../launch/launch-device-id";
 import { type DeviceId } from "../records/device-id";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
@@ -242,6 +246,46 @@ describe("the default model as an earlier build kept it", () => {
     await retried();
     expect(inUse()?.from).toBe("app");
     expect(stored(await openStore()).pick).toBe("unset");
+  });
+});
+
+describe("the models an earlier build kept, once `agent-state.json` is set aside as damaged", () => {
+  /** The next launch after a power cut left the file not JSON. */
+  const launchAfterDamage = async () => {
+    write("agentState", '{"chatModel":');
+    await setAsideDamagedRecord(machineFile("agentState"));
+    await openStore();
+    await (await launch()).settle();
+  };
+
+  it("are not brought back where the app has changed them since", async () => {
+    write("preferences", { defaultModelURI: AUTO });
+    write("imageModel", { imageModelURI: OPUS });
+    logged(AUTO, "app");
+    logged(OPUS, "app", IMAGE_MODEL_SETTING);
+    const picks = await launch();
+    await picks.settle();
+    await picks.change(KIND, () => ({ app: { model: GPT } }));
+    logged(GPT, "app");
+    // As its connection is removed, which the log keeps no line of.
+    await picks.forget("image-model", AIGatewayModelURI.Schema.parse(OPUS));
+
+    await launchAfterDamage();
+    expect(inUse()).toBeUndefined();
+    expect(modelPicks().inUse("image-model")).toBeUndefined();
+    expect(stored(await openStore()).pick).toBe("unset");
+  });
+
+  it("go on standing in for Instrument's, where nothing has changed that since", async () => {
+    write("preferences", {
+      defaultModelStandsInFor: AUTO,
+      defaultModelURI: GPT,
+    });
+    logged(GPT);
+    await (await launch()).settle();
+
+    await launchAfterDamage();
+    expect(inUse()).toMatchObject({ from: "standIn", model: GPT });
   });
 });
 

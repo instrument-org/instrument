@@ -2773,13 +2773,15 @@ export namespace SessionMessageDataPart {
    * that request produced. Every later request says it again just before
    * that reply, so what was sent stays sent; a developer reads it as what
    * steered the step. A rollover notice is added again only under a new
-   * boundary, and a time notice when its status changes. `budget` is a note
-   * earlier builds sent when the window was filling: read, never written.
+   * boundary, and a time notice, or a late run's note, when its status
+   * changes. `budget` is a note earlier builds sent when the window was
+   * filling: read, never written.
    */
   const RequestNoteDataPartSchema = z.object({
     kind: z.enum([
       "budget",
       "correction",
+      "late-run",
       "output-limit",
       "repeated-steps",
       "rollover",
@@ -2789,7 +2791,7 @@ export namespace SessionMessageDataPart {
     ]),
     /**
      * Which of its kind the note is, which says when to record the next: a
-     * time notice's wait and since when.
+     * time notice's wait and since when, or the run time a late run was for.
      */
     status: z.string().optional(),
     text: z.string(),

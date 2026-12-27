@@ -21,6 +21,31 @@ function when(ms: number, timeZone: string): string {
   }).format(new Date(ms));
 }
 
+/** The time and how long after `due` it is: "It is now Tue, Dec 8, 7:00 AM CST, so this run is 13 hours late". */
+function lateAt(now: Date, due: number, timeZone: string): string {
+  return `It is now ${when(now.getTime(), timeZone)}, so this run is ${formatDistanceStrict(now, new Date(due))} late`;
+}
+
+const LEAVE_OUT_A_PASSED_JOB =
+  "If the job only made sense at its own time, don't do it: say in one line that you left it undone and why.";
+
+/**
+ * What a run is told whose first request goes out late, after the note that
+ * started it (`scheduledRunModelNote`) was written: said once, after
+ * everything stored (`lateRunNoteDue`).
+ */
+export function lateRunNote({
+  due,
+  now,
+  timeZone,
+}: {
+  due: number;
+  now: Date;
+  timeZone: string;
+}): string {
+  return systemNote`This scheduled run waited before it could begin. ${lateAt(now, due, timeZone)}, most likely because the computer was offline or asleep. ${LEAVE_OUT_A_PASSED_JOB} Otherwise go on with it.`;
+}
+
 /**
  * What starts a run of a scheduled chat, as the agent reads it in place of
  * a message: which run, when it was due, what passed by, and that nobody is
@@ -55,10 +80,8 @@ export function scheduledRunModelNote(
       : ` The run${skipped.length === 1 ? "" : "s"} due ${skipped.map((ms) => when(ms, timeZone)).join(", ")} passed without running.`;
   const isLate = due !== undefined && startedAt.getTime() - due > LATE_RUN_MS;
   const late = isLate
-    ? ` It is now ${when(startedAt.getTime(), timeZone)}, so this run is ${formatDistanceStrict(startedAt, new Date(due))} late, most likely because the computer was asleep or ${APP_NAME} was closed.`
+    ? ` ${lateAt(startedAt, due, timeZone)}, most likely because the computer was asleep or ${APP_NAME} was closed.`
     : "";
-  const job = isLate
-    ? "If the job only made sense at its own time, don't do it: say in one line that you left it undone and why. Otherwise do"
-    : "Do";
+  const job = isLate ? `${LEAVE_OUT_A_PASSED_JOB} Otherwise do` : "Do";
   return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.`;
 }

@@ -297,10 +297,43 @@ describe("a model somebody chose", () => {
     expect(again.isRead(KIND)).toBe(false);
     await again.settle();
     expect(inUse()).toMatchObject({ from: "own", model: GPT });
+    expect(again.isRead(KIND)).toBe(false);
+    // Going along with it, as every message from a new chat does.
+    expect(await again.pick(KIND, { by: "person", model: GPT })).toBe(false);
     expect(reports).toHaveBeenCalled();
     expect(fs.readFileSync(machineFile("agentState"), "utf8")).toBe(
       '{"chatModel":',
     );
+  });
+
+  it("leaves a stand-in where `agent-state.json` could not be read for a moment at launch", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    spyOnReports();
+    const own = { at: PICKED_AT, by: "person" as const, model: AUTO };
+    const standIn = { insteadOf: AUTO, until: "plan", use: GPT };
+    const store = await openStore();
+    await saveModelPick(
+      store,
+      modelPickKey(KIND, DEVICE_A),
+      { by: own.by, model: own.model },
+      { at: own.at },
+    );
+    write("agentState", '{"chatModel":');
+    const picks = await launch();
+    here.store = () => {
+      write("agentState", { chatModel: { own, standIn } });
+      return Promise.resolve(store);
+    };
+    await picks.settle();
+    expect(inUse()).toMatchObject({ from: "own", model: AUTO });
+    expect(kept()).toEqual({ chatModel: { own, standIn } });
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    await vi.waitFor(() =>
+      expect(inUse()).toMatchObject({ from: "standIn", model: GPT }),
+    );
+    expect(kept()).toMatchObject({ chatModel: { own, standIn } });
   });
 
   it("is written again, as of when it was chosen, once this computer has another device id", async () => {

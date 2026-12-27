@@ -123,13 +123,14 @@ interface Place {
  * A kind `agent-state.json` has no field of is taken once from the file
  * builds before it kept the model in (`takenFrom`), which stays as it is.
  * While a file here cannot be read, what it has is unknown (`isRead`) rather
- * than none, and it is reported, tried again and never written over.
+ * than none, and it is reported, tried again and never written over. Until it
+ * is read, or a model is picked, the one the store has is used.
  *
  * Changes run one at a time, in the order they were asked for.
  */
 class ModelPicks {
   #isStopped = false;
-  /** Each kind that was read. */
+  /** Each kind as it is used, one of `#unread` with what the store has alone. */
   readonly #kept = new Map<ModelKind, KeptModel>();
   readonly #place: Place;
   #queue: Promise<unknown> = Promise.resolve();
@@ -138,6 +139,8 @@ class ModelPicks {
   /** The last failure reported, so one that stands is said once. */
   #reported: string | undefined;
   #timer: NodeJS.Timeout | undefined;
+  /** The kinds whose files here were not read yet. */
+  readonly #unread = new Set(kinds());
   /** The kinds `agent-state.json` does not have as they are here. */
   readonly #unwritten = new Set<ModelKind>();
 
@@ -178,7 +181,7 @@ class ModelPicks {
       if (this.inUse(kind)?.model !== model) {
         return false;
       }
-      if (this.#readOf(kind).own) {
+      if (this.#kept.get(kind)?.own) {
         await this.#choose(kind, undefined, {});
       } else {
         await this.#write(kind, {});
@@ -189,7 +192,7 @@ class ModelPicks {
   }
 
   isRead(kind: ModelKind): boolean {
-    return this.#kept.has(kind);
+    return !this.#unread.has(kind);
   }
 
   inUse(kind: ModelKind): ModelInUse | undefined {
@@ -320,11 +323,18 @@ class ModelPicks {
     ]);
   }
 
-  /** The newer of the two stands: the store's, or the one kept here, written there as of when it was chosen. */
+  /** The newer of the two stands: the store's, or the one kept here, written there as of when it was chosen. Of a kind not read, the store's is used and nothing is written. */
   async #bringKindTogether(store: SyncedStore, kind: ModelKind) {
     const key = modelPickKey(kind, this.#place.deviceId);
     const kept = this.#kept.get(kind);
     const at = store.changedAt(key)?.getTime();
+    if (this.#unread.has(kind)) {
+      const stored = modelPickIn(store, key);
+      if (typeof stored === "object" && at !== undefined) {
+        this.#use(kind, { own: { ...stored, at } });
+      }
+      return;
+    }
     const own = kept?.own;
     if (own && (at === undefined || at < own.at)) {
       await saveModelPick(store, key, pickOf(own), { at: own.at });
@@ -401,13 +411,12 @@ class ModelPicks {
 
   /** Reads the kinds not read yet, each on its own, then fails where one could not be. */
   async #read(): Promise<void> {
-    const unread = kinds().filter((kind) => !this.#kept.has(kind));
-    if (unread.length === 0) {
+    if (this.#unread.size === 0) {
       return;
     }
     const state = await recordIn(this.#file("agentState"));
     await eachOf(
-      unread.map((kind) => async () => {
+      [...this.#unread].map((kind) => async () => {
         const field = state[KINDS[kind].field];
         if (field === undefined) {
           const taken = await this.#takenFrom(kind);
@@ -422,7 +431,7 @@ class ModelPicks {
 
   #readOf(kind: ModelKind): KeptModel {
     const kept = this.#kept.get(kind);
-    if (!kept) {
+    if (!kept || this.#unread.has(kind)) {
       throw new Error("The models of this computer are not read");
     }
     return kept;
@@ -434,7 +443,7 @@ class ModelPicks {
     from: keyof KeptModel,
     choice: ModelChoice | undefined,
   ): Promise<void> {
-    const kept = this.#readOf(kind);
+    const kept = this.#kept.get(kind) ?? {};
     const { own, ...rest } = kept;
     if (isEqual(kept[from]?.choice, choice)) {
       return;
@@ -456,8 +465,14 @@ class ModelPicks {
     }
   }
 
-  /** Has it in memory, and says so where another model is in use. */
+  /** Has it in memory as what this computer keeps, or is to keep, of a kind. */
   #set(kind: ModelKind, kept: KeptModel): void {
+    this.#unread.delete(kind);
+    this.#use(kind, kept);
+  }
+
+  /** Uses it, and says so where another model is in use. */
+  #use(kind: ModelKind, kept: KeptModel): void {
     const before = this.inUse(kind);
     this.#kept.set(kind, kept);
     this.#replaced.delete(kind);

@@ -36,7 +36,7 @@ function start() {
   onTestFinished(startAppSignInChecks());
 }
 
-it("asks at the start, then as a window is in front once the last look is stale", async () => {
+it("asks at the start, then as a window comes forward once the last look is stale", async () => {
   start();
   expect(asked).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(ms("14 minutes"));
@@ -48,7 +48,10 @@ it("asks at the start, then as a window is in front once the last look is stale"
   expect(asked).toHaveBeenCalledTimes(1);
   setWorkspaceInFront(true);
   expect(asked).toHaveBeenCalledTimes(2);
-  await vi.advanceTimersByTimeAsync(ms("15 minutes"));
+  // Left in front, it asks nobody until a window next comes forward.
+  await vi.advanceTimersByTimeAsync(ms("1 hour"));
+  expect(asked).toHaveBeenCalledTimes(2);
+  setWorkspaceInFront(true);
   expect(asked).toHaveBeenCalledTimes(3);
 });
 

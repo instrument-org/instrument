@@ -19,6 +19,9 @@ interface Looking {
 
 const lookers = new Set<Looking>();
 
+/** What to do as a window comes forward and not again while it stays there. */
+const forwardListeners = new Set<() => void>();
+
 function lookNow(looking: Looking): void {
   clearInterval(looking.timer);
   looking.look();
@@ -36,6 +39,19 @@ export function setWorkspaceInFront(front: boolean): void {
       clearInterval(looking.timer);
     }
   }
+  if (front) {
+    for (const listener of forwardListeners) {
+      listener();
+    }
+  }
+}
+
+/** Calls `listener` each time a window of the app comes forward. Answers the stop. */
+export function onWindowForward(listener: () => void): () => void {
+  forwardListeners.add(listener);
+  return () => {
+    forwardListeners.delete(listener);
+  };
 }
 
 /**

@@ -1,19 +1,20 @@
 import ms from "ms";
 
 import { isOffline } from "../connection-drops";
-import { lookWhileInFront } from "../in-front";
+import { onWindowForward } from "../in-front";
 import { forgetAppsAsRemoved, publishAppSignIns } from "./connection";
 import { checkAppSignIns } from "./sign-in-lost";
 
-/** How old the last look may be before a window in front asks again. */
+/** How old the last look may be before a window coming forward asks again. */
 const STALE_MS = ms("15 minutes");
 
 /**
- * Asks each connected app whether its sign-in still holds, now and while one
- * of the app's windows is in front, each time the last look went stale. An
- * app whose sign-in the service refuses is written down as needing one,
- * which is what Apps and the rail read; nothing here tells the person
- * itself. Skipped with no connection, since an app that cannot be reached
+ * Asks each connected app whether its sign-in still holds, now and as one of
+ * the app's windows comes forward with the last look stale. Never on a timer:
+ * these are requests to people's services that nobody asked for, and a call
+ * an app refuses marks it by itself. An app whose sign-in the service refuses
+ * is written down as needing one, which is what Apps and the rail read;
+ * nothing here tells the person itself. Skipped with no connection, since an app that cannot be reached
  * says nothing about its sign-in. Answers the stop.
  */
 export function startAppSignInChecks(): () => void {
@@ -41,7 +42,7 @@ export function startAppSignInChecks(): () => void {
     }
   };
   void check();
-  return lookWhileInFront(() => void check(), STALE_MS);
+  return onWindowForward(() => void check());
 }
 
 /**

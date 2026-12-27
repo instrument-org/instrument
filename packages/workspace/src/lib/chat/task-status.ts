@@ -15,7 +15,8 @@ import {
   kept,
   unkept,
 } from "../workspace-index";
-import { latestStep, ownMessages, type SessionRef } from "./activity";
+import { latestStep, type SessionRef } from "./activity";
+import { latestTurnMessages, withoutEarlierReplies } from "./latest-session";
 import { latestStepIn } from "./step-label";
 import { needsNamedIn } from "../parse-needs-block";
 import { sessionOfChat } from "../record-folders";
@@ -82,7 +83,7 @@ type TaskStatusKind = z.output<typeof TaskStatusKindSchema>;
  * by the note that wakes the chat, so the two say the same thing.
  */
 export async function endedWithoutWords(ref: SessionRef): Promise<TaskEnding> {
-  return endingIn(await ownMessages(ref));
+  return endingIn(await latestTurnMessages(ref));
 }
 
 /**
@@ -94,7 +95,7 @@ export async function endedWithoutWords(ref: SessionRef): Promise<TaskEnding> {
 export async function cutShort(
   ref: SessionRef,
 ): Promise<TaskEnding | undefined> {
-  return cutShortIn(await ownMessages(ref));
+  return cutShortIn(await latestTurnMessages(ref));
 }
 
 /**
@@ -252,9 +253,14 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
     inherited: false,
     live: false,
   });
-  const transcript = messages.isOk() ? messages.value : [];
+  const turns = await ChatReads.turns(ref);
+  const transcript = withoutEarlierReplies(
+    messages.unwrapOr([]),
+    turns.unwrapOr([]),
+  );
   const session = await ChatReads.session(ref);
-  const settle = messages.isOk() && session.isOk() ? kept : unkept;
+  const settle =
+    messages.isOk() && turns.isOk() && session.isOk() ? kept : unkept;
   // Ahead of the rest: a turn the app's quitting cut off may have said words
   // or asked something on an earlier step, and neither is where it ended.
   if (

@@ -159,14 +159,19 @@ async function notesIn(chatId: ChatId) {
     );
 }
 
-/** A turn of the task's own that ended on words, finished at a fixed time. */
+/** A turn of the task's own that ended on words, finished at a fixed time unless given one. */
 async function saidByTask(
   chatId: ChatId,
   sessionId: StoreId.Session,
   text: string,
-  usage?: SessionMessage.Assistant["metadata"]["usage"],
+  {
+    at = new Date(2026, 9, 13, 9, 0),
+    usage,
+  }: {
+    at?: Date;
+    usage?: SessionMessage.Assistant["metadata"]["usage"];
+  } = {},
 ) {
-  const at = new Date(2026, 9, 13, 9, 0);
   const messageId = StoreId.newMessageId();
   const written = await ChatWrites.saveMessageWithParts(
     {
@@ -322,6 +327,64 @@ describe("a stopped task", () => {
     // Nothing is on its way to start a turn, and nothing was sent.
     expect(hasWakeOnItsWay(chatId)).toBe(false);
     expect(wakesOf(chatId)).toEqual([]);
+  });
+
+  it("tells the chat nothing of what an earlier turn said when it was stopped before replying", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const runTurn = async (reply: string | undefined) => {
+      const messageId = StoreId.newMessageId();
+      const createdAt = new Date();
+      const written = await ChatWrites.saveMessageWithParts(
+        {
+          id: messageId,
+          metadata: { createdAt, sessionId: taskSession },
+          parts: [
+            {
+              metadata: {
+                createdAt,
+                id: StoreId.newPartId(),
+                messageId,
+                sessionId: taskSession,
+              },
+              text: "List the notes.",
+              type: "text",
+            },
+          ],
+          role: "user",
+        },
+        chatId,
+      );
+      written._unsafeUnwrap();
+      const ref = [chatId, taskSession] as const;
+      const began = await ChatWrites.turnBegan(...ref, { after: messageId });
+      began._unsafeUnwrap();
+      if (reply !== undefined) {
+        await saidByTask(chatId, taskSession, reply, { at: new Date() });
+      }
+      const ended = await ChatWrites.turnEnded(
+        ...ref,
+        reply === undefined ? "stopped" : "finished",
+      );
+      ended._unsafeUnwrap();
+    };
+    await runTurn("The vault has 40 notes.");
+    await runTurn(undefined);
+
+    publisher.publish("session.done", {
+      id: chatId,
+      notice: { by: "person", wakesChat: true },
+      sessionId: taskSession,
+    });
+
+    await vi.waitFor(async () => {
+      expect(await notesIn(chatId)).toHaveLength(1);
+    }, 5000);
+    const [event] = await notesIn(chatId);
+    expect(event?.summary).toBeUndefined();
+    expect(event).toMatchObject({ ended: "Stopped by the user" });
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
+    ).toEqual({ kind: "done", line: "Stopped" });
   });
 
   it("wakes nothing when the chat stopped it, and hears its next turn's end as news", async () => {
@@ -884,15 +947,17 @@ describe("what a task has used", () => {
   ])("names the cached reads when it %s", async (_, end) => {
     const { chatId, taskSession } = await chatWithTask();
     await saidByTask(chatId, taskSession, "The vault is tidy.", {
-      inputTokenDetails: {
-        cacheReadTokens: 99_000,
-        cacheWriteTokens: 0,
-        noCacheTokens: 500,
+      usage: {
+        inputTokenDetails: {
+          cacheReadTokens: 99_000,
+          cacheWriteTokens: 0,
+          noCacheTokens: 500,
+        },
+        inputTokens: 99_500,
+        outputTokenDetails: { reasoningTokens: 0, textTokens: 500 },
+        outputTokens: 500,
+        totalTokens: 100_000,
       },
-      inputTokens: 99_500,
-      outputTokenDetails: { reasoningTokens: 0, textTokens: 500 },
-      outputTokens: 500,
-      totalTokens: 100_000,
     });
 
     end(chatId, taskSession);

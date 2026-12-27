@@ -15,6 +15,7 @@ import { copierInThisProcess } from "../local-records/copier-process";
 import { newDeviceId } from "../records/device-id";
 import { workspaceLayout } from "../workspace-layout";
 import { withTempDir } from "../../test/helpers/temp-dir";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { startHostWorker } from "../../test/helpers/host-worker-from-source";
 import { type MainAsConfig } from "../../test/helpers/services-of-config";
@@ -57,7 +58,7 @@ describe("the host in a worker thread", () => {
 
     const rootDir = path.join(dir.path, "workspace");
     const machineDir = path.join(dir.path, "machine");
-    fs.mkdirSync(rootDir, { recursive: true });
+    await writeWorkspaceRecord(rootDir);
     fs.mkdirSync(machineDir, { recursive: true });
     const deviceId = newDeviceId();
     const folderDataDir = workspaceLayout(rootDir).dataDir;

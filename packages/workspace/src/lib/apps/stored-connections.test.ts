@@ -9,7 +9,6 @@ import { type AppConnection } from "./connection";
 import {
   appsWithConnection,
   connectedAccountsIn,
-  setAsideDamagedConnections,
   storedConnections,
 } from "./stored-connections";
 
@@ -108,23 +107,8 @@ it("fails, and writes nothing, where the file can't be read", async () => {
   await expect(
     storedConnections.change("mail", () => CONNECTED),
   ).rejects.toThrow("Refusing to overwrite");
-  await setAsideDamagedConnections(workspaceMachineDir());
 
   expect(await fs.readdir(keysDir())).toEqual(["app-connections.json"]);
-});
-
-it("sets aside a file a power cut left with no JSON in it, so apps can be connected again", async () => {
-  vi.spyOn(console, "error").mockReturnValue();
-  await fs.writeFile(file(), "\0\0\0");
-
-  await setAsideDamagedConnections(workspaceMachineDir());
-
-  await storedConnections.change("mail", () => CONNECTED);
-  expect(await read()).toEqual({ connections: { mail: CONNECTED } });
-  expect(await fs.readdir(keysDir())).toEqual([
-    "app-connections.json",
-    expect.stringMatching(/^app-connections\.json\.unreadable-\d+$/),
-  ]);
 });
 
 it("reads the accounts of every computer's apps from the files alone, past a line cut short", async () => {

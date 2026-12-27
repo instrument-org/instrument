@@ -5,6 +5,7 @@ import { sleep } from "radashi";
 
 import { createWriteQueue } from "./create-write-queue";
 import { TypedError } from "./errors";
+import { removeExtraCopies } from "./unreadable-copies";
 import { underWayUntilSettled } from "./writes-under-way";
 
 /**
@@ -176,6 +177,29 @@ export function setAsideUnreadableRecord(file: string): Promise<void> {
         `${file}.unreadable-${Date.now().toString()}`,
       );
     }
+  });
+}
+
+/**
+ * Renames a file that is not a JSON object to `<file>.unreadable-<ms>`, of
+ * which a few are kept, and answers the name it has then. One that is missing,
+ * reads, or could not be opened, and so may be whole, is left as it is.
+ */
+export function setAsideDamagedRecord(
+  file: string,
+): Promise<string | undefined> {
+  return enqueue(file, async () => {
+    const read = await readJsonRecord(file);
+    const isDamaged =
+      read.kind === "unreadable" &&
+      !(read.cause instanceof Error && "code" in read.cause);
+    if (!isDamaged) {
+      return undefined;
+    }
+    const aside = `${file}.unreadable-${Date.now().toString()}`;
+    await renameWhenAllowed(file, aside);
+    removeExtraCopies(file);
+    return aside;
   });
 }
 

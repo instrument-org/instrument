@@ -2,11 +2,7 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import path from "node:path";
 import { get, omit } from "radashi";
 
-import {
-  readJsonRecord,
-  renameWhenAllowed,
-  updateJsonRecord,
-} from "../json-record-file";
+import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { appAccountsOfDevices } from "../local-records/app-accounts-of-devices";
 import { workspaceMachineDir } from "../workspace-machine-dir";
 import {
@@ -26,40 +22,12 @@ import {
  * build may write, reads as no connection and stays in the file until its
  * app is connected or disconnected here.
  */
-function connectionsFileIn(machineDir: string): string {
+export function connectionsFileIn(machineDir: string): string {
   return path.join(
     machineDir,
     WORKSPACE_MACHINE_ENTRIES.keys,
     "app-connections.json",
   );
-}
-
-/**
- * Sets aside a file that is not JSON, as a power cut can leave one, so apps
- * can be connected again; called once as the host starts, before anything
- * reads it. A file that can't be opened now is left for the next read.
- */
-export async function setAsideDamagedConnections(
-  machineDir: string,
-): Promise<void> {
-  const file = connectionsFileIn(machineDir);
-  const read = await readJsonRecord(file);
-  const isDamaged =
-    read.kind === "unreadable" &&
-    !(read.cause instanceof Error && "code" in read.cause);
-  if (!isDamaged) {
-    return;
-  }
-  const aside = `${file}.unreadable-${Date.now().toString()}`;
-  try {
-    await renameWhenAllowed(file, aside);
-    console.error(
-      `[app-connections] Kept a file that is not JSON as ${aside}`,
-      read.cause,
-    );
-  } catch (error) {
-    console.error("[app-connections] Can't set aside a damaged file", error);
-  }
 }
 
 /** The slugs whose entry was logged as unreadable, each once a run. */

@@ -37,7 +37,7 @@ import {
   forgetThenPublish,
   startAppSignInChecks,
 } from "../apps/app-sign-in-check";
-import { setAsideDamagedConnections } from "../apps/stored-connections";
+import { setAsideDamagedRecords } from "./damaged-records";
 import { loadAppKeys } from "../apps/stored-keys";
 import { loadAppSignIns } from "../apps/stored-sign-ins";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
@@ -174,6 +174,7 @@ export async function startInHost(): Promise<void> {
   installCopierFromMain(main, values);
   const fromMain = configFromMain({ main, start, state: mainState });
   installReporter(withCallBreadcrumbs(fromMain.captureException));
+  await setAsideDamagedRecords(values);
   const [modelCaches] = await Promise.all([
     loadModelCaches({ log: console, userDataDir: values.userDataDir }),
     loadProviderConnections(fromMain.keyFiles),
@@ -181,7 +182,6 @@ export async function startInHost(): Promise<void> {
     loadGrokAccounts(fromMain),
     loadAppKeys(fromMain.keyFiles),
     loadAppSignIns(fromMain.keyFiles),
-    setAsideDamagedConnections(values.workspaceMachineDir),
     loadModelRoutes(fromMain.storedModelRoutes, console),
   ]);
   tellMainConnections(fromMain.noteConnections);

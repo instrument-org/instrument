@@ -59,7 +59,8 @@ function RowWithAnchor({ width }: { width: number }) {
       <div className="relative min-w-0 flex-1" ref={slot}>
         <div className="w-24" ref={content} />
       </div>
-      <button data-detail="" style={{ width: 80 }} type="button">
+      {/* A least width, which a drop's own `width` leaves standing. */}
+      <button data-detail="" style={{ minWidth: 80 }} type="button">
         Detail
       </button>
       <div className="absolute inset-x-0 h-0" />

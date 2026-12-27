@@ -27,8 +27,8 @@ interface MessageErrorDescription {
  * class carried it, because the same condition arrives as either depending on
  * whether the provider had already sent its response headers.
  *
- * The original text is not thrown away: a developer's margin note on the reply
- * has it whole, which is where a message written for an integrator belongs.
+ * The original text is not thrown away: the list of a reply's errors shows it
+ * (`replyErrorsOf`), which is where a message written for an integrator belongs.
  */
 export function describeMessageError(
   error: MessageError,

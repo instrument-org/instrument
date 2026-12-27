@@ -7,7 +7,6 @@ import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
-import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { AddressMark } from "@/client/components/window/app-chip";
@@ -465,7 +464,6 @@ export function useCommandMenuRows({
   );
   const isStripHidden = useAtomValue(developerStripHiddenAtom);
   const pageBehind = useAtomValue(commandMenuPageAtom);
-  const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
   const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -612,14 +610,6 @@ export function useCommandMenuRows({
             run: () => {
               setDeveloperMode.mutate({ enabled: false });
               toast("Developer mode off");
-            },
-          },
-          {
-            icon: <WrenchIcon />,
-            id: "toggle-chat-notes",
-            label: isChatNotesOn ? "Turn Off Chat Notes" : "Turn On Chat Notes",
-            run: () => {
-              setIsChatNotesOn(!isChatNotesOn);
             },
           },
           {

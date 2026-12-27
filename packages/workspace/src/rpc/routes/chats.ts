@@ -21,6 +21,7 @@ import {
 import { latestStepIn } from "../../lib/chat/step-label";
 import { readTaskSlices } from "../../lib/chat/read-task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
+import { chatErrorsForAgentText } from "../../lib/chat/chat-errors-for-agent";
 import { ensureChat } from "../../lib/chat/chat-records";
 import {
   chatModelChoice,
@@ -883,6 +884,24 @@ const restoreFileVersionRoute = base
     }),
   );
 
+/** The errors behind one reply, whole, as the text the person pastes to another agent. */
+const errorsForAgent = base
+  .input(
+    z.object({
+      errors: z.array(
+        z.object({
+          messageId: StoreId.MessageSchema,
+          partId: StoreId.PartSchema.optional(),
+          title: z.string(),
+        }),
+      ),
+      id: ChatIdSchema,
+      sessionId: StoreId.SessionSchema,
+    }),
+  )
+  .output(z.string())
+  .handler(({ input }) => chatErrorsForAgentText(input));
+
 /**
  * The chat's replies Undo would change a file for, each with the files it
  * puts back and the names of those it leaves.
@@ -1389,6 +1408,7 @@ export const chats = {
   putBack: putBackChatRoute,
   trash: trashChatRoute,
   unarchive: unarchiveChatRoute,
+  errorsForAgent,
   undoableReplies: undoableRepliesRoute,
   undoChanges: undoChatChangesRoute,
   undoReplyFiles: undoReplyFilesRoute,

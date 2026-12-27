@@ -4,7 +4,7 @@ import { type TranscriptMessage } from "./transcript-message";
 /**
  * What a reply's error comes to in the transcript, the one place that decides
  * it. `draws` is what a customer sees, the same for everyone, and `cause` is
- * what a developer's margin note calls it, whichever way that went.
+ * what the list of a reply's errors calls it, whichever way that went.
  */
 export interface ErrorOutcome {
   cause: string;

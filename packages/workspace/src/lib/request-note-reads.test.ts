@@ -11,13 +11,13 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { movedPastOf } from "./chat/ask-states";
 import { chatById } from "./chat/chats";
-import { sessionDeveloperNotes } from "./chat/session-developer-notes";
 import { stepInFlightIn } from "./chat/in-flight";
 import { lastAssistantTextIn } from "./chat/reply-excerpt";
 import { sessionSteps } from "./chat/steps";
 import { taskStatus } from "./chat/task-status";
 import { isStopNote } from "./chat/wake-event";
 import { renderChatMarkdown } from "./chat-markdown/chat-markdown";
+import { isDeveloperNotePart } from "./data-part-visibility";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import {
@@ -406,10 +406,12 @@ describe("a message whose only other part is a request's note", () => {
         steps.filter((step) => step.stopNote).length,
       );
       // And a developer still reads it.
-      const { notes } = (
-        await sessionDeveloperNotes({ chatId, sessionId })
+      const history = (
+        await ChatReads.developerHistory({ chatId, sessionId })
       )._unsafeUnwrap();
-      expect(notes.length).toBeGreaterThan(0);
+      expect(
+        history.some((message) => message.parts.some(isDeveloperNotePart)),
+      ).toBe(true);
     },
   );
 });

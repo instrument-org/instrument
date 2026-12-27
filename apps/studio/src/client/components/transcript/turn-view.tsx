@@ -551,12 +551,13 @@ function AssignmentBubble({
  */
 function ReplyFoot({
   chatId,
+  errors,
   isLast,
   messages,
   onBranch,
 }: Pick<
   ComponentProps<typeof AssistantMessagesFooter>,
-  "chatId" | "messages" | "onBranch"
+  "chatId" | "errors" | "messages" | "onBranch"
 > & {
   isLast: boolean;
 }) {
@@ -566,6 +567,7 @@ function ReplyFoot({
       <AssistantMessagesFooter
         alwaysVisible={hasNextSteps}
         {...(chatId === undefined ? {} : { chatId })}
+        errors={errors}
         messages={messages}
         onBranch={onBranch}
       />
@@ -822,6 +824,7 @@ function TurnBody({
       replyEnd?.hasFooter && !isHolding && (
         <ReplyFoot
           chatId={chatId}
+          errors={replyEnd.errors}
           isLast={isLast}
           messages={replyEnd.replies}
           onBranch={

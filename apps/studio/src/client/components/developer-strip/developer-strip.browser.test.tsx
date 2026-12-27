@@ -1,7 +1,6 @@
 // The strip's cells give way by container width (`STRIP_TIER`). The widths are
 // sized for the longest text each cell takes, which is Windows', so this
 // sweeps the strip across window widths with that text in it.
-import { atom } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderInBrowser } from "../../../tests/render-browser";
@@ -53,18 +52,6 @@ vi.mock("@/client/components/captures/capture-store", () => ({
   trashCapture: () => Promise.resolve(),
   useCaptures: () => Array.from({ length: 12 }, (_, index) => ({ index })),
 }));
-
-// A chat in the selected tab, so the chat notes cell is there.
-vi.mock(
-  "@/client/components/window/app-tabs",
-  async (importOriginal: () => Promise<Record<string, unknown>>) => ({
-    ...(await importOriginal()),
-    appTabsAtom: atom({
-      selectedId: "chat",
-      tabs: [{ id: "chat", pathname: "/chats/chat" }],
-    }),
-  }),
-);
 
 beforeEach(() => {
   Object.defineProperty(window, "electron", {

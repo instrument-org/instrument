@@ -12,8 +12,6 @@ import {
   type ChatId,
   type ChildTask,
   type VideoInTheMaking,
-  type DeveloperNote,
-  type DeveloperNoteBody,
   isToolPart,
   type SessionMessagePart,
   type StepPart,
@@ -48,10 +46,6 @@ export const LiveChatContext = createContext<ChatId | undefined>(undefined);
 export interface TranscriptRecords {
   /** The commands the chat and its tasks left going, and those that have since ended. */
   commands: readonly CommandFacts[];
-  developerNotes: {
-    bodies: Readonly<Record<string, DeveloperNoteBody>>;
-    notes: readonly DeveloperNote[];
-  };
   /** Where a path a call named is on this computer. */
   hostPathOf: (path: string) => null | string;
   /** Every part of the chat's messages, which an opened step is read whole from. */
@@ -76,7 +70,6 @@ function useLiveChat(): ChatId | undefined {
 }
 
 const NO_MESSAGES: readonly TranscriptMessage[] = [];
-const NO_NOTES: readonly DeveloperNote[] = [];
 
 /** An opened step's call or thought, read whole; nothing is read while it is closed. */
 export function useStepPart(
@@ -341,41 +334,4 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
       ...(url && { url }),
     }
   );
-}
-
-/** A session's developer notes. */
-export function useDeveloperNotes({
-  chatId,
-  sessionId,
-}: {
-  chatId: ChatId;
-  sessionId: StoreId.Session;
-}): readonly DeveloperNote[] {
-  const records = use(TranscriptRecordsContext);
-  const live = useQuery(
-    rpcClient.workspace.message.live.developerNotes.experimental_liveOptions({
-      input: records ? skipToken : { id: chatId, sessionId },
-    }),
-  );
-  return records ? records.developerNotes.notes : (live.data ?? NO_NOTES);
-}
-
-/** What a note's card shows; undefined until it has been read. */
-export function useDeveloperNoteBody({
-  chatId,
-  note,
-  sessionId,
-}: {
-  chatId: ChatId;
-  note: string;
-  sessionId: StoreId.Session;
-}): DeveloperNoteBody | null | undefined {
-  const records = use(TranscriptRecordsContext);
-  const live = useQuery({
-    ...rpcClient.workspace.message.developerNoteBody.queryOptions({
-      input: records ? skipToken : { id: chatId, note, sessionId },
-    }),
-    gcTime: 0,
-  });
-  return records ? (records.developerNotes.bodies[note] ?? null) : live.data;
 }

@@ -236,10 +236,7 @@ export {
 export { pathsNamedInMessage } from "./lib/paths-named-in-message";
 export { shellPath } from "./lib/shell-path";
 export { stateNotes } from "./lib/state-notes";
-export {
-  type DeveloperNote,
-  type DeveloperNoteBody,
-} from "./lib/transcript/developer-notes";
+export { type ReplyError } from "./lib/transcript/reply-errors";
 export { systemNoteBody } from "./model-text/notes/system-note";
 export { taskEventModelNote } from "./model-text/notes/task-event-model-text";
 export {

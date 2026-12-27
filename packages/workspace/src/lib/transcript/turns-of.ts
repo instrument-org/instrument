@@ -19,6 +19,7 @@ import { isSummarizing } from "../summarizing";
 import { isUnmadeImage, type UnmadeImagePart } from "../unmade-image";
 import { isUnmadeVideo, type UnmadeVideoPart } from "../unmade-video";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
+import { type ReplyError, replyErrorsOf } from "./reply-errors";
 import { addImageModels } from "./image-models";
 import {
   onlyPersonFiles,
@@ -495,6 +496,8 @@ export interface ReplyEnd {
   replies: Turn["replies"];
   /** The cards that send answers to the Instrument team, every one those turns have, in call order. */
   askedOffers?: AskedOfferPart[];
+  /** What went wrong behind it that no card says, when anything did. */
+  errors?: ReplyError[];
   /** The card asking how it went, from whichever of those turns has one. */
   ratingCard?: RatingCardPart;
   /** The reply ends in words, so it has a footer. */
@@ -567,11 +570,13 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
   const replies = chain.flatMap((turn) => turn.replies);
   const askedOffers = chain.flatMap((turn) => turn.askedOffers ?? []);
   const ratingCard = chain.find((turn) => turn.ratingCard)?.ratingCard;
+  const errors = replyErrorsOf(chain);
   const end: ReplyEnd = {
     hasFooter:
       replies.length > 0 &&
       last.rows.findLast((row) => !isAside(row))?.kind === "text",
     ...(askedOffers.length > 0 && { askedOffers }),
+    ...(errors.length > 0 && { errors }),
     ...(ratingCard && { ratingCard }),
     replies,
   };

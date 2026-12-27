@@ -28,8 +28,6 @@ import {
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import {
   memo,
-  lazy,
-  Suspense,
   use,
   useEffect,
   useLayoutEffect,
@@ -77,9 +75,6 @@ import {
   type WhenDoneMessage,
 } from "./when-done-cluster";
 
-/** What only a developer reads, loaded only for a developer. */
-const DeveloperNotesLayer = lazy(() => import("./developer-notes-layer"));
-
 /**
  * A session's transcript. The one way a chat or a task is drawn: a chat's turns
  * and a task's differ only in the task's first turns being its chat's, folded
@@ -94,7 +89,6 @@ export function Transcript({
   elsewhere,
   hasOlder = false,
   isAccountNoted = false,
-  isDeveloperMode = false,
   isLoadingOlder = false,
   isRunning,
   keptOpen: givenKeptOpen,
@@ -130,8 +124,6 @@ export function Transcript({
   hasOlder?: boolean;
   /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
   isAccountNoted?: boolean;
-  /** Mounts the margin notes beside the rows, which never change for it. */
-  isDeveloperMode?: boolean;
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
@@ -372,15 +364,6 @@ export function Transcript({
                 </ChatBoxActions>
               </ChatBox>
             </MessageScrollerItem>
-          )}
-          {isDeveloperMode && (
-            <Suspense fallback={null}>
-              <DeveloperNotesLayer
-                chatId={chatId}
-                sessionId={sessionId}
-                turns={turns}
-              />
-            </Suspense>
           )}
         </RevisedMessagesContext>
       </TranscriptActionsContext>

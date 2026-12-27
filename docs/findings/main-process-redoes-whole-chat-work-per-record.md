@@ -20,7 +20,7 @@ About 80% of the growth is on the main JavaScript thread. The call counts are th
 | Work | Where | Short | Long | Runs |
 | --- | --- | --- | --- | --- |
 | Queued writes laid over the fold: a new message map, a copy of `writtenBy` and a sort of every message | [chat-records.ts](../../packages/workspace/src/lib/records/chat-records.ts), since removed | 16 | 209 | On every read of the chat while any write of it is queued, about 11 per record written. `listChildTasks` ([children.ts](../../packages/workspace/src/lib/chat/children.ts)) is the largest caller, 74 of the 209 |
-| Developer notes for the whole session | `developerNotesWithBodies` in [developer-notes.ts](../../packages/workspace/src/lib/transcript/developer-notes.ts) | 19 | 198 | Developer mode only, every 400 ms while a reply streams |
+| Developer notes for the whole session | `developerNotesWithBodies`, since removed | 19 | 198 | Developer mode only, every 400 ms while a reply streams |
 | The model request: the whole history rebuilt, a promise per part | [prepare-model-messages.ts](../../packages/workspace/src/lib/prepare-model-messages.ts) | 20 | 144 | Once per step. Mostly the price of the request |
 | Garbage collection | | 41 | 145 | Follows the rows around it |
 | Transcript views filtered and merged from every message | `conversationView`, `stepsView`, `mergeViews` in [views.ts](../../packages/workspace/src/lib/records/views.ts) | 23 | 119 | Each transcript read |

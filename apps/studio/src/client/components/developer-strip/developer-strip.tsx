@@ -30,7 +30,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { type ReactNode } from "react";
 
-import { ChatNotesToggle } from "./chat-notes-toggle";
 import { DeveloperErrors } from "./developer-errors";
 import { StripCaptures } from "./strip-captures";
 import { StripHeading, StripPopover } from "./strip-popover";
@@ -178,7 +177,6 @@ export function DeveloperStrip({
       />
       <div className="flex-1" />
       {!isSetupUp && <StripCaptures cellClass={CELL_CLASS} />}
-      <ChatNotesToggle className={CELL_CLASS} />
       <Fact
         className={STRIP_TIER.flags}
         label="flags"

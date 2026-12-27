@@ -135,7 +135,7 @@ function LocalSourceIcon({ name }: { name: string }) {
  * same offer in its place, since that is when it matters most.
  */
 export function MemorySection() {
-  const { data } = useQuery(
+  const { data, isError, refetch } = useQuery(
     rpcClient.workspace.memory.live.list.experimental_liveOptions(),
   );
   const memories = data?.memories ?? [];
@@ -202,6 +202,13 @@ export function MemorySection() {
       onImport={() => {
         setIsImporting(true);
       }}
+      onRetry={
+        isError && data === undefined
+          ? () => {
+              void refetch();
+            }
+          : undefined
+      }
       unread={unread}
     />
   );
@@ -637,6 +644,7 @@ function Memories({
   isLoading,
   memories,
   onImport,
+  onRetry,
   unread,
 }: {
   /** When memories start counting toward the offer to clean them up. */
@@ -646,6 +654,8 @@ function Memories({
   isLoading: boolean;
   memories: Memory[];
   onImport: () => void;
+  /** Reads the list again, where it could not be read. */
+  onRetry: (() => void) | undefined;
   unread: UnreadMemory[];
 }) {
   const [query, setQuery] = useState("");
@@ -746,7 +756,13 @@ function Memories({
         {APP_NAME} will consider these memories while working and chatting with
         you. Each memory is a Markdown file in your Memory folder.
       </SettingsPageHead>
-      {isEmpty ? (
+      {onRetry ? (
+        <SettingsEmpty title="Couldn’t load your memories">
+          <Button onClick={onRetry} size="sm">
+            Try again
+          </Button>
+        </SettingsEmpty>
+      ) : isEmpty ? (
         !isLoading && <EmptyMemories onImport={onImport} />
       ) : (
         // 28px from the head to the search, and 16px on to the list.

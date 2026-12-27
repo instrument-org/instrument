@@ -117,6 +117,19 @@ describe("Memories", () => {
     expect(name.nextElementSibling?.textContent).toBe("Couldn’t read the file");
   });
 
+  it("says the memories couldn't be loaded, and loads them on Try again", async () => {
+    list.mockImplementationOnce(() => {
+      throw new Error("ENOENT");
+    });
+    renderWithProviders(<MemorySection />);
+    await screen.findByText("Couldn’t load your memories");
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await screen.findByText("Memory a");
+    expect(screen.queryByText("Couldn’t load your memories")).toBeNull();
+  });
+
   it("deletes the picked memories without asking, and says so with Undo", async () => {
     renderWithProviders(<MemorySection />);
     await screen.findByText("Memory a");

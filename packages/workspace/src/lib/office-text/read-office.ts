@@ -1,3 +1,4 @@
+import { COMPOUND_FILE } from "../document-text/kinds.ts";
 import path from "node:path";
 
 import { type PageRange, pagesIn } from "../pdf-pages/page-ranges.ts";
@@ -81,9 +82,6 @@ export function runOfficeJob(job: OfficeJob): OfficeAnswer {
     }
   }
 }
-
-/** The first bytes of the container Office used before 2007, and still wraps a locked file in. */
-export const COMPOUND_FILE = 0xd0cf11e0;
 
 function compoundFile(bytes: Buffer): OfficeAnswer {
   const has = (stream: string) =>

@@ -2,17 +2,13 @@ import path from "node:path";
 
 import { formatBytes } from "../format-bytes";
 import { downloadedOffice, ownOffice } from "../office/install";
+import { COMPOUND_FILE } from "../document-text/kinds";
 import { officeArtifact } from "../office/manifest";
 import { type PageRange } from "../pdf-pages/page-ranges";
 import { runInWorker, type WorkerFactory } from "../run-in-worker";
 import { estimatedTokensOf } from "../tool-result-clearing";
 import { quoted } from "./phrases";
-import {
-  COMPOUND_FILE,
-  type OfficeAnswer,
-  type OfficeJob,
-  runOfficeJob,
-} from "./read-office";
+import { type OfficeAnswer, type OfficeJob } from "./read-office";
 import { type OfficeWorkerMessage } from "./worker";
 
 /** The most characters one read of an Office file gives, as of a PDF. */
@@ -69,6 +65,7 @@ async function runJob(
   signal: AbortSignal,
 ): Promise<OfficeAnswer> {
   if (!start) {
+    const { runOfficeJob } = await import("./read-office");
     return runOfficeJob(job);
   }
   const last = await runInWorker<OfficeWorkerMessage>({

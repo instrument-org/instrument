@@ -21,7 +21,7 @@ import {
   hostPathOf,
 } from "../workspace-fs-layout";
 import { documentsNotSearched } from "../../model-text/commands/documents-command";
-import { DOCUMENT_KINDS, extensionOf } from "../document-text/extract";
+import { DOCUMENT_KINDS, extensionOf } from "../document-text/kinds";
 import { quoted } from "../office-text/phrases";
 import { recordRefusals } from "./command-runs";
 import { kindsOf } from "./documents";

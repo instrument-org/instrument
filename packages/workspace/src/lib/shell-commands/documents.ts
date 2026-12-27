@@ -11,7 +11,7 @@ import {
   DOCUMENT_KINDS,
   extensionOf,
   OLDER_KINDS,
-} from "../document-text/extract";
+} from "../document-text/kinds";
 import { readDocuments, type ReadDocument } from "../document-text/pool";
 import { counted, listed, quoted } from "../office-text/phrases";
 import { RG_DISK_PATH } from "../ripgrep";

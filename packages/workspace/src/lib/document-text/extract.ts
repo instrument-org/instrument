@@ -1,32 +1,7 @@
 import { runOfficeJob } from "../office-text/read-office.ts";
 import { ZipPackage } from "../office/zip.ts";
 import { runPdfJob } from "../pdf-pages/pdfium.ts";
-
-/** Documents whose words are not in their bytes as text, by extension. */
-export const DOCUMENT_KINDS = {
-  docm: "Word",
-  docx: "Word",
-  dotm: "Word",
-  dotx: "Word",
-  epub: "e-book",
-  odp: "OpenDocument",
-  ods: "OpenDocument",
-  odt: "OpenDocument",
-  pdf: "PDF",
-  potm: "PowerPoint",
-  potx: "PowerPoint",
-  ppsm: "PowerPoint",
-  ppsx: "PowerPoint",
-  pptm: "PowerPoint",
-  pptx: "PowerPoint",
-  xlsm: "Excel",
-  xlsx: "Excel",
-  xltm: "Excel",
-  xltx: "Excel",
-} as const;
-
-/** Formats from before 2007, which only LibreOffice reads. */
-export const OLDER_KINDS = ["doc", "ppt", "rtf", "xls"] as const;
+import { extensionOf } from "./kinds.ts";
 
 export type DocumentText =
   | {
@@ -39,9 +14,6 @@ export type DocumentText =
 
 /** The most one part of a zipped document may unpack to. */
 const MAX_PART_BYTES = 256 * 1024 * 1024;
-
-export const extensionOf = (file: string) =>
-  /\.([^./\\]+)$/.exec(file)?.[1]?.toLowerCase() ?? "";
 
 /**
  * All of a document's text. A line that starts `--- ` names the page, slide,

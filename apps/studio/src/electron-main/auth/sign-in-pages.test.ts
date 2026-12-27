@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import {
   expectSignIn,
@@ -36,7 +36,7 @@ const connected = {
 } as const;
 
 it("hands the host what the browser came back with once, and the browser the page the host says", async () => {
-  const { heard } = await listen("one");
+  const { heard, stop } = await listen("one");
   const other = await listen("other");
   expectSignIn("one", "https://linear.app/authorize?state=one");
   expect(signInPending("one")).toBe(true);
@@ -51,9 +51,15 @@ it("hands the host what the browser came back with once, and the browser the pag
   });
   // The tab's next page is the person's own history again.
   expect(signInPending("one")).toBe(false);
+  // Heard until the host stops, so a host that crashes now is noticed too.
+  const ended = vi.fn();
+  const end = heard.next().then(ended);
   endSignIn("one", connected);
   expect(await Promise.all([first, second])).toEqual([connected, connected]);
-  expect((await heard.next()).done).toBe(true);
+  expect(ended).not.toHaveBeenCalled();
+  stop.abort();
+  await end;
+  expect(ended).toHaveBeenCalledWith({ done: true, value: undefined });
 
   other.stop.abort();
   expect((await other.heard.next()).done).toBe(true);

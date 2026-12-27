@@ -22,7 +22,8 @@ const EXPIRED: SignInPage = { kind: "expired" };
  * Listens for the browser coming back from the sign-in `id` until `signal`
  * aborts, which it does with the host's run: first `callbackAddress`, where
  * it comes back to, then what it came back with. A browser still waiting for
- * its page then is told the sign-in is over.
+ * its page then is told the sign-in is over. The answer stays open until
+ * then: `signal` hears nothing of the host's run once its answer has ended.
  */
 export function listenForSignIn(
   { callbackAddress, id }: { callbackAddress: string; id: string },
@@ -35,6 +36,10 @@ export function listenForSignIn(
     show = resolve;
   });
   let cameBack: ListeningSignIn["cameBack"] = () => undefined;
+  let stopped = () => {};
+  const untilStopped = new Promise<void>((resolve) => {
+    stopped = resolve;
+  });
   const returned = new Promise<Record<string, string> | undefined>(
     (resolve) => {
       cameBack = resolve;
@@ -43,6 +48,7 @@ export function listenForSignIn(
         settleSignIn(id);
         show(EXPIRED);
         resolve(undefined);
+        stopped();
       };
       if (signal.aborted) {
         stop();
@@ -57,6 +63,7 @@ export function listenForSignIn(
     const back = await returned;
     if (back) {
       yield { returned: back };
+      await untilStopped;
     }
   })();
 }

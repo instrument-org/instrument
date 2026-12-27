@@ -24,7 +24,7 @@ export function ChatsStopped() {
     ({ action }) => action !== undefined && "restart" in action,
   );
   return (
-    <div className="flex h-full items-center justify-center p-6">
+    <div className="flex size-full items-center justify-center p-6">
       <Alert className="max-w-md" variant="warning">
         <AlertTitle>{APP_NAME} needs to restart</AlertTitle>
         <AlertDescription className="flex flex-col gap-4">

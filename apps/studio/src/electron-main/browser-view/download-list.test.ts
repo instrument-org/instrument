@@ -81,7 +81,7 @@ describe("download list", () => {
     });
 
     download.finish();
-    expect(list.listDownloads()[0]).toMatchObject({
+    expect((await list.readDownloads())[0]).toMatchObject({
       // Saved somewhere no file is.
       exists: false,
       receivedBytes: 2048,

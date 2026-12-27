@@ -30,6 +30,8 @@ A person's file in iCloud Drive can be evicted too, and moving the records out o
 
 Every read of a person's file for a window or a page waits its turn first (`downloadToRead` in `cloud-download.ts`), so at most four are asked for at once and the rest wait holding no thread: the file channel's GET, the `files` routes that read a whole file, a picture's size, and a `file:` request from a page in the browser (`localFileResponse`). A request waits rather than being turned away, so a viewer that asks once is answered when the file lands and needs no retry of its own. A picture in a note asks with a HEAD after half a second and says it is downloading until then.
 
+Asking whether a file is there can wait as well, on a network disk whose server is gone. The downloads list and the extensions' downloads calls answer with what was last known and look in the background (`download-files.ts`).
+
 What this leaves: four downloads iCloud never makes hold the four turns, so no other evicted file shows until one ends, while files on the disk still open. A file evicted between the check and the read holds a thread as before.
 
 ## What this changes

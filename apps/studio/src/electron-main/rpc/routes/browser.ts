@@ -7,7 +7,7 @@ import {
 import {
   cancelDownload,
   clearDownloads,
-  listDownloads,
+  readDownloads,
   pauseDownload,
   removeDownload,
   resumeDownload,
@@ -318,7 +318,7 @@ const live = {
   downloads: base.handler(async function* ({ signal }) {
     yield* liveRead({
       changes: [publisher.subscribe("browser.downloads-changed", { signal })],
-      read: listDownloads,
+      read: readDownloads,
     });
   }),
   // The dialogs tabs' pages are waiting on, oldest first.

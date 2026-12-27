@@ -375,7 +375,8 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * The moves a launch step is about to make of folders the app stored paths
    * into, kept until the paths are written where they went
    * (`rewriteStoredPaths`), so a launch cut off between the two leaves them
-   * for the next one to write.
+   * for the next one to write. A move made in Files is kept here
+   * too, until the workspace's host has written it into the permissions.
    */
   storedPathMoves: "stored-path-moves.json",
   /** The process that has the workspace open. */

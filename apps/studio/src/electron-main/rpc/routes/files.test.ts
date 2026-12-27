@@ -54,6 +54,17 @@ vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 vi.mock("@/electron-main/lib/follow-move", () => ({
   followMove: () => undefined,
 }));
+// The permissions' own following, noting each move once the host has answered,
+// a turn after it was asked.
+const permissions = vi.hoisted(() => ({
+  followed: [] as { from: string; to: string }[],
+}));
+vi.mock("@/electron-main/lib/permission-moves", () => ({
+  followInPermissions: async (moves: { from: string; to: string }[]) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    permissions.followed.push(...moves);
+  },
+}));
 // The record of what placing leaves under its own names, kept in memory.
 vi.mock("@/electron-main/stores/machine/state", () => {
   const kept = new Map<string, unknown>();
@@ -208,6 +219,7 @@ afterEach(async () => {
   protection.block = undefined;
   protection.letThrough.length = 0;
   listed.projects = [];
+  permissions.followed.length = 0;
   await fs.rm(dir, { force: true, recursive: true });
 });
 
@@ -228,6 +240,25 @@ it("calls a linked file missing only where no cloud service may still bring it, 
   expect(await call(files.missing, { paths }, options)).toEqual({
     missing: [path.join(dir, "gone.md"), path.join(synced.folder, "coming.md")],
   });
+});
+
+it("answers a rename, a move and the undo of each once the permissions have followed", async () => {
+  const real = await fs.realpath(dir);
+  const taxes = path.join(real, "Taxes");
+  const renamed = path.join(real, "Old taxes");
+  const into = path.join(real, "Papers");
+  const moved = path.join(into, "Old taxes");
+  await fs.mkdir(taxes);
+  await fs.mkdir(into);
+
+  await call(files.rename, { name: "Old taxes", path: taxes }, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: taxes, to: renamed });
+  await call(files.moveInto, { folder: into, paths: [renamed] }, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: moved });
+  await call(files.undo, undefined, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: moved, to: renamed });
+  await call(files.undo, undefined, options);
+  expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: taxes });
 });
 
 it("neither reads nor writes the app's own data", async () => {

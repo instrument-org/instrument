@@ -11,6 +11,7 @@ import {
 } from "@/electron-main/lib/file-journal";
 import { recordPersonAction } from "@/electron-main/lib/actions";
 import { followMove } from "@/electron-main/lib/follow-move";
+import { followInPermissions } from "@/electron-main/lib/permission-moves";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { isFromInternet } from "@/electron-main/lib/download-mark";
 import {
@@ -18,7 +19,7 @@ import {
   trashJournaled,
 } from "@/electron-main/lib/trash-journaled";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
-import { pathKey } from "@instrument-org/workspace/launch";
+import { pathKey, type PathMove } from "@instrument-org/workspace/launch";
 import { judgeProjectFolder } from "@/electron-main/lib/project-folder-trash";
 import {
   executePlacing,
@@ -341,7 +342,7 @@ const rename = base
       }
       throw renamed.error;
     }
-    followMove(input.path, moved);
+    await followMoves([{ from: input.path, to: moved }]);
     await record(moved, (identity) => ({
       from: input.path,
       identity,
@@ -526,11 +527,11 @@ function placeRoute(op: "copy" | "move") {
             runtimeDir: getRuntimeDir(),
           }).catch(() => undefined)) ?? null)
         : null;
-      for (const each of outcome.placed) {
-        if (each.how === "moved") {
-          followMove(each.from, each.path);
-        }
-      }
+      await followMoves(
+        outcome.placed.flatMap((each) =>
+          each.how === "moved" ? [{ from: each.from, to: each.path }] : [],
+        ),
+      );
       return {
         failure: outcome.failure,
         journalId: outcome.journal
@@ -916,6 +917,20 @@ const trashProjectFolder = base
     }
   });
 
+/**
+ * Carries along everything kept by the path of what a route here just
+ * renamed or moved, or put back: what main keeps (`followMove`), and the
+ * permissions, which are waited for (`followInPermissions`), so no chat finds
+ * a folder its rule closed open once the route has answered.
+ */
+async function followMoves(moves: readonly PathMove[]) {
+  const permissions = followInPermissions(moves);
+  for (const { from, to } of moves) {
+    followMove(from, to);
+  }
+  await permissions;
+}
+
 /** Writes an action to the journal, by the identity of what it left at `at`. */
 async function record(
   at: string,
@@ -1006,11 +1021,11 @@ const undo = base
           recordPersonAction(action);
         }
         if (entry.kind === "rename") {
-          followMove(entry.to, entry.from);
+          await followMoves([{ from: entry.to, to: entry.from }]);
         } else if (entry.kind === "move") {
-          for (const moved of entry.moved) {
-            followMove(moved.to, moved.from);
-          }
+          await followMoves(
+            entry.moved.map(({ from, to }) => ({ from: to, to: from })),
+          );
         }
         const isFolder =
           undone.path !== null &&

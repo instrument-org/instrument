@@ -97,7 +97,9 @@ export {
 } from "./lib/move-entry";
 export { placePaths, startupPaths } from "./lib/permissions/places";
 export {
+  forgetMovesAhead,
   movedTo,
+  noteMovesAhead,
   type PathMove,
   registerStoredPaths,
   rewriteStores,

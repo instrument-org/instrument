@@ -312,16 +312,11 @@ export function savedSessionStorageText(
   return JSON.stringify({ [TABS_KEY]: saved });
 }
 
-/** The tabs in a saved file's text, each one that does not read left out. */
+/** The tabs in a saved file's text, each one that does not read left out. Throws for a text that is not JSON. */
 export function readSavedSessionStorage(
   text: string,
 ): [BrowserTargetId, TabSessionStorage][] {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return [];
-  }
+  const value: unknown = JSON.parse(text);
   const list =
     typeof value === "object" && value !== null && TABS_KEY in value
       ? value[TABS_KEY]
@@ -346,7 +341,8 @@ const WRITE_DELAY_MS = 1000;
  * read, and what a tab whose guest has gone comes back with. Those of the last
  * launch join it (`readSaved`) as the first tab comes back. The file is
  * written only when what it would hold changed, and removed when it would
- * hold nothing; with no keyring to encrypt it, it is left as it is.
+ * hold nothing; with no keyring to encrypt it, or where it would not read, it
+ * is left as it is.
  */
 export function createKeptSessionStorage(fileOf: () => string) {
   const kept = new Map<BrowserTargetId, TabSessionStorage>();
@@ -364,7 +360,7 @@ export function createKeptSessionStorage(fileOf: () => string) {
     }
     return tabs.length === 0 ? undefined : savedSessionStorageText(tabs);
   };
-  const writeSealed = sealedFile();
+  const savedFile = sealedFile(log);
   // Never rejects. Nothing to write where what it would hold is on disk already, or there is no keyring.
   const write = async (targetIds: Iterable<BrowserTargetId>) => {
     clearTimeout(timer);
@@ -375,10 +371,38 @@ export function createKeptSessionStorage(fileOf: () => string) {
     }
     written = text;
     try {
-      await writeSealed(fileOf(), text);
+      await savedFile.write(fileOf(), text);
     } catch (error) {
       written = null;
       log.warn(`Could not write the tabs' sessionStorage: ${String(error)}`);
+    }
+  };
+  /** Reads the last launch's, once, each under a target nothing is kept for yet. */
+  const readSaved = () => {
+    if (isRead) {
+      return;
+    }
+    isRead = true;
+    try {
+      // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is local disk, and the first tab to come back waits on it
+      const text = fs.readFileSync(fileOf(), "utf8");
+      for (const [targetId, storage] of readSavedSessionStorage(
+        decodeKeyFile(text),
+      )) {
+        if (!kept.has(targetId)) {
+          kept.set(targetId, storage);
+        }
+      }
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return;
+      }
+      savedFile.keepUnread();
+      log.warn(`Could not read the tabs' sessionStorage: ${String(error)}`);
     }
   };
   return {
@@ -388,8 +412,15 @@ export function createKeptSessionStorage(fileOf: () => string) {
     forget: (targetId: BrowserTargetId) => {
       kept.delete(targetId);
     },
-    /** Drops the origins `isForgotten` names from every tab, and a tab left with none. */
+    /**
+     * Drops the origins `isForgotten` names from every tab, and a tab left
+     * with none, and removes the file for the next write to make afresh: one
+     * that would not read, or a copy of one, may have those origins in it.
+     */
     forgetOrigins: (isForgotten: (origin: string) => boolean) => {
+      readSaved();
+      savedFile.clear(fileOf());
+      written = null;
       for (const [targetId, storage] of kept) {
         const left = storage.filter(({ origin }) => !isForgotten(origin));
         if (left.length === 0) {
@@ -416,31 +447,7 @@ export function createKeptSessionStorage(fileOf: () => string) {
         }
       }
     },
-    /** Reads the last launch's, once, each under a target nothing is kept for yet. */
-    readSaved: () => {
-      if (isRead) {
-        return;
-      }
-      isRead = true;
-      let text: string;
-      try {
-        // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is local disk, and the first tab to come back waits on it
-        text = fs.readFileSync(fileOf(), "utf8");
-      } catch {
-        return;
-      }
-      try {
-        for (const [targetId, storage] of readSavedSessionStorage(
-          decodeKeyFile(text),
-        )) {
-          if (!kept.has(targetId)) {
-            kept.set(targetId, storage);
-          }
-        }
-      } catch (error) {
-        log.warn(`Could not read the tabs' sessionStorage: ${String(error)}`);
-      }
-    },
+    readSaved,
     /** Writes the storage of the targets given, a beat from now, once for every call before then. */
     writeLater: (targetIds: () => Iterable<BrowserTargetId>) => {
       timer ??= setTimeout(() => {

@@ -162,8 +162,6 @@
             "src/electron-main/browser-view/leveldb-keys.ts": 1,
             "src/electron-main/browser-view/memory-level.ts": 1,
             "src/electron-main/browser-view/page-guides.ts": 2,
-            "src/electron-main/browser-view/session-cookies.ts": 1,
-            "src/electron-main/browser-view/tab-session-storage.ts": 1,
             "src/electron-main/drafts/draft-store.ts": 2,
             "src/electron-main/drafts/new-tab-drafts.ts": 1,
             "src/electron-main/lib/app-catalog.ts": 1,

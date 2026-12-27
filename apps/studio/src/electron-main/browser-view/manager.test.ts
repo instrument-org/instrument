@@ -73,15 +73,21 @@ vi.mock("../lib/key-file", () => ({
   canSaveKeys: () => true,
   decodeKeyFile: (value: string) => value,
   readSealed: (text: string) => Promise.resolve(text),
-  sealedFile: () => (file: string, json: string | undefined) => {
-    if (json === undefined) {
+  sealedFile: () => ({
+    clear: (file: string) => {
       fs.rmSync(file, { force: true });
-    } else {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, json);
-    }
-    return Promise.resolve(true);
-  },
+    },
+    keepUnread: vi.fn(),
+    write: (file: string, json: string | undefined) => {
+      if (json === undefined) {
+        fs.rmSync(file, { force: true });
+      } else {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, json);
+      }
+      return Promise.resolve(true);
+    },
+  }),
 }));
 vi.mock("./extensions", () => ({
   registerExtensionTab: vi.fn(() => () => {}),

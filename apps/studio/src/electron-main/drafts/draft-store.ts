@@ -222,13 +222,26 @@ export function createDraftStore({
 
   /**
    * A draft taken in from its file and its folder, still on its way where a
-   * window here has it on its way. Where only the folder changed, the draft
-   * is the one this store has, with what the folder has now.
+   * window here has it on its way. Where only the folder changed, or this
+   * store has words that are not saved yet, the draft is the one this store
+   * has, with what the folder has now.
    */
   const takeIn = (entry: DraftOnDisk, read = draftOf(entry, rootDir)) => {
     const id = entry.draft.id;
     const text = textOf(entry.draft);
     const known = onDisk.get(id);
+    const unsavedDraft = unsaved.has(id)
+      ? drafts.find((draft) => draft.id === id)
+      : undefined;
+    if (
+      unsavedDraft !== undefined &&
+      (known?.file !== entry.file || known.text !== text)
+    ) {
+      writeOver(entry, withFolderOf(unsavedDraft, read, entry.dir), {
+        keepFile: known?.text !== text,
+      });
+      return;
+    }
     onDisk.set(id, {
       dir: entry.dir,
       file: entry.file,
@@ -249,6 +262,44 @@ export function createDraftStore({
         ? { ...taken, send: current.send }
         : taken;
     drafts = drafts.map((draft) => (draft.id === id ? next : draft));
+  };
+
+  /**
+   * A draft with words only this store has, written where its file is. With
+   * `keepFile`, for a file with words of its own, that one first gets a
+   * conflict copy's name beside it, as a sync engine would leave it, and its
+   * own name back where the draft could not be written.
+   */
+  const writeOver = (
+    { dir, file }: DraftOnDisk,
+    draft: Draft,
+    { keepFile }: { keepFile: boolean },
+  ) => {
+    const { id } = draft;
+    const known = onDisk.get(id);
+    const copy = path.join(dir, freeNameIn(dir, path.basename(file)));
+    try {
+      if (keepFile) {
+        fs.renameSync(file, copy);
+        changes += 1;
+      }
+      // No text, so the write is made whatever the file said.
+      onDisk.set(id, { dir, file, folder: folderKeyOf(draft), text: "" });
+      drafts = drafts.map((entry) => (entry.id === id ? draft : entry));
+      write(draft, { force: false });
+      if (unsaved.has(id)) {
+        if (known === undefined) {
+          onDisk.delete(id);
+        } else {
+          onDisk.set(id, known);
+        }
+        if (keepFile) {
+          fs.renameSync(copy, file);
+        }
+      }
+    } catch (error) {
+      logger.error(`Could not keep both copies of draft ${id}`, error);
+    }
   };
 
   /**

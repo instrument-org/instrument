@@ -552,9 +552,19 @@ async function noteTasksUntoldIn(
   if (untold.length === 0) {
     return;
   }
+  const events = sort(untold, ({ at }) => at.getTime()).map(
+    ({ event }) => event,
+  );
+  const boxes = await Promise.all(
+    events.map((event) => restOfBox(chatId, event.sessionId)),
+  );
+  const earlier = unique(boxes.flatMap((box) => box.earlier)).filter(
+    (handle) => !events.some((event) => event.handle === handle),
+  );
   await saveNote(chatId, chatSessionId, {
     data: {
-      events: sort(untold, ({ at }) => at.getTime()).map(({ event }) => event),
+      ...(earlier.length > 0 && { earlier }),
+      events,
       foundAtLaunch: true,
       quiet: true,
     },
@@ -967,8 +977,10 @@ async function tellOfEnd(
 /**
  * The other tasks in a task's box, by handle: those still working on this
  * computer, and those whose finish was told in a quiet note no wake has
- * answered for. One on another computer holds nobody back, since a computer
- * that goes to sleep partway says nothing for as long as it sleeps.
+ * answered for, a launch's note counting as one: the person's Continue on it,
+ * or whatever they send next, asks for its answer. One on another computer
+ * holds nobody back, since a computer that goes to sleep partway says nothing
+ * for as long as it sleeps.
  */
 async function restOfBox(
   chatId: ChatId,
@@ -1002,7 +1014,7 @@ async function restOfBox(
       for (const { needs, sessionId: told } of part.data.quiet
         ? part.data.events
         : []) {
-        if (needs?.length) {
+        if (needs?.length || part.data.foundAtLaunch) {
           quiet.delete(told);
         } else {
           quiet.add(told);

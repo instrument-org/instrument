@@ -1325,6 +1325,41 @@ describe("tasks started together", () => {
     });
   });
 
+  // The launch note's Continue asks for its answer, so no later end owes it.
+  it("wake nothing for one a launch told of when the person stops another", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    for (const id of tasks) {
+      atWork.delete(id);
+      await taskTurn(chatId, id, "Through.");
+    }
+    await noteTasksLeftUntold(nextStart());
+    expect((await partsIn(chatId, 1))[0]?.events).toHaveLength(3);
+
+    stopped(chatId, tasks[0], false);
+    expect((await partsIn(chatId, 2)).at(-1)).not.toHaveProperty("earlier");
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    expect(wakesOf(chatId)).toEqual([]);
+  });
+
+  it("name in a launch's note the ones told of before it, which it answers for", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+    for (const id of tasks.slice(1)) {
+      atWork.delete(id);
+      await taskTurn(chatId, id, "Through.");
+    }
+    await noteTasksLeftUntold(nextStart());
+    expect((await partsIn(chatId, 2)).at(-1)).toMatchObject({
+      earlier: ["t1"],
+      foundAtLaunch: true,
+    });
+
+    stopped(chatId, tasks[1], false);
+    expect((await partsIn(chatId, 3)).at(-1)).not.toHaveProperty("earlier");
+    expect(wakesOf(chatId)).toEqual([]);
+  });
+
   it("wake nothing when the person stops the whole chat", async () => {
     const { chatId, tasks } = await chatWithBox();
     await finishes(chatId, tasks[0], "The vault is tidy.");

@@ -145,7 +145,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you created" : "Tasks you created"} ended just before ${restarted ? "the process that runs chats started again, with the app open throughout" : "the app closed"}, so nothing told you:
       ${lines.join("\n")}
-      ${restarted ? "" : "The app has been opened again since. "}All the user has seen of this is that ${data.events.length === 1 ? "the task" : "each task"} ended. What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
+      ${restarted ? "" : "The app has been opened again since. "}All the user has seen of this is that ${data.events.length === 1 ? "the task" : "each task"} ended.${data.earlier ? ` ${data.earlier.join(", ")}, started with ${data.events.length === 1 ? "it" : "them"}, finished before this, each told in a note above that did not wake you, and this answer covers them too.` : ""} What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
     `;
   }
 

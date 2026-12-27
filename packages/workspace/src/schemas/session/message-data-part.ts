@@ -1342,7 +1342,8 @@ export namespace SessionMessageDataPart {
     /**
      * On the note that wakes the chat once a box of tasks is through, the
      * handles of those that finished before it, each told in a quiet note the
-     * chat has not been woken for: the answer to give covers them too.
+     * chat has not been woken for: the answer to give covers them too. On a
+     * launch's note (`foundAtLaunch`) as well, which is answered in its place.
      */
     earlier: z.array(z.string()).optional(),
     /**

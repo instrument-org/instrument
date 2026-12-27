@@ -784,6 +784,35 @@ describe("finishPendingMove", () => {
     ).toBeUndefined();
   });
 
+  // The folder that holds a Windows drive is the drive itself.
+  it.skipIf(process.platform === "win32")(
+    "waits for a disk that was the old folder itself",
+    () => {
+      const from = path.join(
+        process.platform === "darwin" ? "/Volumes" : "/mnt",
+        path.basename(root),
+      );
+      updateRegistry(userDataDir, (registry) => ({
+        ...registry,
+        workspaces: registry.workspaces.map((entry) => ({
+          ...entry,
+          path: picked,
+          pendingMove: { from, to: picked },
+        })),
+      }));
+
+      finishPendingMove({
+        temporaryDirs: [],
+        userDataDir,
+        workspace: { ...workspace, path: picked },
+      });
+
+      expect(
+        readRegistry(userDataDir).workspaces[0]?.pendingMove,
+      ).toMatchObject({ from, to: picked });
+    },
+  );
+
   it("never sets aside records the target reaches as its own", () => {
     const from = workspace.path;
     requestWorkspaceMove({ target: picked, userDataDir, workspace });

@@ -33,6 +33,7 @@ import { pathWithin, samePath } from "./path-identity";
 import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
   folderConcernHere,
+  isDiskTopHere,
   systemTemporaryDirs,
 } from "./workspace-folder-check";
 import {
@@ -991,12 +992,14 @@ function isFolder(dir: string) {
 }
 
 /**
- * Whether a folder is missing along with the one it was in, as with its disk
- * unplugged, which says nothing of what is in it. One gone from a folder that
- * is there was removed.
+ * Whether a folder is missing along with the one it was in, or is itself a
+ * disk's top, as with its disk unplugged, which says nothing of what is in it.
+ * One gone from any other folder that is there was removed.
  */
 function isAway(dir: string) {
-  return !entryExists(dir) && !isFolder(path.dirname(dir));
+  return (
+    !entryExists(dir) && (isDiskTopHere(dir) || !isFolder(path.dirname(dir)))
+  );
 }
 
 /** Whether two paths reach one folder, by its device and file id. */

@@ -722,6 +722,22 @@ describe("taking in", () => {
     expect([...store.entries().keys()]).toEqual(["x", "y", "z"]);
   });
 
+  it("keeps another device's bookmarks the folder no longer lists, which no device removes", async () => {
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    write(folder(theirs), line(DEVICE_B, 0, "a"));
+    const { copy } = computer();
+    const store = await openStore(copy);
+    await vi.waitFor(() => {
+      expect([...store.entries().keys()]).toEqual(["a"]);
+    });
+
+    fs.rmSync(folder(theirs));
+    await store.caughtUp();
+
+    expect([...store.entries().keys()]).toEqual(["a"]);
+    expect(fs.existsSync(local(theirs))).toBe(true);
+  });
+
   it("downloads a file the service keeps by name only in the background, and takes it in once it is here", async () => {
     const theirs = `${DEVICE_B}/bookmarks.jsonl`;
     write(folder(theirs), line(DEVICE_B, 0, "x"));

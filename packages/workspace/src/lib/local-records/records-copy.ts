@@ -65,6 +65,13 @@ export interface CopiedKind {
    * reader takes as a copy of it.
    */
   diverged: "merge" | "set-aside";
+  /**
+   * Whether the device that writes one of these files removes it (a month of
+   * activity it cleared), so another device's that the folder no longer
+   * lists goes from the local copy too. Any other stays there: nothing
+   * removes one, so its absence is a sync service's or a person's doing.
+   */
+  removedByItsDevice?: boolean;
   /** The folder in a group's folder its files are in, `""` for the group's folder itself. */
   folder: string;
   /** Whether a name is one this device writes in a group it writes in, rather than a copy a sync engine made or another device's. */
@@ -1603,11 +1610,7 @@ export class RecordsCopy implements DevicesCopy {
             }
           }
         }
-        if (
-          !once &&
-          !this.#layout.isHeld?.(group) &&
-          !this.#layout.staysHere?.(group)
-        ) {
+        if (kind.removedByItsDevice) {
           for (const file of await this.#goneFrom(group, kind, names)) {
             changed.add(file);
           }
@@ -1787,8 +1790,8 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * Another device's files the folder no longer has: that device removed
-   * them, so the local copy does too. Only a file taken in from the folder
+   * Another device's files of a kind it removes (`removedByItsDevice`) that
+   * the folder no longer has, taken out of the local copy too. Only a file taken in from the folder
    * goes; this device's own are settled by sending.
    */
   async #goneFrom(

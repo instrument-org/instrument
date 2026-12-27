@@ -9,8 +9,9 @@ import {
   type WindowLook,
   type WindowSide,
 } from "../schemas/window-look";
+import { WINDOW_DID_NOT_ANSWER } from "../schemas/window-tab";
 import { type WindowCamera } from "../types";
-import { askWindow } from "./chat/window-tab";
+import { readTabs } from "./chat/window-tab";
 import { hostPathWithin } from "./host-path";
 import { agentPathOfFileUrl, agentPathOfHostFile } from "./local-page-address";
 import { reachOf } from "./permissions/rules";
@@ -100,15 +101,19 @@ export async function takeWindowPicture({
   }
   const reading: Reading = { camera, chatId: askedBy, layout };
   const look = async (): Promise<Looked | { error: string }> => {
-    const answer = await askWindow({
+    const read = await readTabs({
       action: { kind: "look" },
       askedBy,
       group: askedBy,
       timeoutMs: LOOK_TIMEOUT_MS,
       window,
     });
-    if (!answer?.look) {
-      return { error: answer?.error ?? "the window did not answer." };
+    if ("refused" in read) {
+      return { error: read.refused };
+    }
+    const { answer } = read;
+    if (!answer.look) {
+      return { error: WINDOW_DID_NOT_ANSWER };
     }
     const shows = await decide(answer.look, reading);
     return {

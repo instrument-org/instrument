@@ -10,12 +10,12 @@ import { WebSocket } from "ws";
 import { handleTaskCdpClient } from "../logic/server/routes/cdp-task-bridge";
 import { type WorkspaceRPCContext } from "../rpc/base";
 import { publisher } from "../rpc/publisher";
+import { tabsAnswering } from "../test/helpers/answer-tabs";
 import { activity } from "../rpc/routes/activity";
 import { chatRoutes } from "../rpc/routes/chat";
 import { chats } from "../rpc/routes/chats";
 import { debug } from "../rpc/routes/debug";
 import { message as messageRoutes } from "../rpc/routes/message";
-import { window as windowRoutes } from "../rpc/routes/window";
 import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -119,16 +119,14 @@ beforeAll(async () => {
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     // The window: each chat's group has one page an agent of it opened.
-    answerTabAsk: ({ action, chatId }) =>
-      Promise.resolve(
-        action.kind === "list" && chatId !== undefined
-          ? {
-              pages: [{ id: tabOf(chatId), title: "", url: "https://a.test/" }],
-              requestId: "list",
-              windows: [{ groups: [groupOfChats()] }],
-            }
-          : { requestId: action.kind },
-      ),
+    tabs: tabsAnswering(({ action, chatId }) =>
+      action.kind === "list" && chatId !== undefined
+        ? {
+            pages: [{ id: tabOf(chatId), title: "", url: "https://a.test/" }],
+            windows: [{ groups: [groupOfChats()] }],
+          }
+        : {},
+    ),
     apps: createMemoryAppsConfig(),
     // Each chat's page is live, and stays.
     browser: {
@@ -396,32 +394,6 @@ async function answerAbout(
   return said;
 }
 
-/** Whether a window hears an ask of its tabs made in the chat. */
-async function asksHeardInWindow(id: ChatId): Promise<string[]> {
-  const stop = new AbortController();
-  const heard: string[] = [];
-  const events = await call(windowRoutes.events.tab, undefined, {
-    context,
-    signal: stop.signal,
-  });
-  const listening = (async () => {
-    for await (const { requestId } of events) {
-      heard.push(requestId);
-      if (requestId === "last") {
-        return;
-      }
-    }
-  })();
-  // Hears nothing until it is read from.
-  await new Promise(setImmediate);
-  const action = { kind: "list" } as const;
-  publisher.publish("window.tab", { action, id, requestId: "asked" });
-  publisher.publish("window.tab", { action, id: kept.id, requestId: "last" });
-  await listening;
-  stop.abort();
-  return heard;
-}
-
 /** The tabs a session's agent-browser is told it has. */
 async function targetsOf({ id, session }: Made): Promise<unknown> {
   const heard: ((data: unknown) => void)[] = [];
@@ -623,7 +595,6 @@ describe("a deleted chat", () => {
       "rpc/routes/chat/export",
       ({ id }) => call(chatRoutes.markdown, { id }, { context }),
     ],
-    ["rpc/routes/window", ({ id }) => asksHeardInWindow(id)],
     ["logic/server/routes/cdp-task-bridge", targetsOf],
   ];
 

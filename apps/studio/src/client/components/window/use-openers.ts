@@ -1,38 +1,28 @@
-import { markPutInViewByAgent } from "./agent-in-view";
 import { ownerOfDrawnPage } from "@/shared/kept-state";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
-import { fileUrlOf } from "@/shared/file-url";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import {
-  takeKeyboardOnArrival,
-  wasPagePressed,
-} from "@/client/lib/page-keyboard";
-import { captureException } from "@/client/lib/capture-exception";
+import { takeKeyboardOnArrival } from "@/client/lib/page-keyboard";
 import { keepListening } from "@/client/lib/keep-listening";
 import { rpcClient } from "@/client/rpc/client";
-import { fileHref, folderHref } from "@/shared/computer-href";
+import { fileHref } from "@/shared/computer-href";
 import {
   type ChatId,
   browserTargetOf,
-  isFolderPath,
-  type LayoutRead,
-  type PageMark,
-  parseBrowserTargetId,
   StoreId,
-  WINDOW_ID,
-  type WindowTabAction,
-  type WindowTabAnswer,
-  type WindowTabRequest,
 } from "@instrument-org/workspace/client";
 import { type SidebarPlace } from "@/shared/tabs";
 import { safe } from "@orpc/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "jotai";
-import { sleep } from "radashi";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { toast } from "@/client/lib/toast";
 
+import {
+  findChatOfSession,
+  findMemoryFile,
+  findNamedPath,
+} from "./find-address";
 import { type useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { chatListOptions } from "./chat-list-query";
@@ -49,17 +39,14 @@ import {
 } from "./open-ask";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import {
-  agentOpenOf,
   type ClickOpens,
   clickPlaceOf,
-  comesUpOverWorkedIn,
   isAcross,
   pageTypeOf,
   pickGoesAcross,
   sideAcrossFromChat,
 } from "@/shared/window/beside-chat";
 import { bringForwardShowing } from "./built-in-pages";
-import { isInVersionsFolder, versionHref } from "./file-versions";
 import { isGroupScreenHref } from "./group-screen";
 import { openMenuLink } from "./menu-link";
 import {
@@ -73,23 +60,12 @@ import {
   type PlacementContext,
   placementOf,
 } from "./placement";
-import {
-  firstVisitOf,
-  visitIdOf,
-  visitInTab,
-} from "@/shared/window/tab-history";
-import { stepTabNow } from "./use-tab-steps";
+import { firstVisitOf, visitIdOf } from "@/shared/window/tab-history";
 import { taskHref, tasksOfHref } from "./tab-location";
-import { readTasksOf } from "./child-tasks-query";
-import { isTaskStopped } from "./row-lines";
 import {
-  isChatTab,
   isFreshTab,
   isSplit,
   tabNamed,
-  isWorkedInTab,
-  pagesDrawnIn,
-  pagesOfTab,
   sideIndexOf,
 } from "@/shared/window/tab-model";
 import {
@@ -101,50 +77,11 @@ import {
   matchScreen,
 } from "@/shared/window/window-href";
 import { flashTabOnceDrawn } from "./tab-strip";
-import { newScreenId, type useWindowTabs, windowTabsAtom } from "./window-tabs";
-import {
-  agentChatTabOf,
-  notAPageToRead,
-  pageOpenPlaceOf,
-} from "@/shared/window/agent-opens";
-import { noTabAt, tabHrefOfAppAddress } from "./app-address-tabs";
+import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
+import { pageOpenPlaceOf } from "@/shared/window/agent-opens";
 import { type WindowTab } from "@/shared/window/window-tab";
-import { osConventions } from "@/client/lib/utils";
-import { draftsAtom } from "@/client/drafts/store";
-import { appTabsAtom } from "./app-tabs";
-import { draftName } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
-import { closedText } from "./closed-groups";
-import { draftOfTab } from "@/shared/window/tab-model";
-import {
-  closedGroupTabOf,
-  closedSideOf,
-  closedTabGroupOf,
-  closedTabsOf,
-} from "@/shared/window/closed-entry";
-import {
-  describedTab,
-  groupLayoutFor,
-  groupReadOf,
-} from "@/shared/window/group-awareness";
-import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
-import { readFileTabTitles } from "./file-tab-titles";
-import { historyVisits } from "@/shared/window/history-visits";
-import { tabTitle } from "./tab-title";
-import { computerTabOf } from "@/shared/window/file-tabs";
-import { readWindowLook, windowDraws } from "./window-look";
-import { windowTabGroupsAtom } from "./open-groups";
-import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import { openLinkAddress, setLinkedShower } from "./open-link-address";
-import { agentPageOfTab, pageFileOfTab } from "./hosted-page";
-
-/**
- * How long an agent's ask holds back the ones after it, which otherwise are
- * acted on in the order they came. One waiting on a page that never answers
- * would hold them for good. Shorter than an ask waits for its answer
- * (`WINDOW_TAB_TIMEOUT_MS`), so one right behind it is still answered.
- */
-const ASK_HOLD_MS = 1000;
 
 /**
  * What the conversation asks to open, as it asks: a page as a tab, a path
@@ -155,12 +92,9 @@ export function useOpeners({
   appTabs,
   browser,
   closedEntryOf,
-  groupTabs,
   isOpen,
-  moveTabs,
   names,
   newGroup,
-  newWindow,
   openChat,
   reopenClosed,
   showGroup,
@@ -172,18 +106,6 @@ export function useOpeners({
   browser: BrowserTabsHandle | null;
   /** The entry of this window's closed list a closed tab group or tab is on, by the group's or the tab's id. */
   closedEntryOf: (kind: "group" | "tab", id: string) => string | undefined;
-  /** Makes a new tab group of tabs in this window, as Move to New Tab Group moves one, the window staying on its group; answers the group. */
-  groupTabs: (ids: readonly string[]) => string;
-  /** Moves tabs into a tab group, onto a side of it or beside a tab there (`useTabGroupActions().moveTabs`). */
-  moveTabs: (
-    ids: readonly string[],
-    group: string,
-    placing?: {
-      isOnScreen?: boolean;
-      place?: { anchor: string; where: "after" | "before" };
-      side?: 0 | 1;
-    },
-  ) => void;
   /** The names of what the window's tabs stand on, which name each tab and group as a chat reads it. */
   names: ScreenNames & { chatTitles: Map<ChatId, string> };
   /** Whether what the window opens on is made; nothing is opened before it is. */
@@ -201,20 +123,10 @@ export function useOpeners({
       returns?: "untilUnrelated";
     },
   ) => string;
-  /**
-   * Puts a tab group, or one made of tabs, in a window of its own, for an
-   * agent; answers the group, or why none opened.
-   */
-  newWindow: (
-    moving: { group: string } | { tabs: readonly string[] },
-  ) => Promise<{ error: string } | { group: string }>;
   /** Opens a chat as a new tab group of its own (`useTabGroupActions().openChat`). */
   openChat: (chat: ChatId) => void;
-  /** Brings one entry of this window's closed list back, as Shift+Cmd+T does; for an agent (`byAgent`), with what is in front left as it is. */
-  reopenClosed: (
-    entry: string,
-    options?: { byAgent?: boolean; isOnScreen?: boolean },
-  ) => void;
+  /** Brings one entry of this window's closed list back, as Shift+Cmd+T does. */
+  reopenClosed: (entry: string) => void;
   /** Brings a tab group up, here or in the window that has it open, or moves it to a window of its own. */
   showGroup: (group: string, options?: { newWindow?: boolean }) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
@@ -222,8 +134,6 @@ export function useOpeners({
   const queryClient = useQueryClient();
   const store = useStore();
   const { active } = windowTabs;
-  /** A tab's title as a chat reads it. */
-  const titleOf = (tab: WindowTab) => tabTitle(tab, names);
   /** The window as an open is placed against, read at the ask. */
   const placing: PlacementContext = {
     groupOnScreen: windowTabs.groupOnScreen,
@@ -339,27 +249,6 @@ export function useOpeners({
           isBeside: isAcross(clickPlaceOf(pageTypeOf(tab), opens)),
         };
   };
-  /**
-   * The chat's tab its agent works from, as main names it with the ask
-   * (`WindowTabRequest.chatTab`), while this window has it in a group.
-   */
-  const askedChatTab = ({
-    chatTab,
-  }: Pick<WindowTabRequest, "chatTab">):
-    | undefined
-    | (WindowTab & { group: string }) =>
-    windowTabs.allTabs.find(
-      (tab): tab is WindowTab & { group: string } =>
-        tab.id === chatTab && tab.group !== undefined,
-    );
-  /**
-   * Where what a chat's agent opens goes: beside the chat's tab main names
-   * (`askedChatTab`), in that tab's group, or why nothing opens
-   * (`agentChatTabOf`). An agent never makes a group.
-   */
-  const agentPlaceOf = (
-    request: Pick<WindowTabRequest, "chatId" | "chatTab">,
-  ) => agentChatTabOf(request.chatId, () => askedChatTab(request));
   /**
    * Opens something in a place picked from a menu (`GESTURE_ASKS` `into`):
    * `put` opens it in a group, at a place there. In a split, that is the
@@ -689,24 +578,13 @@ export function useOpeners({
     // opens at the chat that session is.
     const session = chatSessionOfHref(href);
     if (session) {
-      void queryClient
-        .fetchQuery(
-          rpcClient.workspace.chats.ofSession.queryOptions({
-            input: { sessionId: session },
-            staleTime: Number.POSITIVE_INFINITY,
-          }),
-        )
-        .then(
-          ({ id }) => id,
-          () => null,
-        )
-        .then((chat) => {
-          if (chat) {
-            openScreen(chatHref(chat), asked);
-          } else {
-            sayNoChat();
-          }
-        });
+      void findChatOfSession(queryClient, session).then((chat) => {
+        if (chat) {
+          openScreen(chatHref(chat), asked);
+        } else {
+          sayNoChat();
+        }
+      });
       return;
     }
     // A whole id, or the start of one the way a reply's link carries it,
@@ -726,10 +604,8 @@ export function useOpeners({
     // A memory is a file, and opens as one wherever its link was; a name no
     // file has any more is said in Settings, over the memories there are.
     if (screen.kind === "memory") {
-      void safe(
-        rpcClient.workspace.memory.locate.call({ name: screen.name }),
-      ).then(([error, hostPath]) => {
-        if (error || hostPath === null) {
+      void findMemoryFile(screen.name).then((hostPath) => {
+        if (hostPath === undefined) {
           if (placeOf(asked, "inApp") === undefined) {
             openLinkAddress(href);
           } else {
@@ -853,67 +729,25 @@ export function useOpeners({
     );
   };
   /**
-   * Where a path a reply or the conversation named is on the computer, as the
-   * address of the tab that shows it, or undefined, said to the user, when it
-   * names nothing this window can reach.
-   *
-   * A path a chat named is read against that chat's own record: its own
-   * folder and grants decide which paths it can reach. The window's
-   * reach reads it where no chat is in view.
+   * The address of the tab that shows a path a reply or the conversation
+   * named (`findNamedPath`), read against its chat, or the chat in view where
+   * it names none.
    */
   const hrefOfNamedPath = async (
     path: string,
     chat: ChatId | undefined,
-    { page, place, time }: FileAt = {},
-  ): Promise<string | undefined> => {
-    if (!isOpen) {
-      return;
-    }
-    const isFolder = isFolderPath(path);
-    const filePath = isFolder ? path.slice(0, -1) : path;
-    const chatId =
-      chat ??
-      (windowTabs.groupOnScreen === undefined
-        ? undefined
-        : windowTabs.chatUpIn(windowTabs.groupOnScreen));
-    const [error, hostPaths] = await safe(
-      rpcClient.workspace.chats.files.hostPaths.call({
-        filePaths: [filePath],
-        chatId: chatId ?? WINDOW_ID,
-      }),
-    );
-    const hostPath = hostPaths?.[filePath];
-    if (error || !hostPath) {
-      toast.info("Nothing at that path", {
-        description: isFolder
-          ? "Not a folder Instrument can reach."
-          : "Not a file Instrument can reach.",
-        line: path,
-      });
-      return;
-    }
-    if (isFolder) {
-      return folderHref(hostPath);
-    }
-    // A copy the chat kept of a file, as a reply's card draws one, opens as
-    // a version of that file.
-    if (chatId !== undefined && isInVersionsFolder(hostPath)) {
-      const [, history] = await safe(
-        rpcClient.workspace.chats.fileVersions.call({
-          id: chatId,
-          path: hostPath,
-        }),
-      );
-      if (history?.viewing && history.file !== hostPath) {
-        return versionHref(history.file, hostPath);
-      }
-    }
-    return fileHref(hostPath, {
-      ...(page === undefined ? {} : { page }),
-      ...(place === undefined ? {} : { place }),
-      ...(time === undefined ? {} : { time }),
-    });
-  };
+    at?: FileAt,
+  ): Promise<string | undefined> =>
+    isOpen
+      ? findNamedPath(path, {
+          at,
+          chat:
+            chat ??
+            (windowTabs.groupOnScreen === undefined
+              ? undefined
+              : windowTabs.chatUpIn(windowTabs.groupOnScreen)),
+        })
+      : undefined;
   /**
    * Opens a path a reply named: a file in its viewer, a folder as the folder
    * view standing in it.
@@ -1077,949 +911,6 @@ export function useOpeners({
   useEffect(() => {
     showReopened();
   }, [windowTabs.allTabs]);
-  /**
-   * Whether a tab group is on screen: shown by an open window, this one or
-   * another, that is not minimized or hidden, as main says
-   * (`tabGroupsByWindow`, `outOfSight`). Main's own reading of it is its
-   * `isGroupOnScreen`. Where main does not answer, whether this window
-   * shows it.
-   */
-  const isGroupOnScreen = async (group: string): Promise<boolean> => {
-    const [, windows] = await safe(rpcClient.window.tabGroupsByWindow.call());
-    if (windows === undefined) {
-      return group === windowTabs.groupOnScreen;
-    }
-    return windows.some(
-      (window) => window.shown === group && window.outOfSight === undefined,
-    );
-  };
-  /**
-   * Opens a screen an agent asked for in a tab group it named, not the one
-   * its chat is in: after the tab up on the side with the keyboard, up there
-   * unless a window shows the group (`isGroupOnScreen`), where it waits
-   * behind, or comes up all the same when asked to (`front`). The window
-   * stays on the group it shows. A page main opens
-   * (`agentPageInNamedGroup`).
-   */
-  const openInNamedGroup = async (
-    group: string,
-    target: Exclude<
-      Extract<WindowTabRequest["action"], { kind: "open" }>["target"],
-      { kind: "page" }
-    >,
-    { chat, front }: { chat: ChatId | undefined; front: boolean },
-  ): Promise<ActAnswer> => {
-    if (!windowTabs.allTabs.some((tab) => tab.group === group)) {
-      return { error: `no tab group ${group} is open.` };
-    }
-    const layout = windowTabs.layoutOf(group);
-    const after = layout.sides[layout.focused]?.up;
-    const behind = !front && (await isGroupOnScreen(group));
-    const href =
-      target.kind === "app"
-        ? tabHrefOfAppAddress(target.address)
-        : await hrefOfNamedPath(target.path, chat);
-    if (href === undefined) {
-      return {
-        error:
-          target.kind === "app"
-            ? noTabAt(target.address)
-            : `nothing this window can show is at ${target.path}.`,
-      };
-    }
-    const id = newScreenId();
-    windowTabs.openIn(
-      { group, href, id, kind: "screen" },
-      { ...(after === undefined ? {} : { after }), group, select: !behind },
-    );
-    if (!behind) {
-      markPutInViewByAgent(id);
-    }
-    return {
-      behind,
-      made: id,
-      ...agentAnswerOf(id, agentPageOf({ group, href, id, kind: "screen" })),
-    };
-  };
-  /**
-   * The window's History as its list shows it, newest first: the tabs,
-   * sides and groups this window closed, and those of the chat's groups
-   * another open window's list has, by the closed list's ids, which a
-   * reopen reaches in whichever window has them, and the places visited
-   * that the ask carries.
-   */
-  const historyRows = async ({
-    chat,
-    limit,
-    visited = { actions: [], isComplete: true },
-  }: Omit<Extract<WindowTabAction, { kind: "history" }>, "kind"> & {
-    chat: ChatId | undefined;
-  }): Promise<NonNullable<WindowTabAnswer["history"]>> => {
-    const [, elsewhere] =
-      chat === undefined
-        ? [undefined, []]
-        : await safe(rpcClient.window.closedElsewhere.call());
-    const ofChat = chat === undefined ? () => false : chatsClosedTest(chat);
-    const closed = [
-      ...store.get(appTabsAtom).recentlyClosed,
-      ...(elsewhere ?? []).filter(ofChat),
-    ].flatMap((entry) => {
-      const whole = closedTabGroupOf(entry);
-      const tabs = closedTabsOf(entry);
-      if (entry.closedAt === undefined || tabs.length === 0) {
-        return [];
-      }
-      const kind =
-        whole === undefined
-          ? ("tab" as const)
-          : closedSideOf(entry)
-            ? ("side" as const)
-            : ("group" as const);
-      return [
-        {
-          at: entry.closedAt,
-          ...closedText({
-            kind,
-            titles: tabs.map((tab) => tabTitle(tab, names)),
-          }),
-          id: entry.id,
-          kind: (
-            {
-              group: "closedGroup",
-              side: "closedSide",
-              tab: "closedTab",
-            } as const
-          )[kind],
-        },
-      ];
-    });
-    // No close from before the oldest action read is listed.
-    const { readFrom, visits } = historyVisits({
-      ...visited,
-      trash: osConventions().trash,
-    });
-    return [...closed.filter(({ at }) => at >= readFrom), ...visits]
-      .toSorted((a, b) => b.at - a.at)
-      .slice(0, limit);
-  };
-  /**
-   * Whether a close on another window's list is the chat's: a tab of it is
-   * the chat's own or one its agent opened, or stood in a group that has
-   * one of those in this window.
-   */
-  const chatsClosedTest = (chat: ChatId) => {
-    const href = chatHref(chat);
-    const isChats = (tab: WindowTab) =>
-      (tab.kind === "screen" && tab.href === href) ||
-      (tab.kind === "page" && tab.openedBy === chat);
-    const groups = new Set(
-      windowTabs.allTabs.flatMap((tab) =>
-        isChats(tab) && tab.group !== undefined ? [tab.group] : [],
-      ),
-    );
-    return (entry: { groupTab?: unknown; groupTabs?: unknown }) =>
-      closedTabsOf(entry).some((tab) => isChats(tab) || groups.has(tab.group));
-  };
-  /**
-   * Every open window's tab groups as a chat reads them, the one in front
-   * first, its pinned groups before the rest as its sidebar has them, each
-   * marked shown where its window shows it, with what its sidebar row and
-   * its new tabs say; the chat's own tab marked in whichever group has it.
-   */
-  const windowsRead = async (
-    chatTab: string | undefined,
-  ): Promise<NonNullable<WindowTabAnswer["windows"]>> => {
-    // The task each task's tab stands on, by the tab's id, for the rows
-    // that say a task stopped.
-    const taskTabs = new Map(
-      windowTabs.allTabs.flatMap((tab) => {
-        const named = tab.kind === "screen" ? tasksOfHref(tab.href) : undefined;
-        return named?.chat === undefined
-          ? []
-          : [[tab.id, { chat: named.chat, task: named.task }] as const];
-      }),
-    );
-    const [[, windows], [, pageMarks], tasks] = await Promise.all([
-      safe(rpcClient.window.tabGroupsByWindow.call()),
-      safe(rpcClient.browser.pageMarks.call()),
-      readTasksOf(
-        queryClient,
-        [...taskTabs.values()].map(({ chat }) => chat),
-      ),
-    ]);
-    /** A tab's marks, by the id the agent reads it by; a page's, by the page the tab draws. */
-    const markOf = (id: string): PageMark | undefined => {
-      const tab = tabNamed(windowTabs.allTabs, id);
-      const page = tab && agentPageOfTab(windowTabs.allTabs, tab);
-      const target = parseBrowserTargetId(
-        page !== undefined && "id" in page ? page.id : id,
-      );
-      const using = pageMarks?.using.find((each) => each.targetId === target);
-      const failed = pageMarks?.unreached.some((each) => each === target);
-      const named = taskTabs.get(id);
-      const task = named && tasks.get(named.task);
-      const stopped = task !== undefined && isTaskStopped(task);
-      return (target === null || (!using && !failed)) && !stopped
-        ? undefined
-        : {
-            ...(failed ? { failed: true as const } : {}),
-            ...(stopped ? { stopped: true as const } : {}),
-            ...(using
-              ? {
-                  using: {
-                    camera: using.camera,
-                    microphone: using.microphone,
-                    paused: using.paused,
-                  },
-                }
-              : {}),
-          };
-    };
-    const listedHere = store.get(windowTabGroupsAtom) ?? [];
-    const byWindow = windows ?? [
-      {
-        groups: listedHere,
-        isThisWindow: true,
-        ...(windowTabs.groupOnScreen === undefined
-          ? {}
-          : { shown: windowTabs.groupOnScreen }),
-      },
-    ];
-    const hasTabs = (group: string) =>
-      windowTabs.allTabs.some((tab) => tab.group === group);
-    const isPinned = (group: string) =>
-      windowTabs.groupOwn[group]?.pinned === true;
-    const pinnedFirst = (groups: readonly string[]) => [
-      ...groups.filter(isPinned),
-      ...groups.filter((group) => !isPinned(group)),
-    ];
-    const drafts = store.get(draftsAtom);
-    const unsentIn = (group: string): Record<string, string> =>
-      Object.fromEntries(
-        windowTabs.allTabs.flatMap((tab) => {
-          const id = tab.group === group ? draftOfTab(tab) : undefined;
-          const draft = drafts.find((each) => each.id === id);
-          const name = draft && draftName(draft);
-          return name === undefined ? [] : [[tab.id, name]];
-        }),
-      );
-    const heldIn = (group: string) => windowTabs.groupOwn[group]?.lead;
-    // A group goes by the title its lead tab's file gives itself, as its row
-    // in the sidebar does.
-    const fileTitles = await readFileTabTitles(
-      queryClient,
-      [...listedHere, ...byWindow.flatMap((window) => window.groups)].map(
-        (group) => {
-          const sides = rowSidesOf(windowTabs.layoutOf(group));
-          const lead = sides && leadTabOf(sides, heldIn(group));
-          return lead?.kind === "page" ? undefined : lead?.href;
-        },
-      ),
-    );
-    const groupNames = { ...names, ...(fileTitles ? { fileTitles } : {}) };
-    return byWindow.map((window) => {
-      // This window's own list is read here, as fresh as it is.
-      const listed = window.isThisWindow ? listedHere : window.groups;
-      const shown = window.isThisWindow
-        ? windowTabs.groupOnScreen
-        : window.shown;
-      const outOfSight = "outOfSight" in window ? window.outOfSight : undefined;
-      return {
-        ...(window.isThisWindow ? { isThisWindow: true } : {}),
-        groups: pinnedFirst(listed.filter(hasTabs)).map((group) => {
-          const { isShown: _shownHere, ...layout } = groupLayoutFor(
-            { titleOf, windowTabs },
-            group,
-            chatTab,
-          );
-          const own = windowTabs.groupOwn[group];
-          const unsent = unsentIn(group);
-          const marks = Object.fromEntries(
-            layout.sides
-              .flatMap((side) => side.tabs)
-              .flatMap(({ id }) => {
-                const mark = markOf(id);
-                return mark === undefined ? [] : [[id, mark]];
-              }),
-          );
-          return {
-            ...layout,
-            ...(Object.keys(marks).length === 0 ? {} : { marks }),
-            ...(own?.name === undefined ? {} : { name: own.name }),
-            title:
-              groupTitleOf(
-                windowTabs.layoutOf(group),
-                heldIn(group),
-                groupNames,
-              ) ?? "",
-            ...(group === shown ? {} : { isShown: false }),
-            ...(group === shown && outOfSight !== undefined
-              ? { outOfSight }
-              : {}),
-            ...(Object.keys(unsent).length === 0 ? {} : { drafts: unsent }),
-            ...(own?.pinned ? { pinned: true } : {}),
-            ...(own?.project === undefined ? {} : { project: own.project }),
-            ...(own?.shownAt === undefined ? {} : { shownAt: own.shownAt }),
-          };
-        }),
-      };
-    });
-  };
-  /**
-   * A group this window reads, saying why it is out of sight where this
-   * window shows it and is minimized or hidden, as its row in the windows
-   * read says (`windowsRead`).
-   */
-  const withOutOfSight = (
-    read: LayoutRead,
-    windows: Awaited<ReturnType<typeof windowsRead>>,
-  ): LayoutRead => {
-    const outOfSight = windows
-      .find((window) => window.isThisWindow === true)
-      ?.groups.find(
-        (each) => each.group.id === read.layout.group.id,
-      )?.outOfSight;
-    return outOfSight === undefined || read.layout.isShown === false
-      ? read
-      : { ...read, layout: { ...read.layout, outOfSight } };
-  };
-  /**
-   * The page an agent drives in a tab, by the page's id: a page tab's own,
-   * or, for a tab standing on a page's file, the page its viewer draws,
-   * opened now when the tab has none yet (one opened behind and never
-   * drawn). Nothing for any other screen.
-   */
-  const agentPageOf = (tab: WindowTab): string | undefined => {
-    const page = agentPageOfTab(windowTabs.allTabs, tab);
-    return page === undefined || "id" in page
-      ? page?.id
-      : browser?.openOrFocus(page.open.url, { drawnIn: page.open.drawnIn });
-  };
-
-  /** The tab an agent names by its id (`tabNamed`), which every action takes. */
-  const namedTab = (id: string): undefined | WindowTab =>
-    tabNamed(windowTabs.allTabs, id);
-
-  /**
-   * The first of these tabs that is the one the person is working in, in a
-   * group on screen (`isWorkedInTab`, `isGroupOnScreen`), which an
-   * agent's step, page shown in place or move out of its group leaves as it
-   * is unless asked to (`anyway`). A file's page is its file tab.
-   */
-  const workedInOf = async (
-    tabs: readonly WindowTab[],
-    chat: ChatId | undefined,
-  ): Promise<undefined | WindowTab> => {
-    for (const named of tabs) {
-      const tab = groupTabOf(named.id) ?? named;
-      if (
-        tab.group !== undefined &&
-        isWorkedInTab(windowTabs.layoutOf(tab.group), tab, {
-          chat,
-          personPressed: (each) =>
-            pagesOfTab(each, pagesDrawnIn(windowTabs.allTabs)).some(
-              wasPagePressed,
-            ),
-        }) &&
-        (await isGroupOnScreen(tab.group))
-      ) {
-        return tab;
-      }
-    }
-    return undefined;
-  };
-
-  /**
-   * The first of these tabs in a group this window does not list: one
-   * another window shows, which only that window closes or moves tabs out of,
-   * so an agent here never leaves it empty.
-   */
-  const tabOfOtherWindow = (
-    tabs: readonly WindowTab[],
-  ): undefined | (WindowTab & { group: string }) => {
-    const listed = store.get(windowTabGroupsAtom) ?? [];
-    return tabs.find(
-      (tab): tab is WindowTab & { group: string } =>
-        tab.group !== undefined && !listed.includes(tab.group),
-    );
-  };
-
-  /**
-   * The chat's tab main names (`askedChatTab`) for a tab of its group, which
-   * a tab behind it is moved across from (`moveAcrossFromChat`). None for a
-   * tab of another group, or of a group another window shows.
-   */
-  const chatTabBeside = (
-    request: Pick<WindowTabRequest, "chatTab">,
-    tab: WindowTab,
-  ) => {
-    const chatTab = askedChatTab(request);
-    return chatTab === undefined ||
-      tab.group !== chatTab.group ||
-      tabOfOtherWindow([tab]) !== undefined
-      ? undefined
-      : chatTab;
-  };
-
-  /**
-   * Moves a tab behind the chat's tab main names (`chatTabBeside`), on the
-   * chat's own side, across from it (`sideAcrossFromChat`), where it comes up
-   * without covering the chat; with `onlyAlone`, only in a group of one side.
-   * Any other tab, or one in a group another window shows, stays where it is.
-   */
-  const moveAcrossFromChat = (
-    request: Pick<WindowTabRequest, "chatTab">,
-    tab: WindowTab,
-    { onlyAlone }: { onlyAlone: boolean },
-  ) => {
-    const chatTab = chatTabBeside(request, tab);
-    if (chatTab === undefined) {
-      return;
-    }
-    const layout = windowTabs.layoutOf(chatTab.group);
-    const side = sideAcrossFromChat(layout, chatTab.id, tab.id);
-    if (side === undefined || (onlyAlone && layout.sides.length !== 1)) {
-      return;
-    }
-    moveTabs([tab.id], chatTab.group, { side });
-  };
-
-  /**
-   * What an answer names a tab by, from the tab's own id as the window has
-   * it now: the id agents know it by, and the page an agent drives in it,
-   * by the page's id, where it has one.
-   */
-  const agentAnswerOf = (
-    id: string,
-    page: string | undefined,
-  ): Pick<WindowTabAnswer, "tabId" | "targetId"> => {
-    const tab = store.get(windowTabsAtom).tabs.find((entry) => entry.id === id);
-    return {
-      tabId: tab === undefined ? id : tab.id,
-      ...(page === undefined ? {} : { targetId: page }),
-    };
-  };
-
-  /**
-   * Moves tabs where an agent asked: into a group, onto a side, or beside a
-   * tab. A move onto a side that would leave nothing on the other is refused
-   * rather than joining the two, so each split asked for is one. A group
-   * some window shows (`isOnScreen`) keeps its keyboard where it is.
-   */
-  const moveAsked = (
-    {
-      group,
-      place,
-      side,
-    }: Pick<
-      Extract<WindowTabRequest["action"], { kind: "moveTabs" }>,
-      "group" | "place" | "side"
-    >,
-    moving: readonly WindowTab[],
-    { isOnScreen }: { isOnScreen: boolean | undefined },
-  ): Omit<WindowTabAnswer, "requestId"> => {
-    const ids = [...new Set(moving.map((tab) => tab.id))];
-    const anchor = place && namedTab(place.anchor);
-    if (place && anchor?.group === undefined) {
-      return { error: `no tab ${place.anchor} is open.` };
-    }
-    if (anchor !== undefined && ids.includes(anchor.id)) {
-      return {
-        error: `${anchor.id} is one of the tabs to move; name another to put them beside.`,
-      };
-    }
-    if (group !== undefined && anchor !== undefined && anchor.group !== group) {
-      return {
-        error: `tab ${anchor.id} is not in the tab group ${group}.`,
-      };
-    }
-    const into =
-      group ??
-      anchor?.group ??
-      (moving.every((tab) => tab.group === moving[0]?.group)
-        ? moving[0]?.group
-        : undefined);
-    if (into === undefined) {
-      return {
-        error:
-          "those tabs are in different tab groups; name the group to put them in.",
-      };
-    }
-    if (!windowTabs.allTabs.some((tab) => tab.group === into)) {
-      return { error: `no tab group ${into} is open.` };
-    }
-    if (place && anchor) {
-      moveTabs(ids, into, {
-        place: { anchor: anchor.id, where: place.where },
-      });
-      return {};
-    }
-    if (side === undefined) {
-      moveTabs(ids, into, isOnScreen === undefined ? {} : { isOnScreen });
-      return {};
-    }
-    const at = side === "left" ? 0 : 1;
-    const layout = windowTabs.layoutOf(into);
-    // In a group of one side, every tab that stays is the other side.
-    const staying = layout.sides.flatMap(({ tabs }, index) =>
-      layout.sides.length === 2 && index === at
-        ? []
-        : tabs.filter((tab) => !ids.includes(tab.id)),
-    );
-    if (staying.length === 0) {
-      return {
-        error:
-          "that leaves no tab on the other side, so there is nothing to put them beside.",
-      };
-    }
-    moveTabs(ids, into, { side: at });
-    return {};
-  };
-
-  /** The tab up on a side, as an agent reads it, and where a folder's view starts. */
-  const tabUp = (tabId: string) => {
-    const up = windowTabs.allTabs.find((each) => each.id === tabId);
-    if (up === undefined) {
-      return undefined;
-    }
-    const tab = describedTab({ titleOf, windowTabs }, up);
-    const root =
-      up.kind === "screen" ? computerTabOf(up.href)?.root : undefined;
-    return { ...(root === undefined ? {} : { root }), tab };
-  };
-
-  /**
-   * Does what an agent asked of the tabs that main leaves to the window it
-   * names (`answerAgentTabAsk`), and says what came of it: the tab it made
-   * or acted on, or why it did nothing. A tab is any tab of the window's, by
-   * its id. What it opens lands beside the chat's tab main names
-   * (`agentPlaceOf`), as a click in the chat does; a list is of that tab's
-   * group unless another is named.
-   */
-  const act = async (request: WindowTabRequest): Promise<ActAnswer> => {
-    const { action, chatId: chat } = request;
-    if (isAnsweredInMain(action)) {
-      return { error: NOT_THE_WINDOWS };
-    }
-    if (action.kind === "open") {
-      const { target } = action;
-      if (target.kind === "page") {
-        return { error: NOT_THE_WINDOWS };
-      }
-      if (action.group !== undefined) {
-        if (action.group !== askedChatTab(request)?.group) {
-          return openInNamedGroup(action.group, target, {
-            chat,
-            front: action.front === true,
-          });
-        }
-      }
-      // Only beside the chat's tab, in its group: never a group of its own.
-      const place = agentPlaceOf(request);
-      if ("error" in place) {
-        return { error: place.error };
-      }
-      const href =
-        target.kind === "app"
-          ? tabHrefOfAppAddress(target.address)
-          : await hrefOfNamedPath(target.path, chat);
-      if (href === undefined) {
-        return {
-          error:
-            target.kind === "app"
-              ? noTabAt(target.address)
-              : `nothing this window can show is at ${target.path}.`,
-        };
-      }
-      const isOnScreen = await isGroupOnScreen(place.group);
-      const opened = windowTabs.openAgentScreenBeside(href, {
-        agent: agentOpenOf(action),
-        chatTab: place.after,
-        isOnScreen,
-        openedBy: chat,
-      });
-      if (opened === undefined) {
-        return { error: "the window did not open a tab." };
-      }
-      if ("unopened" in opened) {
-        return opened;
-      }
-      if (opened.front) {
-        markPutInViewByAgent(opened.id);
-      }
-      // A page's file has its page opened at once, for an agent to drive
-      // as it drives any page tab.
-      return {
-        behind: !opened.front,
-        made: opened.id,
-        ...agentAnswerOf(
-          opened.id,
-          agentPageOf({ href, id: opened.id, kind: "screen" }),
-        ),
-      };
-    }
-    if (action.kind === "handOver") {
-      // Only beside a chat's tab in this window; a chat open nowhere here
-      // gets nothing.
-      const place = agentPlaceOf(request);
-      if (chat === undefined || "error" in place) {
-        return { error: "the chat has no tab here." };
-      }
-      const href = await hrefOfNamedPath(action.path, chat);
-      const isOnScreen = await isGroupOnScreen(place.group);
-      const opened =
-        href === undefined
-          ? undefined
-          : windowTabs.handOverBeside(href, {
-              chatTab: place.after,
-              isOnScreen,
-              openedBy: chat,
-            });
-      if (opened === undefined) {
-        return { error: "the window did not open a tab." };
-      }
-      if ("unopened" in opened) {
-        return opened;
-      }
-      if (opened.front) {
-        markPutInViewByAgent(opened.id);
-      }
-      return { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) };
-    }
-    if (action.kind === "groupTabs" || action.kind === "moveTabs") {
-      // Read before the tabs are, which another change may close meanwhile.
-      const isOnScreen =
-        action.kind === "moveTabs" && action.group !== undefined
-          ? await isGroupOnScreen(action.group)
-          : undefined;
-      const missing = action.tabIds.filter(
-        (id) => namedTab(id)?.group === undefined,
-      );
-      if (missing.length > 0) {
-        return { error: `no tab ${missing.join(", ")} is open.` };
-      }
-      const moving = action.tabIds.flatMap((id) => namedTab(id) ?? []);
-      const elsewhere = tabOfOtherWindow(moving);
-      if (elsewhere !== undefined) {
-        return {
-          error: `tab ${elsewhere.id} is in the tab group ${elsewhere.group}, which is open in another window; it moves only from its own window.`,
-        };
-      }
-      if (action.anyway !== true) {
-        const into =
-          action.kind === "moveTabs"
-            ? (action.group ??
-              (action.place && namedTab(action.place.anchor)?.group))
-            : undefined;
-        const working = await workedInOf(
-          action.kind === "groupTabs"
-            ? moving
-            : moving.filter((tab) => into !== undefined && tab.group !== into),
-          chat,
-        );
-        if (working !== undefined) {
-          return { workedIn: working.id };
-        }
-      }
-      if (action.kind === "groupTabs") {
-        return { group: groupTabs(moving.map(({ id }) => id)) };
-      }
-      return moveAsked(action, moving, { isOnScreen });
-    }
-    if (action.kind === "newWindow") {
-      if (action.group !== undefined) {
-        return newWindow({ group: action.group });
-      }
-      const moving = action.tabIds.map(namedTab);
-      const missing = action.tabIds.filter(
-        (_id, at) => moving[at]?.group === undefined,
-      );
-      return missing.length > 0
-        ? { error: `no tab ${missing.join(", ")} is open.` }
-        : newWindow({
-            tabs: [...new Set(moving.flatMap((tab) => tab?.id ?? []))],
-          });
-    }
-    if (action.kind === "placeGroup") {
-      const { anchor, group, where } = action;
-      const listed = store.get(windowTabGroupsAtom) ?? [];
-      const elsewhere = [group, anchor].find((each) => !listed.includes(each));
-      if (elsewhere !== undefined) {
-        return {
-          error: `the tab group ${elsewhere} is not in the sidebar of the window you work in, so it can’t be placed from here.`,
-        };
-      }
-      if (group === anchor) {
-        return { error: "a tab group is placed beside another one." };
-      }
-      const own = windowTabs.groupOwn[group];
-      const there = windowTabs.groupOwn[anchor];
-      if ((own?.pinned === true) !== (there?.pinned === true)) {
-        return {
-          error: `one of ${group} and ${anchor} is pinned and the other is not, and the sidebar lists pinned groups apart; pin or unpin one first.`,
-        };
-      }
-      if (own?.project !== there?.project) {
-        return {
-          error: `${group} and ${anchor} are in different projects, which the sidebar lists apart.`,
-        };
-      }
-      store.set(
-        windowTabGroupsAtom,
-        tabGroupListCommand("listGroup", {
-          group,
-          place: { [where]: anchor },
-        }),
-      );
-      return {};
-    }
-    if (action.kind === "look") {
-      return (await windowDraws())
-        ? { look: readWindowLook(tabUp) }
-        : { error: "the window is not on screen, so there is nothing to see." };
-    }
-    if (action.kind === "history") {
-      return {
-        history: await historyRows({ ...action, chat: request.chatId }),
-      };
-    }
-    if (action.kind === "reopenClosed") {
-      const entry = store
-        .get(appTabsAtom)
-        .recentlyClosed.find((each) => each.id === action.entry);
-      if (!entry) {
-        return {
-          error: `nothing in History is ${action.entry}; \`instrument window history --closed\` lists what can come back.`,
-        };
-      }
-      const group =
-        closedSideOf(entry)?.group ?? closedGroupTabOf(entry)?.group;
-      const isOpenStill =
-        group !== undefined &&
-        windowTabs.allTabs.some((tab) => tab.group === group);
-      reopenClosed(
-        entry.id,
-        action.isPersonsTurn === true
-          ? {}
-          : {
-              byAgent: true,
-              ...(group === undefined
-                ? {}
-                : { isOnScreen: await isGroupOnScreen(group) }),
-            },
-      );
-      return isOpenStill ? { group } : {};
-    }
-    if (action.kind === "list") {
-      const own = askedChatTab(request);
-      const group = action.group ?? own?.group;
-      const windows = await windowsRead(own?.id);
-      // A tab on a page's file is listed with its page, by the tab's own
-      // id and the page's id it is driven by, so the tab an agent
-      // drives is the one the person sees.
-      const pagesOf = (
-        isWanted: (entry: (typeof windowTabs.allTabs)[number]) => boolean,
-      ) =>
-        windowTabs.allTabs.flatMap((entry) => {
-          if (!isWanted(entry)) {
-            return [];
-          }
-          const pageId = agentPageOf(entry);
-          const page = windowTabs.allTabs.find(
-            (each) => visitIdOf(each) === pageId,
-          );
-          const file = pageFileOfTab(entry);
-          return pageId === undefined
-            ? []
-            : [
-                {
-                  id: entry.id,
-                  targetId: pageId,
-                  title: (page?.kind === "page" && page.title) || "",
-                  url:
-                    (page?.kind === "page" && page.url) ||
-                    (file === undefined ? "about:blank" : fileUrlOf(file)),
-                },
-              ];
-        });
-      if (group === undefined) {
-        return {
-          windows,
-          ...(request.chatId === undefined
-            ? {}
-            : {
-                opened: pagesOf(
-                  (entry) =>
-                    entry.group !== undefined &&
-                    entry.openedBy === request.chatId,
-                ),
-              }),
-        };
-      }
-      return {
-        windows,
-        pages: pagesOf((entry) => entry.group === group),
-        read: withOutOfSight(
-          groupReadOf(
-            { titleOf, windowTabs },
-            group,
-            own?.group === group ? own.id : undefined,
-          ),
-          windows,
-        ),
-      };
-    }
-    const tab = namedTab(action.tabId);
-    if (!tab) {
-      return { error: `no tab ${action.tabId} is open.` };
-    }
-    switch (action.kind) {
-      case "replace": {
-        if (isChatTab(tab)) {
-          return {
-            error: `tab ${tab.id} is a chat, which stays as it is; open the page in a tab of its own.`,
-          };
-        }
-        const working =
-          action.anyway === true ? undefined : await workedInOf([tab], chat);
-        if (working !== undefined) {
-          return { workedIn: working.id };
-        }
-        const { target } = action;
-        if (target.kind === "page") {
-          if (target.url === undefined) {
-            return { error: "replace needs an address or a path." };
-          }
-          if (tab.kind === "page") {
-            browser?.navigateTab(tab.id, target.url);
-            return agentAnswerOf(tab.id, visitIdOf(tab));
-          }
-          const page = browser?.pageInPlaceOf(tab, target.url);
-          return page === undefined
-            ? {}
-            : { made: tab.id, ...agentAnswerOf(tab.id, page) };
-        }
-        const href =
-          target.kind === "app"
-            ? tabHrefOfAppAddress(target.address)
-            : await hrefOfNamedPath(target.path, chat);
-        if (href === undefined) {
-          return {
-            error:
-              target.kind === "app"
-                ? noTabAt(target.address)
-                : `nothing this window can show is at ${target.path}.`,
-          };
-        }
-        const next = visitInTab(tab, {
-          href,
-          kind: "screen",
-          visitId: newScreenId(),
-        });
-        windowTabs.replace(tab.id, next);
-        markPutInViewByAgent(next.id);
-        return {
-          made: next.id,
-          tabId: next.id,
-          ...withTarget(agentPageOf(next)),
-        };
-      }
-      case "read": {
-        const pageId = agentPageOf(tab);
-        const named = tab.id;
-        if (pageId === undefined) {
-          return {
-            error: notAPageToRead(describedTab({ titleOf, windowTabs }, tab)),
-          };
-        }
-        const text = await browser?.readPageText(pageId);
-        return text === undefined
-          ? {
-              error: `tab ${named} has no page loaded to read; \`instrument window show ${named}\` loads it.`,
-            }
-          : { tabId: named, targetId: pageId, text };
-      }
-      case "restore": {
-        const pageId = agentPageOf(tab);
-        return pageId !== undefined && browser?.restore(pageId)
-          ? { tabId: tab.id, targetId: pageId }
-          : { error: `tab ${action.tabId} is not a page.` };
-      }
-      case "bringAcross": {
-        const shown = groupTabOf(tab.id);
-        if (shown !== undefined) {
-          moveAcrossFromChat(request, shown, { onlyAlone: true });
-        }
-        return { tabId: tab.id };
-      }
-      case "show": {
-        // Up on its side of its group, never switching the window to that
-        // group: a background chat would take the screen from the person.
-        // A tab behind the chat comes up across from it, never over it.
-        const behind = groupTabOf(tab.id);
-        // Nor over the tab the person is working in, in a group on screen,
-        // unless asked to.
-        if (
-          behind?.group !== undefined &&
-          action.front !== true &&
-          (await isGroupOnScreen(behind.group)) &&
-          comesUpOverWorkedIn(windowTabs.layoutOf(behind.group), behind.id, {
-            chatTab: chatTabBeside(request, behind)?.id,
-          })
-        ) {
-          return { tabId: tab.id, unshown: true };
-        }
-        if (behind !== undefined) {
-          moveAcrossFromChat(request, behind, { onlyAlone: false });
-        }
-        const shown = raiseTabWhereItIs(tab.id);
-        if (shown.error !== undefined) {
-          return shown;
-        }
-        markPutInViewByAgent(tab.id);
-        return { tabId: tab.id };
-      }
-      case "step": {
-        const working =
-          action.anyway === true ? undefined : await workedInOf([tab], chat);
-        if (working !== undefined) {
-          return { workedIn: working.id };
-        }
-        const stepped = stepTabNow(windowTabs, tab, action.direction);
-        if (stepped !== undefined) {
-          markPutInViewByAgent(stepped.tab.id);
-          return {
-            stepped: stepped.layer === "guest" ? "page" : "tab",
-            tabId: stepped.tab.id,
-          };
-        }
-        const opener =
-          action.direction === "back"
-            ? windowTabs.backToOpenerOf(tab.id)
-            : undefined;
-        return {
-          error: opener
-            ? `tab ${tab.id} is at its start; a link in tab ${opener.id} opened it, and closing it (\`instrument window close ${tab.id}\`) returns there.`
-            : `tab ${tab.id} has nothing to go ${action.direction} to.`,
-        };
-      }
-    }
-  };
-
-  /**
-   * Does what an agent asked (`act`), marking a tab it made as its chat's:
-   * one it opened or adopted, and one that took another's place.
-   */
-  const actOnTab = async (
-    request: WindowTabRequest,
-  ): Promise<Omit<WindowTabAnswer, "requestId">> => {
-    const { made, ...answer } = await act(request);
-    if (made !== undefined && request.chatId !== undefined) {
-      windowTabs.markOpenedBy(made, request.chatId);
-    }
-    return answer;
-  };
-
   /**
    * The tab a page is shown as. A page drawn inside a file tab is that tab:
    * its own group is the tab's alone and draws one page, so a tab opened
@@ -2193,7 +1084,6 @@ export function useOpeners({
 
   // Each listener calls the latest of these, though it starts listening once.
   const latest = useSteadyCallbacks({
-    actOnTab,
     openFromPage,
     pageBecameDownload: windowTabs.pageBecameDownload,
     popupClosed: windowTabs.popupClosed,
@@ -2262,41 +1152,6 @@ export function useOpeners({
       controller.abort();
     };
   }, [latest]);
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const controller = new AbortController();
-    const answerAsk = async (request: WindowTabRequest) => {
-      // Nobody waits for it: its agent was told to look at the tabs again,
-      // and may have asked for something else since.
-      if (request.deadline !== undefined && Date.now() > request.deadline) {
-        return;
-      }
-      const answer = await latest.actOnTab(request).catch((error: unknown) => {
-        captureException(error);
-        return { error: "the window could not do that." };
-      });
-      // The answer goes back to the command that asked, so the
-      // conversation can hand a tab to a task, or say what went wrong,
-      // without waiting for the next message's note.
-      void rpcClient.workspace.window.tabDone.call({
-        requestId: request.requestId,
-        ...answer,
-      });
-    };
-    void keepListening({
-      signal: controller.signal,
-      start: (signal) =>
-        rpcClient.workspace.window.events.tab.call(undefined, { signal }),
-      onEach: async (request) => {
-        await Promise.race([answerAsk(request), sleep(ASK_HOLD_MS)]);
-      },
-    });
-    return () => {
-      controller.abort();
-    };
-  }, [isOpen, latest]);
   // Steady, so what they are handed to (the command menu, every screen's
   // window context) is not drawn again each time the window is.
   return useSteadyCallbacks({
@@ -2310,44 +1165,6 @@ export function useOpeners({
       openScreen(href, reuseBlankOf(options ?? {}, placing));
     },
   });
-}
-
-/**
- * The window's answer to an agent's ask, with the tab it made, by the tab's
- * own id, for the ask's chat to be marked as having opened it: one opened or
- * adopted, or one that took another's place.
- */
-type ActAnswer = Omit<WindowTabAnswer, "requestId"> & { made?: string };
-
-/**
- * The asks main answers itself and never names a window for
- * (`answerAgentTabAsk`), with a page opened: what the window says should one
- * reach it.
- */
-const ANSWERED_IN_MAIN = [
-  "adopt",
-  "close",
-  "closeGroup",
-  "joinSides",
-  "nameGroup",
-  "pinGroup",
-  "setGroupProject",
-] as const;
-
-function isAnsweredInMain(
-  action: WindowTabRequest["action"],
-): action is Extract<
-  WindowTabRequest["action"],
-  { kind: (typeof ANSWERED_IN_MAIN)[number] }
-> {
-  return ANSWERED_IN_MAIN.some((kind) => kind === action.kind);
-}
-
-const NOT_THE_WINDOWS = "the window does not answer that.";
-
-/** An answer's page an agent drives, by the page's id, where there is one. */
-function withTarget(page: string | undefined) {
-  return page === undefined ? {} : { targetId: page };
 }
 
 /**

@@ -104,10 +104,10 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (76 rows). |
+| `call` | host to main | Answered once by main (77 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (6 rows: the browser's events, four of the copier's and the browser coming back from a sign-in to an app). |
-| `notice` | host to main | Told one way through the notice lane (16 rows). |
+| `notice` | host to main | Told one way through the notice lane (15 rows). |
 | `mirror` | main to host | Read synchronously from the host's copy of main's state (27 functions). |
 | `host` | none | Answered in the host from its start, its own reads of the system and its own files (the model caches and routes, and the apps' keys, sign-ins and connections, among them), and the web search it makes of what main hands it for each (38 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
@@ -120,9 +120,9 @@ Why each of the 97 rows main serves lives in main (`WHY_IN_MAIN`):
 | --- | --- | --- |
 | `electron` | 46 | Only Electron's main process has it: the in-app browser's views and sessions (22 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
 | `secret` | 6 | A credential main keeps encrypted: the Instrument account, its state and the connection made of its token, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
-| `main-store` | 18 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the tabless pages and setup guides, the person's history and bookmarks, the workspace's layout marks, main's log. |
+| `main-store` | 17 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the tabless pages and setup guides, the person's history and bookmarks, the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |
-| `person` | 2 | It waits on, or is attributed to, the person at the app: a tab's ask, and a permission macOS asks on the app's behalf. |
+| `person` | 3 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, and a permission macOS asks on the app's behalf. |
 | `studio-code` | 7 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names, the installed Mac apps, our API's sign-in setup, and Claude Code's sign-ins, whether main has read them yet, and their usage. Each is asked rarely, and a host without the app goes without them. |
 
 The records copier's rows go through main to main's client of the copier, not over a port of the host's own. The copier is a Node child process (`spawnCopier`) that main starts through the Mac's launcher, so a read of a file iCloud evicted fails at once, and it speaks over Node's IPC channel; Electron hands a port only to a window or a utility process, and a utility process cannot start through the launcher. Main's own stores (device status, tab groups, bookmarks, guides, onboarding, drafts) write through the same client, and the copier is this device's one sender across runs of the host, so it stays main's. What crosses is a call when a chat is trashed or put back, a look once a minute while a window is in front, a take-in of the activity log, and the copier's status and changed files as streams, not a message per record written.

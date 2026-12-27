@@ -11,6 +11,7 @@ import {
   type WindowLook,
   type WindowSide,
 } from "../schemas/window-look";
+import { type Refused } from "../schemas/refused";
 import { type WindowTabAnswer } from "../schemas/window-tab";
 import { type Rule } from "./permissions/rules";
 import { takeWindowPicture } from "./window-picture";
@@ -46,12 +47,12 @@ function layoutWith(rules: Rule[] = []) {
 }
 
 /** What the window answers, one per ask, the last repeating. */
-let answers: Omit<WindowTabAnswer, "id" | "requestId">[];
+let answers: (Refused | WindowTabAnswer)[];
 vi.mock(import("./chat/window-tab"), async (importOriginal) => ({
   ...(await importOriginal()),
-  askWindow: () => {
-    const answer = answers.length > 1 ? answers.shift() : answers[0];
-    return Promise.resolve(answer && { requestId: "ask", ...answer });
+  readTabs: () => {
+    const said = (answers.length > 1 ? answers.shift() : answers[0]) ?? {};
+    return Promise.resolve("refused" in said ? said : { answer: said });
   },
 }));
 
@@ -454,7 +455,7 @@ describe("a window that changes", () => {
   });
 
   it("says why where the window gives no account of itself", async () => {
-    answers = [{ error: "the window is covered." }];
+    answers = [{ refused: "the window is covered." }];
     expect(await take()).toEqual({ error: "the window is covered." });
     answers = [];
     expect(await take()).toEqual({ error: "the window did not answer." });

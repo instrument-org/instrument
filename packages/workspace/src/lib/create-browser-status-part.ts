@@ -106,9 +106,9 @@ function createPart({
  * The chat's tabs, every session's to drive, as the session names them: one
  * whose page is unloaded too, by the title and address the window keeps for
  * it; with the chat's tab group where the window answered with it. Null
- * where nothing true can be said: no window answered, so which tabs are open
- * is unknown, or there is none (the eval harness), where a session browses
- * in a browser of its own.
+ * where nothing true can be said: the tabs could not be read, so which are
+ * open is unknown, or there is no window (the eval harness), where a session
+ * browses in a browser of its own.
  */
 async function chatTabsStatus(
   chatId: ChatId,
@@ -117,11 +117,8 @@ async function chatTabsStatus(
   layout?: LayoutSnapshot;
   tabs: SessionMessageDataPart.BrowserStatusDataPart["tabs"];
 }> {
-  const { answerTabAsk, browser, windowForChat } = getWorkspaceConfig();
-  if (
-    browser.hasNoWindow ||
-    (answerTabAsk === undefined && windowForChat?.(chatId) === undefined)
-  ) {
+  const { browser } = getWorkspaceConfig();
+  if (browser.hasNoWindow) {
     return null;
   }
   const [answer, titles, { openedTabs }, tasks] = await Promise.all([

@@ -78,9 +78,9 @@ export function servicesOfConfig(
     signInPages:
       config.apps?.oauth?.pages ?? notServedYetGroup("services.signInPages"),
     tabHost: pick(config, [
-      "answerTabAsk",
       "guideStepOf",
       "tablessPages",
+      "tabs",
       "windowCamera",
     ]),
     telemetry: pick(config, ["captureException", "reportUnseenError"]),

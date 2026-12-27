@@ -23,7 +23,6 @@ import {
   type BookmarkSide,
   type ListedBookmark,
 } from "../../src/schemas/bookmark-change";
-import { publisher } from "../../src/rpc/publisher";
 import {
   type LayoutRead,
   type LayoutSnapshot,
@@ -34,7 +33,10 @@ import { decodePng } from "../../src/lib/pictures/png";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
+import { type Refused } from "../../src/schemas/refused";
 import {
+  type AgentTabs,
+  type TabAsk,
   type WindowTabAction,
   type WindowTabAnswer,
   type WindowTabTarget,
@@ -43,9 +45,12 @@ import {
   type BrowserConfig,
   browserTargetOf,
   parseBrowserTargetId,
+  type TablessPage,
   type WindowCamera,
 } from "../../src/types";
 import { type WindowLook } from "../../src/schemas/window-look";
+import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { tabsAnswering } from "../../src/test/helpers/answer-tabs";
 import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
 
@@ -212,9 +217,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
   let besides: ListedGroup[] = [];
 
   /** A list's answer, with the case's other groups and the window `window new` opened behind the case's own, once there are any. */
-  const withApart = (
-    answer: Omit<WindowTabAnswer, "requestId">,
-  ): Omit<WindowTabAnswer, "requestId"> => {
+  const withApart = (answer: WindowTabAnswer): WindowTabAnswer => {
     const own = answer.read?.layout;
     if ((apart.size === 0 && besides.length === 0) || !own) {
       return answer;
@@ -493,7 +496,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
     return tab;
   };
 
-  const act = (action: WindowTabAction): Omit<WindowTabAnswer, "requestId"> => {
+  const act = (action: WindowTabAction): Refused | WindowTabAnswer => {
     if (action.kind === "open") {
       if (action.show && refusesOpen(action)) {
         return { unopened: true };
@@ -509,21 +512,6 @@ export function createStandInWindow(chrome?: SharedChrome) {
         };
       }
       return { tabId: tab.id };
-    }
-    // A page the chat's own browser opened, given a tab beside the chat as
-    // the app's `openBeside` gives it one.
-    if (action.kind === "adopt") {
-      tabless.forget(action.tabId);
-      const tab: StandInTab = {
-        at: action.url,
-        id: action.tabId,
-        kind: "page",
-      };
-      tabs.set(tab.id, tab);
-      if (layout) {
-        placed(tab, false);
-      }
-      return { tabId: action.tabId };
     }
     if (action.kind === "list" && layout) {
       return withApart({
@@ -570,14 +558,16 @@ export function createStandInWindow(chrome?: SharedChrome) {
       action.kind === "setGroupProject" ||
       action.kind === "placeGroup"
     ) {
-      return { error: `no tab group ${action.group} is open.` };
+      return { refused: `no tab group ${action.group} is open.` };
     }
     if (action.kind === "history") {
       return { history: [] };
     }
     if (action.kind === "look") {
       return picture === undefined
-        ? { error: "the window is not on screen, so there is nothing to see." }
+        ? {
+            refused: "the window is not on screen, so there is nothing to see.",
+          }
         : { look };
     }
     // A file a reply handed over comes up beside the chat: the agent's own
@@ -600,7 +590,9 @@ export function createStandInWindow(chrome?: SharedChrome) {
       if (action.group === undefined) {
         return {};
       }
-      return { error: "the stand-in window has no tab group to move them to." };
+      return {
+        refused: "the stand-in window has no tab group to move them to.",
+      };
     }
     if (action.kind === "newWindow") {
       // Its tabs leave the case's group for a window of their own, which a
@@ -621,11 +613,11 @@ export function createStandInWindow(chrome?: SharedChrome) {
       return { group: action.group ?? NEW_WINDOW_GROUP };
     }
     if (action.kind === "groupTabs" || action.kind === "reopenClosed") {
-      return { error: "the stand-in window has one tab group." };
+      return { refused: "the stand-in window has one tab group." };
     }
     const tab = tabs.get(action.tabId);
     if (!tab) {
-      return { error: `no tab ${action.tabId} is open.` };
+      return { refused: `no tab ${action.tabId} is open.` };
     }
     if (
       (action.kind === "close" ||
@@ -659,7 +651,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
         return { tabId: tab.id };
       }
       case "read": {
-        return { error: "the stand-in window has no page to read." };
+        return { refused: "the stand-in window has no page to read." };
       }
       case "restore": {
         return { tabId: tab.id };
@@ -677,7 +669,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
       }
       case "step": {
         return {
-          error: `tab ${tab.id} has nothing to go ${action.direction} to.`,
+          refused: `tab ${tab.id} has nothing to go ${action.direction} to.`,
         };
       }
     }
@@ -703,6 +695,72 @@ export function createStandInWindow(chrome?: SharedChrome) {
     return page && { at: "about:blank", id: page.tabId, kind: "page" };
   };
 
+  /** Gives a page the chat's own browser opened a tab beside the chat, as the app does before an ask acts on it. */
+  const giveTab = (page: TablessPage) => {
+    const tab: StandInTab = {
+      at:
+        getWorkspaceConfig().browser.getTargetAddress(page.targetId) ??
+        "about:blank",
+      id: page.tabId,
+      kind: "page",
+    };
+    tabless.forget(page.tabId);
+    tabs.set(tab.id, tab);
+    if (layout) {
+      placed(tab, false);
+    }
+  };
+
+  /** Takes the tab a page was given back, so it has none again. */
+  const takeTabBack = ({ chatId, tabId }: TablessPage) => {
+    const at = tabs.get(tabId)?.at ?? "about:blank";
+    tabs.delete(tabId);
+    unlay(tabId);
+    tabless.tablessPages.keep({ chatId, tabId, url: at });
+  };
+
+  /**
+   * One ask as the app answers it (`agentTabs`): a page of the asking chat's
+   * with no tab is given one before an ask that acts on its tab, and has
+   * none again where nothing was done, but for a page brought across.
+   */
+  const answerAsk = async ({
+    action,
+    askedBy,
+    chatId,
+  }: TabAsk): Promise<Refused | WindowTabAnswer> => {
+    const named =
+      action.kind === "handOver"
+        ? [action.page]
+        : "tabIds" in action
+          ? action.tabIds
+          : "tabId" in action && action.kind !== "read"
+            ? [action.tabId]
+            : [];
+    const pages = tabless.tablessPages
+      .list()
+      .filter((page) => page.chatId === askedBy && named.includes(page.tabId));
+    const [page] = pages;
+    if (page !== undefined && action.kind === "close") {
+      await getWorkspaceConfig().browser.closeTarget(page.targetId);
+      return { tabId: page.tabId };
+    }
+    if (page !== undefined && action.kind === "restore") {
+      return { tabId: page.tabId, targetId: page.targetId };
+    }
+    pages.forEach(giveTab);
+    const answer = await actOnPages(action, chatId);
+    const isDone =
+      !("refused" in answer) &&
+      answer.unshown !== true &&
+      answer.unopened !== true &&
+      answer.workedIn === undefined;
+    if (!isDone && action.kind !== "bringAcross") {
+      pages.toReversed().forEach(takeTabBack);
+    }
+    return answer;
+  };
+
   /**
    * The window's answer, with the shared Chrome (when the run has one) made
    * to match: a page tab opened, sent elsewhere, closed, brought back or read
@@ -711,14 +769,14 @@ export function createStandInWindow(chrome?: SharedChrome) {
   const actOnPages = async (
     action: WindowTabAction,
     chat: string | undefined,
-  ): Promise<Omit<WindowTabAnswer, "requestId">> => {
+  ): Promise<Refused | WindowTabAnswer> => {
     if (action.kind === "read") {
       const tab = tabToRead(action.tabId, chat);
       if (!tab || (chrome && tab.kind !== "page")) {
-        return { error: `no tab ${action.tabId} is open.` };
+        return { refused: `no tab ${action.tabId} is open.` };
       }
       if (!chrome) {
-        return { error: "the stand-in window has no page to read." };
+        return { refused: "the stand-in window has no page to read." };
       }
       await chrome.ensure(tab.id, tab.at);
       const text = pageTextOf(await chrome.evaluate(tab.id, READ_PAGE_TEXT));
@@ -728,6 +786,9 @@ export function createStandInWindow(chrome?: SharedChrome) {
       return act(action);
     }
     const answer = act(action);
+    if ("refused" in answer) {
+      return answer;
+    }
     const { tabId } = answer;
     if (action.kind === "open" && tabId && action.target.kind === "page") {
       await chrome.ensure(tabId, action.target.url ?? "about:blank");
@@ -784,6 +845,12 @@ export function createStandInWindow(chrome?: SharedChrome) {
     list: () => Promise.resolve({ bookmarks: structuredClone(bookmarks) }),
   };
 
+  const agentTabs: AgentTabs = tabsAnswering((ask) =>
+    answerAsk(ask).catch((error: unknown) => ({
+      refused: error instanceof Error ? error.message : String(error),
+    })),
+  );
+
   return {
     bookmarks: agentBookmarks,
     /** The pages with no tab, as the app keeps them (`WorkspaceConfig.tablessPages`). */
@@ -818,22 +885,8 @@ export function createStandInWindow(chrome?: SharedChrome) {
         ],
       };
     },
-    /** Answers the run's asks of the window until the returned function is called. */
-    listen(): () => void {
-      return publisher.subscribe("window.tab", (ask) => {
-        void actOnPages(ask.action, ask.chatId)
-          .catch((error: unknown) => ({
-            error: error instanceof Error ? error.message : String(error),
-          }))
-          .then((answer) => {
-            publisher.publish("window.tabDone", {
-              id: ask.id,
-              requestId: ask.requestId,
-              ...answer,
-            });
-          });
-      });
-    },
+    /** The window's tabs, as the run's agents read and change them (`WorkspaceConfig.tabs`). */
+    agentTabs,
     camera,
     /** Sets the picture of the window a case's run gives, a PNG captured from the app; none for a window not on screen. */
     showPicture(png: Buffer | undefined) {

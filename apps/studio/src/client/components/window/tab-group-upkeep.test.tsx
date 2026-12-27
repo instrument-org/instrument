@@ -876,7 +876,7 @@ describe("an agent putting tabs in a new window", () => {
         ? group
         : "new";
     return {
-      answer: "group" in answer ? name(answer.group) : answer.error,
+      answer: "group" in answer ? name(answer.group) : answer.refused,
       asked: openNew.mock.calls.length,
       listed: store.get(windowTabGroupsAtom)?.map(name),
       on: [GROUP, OTHER].find(

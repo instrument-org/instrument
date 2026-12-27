@@ -8,6 +8,7 @@ import {
   type GroupLayout,
   isNewChatTab,
 } from "@/shared/window/tab-model";
+import { matchScreen } from "@/shared/window/window-href";
 import { tabTitle } from "./tab-title";
 import { useWindowTabs } from "./window-tabs";
 
@@ -59,6 +60,17 @@ export function groupTitleOf(
 ): string | undefined {
   const sides = rowSidesOf(layout);
   return sides && tabTitle(leadTabOf(sides, held), names);
+}
+
+/** The file a group goes by, whose own title its row shows; none for a group that goes by anything else. */
+export function groupLeadFileOf(
+  layout: GroupLayout,
+  held: string | undefined,
+): string | undefined {
+  const sides = rowSidesOf(layout);
+  const lead = sides && leadTabOf(sides, held);
+  const screen = lead?.kind === "screen" ? matchScreen(lead.href) : undefined;
+  return screen?.kind === "computer" ? screen.file : undefined;
 }
 
 /**

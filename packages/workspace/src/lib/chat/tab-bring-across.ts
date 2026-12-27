@@ -1,5 +1,5 @@
 import { type ChatId } from "../../schemas/chat-id";
-import { askWindow } from "./window-tab";
+import { actOnTabs } from "./act-on-tabs";
 
 /** The tabs asked to come across once already, never asked again. */
 const asked = new Set<string>();
@@ -15,8 +15,8 @@ export function comesAcrossOnInput(tabId: string): boolean {
 
 /**
  * Asks the window to bring a tab an agent just clicked or typed in across
- * from its chat (`bringAcross`): a page with no tab gets its tab first
- * (`giveTablessPageItsTab`), and the window moves it to a side made for it,
+ * from its chat (`bringAcross`): a page with no tab gets its tab first, and
+ * the window moves it to a side made for it,
  * up there, only while it is out of sight behind the chat on the chat's own
  * side of a group of one side. Asked at most once per tab.
  */
@@ -28,7 +28,7 @@ export async function bringAcrossOnInput(
     return;
   }
   asked.add(tabId);
-  await askWindow({
+  await actOnTabs({
     action: { kind: "bringAcross", tabId },
     askedBy: chatId,
     group: chatId,

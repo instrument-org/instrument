@@ -19,7 +19,7 @@ import {
   pageTabNamed,
 } from "./chat-tabs";
 import { liveTabTitles, tabPage } from "./tab-page";
-import { askWindow } from "./window-tab";
+import { actOnTabs } from "./act-on-tabs";
 
 /**
  * Closes the tabs a chat's agents opened that are out of sight past
@@ -136,7 +136,7 @@ export function closeChatTabs(
     }
     for (const tab of closing) {
       forgetTab(openedTabId(listed, tab.id));
-      await askWindow({
+      await actOnTabs({
         action: { kind: "close", tabId: openedTabId(listed, tab.id) },
         askedBy: chatId,
         group: resolveChat(chatId),
@@ -251,7 +251,7 @@ async function closeOpened(
   }
   for (const tab of closing) {
     forgetTab(openedTabId(listed, tab.id));
-    await askWindow({
+    await actOnTabs({
       action: { kind: "close", tabId: openedTabId(listed, tab.id) },
       askedBy: chatId,
       group: resolveChat(chatId),
@@ -259,7 +259,7 @@ async function closeOpened(
   }
 }
 
-/** Whether the window lists an opened tab among the chat's page tabs, or can't say, with no window to ask. */
+/** Whether the window lists an opened tab among the chat's page tabs, or can't say, where they could not be read. */
 function isListed(listed: ChatPageTab[] | undefined, tab: OpenedTab) {
   return listed === undefined || pageTabNamed(listed, tab.id) !== undefined;
 }

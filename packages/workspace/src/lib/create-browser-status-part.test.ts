@@ -73,7 +73,6 @@ vi.mock("./workspace-config", () => ({
   getWorkspaceConfig: () =>
     // Only the browser's reads of its tabs are asked for here.
     ({
-      answerTabAsk: () => Promise.resolve(undefined),
       browser: {
         getTargetMeta: (id: string) =>
           loaded.has(id) ? { partitionDir: "/tmp/profile" } : null,

@@ -1,19 +1,45 @@
 import { afterEach, expect, it } from "vitest";
 
 import { tabStanding } from "../../src/lib/capabilities/window";
-import { askWindow } from "../../src/lib/chat/window-tab";
+import { actOnTabs } from "../../src/lib/chat/act-on-tabs";
+import { readTabs } from "../../src/lib/chat/window-tab";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../../src/lib/workspace-config";
 import { ChatIdSchema } from "../../src/schemas/chat-id";
 import { StoreId } from "../../src/schemas/store-id";
 import { type SharedChrome } from "./shared-chrome";
 import { createStandInWindow } from "./stand-in-window";
 
 const chatId = ChatIdSchema.parse("2026-11-17-stand-in");
-let stop: (() => void) | undefined;
+const before = getWorkspaceConfig();
 
 afterEach(() => {
-  stop?.();
-  stop = undefined;
+  setWorkspaceConfig(before);
 });
+
+/** Stands a window in for the app's, with a page of the chat's in no tab at each address. */
+function standIn(
+  window: ReturnType<typeof createStandInWindow>,
+  ...addresses: string[]
+) {
+  const pages = addresses.map((url) => ({ tabId: StoreId.newTabId(), url }));
+  setWorkspaceConfig({
+    ...before,
+    browser: {
+      ...before.browser,
+      getTargetAddress: (targetId) =>
+        pages.find(({ tabId }) => tabId === targetId)?.url,
+    },
+    tablessPages: window.tablessPages,
+    tabs: window.agentTabs,
+  });
+  for (const page of pages) {
+    window.tablessPages.keep({ chatId, ...page });
+  }
+  return pages.map(({ tabId }) => tabId);
+}
 
 // What the agent is told about its own pages has to be what the app tells
 // it: a new chat is alone in its group, a page given its tab waits behind
@@ -22,20 +48,24 @@ afterEach(() => {
 it("keeps a new chat's page behind it until the agent acts in it, then shows it beside", async () => {
   const window = createStandInWindow();
   await window.lay(undefined);
-  stop = window.listen();
-  const tabId = StoreId.newTabId();
-  await askWindow({
-    action: { kind: "adopt", tabId, url: "https://example.com/" },
+  standIn(window);
+  const opened = await actOnTabs({
+    action: {
+      kind: "open",
+      show: false,
+      target: { kind: "page", url: "https://example.com/" },
+    },
     askedBy: chatId,
     group: chatId,
   });
+  const tabId = ("answer" in opened && opened.answer.tabId) || "";
   expect(await tabStanding(chatId, tabId)).toMatchInlineSnapshot(`
     {
       "place": "hidden in the group's one side, behind you; it comes up beside you when you click or type in it",
       "shown": false,
     }
   `);
-  await askWindow({
+  await actOnTabs({
     action: { kind: "bringAcross", tabId },
     askedBy: chatId,
     group: chatId,
@@ -48,28 +78,73 @@ it("keeps a new chat's page behind it until the agent acts in it, then shows it 
   `);
 });
 
-it("brings the page on a handed-over file up beside the chat, as one tab", async () => {
+it("gives a page with no tab on a handed-over file its tab beside the chat, as one tab", async () => {
   const window = createStandInWindow();
   await window.lay(undefined);
-  stop = window.listen();
-  const tabId = StoreId.newTabId();
-  await askWindow({
-    action: { kind: "adopt", tabId, url: "file:///work/chat/site/index.html" },
-    askedBy: chatId,
-    group: chatId,
-  });
-  const handed = await askWindow({
-    action: { kind: "handOver", path: "site/index.html" },
-    askedBy: chatId,
-    group: chatId,
-  });
-  expect(handed?.tabId).toBe(tabId);
-  expect(await tabStanding(chatId, tabId)).toMatchInlineSnapshot(`
+  const [page = ""] = standIn(window, "file:///work/chat/site/index.html");
+  await expect(
+    actOnTabs({
+      action: { kind: "handOver", page, path: "site/index.html" },
+      askedBy: chatId,
+      group: chatId,
+    }),
+  ).resolves.toEqual({ answer: { tabId: page } });
+  expect(await tabStanding(chatId, page)).toMatchInlineSnapshot(`
     {
       "place": "showing on the right side, beside you",
       "shown": true,
     }
   `);
+});
+
+it("leaves a page with no tab with none where its show is refused", async () => {
+  const window = createStandInWindow();
+  await window.lay({
+    layout: {
+      focused: 1,
+      group: { id: "group_a" },
+      sides: [
+        {
+          tabs: [
+            {
+              address: "instrument://chat/this",
+              id: "tab_chat",
+              isThisChat: true,
+              isUp: true,
+              kind: "chat",
+              title: "",
+            },
+          ],
+        },
+        {
+          tabs: [
+            {
+              address: "https://example.com/theirs",
+              id: "tab_theirs",
+              isUp: true,
+              kind: "website",
+              title: "",
+            },
+          ],
+        },
+      ],
+    },
+    movedIn: {},
+    movedOut: {},
+  });
+  const [page = ""] = standIn(window, "https://example.com/");
+  await expect(
+    actOnTabs({
+      action: { kind: "show", tabId: page },
+      askedBy: chatId,
+      group: chatId,
+    }),
+  ).resolves.toEqual({ answer: { tabId: page, unshown: true } });
+  expect(window.tablessPages.list()).toHaveLength(1);
+  expect(await tabStanding(chatId, page)).toEqual({
+    place: expect.stringContaining("no tab"),
+    shown: false,
+  });
 });
 
 // The app reads a page a chat's agent opened with no tab as one of its tabs
@@ -93,21 +168,17 @@ it("reads a page of the chat's with no tab, and refuses another chat's", async (
   } satisfies SharedChrome;
   const window = createStandInWindow(chrome);
   await window.lay(undefined);
-  stop = window.listen();
-  const tabId = StoreId.newTabId();
-  window.tablessPages.keep({ chatId, tabId, url: "https://example.com/" });
-  const own = await askWindow({
-    action: { kind: "read", tabId },
-    askedBy: chatId,
-    group: chatId,
-  });
-  expect(own?.text).toBe("Account settings");
+  const [tabId = ""] = standIn(window, "https://example.com/");
+  await expect(
+    readTabs({
+      action: { kind: "read", tabId },
+      askedBy: chatId,
+      group: chatId,
+    }),
+  ).resolves.toMatchObject({ answer: { text: "Account settings" } });
   const other = ChatIdSchema.parse("2026-11-17-other");
-  const theirs = await askWindow({
-    action: { kind: "read", tabId },
-    askedBy: other,
-    group: other,
-  });
-  expect(theirs?.error).toBe(`no tab ${tabId} is open.`);
+  await expect(
+    readTabs({ action: { kind: "read", tabId }, askedBy: other, group: other }),
+  ).resolves.toEqual({ refused: `no tab ${tabId} is open.` });
   expect(read).toEqual([tabId]);
 });

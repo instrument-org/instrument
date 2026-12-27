@@ -31,7 +31,7 @@ import {
   type TabSoundNews,
 } from "../../types";
 import { agentBrowserSocketDir } from "../agent-browser";
-import { publisher } from "../../rpc/publisher";
+import { answerTabs, tabsAnswering } from "../../test/helpers/answer-tabs";
 import { scriptStillRunningMessage } from "../running-page-script";
 import { notePageDownload } from "../chat/page-downloads";
 import { notePageEvent } from "../page-requests";
@@ -294,17 +294,13 @@ describe("createAgentBrowserCommand", () => {
     beforeEach(() => {
       unblocked.clear();
       chatTabs = [driven];
-      stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-          pages: chatTabs.map((id) => ({
-            id,
-            title: "",
-            url: "https://example.com/",
-          })),
-        });
-      });
+      stopWindow = answerTabs(() => ({
+        pages: chatTabs.map((id) => ({
+          id,
+          title: "",
+          url: "https://example.com/",
+        })),
+      }));
       workspaceBlocking = true;
       const config = getWorkspaceConfig();
       setWorkspaceConfig({
@@ -1099,16 +1095,12 @@ describe("agent-browser routing", () => {
       states.clear();
       news.clear();
       set.length = 0;
-      stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-          pages: [
-            { id: JAR, title: "Jar", url: "https://example.com/jar" },
-            { id: BOTTLE, title: "Bottle", url: "https://example.com/bottle" },
-          ],
-        });
-      });
+      stopWindow = answerTabs(() => ({
+        pages: [
+          { id: JAR, title: "Jar", url: "https://example.com/jar" },
+          { id: BOTTLE, title: "Bottle", url: "https://example.com/bottle" },
+        ],
+      }));
       const config = getWorkspaceConfig();
       setWorkspaceConfig({
         ...config,
@@ -1366,15 +1358,11 @@ describe("agent-browser routing", () => {
       // under another, is what saves.
       const targetId = "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B";
       const page = "tab_01M5Q2CY3JB5G7KJVE1QA1HK0C";
-      const stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-          pages: [
-            { id: targetId, targetId: page, title: "", url: "file:///r.html" },
-          ],
-        });
-      });
+      const stopWindow = answerTabs(() => ({
+        pages: [
+          { id: targetId, targetId: page, title: "", url: "file:///r.html" },
+        ],
+      }));
       const tabs = JSON.stringify({
         data: { tabs: [{ active: true, tabId: "t1", targetId }] },
         success: true,
@@ -2191,8 +2179,9 @@ describe("agent-browser routing", () => {
       noteTabCommand({ tabId: "tab_orders", targetId }, { chatId, sessionId });
       requestId = String(Number(requestId) + 1);
       // A click brings its tab across in the window, which here just says so.
-      getWorkspaceConfig().answerTabAsk = () =>
-        Promise.resolve({ error: "no window" });
+      getWorkspaceConfig().tabs = tabsAnswering(() => ({
+        refused: "no window",
+      }));
       await answerAgentBrowser((given) => {
         if (given.includes("click")) {
           event("Network.requestWillBeSent", {

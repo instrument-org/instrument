@@ -42,6 +42,7 @@ import {
   WINDOW_CLOSE_CHANNEL,
   type WindowCloseAnswer,
 } from "@/shared/window-close";
+import { AGENT_TAB_CHANNEL } from "@/shared/window/agent-tab-ask";
 import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { type SetupState } from "@/shared/setup";
 import { WORKSPACE_PORT_ARGUMENT } from "@/shared/workspace-port";
@@ -50,7 +51,7 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
 import os from "node:os";
 
-import { keptChangeFeed, tabsChangedFeed } from "./kept-changes";
+import { agentTabFeed, keptChangeFeed, tabsChangedFeed } from "./kept-changes";
 import { forwardWorkspacePorts } from "./workspace-port";
 
 /**
@@ -314,6 +315,7 @@ function drawLaunchShape() {
 drawLaunchShape();
 const keptChanges = keptChangeFeed(ipcRenderer);
 const tabsChanged = tabsChangedFeed(ipcRenderer);
+const agentTabAsks = agentTabFeed(ipcRenderer);
 
 /**
  * What the window answers main with before a close the person asked for
@@ -345,6 +347,12 @@ ipcRenderer.on(WINDOW_CLOSE_CHANNEL.ask, (_event, token: unknown) => {
 });
 
 const api: Window["api"] = {
+  agentTabs: {
+    answer: (id, answer) => {
+      ipcRenderer.send(AGENT_TAB_CHANNEL.answer, id, answer);
+    },
+    onTold: agentTabAsks,
+  },
   bookmarks: {
     apply: async (batch: BookmarkOpBatch) => {
       await ipcRenderer.invoke(BOOKMARKS_CHANNEL.apply, batch);

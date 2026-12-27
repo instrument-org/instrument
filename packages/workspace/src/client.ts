@@ -264,10 +264,13 @@ export type { SessionTag } from "./schemas/chat-agent-status";
 export { type ChatId, ChatIdSchema } from "./schemas/chat-id";
 export { DeviceIdSchema } from "./schemas/device-id";
 export { WINDOW_ID } from "./schemas/window-id";
+export type { Refused } from "./schemas/refused";
 export type {
   WindowTabAction,
   WindowTabAnswer,
-  WindowTabRequest,
+  WindowTabTarget,
+  TabAct,
+  TabFile,
 } from "./schemas/window-tab";
 export type { ToolName } from "./tools/types";
 export {

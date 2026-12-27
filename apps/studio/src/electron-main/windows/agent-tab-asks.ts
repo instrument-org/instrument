@@ -1,18 +1,25 @@
+import {
+  type AgentTabAsk,
+  type PageMarks,
+} from "@/shared/window/agent-tab-ask";
+import { workingTabOf } from "@/shared/working-tab";
 import { freshTabId } from "@/shared/tab-actions";
 import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { visitIdOf } from "@/shared/window/tab-history";
-import { tabNamed } from "@/shared/window/tab-model";
+import { type PageGivenGroup, tabNamed } from "@/shared/window/tab-model";
 import { type TabOpValue } from "@/shared/window/tab-ops";
 import { newGroupKey } from "@/shared/window/window-href";
 import { noteAgentWork } from "@/electron-main/browser-view/agent-work";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
+import { listCaptures } from "@/electron-main/browser-view/page-capture";
 import { isScheduledRunUnderWay } from "@/electron-main/lib/agent-facts";
 import {
   agentPageInNamedGroup,
   agentPageOpen,
   chatGroupGiven,
   groupsWorkedIn,
+  tablessPagePlace,
   workingTabsOf,
 } from "@/electron-main/stores/workspace/agent-page-opens";
 import { agentGroupChange } from "@/electron-main/stores/workspace/agent-group-changes";
@@ -32,47 +39,59 @@ import {
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
-import { rememberGivenGroup } from "@/electron-main/stores/workspace/tabless-pages";
+import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
 import {
-  NO_WINDOW_OPEN,
+  historyOf,
+  loadedPageText,
   readInMain,
 } from "@/electron-main/windows/agent-tab-reads";
 import {
   askWindow,
+  closedInOtherWindows,
   getAppWindows,
   hostWindowForGroup,
   isGroupOnScreen,
   isListedOpen,
   listChatGroupInNextWindow,
+  pageHearingAgents,
+  tabGroupsByWindow,
   windowWithClosed,
 } from "@/electron-main/windows/app-window";
+import { askWindowTabs } from "@/electron-main/windows/ask-window-tabs";
 import { pageHostId } from "@/electron-main/windows/page-host";
 import {
+  type AgentTabs,
   browserTargetOrNull,
   type ChatId,
+  NO_WINDOW_OPEN,
   parseBrowserTargetId,
   StoreId,
+  type Refused,
+  type TabAct,
+  type TabAsk,
+  type TabRead,
+  WINDOW_DID_NOT_ANSWER,
   type WindowTabAnswer,
-  type WindowTabRequest,
 } from "@instrument-org/workspace/electron";
-import { BrowserWindow, webContents } from "electron";
+import { type TablessPage } from "@instrument-org/workspace/workspace-host-protocol";
+import { BrowserWindow, type WebContents, webContents } from "electron";
 
 /**
- * What an agent asks of the tabs, answered first here, from the tabs main
- * keeps, whichever window shows them: a page tab's text
- * (`readInMain`); a tab or a tab group closed (`agentTabClose`); a page
- * opened beside its chat's tab or into a group it named, and a page it made
- * given its tab there (`adopt`, `agentPageOpen`); a page tab's guest brought
- * back (`restore`); a close reopened, by the window whose closed list has
- * it; and a group's sides joined, its pin or its name. Main makes each page's guest, in the
+ * What an agent asks of the tabs (`WorkspaceConfig.tabs`), answered here,
+ * from the tabs main keeps, whichever window shows them, where it can be: a
+ * page tab's text (`readInMain`); a tab or a tab group closed
+ * (`agentTabClose`); a page opened beside its chat's tab or into a group it
+ * named (`agentPageOpen`); a page tab's guest brought back (`restore`); a
+ * close reopened, by the window whose closed list has it; and a group's
+ * sides joined, its pin or its name. Main makes each page's guest, in the
  * window it picks (`hostWindowForGroup`).
  *
- * Undefined for every other ask, which goes to the window main names for
- * the chat (`askWindow`), with the chat's tab main reads (`agentChatTabs`):
- * what is drawn on screen or kept by one window (look, showing, placing or
- * making a group, moving tabs, a new window, a step, the closed list and
- * History, a screen opened, handed over or put in a tab's place, a file's
- * page, the window list with what each tab is called).
+ * Every other ask goes to the window that shows the chat, or the one in
+ * front (`askWindowTabs`), with what main knows that it needs: what is drawn
+ * on screen or kept by one window (look, showing, placing or making a group,
+ * moving tabs, a new window, a step, the closed list, a screen opened,
+ * handed over or put in a tab's place, a file's page, the window list with
+ * what each tab is called).
  *
  * With no window open, main answers every ask: what an agent reads from what
  * it keeps (`readInMain`), and what needs a window on screen with why it did
@@ -85,22 +104,281 @@ import { BrowserWindow, webContents } from "electron";
  * out of sight, and are there when that window comes back or another shows
  * the group.
  */
-export async function answerAgentTabAsk(
-  request: Omit<WindowTabRequest, "requestId">,
-): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
+export const agentTabs = { act, read: readTabs } satisfies AgentTabs;
+
+/**
+ * One thing done to the tabs. A page of the chat's with no tab
+ * (`tablessPages`) that the ask acts on is given its tab first, and has none
+ * again where the act was refused, did nothing, was taken back or went
+ * unanswered, its group as it was (`pageBackToNoGroup`, which leaves a group
+ * that changed since as it is). One brought across keeps its tab whatever
+ * the window makes of the move, since the agent is working in it.
+ */
+async function act(
+  ask: TabAsk<TabAct>,
+  signal?: AbortSignal,
+): ReturnType<AgentTabs["act"]> {
+  signal?.throwIfAborted();
+  const { action } = ask;
   const isWindowOpen = getAppWindows().length > 0;
-  const answer =
-    (await readInMain(keptGroups(), groupsWorkedInBy(request.chatId), request, {
-      isWindowOpen,
-    })) ?? (await answerInMain(request, { isWindowOpen }));
-  if (request.action.kind === "open") {
-    // The agent opening a page is its first work in it.
-    const page = parseBrowserTargetId(answer?.targetId ?? "");
-    if (page !== null) {
-      noteAgentWork(page);
-    }
+  const own = ownTablessPages(ask);
+  const [page] = own;
+  if (page !== undefined && action.kind === "close") {
+    // The tab goes as its guest does; one gone already is closed.
+    await getBrowserViewManager()
+      .browser.closeTarget(page.targetId)
+      .catch(() => undefined);
+    return { answer: { tabId: page.tabId } };
   }
-  return answer ?? (isWindowOpen ? undefined : { error: NO_WINDOW_OPEN });
+  if (page !== undefined && action.kind === "restore") {
+    return { answer: { tabId: page.tabId, targetId: page.targetId } };
+  }
+  const isWorkedInNow = action.kind === "bringAcross";
+  const given =
+    isWindowOpen || isWorkedInNow
+      ? own.flatMap((each) => tabGivenTo(each, { isWindowOpen }) ?? [])
+      : [];
+  const takeTabsBack = () => {
+    for (const each of given.toReversed()) {
+      askTabsInMain({ args: [each], op: "pageBackToNoGroup" });
+    }
+  };
+  let came: Awaited<ReturnType<AgentTabs["act"]>>;
+  try {
+    came = await actOnTabs(ask, { isWindowOpen, signal });
+  } catch (error) {
+    takeTabsBack();
+    throw error;
+  }
+  if (!isWorkedInNow && !isDone(came)) {
+    takeTabsBack();
+  }
+  return came;
+}
+
+/** An act on tabs that each have one, by main or by a window. */
+async function actOnTabs(
+  ask: TabAsk<TabAct>,
+  {
+    isWindowOpen,
+    signal,
+  }: { isWindowOpen: boolean; signal: AbortSignal | undefined },
+): ReturnType<AgentTabs["act"]> {
+  const inMain = actInMain(ask, { isWindowOpen });
+  if (inMain !== undefined) {
+    return "refused" in inMain ? inMain : { answer: inMain };
+  }
+  if (!isWindowOpen) {
+    return { refused: NO_WINDOW_OPEN };
+  }
+  const contents = windowAsked(ask);
+  if (contents === undefined) {
+    return { refused: WINDOW_DID_NOT_ANSWER };
+  }
+  const answer = await askWindowTabs(contents, askOf(ask, contents), signal);
+  if (answer === undefined) {
+    return { noAnswer: true };
+  }
+  return "refused" in answer ? answer : { answer };
+}
+
+/** Something read from the tabs, by main or by a window. */
+async function readTabs(
+  ask: TabAsk<TabRead>,
+  signal?: AbortSignal,
+): ReturnType<AgentTabs["read"]> {
+  signal?.throwIfAborted();
+  const { action } = ask;
+  const isWindowOpen = getAppWindows().length > 0;
+  const inMain = await readInMain(
+    keptGroups(),
+    groupsWorkedInBy(ask.chatId),
+    ask,
+    { isWindowOpen },
+  );
+  if (inMain !== undefined) {
+    return "refused" in inMain ? inMain : { answer: inMain };
+  }
+  if (!isWindowOpen) {
+    return { refused: NO_WINDOW_OPEN };
+  }
+  const contents = windowAsked(ask);
+  const answer =
+    contents &&
+    (await askWindowTabs(
+      contents,
+      askOf(
+        // Main has the places visited already, and a window only what closed.
+        action.kind === "history"
+          ? { ...ask, action: { kind: "history", limit: action.limit } }
+          : ask,
+        contents,
+      ),
+      signal,
+    ));
+  if (answer === undefined) {
+    return { refused: WINDOW_DID_NOT_ANSWER };
+  }
+  if ("refused" in answer) {
+    return answer;
+  }
+  if (action.kind === "history") {
+    return {
+      answer: { ...answer, history: historyOf(action, answer.history ?? []) },
+    };
+  }
+  // A window names the page a file's tab draws, whose text main reads.
+  const target = parseBrowserTargetId(answer.targetId ?? "");
+  if (action.kind === "read" && target !== null) {
+    const text = await loadedPageText(target, answer.tabId ?? action.tabId);
+    return "refused" in text ? text : { answer: text };
+  }
+  return { answer };
+}
+
+/** Whether an act did what it was asked. */
+function isDone(came: Awaited<ReturnType<AgentTabs["act"]>>) {
+  return (
+    "answer" in came &&
+    came.answer.unshown !== true &&
+    came.answer.unopened !== true &&
+    came.answer.workedIn === undefined
+  );
+}
+
+/** The page of the window an ask goes to: the one it names, else its chat's; none for a chat that is gone. */
+function windowAsked({ chatId, window }: TabAsk) {
+  if (window !== undefined) {
+    return pageHearingAgents({ window });
+  }
+  return chatId === undefined ? undefined : pageHearingAgents({ chatId });
+}
+
+/** An ask as its window hears it, with what main knows that the window needs. */
+function askOf(
+  { action, chatId, deadline, file }: TabAsk,
+  contents: WebContents,
+): Omit<AgentTabAsk, "id"> {
+  const chatTab =
+    chatId === undefined
+      ? undefined
+      : workingTabOf(keptGroupsTabs(), chatId, groupsWorkedInBy(chatId))?.id;
+  return {
+    action,
+    ...(chatId === undefined ? {} : { chatId }),
+    ...(chatTab === undefined ? {} : { chatTab }),
+    ...(action.kind === "history" && chatId !== undefined
+      ? { closedElsewhere: closedInOtherWindows(contents.id) }
+      : {}),
+    deadline,
+    ...(file === undefined ? {} : { file }),
+    ...(action.kind === "list" ? { pageMarks: pageMarks() } : {}),
+    windows: tabGroupsByWindow(contents.id),
+  };
+}
+
+/** What the pages in every window's tabs are marked with: using the microphone or camera, or not reached. */
+function pageMarks(): PageMarks {
+  return {
+    unreached: getBrowserViewManager().unreachedTargets(),
+    using: listCaptures().flatMap(({ paused, targetId, using }) =>
+      using.audio || using.video
+        ? [
+            {
+              camera: using.video,
+              microphone: using.audio,
+              paused,
+              targetId,
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+/** The pages with no tab an act is asked of, of the asking chat's own. */
+function ownTablessPages({ action, askedBy }: TabAsk<TabAct>): TablessPage[] {
+  const named =
+    "tabIds" in action
+      ? action.tabIds
+      : "tabId" in action
+        ? [action.tabId]
+        : action.kind === "handOver" && action.page !== undefined
+          ? [action.page]
+          : [];
+  if (named.length === 0) {
+    return [];
+  }
+  const own = tablessPages.list().filter(({ chatId }) => chatId === askedBy);
+  return named.flatMap(
+    (id) =>
+      own.find(({ tabId, targetId }) => tabId === id || targetId === id) ?? [],
+  );
+}
+
+/**
+ * Gives a page with no tab its tab beside its chat's (`tablessPagePlace`),
+ * its id and its guest kept, so nothing loads again. Answers its group as it
+ * was before and after, for taking it back; nothing for a page that stays
+ * without one, whose act then says no such tab is open.
+ */
+function tabGivenTo(
+  { chatId, tabId }: TablessPage,
+  { isWindowOpen }: { isWindowOpen: boolean },
+): PageGivenGroup | undefined {
+  const place = placeWithGroup(
+    chatId,
+    () =>
+      tablessPagePlace(keptGroupsTabs(), groupsWorkedInBy(chatId), {
+        chatId,
+        tabId,
+      }),
+    { isWindowOpen },
+  );
+  if (place === undefined || "refused" in place) {
+    return undefined;
+  }
+  const placed = askTabsInMain(
+    place.command,
+    // What the op answers (`tab-ops.ts`), which an ask by its name loses.
+  ) as TabOpValue<"adoptPageBesideChat">;
+  if (placed === undefined || !("given" in placed)) {
+    return undefined;
+  }
+  askTabsInMain({ args: [placed.id, chatId], op: "markOpenedBy" });
+  return placed.given;
+}
+
+/**
+ * Where a page goes beside its chat's tab (`place`), once the chat has a tab
+ * group: one with no tab in any is given a group of its own where no window
+ * is open, or its scheduled run is under way, whose group is listed in the
+ * sidebar only now that the run opened a page.
+ */
+function placeWithGroup(
+  chat: ChatId | undefined,
+  place: () => ReturnType<typeof agentPageOpen>,
+  { isWindowOpen }: { isWindowOpen: boolean },
+): ReturnType<typeof agentPageOpen> {
+  const first = place();
+  if (
+    chat === undefined ||
+    (isWindowOpen && !isScheduledRunUnderWay(chat)) ||
+    first === undefined ||
+    !("refused" in first)
+  ) {
+    return first;
+  }
+  const given = chatGroupGiven(keptGroupsTabs(), chat, {
+    group: newGroupKey(),
+    id: StoreId.newTabId(),
+  });
+  if (given === undefined) {
+    return first;
+  }
+  askTabsInMain(given);
+  listChatGroupInNextWindow(chat);
+  return place();
 }
 
 /**
@@ -127,14 +405,14 @@ export function agentChatTabs(): Record<string, string> {
   });
 }
 
-/** The asks main answers whether or not a window is open (`answerAgentTabAsk`). */
-async function answerInMain(
-  request: Omit<WindowTabRequest, "requestId">,
+/** The acts main does itself, whether or not a window is open (`agentTabs`). */
+function actInMain(
+  ask: TabAsk<TabAct>,
   { isWindowOpen }: { isWindowOpen: boolean },
-): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
-  const { action, chatId: chat } = request;
+): Refused | undefined | WindowTabAnswer {
+  const { action, chatId: chat } = ask;
   if (action.kind === "close" || action.kind === "closeGroup") {
-    return closeForAgent(request);
+    return closeForAgent(ask);
   }
   if (action.kind === "reopenClosed" && isWindowOpen) {
     return reopenForAgent(action);
@@ -146,7 +424,7 @@ async function answerInMain(
     action.kind === "setGroupProject"
   ) {
     const change = agentGroupChange(keptGroups(), action);
-    if ("error" in change) {
+    if ("refused" in change) {
       return change;
     }
     askTabsInMain(change.command);
@@ -174,95 +452,93 @@ async function answerInMain(
     );
     return { tabId: tab.id, targetId: visitIdOf(tab) };
   }
+  return action.kind === "open"
+    ? openInMain({ action, chat }, { isWindowOpen })
+    : undefined;
+}
+
+/** A page an agent opens, main's to place (`agentPageOpen`). The agent opening a page is its first work in it. */
+function openInMain(
+  {
+    action,
+    chat,
+  }: {
+    action: Extract<TabAct, { kind: "open" }>;
+    chat: ChatId | undefined;
+  },
+  { isWindowOpen }: { isWindowOpen: boolean },
+): Refused | undefined | WindowTabAnswer {
   const made = { id: StoreId.newTabId(), now: Date.now() };
-  const placeOpen = () =>
-    agentPageOpen(
-      keptGroupsTabs(),
-      groupsWorkedInBy(chat),
-      request,
-      made,
-      isGroupOnScreen,
-    );
-  let open = placeOpen();
-  if (
-    open === undefined &&
-    action.kind === "open" &&
-    action.target.kind === "page" &&
-    action.group !== undefined
-  ) {
-    return openInNamedGroup(
-      {
-        chat,
-        front: action.front === true,
-        group: action.group,
-        url: action.target.url,
-      },
-      made,
-    );
+  const place = placeWithGroup(
+    chat,
+    () =>
+      agentPageOpen(
+        keptGroupsTabs(),
+        groupsWorkedInBy(chat),
+        { action, ...(chat === undefined ? {} : { chatId: chat }) },
+        made,
+        isGroupOnScreen,
+      ),
+    { isWindowOpen },
+  );
+  if (place === undefined) {
+    return action.target.kind === "page" && action.group !== undefined
+      ? openInNamedGroup(
+          {
+            chat,
+            front: action.front === true,
+            group: action.group,
+            url: action.target.url,
+          },
+          made,
+        )
+      : undefined;
   }
-  // A scheduled run's chat gets a group even with a window open, listed in
-  // its sidebar only now that the run opened a page.
-  if (
-    chat !== undefined &&
-    (!isWindowOpen || isScheduledRunUnderWay(chat)) &&
-    open &&
-    "error" in open
-  ) {
-    const given = chatGroupGiven(keptGroupsTabs(), chat, {
-      group: newGroupKey(),
-      id: StoreId.newTabId(),
-    });
-    if (given !== undefined) {
-      askTabsInMain(given);
-      listChatGroupInNextWindow(chat);
-      open = placeOpen();
-    }
+  if ("refused" in place) {
+    return place;
   }
-  if (open === undefined || "error" in open) {
-    return open;
+  const { command, group } = place;
+  // With no window open, none: the page is mounted out of sight.
+  const host = guestHostOf(group, chat);
+  const placed = askTabsInMain(
+    {
+      ...command,
+      // A page the agent asked to show sounds as one the person opened
+      // from a window with focus does.
+      ...(command.guest !== undefined && action.show && isFocused(host)
+        ? { guest: { ...command.guest, allowSound: true } }
+        : {}),
+    },
+    { host },
+    // What the op answers (`tab-ops.ts`), which an ask by its name loses.
+  ) as TabOpValue<"openPageBesideChat">;
+  if (placed === undefined) {
+    return { refused: "the window did not open a tab." };
   }
-  const { command, group, id } = open;
-  let tabId: string = id;
-  let behind: boolean | undefined;
-  if (command !== undefined) {
-    // With no window open, none: the page is mounted out of sight.
-    const host = guestHostOf(group, chat);
-    const placed = askTabsInMain(
-      {
-        ...command,
-        // A page the agent asked to show sounds as one the person opened
-        // from a window with focus does.
-        ...(command.guest !== undefined &&
-        action.kind === "open" &&
-        action.show &&
-        isFocused(host)
-          ? { guest: { ...command.guest, allowSound: true } }
-          : {}),
-      },
-      { host },
-    ) as TabOpValue<"adoptPageBesideChat" | "openPageBesideChat">;
-    if (placed === undefined) {
-      return { error: "the window did not open a tab." };
-    }
-    // No tab was kept, so no guest was made for one (`applyTabAsk`).
-    if ("unopened" in placed) {
-      return placed;
-    }
-    if ("given" in placed) {
-      rememberGivenGroup(placed.given);
-    }
-    tabId = placed.id;
-    behind = !placed.front;
+  // No tab was kept, so no guest was made for one (`applyTabAsk`).
+  if ("unopened" in placed) {
+    return placed;
   }
   if (chat !== undefined) {
-    askTabsInMain({ args: [tabId, chat], op: "markOpenedBy" });
+    askTabsInMain({ args: [placed.id, chat], op: "markOpenedBy" });
   }
-  const kept = keptGroupsTabs().find((tab) => tab.id === tabId);
-  return {
-    ...(behind === undefined || action.kind !== "open" ? {} : { behind }),
-    tabId: kept === undefined ? tabId : kept.id,
-    targetId: kept?.kind === "page" ? visitIdOf(kept) : tabId,
-  };
+  const kept = keptGroupsTabs().find((tab) => tab.id === placed.id);
+  return pageOpened({
+    behind: !placed.front,
+    tabId: kept === undefined ? placed.id : kept.id,
+    targetId: kept?.kind === "page" ? visitIdOf(kept) : placed.id,
+  });
+}
+
+/** What an agent is told of a page it opened, its work in it begun. */
+function pageOpened(
+  answer: Required<Pick<WindowTabAnswer, "behind" | "tabId" | "targetId">>,
+): WindowTabAnswer {
+  const page = parseBrowserTargetId(answer.targetId);
+  if (page !== null) {
+    noteAgentWork(page);
+  }
+  return answer;
 }
 
 /**
@@ -282,13 +558,13 @@ function openInNamedGroup(
     url: string | undefined;
   },
   made: { id: StoreId.Tab; now: number },
-): Omit<WindowTabAnswer, "requestId"> {
+): Refused | WindowTabAnswer {
   const open = agentPageInNamedGroup(
     keptGroups(),
     { front, group, isOnScreen: isGroupOnScreen(group), url },
     made,
   );
-  if ("error" in open) {
+  if ("refused" in open) {
     return open;
   }
   askTabsInMain(open.command, { host: guestHostOf(group, chat) });
@@ -297,8 +573,8 @@ function openInNamedGroup(
   }
   const kept = keptGroupsTabs().find((tab) => tab.id === made.id);
   return kept === undefined
-    ? { error: "the window did not open a tab." }
-    : { behind: open.behind, tabId: kept.id, targetId: made.id };
+    ? { refused: "the window did not open a tab." }
+    : pageOpened({ behind: open.behind, tabId: kept.id, targetId: made.id });
 }
 
 /**
@@ -313,7 +589,7 @@ function openInNamedGroup(
 function reopenForAgent({
   entry,
   isPersonsTurn,
-}: Extract<WindowTabRequest["action"], { kind: "reopenClosed" }>) {
+}: Extract<TabAct, { kind: "reopenClosed" }>) {
   const found = windowWithClosed(entry);
   if (found === undefined) {
     return undefined;
@@ -343,9 +619,9 @@ function reopenForAgent({
  * lists its group, else the next window to open's, so every close an agent
  * makes has an Undo.
  */
-function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
+function closeForAgent(ask: TabAsk<TabAct>) {
   const state = keptGroups();
-  const close = agentTabClose(state, request, {
+  const close = agentTabClose(state, ask, {
     hostedPageOwner,
     hostedPagesOf: hostedPagesOfTab,
     isOnScreen: isGroupOnScreen,
@@ -358,7 +634,7 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
       );
     },
   });
-  if (close === undefined || "error" in close || "workedIn" in close) {
+  if (close === undefined || "refused" in close || "workedIn" in close) {
     return close;
   }
   const { answer, closed, commands } = close;

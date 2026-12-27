@@ -10,111 +10,98 @@ import { workingTabOf } from "@/shared/working-tab";
 import {
   type ChatId,
   ChatIdSchema,
+  type Refused,
   StoreId,
-  type WindowTabRequest,
+  type TabAct,
 } from "@instrument-org/workspace/electron";
 
+/** A page's place beside its chat's tab: the change that puts it there, and its group. */
+interface PagePlace {
+  command: TabCommand;
+  group: string;
+}
+
 /**
- * Where a page an agent opens goes, read from the tabs main keeps: a page it
- * asks for (`open`), or one it opened with no tab, kept with no group, that
- * went somewhere (`adopt`), lands beside its chat's working tab (`workingTabOf`), in that
- * tab's group, never a group of its own. Answers the change that puts it
- * there, which none is for a page that already has its tab; why nothing
- * opens; or undefined for an ask a window answers, as an open of a screen
- * or into a group the agent named that is not its chat's. `isOnScreen` says
- * whether a window has a group up, where the person may be working
- * (`agentPlacementOf`); every group, where it is left out.
+ * Where a page an agent asks for goes, read from the tabs main keeps: beside
+ * its chat's working tab (`workingTabOf`), in that tab's group, never a
+ * group of its own. Answers why nothing opens where it cannot, or undefined
+ * for an open a window answers, as one of a screen or into a group the agent
+ * named that is not its chat's. `isOnScreen` says whether a window has a
+ * group up, where the person may be working (`agentPlacementOf`); every
+ * group, where it is left out.
  */
 export function agentPageOpen(
   tabs: readonly WindowTab[],
   isOpen: (group: string) => boolean,
-  { action, chatId: chat }: Omit<WindowTabRequest, "requestId">,
+  {
+    action,
+    chatId: chat,
+  }: { action: Extract<TabAct, { kind: "open" }>; chatId?: ChatId },
   made: { id: StoreId.Tab; now: number },
   isOnScreen: (group: string) => boolean = () => true,
-):
-  | undefined
-  | { error: string }
-  | {
-      /** The change to the tabs, none for a page whose tab is kept already. */
-      command?: TabCommand;
-      group: string;
-      id: StoreId.Tab;
-    } {
+): undefined | Refused | PagePlace {
   const workingTab = (each: ChatId) => workingTabOf(tabs, each, isOpen);
-  if (action.kind === "open") {
-    const { target } = action;
-    if (
-      target.kind !== "page" ||
-      (action.group !== undefined &&
-        action.group !==
-          (chat === undefined ? undefined : workingTab(chat)?.group))
-    ) {
-      return undefined;
-    }
-    if (action.show && target.url === undefined) {
-      return { error: "a tab on screen needs an address." };
-    }
-    const place = agentChatTabOf(chat, workingTab);
-    if ("error" in place) {
-      return place;
-    }
-    const { url } = target;
-    return {
-      command: {
-        args: [
-          {
-            ask: {
-              agent: agentOpenOf(action),
-              chatTab: place.after,
-              isOnScreen: isOnScreen(place.group),
-            },
-            id: made.id,
-            openedAt: made.now,
-            ...(chat === undefined ? {} : { openedBy: chat }),
-            ...(url ? { url } : {}),
+  const { target } = action;
+  if (
+    target.kind !== "page" ||
+    (action.group !== undefined &&
+      action.group !==
+        (chat === undefined ? undefined : workingTab(chat)?.group))
+  ) {
+    return undefined;
+  }
+  if (action.show && target.url === undefined) {
+    return { refused: "a tab on screen needs an address." };
+  }
+  const place = agentChatTabOf(chat, workingTab);
+  if ("refused" in place) {
+    return place;
+  }
+  const { url } = target;
+  return {
+    command: {
+      args: [
+        {
+          ask: {
+            agent: agentOpenOf(action),
+            chatTab: place.after,
+            isOnScreen: isOnScreen(place.group),
           },
-        ],
-        guest: { id: firstVisitOf(made.id), ...(url ? { url } : {}) },
-        op: "openPageBesideChat",
-      },
-      group: place.group,
-      id: made.id,
-    };
-  }
-  if (action.kind === "adopt") {
-    const id = StoreId.TabSchema.safeParse(action.tabId);
-    if (chat === undefined || !id.success) {
-      return { error: "only a chat's page can be given a tab." };
-    }
-    const kept = tabs.find((tab) => tab.id === id.data);
-    if (kept === undefined) {
-      return { error: `no tab ${id.data} is open.` };
-    }
-    const place = agentChatTabOf(chat, workingTab);
-    if ("error" in place) {
-      return place;
-    }
-    // The page is kept with no group (`keepPageWithNoGroup`), and keeps its
-    // id and its guest as it gets one; one in a group has its tab already.
-    return {
-      ...(kept.group === undefined
-        ? {
-            command: {
-              args: [
-                {
-                  ask: { agent: "work", chatTab: place.after },
-                  id: id.data,
-                },
-              ],
-              op: "adoptPageBesideChat",
-            },
-          }
-        : {}),
-      group: place.group,
-      id: id.data,
-    };
-  }
-  return undefined;
+          id: made.id,
+          openedAt: made.now,
+          ...(chat === undefined ? {} : { openedBy: chat }),
+          ...(url ? { url } : {}),
+        },
+      ],
+      guest: { id: firstVisitOf(made.id), ...(url ? { url } : {}) },
+      op: "openPageBesideChat",
+    },
+    group: place.group,
+  };
+}
+
+/**
+ * Where a page a chat's agent keeps with no tab (`tablessPages`) goes as it
+ * gets one, read as `agentPageOpen` reads it: beside the chat's working tab,
+ * its id and its guest kept.
+ */
+export function tablessPagePlace(
+  tabs: readonly WindowTab[],
+  isOpen: (group: string) => boolean,
+  { chatId, tabId }: { chatId: ChatId; tabId: StoreId.Tab },
+): Refused | PagePlace {
+  const place = agentChatTabOf(chatId, (each) =>
+    workingTabOf(tabs, each, isOpen),
+  );
+  return "refused" in place
+    ? place
+    : {
+        command: {
+          args: [{ ask: { agent: "work", chatTab: place.after }, id: tabId }],
+          op: "adoptPageBesideChat",
+        },
+        group: place.group,
+      };
 }
 
 /**
@@ -235,12 +222,12 @@ export function agentPageInNamedGroup(
     url: string | undefined;
   },
   made: { id: StoreId.Tab; now: number },
-): { behind: boolean; command: TabCommand } | { error: string } {
+): { behind: boolean; command: TabCommand } | Refused {
   if (!state.tabs.some((tab) => tab.group === group)) {
-    return { error: `no tab group ${group} is open.` };
+    return { refused: `no tab group ${group} is open.` };
   }
   if (url === undefined) {
-    return { error: "a tab in another group needs an address." };
+    return { refused: "a tab in another group needs an address." };
   }
   const layout = groupLayoutOf(state, group);
   const after = layout.sides[layout.focused]?.up;

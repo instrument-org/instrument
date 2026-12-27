@@ -35,7 +35,6 @@ import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { fileHref } from "@/shared/computer-href";
 import {
   type ChatId,
   VERSIONS_FOLDERS,
@@ -71,18 +70,6 @@ export function isInVersionsFolder(hostPath: string): boolean {
   return segmentsOf(hostPath).some((segment) =>
     VERSIONS_FOLDERS.includes(segment),
   );
-}
-
-/**
- * Where a copy a chat kept of a file opens: the file, with the copy shown
- * over it, so the row names the file and Restore shows it without opening it
- * again. A page's file is drawn by a guest of its own, so its copy opens in
- * its place.
- */
-export function versionHref(file: string, copy: string) {
-  return getFileType({ filename: file }) === "html"
-    ? fileHref(copy)
-    : fileHref(file, { version: copy });
 }
 
 /**

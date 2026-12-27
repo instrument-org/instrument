@@ -22,8 +22,11 @@ import {
   type ListedGroup,
   ListedGroupSchema,
 } from "../../schemas/group-layout";
+import { type Refused } from "../../schemas/refused";
 import {
-  type WindowTabAction,
+  type TabAct,
+  type TabRead,
+  type WindowTabAnswer,
   type WindowTabTarget,
 } from "../../schemas/window-tab";
 import {
@@ -63,12 +66,14 @@ import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
 import { listChats } from "../chat/chats";
 import { recordAsk } from "../chat/asks";
 import { closeOnceCheckPasses } from "../chat/watch-human-check";
+import { actOnTabs } from "../chat/act-on-tabs";
 import {
-  askWindow,
+  readTabs,
   tablessPageNamed,
   tablessPagesOf,
   WINDOW_TAB_TIMEOUT_MS,
 } from "../chat/window-tab";
+import { listedWindows } from "../chat/listed-windows";
 import { comesAcrossOnInput } from "../chat/tab-bring-across";
 import { isPersonsTurn } from "../chat/person-turn";
 import {
@@ -116,9 +121,6 @@ const NAME = WINDOW_COMMAND.name;
 const NO_ANSWER =
   "it did not answer in time. Look at the tabs before trying again.";
 
-/** Something read from the tabs that the window gave no answer to. */
-const NOT_READ = "the window did not answer.";
-
 /** Changing what the person sees is the chat's. */
 const CHATS = { roleRefusal: WINDOW_IS_THE_CHATS, roles: ["chat"] } as const;
 
@@ -149,13 +151,60 @@ function renderOutcomes(outcomes: readonly Outcome[]) {
   };
 }
 
-function ask(action: WindowTabAction, ctx: CapabilityContext) {
-  return askWindow({
+/**
+ * One change to the tabs, as the chat's agent makes it: what it came to, or
+ * `refused`, the sentence the agent is told of one that was not made or that
+ * no window answered in time (`NO_ANSWER`).
+ */
+async function act(
+  action: TabAct,
+  ctx: CapabilityContext,
+): Promise<Partial<Refused> & WindowTabAnswer> {
+  const done = await actOnTabs({
     action,
     askedBy: ctx.chatId,
     group: ctx.chatId,
+    signal: ctx.signal,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   });
+  return "answer" in done
+    ? done.answer
+    : { refused: "refused" in done ? done.refused : NO_ANSWER };
+}
+
+/** Something the chat's agent reads from the tabs, or `refused` with why it could not. */
+async function readTabsAs(
+  action: TabRead,
+  ctx: Pick<CapabilityContext, "chatId" | "signal">,
+): Promise<Refused | WindowTabAnswer> {
+  const done = await readTabs({
+    action,
+    askedBy: ctx.chatId,
+    group: ctx.chatId,
+    signal: ctx.signal,
+    timeoutMs: WINDOW_TAB_TIMEOUT_MS,
+  });
+  return "refused" in done ? done : done.answer;
+}
+
+/** The same (`readTabsAs`), failing the command with why it could not be read. */
+async function readOrFail(
+  action: TabRead,
+  ctx: CapabilityContext,
+): Promise<WindowTabAnswer> {
+  const answer = await readTabsAs(action, ctx);
+  if ("refused" in answer) {
+    throw new Error(answer.refused);
+  }
+  return answer;
+}
+
+/** The tabs as listed now, or nothing where they could not be read. */
+async function listNow(
+  ctx: Pick<CapabilityContext, "chatId" | "signal">,
+): Promise<undefined | WindowTabAnswer> {
+  const answer = await readTabsAs({ kind: "list" }, ctx);
+  return "refused" in answer ? undefined : answer;
 }
 
 /** Which task is at work in a tab, and the clause for the line that reports what happened to it. */
@@ -260,9 +309,9 @@ function idOf(arg: string): string {
   return link?.kind === "group" || link?.kind === "tab" ? link.name : arg;
 }
 
-/** Every window's tab groups as the window last said, or none when it did not answer. */
+/** Every window's tab groups as they are listed now, or none when they could not be read. */
 async function windowsOf(ctx: CapabilityContext): Promise<WindowGroups> {
-  return (await ask({ kind: "list" }, ctx))?.windows ?? [];
+  return listedWindows((await listNow(ctx)) ?? {});
 }
 
 /** A group's name, or its title where it has none, and its address, as a result line names it. */
@@ -464,14 +513,8 @@ export const windowList = defineCapability({
   name: "window.list",
   output: ListedSchema,
   async run({ all, group }, ctx) {
-    const answer = await ask({ kind: "list" }, ctx);
-    if (!answer) {
-      throw new Error(NOT_READ);
-    }
-    if (answer.error) {
-      throw new Error(answer.error);
-    }
-    const windows = answer.windows ?? [];
+    const answer = await readOrFail({ kind: "list" }, ctx);
+    const windows = await listedWindows(answer);
     const holders = await tabHolders(ctx.chatId);
     const tasks = Object.fromEntries(
       [...holders].map(([tab, holder]) => [
@@ -565,13 +608,7 @@ export const windowRead = defineCapability({
     if (page !== undefined && (await showsFileOutside(page.targetId, ctx))) {
       throw new Error(outsideFile(page.id));
     }
-    const answer = await ask({ kind: "read", tabId: tab }, ctx);
-    if (!answer) {
-      throw new Error(NOT_READ);
-    }
-    if (answer.error) {
-      throw new Error(answer.error);
-    }
+    const answer = await readOrFail({ kind: "read", tabId: tab }, ctx);
     if (await showsFileOutside(answer.targetId ?? tab, ctx)) {
       throw new Error(outsideFile(answer.tabId ?? tab));
     }
@@ -818,14 +855,14 @@ async function showOne(
           };
   }
   if (isTabId(arg)) {
-    const answer = await ask(
+    const answer = await act(
       { ...(front ? { front } : {}), kind: "show", tabId: arg },
       ctx,
     );
-    const error = answer ? answer.error : NO_ANSWER;
+    const { refused } = answer;
     // By the id agents name the tab by, where the agent named its page's.
-    const shown = answer?.tabId ?? arg;
-    if (answer?.unshown) {
+    const shown = answer.tabId ?? arg;
+    if (answer.unshown) {
       return {
         failed: true,
         said: await notShownLine(shown, ctx),
@@ -833,14 +870,14 @@ async function showOne(
         target: arg,
       };
     }
-    return error === undefined
+    return refused === undefined
       ? {
           failed: false,
           said: `Tab ${shown}: ${(await placeOf(shown, ctx)) ?? "showing on its side"}.`,
           tab: shown,
           target: arg,
         }
-      : { failed: true, said: error, target: arg };
+      : { failed: true, said: refused, target: arg };
   }
   const target = await targetOf(arg, ctx);
   if ("error" in target) {
@@ -876,7 +913,7 @@ async function showOne(
       target: arg,
     };
   }
-  const answer = await ask(
+  const answer = await act(
     {
       ...(behind ? { behind } : {}),
       ...(front ? { front } : {}),
@@ -887,14 +924,11 @@ async function showOne(
     },
     ctx,
   );
-  if (!answer) {
-    return { failed: true, said: NO_ANSWER, target: arg };
-  }
-  if (answer.error) {
-    return { failed: true, said: answer.error, target: arg };
+  if (answer.refused !== undefined) {
+    return { failed: true, said: answer.refused, target: arg };
   }
   if (answer.unopened) {
-    const listed = await ask({ kind: "list" }, ctx);
+    const listed = await listNow(ctx);
     return {
       failed: true,
       said: notOpenedBehind(listed?.read?.layout, {
@@ -1011,14 +1045,14 @@ async function layoutHaving(
   tabId: string,
   ctx: CapabilityContext,
 ): Promise<{ inGroup?: string; layout?: LayoutSnapshot }> {
-  const answer = await ask({ kind: "list" }, ctx);
+  const answer = await listNow(ctx);
   const has = (layout: LayoutSnapshot) =>
     layout.sides.some((side) => side.tabs.some((tab) => tab.id === tabId));
   const own = answer?.read?.layout;
   if (own !== undefined && has(own)) {
     return { layout: own };
   }
-  const listed = (answer?.windows ?? [])
+  const listed = (await listedWindows(answer ?? {}))
     .flatMap((window) => window.groups)
     .find(has);
   return listed === undefined
@@ -1053,12 +1087,7 @@ export async function tabStanding(
   if (tablessPageNamed(tabId)?.chatId === chatId) {
     return { place: tablessPlace(tabId), shown: false };
   }
-  const answer = await askWindow({
-    action: { kind: "list" },
-    askedBy: chatId,
-    group: chatId,
-    timeoutMs: WINDOW_TAB_TIMEOUT_MS,
-  });
+  const answer = await listNow({ chatId });
   const own = answer?.read?.layout;
   const place =
     own === undefined
@@ -1067,7 +1096,7 @@ export async function tabStanding(
   if (own !== undefined && place !== undefined) {
     return { place, shown: isTabShown(own, tabId) };
   }
-  const layout = (answer?.windows ?? [])
+  const layout = (await listedWindows(answer ?? {}))
     .flatMap((window) => window.groups)
     .find((each) =>
       each.sides.some((side) => side.tabs.some((tab) => tab.id === tabId)),
@@ -1109,15 +1138,15 @@ async function replace(
     return { failed: true, said: target.error, target: arg };
   }
   const holder = await holderOf(tabId, ctx);
-  const answer = await ask(
+  const answer = await act(
     { ...(anyway ? { anyway } : {}), kind: "replace", tabId, target },
     ctx,
   );
-  const error = answer ? answer.error : NO_ANSWER;
-  if (error !== undefined) {
-    return { failed: true, said: error, target: arg };
+  const { refused } = answer;
+  if (refused !== undefined) {
+    return { failed: true, said: refused, target: arg };
   }
-  if (answer?.workedIn !== undefined) {
+  if (answer.workedIn !== undefined) {
     return {
       failed: true,
       said: await workedInLine(answer.workedIn, ctx, {
@@ -1132,7 +1161,7 @@ async function replace(
   // The chat's act in the tab, which the task's next command there reports,
   // on the page drawing it now, which the window names when the tab shows
   // a page.
-  const page = parseBrowserTargetId(answer?.targetId ?? "") ?? holder.targetId;
+  const page = parseBrowserTargetId(answer.targetId ?? "") ?? holder.targetId;
   if (holder.session !== undefined && page !== null) {
     noteTabCommand(
       { tabId: holder.id, targetId: page },
@@ -1141,7 +1170,7 @@ async function replace(
   }
   // The window answers with the id agents name the tab by, which is the one
   // to use next where the agent named it by its page's id.
-  const now = answer?.tabId ?? tabId;
+  const now = answer.tabId ?? tabId;
   const place = await placeOf(now, ctx);
   return {
     failed: false,
@@ -1188,12 +1217,12 @@ export const windowClose = defineCapability({
         holder.targetId === null
           ? undefined
           : getWorkspaceConfig().browser.getTargetAddress(holder.targetId);
-      const answer = await ask(
+      const answer = await act(
         { ...(anyway ? { anyway } : {}), kind: "close", tabId },
         ctx,
       );
-      const error = answer ? answer.error : NO_ANSWER;
-      if (answer?.workedIn !== undefined) {
+      const { refused } = answer;
+      if (answer.workedIn !== undefined) {
         outcomes.push({
           failed: true,
           said: await workedInLine(answer.workedIn, ctx, {
@@ -1206,7 +1235,7 @@ export const windowClose = defineCapability({
         continue;
       }
       if (
-        error === undefined &&
+        refused === undefined &&
         holder.session !== undefined &&
         holder.targetId !== null
       ) {
@@ -1216,16 +1245,16 @@ export const windowClose = defineCapability({
           url: url ?? "",
         });
       }
-      const closed = answer?.tabId ?? tabId;
+      const closed = answer.tabId ?? tabId;
       outcomes.push(
-        error === undefined
+        refused === undefined
           ? {
               failed: false,
               said: `Closed tab ${closed}.${side ? await closedSideLine(side, ctx) : ""}${holder.clause}`,
               tab: closed,
               target: tabId,
             }
-          : { failed: true, said: error, target: tabId },
+          : { failed: true, said: refused, target: tabId },
       );
     }
     return outcomes;
@@ -1249,15 +1278,12 @@ async function stepTab(
   { anyway }: { anyway: boolean },
   ctx: CapabilityContext,
 ): Promise<string> {
-  const answer = await ask(
+  const answer = await act(
     { ...(anyway ? { anyway } : {}), direction, kind: "step", tabId },
     ctx,
   );
-  if (!answer) {
-    throw new Error(NO_ANSWER);
-  }
-  if (answer.error !== undefined) {
-    throw new Error(answer.error);
+  if (answer.refused !== undefined) {
+    throw new Error(answer.refused);
   }
   if (answer.workedIn !== undefined) {
     throw new Error(
@@ -1340,11 +1366,11 @@ async function closedSideLine(
   before: { group: string; isLastTab: boolean; mates: readonly string[] },
   ctx: CapabilityContext,
 ): Promise<string> {
-  const answer = await ask({ kind: "list" }, ctx);
+  const answer = await listNow(ctx);
   if (!answer?.windows) {
     return "";
   }
-  const layout = answer.windows
+  const layout = (await listedWindows(answer))
     .flatMap((window) => window.groups)
     .find((each) => each.group.id === before.group);
   if (layout === undefined) {
@@ -1379,15 +1405,15 @@ async function closeGroup(
   const layout = (await windowsOf(ctx))
     .flatMap((window) => window.groups)
     .find((each) => each.group.id === group);
-  const answer = await ask(
+  const answer = await act(
     { ...(anyway ? { anyway } : {}), group, kind: "closeGroup" },
     ctx,
   );
-  const error = answer ? answer.error : NO_ANSWER;
-  if (error !== undefined) {
-    return { failed: true, said: error, target: group };
+  const { refused } = answer;
+  if (refused !== undefined) {
+    return { failed: true, said: refused, target: group };
   }
-  if (answer?.workedIn !== undefined) {
+  if (answer.workedIn !== undefined) {
     return {
       failed: true,
       said: await workedInLine(answer.workedIn, ctx, {
@@ -1401,7 +1427,7 @@ async function closeGroup(
   const count = layout?.sides.reduce((sum, side) => sum + side.tabs.length, 0);
   return {
     failed: false,
-    said: `Closed the tab group ${layout ? groupWords(layout) : group}${count === undefined ? "" : count === 1 ? ", its one tab" : `, its ${count} tabs`}.${answer?.isListed === false ? "" : ` The user can bring it back with Undo or from ${RECENTLY_CLOSED}.`}`,
+    said: `Closed the tab group ${layout ? groupWords(layout) : group}${count === undefined ? "" : count === 1 ? ", its one tab" : `, its ${count} tabs`}.${answer.isListed === false ? "" : ` The user can bring it back with Undo or from ${RECENTLY_CLOSED}.`}`,
     target: group,
   };
 }
@@ -1442,10 +1468,7 @@ export const windowWait = defineCapability({
     if (!reason.trim()) {
       throw new Error(`wait needs ${WAIT_REASON}.`);
     }
-    const own = await ask({ kind: "list" }, ctx);
-    if (!own) {
-      throw new Error(NOT_READ);
-    }
+    const own = await readOrFail({ kind: "list" }, ctx);
     // By the id agents name the tab by, or its page's, which earlier builds
     // named a tab on an HTML file by. A page of the chat's with no tab is
     // given its tab by the show below.
@@ -1469,14 +1492,13 @@ export const windowWait = defineCapability({
     // once they come to the chat; the window stays on the group they are in.
     // A page that would come up over the tab they are working in stays
     // behind it, and the card brings it up when they press for it.
-    const shown = await ask({ kind: "show", tabId: page.id }, ctx);
-    const failed = shown ? shown.error : NO_ANSWER;
-    if (failed !== undefined) {
+    const shown = await act({ kind: "show", tabId: page.id }, ctx);
+    if (shown.refused !== undefined) {
       throw new Error(
-        `tab ${page.id} could not be shown, so no card was raised: ${failed}`,
+        `tab ${page.id} could not be shown, so no card was raised: ${shown.refused}`,
       );
     }
-    const isLeftBehind = shown?.unshown === true;
+    const isLeftBehind = shown.unshown === true;
     const place = await placeOf(page.id, ctx);
     const askId = await recordAsk(
       { ...ctx.asker, reason: reason.trim(), title: title.trim() },
@@ -1542,12 +1564,12 @@ export const windowGroup = defineCapability({
   async run({ anyway, tabs }, ctx) {
     const ids = tabs.map(idOf);
     const holders = await holdersOfMoved(ids, ctx);
-    const answer = await ask(
+    const answer = await act(
       { ...(anyway ? { anyway } : {}), kind: "groupTabs", tabIds: ids },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NO_ANSWER);
+    if (answer.refused !== undefined) {
+      throw new Error(answer.refused);
     }
     if (answer.workedIn !== undefined) {
       throw new Error(
@@ -1558,8 +1580,8 @@ export const windowGroup = defineCapability({
         }),
       );
     }
-    if (answer.error !== undefined || answer.group === undefined) {
-      throw new Error(answer.error ?? NO_ANSWER);
+    if (answer.group === undefined) {
+      throw new Error(NO_ANSWER);
     }
     const made = await groupById(answer.group, ctx);
     const words = made ? groupWords(made) : groupAddressOf(answer.group);
@@ -1630,7 +1652,7 @@ export const windowMove = defineCapability({
     const ids = tabs.map(idOf);
     const holders = await holdersOfMoved(ids, ctx);
     const anchor = before ?? after;
-    const answer = await ask(
+    const answer = await act(
       {
         ...(anyway ? { anyway } : {}),
         kind: "moveTabs",
@@ -1651,11 +1673,8 @@ export const windowMove = defineCapability({
       },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NO_ANSWER);
-    }
-    if (answer.error !== undefined) {
-      throw new Error(answer.error);
+    if (answer.refused !== undefined) {
+      throw new Error(answer.refused);
     }
     if (answer.workedIn !== undefined) {
       const placing =
@@ -1705,21 +1724,19 @@ export const windowJoin = defineCapability({
   name: "window.join",
   output: z.string(),
   async run({ group }, ctx) {
-    const list = await ask({ kind: "list" }, ctx);
-    if (!list) {
-      throw new Error(NOT_READ);
-    }
+    const list = await readOrFail({ kind: "list" }, ctx);
+    const windows = await listedWindows(list);
     const own = list.read?.layout;
     // As its window lists it, which names it as its sidebar row does.
     const listed =
       own &&
-      (list.windows ?? [])
+      windows
         .flatMap((window) => window.groups)
         .find((each) => each.group.id === own.group.id);
     const named =
       group === undefined
         ? own && { group: listed ?? { ...own, title: own.group.id } }
-        : groupNamed(list.windows ?? [], idOf(group));
+        : groupNamed(windows, idOf(group));
     if (named === undefined) {
       throw new Error(
         `this chat has no tab in any group. \`${NAME} list --all\` lists every group.`,
@@ -1728,13 +1745,13 @@ export const windowJoin = defineCapability({
     if ("error" in named) {
       throw new Error(named.error);
     }
-    const answer = await ask(
+    const answer = await act(
       { group: named.group.group.id, kind: "joinSides" },
       ctx,
     );
-    const error = answer ? answer.error : NO_ANSWER;
-    if (error !== undefined) {
-      throw new Error(error);
+    const { refused } = answer;
+    if (refused !== undefined) {
+      throw new Error(refused);
     }
     const joined = await groupById(named.group.group.id, ctx);
     return `Joined the sides of the tab group ${groupWords(named.group)}.${joined ? ` ${showingLine(joined)}` : ""}`;
@@ -1779,7 +1796,7 @@ export const windowNew = defineCapability({
       }
       group = found.group.group.id;
     }
-    const answer = await ask(
+    const answer = await act(
       {
         kind: "newWindow",
         tabIds: tabs,
@@ -1787,11 +1804,8 @@ export const windowNew = defineCapability({
       },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NO_ANSWER);
-    }
-    if (answer.error !== undefined || answer.group === undefined) {
-      throw new Error(answer.error ?? NO_ANSWER);
+    if (answer.refused !== undefined || answer.group === undefined) {
+      throw new Error(answer.refused ?? NO_ANSWER);
     }
     return `Opened a new window on the tab group ${groupAddressOf(answer.group)}.`;
   },
@@ -1818,10 +1832,10 @@ async function pinGroups(
     }
     const { id } = named.group.group;
     const words = groupWords(named.group);
-    const answer = await ask({ group: id, kind: "pinGroup", pinned }, ctx);
-    const error = answer ? answer.error : NO_ANSWER;
+    const answer = await act({ group: id, kind: "pinGroup", pinned }, ctx);
+    const { refused } = answer;
     outcomes.push(
-      error === undefined
+      refused === undefined
         ? {
             failed: false,
             said:
@@ -1830,7 +1844,7 @@ async function pinGroups(
                 : `${pinned ? "Pinned" : "Unpinned"} the tab group ${words}.`,
             target: arg,
           }
-        : { failed: true, said: error, target: arg },
+        : { failed: true, said: refused, target: arg },
     );
   }
   return outcomes;
@@ -1903,7 +1917,7 @@ export const windowName = defineCapability({
       throw new Error(named.error);
     }
     const words = groupWords(named.group);
-    const answer = await ask(
+    const answer = await act(
       {
         group: named.group.group.id,
         kind: "nameGroup",
@@ -1911,11 +1925,8 @@ export const windowName = defineCapability({
       },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NO_ANSWER);
-    }
-    if (answer.error !== undefined) {
-      throw new Error(answer.error);
+    if (answer.refused !== undefined) {
+      throw new Error(answer.refused);
     }
     return plain === undefined
       ? `Took the name off the tab group ${words}.`
@@ -1977,7 +1988,7 @@ export const windowProject = defineCapability({
         });
         continue;
       }
-      const answer = await ask(
+      const answer = await act(
         {
           group: named.group.group.id,
           kind: "setGroupProject",
@@ -1985,9 +1996,9 @@ export const windowProject = defineCapability({
         },
         ctx,
       );
-      const error = answer ? answer.error : NO_ANSWER;
+      const { refused } = answer;
       outcomes.push(
-        error === undefined
+        refused === undefined
           ? {
               failed: false,
               said: found
@@ -1995,7 +2006,7 @@ export const windowProject = defineCapability({
                 : `Took the tab group ${words} out of its project in the sidebar.`,
               target: arg,
             }
-          : { failed: true, said: error, target: arg },
+          : { failed: true, said: refused, target: arg },
       );
     }
     return outcomes;
@@ -2042,7 +2053,7 @@ export const windowPlace = defineCapability({
     if ("error" in anchor) {
       throw new Error(anchor.error);
     }
-    const answer = await ask(
+    const answer = await act(
       {
         anchor: anchor.group.group.id,
         group: named.group.group.id,
@@ -2051,11 +2062,8 @@ export const windowPlace = defineCapability({
       },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NO_ANSWER);
-    }
-    if (answer.error !== undefined) {
-      throw new Error(answer.error);
+    if (answer.refused !== undefined) {
+      throw new Error(answer.refused);
     }
     return `Placed the tab group ${groupWords(named.group)} just ${before === undefined ? "below" : "above"} ${groupWords(anchor.group)}.`;
   },
@@ -2191,7 +2199,7 @@ function historyText(rows: readonly HistoryRow[]): string {
 /** How many of the person's newest actions a history reads at least, since not every one is a place visited. */
 const ACTIONS_READ = 50;
 
-/** What the person did last, for the window to list the places among it. */
+/** What the person did last, for main to list the places among it. */
 async function placesVisited(limit: number) {
   const { actions, more } = await readActionsNewestFirst({
     limit: Math.max(limit, ACTIONS_READ),
@@ -2250,7 +2258,7 @@ export const windowHistory = defineCapability({
       }
       return upTo(await siteRows(siteNamed(site), limit + 1), limit);
     }
-    const answer = await ask(
+    const answer = await readOrFail(
       {
         kind: "history",
         limit: limit + 1,
@@ -2258,12 +2266,6 @@ export const windowHistory = defineCapability({
       },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NOT_READ);
-    }
-    if (answer.error !== undefined) {
-      throw new Error(answer.error);
-    }
     return upTo(answer.history ?? [], limit);
   },
   summary:
@@ -2421,7 +2423,7 @@ export const windowRestore = defineCapability({
     // Asked in a turn the user started, it is their "bring it back", and
     // comes back as their own restore does.
     const isPersonsAsk = await isPersonsTurn(ctx.chatId, ctx.sessionId);
-    const answer = await ask(
+    const answer = await act(
       {
         entry,
         ...(isPersonsAsk ? { isPersonsTurn: true } : {}),
@@ -2429,11 +2431,8 @@ export const windowRestore = defineCapability({
       },
       ctx,
     );
-    if (!answer) {
-      throw new Error(NO_ANSWER);
-    }
-    if (answer.error !== undefined) {
-      throw new Error(answer.error);
+    if (answer.refused !== undefined) {
+      throw new Error(answer.refused);
     }
     // The window names no tab it brought back, so they are the ones open now
     // that were not before.

@@ -104,10 +104,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.signInPages.end` | call | electron |
 | `services.signInPages.expectPage` | call | electron |
 | `services.signInPages.listen` | stream | electron |
-| `services.tabHost.answerTabAsk` | call | person |
 | `services.tabHost.guideStepOf` | call | main-store |
-| `services.tabHost.tablessPages.backToNoGroup` | notice | main-store |
 | `services.tabHost.tablessPages.keep` | notice | main-store |
+| `services.tabHost.tabs.act` | call | person |
+| `services.tabHost.tabs.read` | call | person |
 | `services.tabHost.windowCamera.capture` | call | electron |
 | `services.tabHost.windowCamera.frame` | call | electron |
 | `services.tabHost.windowCamera.pageShows` | call | electron |
@@ -191,7 +191,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-87 procedures only main may call, and the 230 of the window port below.
+87 procedures only main may call, and the 228 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -308,7 +308,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-230 procedures, served to each window on a port of its own and to main on the host port.
+228 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -540,5 +540,3 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.videoModels.list` | call |
 | `workspace.videoModels.live.list` | stream |
 | `workspace.window.ensure` | call |
-| `workspace.window.events.tab` | stream |
-| `workspace.window.tabDone` | call |

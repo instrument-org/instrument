@@ -53,11 +53,8 @@ import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
 import { computerTabOf } from "@/shared/window/file-tabs";
-import {
-  FileVersionsButton,
-  FileVersionRows,
-  versionHref,
-} from "./file-versions";
+import { FileVersionsButton, FileVersionRows } from "./file-versions";
+import { versionHref } from "./named-path";
 import {
   type GroupTab,
   GroupTabContext,

@@ -53,6 +53,7 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
+import { type WindowGroups } from "@/shared/window/agent-tab-ask";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
@@ -158,7 +159,7 @@ import {
   browserTargetOrNull,
   type ChatId,
 } from "@instrument-org/workspace/electron";
-import { app, BrowserWindow, powerMonitor } from "electron";
+import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
 import { statSync } from "node:fs";
 
 /** How far a new window stands off the one in front of it, so both show. */
@@ -495,7 +496,7 @@ export function tabGroupsInOtherWindows(webContentsId: number): string[] {
  * (`outOfSight`): its groups are still the person's, and a chat names them
  * by id.
  */
-export function tabGroupsByWindow(webContentsId: number) {
+export function tabGroupsByWindow(webContentsId: number): WindowGroups[] {
   return getAppWindows().flatMap((window) => {
     const id = appWindowIdOfWindow(window);
     if (id === undefined) {
@@ -592,6 +593,21 @@ function appWindowForChat(chatId: string | undefined) {
     keptGroupedTabs,
     homedir(),
   )?.webContents.id;
+}
+
+/**
+ * The page that hears what an agent asks of a chat's tabs (`appWindowForChat`),
+ * or of a window's by its web contents; none while that window's page is not
+ * up to hear it.
+ */
+export function pageHearingAgents(
+  asked: { chatId: string } | { window: number },
+): undefined | WebContents {
+  const id = "window" in asked ? asked.window : appWindowForChat(asked.chatId);
+  return id === undefined || !listening.has(id)
+    ? undefined
+    : getAppWindows().find(({ webContents }) => webContents.id === id)
+        ?.webContents;
 }
 
 /** The open windows, the one last in front first, as `appWindowForChat` reads them. */

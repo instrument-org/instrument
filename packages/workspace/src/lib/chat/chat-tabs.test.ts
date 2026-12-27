@@ -15,7 +15,7 @@ let pages: { id: string; targetId: string; title: string; url: string }[] = [];
 
 vi.mock(import("./window-tab"), async (importOriginal) => ({
   ...(await importOriginal()),
-  askWindow: () => Promise.resolve({ pages, requestId: "list" }),
+  readTabs: () => Promise.resolve({ answer: { pages } }),
 }));
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),

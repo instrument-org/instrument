@@ -90,7 +90,7 @@ describe("an agent's read of a page tab", () => {
     await vi.advanceTimersByTimeAsync(PAGE_TEXT_WAIT_MS);
 
     await expect(answer).resolves.toEqual({
-      error: expect.stringMatching(/did not answer a read within 5 seconds/),
+      refused: expect.stringMatching(/did not answer a read within 5 seconds/),
     });
   });
 });
@@ -148,7 +148,9 @@ describe("an agent's list with no window open", () => {
       { action: { group: "group:a", kind: "list" } },
       { isWindowOpen: false },
     );
-    expect(answer?.read?.layout.outOfSight).toBe("noWindow");
+    expect(answer).toMatchObject({
+      read: { layout: { outOfSight: "noWindow" } },
+    });
   });
 
   it("answers a chat in no group with the page tabs its agents opened", async () => {
@@ -173,8 +175,8 @@ describe("an agent's list with no window open", () => {
       { action: { kind: "list" }, chatId },
       { isWindowOpen: false },
     );
-    expect(answer?.pages).toBeUndefined();
-    expect(answer?.opened?.map(({ id }) => id)).toEqual([opened]);
+    expect(answer).not.toHaveProperty("pages");
+    expect(answer).toMatchObject({ opened: [{ id: opened }] });
   });
 
   // A page typed into a new tab goes on under the tab's id, with a guest of
@@ -199,9 +201,9 @@ describe("an agent's list with no window open", () => {
       { action: { group: "group:a", kind: "list" } },
       { isWindowOpen: false },
     );
-    expect(answer?.pages).toEqual([
-      expect.objectContaining({ id: page, targetId: visit }),
-    ]);
+    expect(answer).toMatchObject({
+      pages: [{ id: page, targetId: visit }],
+    });
   });
 });
 
@@ -269,12 +271,12 @@ describe("an agent's read of History with no window open", () => {
       },
     });
 
-    expect(
-      answer?.history?.map(({ address, kind }) => [kind, address]),
-    ).toEqual([
-      ["visit", "https://tasky.example/today"],
-      ["visit", "https://ssa.gov/"],
-    ]);
+    expect(answer).toMatchObject({
+      history: [
+        { address: "https://tasky.example/today", kind: "visit" },
+        { address: "https://ssa.gov/", kind: "visit" },
+      ],
+    });
   });
 
   it("lists nothing where only what was closed is asked for, which a window keeps", async () => {

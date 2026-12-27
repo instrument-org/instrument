@@ -138,7 +138,7 @@ describe("an agent's close as main makes it", () => {
         { action: { group: "group:gone", kind: "closeGroup" } },
         made,
       ),
-    ).toEqual({ error: "no tab group group:gone is open." });
+    ).toEqual({ refused: "no tab group group:gone is open." });
   });
 
   describe("in a group on screen with the keyboard on the tab", () => {
@@ -209,7 +209,7 @@ describe("an agent's close as main makes it", () => {
   it("answers a tab no group has as no open tab", () => {
     expect(
       agentTabClose(state, { action: { kind: "close", tabId: "other" } }, made),
-    ).toEqual({ error: "no tab other is open." });
+    ).toEqual({ refused: "no tab other is open." });
   });
 
   it("closes the tab a page is drawn inside, by the page's id", () => {

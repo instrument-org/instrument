@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
+import { NO_WINDOW_OPEN } from "../../../schemas/window-tab";
 import {
   browserTargetOf,
   type TablessPage,
@@ -57,10 +58,6 @@ function makeConfig() {
   const told: unknown[] = [];
   const frame = new Uint8Array([10, 20, 30, 255]);
   const config: Partial<WorkspaceConfig> = {
-    answerTabAsk: (request) =>
-      Promise.resolve(
-        request.action.kind === "list" ? { group: "g1" } : undefined,
-      ),
     apps: createMemoryAppsConfig(),
     captureException: (error: unknown) => {
       told.push({ captured: error });
@@ -77,9 +74,6 @@ function makeConfig() {
           : undefined,
       ),
     tablessPages: {
-      backToNoGroup: (tabId) => {
-        told.push({ backToNoGroup: tabId });
-      },
       keep: (page) => {
         told.push({ keep: page });
       },
@@ -90,6 +84,19 @@ function makeConfig() {
           targetId: browserTargetOf(keptTab),
         },
       ],
+    },
+    tabs: {
+      act: ({ action, file }, signal) => {
+        if (action.kind === "close") {
+          told.push({ asked: action.tabId });
+          signal?.addEventListener("abort", () => {
+            told.push({ withdrawn: action.tabId });
+          });
+          return new Promise(() => undefined);
+        }
+        return Promise.resolve({ answer: { tabId: file?.path } });
+      },
+      read: () => Promise.resolve({ refused: NO_WINDOW_OPEN }),
     },
     windowCamera: {
       capture: (window) =>
@@ -163,10 +170,20 @@ describe("the tab host across a port", () => {
     const { host } = linked(config);
 
     await expect(
-      host.answerTabAsk?.({ action: { kind: "list" }, chatId: chat }),
-    ).resolves.toEqual(
-      await config.answerTabAsk?.({ action: { kind: "list" }, chatId: chat }),
-    );
+      host.tabs?.act({
+        action: {
+          kind: "open",
+          show: true,
+          target: { kind: "path", path: "notes.md" },
+        },
+        askedBy: chat,
+        deadline: 1,
+        file: { isFolder: false, path: "/notes.md" },
+      }),
+    ).resolves.toEqual({ answer: { tabId: "/notes.md" } });
+    await expect(
+      host.tabs?.read({ action: { kind: "list" }, askedBy: chat, deadline: 1 }),
+    ).resolves.toEqual({ refused: NO_WINDOW_OPEN });
     await expect(
       host.guideStepOf?.({ draftId: "draft-1", prompt: "Set up" }),
     ).resolves.toEqual(
@@ -190,7 +207,29 @@ describe("the tab host across a port", () => {
     });
   });
 
-  it("tells main each tabless page notice in order, and keeps a kept page in the host's copy at once", async () => {
+  it("takes an ask back in main once the call that made it stops", async () => {
+    const { config, told } = makeConfig();
+    const { host } = linked(config);
+    const stop = new AbortController();
+
+    const closing = host.tabs?.act(
+      {
+        action: { kind: "close", tabId: "t1" },
+        askedBy: chat,
+        deadline: Date.now() + 60_000,
+      },
+      stop.signal,
+    );
+    await expect.poll(() => told).toEqual([{ asked: "t1" }]);
+    stop.abort(new Error("stopped"));
+
+    await expect(closing).rejects.toThrow();
+    await expect
+      .poll(() => told)
+      .toEqual([{ asked: "t1" }, { withdrawn: "t1" }]);
+  });
+
+  it("tells main each page kept with no tab, and keeps a kept page in the host's copy at once", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
     const tabId = StoreId.newTabId();
@@ -200,7 +239,6 @@ describe("the tab host across a port", () => {
       tabId,
       url: "https://example.com/",
     });
-    host.tablessPages?.backToNoGroup(keptTab);
 
     expect(host.tablessPages?.list()).toEqual([
       { chatId: otherChat, tabId: keptTab, targetId: browserTargetOf(keptTab) },
@@ -210,7 +248,6 @@ describe("the tab host across a port", () => {
       .poll(() => told)
       .toEqual([
         { keep: { chatId: chat, tabId, url: "https://example.com/" } },
-        { backToNoGroup: keptTab },
       ]);
 
     // Kept again, it is listed once.
@@ -264,51 +301,6 @@ describe("the tab host across a port", () => {
     expect(host.windowForChat?.(otherChat)).toBe(4);
   });
 
-  it("lists a page taken back to no group at once, until main has applied it, then as main lists it", async () => {
-    const { config } = makeConfig();
-    const back = StoreId.newTabId();
-    const kept = StoreId.newTabId();
-    let pushed: Snapshot<MainState> | undefined;
-    // Main has `back` among its pages with no tab again once it applies the
-    // notice; `kept` it had given no group, so nothing changes.
-    const { host, state } = linked({
-      ...config,
-      tablessPages: {
-        ...tablessPagesOf(config),
-        backToNoGroup: (tabId) => {
-          if (tabId === back && pushed) {
-            const { tabs } = pushed.current();
-            pushed.update({
-              tabs: { ...tabs, tabless: [...tabs.tabless, pageOf(tabId)] },
-            });
-          }
-        },
-      },
-    });
-    pushed = state;
-    const pages = (tabless: TablessPage[]) => {
-      state.update({ tabs: { ...state.current().tabs, tabless } });
-    };
-
-    pages([otherPage, pageOf(back), pageOf(kept)]);
-    expect(host.tablessPages?.list()).toHaveLength(3);
-    // Main gave both a group for a show.
-    pages([otherPage]);
-    expect(host.tablessPages?.list()).toEqual([otherPage]);
-
-    host.tablessPages?.backToNoGroup(back);
-    host.tablessPages?.backToNoGroup(kept);
-    expect(host.tablessPages?.list()).toEqual([
-      otherPage,
-      pageOf(back),
-      pageOf(kept),
-    ]);
-
-    await expect
-      .poll(() => host.tablessPages?.list())
-      .toEqual([otherPage, pageOf(back)]);
-  });
-
   it("reads the window and tab of each chat from the host's copy of main's state", () => {
     const { config } = makeConfig();
     const { host, state } = linked(config);
@@ -339,7 +331,7 @@ describe("the tab host across a port", () => {
       hasWindow: false,
     });
 
-    expect(host).not.toHaveProperty("answerTabAsk");
+    expect(host).not.toHaveProperty("tabs");
     expect(host).not.toHaveProperty("windowCamera");
     expect(host).not.toHaveProperty("windowForChat");
     expect(host).not.toHaveProperty("chatTabOf");

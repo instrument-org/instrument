@@ -4,14 +4,26 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { router as workspaceRouter } from "../../rpc";
 import { publisher } from "../../rpc/publisher";
-import { ChatIdSchema } from "../../schemas/chat-id";
 import { installReporter } from "../reporter";
 import { overPort } from "./link";
 import { serveWindowPort } from "./window-ports";
 
-type WindowClient = RouterClient<{ workspace: typeof workspaceRouter }>;
+// The workspace's router, with a call that answers the window its context names.
+const { askedFrom } = await vi.hoisted(async () => {
+  const { base } = await import("../../rpc/base");
+  return {
+    askedFrom: base.handler(({ context }) => context.webContentsId),
+  };
+});
+vi.mock(import("../../rpc"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const router = { ...actual.router, askedFrom };
+  return { ...actual, router };
+});
 
-const chatId = ChatIdSchema.parse("2026-09-26-garden-plan");
+type WindowClient = RouterClient<{
+  workspace: typeof workspaceRouter & { askedFrom: typeof askedFrom };
+}>;
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -33,55 +45,21 @@ function windowPort(webContentsId: number) {
   };
 }
 
-/** Tells the window `window` to close a tab, as the agent's ask of a window's tabs does. */
-function askWindow(window: number, tabId: string) {
-  publisher.publish("window.tab", {
-    action: { kind: "close", tabId },
-    chatId,
-    id: chatId,
-    requestId: `close-${tabId}`,
-    window,
-  });
-}
-
-/** Settles once the workspace's events have been followed `count` times since `follows` began counting. */
-async function followed(
-  follows: { mock: { calls: unknown[] } },
-  count: number,
-): Promise<void> {
-  await vi.waitFor(() => {
-    expect(follows.mock.calls).toHaveLength(count);
-  });
-}
-
 describe("serveWindowPort", () => {
   it("answers a window's calls to the workspace with the window the port was granted for", async () => {
-    const seven = windowPort(7);
-    const eight = windowPort(8);
-    const follows = vi.spyOn(publisher, "subscribe");
-    const sevenAsks = await seven.client.workspace.window.events.tab();
-    const eightAsks = await eight.client.workspace.window.events.tab();
-    const sevenNext = sevenAsks.next();
-    const eightNext = eightAsks.next();
-    await followed(follows, 2);
+    const [seven, eight] = [windowPort(7), windowPort(8)];
 
-    askWindow(7, "for-seven");
-    askWindow(8, "for-eight");
-
-    await expect(sevenNext).resolves.toMatchObject({
-      value: { requestId: "close-for-seven" },
-    });
-    await expect(eightNext).resolves.toMatchObject({
-      value: { requestId: "close-for-eight" },
-    });
+    await expect(seven.client.workspace.askedFrom()).resolves.toBe(7);
+    await expect(eight.client.workspace.askedFrom()).resolves.toBe(8);
   });
 
   it("aborts the calls a window was making once its port closes", async () => {
     const window = windowPort(7);
     const follows = vi.spyOn(publisher, "subscribe");
-    const asks = await window.client.workspace.window.events.tab();
-    const ending = asks.next().catch(() => undefined);
-    await followed(follows, 1);
+    const live = await window.client.workspace.browser.live.inUse();
+    await live.next();
+    const ending = live.next().catch(() => undefined);
+    expect(follows).toHaveBeenCalled();
 
     window.port.close();
 
@@ -103,11 +81,11 @@ describe("serveWindowPort", () => {
 
     await expect(
       // Input oRPC's own schema check refuses: a fault on the window's side.
-      window.client.workspace.window.tabDone({} as never),
+      window.client.workspace.browser.showPage({} as never),
     ).rejects.toThrow();
 
     expect(captured).toEqual([
-      { error: expect.any(Error), rpcPath: "workspace.window.tabDone" },
+      { error: expect.any(Error), rpcPath: "workspace.browser.showPage" },
     ]);
   });
 });

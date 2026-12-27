@@ -24,13 +24,17 @@ import {
 import { armStrictRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { type WindowTabAction } from "../../../schemas/window-tab";
+import {
+  type WindowTabAction,
+  type WindowTabAnswer,
+} from "../../../schemas/window-tab";
 import {
   type BrowserTargetId,
   browserTargetOf,
   type WorkspaceConfig,
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
+import { tabsAnswering } from "../../../test/helpers/answer-tabs";
 import { createTablessPagesHost } from "../../../test/helpers/tabless-pages-host";
 import { isPageWork } from "./cdp-page-commands";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
@@ -45,7 +49,7 @@ const OTHER_SESSION = StoreId.SessionSchema.parse(
 );
 
 // The workspace's config with the latest connection's browser and window,
-// which is what the bridge reaches beyond its own reads (`askWindow`, the
+// which is what the bridge reaches beyond its own reads (the tabs, the
 // chat's pages with no tab).
 const { bridgeConfig } = vi.hoisted(() => ({
   bridgeConfig: { config: undefined as undefined | Partial<WorkspaceConfig> },
@@ -58,8 +62,8 @@ vi.mock("../../../lib/workspace-config", async (importOriginal) => {
     getWorkspaceConfig: () => ({
       ...actual.getWorkspaceConfig(),
       ...(bridgeConfig.config && {
-        answerTabAsk: bridgeConfig.config.answerTabAsk,
         browser: bridgeConfig.config.browser,
+        tabs: bridgeConfig.config.tabs,
       }),
       tablessPages: tablessHost.tablessPages,
     }),
@@ -159,11 +163,21 @@ vi.mock("../../../lib/session-layout", async () => {
 const asked: WindowTabAction[] = [];
 /** Whether the window leaves a restore ask unanswered, as it does past the ask's timeout. */
 let restoreUnanswered = false;
-/**
- * What the window answers an ask that is not about a page of the chat's with
- * no tab, which `askWindow` answers itself (`actOnTablessPages`).
- */
-function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
+/** What the app answers an ask of its tabs: a page of the chat's with no tab closed or brought back without asking the window. */
+async function appAnswer(
+  action: WindowTabAction,
+  browser: WorkspaceConfig["browser"],
+): Promise<undefined | WindowTabAnswer> {
+  const page = tablessHost.tablessPages
+    .list()
+    .find((each) => "tabId" in action && each.tabId === action.tabId);
+  if (page !== undefined && action.kind === "close") {
+    await browser.closeTarget(page.targetId);
+    return { tabId: page.tabId };
+  }
+  if (page !== undefined && action.kind === "restore") {
+    return { tabId: page.tabId, targetId: page.targetId };
+  }
   asked.push(action);
   if (action.kind === "restore" && restoreUnanswered) {
     return undefined;
@@ -171,22 +185,10 @@ function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
   if (action.kind === "close") {
     windowList = windowList.filter((entry) => entry.id !== action.tabId);
   }
-  if (action.kind === "adopt") {
-    // The host gives the page a group, so it has a tab now.
-    tablessHost.forget(action.tabId);
-    windowList = [
-      ...windowList,
-      { id: action.tabId, kind: "page", title: "", url: action.url },
-    ];
-  }
-  return action.kind === "restore" ||
-    action.kind === "close" ||
-    action.kind === "adopt"
+  return action.kind === "restore" || action.kind === "close"
     ? { tabId: action.tabId }
     : {};
 }
-
-type WindowTabAnswerish = { tabId?: string };
 
 /** What each page's guest going tells, by its page's id, so a test's pages go with it. */
 const destroyedListeners = new Map<BrowserTargetId, (() => void)[]>();
@@ -227,7 +229,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
   const sendCommand = vi.fn(
     (..._args: unknown[]): Promise<unknown> => Promise.resolve({ ok: true }),
   );
-  const config = {
+  const config: WorkspaceConfig = {
     browser: {
       closeTarget: (targetId: BrowserTargetId) => {
         live.delete(targetId);
@@ -285,8 +287,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         return vi.fn();
       }, loadedDocumentOf),
     },
-    answerTabAsk: ({ action }: { action: WindowTabAction }) =>
-      Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
+    tabs: tabsAnswering(({ action }) => appAnswer(action, config.browser)),
   } as unknown as WorkspaceConfig;
   bridgeConfig.config = config;
   handleTaskCdpClient(

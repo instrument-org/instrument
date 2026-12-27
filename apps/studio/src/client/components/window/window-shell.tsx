@@ -7,7 +7,7 @@ import {
   setStudioDriveCloseGroups,
   setStudioDriveOpenPage,
 } from "@/client/lib/studio-drive";
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, expandHomePath } from "@instrument-org/shared";
 import { setFilesTabOpener } from "@/client/lib/show-in-files";
 import { draftsAtom } from "@/client/drafts/store";
 import { FileOpenContext } from "@/client/components/file-open-context";
@@ -70,6 +70,7 @@ import { tabSurfaceAtom } from "./tab-surface";
 import { pagePlacementAtom } from "./page-placement";
 import { useDrafts } from "./use-drafts";
 import { useOpeners } from "./use-openers";
+import { useTabAskAnswers } from "./answer-tab-asks";
 import { CommandMenu } from "./command-menu";
 import { useHoverPictures } from "./use-hover-pictures";
 import { usePictureHousekeeping } from "./use-picture-housekeeping";
@@ -80,7 +81,11 @@ import { WindowFrame } from "./window-frame";
 import { UpgradeIntro } from "@/client/components/upgrade-intro/upgrade-intro";
 import { useDraftNameUpkeep } from "./draft-names";
 import { useStarterNoteUpkeep } from "./starter-note";
-import { groupTitleOf, useGroupLeadUpkeep } from "./group-leads";
+import {
+  groupLeadFileOf,
+  groupTitleOf,
+  useGroupLeadUpkeep,
+} from "./group-leads";
 import { GroupSidebar } from "./group-sidebar";
 import { KeepUnpinnedWells, SeedProjectWells } from "./project-wells";
 import { WindowCorner } from "./inbox-toggle";
@@ -279,35 +284,14 @@ export function WindowShell({
             ? closedTabs.some((each) => each.group === id)
             : tabNamed(closedTabs, id) !== undefined;
         })?.id,
-      groupTabs: (ids) => {
-        const onScreen = groups.groupUp();
-        const made = groups.make({
-          fill: (group) => {
-            for (const id of ids) {
-              groups.moveTab(id, group, undefined, { keepsPinned: true });
-            }
-          },
-          isShownHere: false,
-        });
-        groups.place(made, {});
-        // The person's screen goes where its tabs went when none stayed.
-        if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
-          groups.show(made);
-        }
-        return made;
-      },
-      moveTabs: (ids, group, placing) => {
-        groups.moveTabs(ids, group, placing);
-      },
       isOpen: opened !== undefined,
       names,
       newGroup: (fill, options) => groups.make({ fill, ...options }),
-      newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
       openChat: (chat) => {
         groups.openChat(chat, { returns: "untilUnrelated" });
       },
-      reopenClosed: (entry, options) => {
-        reopenClosed(TabIdSchema.parse(entry), options);
+      reopenClosed: (entry) => {
+        reopenClosed(TabIdSchema.parse(entry));
       },
       showGroup: (group, { newWindow = false } = {}) => {
         if (newWindow) {
@@ -319,6 +303,45 @@ export function WindowShell({
       windowTabs,
     },
   );
+  useTabAskAnswers({
+    browser,
+    groupTitle: (layout, held) => {
+      const file = groupLeadFileOf(layout, held);
+      return {
+        ...(file === undefined
+          ? {}
+          : { file: expandHomePath(file, window.api.homeDir) }),
+        title: groupTitleOf(layout, held, names) ?? "",
+      };
+    },
+    groupTabs: (ids) => {
+      const onScreen = groups.groupUp();
+      const made = groups.make({
+        fill: (group) => {
+          for (const id of ids) {
+            groups.moveTab(id, group, undefined, { keepsPinned: true });
+          }
+        },
+        isShownHere: false,
+      });
+      groups.place(made, {});
+      // The person's screen goes where its tabs went when none stayed.
+      if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
+        groups.show(made);
+      }
+      return made;
+    },
+    moveTabs: (ids, group, placing) => {
+      groups.moveTabs(ids, group, placing);
+    },
+    isOpen: opened !== undefined,
+    newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
+    reopenClosed: (entry, options) => {
+      reopenClosed(TabIdSchema.parse(entry), options);
+    },
+    titleOf: (tab) => tabTitle(tab, names),
+    windowTabs,
+  });
   // A driving script opens its pages the way an address typed here would,
   // and closes groups the way a row's menu does.
   useEffect(() => {

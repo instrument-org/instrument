@@ -3,6 +3,7 @@ import { call } from "@orpc/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { withResolvers } from "radashi";
 import {
   afterEach,
   beforeEach,
@@ -14,6 +15,7 @@ import {
 } from "vitest";
 
 import { setChatModel } from "../../lib/chat-settings";
+import { answerTabs, tabsAnswering } from "../../test/helpers/answer-tabs";
 import { publisher } from "../publisher";
 import { appRefusal } from "../../lib/permissions/apps";
 import {
@@ -62,6 +64,7 @@ import {
 } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { type WindowTabAnswer } from "../../schemas/window-tab";
 import { browserTargetOf } from "../../types";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
@@ -1671,21 +1674,11 @@ describe("permissions.answer", () => {
         },
       );
       const [card] = await openAsks(chatId);
-      let moveTab: (() => void) | undefined;
-      const stopWindow = publisher.subscribe("window.tab", (ask) => {
-        moveTab = () => {
-          publisher.publish("window.tabDone", {
-            id: ask.id,
-            requestId: ask.requestId,
-            pages: [
-              {
-                id: tab,
-                title: "Cart",
-                url: "https://example.com/cart",
-              },
-            ],
-          });
-        };
+      const windowSays = withResolvers<WindowTabAnswer>();
+      let isAsked = false;
+      const stopWindow = answerTabs(() => {
+        isAsked = true;
+        return windowSays.promise;
       });
       const stopWatcher = publisher.subscribe(
         "record.changed",
@@ -1702,11 +1695,13 @@ describe("permissions.answer", () => {
         });
         // The window was asked where the page is, and has not said yet.
         await vi.waitFor(() => {
-          expect(moveTab).toBeDefined();
+          expect(isAsked).toBe(true);
         });
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(settled).toBe(false);
-        moveTab?.();
+        windowSays.resolve({
+          pages: [{ id: tab, title: "Cart", url: "https://example.com/cart" }],
+        });
         await answering;
         expect(settled).toBe(true);
       } finally {
@@ -1718,14 +1713,7 @@ describe("permissions.answer", () => {
     it("closes a page's card once its human check passes, unless it was answered first", async () => {
       const { chatId, own } = await chatWithTask();
       chatIdNow = chatId;
-      const stopWindow = publisher.subscribe("window.tab", (ask) => {
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          pages: [],
-          requestId: ask.requestId,
-        });
-      });
-      onTestFinished(stopWindow);
+      onTestFinished(answerTabs(() => ({ pages: [] })));
       const raise = async () => {
         const id = await recordAsk(
           { chatId, sessionId: own, signal: undefined },
@@ -1772,16 +1760,15 @@ describe("permissions.answer", () => {
       const tabId = StoreId.newTabId();
       setWorkspaceConfig({
         ...before,
-        answerTabAsk: () => Promise.resolve({ windows: [] }),
         browser: {
           ...before.browser,
           getTargetAddress: () => "https://example.com/review",
         },
         tablessPages: {
-          backToNoGroup: () => undefined,
           keep: () => undefined,
           list: () => [{ chatId, tabId, targetId: browserTargetOf(tabId) }],
         },
+        tabs: tabsAnswering(() => ({ windows: [] })),
       });
       onTestFinished(() => {
         setWorkspaceConfig(before);

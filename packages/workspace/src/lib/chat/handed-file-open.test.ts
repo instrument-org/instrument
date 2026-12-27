@@ -19,15 +19,13 @@ const asks = vi.hoisted(() => ({ calls: [] as unknown[] }));
 const tabless = vi.hoisted(() => ({
   pages: [] as { address: string; tabId: StoreId.Tab }[],
 }));
-vi.mock(import("./window-tab"), () => ({
-  askWindow: (ask: unknown) => {
+vi.mock(import("./act-on-tabs"), () => ({
+  actOnTabs: (ask) => {
     asks.calls.push(ask);
-    return Promise.resolve(undefined);
+    return Promise.resolve({ answer: {} });
   },
-  giveTablessPageItsTab: (_chatId: unknown, tabId: string) => {
-    asks.calls.push({ tabGivenTo: tabId });
-    return Promise.resolve(true);
-  },
+}));
+vi.mock(import("./window-tab"), () => ({
   tablessPagesOf: (chatId) =>
     tabless.pages.map(({ tabId }) => ({
       chatId,
@@ -176,7 +174,7 @@ describe("openHandedFile", () => {
     ]);
   });
 
-  it("gives the chat's page with no tab on the file its tab before handing it over", async () => {
+  it("names the chat's page with no tab on the file it hands over", async () => {
     const onFile = StoreId.newTabId();
     tabless.pages = [
       { address: "https://example.com/", tabId: StoreId.newTabId() },
@@ -188,9 +186,8 @@ describe("openHandedFile", () => {
     const sessionId = StoreId.newSessionId();
     await open(sessionId, turn(sessionId, "site/index.html"));
     expect(asks.calls).toEqual([
-      { tabGivenTo: onFile },
       {
-        action: { kind: "handOver", path: "site/index.html" },
+        action: { kind: "handOver", page: onFile, path: "site/index.html" },
         askedBy: chatId,
         group: chatId,
       },

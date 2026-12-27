@@ -10,7 +10,11 @@ import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
 import { SCREENS } from "@/shared/instrument-screens";
 import { asksMoreThan } from "@/shared/tab-identity";
 import { neighborAt, type SidebarPlace } from "@/shared/tabs";
-import { type ChatId, StoreId } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  type Refused,
+  StoreId,
+} from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { unique } from "radashi";
 import { atom, useAtomValue, useStore } from "jotai";
@@ -883,7 +887,7 @@ export function useTabGroupActions() {
   const openWindowFor = async (
     moving: { group: string } | { tabs: readonly string[] },
     list: readonly TabGroup[],
-  ): Promise<{ error: string } | { group: string }> => {
+  ): Promise<Refused | { group: string }> => {
     const state = store.get(windowTabsAtom);
     const listed = store.get(windowTabGroupsAtom) ?? [];
     const ids =
@@ -896,7 +900,7 @@ export function useTabGroupActions() {
     ];
     if (ids.length === 0 || forms.some((group) => !listed.includes(group))) {
       return {
-        error:
+        refused:
           "that is not in the window you work in, so no window opened; it goes to a new one from its own.",
       };
     }
@@ -905,7 +909,7 @@ export function useTabGroupActions() {
     );
     if (listed.every((group) => emptied.includes(group))) {
       return {
-        error:
+        refused:
           "that is everything the window has, so it is in a window of its own already.",
       };
     }
@@ -944,7 +948,7 @@ export function useTabGroupActions() {
       if (group === undefined) {
         place(opening, {});
       }
-      return { error: "no window could be opened." };
+      return { refused: "no window could be opened." };
     }
     letGo(opening, list);
     return { group: opening };

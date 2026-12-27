@@ -1,30 +1,31 @@
-import { type DrawnIn } from "@/shared/kept-state";
 import { fileHref, folderHref } from "@/shared/computer-href";
-import { TabIdSchema } from "@/shared/tabs";
-import {
-  type ChatId,
-  ChatIdSchema,
-  browserTargetOf,
-  StoreId,
-  type WindowTabRequest,
-} from "@instrument-org/workspace/client";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createStore, Provider, useSetAtom } from "jotai";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeTabGroup } from "@/shared/tabs-model";
+import {
+  CHAT_TAB,
+  GROUP,
+  LEFT_PAGE,
+  OTHER_BEHIND,
+  OTHER_GROUP,
+  OTHER_UP,
+  RIGHT_BEHIND,
+  RIGHT_UP,
+  seedSplitWindow,
+  type SplitWindow,
+} from "@/tests/split-window";
 
-import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
+import { appTabsAtom } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
-import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
-import { groupLayoutOf } from "@/shared/window/tab-model";
 import { chatHref, groupHref, newChatHref } from "@/shared/window/window-href";
 import {
   useWindowTabs,
@@ -63,69 +64,15 @@ const { newTabAsks, pageEvents, showPageAsks } = vi.hoisted(() => {
   return { newTabAsks: feed(), pageEvents: feed(), showPageAsks: feed() };
 });
 
-const { agent, tabDone } = vi.hoisted(() => {
-  const waiting: WindowTabRequest[] = [];
-  let wake = () => {};
-  return {
-    agent: {
-      /** Sends an agent's ask down the window's tab stream. */
-      ask: (request: WindowTabRequest) => {
-        waiting.push(request);
-        wake();
-      },
-      async *stream(signal: AbortSignal) {
-        while (!signal.aborted) {
-          const next = waiting.shift();
-          if (next) {
-            yield next;
-          } else {
-            await new Promise<void>((resolve) => {
-              wake = resolve;
-              signal.addEventListener("abort", () => {
-                resolve();
-              });
-            });
-          }
-        }
-      },
-    },
-    tabDone: vi.fn(async () => {}),
-  };
-});
-
 const spies = vi.hoisted(() => ({
-  groupTabs: vi.fn((_ids: readonly string[]) => "group_made"),
   newGroup: vi.fn(
     (
       _fill: (group: string) => void,
       _options?: { isShownHere?: boolean },
     ): string => "group_a",
   ),
-  newWindow: vi.fn((_moving: { group: string } | { tabs: readonly string[] }) =>
-    Promise.resolve({ group: "group_made" }),
-  ),
-  moveTabs: vi.fn(
-    (_ids: readonly string[], _group: string, _placing?: unknown) => {},
-  ),
-  pageMarks: {
-    unreached: [] as string[],
-    using: [] as {
-      camera: boolean;
-      microphone: boolean;
-      paused: boolean;
-      targetId: string;
-    }[],
-  },
   closedEntry: { current: undefined as string | undefined },
-  /** The tab group another open window shows, where one does. */
-  shownElsewhere: { current: undefined as string | undefined },
-  /** Why this window is out of sight, where main says it is. */
-  outOfSightHere: { current: undefined as "hidden" | "minimized" | undefined },
-  /** The tab group main says this window shows. */
-  shownHere: { current: "group_a" as string },
   reopenClosed: vi.fn((_entry: string) => {}),
-  /** The tasks a chat's list has, as the workspace reads them. */
-  tasks: [] as unknown[],
   showGroup: vi.fn((_group: string) => {}),
   toast: vi.fn(),
 }));
@@ -158,53 +105,13 @@ vi.mock("@/client/rpc/client", async () => ({
             showPageAsks.stream(options.signal),
         },
       },
-      pageMarks: { call: async () => spies.pageMarks },
     },
     window: {
       bringForward: { call: async () => {} },
-      closedElsewhere: { call: async () => CLOSED_ELSEWHERE },
       events: { openMenuLink: { call: async () => silent() } },
-      tabGroupsByWindow: {
-        call: async () => [
-          {
-            groups: [GROUP, OTHER_GROUP],
-            isThisWindow: true,
-            ...(spies.outOfSightHere.current === undefined
-              ? {}
-              : { outOfSight: spies.outOfSightHere.current }),
-            shown: spies.shownHere.current,
-          },
-          ...(spies.shownElsewhere.current === undefined
-            ? []
-            : [
-                {
-                  groups: [spies.shownElsewhere.current],
-                  isThisWindow: false,
-                  shown: spies.shownElsewhere.current,
-                },
-              ]),
-        ],
-      },
     },
     workspace: {
-      // A page's file gives no title of its own here.
-      computer: {
-        titles: {
-          queryOptions: ({ input }: { input: unknown }) => ({
-            queryFn: async () => ({}),
-            queryKey: ["titles", input],
-          }),
-        },
-      },
       chats: {
-        live: {
-          tasks: {
-            experimental_liveOptions: ({ input }: { input: unknown }) => ({
-              queryKey: ["tasks", input],
-            }),
-          },
-        },
-        tasks: { call: async () => spies.tasks },
         // Every path is where the agent says it is.
         files: {
           hostPaths: {
@@ -212,15 +119,6 @@ vi.mock("@/client/rpc/client", async () => ({
               Object.fromEntries(filePaths.map((path) => [path, path])),
           },
         },
-      },
-      window: {
-        events: {
-          tab: {
-            call: async (_input: undefined, options: { signal: AbortSignal }) =>
-              agent.stream(options.signal),
-          },
-        },
-        tabDone: { call: tabDone },
       },
     },
   }),
@@ -236,70 +134,15 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
   useFilesStartHref: () => "/files?path=&root=~",
 }));
 
-const GROUP = "group_a";
-const CHAT_TAB = "tab_chat";
-/** A chat whose agent's page another window's closed list has, beside a close of no chat's. */
-const ELSEWHERE_CHAT = ChatIdSchema.parse("2026-11-30-elsewhere");
-const CLOSED_ELSEWHERE = [
-  {
-    closedAt: 5,
-    groupTab: {
-      group: "group_far",
-      id: "tab_far",
-      kind: "page",
-      openedAt: 0,
-      openedBy: ELSEWHERE_CHAT,
-      url: "https://example.com/far",
-    },
-    id: "closed_far",
-    pathname: groupHref("group_far"),
-  },
-  {
-    closedAt: 6,
-    groupTab: {
-      group: "group_other",
-      href: "/settings/",
-      id: "tab_other",
-      kind: "screen",
-    },
-    id: "closed_other",
-    pathname: groupHref("group_other"),
-  },
-];
-const LEFT_PAGE = "tab_left";
-const RIGHT_UP = "tab_right_up";
-const RIGHT_BEHIND = "tab_right_behind";
-const WINDOW_TAB = TabIdSchema.parse("window");
-const OTHER_GROUP = "group_b";
-const OTHER_UP = "tab_b_up";
-const OTHER_BEHIND = "tab_b_behind";
+const PAGES_CHAT = ChatIdSchema.parse("2026-11-30-sign-in");
 
-/**
- * A window on a group of two sides: the person in the chat on the left, a
- * page up on the right with another waiting behind it.
- */
+/** A window on two sides (`seedSplitWindow`), with the openers its screens ask. */
 function windowOnTwoSides({
   browser = null,
-  isSplit = true,
   newGroup = (fill, options) => spies.newGroup(fill, options),
-  noGroup = [],
-  up = { href: "/chats", id: CHAT_TAB, kind: "screen" },
-}: Partial<Pick<Parameters<typeof useOpeners>[0], "browser" | "newGroup">> & {
-  /** Whether the right side is there at all. */
-  isSplit?: boolean;
-  /** Page tabs in no group: the pages agents opened with no tab. */
-  noGroup?: { id: string; openedBy: ChatId }[];
-  /** The tab the person is in, on the left. */
-  up?:
-    | { href: string; id: string; kind: "screen" }
-    | {
-        id: string;
-        kind: "page";
-        openedAt: number;
-        openedBy?: ChatId;
-        shownToPerson?: true;
-      };
-} = {}) {
+  ...tabs
+}: Partial<Pick<Parameters<typeof useOpeners>[0], "browser" | "newGroup">> &
+  SplitWindow = {}) {
   const store = createStore();
   const queryClient = new QueryClient();
   const { result } = renderHook(
@@ -310,12 +153,9 @@ function windowOnTwoSides({
         appTabs,
         browser,
         closedEntryOf: () => spies.closedEntry.current,
-        groupTabs: spies.groupTabs,
         isOpen: true,
-        moveTabs: spies.moveTabs,
         names: { appsBySlug: new Map(), chatTitles: new Map() },
         newGroup,
-        newWindow: spies.newWindow,
         openChat: () => {},
         reopenClosed: spies.reopenClosed,
         showGroup: spies.showGroup,
@@ -337,139 +177,10 @@ function windowOnTwoSides({
     },
   );
   act(() => {
-    store.set(seedWindowTabGroupsAtom, [GROUP, OTHER_GROUP]);
-    store.set(seedAppTabsAtom, {
-      recentlyClosed: [],
-      selectedId: WINDOW_TAB,
-      tabs: [{ id: WINDOW_TAB, pathname: groupHref(GROUP) }],
-    });
-  });
-  act(() => {
-    result.current.seed({
-      activeByGroup: { [GROUP]: up.id, [OTHER_GROUP]: OTHER_UP },
-      ...(isSplit ? { besideByGroup: { [GROUP]: RIGHT_UP } } : {}),
-      groups: {},
-      tabs: [
-        { group: GROUP, ...up },
-        { group: GROUP, id: LEFT_PAGE, kind: "page", openedAt: 1 },
-        ...(isSplit
-          ? [RIGHT_UP, RIGHT_BEHIND].map((id, index) => ({
-              group: GROUP,
-              id,
-              kind: "page" as const,
-              openedAt: index + 2,
-              side: 1 as const,
-            }))
-          : []),
-        { group: OTHER_GROUP, id: OTHER_UP, kind: "page", openedAt: 4 },
-        {
-          group: OTHER_GROUP,
-          id: OTHER_BEHIND,
-          kind: "page",
-          openedAt: 5,
-          url: "https://example.com/behind",
-        },
-        ...noGroup.map((page) => ({
-          ...page,
-          kind: "page" as const,
-          openedAt: 6,
-        })),
-      ],
-    });
+    seedSplitWindow(store, tabs);
   });
   return { result, store };
 }
-
-describe("an agent showing a tab already open", () => {
-  it("brings it up on the other side, the keyboard staying with the person", async () => {
-    const { result, store } = windowOnTwoSides();
-    agent.ask({
-      action: { kind: "show", tabId: RIGHT_BEHIND },
-      requestId: "r1",
-    });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith({
-        requestId: "r1",
-        tabId: RIGHT_BEHIND,
-      });
-    });
-    const layout = result.current.windowTabs.layoutOf(GROUP);
-    expect(layout.focused).toBe(0);
-    expect(layout.sides.map((side) => side.up)).toEqual([
-      CHAT_TAB,
-      RIGHT_BEHIND,
-    ]);
-    expect(store.get(windowTabsAtom).activeByGroup[GROUP]).toBe(CHAT_TAB);
-  });
-
-  it("leaves one on the keyboard's own side behind the tab the person is in", async () => {
-    const { result } = windowOnTwoSides();
-    agent.ask({ action: { kind: "show", tabId: LEFT_PAGE }, requestId: "r2" });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith({
-        requestId: "r2",
-        tabId: LEFT_PAGE,
-        unshown: true,
-      });
-    });
-    const layout = result.current.windowTabs.layoutOf(GROUP);
-    expect(layout.sides.map((side) => side.up)).toEqual([CHAT_TAB, RIGHT_UP]);
-  });
-
-  it("brings one on the keyboard's own side up over their tab when asked to", async () => {
-    const { result } = windowOnTwoSides();
-    agent.ask({
-      action: { front: true, kind: "show", tabId: LEFT_PAGE },
-      requestId: "r2f",
-    });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith({
-        requestId: "r2f",
-        tabId: LEFT_PAGE,
-      });
-    });
-    const layout = result.current.windowTabs.layoutOf(GROUP);
-    expect(layout.focused).toBe(0);
-    expect(layout.sides.map((side) => side.up)).toEqual([LEFT_PAGE, RIGHT_UP]);
-  });
-});
-
-// `window show` and `window wait` ask `show`; an agent's first click or
-// typing in a page asks `bringAcross`. The chat's tab is the one up on the
-// left, with LEFT_PAGE behind it there.
-describe("a tab behind the chat on its own side", () => {
-  it.each<[string, "bringAcross" | "show", boolean, unknown[] | undefined]>([
-    [
-      "shown, chat alone: across",
-      "show",
-      false,
-      [[LEFT_PAGE], GROUP, { side: 1 }],
-    ],
-    ["shown, split: across", "show", true, [[LEFT_PAGE], GROUP, { side: 1 }]],
-    [
-      "acted in, chat alone: across",
-      "bringAcross",
-      false,
-      [[LEFT_PAGE], GROUP, { side: 1 }],
-    ],
-    ["acted in, split: where it is", "bringAcross", true, undefined],
-  ])("%s", async (_label, kind, isSplit, moved) => {
-    spies.moveTabs.mockClear();
-    windowOnTwoSides({ isSplit });
-    agent.ask({
-      action: { kind, tabId: LEFT_PAGE },
-      chatTab: CHAT_TAB,
-      requestId: `across-${kind}-${String(isSplit)}`,
-    });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith({
-        requestId: `across-${kind}-${String(isSplit)}`,
-        tabId: LEFT_PAGE,
-      });
-    });
-    expect(spies.moveTabs.mock.calls[0]).toEqual(moved);
-  });
-});
 
 describe("a popup an agent's page opens", () => {
   const URL = "https://accounts.example/sign-in";
@@ -482,7 +193,7 @@ describe("a popup an agent's page opens", () => {
     windowOnTwoSides({
       browser: { open } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
       isSplit: false,
-      up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
+      up: { href: chatHref(PAGES_CHAT), id: CHAT_TAB, kind: "screen" },
     });
     newTabAsks.send({
       background: false,
@@ -506,8 +217,8 @@ describe("a popup an agent's page opens", () => {
         openBehind,
       } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
       isSplit: false,
-      noGroup: [{ id: "tab_no_tab", openedBy: ELSEWHERE_CHAT }],
-      up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
+      noGroup: [{ id: "tab_no_tab", openedBy: PAGES_CHAT }],
+      up: { href: chatHref(PAGES_CHAT), id: CHAT_TAB, kind: "screen" },
     });
     newTabAsks.send({
       background: true,
@@ -619,81 +330,6 @@ describe("a link a file tab's page opens elsewhere", () => {
   });
 });
 
-describe("an agent's asks after one that goes wrong", () => {
-  it("are answered though a page never answers the read before them", async () => {
-    vi.useFakeTimers();
-    try {
-      const browser = {
-        readPageText: () => new Promise<never>(() => {}),
-      } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
-      windowOnTwoSides({ browser });
-      agent.ask({
-        action: { kind: "read", tabId: RIGHT_UP },
-        requestId: "unanswered",
-      });
-      agent.ask({
-        action: { kind: "show", tabId: RIGHT_BEHIND },
-        requestId: "r3",
-      });
-      await act(() => vi.advanceTimersByTimeAsync(1000));
-      expect(tabDone).toHaveBeenCalledWith({
-        requestId: "r3",
-        tabId: RIGHT_BEHIND,
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("are answered though the one before them threw, which says so", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const browser = {
-      readPageText: () => Promise.reject(new Error("no page")),
-    } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
-    windowOnTwoSides({ browser });
-    agent.ask({ action: { kind: "read", tabId: RIGHT_UP }, requestId: "r4" });
-    agent.ask({
-      action: { kind: "show", tabId: RIGHT_BEHIND },
-      requestId: "r5",
-    });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith({
-        requestId: "r5",
-        tabId: RIGHT_BEHIND,
-      });
-    });
-    expect(tabDone).toHaveBeenCalledWith({
-      error: "the window could not do that.",
-      requestId: "r4",
-    });
-  });
-});
-
-describe("an agent's ask the window gets to late", () => {
-  it("moves no tab once its deadline has passed, and the next is acted on", async () => {
-    const { result } = windowOnTwoSides();
-    agent.ask({
-      action: { kind: "show", tabId: RIGHT_BEHIND },
-      deadline: Date.now() - 1,
-      requestId: "late",
-    });
-    agent.ask({
-      action: { kind: "restore", tabId: "tab_gone" },
-      deadline: Date.now() + 60_000,
-      requestId: "in-time",
-    });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith(
-        expect.objectContaining({ requestId: "in-time" }),
-      );
-    });
-    expect(tabDone).toHaveBeenCalledOnce();
-    expect(result.current.windowTabs.layoutOf(GROUP).sides[1]?.up).not.toBe(
-      RIGHT_BEHIND,
-    );
-  });
-});
-
 describe("an app asked for in a tab of its own", () => {
   const APP = "/apps/github";
   const appTabs = (state: { tabs: readonly { href?: string; id: string }[] }) =>
@@ -754,468 +390,6 @@ describe("an app asked for in a tab of its own", () => {
 beforeEach(() => {
   vi.clearAllMocks();
   spies.closedEntry.current = undefined;
-  spies.shownElsewhere.current = undefined;
-  spies.outOfSightHere.current = undefined;
-  spies.shownHere.current = GROUP;
-});
-
-/** Sends an ask down the tab stream and waits for the window's answer to it. */
-async function answerTo(
-  action: WindowTabRequest["action"],
-  requestId: string,
-  chatId?: ChatId,
-) {
-  agent.ask({ action, ...(chatId === undefined ? {} : { chatId }), requestId });
-  await waitFor(() => {
-    expect(tabDone).toHaveBeenCalledWith(
-      expect.objectContaining({ requestId }),
-    );
-  });
-  return tabDone.mock.calls
-    .map(([answer]: unknown[]) => answer)
-    .find(
-      (answer): answer is { requestId: string } =>
-        typeof answer === "object" &&
-        answer !== null &&
-        "requestId" in answer &&
-        answer.requestId === requestId,
-    );
-}
-
-describe("an agent's list while the window is out of sight", () => {
-  it("says so for the group it shows, and not for the others", async () => {
-    windowOnTwoSides();
-    spies.outOfSightHere.current = "minimized";
-    const answer = await answerTo({ group: GROUP, kind: "list" }, "l1");
-    expect(answer).toMatchObject({
-      read: { layout: { outOfSight: "minimized" } },
-      windows: [
-        {
-          groups: [
-            { group: { id: GROUP }, outOfSight: "minimized" },
-            expect.not.objectContaining({ outOfSight: expect.anything() }),
-          ],
-        },
-      ],
-    });
-  });
-});
-
-describe("an agent and the window's other tab groups", () => {
-  it("lists every group of the window, the one not on screen marked so", async () => {
-    windowOnTwoSides();
-    const answer = await answerTo({ kind: "list" }, "l1");
-    const windows = (answer as { windows?: unknown }).windows as {
-      groups: { group: { id: string }; isShown?: boolean }[];
-      isThisWindow?: boolean;
-    }[];
-    expect(
-      windows.map((window) => ({
-        groups: window.groups.map((group) => [group.group.id, group.isShown]),
-        isThisWindow: window.isThisWindow,
-      })),
-    ).toEqual([
-      {
-        groups: [
-          [GROUP, undefined],
-          [OTHER_GROUP, false],
-        ],
-        isThisWindow: true,
-      },
-    ]);
-  });
-
-  it("lists pinned groups first, with each group's pin, project and last showing", async () => {
-    const { result } = windowOnTwoSides();
-    act(() => {
-      result.current.windowTabs.setGroupOwn(OTHER_GROUP, {
-        pinned: true,
-        project: "project_launch",
-        shownAt: 5000,
-      });
-    });
-    const answer = await answerTo({ kind: "list" }, "l2");
-    const windows = (answer as { windows?: unknown }).windows as {
-      groups: Record<string, unknown>[];
-    }[];
-    expect(
-      windows[0]?.groups.map(({ group, pinned, project, shownAt }) => ({
-        group,
-        pinned,
-        project,
-        shownAt,
-      })),
-    ).toEqual([
-      {
-        group: { id: OTHER_GROUP },
-        pinned: true,
-        project: "project_launch",
-        shownAt: 5000,
-      },
-      { group: { id: GROUP } },
-    ]);
-  });
-
-  it("answers a chat in no group with the page tabs its agents opened, and no pages of a group", async () => {
-    windowOnTwoSides({
-      noGroup: [{ id: "tab_no_tab", openedBy: ELSEWHERE_CHAT }],
-      up: {
-        id: CHAT_TAB,
-        kind: "page",
-        openedAt: 0,
-        openedBy: ELSEWHERE_CHAT,
-      },
-    });
-    const answer = (await answerTo({ kind: "list" }, "l5", ELSEWHERE_CHAT)) as {
-      opened?: { id: string }[];
-      pages?: unknown;
-    };
-    expect(answer.opened?.map(({ id }) => id)).toEqual([CHAT_TAB]);
-    expect(answer.pages).toBeUndefined();
-  });
-
-  it("titles each group as its sidebar row does, by the tab held for it", async () => {
-    const { result } = windowOnTwoSides();
-    act(() => {
-      result.current.windowTabs.setGroupOwn(OTHER_GROUP, {
-        lead: OTHER_BEHIND,
-      });
-    });
-    const answer = await answerTo({ kind: "list" }, "l3");
-    const windows = (answer as { windows?: unknown }).windows as {
-      groups: { title: string }[];
-    }[];
-    expect(windows[0]?.groups.map(({ title }) => title)).toEqual([
-      "New Tab",
-      "example.com/behind",
-    ]);
-  });
-
-  it("marks the pages using the microphone or camera, and those not reached", async () => {
-    const [first, second] = [StoreId.newTabId(), StoreId.newTabId()];
-    const { result } = windowOnTwoSides();
-    act(() => {
-      for (const id of [first, second]) {
-        result.current.change("openPageTab", {
-          behind: false,
-          into: OTHER_GROUP,
-          newTab: false,
-          page: { id, openedAt: 6 },
-          show: false,
-        });
-      }
-    });
-    spies.pageMarks = {
-      unreached: [browserTargetOf(first)],
-      using: [
-        {
-          camera: false,
-          microphone: true,
-          paused: true,
-          targetId: browserTargetOf(second),
-        },
-      ],
-    };
-    const answer = await answerTo({ kind: "list" }, "l3");
-    const windows = (answer as { windows?: unknown }).windows as {
-      groups: { marks?: unknown }[];
-    }[];
-    expect(windows[0]?.groups.map(({ marks }) => marks)).toEqual([
-      undefined,
-      {
-        [first]: { failed: true },
-        [second]: {
-          using: { camera: false, microphone: true, paused: true },
-        },
-      },
-    ]);
-    spies.pageMarks = { unreached: [], using: [] };
-  });
-
-  it("marks a task's tab whose task stopped, as its row says Stopped", async () => {
-    const chat = ChatIdSchema.parse("2026-11-26-plans");
-    const [stopped, done] = [StoreId.newSessionId(), StoreId.newSessionId()];
-    const { result } = windowOnTwoSides();
-    act(() => {
-      for (const [id, task] of [
-        [OTHER_UP, stopped],
-        [OTHER_BEHIND, done],
-      ] as const) {
-        result.current.windowTabs.replace(id, {
-          group: OTHER_GROUP,
-          href: taskHref(task, chat),
-          id,
-          kind: "screen",
-        });
-      }
-    });
-    spies.tasks = [
-      { id: stopped, status: { kind: "failed", line: "" }, working: false },
-      { id: done, status: { kind: "done", line: "" }, working: false },
-    ];
-    const answer = await answerTo({ kind: "list" }, "l4");
-    const windows = (answer as { windows?: unknown }).windows as {
-      groups: { marks?: unknown }[];
-    }[];
-    expect(windows[0]?.groups.map(({ marks }) => marks)).toEqual([
-      undefined,
-      { [OTHER_UP]: { stopped: true } },
-    ]);
-    spies.tasks = [];
-  });
-
-  it("brings up a tab in a group not on screen without switching the window to it", async () => {
-    const { result } = windowOnTwoSides();
-    await answerTo({ kind: "show", tabId: OTHER_BEHIND }, "t1");
-    expect(spies.showGroup).not.toHaveBeenCalled();
-    expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
-      OTHER_BEHIND,
-    );
-  });
-
-  it("leaves a tab behind the tab the person is working in, in a group another window shows", async () => {
-    const { result } = windowOnTwoSides();
-    spies.shownElsewhere.current = OTHER_GROUP;
-    expect(await answerTo({ kind: "show", tabId: OTHER_BEHIND }, "t3")).toEqual(
-      { requestId: "t3", tabId: OTHER_BEHIND, unshown: true },
-    );
-    expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
-      OTHER_UP,
-    );
-  });
-
-  it("leaves the group on screen for a tab in it", async () => {
-    windowOnTwoSides();
-    await answerTo({ kind: "show", tabId: RIGHT_BEHIND }, "t2");
-    expect(spies.showGroup).not.toHaveBeenCalled();
-  });
-
-  it("opens into another group without switching the window to it", async () => {
-    const { result, store } = windowOnTwoSides();
-    const answer = await answerTo(
-      {
-        group: OTHER_GROUP,
-        kind: "open",
-        show: true,
-        target: { address: "instrument://app/github", kind: "app" },
-      },
-      "o1",
-    );
-    const opened = store
-      .get(windowTabsAtom)
-      .tabs.find((tab) => tab.id === (answer as { tabId?: string }).tabId);
-    expect(opened?.group).toBe(OTHER_GROUP);
-    expect(result.current.windowTabs.groupOnScreen).toBe(GROUP);
-    expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
-      opened?.id,
-    );
-    expect(spies.showGroup).not.toHaveBeenCalled();
-  });
-
-  it("opens into a named group another window shows behind what is up there", async () => {
-    const { result } = windowOnTwoSides();
-    spies.shownElsewhere.current = OTHER_GROUP;
-    const answer = await answerTo(
-      {
-        group: OTHER_GROUP,
-        kind: "open",
-        show: true,
-        target: { address: "instrument://app/github", kind: "app" },
-      },
-      "o4",
-    );
-    expect(answer).toMatchObject({ behind: true });
-    expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
-      OTHER_UP,
-    );
-  });
-
-  it("opens into a named group on screen behind what is up there, or up when asked to", async () => {
-    const { result } = windowOnTwoSides();
-    const open = {
-      group: GROUP,
-      kind: "open",
-      show: true,
-      target: { address: "instrument://app/github", kind: "app" },
-    } as const;
-    const behind = await answerTo(open, "o2");
-    expect(behind).toMatchObject({ behind: true });
-    expect(result.current.windowTabs.layoutOf(GROUP).sides[0]?.up).toBe(
-      CHAT_TAB,
-    );
-    const front = await answerTo({ ...open, front: true }, "o3");
-    expect(front).toMatchObject({ behind: false });
-    expect(result.current.windowTabs.layoutOf(GROUP).sides[0]?.up).toBe(
-      (front as { tabId?: string }).tabId,
-    );
-  });
-
-  it.each([false, true])(
-    "leaves the tabs of a group another window shows, pinned %s",
-    async (pinned) => {
-      const { result, store } = windowOnTwoSides();
-      act(() => {
-        store.set(seedWindowTabGroupsAtom, [GROUP]);
-        result.current.windowTabs.setGroupOwn(OTHER_GROUP, {
-          pinned: pinned ? true : undefined,
-        });
-      });
-      const elsewhere = `tab ${OTHER_BEHIND} is in the tab group ${OTHER_GROUP}, which is open in another window;`;
-      for (const action of [
-        { group: GROUP, kind: "moveTabs", tabIds: [OTHER_BEHIND] },
-        { kind: "groupTabs", tabIds: [LEFT_PAGE, OTHER_BEHIND] },
-      ] as const) {
-        expect(
-          await answerTo({ ...action, tabIds: [...action.tabIds] }, "e2"),
-        ).toEqual({
-          error: `${elsewhere} it moves only from its own window.`,
-          requestId: "e2",
-        });
-      }
-      expect(spies.moveTabs).not.toHaveBeenCalled();
-      expect(spies.groupTabs).not.toHaveBeenCalled();
-    },
-  );
-
-  it("steps a tab back and forward between what it showed, as its arrows do", async () => {
-    const { result } = windowOnTwoSides();
-    // A page's id is one its guest can be found by.
-    const page = StoreId.newTabId();
-    act(() => {
-      result.current.windowTabs.replace(RIGHT_BEHIND, {
-        group: GROUP,
-        id: page,
-        kind: "page",
-        openedAt: 3,
-        past: [{ href: "/apps", kind: "screen", visitId: "tab_apps" }],
-        side: 1,
-      });
-    });
-    const tabs = () =>
-      result.current.windowTabs.allTabs
-        .filter((tab) => tab.side === 1)
-        .map((tab) => `${tab.id} ${tab.kind}`);
-
-    // The tab goes by the one id it had throughout.
-    expect(
-      await answerTo({ direction: "back", kind: "step", tabId: page }, "s1"),
-    ).toEqual({ requestId: "s1", stepped: "tab", tabId: page });
-    expect(tabs()).toEqual([`${RIGHT_UP} page`, `${page} screen`]);
-    expect(
-      await answerTo({ direction: "forward", kind: "step", tabId: page }, "s2"),
-    ).toEqual({ requestId: "s2", stepped: "tab", tabId: page });
-    expect(tabs()).toEqual([`${RIGHT_UP} page`, `${page} page`]);
-    expect(
-      await answerTo({ direction: "forward", kind: "step", tabId: page }, "s3"),
-    ).toEqual({
-      error: `tab ${page} has nothing to go forward to.`,
-      requestId: "s3",
-    });
-  });
-});
-
-describe("an agent's change to the tab the person is working in", () => {
-  const CHAT = ChatIdSchema.parse("2026-12-09-pricing");
-  const PERSONS = StoreId.newTabId();
-  const theirs = { id: PERSONS, kind: "page" as const, openedAt: 0 };
-  const moveOut = (anyway?: true): WindowTabRequest["action"] => ({
-    ...(anyway ? { anyway } : {}),
-    group: OTHER_GROUP,
-    kind: "moveTabs",
-    tabIds: [PERSONS],
-  });
-  const changes: [string, (anyway?: true) => WindowTabRequest["action"]][] = [
-    [
-      "a step back",
-      (anyway) => ({
-        ...(anyway ? { anyway } : {}),
-        direction: "back",
-        kind: "step",
-        tabId: PERSONS,
-      }),
-    ],
-    [
-      "a page shown in its place",
-      (anyway) => ({
-        ...(anyway ? { anyway } : {}),
-        kind: "replace",
-        tabId: PERSONS,
-        target: { kind: "page", url: "https://example.com/plans" },
-      }),
-    ],
-    ["a move out of its group", moveOut],
-    [
-      "a new group of it",
-      (anyway) => ({
-        ...(anyway ? { anyway } : {}),
-        kind: "groupTabs",
-        tabIds: [PERSONS],
-      }),
-    ],
-  ];
-  const ask = (action: WindowTabRequest["action"], requestId: string) =>
-    answerTo(action, requestId, CHAT);
-
-  it.each(changes)("leaves it as it is for %s", async (_label, action) => {
-    const { result } = windowOnTwoSides({ up: theirs });
-    const before = result.current.windowTabs.allTabs;
-    expect(await ask(action(), "w1")).toEqual({
-      requestId: "w1",
-      workedIn: PERSONS,
-    });
-    expect(result.current.windowTabs.allTabs).toEqual(before);
-    expect(spies.moveTabs).not.toHaveBeenCalled();
-    expect(spies.groupTabs).not.toHaveBeenCalled();
-  });
-
-  it.each(changes)(
-    "acts on it for %s when asked to anyway",
-    async (_label, action) => {
-      windowOnTwoSides({ up: theirs });
-      expect(await ask(action(true), "w2")).not.toHaveProperty("workedIn");
-    },
-  );
-
-  it("acts on the chat's own page the person never used", async () => {
-    windowOnTwoSides({ up: { ...theirs, openedBy: CHAT } });
-    expect(await ask(moveOut(), "w3")).not.toHaveProperty("workedIn");
-    expect(spies.moveTabs).toHaveBeenCalled();
-  });
-
-  it("acts on a tab the keyboard is on only in a group a window shows", async () => {
-    windowOnTwoSides();
-    const move: WindowTabRequest["action"] = {
-      group: GROUP,
-      kind: "moveTabs",
-      tabIds: [OTHER_UP],
-    };
-    expect(await ask(move, "w4")).toEqual({ requestId: "w4" });
-    spies.shownElsewhere.current = OTHER_GROUP;
-    expect(await ask(move, "w5")).toEqual({
-      requestId: "w5",
-      workedIn: OTHER_UP,
-    });
-  });
-
-  it.each(["minimized", "hidden"] as const)(
-    "acts on it while the only window showing its group is %s",
-    async (outOfSight) => {
-      windowOnTwoSides({ up: theirs });
-      spies.outOfSightHere.current = outOfSight;
-      expect(await ask(moveOut(), "w7")).not.toHaveProperty("workedIn");
-      expect(spies.moveTabs).toHaveBeenCalled();
-    },
-  );
-
-  it("acts on a tab behind the one the person is working in", async () => {
-    windowOnTwoSides({ up: theirs });
-    expect(
-      await ask(
-        { group: OTHER_GROUP, kind: "moveTabs", tabIds: [LEFT_PAGE] },
-        "w6",
-      ),
-    ).toEqual({ requestId: "w6" });
-  });
 });
 
 describe("an address no screen answers", () => {
@@ -1319,288 +493,6 @@ describe("a link to a tab group or a tab", () => {
     expect(spies.toast).toHaveBeenCalledWith("That tab is gone", {
       description: "It was closed, and it’s no longer in History.",
     });
-  });
-});
-
-describe("an agent tidying tabs and reading History", () => {
-  it("makes a group of tabs it names, and refuses a tab that is not open", async () => {
-    windowOnTwoSides();
-    expect(
-      await answerTo(
-        { kind: "groupTabs", tabIds: [OTHER_UP, LEFT_PAGE] },
-        "m1",
-      ),
-    ).toEqual({ group: "group_made", requestId: "m1" });
-    expect(spies.groupTabs).toHaveBeenCalledWith([OTHER_UP, LEFT_PAGE]);
-    expect(
-      await answerTo({ kind: "groupTabs", tabIds: ["tab_gone"] }, "m2"),
-    ).toEqual({ error: "no tab tab_gone is open.", requestId: "m2" });
-  });
-
-  it.each([
-    ["no window shows", OTHER_GROUP, undefined, false],
-    ["this window shows", GROUP, undefined, true],
-    ["another window shows", OTHER_GROUP, OTHER_GROUP, true],
-  ])(
-    "moves tabs into a group %s, saying whether it is on screen",
-    async (_label, group, shownElsewhere, isOnScreen) => {
-      windowOnTwoSides();
-      spies.shownElsewhere.current = shownElsewhere;
-      const moving = group === GROUP ? OTHER_BEHIND : LEFT_PAGE;
-      await answerTo({ group, kind: "moveTabs", tabIds: [moving] }, "v1");
-      expect(spies.moveTabs).toHaveBeenCalledWith([moving], group, {
-        isOnScreen,
-      });
-    },
-  );
-
-  it("puts a group, or tabs, in a window of their own", async () => {
-    windowOnTwoSides();
-    await answerTo({ group: OTHER_GROUP, kind: "newWindow", tabIds: [] }, "w1");
-    expect(
-      await answerTo(
-        { kind: "newWindow", tabIds: [LEFT_PAGE, LEFT_PAGE] },
-        "w2",
-      ),
-    ).toEqual({ group: "group_made", requestId: "w2" });
-    expect(
-      await answerTo({ kind: "newWindow", tabIds: ["tab_gone"] }, "w3"),
-    ).toEqual({ error: "no tab tab_gone is open.", requestId: "w3" });
-    expect(spies.newWindow.mock.calls).toEqual([
-      [{ group: OTHER_GROUP }],
-      [{ tabs: [LEFT_PAGE] }],
-    ]);
-  });
-
-  it("moves a file's tab by the page it draws", async () => {
-    const page = StoreId.newTabId();
-    const { result } = windowOnTwoSides();
-    act(() => {
-      result.current.change("openPageTab", {
-        behind: false,
-        drawnIn: { tab: LEFT_PAGE },
-        newTab: false,
-        page: { id: page, openedAt: 6 },
-        show: false,
-      });
-    });
-    await answerTo(
-      { group: OTHER_GROUP, kind: "moveTabs", tabIds: [page] },
-      "h1",
-    );
-    expect(spies.moveTabs).toHaveBeenCalledWith([LEFT_PAGE], OTHER_GROUP, {
-      isOnScreen: false,
-    });
-  });
-
-  it("moves tabs onto a side and beside a tab", async () => {
-    windowOnTwoSides();
-    const asks = [
-      { kind: "moveTabs", side: "right", tabIds: [LEFT_PAGE] },
-      { kind: "moveTabs", side: "left", tabIds: [OTHER_BEHIND] },
-      {
-        group: GROUP,
-        kind: "moveTabs",
-        side: "left",
-        tabIds: [OTHER_UP, OTHER_UP],
-      },
-      {
-        kind: "moveTabs",
-        place: { anchor: RIGHT_UP, where: "before" },
-        tabIds: [OTHER_UP],
-      },
-    ] as const;
-    for (const [at, ask] of asks.entries()) {
-      expect(
-        await answerTo({ ...ask, tabIds: [...ask.tabIds] }, `s${at}`),
-      ).toEqual({ requestId: `s${at}` });
-    }
-    expect(spies.moveTabs.mock.calls).toEqual([
-      [[LEFT_PAGE], GROUP, { side: 1 }],
-      [[OTHER_BEHIND], OTHER_GROUP, { side: 0 }],
-      [[OTHER_UP], GROUP, { side: 0 }],
-      [[OTHER_UP], GROUP, { place: { anchor: RIGHT_UP, where: "before" } }],
-    ]);
-  });
-
-  it.each([
-    [
-      "a side that leaves the other with no tab",
-      {
-        side: "right",
-        tabIds: [CHAT_TAB, LEFT_PAGE],
-      },
-      "that leaves no tab on the other side, so there is nothing to put them beside.",
-    ],
-    [
-      "a side of a group that is all of them",
-      { side: "right", tabIds: [OTHER_UP, OTHER_BEHIND] },
-      "that leaves no tab on the other side, so there is nothing to put them beside.",
-    ],
-    [
-      "a side of no one group",
-      { side: "right", tabIds: [OTHER_UP, LEFT_PAGE] },
-      "those tabs are in different tab groups; name the group to put them in.",
-    ],
-    [
-      "a place beside one of them",
-      {
-        place: { anchor: LEFT_PAGE, where: "after" },
-        tabIds: [LEFT_PAGE],
-      },
-      "tab_left is one of the tabs to move; name another to put them beside.",
-    ],
-    [
-      "a place beside a tab that is gone",
-      { place: { anchor: "tab_gone", where: "after" }, tabIds: [LEFT_PAGE] },
-      "no tab tab_gone is open.",
-    ],
-    [
-      "a place beside a tab of another group",
-      {
-        group: GROUP,
-        place: { anchor: OTHER_UP, where: "after" },
-        tabIds: [LEFT_PAGE],
-      },
-      "tab tab_b_up is not in the tab group group_a.",
-    ],
-    [
-      "a group that is gone",
-      { group: "group_z", tabIds: [LEFT_PAGE] },
-      "no tab group group_z is open.",
-    ],
-  ] as const)("refuses to move tabs to %s", async (_case, ask, error) => {
-    windowOnTwoSides();
-    const answer = await answerTo(
-      { kind: "moveTabs", ...ask, tabIds: [...ask.tabIds] },
-      "no",
-    );
-    expect(answer).toEqual({ error, requestId: "no" });
-    expect(spies.moveTabs).not.toHaveBeenCalled();
-  });
-
-  it("places a group beside another in the sidebar, and refuses one listed apart", async () => {
-    const { result, store } = windowOnTwoSides();
-    const place = (requestId: string) =>
-      answerTo(
-        {
-          anchor: GROUP,
-          group: OTHER_GROUP,
-          kind: "placeGroup",
-          where: "before",
-        },
-        requestId,
-      );
-    await place("place-1");
-    expect(store.get(windowTabGroupsAtom)).toEqual([OTHER_GROUP, GROUP]);
-    act(() => {
-      result.current.windowTabs.setGroupOwn(GROUP, { pinned: true });
-    });
-    expect(await place("place-2")).toMatchObject({
-      error: expect.stringContaining("pin or unpin one first"),
-    });
-  });
-
-  it("lists a closed group by the id its reopen takes, and reopens it", async () => {
-    const { store } = windowOnTwoSides();
-    act(() => {
-      store.set(seedAppTabsAtom, (current) =>
-        closeTabGroup(current, {
-          id: TabIdSchema.parse("closed_1"),
-          pathname: groupHref("group_old"),
-          tabs: [
-            {
-              group: "group_old",
-              href: "/settings/",
-              id: "tab_old",
-              kind: "screen",
-            },
-          ],
-        }),
-      );
-    });
-    const answer = await answerTo(
-      {
-        kind: "history",
-        limit: 10,
-        visited: {
-          actions: [
-            {
-              at: "2026-11-05T14:30:00.000Z",
-              kind: "page",
-              url: "https://irs.gov/",
-            },
-          ],
-          isComplete: true,
-        },
-      },
-      "h1",
-    );
-    expect(
-      (answer as { history?: { id: string; kind: string }[] }).history?.map(
-        (row) => [row.kind, row.kind === "visit" ? "" : row.id],
-      ),
-    ).toEqual([
-      ["closedGroup", "closed_1"],
-      ["visit", ""],
-    ]);
-    await answerTo({ entry: "closed_1", kind: "reopenClosed" }, "h2");
-    expect(spies.reopenClosed).toHaveBeenCalledWith("closed_1", {
-      byAgent: true,
-    });
-    // In a turn the person started, as their own reopen.
-    act(() => {
-      store.set(seedAppTabsAtom, (current) =>
-        closeTabGroup(current, {
-          id: TabIdSchema.parse("closed_2"),
-          pathname: groupHref("group_old"),
-          tabs: [
-            {
-              group: "group_old",
-              href: "/settings/",
-              id: "tab_old",
-              kind: "screen",
-            },
-          ],
-        }),
-      );
-    });
-    await answerTo(
-      { entry: "closed_2", isPersonsTurn: true, kind: "reopenClosed" },
-      "h4",
-    );
-    expect(spies.reopenClosed).toHaveBeenLastCalledWith("closed_2", {});
-    const refused = await answerTo(
-      { entry: "closed_nope", kind: "reopenClosed" },
-      "h3",
-    );
-    expect((refused as { error?: string }).error).toContain(
-      "nothing in History is closed_nope",
-    );
-  });
-
-  it("lists the chat's closes another window's list has, and no one else's", async () => {
-    windowOnTwoSides();
-    agent.ask({
-      action: { kind: "history", limit: 10 },
-      chatId: ELSEWHERE_CHAT,
-      requestId: "elsewhere",
-    });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith(
-        expect.objectContaining({ requestId: "elsewhere" }),
-      );
-    });
-    const answer = tabDone.mock.calls
-      .map(([each]: unknown[]) => each)
-      .find(
-        (each): each is { history?: { id: string }[] } =>
-          typeof each === "object" &&
-          each !== null &&
-          "requestId" in each &&
-          each.requestId === "elsewhere",
-      );
-    expect(answer?.history?.map((row) => row.id)).toEqual(["closed_far"]);
   });
 });
 
@@ -2274,334 +1166,6 @@ describe("an open asked beside a group's tab", () => {
   });
 });
 
-// A tab on an HTML file is named by one id for its whole life, whether its
-// page is drawn yet or not, and as it turns from a page into a file's tab;
-// the page's own id, which an earlier build handed out, still names it.
-describe("an agent naming a tab on an HTML file", () => {
-  const REPORT = "/Users/mac-user/site/report.html";
-
-  /** A window whose browser opens a file tab's page as the window does, and reads each page's text by its id. */
-  function windowWithPages({
-    up,
-  }: Pick<NonNullable<Parameters<typeof windowOnTwoSides>[0]>, "up"> = {}) {
-    const opened: string[] = [];
-    const window: { current?: ReturnType<typeof windowOnTwoSides> } = {};
-    const readPageText = vi.fn(async (id: string) => `text of ${id}`);
-    const browser = {
-      openOrFocus: (url: string, options?: { drawnIn?: DrawnIn }) => {
-        const id = StoreId.newTabId();
-        opened.push(id);
-        window.current?.result.current.change("openPageTab", {
-          behind: false,
-          ...(options?.drawnIn === undefined
-            ? {}
-            : { drawnIn: options.drawnIn }),
-          newTab: false,
-          page: { id, openedAt: 7, url },
-          show: false,
-        });
-        return id;
-      },
-      readPageText,
-      restore: () => true,
-    } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
-    window.current = windowOnTwoSides({
-      browser,
-      ...(up === undefined ? {} : { up }),
-    });
-    return { opened, readPageText, ...window.current };
-  }
-
-  const fileTabOf = (store: ReturnType<typeof windowOnTwoSides>["store"]) =>
-    store
-      .get(windowTabsAtom)
-      .tabs.find(
-        (tab) => tab.kind === "screen" && tab.href === fileHref(REPORT),
-      )?.id;
-
-  const read = async (requestId: string) =>
-    (await answerTo({ group: OTHER_GROUP, kind: "list" }, requestId)) as {
-      pages?: { id: string; targetId?: string }[];
-      read?: { layout: { sides: { tabs: { id: string }[] }[] } };
-    };
-
-  it("answers an open, a list and a read with the file tab's id, and drives its page", async () => {
-    const { opened, readPageText, store } = windowWithPages();
-    const open = await answerTo(
-      {
-        group: OTHER_GROUP,
-        kind: "open",
-        show: false,
-        target: { kind: "path", path: REPORT },
-      },
-      "o1",
-    );
-    const file = fileTabOf(store);
-    const [page] = opened;
-    expect(file).toBeDefined();
-    expect(page).toBeDefined();
-    expect(open).toMatchObject({ tabId: file });
-    const listed = await read("o2");
-    expect(listed.pages?.find((each) => each.id === file)).toMatchObject({
-      id: file,
-      targetId: page,
-    });
-    expect(
-      listed.read?.layout.sides.flatMap((side) =>
-        side.tabs.map((tab) => tab.id),
-      ),
-    ).toContain(file);
-    expect(
-      await answerTo({ kind: "read", tabId: file ?? "" }, "o3"),
-    ).toMatchObject({ tabId: file, text: `text of ${page}` });
-    expect(readPageText).toHaveBeenLastCalledWith(page);
-  });
-
-  it("takes the page's id an earlier build handed out for the file tab, and answers with the file tab's", async () => {
-    const { opened, store } = windowWithPages();
-    await answerTo(
-      {
-        group: OTHER_GROUP,
-        kind: "open",
-        show: false,
-        target: { kind: "path", path: REPORT },
-      },
-      "e1",
-    );
-    const file = fileTabOf(store);
-    const [page = ""] = opened;
-    for (const kind of ["show", "read", "restore"] as const) {
-      expect(await answerTo({ kind, tabId: page }, `e-${kind}`)).toMatchObject({
-        tabId: file,
-      });
-    }
-  });
-
-  it("keeps a page tab's id as an agent shows an HTML file in its place", async () => {
-    const { store } = windowWithPages();
-    const answer = await answerTo(
-      {
-        kind: "replace",
-        tabId: OTHER_BEHIND,
-        target: { kind: "path", path: REPORT },
-      },
-      "p1",
-    );
-    expect(answer).toMatchObject({ tabId: OTHER_BEHIND });
-    expect(fileTabOf(store)).toBe(OTHER_BEHIND);
-    const listed = await read("p2");
-    expect(
-      listed.read?.layout.sides.flatMap((side) =>
-        side.tabs.map((tab) => tab.id),
-      ),
-    ).toContain(OTHER_BEHIND);
-  });
-
-  it("keeps what the chat's own page was as its agent shows a file's screen in its place", async () => {
-    const CHAT = ChatIdSchema.parse("2026-12-14-report");
-    const NOTES = "/Users/mac-user/site/notes.md";
-    const own = "tab_own_page";
-    const { result } = windowWithPages({
-      up: {
-        id: own,
-        kind: "page",
-        openedAt: 1,
-        openedBy: CHAT,
-        shownToPerson: true,
-      },
-    });
-    const answer = await answerTo(
-      { kind: "replace", tabId: own, target: { kind: "path", path: NOTES } },
-      "r1",
-      CHAT,
-    );
-    expect(answer).toMatchObject({ tabId: own });
-    const shown = result.current.windowTabs.allTabs.find(
-      (tab) => tab.kind === "screen" && tab.href === fileHref(NOTES),
-    );
-    expect(shown).toMatchObject({
-      group: GROUP,
-      openedBy: CHAT,
-      shownToPerson: true,
-    });
-  });
-
-  // `agent-browser open ./report.html` in a page tab turns it into the
-  // file's tab, the guest going on as the page it draws.
-  it("keeps a page tab's id as its page lands on an HTML file", async () => {
-    const { result } = windowWithPages();
-    const before = await read("b1");
-    act(() => {
-      result.current.change("pageBecomesFile", {
-        file: { href: fileHref(REPORT), id: StoreId.newTabId() },
-        hosted: StoreId.newTabId(),
-        page: OTHER_BEHIND,
-      });
-    });
-    const after = await read("b2");
-    const ids = (listed: typeof before) =>
-      listed.read?.layout.sides.map((side) => side.tabs.map((tab) => tab.id));
-    expect(ids(after)).toEqual(ids(before));
-    const pages = (listed: typeof before) =>
-      listed.pages?.map(({ id, targetId }) => ({ id, targetId }));
-    expect(pages(after)).toEqual(pages(before));
-  });
-});
-
-describe("what a chat shows on the side the person is working on", () => {
-  const CHAT = ChatIdSchema.parse("2026-12-08-trip");
-  const ITINERARY = "/Users/mac-user/trip/itinerary.pdf";
-  const open = {
-    kind: "open",
-    show: true,
-    target: { kind: "path", path: ITINERARY },
-  } as const;
-
-  /** The person's keyboard on the right side, across from the chat's tab. */
-  function windowWorkedInOnTheRight() {
-    const window = windowOnTwoSides();
-    act(() => {
-      window.result.current.change("selectTab", RIGHT_UP);
-    });
-    const tabs = () =>
-      window.store
-        .get(windowTabsAtom)
-        .tabs.filter((tab) => tab.group === GROUP)
-        .map((tab) => tab.id);
-    return { before: tabs(), store: window.store, tabs };
-  }
-
-  const answerFrom = async (
-    action: WindowTabRequest["action"],
-    requestId: string,
-  ) => {
-    agent.ask({ action, chatId: CHAT, chatTab: CHAT_TAB, requestId });
-    await waitFor(() => {
-      expect(tabDone).toHaveBeenCalledWith(
-        expect.objectContaining({ requestId }),
-      );
-    });
-    return tabDone.mock.calls
-      .map(([answer]: unknown[]) => answer)
-      .find(
-        (answer) =>
-          typeof answer === "object" &&
-          answer !== null &&
-          "requestId" in answer &&
-          answer.requestId === requestId,
-      );
-  };
-
-  it.each<[string, WindowTabRequest["action"]]>([
-    ["a file it shows", open],
-    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
-  ])("opens no tab for %s", async (_label, action) => {
-    const { before, tabs } = windowWorkedInOnTheRight();
-    expect(await answerFrom(action, "w1")).toEqual({
-      requestId: "w1",
-      unopened: true,
-    });
-    expect(tabs()).toEqual(before);
-  });
-
-  it("opens the file behind their tab when asked to", async () => {
-    const { before, tabs } = windowWorkedInOnTheRight();
-    const answer = await answerFrom({ ...open, behind: true }, "w2");
-    expect(answer).toMatchObject({ behind: true });
-    expect(tabs()).toHaveLength(before.length + 1);
-  });
-
-  it("opens the file over their tab when asked to", async () => {
-    const { before, tabs } = windowWorkedInOnTheRight();
-    const answer = await answerFrom({ ...open, front: true }, "w3");
-    expect(answer).toMatchObject({ behind: false });
-    expect(tabs()).toHaveLength(before.length + 1);
-  });
-
-  /** The window switched to another group, the chat's group left as it was. */
-  function windowOnAnotherGroup(store: ReturnType<typeof createStore>) {
-    spies.shownHere.current = OTHER_GROUP;
-    act(() => {
-      store.set(seedAppTabsAtom, {
-        recentlyClosed: [],
-        selectedId: WINDOW_TAB,
-        tabs: [{ id: WINDOW_TAB, pathname: groupHref(OTHER_GROUP) }],
-      });
-    });
-  }
-
-  it.each<[string, WindowTabRequest["action"]]>([
-    ["a file it shows", open],
-    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
-  ])(
-    "opens no tab for %s in the group another window shows",
-    async (_label, action) => {
-      const { before, store, tabs } = windowWorkedInOnTheRight();
-      windowOnAnotherGroup(store);
-      spies.shownElsewhere.current = GROUP;
-      expect(await answerFrom(action, "w5")).toEqual({
-        requestId: "w5",
-        unopened: true,
-      });
-      expect(tabs()).toEqual(before);
-    },
-  );
-
-  it.each<[string, WindowTabRequest["action"]]>([
-    ["a file it shows", open],
-    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
-  ])(
-    "brings %s up over their tab in a group no window shows, the keyboard staying there",
-    async (_label, action) => {
-      const { before, store, tabs } = windowWorkedInOnTheRight();
-      windowOnAnotherGroup(store);
-      const answer = await answerFrom(action, "w6");
-      expect(answer).toMatchObject({ behind: false });
-      const made = tabs().find((id) => !before.includes(id));
-      expect(made).toBeDefined();
-      expect(groupLayoutOf(store.get(windowTabsAtom), GROUP)).toMatchObject({
-        focused: 1,
-        sides: [{}, { up: made }],
-      });
-    },
-  );
-
-  it.each(["minimized", "hidden"] as const)(
-    "brings a file it shows up over their tab while the only window showing the group is %s",
-    async (outOfSight) => {
-      const { before, store, tabs } = windowWorkedInOnTheRight();
-      spies.outOfSightHere.current = outOfSight;
-      expect(await answerFrom(open, "w7")).toMatchObject({ behind: false });
-      const made = tabs().find((id) => !before.includes(id));
-      expect(groupLayoutOf(store.get(windowTabsAtom), GROUP)).toMatchObject({
-        focused: 1,
-        sides: [{}, { up: made }],
-      });
-    },
-  );
-
-  it("brings a tab up by its id over their tab while the window is minimized", async () => {
-    windowWorkedInOnTheRight();
-    spies.outOfSightHere.current = "minimized";
-    expect(
-      await answerFrom({ kind: "show", tabId: LEFT_PAGE }, "w8"),
-    ).not.toHaveProperty("unshown");
-  });
-
-  it("leaves a tab of a side made across from the chat behind their tab there", async () => {
-    // The chat is up on the left with LEFT_PAGE behind it, which a show
-    // moves across to the right, where the person is working.
-    windowWorkedInOnTheRight();
-    spies.moveTabs.mockClear();
-    expect(await answerFrom({ kind: "show", tabId: LEFT_PAGE }, "w4")).toEqual({
-      requestId: "w4",
-      tabId: LEFT_PAGE,
-      unshown: true,
-    });
-    expect(spies.moveTabs).not.toHaveBeenCalled();
-  });
-});
-
 // The one rule for plain clicks (`clickPlaceOf`), read through the window's
 // openers the way each surface asks them: a chat names itself, every other
 // screen names the tab it was clicked in (`tab`). The surface is up on the
@@ -3080,7 +1644,6 @@ describe("where every open asked of a tab lands", () => {
   function screenLine(up: Up, isSplit: boolean, href: string, asked: OpenAsk) {
     const { result, store } = windowOnTwoSides({ isSplit, up });
     const groupsBefore = spies.newGroup.mock.calls.length;
-    const windowsBefore = spies.newWindow.mock.calls.length;
     const before = new Set(store.get(windowTabsAtom).tabs.map((tab) => tab.id));
     act(() => {
       result.current.openers.openScreen(href, asked);
@@ -3089,9 +1652,6 @@ describe("where every open asked of a tab lands", () => {
     const made = tabs.find((tab) => !before.has(tab.id));
     if (spies.newGroup.mock.calls.length > groupsBefore) {
       return "a new tab group";
-    }
-    if (spies.newWindow.mock.calls.length > windowsBefore) {
-      return "a new window";
     }
     if (made !== undefined && made.group !== GROUP) {
       return `a tab in ${made.group ?? "no group"}`;

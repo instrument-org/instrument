@@ -40,7 +40,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { noop } from "radashi";
-import { useAtomValue } from "jotai";
+import { useAtomValue, useStore } from "jotai";
 import {
   memo,
   type ReactNode,
@@ -89,6 +89,7 @@ import {
   useWindowTabs,
   useWindowTabsChange,
   useWindowTabsOpen,
+  windowTabsAtom,
 } from "./window-tabs";
 
 /** Where a page opened behind goes: a group, right after `after` on its side, under `id` when given, marked as the page of the chat whose agent opened it. */
@@ -171,11 +172,6 @@ export interface BrowserTabsHandle {
    * none.
    */
   readPage: (tabId?: string) => Promise<PageContext | undefined>;
-  /**
-   * The whole text of a page, by its guest's id, as the person sees it, or
-   * undefined when it is not live to read.
-   */
-  readPageText: (targetId: string) => Promise<string | undefined>;
   /**
    * Makes a page's guest again, by its id, at the page its tab last showed,
    * without showing the tab: after a launch a guest comes back only when its
@@ -620,6 +616,7 @@ export function BrowserTabs({
     };
   }, [attached, change, tabIds]);
 
+  const store = useStore();
   useImperativeHandle(
     ref,
     () => ({
@@ -633,8 +630,10 @@ export function BrowserTabs({
         }
       },
       navigateTab: (tabId, url) => {
-        const tab = latest.current.tabs.find((entry) => entry.id === tabId);
-        if (!tab) {
+        const tab = store
+          .get(windowTabsAtom)
+          .tabs.find((entry) => entry.id === tabId);
+        if (tab?.kind !== "page") {
           return;
         }
         change("pageNavigated", tabId, url);
@@ -739,12 +738,15 @@ export function BrowserTabs({
           const member = drawnPageMember(drawnIn);
           const drawn =
             options?.returnAs === undefined
-              ? latest.current.tabs.find(
-                  (tab) =>
-                    tab.drawnIn !== undefined &&
-                    drawnPageMember(tab.drawnIn) === member &&
-                    sameAddress(tab.url, url),
-                )
+              ? store
+                  .get(windowTabsAtom)
+                  .tabs.find(
+                    (tab) =>
+                      tab.kind === "page" &&
+                      tab.drawnIn !== undefined &&
+                      drawnPageMember(tab.drawnIn) === member &&
+                      sameAddress(tab.url, url),
+                  )
               : undefined;
           return drawn?.id ?? openTab(openWithGuest, url, options);
         }
@@ -849,23 +851,13 @@ export function BrowserTabs({
         );
         return { ...base, ...words };
       },
-      readPageText: async (targetId) => {
-        const tab = latest.current.tabs.find(
-          (entry) => visitIdOf(entry) === targetId,
-        );
-        if (!tab || !getGuest(targetOf(tab))) {
-          return;
-        }
-        const [, text] = await safe(
-          rpcClient.browser.readPageText.call({ targetId: targetOf(tab) }),
-        );
-        return text;
-      },
       restore: (targetId) => {
-        const tab = latest.current.allTabs.find(
-          (entry): entry is PageTab =>
-            entry.kind === "page" && visitIdOf(entry) === targetId,
-        );
+        const tab = store
+          .get(windowTabsAtom)
+          .tabs.find(
+            (entry): entry is PageTab =>
+              entry.kind === "page" && visitIdOf(entry) === targetId,
+          );
         if (!tab) {
           return false;
         }
@@ -879,8 +871,9 @@ export function BrowserTabs({
       },
     }),
     // The handle reads the strip, the page up included, through `latest` at
-    // call time, so it is made once.
-    [change, openWithGuest],
+    // call time, so it is made once. What an agent asks for can come ahead of
+    // the render that shows the tab it names, and reads the store.
+    [change, openWithGuest, store],
   );
 
   // A file shown as a page has its text a step away, which the page's menu

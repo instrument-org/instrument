@@ -12,9 +12,10 @@ import {
   vi,
 } from "vitest";
 
-import { publisher } from "../../rpc/publisher";
+import { answerTabs } from "../../test/helpers/answer-tabs";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { type TabAsk, type WindowTabAnswer } from "../../schemas/window-tab";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
   agentBrowserRuns,
@@ -84,35 +85,26 @@ const ctx = createCommandContext({
 });
 
 /** A window: answers each page it is asked for with a tab of its own. */
-function answeringWindow() {
-  return publisher.subscribe("window.tab", (ask) => {
-    // The chat's tabs are the pages with a guest up.
-    if (ask.action.kind === "list") {
-      publisher.publish("window.tabDone", {
-        id: ask.id,
-        requestId: ask.requestId,
-        pages: [...live].map((id) => ({
-          id: drawnFor.get(id) ?? id,
-          targetId: id,
-          title: "Example",
-          url: urlOf.get(id) ?? "https://example.com/",
-        })),
-      });
-      return;
-    }
-    if (ask.action.kind !== "open" || ask.action.target.kind !== "page") {
-      return;
-    }
-    asks.push({
-      show: ask.action.show,
-      ...(ask.chatId ? { group: ask.chatId } : {}),
-    });
-    publisher.publish("window.tabDone", {
-      id: ask.id,
-      requestId: ask.requestId,
-      tabId: StoreId.newSessionId(),
-    });
+function windowSays(ask: TabAsk): undefined | WindowTabAnswer {
+  // The chat's tabs are the pages with a guest up.
+  if (ask.action.kind === "list") {
+    return {
+      pages: [...live].map((id) => ({
+        id: drawnFor.get(id) ?? id,
+        targetId: id,
+        title: "Example",
+        url: urlOf.get(id) ?? "https://example.com/",
+      })),
+    };
+  }
+  if (ask.action.kind !== "open" || ask.action.target.kind !== "page") {
+    return undefined;
+  }
+  asks.push({
+    show: ask.action.show,
+    ...(ask.chatId ? { group: ask.chatId } : {}),
   });
+  return { tabId: StoreId.newSessionId() };
 }
 
 /** The browser: a target exists once something creates it, until the test closes it. */
@@ -172,7 +164,7 @@ beforeEach(async () => {
   urlOf = new Map();
   asks = [];
   browserOfLiveTargets();
-  stopAnswering = answeringWindow();
+  stopAnswering = answerTabs(windowSays);
 });
 
 afterEach(async () => {
@@ -675,14 +667,12 @@ describe("a page behind the chat", () => {
   /** The tabs the window is asked to bring across, answering each. */
   function bringsAcross() {
     const asked: string[] = [];
-    const stop = publisher.subscribe("window.tab", (ask) => {
+    const stop = answerTabs((ask) => {
       if (ask.action.kind === "bringAcross") {
         asked.push(ask.action.tabId);
-        publisher.publish("window.tabDone", {
-          id: ask.id,
-          requestId: ask.requestId,
-        });
+        return {};
       }
+      return windowSays(ask);
     });
     return { asked, stop };
   }

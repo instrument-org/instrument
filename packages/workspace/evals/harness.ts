@@ -1162,7 +1162,6 @@ export async function buildEvalWorkspace(
   // Closed on a throw, so a failed start leaves no Chrome running.
   try {
     const standInWindow = createStandInWindow(sharedChrome);
-    const stopStandInWindow = standInWindow.listen();
     const installedHere = new Set(
       evals.flatMap((evalCase) => evalCase.installedApps ?? []),
     );
@@ -1242,6 +1241,7 @@ export async function buildEvalWorkspace(
       bookmarks: standInWindow.bookmarks,
       windowCamera: standInWindow.camera,
       tablessPages: standInWindow.tablessPages,
+      tabs: standInWindow.agentTabs,
       readPersonHistory: readSeededHistory,
       // Where the request log is indexed, as the app keeps it, for a case
       // that seeds requests or what the user did: `instrument activity`
@@ -1328,7 +1328,6 @@ export async function buildEvalWorkspace(
       siteStandIns,
       standInWindow,
       stop: () => {
-        stopStandInWindow();
         workspaceRef.stop();
       },
     };

@@ -3,6 +3,10 @@ import {
   type KeptFile,
   type TabsChanged,
 } from "@/shared/kept-state";
+import {
+  AGENT_TAB_CHANNEL,
+  type AgentTabTold,
+} from "@/shared/window/agent-tab-ask";
 
 type KeptChange = [file: KeptFile, key: string, value: unknown];
 
@@ -53,4 +57,9 @@ export function keptChangeFeed(ipc: Ipc) {
 /** What each change to the tabs changed, whichever window asked for it. */
 export function tabsChangedFeed(ipc: Ipc) {
   return heldFeed<[told: TabsChanged]>(ipc, KEPT_STATE_CHANNEL.tabsChanged);
+}
+
+/** What an agent asks of the window's tabs, and what of it is taken back. */
+export function agentTabFeed(ipc: Ipc) {
+  return heldFeed<[told: AgentTabTold]>(ipc, AGENT_TAB_CHANNEL.told);
 }

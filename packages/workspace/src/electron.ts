@@ -270,9 +270,17 @@ export {
 } from "./lib/chat/finder-entries";
 export { type ChatId, ChatIdSchema } from "./schemas/chat-id";
 export { type AgentBookmarks } from "./schemas/bookmark-change";
+export { type Refused } from "./schemas/refused";
 export {
+  type AgentTabs,
+  NO_WINDOW_OPEN,
+  type TabAct,
+  type TabAsk,
+  type TabRead,
+  WINDOW_DID_NOT_ANSWER,
+  type WindowTabAction,
   type WindowTabAnswer,
-  type WindowTabRequest,
+  WindowTabAnswerSchema,
 } from "./schemas/window-tab";
 export {
   type SessionMessageDataPart,

@@ -24,9 +24,7 @@ import {
   otherAppWindows,
   canReopenClosedAppWindow,
   reopenClosedAppWindow,
-  closedInOtherWindows,
   showInOtherWindow as showElsewhere,
-  tabGroupsByWindow as groupsByWindow,
   tabGroupsInOtherWindows,
   phoneChatListed as notePhoneChatListed,
   gettingStartedListed as noteGettingStartedListed,
@@ -206,23 +204,6 @@ const tabGroupsElsewhere = base.handler(async function* ({ context, signal }) {
 });
 
 /**
- * Every open window's tab groups, the one in front first: each window's in
- * its own order, the group it shows, and whether it is the window asking.
- */
-const tabGroupsByWindow = base
-  .output(
-    z.array(
-      z.object({
-        groups: z.array(z.string()),
-        isThisWindow: z.boolean(),
-        outOfSight: z.enum(["hidden", "minimized"]).optional(),
-        shown: z.string().optional(),
-      }),
-    ),
-  )
-  .handler(({ context }) => groupsByWindow(context.webContentsId));
-
-/**
  * A window of its own, opening on the inbox, or on a tab given it. One an
  * agent opens comes up behind the app the person is in, where that is
  * another. Answers whether one opened.
@@ -249,11 +230,6 @@ const canReopenClosed = base.handler(() => canReopenClosedAppWindow());
 /** The tab groups the workspace's other computers have open, for History to list. */
 const tabGroupsOnOtherComputers = base.handler(() =>
   readTabGroupsOnOtherComputers(),
-);
-
-/** The closed lists of the other open windows, for an agent's History to list what it can reopen there. */
-const closedElsewhere = base.handler(({ context }) =>
-  closedInOtherWindows(context.webContentsId),
 );
 
 /**
@@ -564,7 +540,6 @@ export const window = {
   bringForward,
   canReopenClosed,
   chatOnScreen,
-  closedElsewhere,
   endTabCarry,
   events,
   live: { menuBar, others, tabGroupsElsewhere },
@@ -585,7 +560,6 @@ export const window = {
   openNew,
   reopenClosed,
   tabGroupsOnOtherComputers,
-  tabGroupsByWindow,
   pressMenuBar,
   showInOtherWindow,
   startTabCarry,

@@ -51,10 +51,7 @@ import {
   type WebSearchClient,
 } from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
-import {
-  type WindowTabAnswer,
-  type WindowTabRequest,
-} from "./schemas/window-tab";
+import { type AgentTabs } from "./schemas/window-tab";
 
 /**
  * How wide a page lays out, in CSS pixels, at what zoom, and whose zoom it
@@ -556,41 +553,23 @@ export interface WorkspaceConfig {
    * absent where no window draws one.
    */
   macIconStyle?: () => string | undefined;
-  /**
-   * The window that answers what a chat asks of its tabs, and mounts the pages
-   * it makes, where a host has several: exactly one must, or a tab an agent
-   * opens would open once per window. Every window answers where this is not
-   * given or names none.
-   */
+  /** The window that mounts the pages a chat's agent makes, by its web contents; none with no window open. */
   windowForChat?: (chatId: string | undefined) => number | undefined;
-  /**
-   * The tab a chat's agent works from, by its id, as the host reads it from
-   * the tabs it keeps, sent with each ask a window answers so the window
-   * places what the chat opens where the host would; none for a chat with
-   * no tab.
-   */
+  /** The tab a chat's agent works from, by its id, as the app reads it from the tabs it keeps; none for a chat with no tab. */
   chatTabOf?: (chatId: ChatId) => string | undefined;
   /**
    * The pages agents opened to work in with no tab in the window (`tabless`),
    * which the host keeps as page tabs in no group, each its chat's: `keep`
-   * keeps one whose page is made already, until its page goes or it is given
-   * a group (`adopt`); `list` reads them, oldest first; `backToNoGroup`
-   * takes the group off one given it for a show the window refused. None
+   * keeps one whose page is made already, until its page goes or an ask
+   * gives it its tab (`tabs`); `list` reads them, oldest first. None
    * outlives a relaunch. Absent where the host keeps no tabs.
    */
   tablessPages?: {
-    backToNoGroup: (tabId: StoreId.Tab) => void;
     keep: (page: { chatId: ChatId; tabId: StoreId.Tab; url: string }) => void;
     list: () => readonly TablessPage[];
   };
-  /**
-   * Answers what an agent asks of the tabs that the host answers itself,
-   * from the tabs it keeps, with or without a window; undefined for an ask
-   * a window answers (`askWindow`).
-   */
-  answerTabAsk?: (
-    request: Omit<WindowTabRequest, "requestId">,
-  ) => Promise<Omit<WindowTabAnswer, "requestId"> | undefined>;
+  /** The app's tabs, as an agent reads and changes them. Absent where the app keeps none. */
+  tabs?: AgentTabs;
   /** The person's bookmarks, as `instrument bookmarks` reads and changes them. Absent where the app keeps none. */
   bookmarks?: AgentBookmarks;
   /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */

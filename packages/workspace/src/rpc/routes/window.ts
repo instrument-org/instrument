@@ -1,4 +1,3 @@
-import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
 import { folderReach } from "../../lib/chat/folder-reach";
@@ -6,15 +5,9 @@ import {
   ensureOutputFolder,
   outputFolderPath,
 } from "../../lib/chat/output-folder";
-import { resolveChat } from "../../lib/record-folders";
 import { MountedFolder } from "../../schemas/mounted-folder";
 import { WINDOW_ID } from "../../schemas/window-id";
-import {
-  WindowTabAnswerSchema,
-  WindowTabRequestSchema,
-} from "../../schemas/window-tab";
 import { base } from "../base";
-import { publisher } from "../publisher";
 import { report } from "../../lib/reporter";
 
 /**
@@ -46,35 +39,6 @@ const ensure = base
     return { folders: await folderReach(WINDOW_ID) };
   });
 
-/**
- * What the conversation and its tasks ask of the window's tabs, as they ask,
- * each with the chat it belongs to when there is one.
- */
-const tab = base
-  .output(eventIterator(WindowTabRequestSchema))
-  .handler(async function* ({ context, signal }) {
-    for await (const event of publisher.subscribe("window.tab", {
-      signal,
-    })) {
-      // A chat's own asks, and those of any task asking among a chat's tabs,
-      // go to the window named as the ask went out.
-      if (
-        (resolveChat(event.id) || event.chatId !== undefined) &&
-        (event.window === undefined || event.window === context.webContentsId)
-      ) {
-        const { id: _asker, window: _window, ...request } = event;
-        yield request;
-      }
-    }
-  });
-
-/** The window's answer to an ask of its tabs: the tab it acted on or made, or why it did nothing. */
-const tabDone = base.input(WindowTabAnswerSchema).handler(({ input }) => {
-  publisher.publish("window.tabDone", { ...input, id: WINDOW_ID });
-});
-
 export const window = {
   ensure,
-  events: { tab },
-  tabDone,
 };

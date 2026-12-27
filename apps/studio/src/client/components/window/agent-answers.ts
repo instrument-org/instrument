@@ -50,7 +50,7 @@ const AGENTS_OWN = {
  */
 export const WINDOW_CHANGE_ANSWERS = {
   addPages: AGENTS_OWN,
-  adoptPageBesideChat: "adopt",
+  adoptPageBesideChat: "show",
   // Tab by tab: History reopens a side whole.
   closeSide: "close",
   closeTab: "close",

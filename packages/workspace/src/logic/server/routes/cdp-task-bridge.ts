@@ -5,7 +5,7 @@ import { WebSocket } from "ws";
 import { watchBrowserEvents } from "../../../lib/browser-events";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
-import { askWindow } from "../../../lib/chat/window-tab";
+import { actOnTabs } from "../../../lib/chat/act-on-tabs";
 import {
   keepOpenedPage,
   openTablessPage,
@@ -253,12 +253,12 @@ export function handleTaskCdpClient(
     if (browser.getTargetMeta(tab.targetId)) {
       return true;
     }
-    const restored = await askWindow({
+    const restored = await actOnTabs({
       action: { kind: "restore", tabId: tab.tabId },
       askedBy: chatId,
       group: resolveChat(chatId),
     });
-    if (restored?.tabId === undefined) {
+    if (!("answer" in restored) || restored.answer.tabId === undefined) {
       return false;
     }
     // The window opens the guest; asking here as well waits for it to
@@ -686,7 +686,7 @@ export function handleTaskCdpClient(
 
   /** Closes a tab in the window, with everything kept of it. */
   const closeInWindow = async (tab: Tab) => {
-    await askWindow({
+    await actOnTabs({
       action: { kind: "close", tabId: tab.tabId },
       askedBy: chatId,
       group: resolveChat(chatId),

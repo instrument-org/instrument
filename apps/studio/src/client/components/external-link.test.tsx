@@ -43,7 +43,6 @@ function inWindow(
       openOrFocus: vi.fn(),
       pageInPlaceOf: vi.fn(),
       readPage: vi.fn(),
-      readPageText: vi.fn(),
       restore: vi.fn(),
     },
     openPage,

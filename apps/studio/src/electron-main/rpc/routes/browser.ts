@@ -974,15 +974,6 @@ const reloadPageForCapture = base
   });
 
 /**
- * The whole text of a tab's page as the person sees it, frames it embeds
- * included, for an agent's read; nothing for a page that is not up or did
- * not answer.
- */
-const readPageText = base
-  .input(z.object({ targetId: BrowserTargetIdSchema }))
-  .handler(({ input }) => getBrowserViewManager().readPageText(input.targetId));
-
-/**
  * What is selected in a tab's page and the text field its cursor is in,
  * whichever frame they are in, for a message sent beside it.
  */
@@ -1065,27 +1056,6 @@ const askLocalNetworkAccess = base
     reached:
       process.platform === "darwin" && (await reachLocalAddress(input.url)),
   }));
-
-/**
- * What each tab's page is marked with, every window's: using the microphone
- * or camera, or not reached. For an agent's list of the tabs; the sidebar
- * hears of each as it changes.
- */
-const pageMarks = base.handler(() => ({
-  unreached: getBrowserViewManager().unreachedTargets(),
-  using: listCaptures().flatMap(({ paused, targetId, using }) =>
-    using.audio || using.video
-      ? [
-          {
-            camera: using.video,
-            microphone: using.audio,
-            paused,
-            targetId,
-          },
-        ]
-      : [],
-  ),
-}));
 
 /**
  * What the search engine would finish words typed into the address field as.
@@ -1365,9 +1335,7 @@ export const browser = {
   live,
   open,
   page,
-  pageMarks,
   popup,
-  readPageText,
   readPageWords,
   rememberPageIcon,
   searchSuggestions,

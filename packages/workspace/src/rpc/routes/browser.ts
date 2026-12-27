@@ -8,7 +8,7 @@ import {
   lastBrowserAgentActivity,
 } from "../../lib/browser-agent-activity";
 import { chatWorkingIn, tabsInUse } from "../../lib/chat/driven-tabs";
-import { askWindow } from "../../lib/chat/window-tab";
+import { actOnTabs } from "../../lib/chat/act-on-tabs";
 import { lastActOf, namedPages, tabOfPage } from "../../lib/tab-activity";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -197,7 +197,7 @@ const inUse = base
 const showPage = base
   .input(z.object({ chatId: ChatIdSchema, tabId: z.string() }))
   .handler(async ({ input }) => {
-    await askWindow({
+    await actOnTabs({
       action: { front: true, kind: "show", tabId: input.tabId },
       askedBy: input.chatId,
       group: input.chatId,

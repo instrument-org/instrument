@@ -82,7 +82,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 25;
+export const HOST_PROTOCOL_VERSION = 26;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -97,7 +97,7 @@ export const HostStartSchema = z.object({
    * name in its rules (`appExecPath`).
    */
   execPath: z.string(),
-  /** Whether main's tab host answers `answerTabAsk`. */
+  /** Whether main's tab host answers what an agent asks of the tabs (`tabs`). */
   canAnswerTabAsks: z.boolean(),
   /**
    * The launcher that asks the service syncing a folder to download a file
@@ -634,18 +634,15 @@ const signInPagesRows = {
  */
 export type TabHostService = Pick<
   WorkspaceConfig,
-  "answerTabAsk" | "guideStepOf" | "windowCamera"
+  "guideStepOf" | "tabs" | "windowCamera"
 > & {
-  tablessPages?: Pick<
-    NonNullable<WorkspaceConfig["tablessPages"]>,
-    "backToNoGroup" | "keep"
-  >;
+  tablessPages?: Pick<NonNullable<WorkspaceConfig["tablessPages"]>, "keep">;
 };
 
 const tabHostRows = {
-  answerTabAsk: "call",
   guideStepOf: "call",
-  tablessPages: { backToNoGroup: "notice", keep: "notice" },
+  tablessPages: { keep: "notice" },
+  tabs: { act: "call", read: "call" },
   windowCamera: { capture: "call", frame: "call", pageShows: "call" },
 } as const satisfies RowTable<TabHostService>;
 
@@ -1023,10 +1020,10 @@ export const WHY_IN_MAIN = {
   "services.signInPages.end": "electron",
   "services.signInPages.expectPage": "electron",
   "services.signInPages.listen": "electron",
-  "services.tabHost.answerTabAsk": "person",
   "services.tabHost.guideStepOf": "main-store",
-  "services.tabHost.tablessPages.backToNoGroup": "main-store",
   "services.tabHost.tablessPages.keep": "main-store",
+  "services.tabHost.tabs.act": "person",
+  "services.tabHost.tabs.read": "person",
   "services.tabHost.windowCamera.capture": "electron",
   "services.tabHost.windowCamera.frame": "electron",
   "services.tabHost.windowCamera.pageShows": "electron",

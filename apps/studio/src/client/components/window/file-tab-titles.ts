@@ -1,7 +1,6 @@
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
-import { type QueryClient, useQueries } from "@tanstack/react-query";
-import { safe } from "@orpc/client";
+import { useQueries } from "@tanstack/react-query";
 
 import { TITLED_NAME } from "./file-info";
 import { matchScreen } from "@/shared/window/window-href";
@@ -26,22 +25,6 @@ export function useFileTabTitles(
       ),
     queries: files.map((file) => titleOf(file)),
   });
-}
-
-/** The same titles, read now for one use rather than watched. */
-export async function readFileTabTitles(
-  queryClient: QueryClient,
-  hrefs: Hrefs,
-): Promise<Map<string, string> | undefined> {
-  const files = titledFilesOf(hrefs);
-  if (files.length === 0) return undefined;
-  const found = await Promise.all(
-    files.map(async (file) => {
-      const { data } = await safe(queryClient.fetchQuery(titleOf(file)));
-      return data?.[expandHomePath(file, window.api.homeDir)];
-    }),
-  );
-  return byFile(files, found);
 }
 
 /** The files in `hrefs` a page may give a title of its own. */

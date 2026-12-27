@@ -24,25 +24,26 @@ const window = vi.hoisted(() => ({
   closes: [] as string[],
   pages: [] as { id: string; targetId: string }[],
 }));
-vi.mock(import("./window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  askWindow: ({ action }) => {
+vi.mock(import("./act-on-tabs"), () => ({
+  actOnTabs: ({ action }) => {
     if (action.kind === "close") {
       window.closes.push(action.tabId);
     }
-    return Promise.resolve(
-      action.kind === "list"
-        ? {
-            pages: window.pages.map((page) => ({
-              ...page,
-              title: "",
-              url: "https://example.com/",
-            })),
-            requestId: "list",
-          }
-        : { requestId: "r" },
-    );
+    return Promise.resolve({ answer: {} });
   },
+}));
+vi.mock(import("./window-tab"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readTabs: () =>
+    Promise.resolve({
+      answer: {
+        pages: window.pages.map((page) => ({
+          ...page,
+          title: "",
+          url: "https://example.com/",
+        })),
+      },
+    }),
 }));
 
 let chatId: ChatId;

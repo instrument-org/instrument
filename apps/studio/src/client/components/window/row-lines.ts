@@ -114,9 +114,7 @@ export function taskLines(
 }
 
 /** Whether a task's row says Stopped: no agent of its at work, and its last turn failed. */
-export function isTaskStopped(
-  task: Pick<ChildTask, "status" | "working">,
-): boolean {
+function isTaskStopped(task: Pick<ChildTask, "status" | "working">): boolean {
   return !task.working && task.status.kind === "failed";
 }
 

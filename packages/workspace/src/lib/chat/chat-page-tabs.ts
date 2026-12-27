@@ -6,7 +6,7 @@ import { resolveChat } from "../record-folders";
 import { noteTabPages } from "../tab-activity";
 import { getWorkspaceConfig } from "../workspace-config";
 import { liveTabTitles } from "./tab-page";
-import { askWindow, tablessPagesOf } from "./window-tab";
+import { readTabs, tablessPagesOf } from "./window-tab";
 
 /**
  * A page tab of the chat's, as the window lists it: by the id agents name it
@@ -22,7 +22,7 @@ export type ChatPageTab = NonNullable<WindowTabAnswer["pages"]>[number] & {
 /**
  * The chat's page tabs, as the window has them now, in the strip's order,
  * then the pages its agents opened with no tab (`tabless`): every one is
- * every session's to see and drive. Undefined when no window answered.
+ * every session's to see and drive. Undefined where the tabs could not be read.
  */
 export async function chatPageTabs(
   chatId: ChatId,
@@ -50,17 +50,18 @@ export interface ChatTabs {
  * group, the one the pages are listed from. A chat in no group (one the
  * person drives from another computer, or whose tab they closed) has the
  * page tabs its agents opened, whichever group each is in, and its pages
- * with no tab. Undefined when no window answered.
+ * with no tab. Undefined where the tabs could not be read.
  */
 export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
-  const answer = await askWindow({
+  const listing = await readTabs({
     action: { kind: "list" },
     askedBy: chatId,
     group: resolveChat(chatId),
   });
-  if (answer === undefined || answer.error !== undefined) {
+  if ("refused" in listing) {
     return undefined;
   }
+  const { answer } = listing;
   const isInGroup = answer.pages !== undefined;
   const listed: ChatPageTab[] = (answer.pages ?? answer.opened ?? []).flatMap(
     (tab) => {

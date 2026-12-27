@@ -4,8 +4,7 @@ import ms from "ms";
 import { type ChatId } from "../../schemas/chat-id";
 import { actionLog } from "../actions/log";
 import { mayShareActions } from "../actions/sharing";
-import { getWorkspaceConfig } from "../workspace-config";
-import { askWindow, WINDOW_TAB_TIMEOUT_MS } from "./window-tab";
+import { readTabs, WINDOW_TAB_TIMEOUT_MS } from "./window-tab";
 
 /** How far back the action log is read for when the person last looked at a chat. */
 const SEEN_REACH_MS = ms("90 days");
@@ -51,16 +50,15 @@ async function chatTabs(
   askedBy: ChatId,
 ): Promise<Map<string, Omit<ChatLiveness, "seenAt">>> {
   const tabs = new Map<string, Omit<ChatLiveness, "seenAt">>();
-  if (getWorkspaceConfig().windowForChat?.(askedBy) === undefined) {
-    return tabs;
-  }
-  const answer = await askWindow({
+  const listed = await readTabs({
     action: { kind: "list" },
     askedBy,
     group: askedBy,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   }).catch(() => undefined);
-  for (const window of answer?.windows ?? []) {
+  const windows =
+    listed !== undefined && "answer" in listed ? listed.answer.windows : [];
+  for (const window of windows ?? []) {
     for (const group of window.groups) {
       const groupShown =
         group.isShown !== false && group.outOfSight === undefined;

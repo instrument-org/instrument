@@ -35,78 +35,84 @@ vi.mock(import("../../machines/window-browser"), async (importOriginal) => ({
   ...(await importOriginal()),
   tabLifetime: (targetId: BrowserTargetId) => lifetimes.get(targetId),
 }));
-vi.mock(import("./window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  askWindow: ({ action }: { action: { kind: string; tabId?: string } }) => {
-    if (action.kind === "close" && action.tabId) {
+vi.mock(import("./act-on-tabs"), () => ({
+  actOnTabs: ({ action }) => {
+    if (action.kind === "close") {
       closes.push(action.tabId);
     }
-    if (action.kind === "list" && listed.inNoGroup) {
-      return Promise.resolve({ requestId: "list", windows: [{ groups: [] }] });
+    return Promise.resolve({ answer: {} });
+  },
+}));
+vi.mock(import("./window-tab"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readTabs: () => {
+    if (listed.inNoGroup) {
+      return Promise.resolve({ answer: { windows: [{ groups: [] }] } });
     }
-    if (action.kind === "list" && listed.ids) {
+    if (listed.ids) {
       return Promise.resolve({
-        requestId: "list",
-        pages: listed.ids.map((id) => ({
-          id: listed.drawnFor.get(id) ?? id,
-          targetId: id,
-          title: "",
-          url: "https://example.com/",
-        })),
-        windows: [
-          {
-            groups: [
-              {
-                focused: 0,
-                group: { id: "group" },
-                sides: [
-                  {
-                    tabs: [
-                      {
-                        address: "",
-                        id: "tab_chat",
-                        isThisChat: true,
-                        kind: "chat" as const,
-                        title: "",
-                      },
-                      ...[
-                        ...listed.ids.map(
-                          (id) => listed.drawnFor.get(id) ?? id,
-                        ),
-                        ...listed.pageless,
-                      ].map((id) => ({
+        answer: {
+          pages: listed.ids.map((id) => ({
+            id: listed.drawnFor.get(id) ?? id,
+            targetId: id,
+            title: "",
+            url: "https://example.com/",
+          })),
+          windows: [
+            {
+              groups: [
+                {
+                  focused: 0,
+                  group: { id: "group" },
+                  sides: [
+                    {
+                      tabs: [
+                        {
+                          address: "",
+                          id: "tab_chat",
+                          isThisChat: true,
+                          kind: "chat" as const,
+                          title: "",
+                        },
+                        ...[
+                          ...listed.ids.map(
+                            (id) => listed.drawnFor.get(id) ?? id,
+                          ),
+                          ...listed.pageless,
+                        ].map((id) => ({
+                          address: "",
+                          id,
+                          ...(listed.up.has(id) ? { isUp: true } : {}),
+                          kind: "file" as const,
+                          title: "",
+                        })),
+                      ],
+                    },
+                  ],
+                  title: "",
+                },
+                {
+                  focused: 0,
+                  group: { id: "group:mine" },
+                  sides: [
+                    {
+                      tabs: listed.elsewhere.map((id) => ({
                         address: "",
                         id,
-                        ...(listed.up.has(id) ? { isUp: true } : {}),
                         kind: "file" as const,
                         title: "",
                       })),
-                    ],
-                  },
-                ],
-                title: "",
-              },
-              {
-                focused: 0,
-                group: { id: "group:mine" },
-                sides: [
-                  {
-                    tabs: listed.elsewhere.map((id) => ({
-                      address: "",
-                      id,
-                      kind: "file" as const,
-                      title: "",
-                    })),
-                  },
-                ],
-                title: "",
-              },
-            ],
-          },
-        ],
+                    },
+                  ],
+                  title: "",
+                },
+              ],
+            },
+          ],
+        },
       });
     }
-    return Promise.resolve(undefined);
+    return Promise.resolve({ refused: "the window did not answer." });
   },
 }));
 

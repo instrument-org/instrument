@@ -12,7 +12,8 @@ import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { sessionRole } from "./children";
-import { askWindow, giveTablessPageItsTab, tablessPagesOf } from "./window-tab";
+import { actOnTabs } from "./act-on-tabs";
+import { tablessPagesOf } from "./window-tab";
 
 /**
  * The files a reply hands over that open beside the chat as the turn ends,
@@ -185,11 +186,12 @@ export async function openHandedFile({
       // A page of the chat's with no tab on the file, as one the agent
       // opened to check it, is the tab the window brings up beside the chat.
       const page = await tablessPageOn(chatId, path);
-      if (page !== undefined) {
-        await giveTablessPageItsTab(chatId, page);
-      }
-      await askWindow({
-        action: { kind: "handOver", path },
+      await actOnTabs({
+        action: {
+          kind: "handOver",
+          path,
+          ...(page === undefined ? {} : { page }),
+        },
         askedBy: chatId,
         group: chatId,
       });

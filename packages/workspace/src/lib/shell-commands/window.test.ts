@@ -11,7 +11,7 @@ import {
   vi,
 } from "vitest";
 
-import { publisher } from "../../rpc/publisher";
+import { answerTabs, tabsAnswering } from "../../test/helpers/answer-tabs";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
 import { WorkDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -93,8 +93,6 @@ const holders = new Map<
   string,
   { id: string; session: StoreId.Session; title: string }
 >();
-// How long a call waits on the window, short where a test has none answer.
-let windowTimeoutMs = 2000;
 // The word a close leaves for the task working in the tab.
 const closedByChat: {
   id: string;
@@ -142,12 +140,6 @@ vi.mock(import("../capabilities/projects"), async (importOriginal) => ({
   ...(await importOriginal()),
   projectsInUse: () =>
     Promise.resolve([{ id: "project_launch", name: "Launch" } as Project]),
-}));
-vi.mock(import("../chat/window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  get WINDOW_TAB_TIMEOUT_MS() {
-    return windowTimeoutMs;
-  },
 }));
 
 // The pages opened with no tab, by their addresses.
@@ -343,7 +335,7 @@ vi.mock(import("../chat/person-turn"), () => ({
 
 /**
  * A window with two tabs open, `tab_known` and a page in front: answers each
- * ask the way the window does, with a new tab for an open and an error for
+ * ask the way the window does, with a new tab for an open and a refusal for
  * an id it has not got.
  */
 function answeringWindow() {
@@ -366,7 +358,7 @@ function answeringWindow() {
   const closed = new Set<string>();
   /** The tabs moved to a group other than the chat's, which its pages leave out. */
   const movedOut = new Set<string>();
-  /** The pages with no tab given one (`adopt`), which its pages then list, as the host stops keeping them tabless. */
+  /** The pages with no tab given one for a show, which its pages then list, as the app stops keeping them tabless. */
   const adopted: { id: string; url: string }[] = [];
   /** A group as the window lists it once the closed tabs are gone: the next tab on a side comes up, and a side or group left empty goes. */
   const open = <T extends LayoutSnapshot>(group: T): T => ({
@@ -387,7 +379,7 @@ function answeringWindow() {
       ];
     }),
   });
-  return publisher.subscribe("window.tab", (ask) => {
+  return answerTabs((ask) => {
     asked.push({
       action: ask.action,
       ...(ask.chatId ? { chatId: ask.chatId } : {}),
@@ -424,10 +416,22 @@ function answeringWindow() {
         movedOut.add(id);
       }
     }
-    if (action.kind === "adopt") {
-      known.add(action.tabId);
-      adopted.push({ id: action.tabId, url: action.url });
-      tabless.forget(action.tabId);
+    const page =
+      action.kind === "show"
+        ? tabless.tablessPages
+            .list()
+            .find(
+              (each) =>
+                each.tabId === action.tabId && each.chatId === ask.askedBy,
+            )
+        : undefined;
+    if (page !== undefined) {
+      known.add(page.tabId);
+      adopted.push({
+        id: page.tabId,
+        url: getWorkspaceConfig().browser.getTargetAddress(page.targetId) ?? "",
+      });
+      tabless.forget(page.tabId);
     }
     if (action.kind === "reopenClosed") {
       // A tab back for a closed tab, two for a closed side.
@@ -508,7 +512,7 @@ function answeringWindow() {
                     title: "",
                     url,
                   })),
-                ].filter((page) => !movedOut.has(page.id)),
+                ].filter(({ id }) => !movedOut.has(id)),
                 read: {
                   layout: open(
                     chatAlone
@@ -546,13 +550,13 @@ function answeringWindow() {
                   ? // The docs group holds only tabs an agent opened.
                     { isListed: action.group !== "group:docs" }
                   : {}
-                : { error: `no tab group ${action.group} is open.` }
+                : { refused: `no tab group ${action.group} is open.` }
               : action.kind === "newWindow"
                 ? { group: action.group ?? "group:new" }
                 : action.kind === "moveTabs"
                   ? action.group === undefined || groups.has(action.group)
                     ? {}
-                    : { error: `no tab group ${action.group} is open.` }
+                    : { refused: `no tab group ${action.group} is open.` }
                   : action.kind === "groupTabs"
                     ? { group: "group:docs" }
                     : action.kind === "history"
@@ -561,13 +565,15 @@ function answeringWindow() {
                         ? action.entry === "tab_closed1" ||
                           action.entry === "tab_closed2"
                           ? {}
-                          : { error: `nothing in History is ${action.entry}.` }
+                          : {
+                              refused: `nothing in History is ${action.entry}.`,
+                            }
                         : action.kind === "handOver" || action.kind === "look"
                           ? {}
                           : action.kind === "show" &&
                               refusedShows.has(action.tabId)
                             ? {
-                                error: `tab ${action.tabId} is in a window that is closing.`,
+                                refused: `tab ${action.tabId} is in a window that is closing.`,
                               }
                             : known.has(action.tabId)
                               ? {
@@ -602,13 +608,9 @@ function answeringWindow() {
                                     : {}),
                                 }
                               : {
-                                  error: `no tab ${action.tabId} is open in this chat.`,
+                                  refused: `no tab ${action.tabId} is open in this chat.`,
                                 };
-    publisher.publish("window.tabDone", {
-      id: ask.id,
-      requestId: ask.requestId,
-      ...answer,
-    });
+    return answer;
   });
 }
 
@@ -616,13 +618,12 @@ function run(
   options: {
     role?: "chat" | "task";
     sessionId?: StoreId.Session;
-    timeoutMs?: number;
+    signal?: AbortSignal;
   },
   ...args: string[]
 ) {
   const fsTree = new InMemoryFs();
   fsTree.writeFileSync("/Users/me/Instrument/report.md", "# report");
-  windowTimeoutMs = options.timeoutMs ?? 2000;
   return createWindowCommand({
     chatId,
     layout,
@@ -634,6 +635,7 @@ function run(
       cwd: layout.chat.shellRoot,
       env: new Map<string, string>(),
       fs: fsTree,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
       stdin: EMPTY_BYTES,
     }),
   );
@@ -932,12 +934,40 @@ describe("window show, for something new", () => {
   });
 
   it("doesn't say it opened a page no window answered for", async () => {
-    stopAnswering();
-    const result = await run({ timeoutMs: 20 }, "show", "https://example.com/");
+    stopAnswering = answerTabs(() => undefined);
+    const result = await run({}, "show", "https://example.com/");
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("it did not answer in time.");
+  });
+
+  it("takes back the tab it is showing as it is stopped, and shows no more", async () => {
+    const stop = new AbortController();
+    const shown: string[] = [];
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      tabs: {
+        ...tabsAnswering(() => ({})),
+        act: ({ action }, signal) => {
+          shown.push("tabId" in action ? action.tabId : action.kind);
+          stop.abort(new Error("Stopped"));
+          return signal?.aborted === true
+            ? Promise.reject(new Error("Stopped"))
+            : Promise.resolve({ answer: {} });
+        },
+      },
+    });
+
+    const result = await run(
+      { signal: stop.signal },
+      "show",
+      "tab_known",
+      pageTab,
+    );
+
+    expect(result.exitCode).not.toBe(0);
+    expect(shown).toEqual(["tab_known"]);
   });
 });
 
@@ -1268,14 +1298,14 @@ describe("window close, show and read on a tab", () => {
   });
 
   it("says to look at the tabs when no window answers a change, and only that of a read", async () => {
-    stopAnswering();
-    const shown = await run({ timeoutMs: 20 }, "show", "tab_known");
+    stopAnswering = answerTabs(() => undefined);
+    const shown = await run({}, "show", "tab_known");
     expect(shown.exitCode).toBe(1);
     expect(shown.stderr).toBe(
       "instrument window: it did not answer in time. Look at the tabs before trying again.\n",
     );
 
-    const listed = await run({ timeoutMs: 20 }, "list");
+    const listed = await run({}, "list");
     expect(listed.exitCode).toBe(1);
     expect(listed.stderr).toBe(
       "instrument window: the window did not answer.\n",
@@ -1462,7 +1492,7 @@ describe("window list", () => {
     const config = getWorkspaceConfig();
     setWorkspaceConfig({
       ...config,
-      answerTabAsk: () => Promise.resolve({ windows: [{ groups: [] }] }),
+      tabs: tabsAnswering(() => ({ windows: [{ groups: [] }] })),
     });
     const none = await run({}, "list");
     tabless.tablessPages.keep({
@@ -1473,39 +1503,38 @@ describe("window list", () => {
 
     setWorkspaceConfig({
       ...config,
-      answerTabAsk: () =>
-        Promise.resolve({
-          opened: [
-            {
-              id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
-              title: "Draft",
-              url: "https://example.com/draft",
-            },
-          ],
-          windows: [
-            {
-              groups: [
-                {
-                  focused: 0,
-                  group: { id: "group_a" },
-                  sides: [
-                    {
-                      tabs: [
-                        {
-                          address: "https://example.com/draft",
-                          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
-                          kind: "website",
-                          title: "Draft",
-                        },
-                      ],
-                    },
-                  ],
-                  title: "Draft",
-                },
-              ],
-            },
-          ],
-        }),
+      tabs: tabsAnswering(() => ({
+        opened: [
+          {
+            id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+            title: "Draft",
+            url: "https://example.com/draft",
+          },
+        ],
+        windows: [
+          {
+            groups: [
+              {
+                focused: 0,
+                group: { id: "group_a" },
+                sides: [
+                  {
+                    tabs: [
+                      {
+                        address: "https://example.com/draft",
+                        id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+                        kind: "website",
+                        title: "Draft",
+                      },
+                    ],
+                  },
+                ],
+                title: "Draft",
+              },
+            ],
+          },
+        ],
+      })),
     });
     const result = await run({}, "list");
     setWorkspaceConfig(config);
@@ -2365,7 +2394,9 @@ describe("window group, move, history and restore", () => {
 
       expect(result.exitCode).toBe(shows ? 0 : 1);
       expect(raised).toHaveLength(shows ? 1 : 0);
-      expect(asked.some(({ action }) => action.kind === "adopt")).toBe(shows);
+      expect(
+        tabless.tablessPages.list().some(({ tabId }) => tabId === signIn),
+      ).toBe(!shows);
       expect(
         (shows ? result.stdout : result.stderr).replaceAll(signIn, "<page>"),
       ).toContain(

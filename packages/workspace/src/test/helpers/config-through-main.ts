@@ -27,7 +27,7 @@ import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
 /** What main has beyond what every main has, read from the config it serves, as main's own leaves out what it lacks. */
 function startOf(config: MainAsConfig): FromMain["start"] {
   return {
-    canAnswerTabAsks: config.answerTabAsk !== undefined,
+    canAnswerTabAsks: config.tabs !== undefined,
     hasCamera: config.windowCamera !== undefined,
     hasPersonHistory: config.readPersonHistory !== undefined,
     hasWindow: !config.browser.hasNoWindow,

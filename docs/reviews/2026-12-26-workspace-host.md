@@ -35,11 +35,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### C. `ChatScreen` and `WindowShell` strand the user on a spinner or dead-end "Try again" when `chats.session` or `window.ensure` hits `WorkspaceStoppedError`
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [chat-screen.tsx:99](/apps/studio/src/client/components/window/chat-screen.tsx#L99), [window-shell.tsx:516](/apps/studio/src/client/components/window/window-shell.tsx#L516)
 - What: After the host stops for good, opening a chat absent from `chatListOptions` (e.g. archived or deep-linked) fails `workspace.chats.session` with `WorkspaceStoppedError`, but `ChatScreen` never checks `chat.error` and renders `<Spinner />` forever. Likewise, if `workspace.window.ensure` rejects with `WorkspaceStoppedError` (crash loop at launch or new window after stop), `WindowShell` renders "Couldn’t open the chat" with a "Try again" button and no sidebar or Restart action.
 - Fix: Render `<ChatsStopped />` in `ChatScreen` when `chat.error instanceof WorkspaceStoppedError`, and inside `<WindowFrame>` in `WindowShell` when `ensure.error instanceof WorkspaceStoppedError`.
+- Note: a chat the list has already said so, through its details; these two did not. A window whose own answer fails for any other reason still offers "Try again", and a chat whose session read fails for one still shows a spinner.
 
 ### D. `untilAborted` hangs if `signal` is already aborted on entry
 

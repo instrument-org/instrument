@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   opensAtLogin: false,
 }));
 
+const wasOpenedAtLogin = vi.hoisted(() => vi.fn(() => state.openedAtLogin));
+
 vi.mock("@/electron-main/stores/machine/preferences", () => ({
   getMachinePreferences: () => ({
     get: (key: "keepRunning" | "openAtLoginStopped") => state[key],
@@ -32,7 +34,7 @@ vi.mock("./login-item", () => ({
     state.opensAtLogin = open;
     return Promise.resolve();
   },
-  wasOpenedAtLogin: () => state.openedAtLogin,
+  wasOpenedAtLogin,
 }));
 
 const {
@@ -60,6 +62,8 @@ describe("running in the background", () => {
       false,
       false,
     ]);
+    // A Mac holds the main thread until the system answers.
+    expect(wasOpenedAtLogin).not.toHaveBeenCalled();
 
     noteScheduledChats(true);
     expect([mayRunInBackground(), keepsRunning(), waitsFromLogin()]).toEqual([

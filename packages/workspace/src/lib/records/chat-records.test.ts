@@ -652,6 +652,24 @@ describe("ChatRecords", () => {
         },
         undefined,
       ],
+      [
+        "the chat has gone on from another device",
+        async () => {
+          await asked();
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await other.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(3), at(5)),
+          );
+          await other.dispose();
+        },
+        cutOffTurn,
+      ],
     ])("is left as it is where %s", async (_, leave, turns) => {
       await leave();
       expect(await endAtNextOpen()).toEqual({ interrupted: false, turns });

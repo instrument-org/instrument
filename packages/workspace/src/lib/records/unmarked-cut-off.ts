@@ -21,7 +21,8 @@ const NEVER_BEGAN_MS = ms("1 day");
  * session with nothing in its messages to say so: cut off before its first
  * reply was written, between two steps, or, in the chat's own session,
  * before its begin was (`hasBegun`). None for one its next launch starts
- * again (`startsAgain`), or one at rest on a card.
+ * again (`startsAgain`), one at rest on a card, or one the session went on
+ * from on another device, where a reply written last would end it.
  */
 export function unmarkedCutOff(
   chat: FoldedChat,
@@ -34,8 +35,14 @@ export function unmarkedCutOff(
       (each) => each.device === device,
     );
     const reply = turn?.replies.at(-1);
+    const place = session.messages.findIndex(
+      ({ id }) => id === (reply?.id ?? turn?.message),
+    );
     return turn &&
       !startsAgain(turn) &&
+      session.messages
+        .slice(place + 1)
+        .every(({ id }) => session.writtenBy.get(id) === device) &&
       (reply === undefined ||
         (reply.metadata.finishReason === "tool-calls" &&
           !hasOpenCard(chat, session.id)))

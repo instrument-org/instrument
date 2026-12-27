@@ -1434,7 +1434,8 @@ export function registerExtensionTab(
   const tabs = extensionWindows.get(window);
   // A page in an extension's window may close itself, as its window could in
   // Chrome. Electron emits `close` for `window.close()` without typing it on
-  // WebContents, hence the plain emitter.
+  // WebContents, hence the plain emitter. Heard ahead of the manager's own
+  // listener, which takes the tab out of `tabs` as it lets go of the page.
   const closeSelf = () => {
     const tab = tabs?.get(guest);
     if (tab) {
@@ -1442,7 +1443,7 @@ export function registerExtensionTab(
     }
   };
   if (tabs) {
-    (guest as NodeJS.EventEmitter).once("close", closeSelf);
+    (guest as NodeJS.EventEmitter).prependOnceListener("close", closeSelf);
   }
   return () => {
     (guest as NodeJS.EventEmitter).off("close", closeSelf);

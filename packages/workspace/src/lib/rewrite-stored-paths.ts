@@ -13,6 +13,7 @@ import {
 } from "./chat/project-folders-file";
 import { hostPathWithin } from "./host-path";
 import { readJsonRecordSync, updateJsonRecordSync } from "./json-record-file";
+import { rewriteMovedOutputsSync } from "./moved-outputs";
 
 /**
  * One move a migration made on this computer: what was under `from` and is
@@ -26,7 +27,7 @@ export interface PathMove {
 
 /**
  * A rewrite for a store the app keeps that this package does not open: where
- * the person left off in a window, and the files they opened lately. Handed
+ * the person left off in a window, or the files they opened lately. Handed
  * the workspace's machine folder, the moves and where a path is after them,
  * it answers what it did in the same words as the rest, and reports rather
  * than throws.
@@ -82,10 +83,10 @@ const MAX_MOVES_FOLLOWED = 4;
  *   and files opened to one chat, the folders they said not now to, and the
  *   folders granted under each project by builds before 3.0.
  * - Each project's folders on this computer, in `project-folders.json`.
+ * - Where each file a 1.x task handed over went, in `moved-outputs.json`.
  * - A file or folder attached to a draft, in its `DRAFT.md`.
  * - Every store registered with `registerStoredPaths`, which the app keeps
- *   and this does not open: the Files tabs a window is left on, and the
- *   person's recent files.
+ *   and this does not open.
  *
  * Safe to run again, and safe to run with moves an earlier launch already
  * wrote: a path is rewritten only when what it names is gone and the place
@@ -109,6 +110,7 @@ export function rewriteStoredPaths({
   const where = (hostPath: string) => movedTo(hostPath, moves);
   rewritePermissions({ done, machineDir, where });
   rewriteProjectFolders({ done, machineDir, where });
+  rewriteMovedOutputs({ done, machineDir, where });
   for (const entry of readDraftsSync(rootDir)) {
     rewriteDraftContext({ done, entry, where });
   }
@@ -261,6 +263,28 @@ function rewriteProjectFolders({
     done.push(
       `wrote ${rewritten.toString()} path(s) where they went in ${file}`,
     );
+  }
+}
+
+/** Where each file a 1.x task handed over went, where that is now. */
+function rewriteMovedOutputs({
+  done,
+  machineDir,
+  where,
+}: {
+  done: string[];
+  machineDir: string;
+  where: (hostPath: string) => string;
+}) {
+  try {
+    const rewritten = rewriteMovedOutputsSync(machineDir, where);
+    if (rewritten > 0) {
+      done.push(
+        `wrote ${rewritten.toString()} handed-over file(s) where they went`,
+      );
+    }
+  } catch (error) {
+    done.push(`left the handed-over files as they are (${String(error)})`);
   }
 }
 

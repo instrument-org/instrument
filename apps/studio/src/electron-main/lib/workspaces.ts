@@ -721,6 +721,11 @@ export function workspaceMachineDirOf(
   return path.join(userDataDir, MACHINE_DIR_NAME, localId);
 }
 
+/** The userData folder a workspace's machine folder (`workspaceMachineDirOf`) is in. */
+export function userDataDirOf(machineDir: string): string {
+  return path.resolve(machineDir, "..", "..");
+}
+
 /**
  * The workspace's database on this computer, `workspace.db`, at the top of
  * its machine folder (`workspaceMachineDirOf`), so a workspace whose folder

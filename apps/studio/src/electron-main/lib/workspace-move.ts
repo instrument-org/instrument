@@ -494,8 +494,8 @@ const MOVE_FAILURES = 3;
  *    where its name is free; a file manager's records go.
  * 5. Every path the app stored into `<from>` is written in the new folder
  *    (`rewriteStoredPaths`): the folder rules, a chat's grants, a project's
- *    folders, a draft's attachments, the Files tabs a window is left on and
- *    the person's recent files.
+ *    folders, a draft's attachments, and every store the app registered
+ *    (`registerAppStoredPaths`).
  * 6. Last, the original set aside is deleted, and `<from>` removed once
  *    empty. A delete that fails part-way (a file another program holds
  *    open on Windows, a locked file) costs nothing, since nothing opens the

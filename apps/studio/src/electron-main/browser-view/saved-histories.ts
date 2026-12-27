@@ -1,7 +1,9 @@
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser-target-id";
+import { movedHostAddress } from "@/shared/file-url";
+import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -167,6 +169,45 @@ export function savedHistoriesText(
       }),
     ),
   })}\n`;
+}
+
+/**
+ * Puts each file in the tabs' histories where `where` says it is now, in the
+ * file itself: run by a move at launch, before the first tab comes back. A
+ * page moved comes back without Chromium's state of it, which names its old
+ * address.
+ */
+export function rewriteSavedHistories(
+  browserDir: string,
+  where: (hostPath: string) => string,
+): string[] {
+  const file = path.join(browserDir, SAVED_HISTORIES_FILE);
+  let moved = 0;
+  // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is on local disk, and a move at launch is synchronous
+  updateJsonRecordSync(file, ({ [HISTORIES_KEY]: histories }) => {
+    if (!Array.isArray(histories)) {
+      return undefined;
+    }
+    const next = histories.map((item: unknown): unknown => {
+      const history = SavedHistorySchema.safeParse(item);
+      if (!history.success) {
+        return item;
+      }
+      const entries = history.data.entries.map((entry) => {
+        const url = movedHostAddress(entry.url, where);
+        if (url === entry.url) {
+          return entry;
+        }
+        moved += 1;
+        return { title: entry.title, url };
+      });
+      return { ...history.data, entries };
+    });
+    return moved === 0 ? undefined : { [HISTORIES_KEY]: next };
+  });
+  return moved === 0
+    ? []
+    : [`wrote ${moved.toString()} page(s) where they went in ${file}`];
 }
 
 /** How long after a page settles the histories are written, so a burst of navigation is one write. */

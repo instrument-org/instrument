@@ -58,6 +58,36 @@ export function movedOutputOf({
   return typeof placed === "string" ? path.join(placed, ...rest) : undefined;
 }
 
+/**
+ * Every entry's place rewritten by `where`, for a move of the folder it is
+ * in. Answers how many moved; the file is left alone when none did.
+ */
+export function rewriteMovedOutputsSync(
+  machineDir: string,
+  where: (hostPath: string) => string,
+): number {
+  let moved = 0;
+  // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is on local disk, and a move at launch is synchronous
+  updateJsonRecordSync(movedOutputsFile(machineDir), (held) => {
+    const next = Object.fromEntries(
+      Object.entries(held).map(([chatId, chat]) => [
+        chatId,
+        isRecord(chat)
+          ? Object.fromEntries(
+              Object.entries(chat).map(([entry, placed]) => {
+                const to = typeof placed === "string" ? where(placed) : placed;
+                moved += to === placed ? 0 : 1;
+                return [entry, to];
+              }),
+            )
+          : chat,
+      ]),
+    );
+    return moved === 0 ? undefined : next;
+  });
+  return moved;
+}
+
 function movedOutputsFile(machineDir: string): string {
   return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.movedOutputs);
 }

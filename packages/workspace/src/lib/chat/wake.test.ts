@@ -797,7 +797,7 @@ describe("a wake on its way", () => {
     if (!sessionId) {
       throw new Error("expected the chat's session");
     }
-    let found = () => {};
+    let found: (() => void) | undefined;
     vi.mocked(fetchModel).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -829,7 +829,11 @@ describe("a wake on its way", () => {
     });
     expect(hasWakeOnItsWay(chatId)).toBe(true);
 
-    found();
+    // The model is looked up just after the note is written.
+    await vi.waitFor(() => {
+      expect(found).toBeDefined();
+    });
+    found?.();
     await woken;
     unsubscribe();
     expect(hasWakeOnItsWay(chatId)).toBe(false);
@@ -1180,7 +1184,10 @@ describe("tasks started together", () => {
     await partsIn(chatId, 1);
     await finishes(chatId, tasks[0], "The vault is tidy.");
     await partsIn(chatId, 2);
-    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    // The end holds the chat's wake until just after its note is written.
+    await vi.waitFor(() => {
+      expect(hasWakeOnItsWay(chatId)).toBe(false);
+    });
     expect(wakesOf(chatId)).toEqual([]);
 
     await finishes(chatId, tasks[2], "Nine shelves.");

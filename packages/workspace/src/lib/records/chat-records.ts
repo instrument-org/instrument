@@ -553,9 +553,9 @@ export class ChatRecords {
    * One that went keeps what was folded of it: a sync engine evicting a file
    * to a placeholder takes it away until it is read again, and what it held
    * is still the chat's. This device's own files are its writes' to keep
-   * current, but for one the fold never read and no log here is open on,
-   * which the copier took in from the workspace folder (a restore), folded
-   * whole. Answers whether the chat was held.
+   * current, but for one the fold has nothing of, which the copier took in
+   * from the workspace folder (a restore) or put back with a chat it had
+   * moved aside, folded whole. Answers whether the chat was held.
    *
    * A session that changed has this device's log of it opened again before
    * the next write to it, behind the writes already queued, so a log that
@@ -601,12 +601,14 @@ export class ChatRecords {
         return true;
       }
       // This device's file that arrived behind its writes' back (the copier
-      // taking it in): one the fold never read and no log here is open on.
+      // taking it in, or putting back a folder it had moved aside): one the
+      // fold has nothing of, unless a log is still being opened here, whose
+      // first lines are queued.
       return (
         chat.fold.cursor(name).offset === 0 &&
         (parsed.copy !== undefined ||
           parsed.kind !== "log" ||
-          !chat.logs.has(parsed.session))
+          chat.logs.get(parsed.session)?.isOpen !== false)
       );
     });
     let refold = false;

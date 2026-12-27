@@ -126,6 +126,15 @@ describe("RecordWriter", () => {
     expect(after.path).toBe(before.path);
   });
 
+  it("makes no log again without its header once the file has gone", async () => {
+    const log = await open();
+    await log.append(message(1));
+    await fs.rename(log.path, `${log.path}.moved`);
+
+    await expect(log.append(message(2))).rejects.toThrow("ENOENT");
+    await expect(fs.access(log.path)).rejects.toThrow("ENOENT");
+  });
+
   it("gives a line a crash cut short its newline before the next one", async () => {
     const log = await open();
     await log.append(message(1));

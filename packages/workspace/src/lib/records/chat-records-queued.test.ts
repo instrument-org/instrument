@@ -11,6 +11,7 @@ import {
   vi,
 } from "vitest";
 
+import { opensToAppend } from "../../test/helpers/opens-to-append";
 import { publisher } from "../../rpc/publisher";
 import { type StoreId } from "../../schemas/store-id";
 import { withTestRecords } from "../../test/helpers/with-test-records";
@@ -83,7 +84,7 @@ function onAppend(
 ): void {
   vi.spyOn(fs, "open").mockImplementation(async (file, ...rest) => {
     const handle = await open(file, ...rest);
-    if (rest[0] === "a+") {
+    if (opensToAppend(rest[0])) {
       const name = path.basename(String(file));
       const write = handle.write.bind(handle);
       Object.defineProperty(handle, "write", {
@@ -941,7 +942,7 @@ describe("a write whose line cannot be synced", () => {
     await service.startSession(CHAT, { createdAt: at(0), id: SESSION });
     vi.spyOn(fs, "open").mockImplementation(async (file, ...rest) => {
       const handle = await open(file, ...rest);
-      if (rest[0] === "a+") {
+      if (opensToAppend(rest[0])) {
         vi.spyOn(handle, "sync").mockRejectedValue(new Error("Sync failed"));
       }
       return handle;
@@ -1263,6 +1264,42 @@ describe("a file that is not as the chat was folded from", () => {
     await Promise.all([first, second]);
 
     expect(ids((await read()).messages)).toEqual([1, 2, 3, 4].map(messageId));
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
+  it("reads its own log again once a folder moved aside under a write is back", async () => {
+    const { service } = records;
+    await service.setting(CHAT, SESSION, { field: "unread", value: null });
+    await service.close(CHAT);
+    await sent(service, 1);
+    const dir = records.dirOf(CHAT);
+    await fs.rename(dir, `${dir}.aside`);
+    // Makes the folder again, and folds the chat from it with no log there.
+    await service.setting(CHAT, SESSION, { field: "starred", value: true });
+    expect((await service.read(CHAT)).chat.sessions).toEqual([]);
+    await fs.rename(path.join(`${dir}.aside`, LOG), path.join(dir, LOG));
+    await fromElsewhere(2);
+    await service.catchUp(CHAT);
+
+    expect(ids((await read()).messages)).toEqual([1, 2].map(messageId));
+    await sent(service, 3);
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
+  it("goes on with its log once a write found it moved aside, and it is back", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    const dir = records.dirOf(CHAT);
+    await fs.rename(dir, `${dir}.aside`);
+    await fs.mkdir(dir);
+    await expect(sent(service, 2)).rejects.toThrow("ENOENT");
+    expect(await fs.readdir(dir)).toEqual([]);
+    await fs.rename(path.join(`${dir}.aside`, LOG), path.join(dir, LOG));
+    await fromElsewhere(3);
+    await service.catchUp(CHAT);
+    await sent(service, 4);
+
+    expect(ids((await read()).messages)).toEqual([1, 3, 4].map(messageId));
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
   });
 

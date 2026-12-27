@@ -1,7 +1,10 @@
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
+import { logger } from "@/electron-main/lib/electron-logger";
 import { screen } from "electron";
 import Store from "@/electron-main/stores/store";
+import { storeJson } from "@/electron-main/stores/store-json";
+import { z } from "zod";
 
 import { getKeptState } from "./kept-state";
 
@@ -42,6 +45,35 @@ interface StoredWindowState {
   >;
 }
 
+/**
+ * The file as read. Each value that will not read goes alone, and what this
+ * build does not know stays for the build that wrote it.
+ */
+const StoredWindowStateSchema = z.looseObject({
+  closedAt: z.record(z.string(), z.number()).optional().catch(undefined),
+  closedIds: z.array(z.string()).optional().catch(undefined),
+  openIds: z.array(z.string()).optional().catch(undefined),
+  windows: z
+    .record(
+      z.string(),
+      z.looseObject({
+        bounds: z
+          .looseObject({
+            height: z.number().optional(),
+            width: z.number().optional(),
+            x: z.number().optional(),
+            y: z.number().optional(),
+          })
+          .optional()
+          .catch(undefined),
+        isFullScreen: z.boolean().optional().catch(undefined),
+        isMaximized: z.boolean().optional().catch(undefined),
+      }),
+    )
+    .optional()
+    .catch(undefined),
+});
+
 interface WindowState {
   /** As an ordinary window, which leaving full screen or maximized goes back to. */
   bounds: WindowBounds;
@@ -72,6 +104,14 @@ let STORE: null | Store<StoredWindowState> = null;
 function getStore(): Store<StoredWindowState> {
   STORE ??= new Store<StoredWindowState>({
     cwd: workspaceWindowDir(),
+    deserialize: (value) => {
+      const parsed = StoredWindowStateSchema.safeParse(storeJson(value));
+      if (parsed.success) {
+        return parsed.data;
+      }
+      logger.error("Failed to parse window state", parsed.error);
+      return {};
+    },
     name: "window-state",
   });
   return STORE;

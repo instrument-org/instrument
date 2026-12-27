@@ -17,11 +17,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### A. Cut-off workspace queries with custom query keys never refetch after a host restart
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [host-link.ts:316](/apps/studio/src/client/rpc/host-link.ts#L316), [use-transcript-feed.ts:34](/apps/studio/src/client/components/transcript/use-transcript-feed.ts#L34)
 - What: `refetchCutOffQueries` gates refetches on `isWorkspaceRead(queryKey)` (`Array.isArray(path) && path[0] === "workspace"`). Custom-keyed queries that call `rpcClient.workspace.*` — `["transcript-feed", id, sessionId]` and `["activity", "timeline", until]` — have a string first element, so if the host ends while their initial `.call()` is in flight (before `#following` starts) or stops and later restarts, they stay stuck in `status: "error"` after the new port arrives until remount.
 - Fix: Drop `isWorkspaceRead` in `refetchCutOffQueries`; `link.hasOpenPortAfter(state.error)` already restricts to `LinkClosedError | WorkspaceStoppedError`, which only `HostLink` throws.
+- Note: the Activity page showed no model requests until it was opened again; a transcript, which tries once more by itself, only where a second run ended under that try too. Only the link to the host throws the two errors, so the key no longer decides.
 
 ### B. `HostLink.stop()` leaves the dead port in `#current`, misclassifying calls sent before `MessagePort` close as `LinkClosedError`
 

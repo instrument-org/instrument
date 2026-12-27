@@ -6,7 +6,7 @@ import {
   DynamicLink,
 } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
-import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 
 /** What a call in flight on a port to the host meets when the port closes, as when the host's run ends. */
 export class LinkClosedError extends Error {
@@ -320,8 +320,8 @@ export class HostLink implements ClientLink<ClientContext> {
 }
 
 /**
- * Fetches again every workspace query on screen whose last read failed
- * because a run of the host ended under it (`LinkClosedError`) or none
+ * Fetches again every query on screen, whatever its key, whose last read
+ * failed because a run of the host ended under it (`LinkClosedError`) or none
  * followed (`WorkspaceStoppedError`), once a port to a later run is open:
  * the query's call was never made again, and a one-shot read would
  * otherwise stay failed until its next mount. That is each time a port
@@ -335,10 +335,6 @@ export function refetchCutOffQueries(
   link: HostLink,
   queryClient: QueryClient,
 ): () => void {
-  const isWorkspaceRead = (queryKey: QueryKey) => {
-    const [path] = queryKey;
-    return Array.isArray(path) && path[0] === "workspace";
-  };
   /** The failure each query was last fetched again after. */
   const followed = new WeakMap<Query, unknown>();
   const refetch = (query: Query) => {
@@ -351,10 +347,8 @@ export function refetchCutOffQueries(
   };
   const stopPorts = link.onPort(() => {
     for (const query of queryClient.getQueryCache().findAll({
-      predicate: ({ queryKey, state }) =>
-        isWorkspaceRead(queryKey) &&
-        state.status === "error" &&
-        link.hasOpenPortAfter(state.error),
+      predicate: ({ state }) =>
+        state.status === "error" && link.hasOpenPortAfter(state.error),
       type: "active",
     })) {
       refetch(query);
@@ -367,7 +361,6 @@ export function refetchCutOffQueries(
     const query = queryClient.getQueryCache().get(event.query.queryHash);
     if (
       query?.isActive() &&
-      isWorkspaceRead(query.queryKey) &&
       followed.get(query) !== query.state.error &&
       link.hasOpenPortAfter(query.state.error)
     ) {

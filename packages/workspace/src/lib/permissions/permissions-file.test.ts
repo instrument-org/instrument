@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { permissions } from "../../rpc/routes/permissions";
 import { type ChatId } from "../../schemas/chat-id";
-import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import {
+  type AbsolutePath,
+  AbsolutePathSchema,
+  WorkspaceDirSchema,
+} from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { folderReach } from "../chat/folder-reach";
@@ -18,6 +22,7 @@ import { locationLevel } from "./location";
 import { permissionsFileIn } from "./permissions-file";
 
 let home = "";
+let taxes: AbsolutePath;
 let file = "";
 let chatId: ChatId;
 
@@ -61,14 +66,10 @@ beforeEach(async () => {
   });
   file = permissionsFileIn(machine);
   chatId = await chatFor();
-  const taxes = path.join(home, "Taxes");
+  taxes = AbsolutePathSchema.parse(path.join(home, "Taxes"));
   await fs.mkdir(taxes, { recursive: true });
   await fs.writeFile(path.join(taxes, "a.txt"), "PRIVATE\n");
-  await call(
-    permissions.setFolder,
-    { level: "never", path: AbsolutePathSchema.parse(taxes) },
-    context(),
-  );
+  await call(permissions.setFolder, { level: "never", path: taxes }, context());
 });
 
 const damages: [string, () => Promise<void>][] = [
@@ -116,6 +117,12 @@ describe.each(damages)("a permissions file %s", (_, damage) => {
     const reset = await call(permissions.reset, undefined, context());
     expect(reset).toMatchObject({ folders: [], untouched: true });
     expect(reset.unread).toBeUndefined();
+    // Windows asks to read a folder no rule names, so one is set again.
+    await call(
+      permissions.setFolder,
+      { level: "allow", path: taxes },
+      context(),
+    );
     expect((await shell(`cat "$HOME/Taxes/a.txt"`)).stdout).toBe("PRIVATE\n");
     const kept = (await fs.readdir(path.dirname(file))).filter((name) =>
       name.startsWith(`${path.basename(file)}.unreadable-`),

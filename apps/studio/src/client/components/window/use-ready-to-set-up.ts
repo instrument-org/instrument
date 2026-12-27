@@ -91,9 +91,9 @@ export function useOnThisMac<T extends { slug: string }>(
  * The services ready to set up (`readyToSetUp`): connected on another
  * computer, picked in setup, installed on this computer or used in this
  * browser, less the ones whose row the
- * person closed on the Apps page. Closing one found here takes it off at
- * once and tells main, which keeps it away for good on this computer;
- * closing one picked in setup only takes it off the To set up list.
+ * person closed on the Apps page. Closing one takes it off the To set up
+ * list, and one found here off at once too, telling main, which keeps it
+ * away for good on this computer.
  */
 export function useReadyToSetUp<T extends { slug: string }>({
   apps,
@@ -120,7 +120,9 @@ export function useReadyToSetUp<T extends { slug: string }>({
   const closeRow = useMutation(
     rpcClient.apps.closeReadyToSetUp.mutationOptions(),
   );
-  const dropPick = useMutation(rpcClient.apps.dropToSetUp.mutationOptions());
+  const dropPick = useMutation(
+    rpcClient.workspace.apps.dropToSetUp.mutationOptions(),
+  );
   // An AI whose plan is connected is the person's already, as the side
   // panel lists it (`useOwnApps`), so it is not offered here.
   const plans = useConnectedPlans();
@@ -135,8 +137,8 @@ export function useReadyToSetUp<T extends { slug: string }>({
   });
   return {
     close: (service: string) => {
+      dropPick.mutate({ service });
       if (picked.some((entry) => entry.slug === service)) {
-        dropPick.mutate({ service });
         return;
       }
       queryClient.setQueryData(closedOptions.queryKey, (was) => [

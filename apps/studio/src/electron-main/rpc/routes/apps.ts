@@ -956,16 +956,10 @@ const connectBannerAt = base
       .nullable(),
   )
   .handler(async ({ input }) => {
-    const { apps: present } = await hostClient().internal.appStore.listApps();
     const entry = connectBannerEntry({
       address: input.url,
       hostsShownOn: readConnectBannerHosts(),
       isOn: getWorkspacePreferences().get("suggestApps"),
-      servicesWithApps: new Set(
-        present.flatMap(
-          (app) => catalogEntryForApp(app.slug, app.manifest)?.slug ?? [],
-        ),
-      ),
     });
     if (entry === undefined) {
       return null;
@@ -1624,15 +1618,6 @@ const addToSetUp = base
     });
   });
 
-/** Takes a service off the To set up list, as closing its row picked in setup does. */
-const dropToSetUp = base
-  .input(z.object({ service: z.string().min(1) }))
-  .handler(async ({ input }) => {
-    await hostClient().internal.apps.dropServiceToSetUp({
-      service: input.service,
-    });
-  });
-
 /**
  * The services whose row under Ready to set up the person closed on this
  * computer, which the Apps page leaves out of what it found here.
@@ -1642,17 +1627,13 @@ const readyToSetUpClosed = base
   .handler(() => readReadyToSetUpClosed());
 
 /**
- * Closes a service's row under Ready to set up for good: off those put
- * aside to set up later, and never offered again for being found on this
- * computer or in its browser.
+ * Closes a service's row under Ready to set up for good: never offered again
+ * for being found on this computer or in its browser.
  */
 const closeReadyToSetUp = base
   .input(z.object({ service: z.string().min(1) }))
-  .handler(async ({ input }) => {
+  .handler(({ input }) => {
     noteReadyToSetUpClosed(input.service);
-    await hostClient().internal.apps.dropServiceToSetUp({
-      service: input.service,
-    });
   });
 
 /** The red/green loop, from the app's page. */
@@ -1880,7 +1861,6 @@ export const apps = {
   connectBannerServiceRemoved,
   connectBannerShown,
   serviceAt,
-  dropToSetUp,
   closeReadyToSetUp,
   closeStepsCard,
   fromBrowser,

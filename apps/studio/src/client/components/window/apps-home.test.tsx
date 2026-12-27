@@ -46,9 +46,6 @@ vi.mock("@/client/rpc/client", async () => {
         closeReadyToSetUp: {
           mutationOptions: () => ({ mutationFn: served.closeReady }),
         },
-        dropToSetUp: {
-          mutationOptions: () => ({ mutationFn: served.dropPick }),
-        },
         fromBrowser: {
           queryOptions: () => ({
             queryFn: () => served.fromBrowser,
@@ -77,6 +74,13 @@ vi.mock("@/client/rpc/client", async () => {
             invalid: [],
             toSetUp: served.toSetUp,
           })),
+        },
+      },
+      workspace: {
+        apps: {
+          dropToSetUp: {
+            mutationOptions: () => ({ mutationFn: served.dropPick }),
+          },
         },
       },
     }),
@@ -741,6 +745,7 @@ describe("AppsHome ready to set up", () => {
       expect(served.closeReady).toHaveBeenCalled();
     });
     expect(served.closeReady.mock.calls[0]?.[0]).toEqual({ service: "slack" });
+    expect(served.dropPick.mock.calls[0]?.[0]).toEqual({ service: "slack" });
   });
 
   it("lists the apps picked in setup first, and closing one only drops the pick", async () => {

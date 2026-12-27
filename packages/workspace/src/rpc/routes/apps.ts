@@ -631,11 +631,17 @@ const remove = appBase
     return { ...(service !== undefined && { service }) };
   });
 
+/** Takes a service off the To set up list, as closing its row under Ready to set up does. */
+const dropToSetUp = appBase
+  .input(z.object({ service: z.string().min(1) }))
+  .handler(({ input }) => dropServiceToSetUp(input.service));
+
 export const apps = {
   allow,
   allowKeyHosts,
   disconnect,
   dismiss,
+  dropToSetUp,
   remove,
   replaceCredential,
   setCredential,

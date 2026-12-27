@@ -93,10 +93,20 @@ export function ConnectBanner({
       retry: false,
     }),
   );
+  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   const { mutate: noteShown } = useMutation(
     rpcClient.apps.connectBannerShown.mutationOptions(),
   );
-  const answer = asked.data;
+  // Adding a service the workspace has an app of, connected or not, would
+  // make a second, so an offer waits for the apps and one of theirs is none.
+  const answer =
+    asked.data && apps.data === undefined
+      ? undefined
+      : [...(apps.data?.apps ?? []), ...(apps.data?.commandLines ?? [])].some(
+            (app) => app.service === asked.data?.slug,
+          )
+        ? null
+        : asked.data;
   const keep = useEffectEvent((offer: Offer | null) => {
     if (host === undefined || here !== undefined) {
       return;

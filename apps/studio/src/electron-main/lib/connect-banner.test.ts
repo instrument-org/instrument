@@ -16,7 +16,6 @@ function offered(
     address: INTERCOM,
     hostsShownOn: [],
     isOn: true,
-    servicesWithApps: new Set(),
     ...options,
   })?.slug;
 }
@@ -48,12 +47,6 @@ describe("connectBannerEntry", () => {
 
   it("offers nothing while the person has it off", () => {
     expect(offered({ isOn: false })).toBeUndefined();
-  });
-
-  it("offers nothing for a service the workspace has an app of", () => {
-    expect(
-      offered({ servicesWithApps: new Set(["intercom"]) }),
-    ).toBeUndefined();
   });
 
   it("offers a website the directory lists", () => {

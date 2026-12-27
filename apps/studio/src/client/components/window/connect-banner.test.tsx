@@ -1,6 +1,12 @@
 import { listedApp } from "@/tests/listed-app";
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +15,7 @@ import { signInsDueAtom } from "./use-connect-from-directory";
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
-    apps: vi.fn<() => Promise<{ apps: object[] }>>(),
+    apps: vi.fn<() => Promise<{ apps: object[]; commandLines?: object[] }>>(),
     connectBannerAt: vi.fn<() => Promise<unknown>>(),
     connectBannerFailed: vi.fn<(input: object) => Promise<unknown>>(),
     connectBannerShown: vi.fn<(input: object) => Promise<unknown>>(),
@@ -63,8 +69,11 @@ vi.mock("@/client/rpc/client", async () => {
           list: {
             experimental_liveOptions: () => ({
               queryFn: async () => {
-                const { apps } = await mocks.apps();
-                return { apps: apps.map(listedApp) };
+                const { apps, commandLines = [] } = await mocks.apps();
+                return {
+                  apps: apps.map(listedApp),
+                  commandLines: commandLines.map(listedApp),
+                };
               },
               queryKey: ["apps"],
             }),
@@ -139,13 +148,53 @@ describe("ConnectBanner", () => {
     for (const mock of Object.values(mocks)) {
       mock.mockReset();
     }
-    mocks.apps.mockResolvedValue({ apps: [] });
+    mocks.apps.mockResolvedValue({ apps: [], commandLines: [] });
     mocks.connectBannerFailed.mockResolvedValue(undefined);
     mocks.connectBannerShown.mockResolvedValue(undefined);
     mocks.markWebSignedIn.mockResolvedValue(undefined);
     mocks.remove.mockResolvedValue(undefined);
     mocks.serviceAt.mockResolvedValue(null);
     mocks.plans.mockReturnValue({ chatgpt: false, claude: false, grok: false });
+  });
+
+  it.each([
+    ["app", { apps: [{ service: "costco", slug: "costco" }] }],
+    ["command line", { commandLines: [{ service: "costco", slug: "costco" }] }],
+  ])("offers no service the workspace has an %s of", async (_what, here) => {
+    mocks.connectBannerAt.mockResolvedValue(COSTCO);
+    mocks.apps.mockResolvedValue({ apps: [], commandLines: [], ...here });
+    banner("https://www.costco.com/");
+
+    await waitFor(() => {
+      expect(mocks.serviceAt).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+    expect(mocks.connectBannerShown).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing until the workspace's apps are read", async () => {
+    mocks.connectBannerAt.mockResolvedValue(COSTCO);
+    let read: (apps: { apps: object[]; commandLines: object[] }) => void = () =>
+      undefined;
+    mocks.apps.mockReturnValue(
+      new Promise((resolve) => {
+        read = resolve;
+      }),
+    );
+    const url = "https://www.costco.com/";
+    const { queryClient } = banner(url);
+    await waitFor(() => {
+      expect(queryClient.getQueryData(["connectBannerAt", { url }])).toEqual(
+        COSTCO,
+      );
+    });
+    // Drawn with the answer in.
+    await act(() => Promise.resolve());
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+
+    read({ apps: [], commandLines: [] });
+
+    expect(await screen.findByRole("button", { name: "Add" })).toBeTruthy();
   });
 
   it("asks on an AI service's site whether to add the website or connect the plan", async () => {
@@ -211,8 +260,11 @@ describe("ConnectBanner", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("offers nothing once an AI service's website is added", async () => {
+  it("goes once an AI service's website is added some other way", async () => {
     mocks.connectBannerAt.mockResolvedValue(CHATGPT);
+    const { queryClient } = banner("https://chatgpt.com/");
+    expect(await screen.findByRole("button", { name: "Add" })).toBeTruthy();
+
     mocks.apps.mockResolvedValue({
       apps: [
         {
@@ -224,10 +276,7 @@ describe("ConnectBanner", () => {
         },
       ],
     });
-    banner("https://chatgpt.com/");
-    await waitFor(() => {
-      expect(mocks.connectBannerShown).toHaveBeenCalled();
-    });
+    await queryClient.invalidateQueries({ queryKey: ["apps"] });
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     });

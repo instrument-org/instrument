@@ -56,7 +56,8 @@ export function followPictureFile(
     }
     void fileAbsenceAt(getComputerFileAddress(hostPath), controller.signal)
       .then((found) => {
-        if (controller.signal.aborted) {
+        // Loaded while it was asked after, so the answer is out of date.
+        if (controller.signal.aborted || (!hasFailed && img.complete)) {
           return;
         }
         if (!hasFailed && found === undefined) {

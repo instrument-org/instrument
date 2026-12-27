@@ -1,4 +1,5 @@
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
+import ms from "ms";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,10 +16,12 @@ import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { setChatModel } from "../chat-settings";
 import { recordAsk } from "./asks";
+import { processStopsSettled } from "../background-processes";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { dropTrailingFailedMessages } from "../drop-trailing-failed-messages";
 import { sessionOfChat } from "../record-folders";
+import { chatRecords } from "../records/chat-records";
 import { taskEventModelNote } from "../../model-text/notes/task-event-model-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { leftRunning } from "./activity";
@@ -28,6 +31,7 @@ import { askActionsFor } from "./ask-actions";
 import {
   noteTaskStoppedOnCard,
   noteTasksInterruptedByQuit,
+  noteTasksLeftUntold,
   startChatWake,
   wakeAskers,
   wakeChatWithTaskEvent,
@@ -65,6 +69,15 @@ vi.mock(import("./activity"), async (importOriginal) => {
         sessionId !== undefined && atWork.has(sessionId),
     ),
     leftRunning: vi.fn(original.leftRunning),
+  };
+});
+
+// How long a stopped task's processes take to go, which a case sets.
+vi.mock(import("../background-processes"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    processStopsSettled: vi.fn(original.processStopsSettled),
   };
 });
 
@@ -159,14 +172,19 @@ async function notesIn(chatId: ChatId) {
     );
 }
 
-/** A turn of the task's own that ended on words, finished at a fixed time. */
+/** A turn of the task's own that ended on words, finished at a fixed time unless given one. */
 async function saidByTask(
   chatId: ChatId,
   sessionId: StoreId.Session,
   text: string,
-  usage?: SessionMessage.Assistant["metadata"]["usage"],
+  {
+    at = new Date(2026, 9, 13, 9, 0),
+    usage,
+  }: {
+    at?: Date;
+    usage?: SessionMessage.Assistant["metadata"]["usage"];
+  } = {},
 ) {
-  const at = new Date(2026, 9, 13, 9, 0);
   const messageId = StoreId.newMessageId();
   const written = await ChatWrites.saveMessageWithParts(
     {
@@ -198,6 +216,65 @@ async function saidByTask(
   if (written.isErr()) {
     throw written.error;
   }
+}
+
+/** A message written to the task. */
+async function writtenTo(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  text: string,
+) {
+  const messageId = StoreId.newMessageId();
+  const createdAt = new Date();
+  const written = await ChatWrites.saveMessageWithParts(
+    {
+      id: messageId,
+      metadata: { createdAt, sessionId },
+      parts: [
+        {
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+          text,
+          type: "text",
+        },
+      ],
+      role: "user",
+    },
+    chatId,
+  );
+  written._unsafeUnwrap();
+  return messageId;
+}
+
+/** A turn of the task's, recorded from its begin to its end: one with no reply was stopped before it had any. */
+async function taskTurn(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  reply: string | undefined,
+) {
+  const messageId = await writtenTo(chatId, sessionId, "List the notes.");
+  const began = await ChatWrites.turnBegan(chatId, sessionId, {
+    after: messageId,
+  });
+  began._unsafeUnwrap();
+  if (reply !== undefined) {
+    await saidByTask(chatId, sessionId, reply, { at: new Date() });
+  }
+  const ended = await ChatWrites.turnEnded(
+    chatId,
+    sessionId,
+    reply === undefined ? "stopped" : "finished",
+  );
+  ended._unsafeUnwrap();
+}
+
+/** When the next start is, past every turn that has ended, one this millisecond included. */
+function nextStart() {
+  return new Date(Date.now() + 1);
 }
 
 /** A turn of the task's own that ended on asking for a folder or an app, whose card is up. */
@@ -322,6 +399,59 @@ describe("a stopped task", () => {
     // Nothing is on its way to start a turn, and nothing was sent.
     expect(hasWakeOnItsWay(chatId)).toBe(false);
     expect(wakesOf(chatId)).toEqual([]);
+  });
+
+  it("tells the chat nothing of what an earlier turn said when it was stopped before replying", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    await taskTurn(chatId, taskSession, "The vault has 40 notes.");
+    await taskTurn(chatId, taskSession, undefined);
+
+    publisher.publish("session.done", {
+      id: chatId,
+      notice: { by: "person", wakesChat: true },
+      sessionId: taskSession,
+    });
+
+    await vi.waitFor(async () => {
+      expect(await notesIn(chatId)).toHaveLength(1);
+    }, 5000);
+    const [event] = await notesIn(chatId);
+    expect(event?.summary).toBeUndefined();
+    expect(event).toMatchObject({ ended: "Stopped by the user" });
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
+    ).toEqual({ kind: "done", line: "Stopped" });
+  });
+
+  it("is not stopped once it is sent more while its processes are going", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    let gone = () => {};
+    vi.mocked(processStopsSettled).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          gone = resolve;
+        }),
+    );
+    publisher.publish("session.done", {
+      id: chatId,
+      notice: { by: "person", wakesChat: true },
+      sessionId: taskSession,
+    });
+    const stoppedAt = Date.now();
+    await vi.waitFor(() => {
+      expect(processStopsSettled).toHaveBeenCalledWith(taskSession);
+      expect(Date.now()).toBeGreaterThan(stoppedAt);
+    });
+
+    await taskTurn(chatId, taskSession, "Carrying on.");
+    gone();
+
+    await vi.waitFor(async () => {
+      expect(await notesIn(chatId)).toHaveLength(1);
+    }, 5000);
+    expect(await childTask(chatId, taskSession)).not.toHaveProperty(
+      "stoppedBy",
+    );
   });
 
   it("wakes nothing when the chat stopped it, and hears its next turn's end as news", async () => {
@@ -683,7 +813,7 @@ describe("a wake on its way", () => {
     if (!sessionId) {
       throw new Error("expected the chat's session");
     }
-    let found = () => {};
+    let found: (() => void) | undefined;
     vi.mocked(fetchModel).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -715,7 +845,11 @@ describe("a wake on its way", () => {
     });
     expect(hasWakeOnItsWay(chatId)).toBe(true);
 
-    found();
+    // The model is looked up just after the note is written.
+    await vi.waitFor(() => {
+      expect(found).toBeDefined();
+    });
+    found?.();
     await woken;
     unsubscribe();
     expect(hasWakeOnItsWay(chatId)).toBe(false);
@@ -876,6 +1010,7 @@ describe("what a task has used", () => {
       "is cut off by the app closing",
       (chatId: ChatId, sessionId: StoreId.Session) => {
         publisher.publish("sessions.cutOff", {
+          at: new Date(),
           id: chatId,
           sessionIds: [sessionId],
         });
@@ -884,15 +1019,17 @@ describe("what a task has used", () => {
   ])("names the cached reads when it %s", async (_, end) => {
     const { chatId, taskSession } = await chatWithTask();
     await saidByTask(chatId, taskSession, "The vault is tidy.", {
-      inputTokenDetails: {
-        cacheReadTokens: 99_000,
-        cacheWriteTokens: 0,
-        noCacheTokens: 500,
+      usage: {
+        inputTokenDetails: {
+          cacheReadTokens: 99_000,
+          cacheWriteTokens: 0,
+          noCacheTokens: 500,
+        },
+        inputTokens: 99_500,
+        outputTokenDetails: { reasoningTokens: 0, textTokens: 500 },
+        outputTokens: 500,
+        totalTokens: 100_000,
       },
-      inputTokens: 99_500,
-      outputTokenDetails: { reasoningTokens: 0, textTokens: 500 },
-      outputTokens: 500,
-      totalTokens: 100_000,
     });
 
     end(chatId, taskSession);
@@ -1064,7 +1201,10 @@ describe("tasks started together", () => {
     await partsIn(chatId, 1);
     await finishes(chatId, tasks[0], "The vault is tidy.");
     await partsIn(chatId, 2);
-    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    // The end holds the chat's wake until just after its note is written.
+    await vi.waitFor(() => {
+      expect(hasWakeOnItsWay(chatId)).toBe(false);
+    });
     expect(wakesOf(chatId)).toEqual([]);
 
     await finishes(chatId, tasks[2], "Nine shelves.");
@@ -1185,6 +1325,41 @@ describe("tasks started together", () => {
     });
   });
 
+  // The launch note's Continue asks for its answer, so no later end owes it.
+  it("wake nothing for one a launch told of when the person stops another", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    for (const id of tasks) {
+      atWork.delete(id);
+      await taskTurn(chatId, id, "Through.");
+    }
+    await noteTasksLeftUntold(nextStart());
+    expect((await partsIn(chatId, 1))[0]?.events).toHaveLength(3);
+
+    stopped(chatId, tasks[0], false);
+    expect((await partsIn(chatId, 2)).at(-1)).not.toHaveProperty("earlier");
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    expect(wakesOf(chatId)).toEqual([]);
+  });
+
+  it("name in a launch's note the ones told of before it, which it answers for", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+    for (const id of tasks.slice(1)) {
+      atWork.delete(id);
+      await taskTurn(chatId, id, "Through.");
+    }
+    await noteTasksLeftUntold(nextStart());
+    expect((await partsIn(chatId, 2)).at(-1)).toMatchObject({
+      earlier: ["t1"],
+      foundAtLaunch: true,
+    });
+
+    stopped(chatId, tasks[1], false);
+    expect((await partsIn(chatId, 3)).at(-1)).not.toHaveProperty("earlier");
+    expect(wakesOf(chatId)).toEqual([]);
+  });
+
   it("wake nothing when the person stops the whole chat", async () => {
     const { chatId, tasks } = await chatWithBox();
     await finishes(chatId, tasks[0], "The vault is tidy.");
@@ -1207,6 +1382,7 @@ describe("a task a crash cut off", () => {
     // As the store's open-time sweep names what it settled, the chat's own
     // session among them.
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: chatId,
       sessionIds: [chatSession, taskSession],
     });
@@ -1282,6 +1458,7 @@ describe("a task a crash cut off", () => {
     );
 
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: chatId,
       sessionIds: [taskSession],
     });
@@ -1314,6 +1491,35 @@ describe("a task a crash cut off", () => {
     });
   });
 
+  it("is left as it is where it was sent more before the note was written", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const at = new Date();
+    await vi.waitFor(() => {
+      expect(Date.now()).toBeGreaterThan(at.getTime());
+    });
+    await taskTurn(chatId, taskSession, "Carrying on.");
+    publisher.publish("sessions.cutOff", {
+      at,
+      id: chatId,
+      sessionIds: [taskSession],
+    });
+    // Behind it in the same queue.
+    const { chatId: other, taskSession: otherTask } = await chatWithTask();
+    publisher.publish("sessions.cutOff", {
+      at: new Date(),
+      id: other,
+      sessionIds: [otherTask],
+    });
+    await vi.waitFor(async () => {
+      expect(await notesIn(other)).toHaveLength(1);
+    }, 5000);
+
+    expect(await notesIn(chatId)).toEqual([]);
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
+    ).toEqual({ kind: "done", line: "Carrying on." });
+  });
+
   it("says nothing of a task whose turn a stop already ended", async () => {
     const { chatId, taskSession } = await chatWithTask();
     publisher.publish("session.done", {
@@ -1326,6 +1532,7 @@ describe("a task a crash cut off", () => {
     });
 
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: chatId,
       sessionIds: [taskSession],
     });
@@ -1333,6 +1540,7 @@ describe("a task a crash cut off", () => {
     // that does write lands after this one would have.
     const { chatId: other, taskSession: otherTask } = await chatWithTask();
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: other,
       sessionIds: [otherTask],
     });
@@ -1343,6 +1551,286 @@ describe("a task a crash cut off", () => {
     expect(await notesIn(chatId)).toEqual([]);
     expect((await childTask(chatId, taskSession))?.stoppedBy).toBe("agent");
   });
+});
+
+describe("a task that ended just before the app closed", () => {
+  it("is told to its chat at the next launch, once, without starting a turn", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    await taskTurn(chatId, taskSession, "The vault has 40 notes.");
+    const sentBefore = sent.length;
+
+    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(nextStart());
+
+    const [note, ...more] = await partsIn(chatId, 1);
+    expect(more).toEqual([]);
+    expect(note).toMatchObject({
+      events: [
+        {
+          sessionId: taskSession,
+          status: "done",
+          summary: "The vault has 40 notes.",
+        },
+      ],
+      foundAtLaunch: true,
+      quiet: true,
+    });
+    expect(sent.slice(sentBefore)).toEqual([]);
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    const chat = await ChatReads.chatSession({
+      chatId,
+      sessionId: sessionOfChat(chatId) ?? taskSession,
+    });
+    expect(chat._unsafeUnwrap().unreadAt).toBeDefined();
+    if (note) {
+      const { events, ...rest } = note;
+      expect(
+        taskEventModelNote({
+          ...rest,
+          events: events.map((event) => ({ ...event, activeMs: 95_000 })),
+        }),
+      ).toMatchInlineSnapshot(`
+        "
+        <instrument-system-note>
+        A task you created ended just before the app closed, so nothing told you:
+        - t1 ("Audit the vault") finished a turn (2 minutes of work, 0 tokens so far). It said:
+              The vault has 40 notes.
+        The app has been opened again since. All the user has seen of this is that the task ended. What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
+        </instrument-system-note>"
+      `);
+    }
+  });
+
+  it("is told as chats restarting where the app stayed open", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const launched = vi
+      .spyOn(chatRecords(), "launchedAt", "get")
+      .mockReturnValue(new Date());
+    onTestFinished(() => {
+      launched.mockRestore();
+    });
+    await taskTurn(chatId, taskSession, "The vault has 40 notes.");
+
+    await noteTasksLeftUntold(nextStart());
+
+    const [note] = await partsIn(chatId, 1);
+    if (!note) {
+      throw new Error("expected the note");
+    }
+    expect(
+      taskEventModelNote({
+        ...note,
+        events: note.events.map((event) => ({ ...event, activeMs: 95_000 })),
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created ended just before the process that runs chats started again, with the app open throughout, so nothing told you:
+      - t1 ("Audit the vault") finished a turn (2 minutes of work, 0 tokens so far). It said:
+            The vault has 40 notes.
+      All the user has seen of this is that the task ended. What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("is left out when it ended since the launch, was stopped, or ended a day before", async () => {
+    const launchedAt = new Date();
+    const since = await chatWithTask();
+    await taskTurn(since.chatId, since.taskSession, "The vault has 40 notes.");
+    await noteTasksLeftUntold(launchedAt);
+    expect(await notesIn(since.chatId)).toEqual([]);
+
+    const stopped = await chatWithTask();
+    await taskTurn(stopped.chatId, stopped.taskSession, undefined);
+    await noteTasksLeftUntold(nextStart());
+    expect(await notesIn(stopped.chatId)).toEqual([]);
+
+    const old = await chatWithTask();
+    await taskTurn(old.chatId, old.taskSession, "The vault has 40 notes.");
+    await noteTasksLeftUntold(new Date(Date.now() + ms("25 hours")));
+    expect(await notesIn(old.chatId)).toEqual([]);
+  });
+
+  it("is left out when the note its chat got of it went with an edited message", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const chatSession = sessionOfChat(chatId) ?? taskSession;
+    await taskTurn(chatId, taskSession, "The vault has 40 notes.");
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+    await partsIn(chatId, 1);
+    const written = await ChatReads.messageIds({
+      chatId,
+      sessionId: chatSession,
+    });
+    const ids = written._unsafeUnwrap();
+    const taken = await ChatWrites.retract(chatId, chatSession, ids, ids[0]);
+    taken._unsafeUnwrap();
+    // The edited message's new version.
+    await writtenIn(chatId);
+
+    await noteTasksLeftUntold(nextStart());
+
+    expect(await notesIn(chatId)).toEqual([]);
+  });
+});
+
+describe("a follow-up that ended before it did anything", () => {
+  /** A task whose finished turn ran a command, sent more, its turn begun. */
+  async function sentMore() {
+    const { chatId, taskSession } = await chatWithTask();
+    const createdAt = new Date();
+    const messageId = StoreId.newMessageId();
+    const metadata = () => ({
+      createdAt,
+      endedAt: createdAt,
+      id: StoreId.newPartId(),
+      messageId,
+      sessionId: taskSession,
+    });
+    const asked = await writtenTo(chatId, taskSession, "Count to a million.");
+    const began = await ChatWrites.turnBegan(chatId, taskSession, {
+      after: asked,
+    });
+    began._unsafeUnwrap();
+    const reply = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt: new Date(),
+          finishedAt: new Date(),
+          finishReason: "stop",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId: taskSession,
+        },
+        parts: [
+          {
+            input: {
+              activity: "Counting to a million",
+              command: "python count.py",
+              explanation: "Count",
+              yieldMs: 30_000,
+            },
+            metadata: metadata(),
+            output: {
+              command: "python count.py",
+              commands: ["python"],
+              durationMs: 0,
+              exitCode: 0,
+              omittedBytes: 0,
+              output: "",
+            },
+            state: "output-available",
+            toolCallId: "call_1",
+            type: "tool-bash",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+    reply._unsafeUnwrap();
+    const ended = await ChatWrites.turnEnded(chatId, taskSession, "finished");
+    ended._unsafeUnwrap();
+    const next = await writtenTo(chatId, taskSession, "Now email it.");
+    const begun = await ChatWrites.turnBegan(chatId, taskSession, {
+      after: next,
+    });
+    begun._unsafeUnwrap();
+    return { chatId, taskSession };
+  }
+
+  /** The empty reply a turn stopped or cut off before the model answered ends on. */
+  async function endedEmpty(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    how: "cutOff" | "stopped",
+  ) {
+    const now = new Date();
+    const written = await ChatWrites.saveMessageWithParts(
+      {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: now,
+          error: {
+            ...(how === "cutOff" && { appClosed: true as const }),
+            kind: "aborted",
+            message: "Aborted",
+            reason: "unknown",
+          },
+          finishedAt: now,
+          finishReason: "aborted",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId,
+        },
+        parts: [],
+        role: "assistant",
+      },
+      chatId,
+    );
+    written._unsafeUnwrap();
+    const ended = await ChatWrites.turnEnded(chatId, sessionId, how);
+    ended._unsafeUnwrap();
+  }
+
+  it.each([
+    [
+      "a crash",
+      async (chatId: ChatId, taskSession: StoreId.Session) => {
+        await endedEmpty(chatId, taskSession, "cutOff");
+        publisher.publish("sessions.cutOff", {
+          at: new Date(),
+          id: chatId,
+          sessionIds: [taskSession],
+        });
+      },
+      "The app closed before it finished",
+      "The app closed before it finished",
+    ],
+    [
+      "the person's stop",
+      async (chatId: ChatId, taskSession: StoreId.Session) => {
+        await endedEmpty(chatId, taskSession, "stopped");
+        publisher.publish("session.done", {
+          id: chatId,
+          notice: { by: "person", wakesChat: true },
+          sessionId: taskSession,
+        });
+      },
+      "Stopped by the user",
+      "Stopped",
+    ],
+    [
+      // Its note is written ahead of the stop.
+      "the app's quit",
+      async (chatId: ChatId, taskSession: StoreId.Session) => {
+        await noteTasksInterruptedByQuit([{ chatId, sessionId: taskSession }]);
+        await endedEmpty(chatId, taskSession, "stopped");
+      },
+      "The app closed before it finished",
+      "The app closed before it finished",
+    ],
+  ])(
+    "names no step of the turn before it: %s",
+    async (_, end, inNote, inList) => {
+      const { chatId, taskSession } = await sentMore();
+      await end(chatId, taskSession);
+
+      await vi.waitFor(async () => {
+        expect(await notesIn(chatId)).toHaveLength(1);
+      }, 5000);
+      expect((await notesIn(chatId))[0]?.ended).toBe(inNote);
+      expect(
+        (
+          await taskStatus({
+            chatId,
+            isRunning: false,
+            sessionId: taskSession,
+          })
+        ).line,
+      ).toBe(inList);
+    },
+  );
 });
 
 describe("a task the app's quit cut off", () => {

@@ -100,7 +100,7 @@ export {
   type ListedAt,
 } from "./lib/chat/chat-list-events";
 export { MID_TURN_NOTE } from "./lib/chat/mid-turn";
-export { isRestartedOn } from "./lib/chat/wake-event";
+export { isRestartedOn, isTaskNoteShown } from "./lib/chat/wake-event";
 export type { TakenBack } from "./lib/chat/take-back";
 export {
   activityLine,

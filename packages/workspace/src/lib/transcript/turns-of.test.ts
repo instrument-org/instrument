@@ -2849,7 +2849,10 @@ describe("a chat the app closed on", () => {
     expect(turn?.phase).toBe("interrupted");
   });
 
-  const tasksNote = (stoppedBy: "app" | "person" | null = "app") =>
+  const tasksNote = (
+    stoppedBy: "app" | "person" | null = "app",
+    more: { foundAtLaunch?: true; quiet?: true } = {},
+  ) =>
     message("user", (id) => [
       {
         data: {
@@ -2861,6 +2864,7 @@ describe("a chat the app closed on", () => {
               title: "Audit the vault",
             },
           ],
+          ...more,
         },
         metadata: meta(id),
         type: "data-taskEvent",
@@ -2936,6 +2940,21 @@ describe("a chat the app closed on", () => {
 
   it("offers to go on from a message nothing answered", () => {
     expect(offersIn([question(), tasksNote()])).toEqual(["note"]);
+  });
+
+  it("offers to go on from a task a launch found had ended, and keeps its line once the person writes", () => {
+    const found = tasksNote(null, { foundAtLaunch: true, quiet: true });
+    const messages = [question(), finishedReply(), found];
+    expect(offersIn(messages)).toEqual(["note"]);
+    expect(offersIn([question(), cutOffReply(), found])).toEqual(["reply"]);
+
+    const goneOn = [...messages, question(), finishedReply()];
+    expect(offersIn(goneOn)).toEqual([]);
+    expect(
+      turnsOf(goneOn, { isRunning: false, sessionId })
+        .flatMap(({ rows }) => rows)
+        .map(({ kind }) => kind),
+    ).toEqual(["text", "note", "text"]);
   });
 
   it("offers nothing after tasks the person stopped", () => {

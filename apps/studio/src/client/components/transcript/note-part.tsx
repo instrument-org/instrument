@@ -2,6 +2,7 @@ import {
   type ChatId,
   dataPartVisibility,
   isAddressableChatFilePath,
+  isTaskNoteShown,
   type SessionMessagePart,
 } from "@instrument-org/workspace/client";
 import { type ReactNode } from "react";
@@ -135,13 +136,7 @@ export function renderDataPart(
       );
     }
     case "data-taskEvent": {
-      // The conversation was woken by it; what it says about it is its reply.
-      // A note the app's quit or the user's stop left wakes nothing, so no
-      // reply follows it and it is the only word in the chat that the task
-      // ended.
-      return part.data.events.some(
-        (event) => event.stoppedBy === "app" || event.stoppedBy === "person",
-      ) ? (
+      return isTaskNoteShown(part.data) ? (
         <TaskEventNote data={part.data} key={part.metadata.id} />
       ) : null;
     }

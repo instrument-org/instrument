@@ -9,6 +9,7 @@ import {
 import { publisher } from "../../rpc/publisher";
 import { type AskRecord } from "../../schemas/ask";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { isToolPart } from "../is-tool-part";
@@ -428,7 +429,9 @@ describe("ChatRecords", () => {
     const reply = chat?.messages[1];
     // Named once settled, and only the sessions this device's process left.
     await vi.waitFor(() => {
-      expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
+      expect(cutOff).toEqual([
+        { at: NOW, id: CHAT, sessionIds: [chatSession] },
+      ]);
     });
     stopListening();
 
@@ -500,38 +503,286 @@ describe("ChatRecords", () => {
     });
   });
 
-  it("ends a turn a crash cut off before it replied, and names its session", async () => {
-    await records.service.startSession(CHAT, {
-      createdAt: at(0),
-      id: chatSession,
-    });
-    await records.service.appendMessage(
-      CHAT,
-      userMessage(chatSession, messageId(1), at(1)),
-    );
-    await records.service.turnBegan(CHAT, chatSession, { after: messageId(1) });
+  describe("a turn a crash cut off with nothing in its messages to say so", () => {
+    /** The chat's one message, its turn begun unless told otherwise. */
+    async function asked({
+      begun = true,
+      on = records.service,
+      ...metadata
+    }: { begun?: boolean; on?: ChatRecords; turnAsk?: string } = {}) {
+      await on.startSession(CHAT, { createdAt: at(0), id: chatSession });
+      const message = userMessage(chatSession, messageId(1), at(1));
+      await on.appendMessage(CHAT, {
+        id: message.id,
+        metadata: { ...message.metadata, ...metadata },
+        role: "user",
+      });
+      if (begun) {
+        vi.setSystemTime(at(1));
+        await on.turnBegan(CHAT, chatSession, { after: messageId(1) });
+        vi.setSystemTime(NOW);
+      }
+    }
 
-    const next = new ChatRecords({
-      app: "0.0.0-test",
-      device: DEVICE_A,
-      dirOf: records.dirOf,
-      fsync: false,
-    });
-    const cutOff: unknown[] = [];
-    const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
-      cutOff.push(event);
-    });
-    await next.read(CHAT);
-    await vi.waitFor(() => {
-      expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
-    });
-    stopListening();
-    await next.dispose();
+    /** A reply that asked for a call, which is done, or that ended the turn. */
+    async function step(finishReason: "stop" | "tool-calls") {
+      await records.service.appendMessage(
+        CHAT,
+        assistantMessage(chatSession, messageId(2), at(2), {
+          finishedAt: at(3),
+          finishReason,
+        }),
+      );
+      await records.service.appendPart(
+        CHAT,
+        bashCall(3, "output-available", {
+          endedAt: at(4),
+          output: { stdout: "done" },
+        }),
+      );
+    }
 
-    const [chat] = (await foldedFromDisk()).sessions;
-    expect(chat?.turnRecords?.at(-1)).toMatchObject({
-      how: "cutOff",
-      t: "turnEnded",
+    /** A note of a task's turn, beside a question the chat has open. */
+    async function taskNote(
+      event: Pick<
+        SessionMessageDataPart.TaskEventDataPart["events"][number],
+        "status" | "stoppedBy"
+      >,
+    ) {
+      const id = messageId(5);
+      await records.service.appendMessage(
+        CHAT,
+        userMessage(chatSession, id, at(5)),
+      );
+      await records.service.appendPart(CHAT, {
+        data: {
+          events: [
+            { ...event, sessionId: taskSession, title: "Water the ferns" },
+          ],
+        },
+        metadata: {
+          createdAt: at(5),
+          id: partId(5),
+          messageId: id,
+          sessionId: chatSession,
+        },
+        type: "data-taskEvent",
+      });
+      await records.service.appendPart(CHAT, {
+        data: {
+          questions: [{ ask: "ask-a", question: "How much light is there?" }],
+        },
+        metadata: {
+          createdAt: at(5),
+          id: partId(6),
+          messageId: id,
+          sessionId: chatSession,
+        },
+        type: "data-openQuestions",
+      });
+    }
+
+    /** What the next process of this device's finds the chat ended on, once it has settled it. */
+    async function endAtNextOpen() {
+      const next = new ChatRecords({
+        app: "0.0.0-test",
+        device: DEVICE_A,
+        dirOf: records.dirOf,
+        fsync: false,
+      });
+      await next.read(CHAT);
+      await next.dispose();
+      const [session] = (await foldedFromDisk()).sessions;
+      const last = session?.messages.at(-1);
+      return {
+        interrupted:
+          last?.role === "assistant" &&
+          last.metadata.error?.kind === "aborted" &&
+          last.metadata.error.appClosed === true,
+        turns: session?.turnRecords?.map((record) =>
+          record.t === "turnEnded"
+            ? `${record.how} ${record.turn}`
+            : `began ${record.turn}`,
+        ),
+      };
+    }
+
+    const cutOffTurn = [`began ${messageId(1)}`, `cutOff ${messageId(1)}`];
+
+    it.each([
+      ["before its first reply", () => asked()],
+      [
+        "between two steps",
+        async () => {
+          await asked();
+          await step("tool-calls");
+        },
+      ],
+      ["before it began", () => asked({ begun: false })],
+      [
+        "before a wake's turn began, its note carrying a question still open",
+        async () => {
+          await asked();
+          await step("stop");
+          vi.setSystemTime(at(4));
+          await records.service.turnEnded(CHAT, chatSession, "finished");
+          vi.setSystemTime(NOW);
+          await taskNote({ status: "done" });
+        },
+        [
+          `began ${messageId(1)}`,
+          `finished ${messageId(1)}`,
+          `began ${messageId(5)}`,
+          `cutOff ${messageId(5)}`,
+        ],
+      ],
+      [
+        "before the first reply of a message another device had failed at",
+        async () => {
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await asked({ on: other });
+          await other.appendMessage(
+            CHAT,
+            assistantMessage(chatSession, messageId(2), at(2), {
+              error: { kind: "unknown", message: "Overloaded" },
+              finishedAt: at(3),
+              finishReason: "error",
+            }),
+          );
+          vi.setSystemTime(at(3));
+          await other.turnEnded(CHAT, chatSession, "failed");
+          await other.dispose();
+          vi.setSystemTime(at(4));
+          await records.service.turnBegan(CHAT, chatSession, {
+            after: messageId(1),
+          });
+          vi.setSystemTime(NOW);
+        },
+        [`began ${messageId(1)}`, `failed ${messageId(1)}`, ...cutOffTurn],
+      ],
+    ])("reads as interrupted: %s", async (_, leave, turns = cutOffTurn) => {
+      await leave();
+      expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });
+      // Said once, however many times the chat is opened after it.
+      expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });
+    });
+
+    it.each([
+      [
+        "it had finished, but for its end",
+        async () => {
+          await asked();
+          await step("stop");
+        },
+        cutOffTurn,
+      ],
+      [
+        "it rests on a card",
+        async () => {
+          await asked();
+          await step("tool-calls");
+          await records.service.ask(CHAT, chatSession, {
+            askedAt: at(3),
+            askers: [{ at: at(3), partId: partId(3), sessionId: chatSession }],
+            device: DEVICE_A,
+            id: partId(3),
+            kind: "question",
+            messageId: messageId(2),
+            partId: partId(3),
+            questions: ["How much light does your room get?"],
+            stage: { is: "open" },
+          });
+        },
+        cutOffTurn,
+      ],
+      [
+        "another device asked for it, which starts it again",
+        () => asked({ turnAsk: "ask-a" }),
+        cutOffTurn,
+      ],
+      [
+        "it was stopped before it began",
+        async () => {
+          await asked({ begun: false });
+          await records.service.stopped(CHAT, chatSession, "person", at(2));
+        },
+        undefined,
+      ],
+      [
+        "a stopped task's note, which wakes nothing, carries a question still open",
+        async () => {
+          await asked();
+          await step("stop");
+          vi.setSystemTime(at(4));
+          await records.service.turnEnded(CHAT, chatSession, "finished");
+          vi.setSystemTime(NOW);
+          await taskNote({ status: "done", stoppedBy: "app" });
+        },
+        [`began ${messageId(1)}`, `finished ${messageId(1)}`],
+      ],
+      [
+        "it was to begin more than a day ago",
+        async () => {
+          await asked({ begun: false });
+          vi.setSystemTime(at(90_000));
+        },
+        undefined,
+      ],
+      [
+        "another device was to begin it",
+        async () => {
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await asked({ begun: false, on: other });
+          await other.dispose();
+        },
+        undefined,
+      ],
+      [
+        "the chat has gone on from another device",
+        async () => {
+          await asked();
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await other.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(3), at(5)),
+          );
+          await other.dispose();
+        },
+        cutOffTurn,
+      ],
+    ])("is left as it is where %s", async (_, leave, turns) => {
+      await leave();
+      expect(await endAtNextOpen()).toEqual({ interrupted: false, turns });
+    });
+
+    it("names its session once it is settled", async () => {
+      await asked();
+      const cutOff: unknown[] = [];
+      const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
+        cutOff.push(event);
+      });
+      await endAtNextOpen();
+      await vi.waitFor(() => {
+        expect(cutOff).toEqual([
+          { at: NOW, id: CHAT, sessionIds: [chatSession] },
+        ]);
+      });
+      stopListening();
     });
   });
 

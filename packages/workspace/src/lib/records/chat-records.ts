@@ -1,3 +1,4 @@
+import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import { type Stopper } from "../../schemas/stop-notice";
 import path from "node:path";
@@ -21,7 +22,7 @@ import { type MessageCardEdit } from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
-import { type StoreId } from "../../schemas/store-id";
+import { StoreId } from "../../schemas/store-id";
 import { startsTurn } from "../chat/starts-turn";
 import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
@@ -66,6 +67,7 @@ import { type TurnOutcome } from "./recorded-turns";
 import { sessionOf } from "./session-of";
 import { report } from "../reporter";
 import { sessionTurns } from "./session-turns";
+import { unmarkedCutOff } from "./unmarked-cut-off";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -374,6 +376,11 @@ export class ChatRecords {
     this.#onError = onError;
     this.#onUnread = onUnread;
     this.#refoldRestMs = refoldRestMs;
+  }
+
+  /** When the app launched (`ChatRecordsOptions.launchedAt`). */
+  get launchedAt(): Date | undefined {
+    return this.#launchedAt;
   }
 
   /**
@@ -870,7 +877,8 @@ export class ChatRecords {
    *
    * Not a commit point: the message is already synced, and the turn's first
    * finished step or call syncs the same file. A power cut before that
-   * leaves the message with no turn, which is as far as it had got.
+   * leaves the message with no turn, which the next open begins and ends as
+   * cut off (`unmarkedCutOff`).
    */
   turnBegan(
     chatId: ChatId,
@@ -1816,15 +1824,30 @@ export class ChatRecords {
    * each session: the calls in its newest reply that never finished, as
    * interrupted, the reply itself, as cut off, by the app closing or, for a
    * reply since this launch (`launchedAt`), by chats restarting, and the
-   * turn, as ended by that. Another device's are its own to settle, since
-   * that device may still be at work. Once they are settled it names their
-   * sessions on `sessions.cutOff`, which is how a chat hears of a task a
-   * crash ended (`lib/chat/wake.ts`).
+   * turn, as ended by that. A turn that left neither (`unmarkedCutOff`) is
+   * given an empty reply cut off the same way, so whatever reads the
+   * messages, on any device, reads it as interrupted. Another device's are
+   * its own to settle, since that device may still be at work. Once they are
+   * settled it names their sessions on `sessions.cutOff`, which is how a chat
+   * hears of a task a crash ended (`lib/chat/wake.ts`).
    */
   #sweep(chat: OpenChat): void {
     const now = this.#now();
     const cutOff: StoreId.Session[] = [];
     const settling: Promise<void>[] = [];
+    const isSinceLaunch = (date: Date) =>
+      this.#launchedAt !== undefined && date >= this.#launchedAt;
+    const closedOn = (restarted: boolean) => ({
+      error: {
+        appClosed: true as const,
+        kind: "aborted" as const,
+        message: "Aborted",
+        reason: "unknown" as const,
+        ...(restarted && { restarted: true as const }),
+      },
+      finishedAt: now,
+      finishReason: "aborted" as const,
+    });
     for (const session of chat.fold.chat().sessions) {
       const own = session.messages.findLast(
         (message) =>
@@ -1835,9 +1858,7 @@ export class ChatRecords {
         continue;
       }
       const { parts, ...message } = own;
-      const restarted =
-        this.#launchedAt !== undefined &&
-        message.metadata.createdAt >= this.#launchedAt;
+      const restarted = isSinceLaunch(message.metadata.createdAt);
       // A step's reply is finished once it asks for its calls, so a call
       // still going is a cut-off turn on its own.
       let wasCutOff = false;
@@ -1872,18 +1893,7 @@ export class ChatRecords {
             chat,
             {
               ...message,
-              metadata: {
-                ...message.metadata,
-                error: {
-                  appClosed: true,
-                  kind: "aborted",
-                  message: "Aborted",
-                  reason: "unknown",
-                  ...(restarted && { restarted: true }),
-                },
-                finishedAt: now,
-                finishReason: "aborted",
-              },
+              metadata: { ...message.metadata, ...closedOn(restarted) },
             },
             true,
           ).catch(this.#onError),
@@ -1893,7 +1903,43 @@ export class ChatRecords {
         cutOff.push(session.id);
       }
     }
-    for (const { id } of chat.fold.chat().sessions) {
+    for (const session of chat.fold.chat().sessions) {
+      const { id } = session;
+      const unmarked = cutOff.includes(id)
+        ? undefined
+        : unmarkedCutOff(chat.fold.chat(), session, {
+            device: this.device,
+            now,
+          });
+      if (unmarked) {
+        if (!unmarked.hasBegun) {
+          settling.push(
+            this.#log(chat, id, {
+              t: "turnBegan",
+              at: now,
+              turn: unmarked.message,
+            }).catch(this.#onError),
+          );
+        }
+        settling.push(
+          this.#message(
+            chat,
+            {
+              id: StoreId.newMessageId(),
+              metadata: {
+                ...closedOn(isSinceLaunch(unmarked.at)),
+                createdAt: now,
+                modelId: SYNTHETIC_MODEL_ID,
+                providerId: "system",
+                sessionId: id,
+                synthetic: true,
+              },
+              role: "assistant",
+            },
+            true,
+          ).catch(this.#onError),
+        );
+      }
       // One a power cut takes is written again at the next open.
       const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
       if (ended) {
@@ -1906,6 +1952,7 @@ export class ChatRecords {
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {
         publisher.publish("sessions.cutOff", {
+          at: now,
           id: chat.id,
           sessionIds: cutOff,
         });

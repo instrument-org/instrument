@@ -746,6 +746,22 @@ async function modelErrors() {
         onContinue={none}
       />,
     )}`,
+    `- Instrument quit or crashed just as a task finished, before the chat answered: ${await seen(
+      <TaskEventNote
+        data={{
+          events: [
+            {
+              sessionId: "ses_01K4M7V0A7T2B9S6QH4Z3X1C5D" as StoreId.Session, // branded; the note only keys on it
+              status: "done",
+              title: "<task>",
+            },
+          ],
+          foundAtLaunch: true,
+          quiet: true,
+        }}
+        onContinue={none}
+      />,
+    )}`,
     `- The process that runs chats crashed and restarted while a task was running, the window open throughout: ${await seen(
       <TaskEventNote
         data={{

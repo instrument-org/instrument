@@ -10,7 +10,9 @@ import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
 import {
   isAppClosedNote,
+  isFoundAtLaunchNote,
   isQuietTaskNote,
+  isTaskNoteShown,
   lastBeforeClosing,
 } from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
@@ -326,7 +328,9 @@ export function turnsOf(
   // A task's finish that waits for the rest of its box, or its turn's end on a
   // folder card, draws nothing, and must neither open a turn nor sit between a
   // reply and what follows it.
-  const messages = all.filter((message) => !isQuietTaskNote(message));
+  const messages = all.filter(
+    (message) => !isQuietTaskNote(message) || isFoundAtLaunchNote(message),
+  );
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
   const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);
@@ -1410,8 +1414,8 @@ function isVideoRow(row: TurnRow): boolean {
 
 /**
  * The note at the end of a session that offers to go on: the app closed on
- * the chat's tasks alone, its last reply being finished or its last message
- * one nothing had answered. A reply that was cut off too, or that failed,
+ * the chat's tasks alone, or before the chat heard of one, its last reply
+ * being finished or its last message one nothing had answered. A reply that was cut off too, or that failed,
  * offers it on its own row.
  */
 function noteToContinueAt(
@@ -1421,7 +1425,7 @@ function noteToContinueAt(
   const last = lastBeforeClosing(messages);
   return note &&
     last &&
-    isAppClosedNote(note) &&
+    (isAppClosedNote(note) || isFoundAtLaunchNote(note)) &&
     !hasError(last) &&
     !endedOnClosedCall(last)
     ? note
@@ -1674,9 +1678,7 @@ function drawsNote(part: SessionMessagePart.DataPart): boolean {
       return isModelSwitch(part.data);
     }
     case "data-taskEvent": {
-      return part.data.events.some(
-        (event) => event.stoppedBy === "app" || event.stoppedBy === "person",
-      );
+      return isTaskNoteShown(part.data);
     }
     default: {
       return true;

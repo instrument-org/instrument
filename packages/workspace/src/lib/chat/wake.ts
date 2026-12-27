@@ -23,7 +23,15 @@ import { openAsksOf } from "./open-asks";
 import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
 import { getChatState } from "../chat-record";
-import { chatDir, resolveChat, sessionOfChat } from "../record-folders";
+import {
+  chatDir,
+  chatIds,
+  chatLoggedSince,
+  resolveChat,
+  sessionOfChat,
+} from "../record-folders";
+import { chatRecords } from "../records/chat-records";
+import { type TurnOutcome } from "../records/recorded-turns";
 import { shellPath } from "../workspace-fs-layout";
 import { sessionLayout } from "../session-layout";
 import { ChatReads } from "../chat-reads";
@@ -34,7 +42,15 @@ import { closeAgentBrowserSessionsForSessions } from "../agent-browser-cleanup";
 import { processStopsSettled } from "../background-processes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
-import { isWorking, latestStep, leftRunning, ownMessages } from "./activity";
+import {
+  isWorking,
+  latestStep,
+  leftRunning,
+  ownMessages,
+  type SessionRef,
+} from "./activity";
+import { chatDigest, markChatUnread } from "./chats";
+import { type LeftRunning } from "./left-running";
 import { latestStepIn } from "./step-label";
 import { appWakeNote } from "../chat-app-changes";
 import { listChatIds } from "./chat-records";
@@ -47,13 +63,14 @@ import {
 } from "./children";
 import { stepInFlight } from "./in-flight";
 import { taskBoxOf } from "./task-box-line";
-import { lastAssistantText } from "./latest-session";
+import { lastAssistantText, withoutEarlierReplies } from "./latest-session";
 import {
   appClosedLine,
   cutShort,
   endedByRestart,
   endedWithoutWords,
   restartedLine,
+  type TaskEnding,
 } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
@@ -79,6 +96,7 @@ import {
   askedFromElsewhere,
   newsOfAsks,
   runsElsewhere,
+  toldOf,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
@@ -181,8 +199,9 @@ export function startChatWake(
       endMayWake(payload.notice)
         ? holdWake(payload.id)
         : undefined;
+    const endedAt = getCurrentDate();
     previous = previous
-      .then(() => onSessionDone(payload, workspaceRef))
+      .then(() => onSessionDone({ ...payload, endedAt }, workspaceRef))
       .catch((error: unknown) => {
         report(error);
       })
@@ -190,9 +209,9 @@ export function startChatWake(
   });
   // A crash ends tasks without the quit's note, so the chat hears of them
   // as the next launch finds them cut off, in the same note a quit writes.
-  publisher.subscribe("sessions.cutOff", ({ id, sessionIds }) => {
+  publisher.subscribe("sessions.cutOff", (cutOff) => {
     previous = previous
-      .then(() => noteTasksCutOffByCrash(id, sessionIds))
+      .then(() => noteTasksCutOffByCrash(cutOff))
       .catch((error: unknown) => {
         report(error);
       });
@@ -219,6 +238,14 @@ export function startChatWake(
         report(error);
       });
   });
+  // Only what ended before now: a task that ends from here on tells its chat
+  // itself.
+  const startedAt = getCurrentDate();
+  previous = previous
+    .then(() => noteTasksLeftUntold(startedAt))
+    .catch((error: unknown) => {
+      report(error);
+    });
   // What no arrival brings again is looked for at launch: this computer's
   // asks left open, and asks of this computer that reached it while it was
   // closed or that it took and has not started.
@@ -397,14 +424,20 @@ export async function noteTasksInterruptedByQuit(
 /**
  * Writes a chat the note a quit writes, for its tasks a process that ended
  * without quitting (a crash, a force quit, the power going) left cut off,
- * and marks each as stopped by the app. A task whose turn already ended on
- * a stop is left out: the quit or the person that stopped it said so. The
- * note starts no turn, as the quit's does.
+ * and marks each as stopped by the app when it was found so (`at`). A task
+ * whose turn already ended on a stop is left out: the quit or the person that
+ * stopped it said so. So is one sent more since, which has gone on. The note
+ * starts no turn, as the quit's does.
  */
-async function noteTasksCutOffByCrash(
-  id: ChatId,
-  sessionIds: readonly StoreId.Session[],
-): Promise<void> {
+async function noteTasksCutOffByCrash({
+  at,
+  id,
+  sessionIds,
+}: {
+  at: Date;
+  id: ChatId;
+  sessionIds: readonly StoreId.Session[];
+}): Promise<void> {
   const chatId = resolveChat(id);
   const chatSessionId = chatId ? sessionOfChat(chatId) : undefined;
   if (
@@ -418,7 +451,12 @@ async function noteTasksCutOffByCrash(
     await Promise.all(
       sessionIds.map(async (sessionId) => {
         const task = await childTask(chatId, sessionId);
-        return task && task.stoppedBy === undefined ? task : undefined;
+        const turns = await ChatReads.turns({ chatId, sessionId });
+        return task &&
+          task.stoppedBy === undefined &&
+          !turns.unwrapOr([]).some((turn) => turn.at > at)
+          ? task
+          : undefined;
       }),
     )
   ).filter((task) => task !== undefined);
@@ -429,7 +467,7 @@ async function noteTasksCutOffByCrash(
     (await reportedHere(tasks)).map(interruptedEvent),
   );
   await Promise.all(
-    tasks.map((task) => markTaskStopped(chatId, task.id, "app")),
+    tasks.map((task) => markTaskStopped(chatId, task.id, "app", at)),
   );
   if (events.length === 0) {
     return;
@@ -439,6 +477,108 @@ async function noteTasksCutOffByCrash(
     type: "data-taskEvent",
   });
 }
+
+/** How long before a start a task's turn can have ended and its chat still be told. */
+const UNTOLD_LOOK_BACK_MS = ms("1 day");
+
+/**
+ * Writes each chat a note of its tasks that ended a turn on this computer
+ * within a day before this process started, at `startedAt`, and that it was
+ * never told of, since the app closed before the wake reached it, or, for a
+ * turn since the app launched (`launchedAt`), chats restarted. The note
+ * starts no turn: the chat is marked unread, and the person goes on from it.
+ * A turn that was stopped, cut off or came to rest on a card is left out: a
+ * stop and a crash leave notes of their own, and a card is up for the person
+ * already.
+ */
+export async function noteTasksLeftUntold(startedAt: Date): Promise<void> {
+  const since = startedAt.getTime() - UNTOLD_LOOK_BACK_MS;
+  for (const chatId of chatIds()) {
+    try {
+      if (await chatLoggedSince(chatId, chatRecords().device, since)) {
+        await noteTasksUntoldIn(chatId, { since, startedAt });
+      }
+    } catch (error) {
+      report(error);
+    }
+  }
+}
+
+async function noteTasksUntoldIn(
+  chatId: ChatId,
+  { since, startedAt }: { since: number; startedAt: Date },
+): Promise<void> {
+  const chatSessionId = sessionOfChat(chatId);
+  // From the index, so a chat with no tasks costs no read of its records.
+  const digest = chatSessionId && (await chatDigest(chatId, chatSessionId));
+  if (!digest || digest.tasks.length === 0) {
+    return;
+  }
+  // Earlier versions too: a note an edited message took out was still told.
+  const said = await ChatReads.transcript({
+    chatId,
+    earlierVersions: true,
+    sessionId: chatSessionId,
+  });
+  if (said.isErr() || said.value.length === 0) {
+    return;
+  }
+  const { launchedAt } = chatRecords();
+  const untold: { at: Date; event: TaskEvent }[] = [];
+  for (const task of await listChildTasks(chatId)) {
+    const ref = { chatId, sessionId: task.id };
+    const turn = (await ChatReads.turns(ref)).unwrapOr([]).at(-1);
+    const ended = turn?.ended;
+    const toldAt = toldOf(said.value, task.id).lastAt;
+    if (
+      !ended ||
+      turn.device !== chatRecords().device ||
+      !TOLD_BY_WAKE.has(ended.how) ||
+      ended.at.getTime() < since ||
+      ended.at >= startedAt ||
+      (toldAt !== undefined && toldAt >= ended.at) ||
+      (await askedFromElsewhere(chatId, task.id))
+    ) {
+      continue;
+    }
+    untold.push({
+      at: ended.at,
+      event: {
+        ...(await endedEvent(task, await latestTurnOutcome(ref))),
+        ...(launchedAt && ended.at >= launchedAt && { restarted: true }),
+      },
+    });
+  }
+  if (untold.length === 0) {
+    return;
+  }
+  const events = sort(untold, ({ at }) => at.getTime()).map(
+    ({ event }) => event,
+  );
+  const boxes = await Promise.all(
+    events.map((event) => restOfBox(chatId, event.sessionId)),
+  );
+  const earlier = unique(boxes.flatMap((box) => box.earlier)).filter(
+    (handle) => !events.some((event) => event.handle === handle),
+  );
+  await saveNote(chatId, chatSessionId, {
+    data: {
+      ...(earlier.length > 0 && { earlier }),
+      events,
+      foundAtLaunch: true,
+      quiet: true,
+    },
+    type: "data-taskEvent",
+  });
+  await markChatUnread(chatId, { byUser: false });
+}
+
+/** How a task's turn ends that its chat hears of by a wake alone. */
+const TOLD_BY_WAKE: ReadonlySet<string> = new Set<TurnOutcome>([
+  "failed",
+  "finished",
+  "limit",
+]);
 
 /**
  * Ends the calls a task's last step left open as cut off by the app closing
@@ -493,7 +633,12 @@ async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
   const ref = { sessionId: task.id, chatId: task.chatId };
   const usage = await getUsageSummary(task.chatId, { sessionId: task.id });
   const running = leftRunning(task.id);
-  const messages = await ownMessages(ref);
+  // At a quit the turn is still at work, and no less the one to tell of.
+  const turns = await ChatReads.turns(ref);
+  const messages = withoutEarlierReplies(
+    await ownMessages(ref),
+    turns.unwrapOr([]),
+  );
   const step = latestStepIn(messages);
   const restarted = endedByRestart(messages);
   return {
@@ -614,10 +759,13 @@ async function checkStalls(
 
 async function onSessionDone(
   {
+    endedAt,
     id,
     notice: stop,
     sessionId,
   }: {
+    /** When its turn ended here, which this can come seconds after; none for one another computer ran. */
+    endedAt?: Date;
     id: ChatId;
     notice?: StopNotice;
     sessionId: StoreId.Session;
@@ -640,26 +788,15 @@ async function onSessionDone(
   // beside the turn's, is waited out first, so what it ends is not named.
   await processStopsSettled(sessionId);
   const running = leftRunning(sessionId);
-  // What the task's agent said, never what the chat said before it.
-  const said = await lastAssistantText(ref);
-  // A turn cut short, or with no words, ended on a stop, a limit, or a model
-  // error, and the note has to say which: the chat continues one of those
-  // with `instrument task send`, and leaves one the user stopped alone.
-  const ending =
-    said === undefined ? await endedWithoutWords(ref) : await cutShort(ref);
-  // What the task cannot go on without, read the same way and listed apart
-  // from its words, so a turn that ended blocked reads as waiting rather than
-  // finished and the fence is not said twice. A card it ran into that is still
-  // up is one too, whatever it said; a stopped turn waits on none, since the
-  // person's Stop takes it off its cards.
+  const outcome = await latestTurnOutcome(ref);
+  // A card it ran into that is still up is something it cannot go on without,
+  // whatever it said; a stopped turn waits on none, since the person's Stop
+  // takes it off its cards.
   const cards = stop ? [] : await openAsksOf(chatId, sessionId);
-  const needs = [
-    ...(said === undefined ? [] : needsNamedIn(said)),
-    ...cards.map(cardNeed),
-  ];
-  // The computer running it marks its own stop.
+  // The computer running it marks its own stop, as of the turn's end, so what
+  // the task was sent since is not stopped by it.
   if (stop && !(await runsElsewhere(chatId, sessionId))) {
-    await markTaskStopped(chatId, sessionId, stop.by);
+    await markTaskStopped(chatId, sessionId, stop.by, endedAt);
   }
   // The pages it leaves open, which the chat may show the user.
   const tabs = await openTabsOf(ref);
@@ -680,48 +817,14 @@ async function onSessionDone(
     return;
   }
 
-  const usage = await getUsageSummary(chatId, { sessionId });
-  // The task works in the chat's folder with the chat's folders, so what it
-  // said names every path the way the chat reads it.
-  const receipt = said;
-  // What the task said it made, read from the whole receipt before the
-  // ceiling cuts it: the fence is the receipt's last lines, and a long
-  // receipt would otherwise lose it. The note carries the receipt itself;
-  // this is for the card, which draws the files as chips.
-  const files = receipt === undefined ? [] : filesNamedIn(receipt);
-  const summary =
-    receipt === undefined
-      ? undefined
-      : cutText(
-          needs.length > 0 ? withoutNeedsFences(receipt) : receipt,
-          WAKE_SUMMARY_MAX_LENGTH,
-          `\`${TASK_COMMAND.name} log ${task.handle}\` has the rest`,
-        );
-  const event: TaskEvent = {
-    activeMs: usage.activeMs,
-    cachedTokens: usage.inputTokenDetails.cacheReadTokens,
-    ...(ending
-      ? {
-          ended:
-            stop?.by === "person"
-              ? `Stopped by the user${ending.stoppedWhile ? ` while ${ending.stoppedWhile}` : ""}`
-              : ending.line,
-        }
-      : {}),
-    ...(files.length > 0 ? { files } : {}),
-    handle: task.handle,
-    ...(needs.length > 0 ? { needs } : {}),
-    ...(refused.length > 0 ? { refused } : {}),
-    ...(ending?.resumable ? { resumable: true } : {}),
-    ...(running.length > 0 ? { running } : {}),
-    status: ending?.failed ? "error" : "done",
-    ...(stop?.by === "person" ? { stoppedBy: stop.by } : {}),
-    summary,
-    sessionId,
-    ...(tabs.length > 0 ? { tabs } : {}),
-    title: task.title,
-    tokens: usage.inputTokens + usage.outputTokens,
-  };
+  const event = await endedEvent(task, {
+    ...outcome,
+    cards,
+    refused,
+    running,
+    stoppedByPerson: stop?.by === "person",
+    tabs,
+  });
   if (stop?.by === "person") {
     const chatSessionId = sessionOfChat(chatId);
     const box = stop.wholeChat ? undefined : await restOfBox(chatId, sessionId);
@@ -740,10 +843,96 @@ async function onSessionDone(
   await tellOfEnd(chatId, event, workspaceRef, {
     onFolderCard:
       cards.length > 0 &&
-      needs.length === cards.length &&
+      event.needs?.length === cards.length &&
       cards.every(isOpenFolderCardHere) &&
       (await endedAsking(ref)),
   });
+}
+
+/** What a task said in the turn it ended last, and how that turn ended where its words don't say. */
+interface TaskOutcome {
+  ending: TaskEnding | undefined;
+  said: string | undefined;
+}
+
+async function latestTurnOutcome(ref: SessionRef): Promise<TaskOutcome> {
+  // What the task's agent said, never what the chat said before it.
+  const said = await lastAssistantText(ref);
+  // A turn cut short, or with no words, ended on a stop, a limit, or a model
+  // error, and the note has to say which: the chat continues one of those
+  // with `instrument task send`, and leaves one the user stopped alone.
+  const ending =
+    said === undefined ? await endedWithoutWords(ref) : await cutShort(ref);
+  return { ending, said };
+}
+
+/** What a chat is told of a turn a task of its ended. */
+async function endedEvent(
+  task: ChatTask,
+  {
+    cards = [],
+    ending,
+    refused = [],
+    running = [],
+    said,
+    stoppedByPerson = false,
+    tabs = [],
+  }: TaskOutcome & {
+    /** The cards it ran into that are still up. */
+    cards?: Ask[];
+    refused?: string[];
+    running?: LeftRunning[];
+    stoppedByPerson?: boolean;
+    tabs?: NonNullable<TaskEvent["tabs"]>;
+  },
+): Promise<TaskEvent> {
+  // What the task cannot go on without, listed apart from its words, so a
+  // turn that ended blocked reads as waiting rather than finished and the
+  // fence is not said twice.
+  const needs = [
+    ...(said === undefined ? [] : needsNamedIn(said)),
+    ...cards.map(cardNeed),
+  ];
+  const usage = await getUsageSummary(task.chatId, { sessionId: task.id });
+  // What the task said it made, read from the whole receipt before the
+  // ceiling cuts it: the fence is the receipt's last lines, and a long
+  // receipt would otherwise lose it. The note carries the receipt itself;
+  // this is for the card, which draws the files as chips. The task works in
+  // the chat's folder with the chat's folders, so what it said names every
+  // path the way the chat reads it.
+  const files = said === undefined ? [] : filesNamedIn(said);
+  const summary =
+    said === undefined
+      ? undefined
+      : cutText(
+          needs.length > 0 ? withoutNeedsFences(said) : said,
+          WAKE_SUMMARY_MAX_LENGTH,
+          `\`${TASK_COMMAND.name} log ${task.handle}\` has the rest`,
+        );
+  return {
+    activeMs: usage.activeMs,
+    cachedTokens: usage.inputTokenDetails.cacheReadTokens,
+    ...(ending
+      ? {
+          ended: stoppedByPerson
+            ? `Stopped by the user${ending.stoppedWhile ? ` while ${ending.stoppedWhile}` : ""}`
+            : ending.line,
+        }
+      : {}),
+    ...(files.length > 0 ? { files } : {}),
+    handle: task.handle,
+    ...(needs.length > 0 ? { needs } : {}),
+    ...(refused.length > 0 ? { refused } : {}),
+    ...(ending?.resumable ? { resumable: true } : {}),
+    ...(running.length > 0 ? { running } : {}),
+    status: ending?.failed ? "error" : "done",
+    ...(stoppedByPerson ? { stoppedBy: "person" } : {}),
+    summary,
+    sessionId: task.id,
+    ...(tabs.length > 0 ? { tabs } : {}),
+    title: task.title,
+    tokens: usage.inputTokens + usage.outputTokens,
+  };
 }
 
 /**
@@ -788,8 +977,10 @@ async function tellOfEnd(
 /**
  * The other tasks in a task's box, by handle: those still working on this
  * computer, and those whose finish was told in a quiet note no wake has
- * answered for. One on another computer holds nobody back, since a computer
- * that goes to sleep partway says nothing for as long as it sleeps.
+ * answered for, a launch's note counting as one: the person's Continue on it,
+ * or whatever they send next, asks for its answer. One on another computer
+ * holds nobody back, since a computer that goes to sleep partway says nothing
+ * for as long as it sleeps.
  */
 async function restOfBox(
   chatId: ChatId,
@@ -823,7 +1014,7 @@ async function restOfBox(
       for (const { needs, sessionId: told } of part.data.quiet
         ? part.data.events
         : []) {
-        if (needs?.length) {
+        if (needs?.length || part.data.foundAtLaunch) {
           quiet.delete(told);
         } else {
           quiet.add(told);

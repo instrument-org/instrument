@@ -3,7 +3,7 @@ import {
   isInterruptedByRestart,
 } from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type Stopper } from "../../schemas/stop-notice";
 import { isToolPart } from "../is-tool-part";
@@ -53,14 +53,47 @@ export function isStopNote(message: NoteLike): boolean {
 
 /**
  * Whether a message is a note of tasks that finished while others in their
- * box work on, or of one that ended on a folder card. It starts no turn, and
- * nothing in the chat shows it.
+ * box work on, of one that ended on a folder card, or of ones a launch found
+ * (`isFoundAtLaunchNote`). It starts no turn, and nothing in the chat shows
+ * it but the last.
  */
 export function isQuietTaskNote(message: NoteLike): boolean {
   return (
     isTaskNote(message) &&
-    message.parts.every(
+    newsIn(message).every(
       (part) => part.type === "data-taskEvent" && part.data.quiet === true,
+    )
+  );
+}
+
+/**
+ * Whether a message is the note a launch writes of tasks that ended just
+ * before the app closed. It starts no turn, and the chat shows it, with the
+ * offer to go on from it.
+ */
+export function isFoundAtLaunchNote(message: NoteLike): boolean {
+  return (
+    isTaskNote(message) &&
+    newsIn(message).every(
+      (part) =>
+        part.type === "data-taskEvent" && part.data.foundAtLaunch === true,
+    )
+  );
+}
+
+/**
+ * Whether the chat shows a note about its tasks. One that woke the chat is
+ * followed by the reply, which says it. One of a stop or found at launch
+ * wakes nothing, so it is the only word in the chat that the task ended.
+ */
+export function isTaskNoteShown({
+  events,
+  foundAtLaunch,
+}: SessionMessageDataPart.TaskEventDataPart): boolean {
+  return (
+    foundAtLaunch === true ||
+    events.some(
+      ({ stoppedBy }) => stoppedBy === "app" || stoppedBy === "person",
     )
   );
 }
@@ -74,7 +107,7 @@ export function isAppClosedNote(message: NoteLike): boolean {
 export function isRestartNote(message: NoteLike): boolean {
   return (
     isAppClosedNote(message) &&
-    message.parts.every(
+    newsIn(message).every(
       (part) =>
         part.type === "data-taskEvent" &&
         part.data.events.every((event) => event.restarted === true),
@@ -86,10 +119,11 @@ function namesOnlyTasksStoppedBy(
   message: NoteLike,
   stoppers: readonly Stopper[],
 ): boolean {
+  const news = newsIn(message);
   return (
     message.role === "user" &&
-    message.parts.length > 0 &&
-    message.parts.every(
+    news.length > 0 &&
+    news.every(
       (part) =>
         part.type === "data-taskEvent" &&
         // One that ends a box others finished in wakes the chat for them.
@@ -104,11 +138,22 @@ function namesOnlyTasksStoppedBy(
 }
 
 /** Whether a message is only news of tasks, which nobody typed. */
-export function isTaskNote({ parts, role }: NoteLike): boolean {
+export function isTaskNote(message: NoteLike): boolean {
+  const news = newsIn(message);
   return (
-    role === "user" &&
-    parts.length > 0 &&
-    parts.every(({ type }) => type === "data-taskEvent")
+    message.role === "user" &&
+    news.length > 0 &&
+    news.every(({ type }) => type === "data-taskEvent")
+  );
+}
+
+/**
+ * A message's parts but those that go with it whoever wrote it: the layout
+ * and the open questions a note is saved with, which leave it the note it is.
+ */
+function newsIn({ parts }: NoteLike) {
+  return parts.filter(
+    ({ type }) => SessionMessageDataPart.kindOf(type)?.author !== "any",
   );
 }
 

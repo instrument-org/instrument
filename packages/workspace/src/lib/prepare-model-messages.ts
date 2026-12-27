@@ -154,7 +154,7 @@ function occupancyOf(
   return contextOccupancyFromMessages(
     messages,
     removeCrossModelReasoningDetails({
-      messages: dropUnsent(alphabetical(messages, (message) => message.id)),
+      messages: dropUnsent(messages),
       model,
     }).messages,
   );
@@ -777,9 +777,9 @@ export async function prepareModelMessages({
   const orderedMessages = dropUnsent([
     // ulid sorts oldest to newest
     ...alphabetical(contextMessages, (message) => message.id),
-    ...withSwitchesOnUserTurns(
-      alphabetical(nonContextMessages, (message) => message.id),
-    ),
+    // In the history's own order, which is not the ids' where a message was
+    // asked of two computers (`inRunOrder`).
+    ...withSwitchesOnUserTurns(nonContextMessages),
   ]);
 
   const portableMessagesResult = removeCrossModelReasoningDetails({

@@ -1,6 +1,5 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { APICallError, type ModelMessage } from "ai";
-import { alphabetical } from "radashi";
 
 import crypto from "node:crypto";
 
@@ -53,10 +52,7 @@ export function mediaDigest(bytes: Buffer) {
 export function standingRefusals(
   messages: readonly SessionMessage.WithParts[],
 ) {
-  const replies = alphabetical(
-    messages.filter((message) => message.role === "assistant"),
-    (message) => message.id,
-  );
+  const replies = messages.filter((message) => message.role === "assistant");
   const standing: StandingRefusals = new Map();
   replies.forEach((reply, index) => {
     const refused = reply.metadata.refusedMedia ?? [];
@@ -123,10 +119,7 @@ export async function blamedMedia({
   ) {
     return [];
   }
-  const accepted = alphabetical(
-    history.filter(isAccepted),
-    (message) => message.id,
-  ).at(-1);
+  const accepted = history.findLast(isAccepted);
   if (accepted !== undefined && isFrom(accepted, model)) {
     return newlyCarried(messages);
   }

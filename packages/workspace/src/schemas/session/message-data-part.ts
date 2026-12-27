@@ -1342,14 +1342,22 @@ export namespace SessionMessageDataPart {
     /**
      * On the note that wakes the chat once a box of tasks is through, the
      * handles of those that finished before it, each told in a quiet note the
-     * chat has not been woken for: the answer to give covers them too.
+     * chat has not been woken for: the answer to give covers them too. On a
+     * launch's note (`foundAtLaunch`) as well, which is answered in its place.
      */
     earlier: z.array(z.string()).optional(),
     /**
+     * Written as the app launched, for tasks that ended just before it
+     * closed, which kept the chat from being told. Such a note is `quiet`
+     * too, which is all an earlier build reads of it: it starts no turn. The
+     * transcript shows it, since no reply says what it does.
+     */
+    foundAtLaunch: z.literal(true).optional(),
+    /**
      * Written without waking the chat: others in the task's box are still
-     * working (`stillWorking`), or the task ended on a folder card, which
-     * tells the person itself. It starts no turn; any turn begun meanwhile
-     * reads it.
+     * working (`stillWorking`), the task ended on a folder card, which
+     * tells the person itself, or a launch found it (`foundAtLaunch`). It
+     * starts no turn; any turn begun meanwhile reads it.
      */
     quiet: z.literal(true).optional(),
     /** The handles of the tasks in the same box still working as it was written. */
@@ -1483,7 +1491,9 @@ export namespace SessionMessageDataPart {
           /**
            * With `stoppedBy` `app`, what ended the turn was a run of the
            * workspace's host process ending while the app stayed open. An
-           * earlier build reads `app` alone, as the app quitting.
+           * earlier build reads `app` alone, as the app quitting. On a
+           * launch's note (`foundAtLaunch`), what kept the chat from being
+           * told was such a run ending, once the turn had.
            */
           restarted: z.literal(true).optional(),
           /**

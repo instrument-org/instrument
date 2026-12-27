@@ -148,6 +148,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * sweep has settled them. A clean quit settles its turns itself.
    */
   "sessions.cutOff": {
+    /** When the sweep found them so. */
+    at: Date;
     id: ChatId;
     sessionIds: StoreId.Session[];
   };

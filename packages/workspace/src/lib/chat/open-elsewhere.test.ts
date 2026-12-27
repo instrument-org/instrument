@@ -458,16 +458,15 @@ describe("a turn that computer's app crashed in", () => {
   it("runs again there once it replies to the same message since", async () => {
     const TWO_HOURS = 2 * 60 * 60 * 1000;
     await studioIs("awake");
-    await asStudio(chatId, (records) =>
-      records.appendMessage(chatId, {
+    await asStudio(chatId, async (records) => {
+      await records.appendMessage(chatId, {
         id: StoreId.newMessageId(),
         metadata: { createdAt: new Date(Date.now() - TWO_HOURS), sessionId },
         role: "user",
-      }),
-    );
-    expect(await turnElsewhere(chatId)).toBeUndefined();
-    await asStudio(chatId, (records) =>
-      records.appendMessage(chatId, {
+      });
+      await chatRecords().catchUp(chatId);
+      expect(await turnElsewhere(chatId)).toBeUndefined();
+      await records.appendMessage(chatId, {
         id: StoreId.newMessageId(),
         metadata: {
           createdAt: new Date(),
@@ -478,8 +477,8 @@ describe("a turn that computer's app crashed in", () => {
           sessionId,
         },
         role: "assistant",
-      }),
-    );
+      });
+    });
     expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
   });
 

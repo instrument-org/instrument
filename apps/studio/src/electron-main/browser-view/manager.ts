@@ -378,11 +378,15 @@ export interface BrowserViewManager {
       url: string;
     }) => void,
   ) => void;
-  // Has `placeOf` asked, as a page opens another, whether it is an agent's
-  // page with no tab, and where what it opens goes then: the manager hands
-  // it there in place of the window's word of it.
-  whenTablessPageOpens: (
-    placeOf: (opener: BrowserTargetId) => PopupPlace | undefined,
+  // Has `placeOf` asked, as a page opens another, where what it opens goes
+  // when main places it, which is always an agent's: the manager hands it
+  // there in place of the window's word of it. `byAgent` is whether an agent
+  // was the last to use the page.
+  whenAgentPageOpens: (
+    placeOf: (
+      opener: BrowserTargetId,
+      use: { byAgent: boolean },
+    ) => PopupPlace | undefined,
   ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
@@ -715,9 +719,9 @@ function createBrowserViewManager(): BrowserViewManager {
   const closingHosts = new Set<number>();
   // Called when a page has no window to go to (`whenNoHost`).
   let openHost: (() => void) | undefined;
-  // Where what an agent's page with no tab opens goes (`whenTablessPageOpens`).
-  let tablessPopupPlace:
-    | Parameters<BrowserViewManager["whenTablessPageOpens"]>[0]
+  // Where what an agent's page opens goes, when main places it (`whenAgentPageOpens`).
+  let agentPopupPlace:
+    | Parameters<BrowserViewManager["whenAgentPageOpens"]>[0]
     | undefined;
   // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
   let hiddenPageChanged:
@@ -1096,16 +1100,15 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      const isAgentLast = agentUsedPageLast({
+        guarded: focusGuard.isGuarded(targetId),
+        lastAgentCommandAt: entry.lastAgentCommandAt,
+        userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
+      });
       // No person has a page with no tab in front of them, so what it opens
       // is its agent's.
-      const place = tablessPopupPlace?.(targetId);
-      const byAgent =
-        place !== undefined ||
-        agentUsedPageLast({
-          guarded: focusGuard.isGuarded(targetId),
-          lastAgentCommandAt: entry.lastAgentCommandAt,
-          userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
-        });
+      const place = agentPopupPlace?.(targetId, { byAgent: isAgentLast });
+      const byAgent = place !== undefined || isAgentLast;
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
@@ -1867,9 +1870,8 @@ function createBrowserViewManager(): BrowserViewManager {
    * only where it is drawn is ours. It goes in a view in the opener's window,
    * hidden until a slot shows its tab (`placePopup`), and is bound as an entry
    * with no `<webview>` to attach, so an agent reaches it as any tab. An
-   * agent's popup opens behind, or where `place` puts one from a page with no
-   * tab, named in its next result; a person's opens in front, as a browser's
-   * does.
+   * agent's popup opens behind, or where `place` puts one that main places,
+   * named in its next result; a person's opens in front, as a browser's does.
    */
   function adoptPopup(
     opener: BrowserEntry,
@@ -3293,8 +3295,8 @@ function createBrowserViewManager(): BrowserViewManager {
     whenNoHost: (open) => {
       openHost = open;
     },
-    whenTablessPageOpens: (placeOf) => {
-      tablessPopupPlace = placeOf;
+    whenAgentPageOpens: (placeOf) => {
+      agentPopupPlace = placeOf;
     },
     whenHiddenPageChanges: (changed) => {
       hiddenPageChanged = changed;

@@ -959,11 +959,11 @@ describe("getBrowserViewManager", () => {
       const { guest } = attachGuest(host, targetId, 12570);
       guests.track(guest as unknown as WebContents, "webview");
       const place = vi.fn<PopupPlace>();
-      manager.whenTablessPageOpens((opener) =>
+      manager.whenAgentPageOpens((opener) =>
         opener === targetId ? place : undefined,
       );
       onTestFinished(() => {
-        manager.whenTablessPageOpens(() => undefined);
+        manager.whenAgentPageOpens(() => undefined);
       });
       vi.mocked(publisher.publish).mockClear();
       const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
@@ -993,7 +993,7 @@ describe("getBrowserViewManager", () => {
       { by: "an agent", isAgents: true },
       { by: "the person", isAgents: false },
     ])(
-      "notes the folder and address of a tab $by opens from the person's page only as an agent's",
+      "notes the folder and address of a tab $by opens from the person's page only as an agent's, and asks where it goes as theirs",
       async ({ isAgents }) => {
         const hostId = isAgents ? 1258 : 1259;
         const host = Object.assign(hostWith(hostId), {
@@ -1019,6 +1019,11 @@ describe("getBrowserViewManager", () => {
           await vi.advanceTimersByTimeAsync(100);
         }
         vi.mocked(publisher.publish).mockClear();
+        const placeOf = vi.fn(() => undefined);
+        manager.whenAgentPageOpens(placeOf);
+        onTestFinished(() => {
+          manager.whenAgentPageOpens(() => undefined);
+        });
         const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
         const url = "https://example.com/report.pdf";
         openFromPage({
@@ -1034,6 +1039,9 @@ describe("getBrowserViewManager", () => {
         const { tabId } = sent?.[1] as { tabId?: StoreId.Tab };
         const popup = tabId && browserTargetOf(tabId);
         expect(sent).toBeDefined();
+        expect(placeOf).toHaveBeenCalledExactlyOnceWith(targetId, {
+          byAgent: isAgents,
+        });
         expect(popup && openingOfPage(popup)).toEqual(
           isAgents ? { address: url } : undefined,
         );

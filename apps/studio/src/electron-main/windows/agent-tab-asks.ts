@@ -824,7 +824,7 @@ function keptGroupsTabs() {
 }
 
 /** The tab that has a page up. */
-function tabShowing(page: BrowserTargetId) {
+export function tabShowing(page: BrowserTargetId) {
   return keptGroupsTabs().find(
     (tab) =>
       tab.kind === "page" && browserTargetOrNull(visitIdOf(tab)) === page,

@@ -29,7 +29,7 @@ import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
 import {
   agentPages,
   closeTabsOfDownloads,
-  placeTablessPopups,
+  placeAgentPopups,
 } from "./agent-pages";
 
 /** What the browser answers a page's first navigation with, by its address. */
@@ -46,6 +46,8 @@ const main = vi.hoisted(() => ({
   groupsKept: new Set<() => void>(),
   /** The pages with a guest up, each with what hears it. */
   guests: new Map<string, EventEmitter>(),
+  isQuitting: false,
+  isWindowOpen: true,
   /** The pages a tab's guest was made for in main, by the tab's id. */
   madeForTabs: [] as string[],
   /** What each address does as a page is sent there. */
@@ -65,6 +67,9 @@ vi.mock("electron", async () => {
 });
 vi.mock("@/electron-main/lib/main-place", () => ({
   browserSessionDir: () => process.cwd(),
+}));
+vi.mock("@/electron-main/lib/quit", () => ({
+  isQuitApproved: () => main.isQuitting,
 }));
 vi.mock("@/electron-main/lib/tell-host", () => ({
   postToHost: (message: unknown) => main.posted.push(message),
@@ -120,6 +125,7 @@ vi.mock("@/electron-main/stores/workspace/tab-guests", async () => {
   };
 });
 vi.mock("@/electron-main/windows/app-window", () => ({
+  getAppWindows: () => (main.isWindowOpen ? [{}] : []),
   hostWindowForGroup: () => undefined,
   isGroupOnScreen: () => false,
   isListedOpen: () => true,
@@ -184,7 +190,7 @@ vi.mock("@/electron-main/browser-view/manager", () => {
           : Promise.resolve({}),
     },
     onTargetDestroyed,
-    whenTablessPageOpens: (placeOf: unknown) => {
+    whenAgentPageOpens: (placeOf: unknown) => {
       main.placeOf = placeOf;
     },
   };
@@ -224,6 +230,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   main.groups = {};
   main.guests.clear();
+  main.isQuitting = false;
+  main.isWindowOpen = true;
   main.madeForTabs = [];
   main.navigates = new Map<string, Navigated>([
     [URL_AT, () => Promise.resolve({ loaderId: "loader" })],
@@ -399,14 +407,15 @@ describe("a blank page an agent opens", () => {
   });
 });
 
-describe("what a page with no tab opens", () => {
-  const placeOf = (opener: BrowserTargetId) => {
-    placeTablessPopups();
+describe("what an agent's page opens", () => {
+  const placeOf = (opener: BrowserTargetId, { byAgent = true } = {}) => {
+    placeAgentPopups();
     // Main's own registration, handed over as the manager keeps it.
     const place = main.placeOf as (
       target: BrowserTargetId,
+      use: { byAgent: boolean },
     ) => PopupPlace | undefined;
-    return place(opener);
+    return place(opener, { byAgent });
   };
   const openerPage = () => {
     const tabId = StoreId.newTabId();
@@ -430,7 +439,7 @@ describe("what a page with no tab opens", () => {
     },
   };
 
-  it("is kept with no tab while its chat has none, its guest made in main, and its session told", () => {
+  it("is kept with no tab, from a page with none, while its chat has none, its guest made in main, and its session told", () => {
     const opener = openerPage();
     main.guests.set(browserTargetOf(popup), new Emitter());
 
@@ -450,7 +459,7 @@ describe("what a page with no tab opens", () => {
     ]);
   });
 
-  it("goes behind its chat's tab where that has one, the tab up staying up", () => {
+  it("goes behind its chat's tab, from a page with none, where the chat has one, the tab up staying up", () => {
     main.groups = chatTab;
     const opener = openerPage();
 
@@ -472,18 +481,88 @@ describe("what a page with no tab opens", () => {
     ]);
   });
 
-  it("is its window's to place where a tab shows the page, or no agent opened it", () => {
+  describe("from a page a tab shows", () => {
     const opener = openerPage();
-    main.groups = {
-      "tab-groups.v4/group:a": {
-        focused: 0,
-        sides: [
-          { tabs: [{ id: opener, kind: "page", url: URL_AT }], up: opener },
-        ],
-      },
-    };
+    const settings = { href: "/settings", id: "settings", kind: "screen" };
+    beforeEach(() => {
+      main.isWindowOpen = false;
+      main.groups = {
+        "tab-groups.v4/group:a": {
+          focused: 0,
+          sides: [
+            {
+              tabs: [
+                { id: opener, kind: "page", openedBy: chatId, url: URL_AT },
+                settings,
+              ],
+              up: opener,
+            },
+          ],
+        },
+      };
+    });
 
-    expect(placeOf(opener)).toBeUndefined();
+    it("goes behind that tab, as its chat's, with no window open, its session told once", () => {
+      placeOf(opener)?.({ isLoaded: false, tabId: popup, url: FILE_AT });
+
+      expect(chatsTabs()).toEqual([opener, popup, "settings"]);
+      expect(main.groups["tab-groups.v4/group:a"]).toMatchObject({
+        sides: [
+          {
+            tabs: [{}, { openedBy: chatId, url: FILE_AT }, settings],
+            up: opener,
+          },
+        ],
+      });
+      expect(keptTabs()).toEqual([]);
+      expect(main.posted).toEqual([
+        {
+          by,
+          from: opener,
+          tabId: popup,
+          type: "notePageOpenedTab",
+          url: FILE_AT,
+        },
+      ]);
+    });
+
+    it("is its window's to place while one is open", () => {
+      main.isWindowOpen = true;
+
+      expect(placeOf(opener)).toBeUndefined();
+    });
+
+    it("is not main's to place where a person used the page last", () => {
+      expect(placeOf(opener, { byAgent: false })).toBeUndefined();
+    });
+
+    it("takes its tab with it as it closes itself", () => {
+      const page = new Emitter();
+      main.guests.set(browserTargetOf(popup), page);
+      placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
+      expect(chatsTabs()).toContain(popup);
+
+      page.emit("destroyed");
+
+      expect(chatsTabs()).toEqual([opener, "settings"]);
+    });
+
+    it.each([
+      ["the app quits", { isQuitting: true }],
+      ["a window open since is to close it", { isWindowOpen: true }],
+    ])("keeps its tab where %s", (_label, since) => {
+      const page = new Emitter();
+      main.guests.set(browserTargetOf(popup), page);
+      placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
+
+      Object.assign(main, since);
+      page.emit("destroyed");
+
+      expect(chatsTabs()).toContain(popup);
+    });
+  });
+
+  it("is its window's to place from a page with no tab that is no chat's", () => {
     expect(placeOf(browserTargetOf(StoreId.newTabId()))).toBeUndefined();
   });
 });

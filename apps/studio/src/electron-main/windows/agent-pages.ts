@@ -9,6 +9,7 @@ import {
 } from "@/electron-main/browser-view/page-sessions";
 import { notePageOpenedTab } from "@/electron-main/browser-view/workspace-browser";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
+import { isQuitApproved } from "@/electron-main/lib/quit";
 import { postToHost } from "@/electron-main/lib/tell-host";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { onTabGroupsKept } from "@/electron-main/stores/workspace/kept-state";
@@ -25,8 +26,12 @@ import {
   agentChatTab,
   closeTabOfPage,
   guestHostOf,
+  tabShowing,
 } from "@/electron-main/windows/agent-tab-asks";
-import { hostWindowForGroup } from "@/electron-main/windows/app-window";
+import {
+  getAppWindows,
+  hostWindowForGroup,
+} from "@/electron-main/windows/app-window";
 import { firstVisitOf } from "@/shared/window/tab-history";
 import {
   AbsolutePathSchema,
@@ -203,58 +208,52 @@ async function openAt(
   }
 }
 
-/** Has what an agent's page with no tab opens go where `tablessPopupPlace` puts it. */
-export function placeTablessPopups(): void {
-  getBrowserViewManager().whenTablessPageOpens(tablessPopupPlace);
+/** Has what an agent's page opens go where `agentPopupPlace` puts it. */
+export function placeAgentPopups(): void {
+  getBrowserViewManager().whenAgentPageOpens(agentPopupPlace);
 }
 
 /**
- * Where what a page with no tab opens goes: behind its chat's tab, where the
- * chat has one in a tab group, and else kept with no tab, as the page that
- * opened it is. It is that page's session's from the start, and the session
- * is told of it. Undefined for a page a tab shows, or no agent's, whose
- * popup its window places.
+ * Where what an agent's page opens goes, when main places it. From a page
+ * with no tab: behind its chat's tab, where the chat has one in a tab group,
+ * and else kept with no tab, as the page that opened it is. From a page a
+ * tab shows, used last by an agent, with no window open: behind that tab, as
+ * its window would put it. It is the opener's session's from the start, and
+ * the session is told of it. Undefined for any other page, whose popup its
+ * window places.
  */
-function tablessPopupPlace(opener: BrowserTargetId): PopupPlace | undefined {
-  const session = sessionOfPage(opener);
+function agentPopupPlace(
+  opener: BrowserTargetId,
+  { byAgent }: { byAgent: boolean },
+): PopupPlace | undefined {
+  if (isPageInTab(opener)) {
+    const tab = tabShowing(opener);
+    return byAgent && tab?.group !== undefined && getAppWindows().length === 0
+      ? (popup) => {
+          openBehindTab(opener, tab, popup);
+          notePageOpenedTab(opener, { tabId: popup.tabId, url: popup.url });
+        }
+      : undefined;
+  }
   const chatId =
-    session?.by?.chatId ??
+    sessionOfPage(opener)?.by?.chatId ??
     tablessPages.list().find(({ targetId }) => targetId === opener)?.chatId;
-  if (chatId === undefined || isPageInTab(opener)) {
+  if (chatId === undefined) {
     return undefined;
   }
-  return ({ isLoaded, tabId, url }) => {
-    const guest = {
-      id: firstVisitOf(tabId),
-      ...(isLoaded ? { isLoaded } : { url }),
-    };
+  return (popup) => {
+    const { isLoaded, tabId, url } = popup;
     const chatTab = agentChatTab(chatId);
     if (chatTab === undefined) {
       if (!isLoaded) {
-        makeTabGuest(guest, hostWindowForGroup(undefined, chatId));
+        makeTabGuest(
+          { id: firstVisitOf(tabId), url },
+          hostWindowForGroup(undefined, chatId),
+        );
       }
       keepTablessPage({ chatId, tabId, url });
     } else {
-      askTabsInMain(
-        {
-          args: [
-            [
-              {
-                group: chatTab.group,
-                id: tabId,
-                openedAt: Date.now(),
-                openedBy: chatId,
-                openedUrl: url,
-                url,
-              },
-            ],
-            { after: chatTab.id },
-          ],
-          guest,
-          op: "addPages",
-        },
-        { host: guestHostOf(chatTab.group, chatId) },
-      );
+      openBehindTab(opener, { ...chatTab, openedBy: chatId }, popup);
     }
     notePageOpenedTab(opener, {
       ...(chatTab === undefined ? { noTab: true as const } : {}),
@@ -262,6 +261,55 @@ function tablessPopupPlace(opener: BrowserTargetId): PopupPlace | undefined {
       url,
     });
   };
+}
+
+/**
+ * Gives a popup its tab right after another, behind the tab up, marked as
+ * `openedBy`'s where that is a chat. One that closes itself takes its tab
+ * with it, which main sees to while no window is open to.
+ */
+function openBehindTab(
+  opener: BrowserTargetId,
+  {
+    group,
+    id,
+    openedBy,
+  }: Pick<
+    NonNullable<ReturnType<typeof tabShowing>>,
+    "group" | "id" | "openedBy"
+  >,
+  { isLoaded, tabId, url }: Parameters<PopupPlace>[0],
+) {
+  askTabsInMain(
+    {
+      args: [
+        [
+          {
+            group,
+            id: tabId,
+            openedAt: Date.now(),
+            ...(openedBy === undefined ? {} : { openedBy }),
+            openedUrl: url,
+            url,
+          },
+        ],
+        { after: id },
+      ],
+      guest: {
+        id: firstVisitOf(tabId),
+        ...(isLoaded ? { isLoaded } : { url }),
+      },
+      op: "addPages",
+    },
+    { host: guestHostOf(group, openedBy) },
+  );
+  if (isLoaded) {
+    getBrowserViewManager().onTargetDestroyed(browserTargetOf(tabId), () => {
+      if (getAppWindows().length === 0 && !isQuitApproved()) {
+        askTabsInMain({ args: [tabId, opener], op: "popupClosed" });
+      }
+    });
+  }
 }
 
 /** How long a page that was a file waits for its window to give it the tab that closes. */

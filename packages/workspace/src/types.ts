@@ -28,7 +28,7 @@ import { type AppConnectionStore } from "./lib/apps/connection-record";
 import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 import { type SignInPages } from "./lib/apps/sign-in-pages";
 import { type StoredAppKey } from "./lib/apps/origin-bound";
-import { type FinderEntry } from "./lib/chat/finder-entries";
+import { type FinderEntry } from "./schemas/finder-entry";
 import { type DeviceId } from "./lib/records/device-id";
 import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";

@@ -104,3 +104,4 @@ export {
   rewriteStoredPaths,
   type StoredPathRewrite,
 } from "./lib/rewrite-stored-paths";
+export { type FinderEntry, FinderEntrySchema } from "./schemas/finder-entry";

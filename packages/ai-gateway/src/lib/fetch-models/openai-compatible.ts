@@ -42,7 +42,11 @@ export function fetchAndParseOpenAICompatibleModels(
   onDropped?: OnDropped,
 ) {
   return Result.gen(function* () {
-    const data = yield* fetchOpenAICompatibleModels(config);
+    // A server on this computer answers at once, and what it has changes as
+    // models are downloaded to it, so its list is always read fresh.
+    const data = yield* fetchOpenAICompatibleModels(config, {
+      cache: !isLocalConnection(config),
+    });
     const listed = yield* listedModels(data, "data", config);
     const metadata = getProviderMetadata(config.type);
     const localImageInput = isLocalConnection(config)

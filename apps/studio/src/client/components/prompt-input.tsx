@@ -1,4 +1,4 @@
-import { useModelList } from "@/client/hooks/use-model-list";
+import { useModelList, worthAskingAgain } from "@/client/hooks/use-model-list";
 import { shownName } from "@instrument-org/shared";
 import {
   aboutFiles,
@@ -61,9 +61,7 @@ import {
 import { STOP_CHAT } from "@/shared/shortcut-guide";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
-import { openPlans } from "@/client/lib/billing-website";
-import { useProviderSwitch } from "@/client/components/settings/provider-switch";
-import { useSignInAgain } from "@/client/hooks/use-sign-in-again";
+import { useModelActions } from "@/client/hooks/use-model-actions";
 import {
   isDictating,
   sendDuringDictation,
@@ -79,7 +77,6 @@ import { feedbackReport } from "@/client/lib/problem-reports";
 import {
   dismissedOffersIn,
   imageNoticeFor,
-  type ModelAction,
   noticeFor,
   reachModel,
   readModelStatus,
@@ -582,7 +579,7 @@ export const PromptInput = ({
   const openPickerEvent = useEffectEvent(() => {
     setPickerOpen(true);
     setAfterNotePick(undefined);
-    if (modelsErrors && modelsErrors.length > 0) {
+    if (worthAskingAgain(modelsData)) {
       void modelsRefetch();
     }
   });
@@ -723,8 +720,6 @@ export const PromptInput = ({
   // policy change, a withdrawn model or a newer release can change underneath
   // the user without anything here being touched.
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const providerSwitch = useProviderSwitch();
-  const signInAgain = useSignInAgain();
   // Counts the sends the notice refused, for the row to flash at each one.
   const [noticeNudge, setNoticeNudge] = useState(0);
   const disabled = new Set(disabledProviders);
@@ -770,58 +765,23 @@ export const PromptInput = ({
   // The image model every chat makes images with, read while the picker can
   // show it or a chat that made an image can offer its newer release.
   const imageModel = useImageModel({ enabled: pickerOpen || hasMadeImage });
-  // While the sign-in it started waits on the browser, the action cancels it;
-  // this computer's model says nothing while the message goes to another.
-  const modelNotice = isElsewhere
-    ? undefined
-    : notice?.action?.kind === "sign-in" &&
-        signInAgain.waiting(notice.action.account)
-      ? { ...notice, action: { ...notice.action, label: "Cancel" } }
-      : notice;
-  const handleModelAction = (action: ModelAction) => {
-    switch (action.kind) {
-      case "add-provider": {
-        openLogin();
-        break;
-      }
-      case "choose": {
-        setPickerOpen(true);
-        break;
-      }
-      case "enable": {
-        providerSwitch.setEnabled(action.id, true);
-        break;
-      }
-      case "log-in": {
-        openLogin({ instrumentOnly: true });
-        break;
-      }
-      case "retry": {
-        void modelsRefetch();
-        break;
-      }
-      case "see-plans": {
-        openPlans();
-        break;
-      }
-      case "sign-in": {
-        if (signInAgain.waiting(action.account)) {
-          signInAgain.cancel(action.account);
-          break;
-        }
-        signInAgain.signIn(action.account, action.accountId);
-        break;
-      }
-      case "switch": {
-        changeModel(action.model.uri);
-        break;
-      }
-      case "switch-image": {
-        imageModel.picker.onValueChange(action.uri);
-        break;
-      }
-    }
-  };
+  const modelActions = useModelActions({
+    onChoose: () => {
+      setPickerOpen(true);
+    },
+    onRetry: () => {
+      void modelsRefetch();
+    },
+    onSwitch: ({ model }) => {
+      changeModel(model.uri);
+    },
+    onSwitchImage: ({ uri }) => {
+      imageModel.picker.onValueChange(uri);
+    },
+  });
+  // This computer's model says nothing while the message goes to another.
+  const modelNotice =
+    isElsewhere || !notice ? undefined : modelActions.withCancel(notice);
   const dismissOffer =
     modelStatus.kind === "newer"
       ? () => {
@@ -832,7 +792,7 @@ export const PromptInput = ({
     <ModelNoticeRow
       notice={modelNotice}
       nudge={noticeNudge}
-      onAction={handleModelAction}
+      onAction={modelActions.act}
       onDismiss={dismissOffer}
     />
   );
@@ -843,7 +803,7 @@ export const PromptInput = ({
     imageModel.offer && (
       <ModelNoticeRow
         notice={imageNoticeFor(imageModel.offer)}
-        onAction={handleModelAction}
+        onAction={modelActions.act}
         onDismiss={imageModel.dismissOffer}
       />
     );
@@ -1690,6 +1650,7 @@ export const PromptInput = ({
                     align="end"
                     choice={modelChoice}
                     className="min-w-0 shrink"
+                    connections={modelsData?.connections}
                     disabled={isLoading}
                     errors={modelsErrors}
                     hasShortcut
@@ -1711,7 +1672,7 @@ export const PromptInput = ({
                     models={models}
                     modelURI={reached.uri}
                     notice={modelNotice}
-                    onAction={handleModelAction}
+                    onAction={modelActions.act}
                     onAddProvider={() => {
                       // Opened from a note, the picker is choosing what this
                       // chat goes on with, so the sheet's pick answers that.
@@ -1746,7 +1707,7 @@ export const PromptInput = ({
                       if (open) {
                         setAfterNotePick(undefined);
                       }
-                      if (open && modelsErrors && modelsErrors.length > 0) {
+                      if (open && worthAskingAgain(modelsData)) {
                         void modelsRefetch();
                       }
                     }}
@@ -1760,6 +1721,7 @@ export const PromptInput = ({
                     }}
                     open={pickerOpen}
                     selectedModel={selectedModel}
+                    signedOut={signedOutAccounts}
                   />
                 )}
 

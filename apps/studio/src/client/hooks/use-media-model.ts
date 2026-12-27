@@ -21,6 +21,7 @@ import {
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 /**
  * The model every chat makes images with, as Settings' Image model row and
@@ -90,13 +91,14 @@ interface MediaList<Model> {
 
 function useMediaModel<Model extends ReplaceableModel>({
   kind,
-  list: { data: list, isError, isLoading, refetch },
+  list: { data: list, dataUpdatedAt, isError, isLoading, refetch },
   modelURI,
   trial,
 }: {
   kind: MediaKind;
   list: {
     data: MediaList<Model> | undefined;
+    dataUpdatedAt: number;
     isError: boolean;
     isLoading: boolean;
     refetch: () => Promise<unknown>;
@@ -105,6 +107,8 @@ function useMediaModel<Model extends ReplaceableModel>({
   trial?: { label: string; line: string };
 }) {
   const { dismiss, dismissals } = useDismissals();
+  // When the list a retry was pressed over was read: any later one answers it.
+  const [retriedOver, setRetriedOver] = useState<number>();
   const setModel = useMutation({
     mutationFn: (uri: AIGatewayModelURI.Type) => saveMediaModel(kind, uri),
     onError: (error) => {
@@ -152,6 +156,7 @@ function useMediaModel<Model extends ReplaceableModel>({
       errors: list?.errors ?? [],
       isError,
       isLoading,
+      isRetrying: !isError && retriedOver === dataUpdatedAt,
       kind,
       models: list?.models ?? [],
       modelURI,
@@ -159,6 +164,7 @@ function useMediaModel<Model extends ReplaceableModel>({
         openLogin({ makes: kind }, pickInstrument());
       },
       onRetry: () => {
+        setRetriedOver(dataUpdatedAt);
         void refetch();
       },
       onValueChange: (uri: AIGatewayModelURI.Type) => {

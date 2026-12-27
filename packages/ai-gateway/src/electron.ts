@@ -52,6 +52,7 @@ export {
   takenChoice,
 } from "./lib/model-choices";
 export { modelDetailsFor } from "./lib/model-details";
+export * from "./lib/list-failure-reason";
 export * from "./lib/model-list";
 export { onReportedFastMode } from "./lib/reported-fast-mode";
 export { modelDisplayName } from "./lib/model-display-name";

@@ -3,9 +3,12 @@ import { z } from "zod";
 import { AIGatewayModel } from "../schemas/model";
 import { AIGatewayModelURI } from "../schemas/model-uri";
 import { AIGatewayProviderConfig } from "../schemas/provider-config";
+import { ListFailureReasonSchema } from "./list-failure-reason";
 import { type ModelRouteTable } from "./route-model";
 import { modelChoicesFor } from "./model-choices";
 import { modelDetailsFor } from "./model-details";
+import { isLocalConnection } from "./providers/is-local-connection";
+import { getProviderMetadata } from "./providers/metadata";
 
 /** A connection whose list failed, and why. */
 const ListErrorsSchema = z.array(
@@ -16,6 +19,7 @@ const ListErrorsSchema = z.array(
       type: true,
     }),
     message: z.string(),
+    reason: ListFailureReasonSchema,
   }),
 );
 
@@ -33,7 +37,13 @@ export const ModelListSchema = z.object({
    * so the composer reaches a stored model the way the send does.
    */
   connections: z.array(
-    AIGatewayProviderConfig.Schema.pick({ id: true, type: true }),
+    AIGatewayProviderConfig.Schema.pick({ id: true, type: true }).extend({
+      /** Its provider is being asked, and nothing is listed for it meanwhile. */
+      isLoading: z.literal(true).optional(),
+      /** A server on this computer or its network. */
+      isLocal: z.literal(true).optional(),
+      name: z.string(),
+    }),
   ),
   routes: z.record(z.string(), z.string()),
 });
@@ -42,21 +52,31 @@ export type ModelList = z.output<typeof ModelListSchema>;
 
 /**
  * The list of `models`, each with what a person may choose about it and its
- * details card, beside `providers` and `routes`.
+ * details card, beside `providers` and `routes`. `isListing` while the
+ * providers are still being asked, so what is listed may not be all of it.
  */
 export function modelListOf({
   errors = [],
+  isListing = false,
   models,
   providers,
   routes,
 }: {
   errors?: ModelList["errors"];
+  isListing?: boolean;
   models: AIGatewayModel.Type[];
   providers: readonly AIGatewayProviderConfig.Type[];
   routes: ModelRouteTable;
 }): ModelList {
+  const listed = new Set(models.map((model) => model.params.providerConfigId));
   return {
-    connections: providers.map(({ id, type }) => ({ id, type })),
+    connections: providers.map((config) => ({
+      id: config.id,
+      ...(isListing && !listed.has(config.id) && { isLoading: true as const }),
+      ...(isLocalConnection(config) && { isLocal: true as const }),
+      name: config.displayName || getProviderMetadata(config.type).name,
+      type: config.type,
+    })),
     errors,
     models: models.map((model) => ({
       ...model,

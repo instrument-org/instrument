@@ -363,6 +363,11 @@ const MODEL_NOTICES = [
   ["Provider removed", "provider removed, same model elsewhere"],
   ["Model no longer offered", "withdrawn, nothing continues it"],
   ["Model not on the Instrument plan", "restricted on Instrument, by the plan"],
+  ["A provider refused the key", "its provider refused the key"],
+  [
+    "A provider or local server couldn't be reached",
+    "its provider couldn’t be reached, trying again",
+  ],
   ["A provider's models didn't load", "its provider failed to load"],
   ["No models loaded at all", "the list failed"],
   ["No model chosen", "none chosen"],

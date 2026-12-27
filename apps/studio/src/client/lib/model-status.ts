@@ -9,10 +9,16 @@ import {
   routeModel,
 } from "@instrument-org/ai-gateway/client";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
+import {
+  isKeyRefused,
+  type ListFailure,
+  listFailureWords,
+} from "@/client/lib/list-failure-words";
 import { type RPCOutput } from "@/client/rpc/client";
 import {
   isSignInAccountType,
   SIGN_IN_ACCOUNT_NAMES,
+  type SignedOutAccount,
   type SignInAccountType,
 } from "@/shared/notices";
 import {
@@ -84,9 +90,12 @@ export type ModelStatus =
     }
   /** Chosen through a provider whose list failed to load, so whether it is still offered is unknown. */
   | {
+      failure: ListFailure;
       fix?: AIGatewayModel.Type;
+      /** The provider is being asked again. */
+      isLoading?: boolean;
+      isLocal?: boolean;
       kind: "provider-failed";
-      message: string;
       name: string;
       nothingListed?: boolean;
       provider: string;
@@ -97,11 +106,6 @@ export type ModelStatus =
   | { kind: "none-chosen" }
   /** No provider offers anything. */
   | { kind: "no-models" };
-
-export interface ModelListError {
-  config: { displayName?: string; id: string };
-  message: string;
-}
 
 /** The key a dismissed offer is remembered by: this model, offered that one. A newer release later is a new offer. */
 export const offerKeyOf = (
@@ -176,11 +180,15 @@ export function readModelStatus({
   signedOut,
 }: {
   /** This computer's connections and routes, from the list, for `reachModel`. */
-  connections?: readonly ModelConnection[];
+  connections?: readonly (ModelConnection & {
+    isLoading?: boolean;
+    isLocal?: boolean;
+    name?: string;
+  })[];
   /** The connections turned off in Settings, by id. */
   disabled?: ReadonlySet<string>;
   dismissedOffers: ReadonlySet<string>;
-  errors?: ModelListError[];
+  errors?: ListFailure[];
   isError?: boolean;
   isLoading?: boolean;
   models?: AIGatewayModel.Type[];
@@ -250,15 +258,24 @@ export function readModelStatus({
       errors.find((error) => error.config.id === source.providerConfigId);
     const nothingListed = models.length === 0;
     const fix = replacementFor(source, models, auto);
+    const connection = connections?.find(
+      ({ id }) => id === source?.providerConfigId,
+    );
     if (failed) {
       return {
         ...withFix(fix),
         ...(nothingListed && { nothingListed }),
+        ...(connection?.isLoading && { isLoading: true }),
+        ...(connection?.isLocal && { isLocal: true }),
+        failure: failed,
         kind: "provider-failed",
-        message: failed.message,
         name,
         provider: failed.config.displayName ?? "a provider",
       };
+    }
+    // Asked for the first time, so whether it offers the model is not known yet.
+    if (connection?.isLoading) {
+      return { kind: "loading" };
     }
     // A connection that still lists anything is still connected, and its own
     // name is the one the user gave it. One that lists nothing is named by
@@ -313,7 +330,9 @@ export function readModelStatus({
     };
   }
 
-  return models.length > 0 ? { kind: "none-chosen" } : { kind: "no-models" };
+  return models.length > 0 || connections?.length
+    ? { kind: "none-chosen" }
+    : { kind: "no-models" };
 }
 
 /** What a newer release of an image or a video model is read from. */
@@ -426,7 +445,10 @@ export type ModelAction =
   | { kind: "see-plans"; label: string }
   /** Sign in to Instrument. */
   | { kind: "log-in"; label: string }
-  | { kind: "retry"; label: string }
+  /** Open the connection's sheet on the field for a new key. */
+  | { id: string; kind: "replace-key"; label: string }
+  /** Ask the provider again; `isBusy` while it is being asked. */
+  | { isBusy?: boolean; kind: "retry"; label: string }
   /** Sign in to the account again, the one `accountId` names when known. */
   | {
       account: SignInAccountType;
@@ -496,12 +518,12 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
     }
     case "provider-failed": {
       return {
-        action: { kind: "retry", label: "Try again" },
+        ...listFailureNotice(status.failure, {
+          isLoading: status.isLoading,
+          isLocal: status.isLocal,
+          name: status.provider,
+        }),
         secondary: switchOrChoose(status),
-        detail: status.message,
-        dismissible: false,
-        text: `Couldn’t load models from ${status.provider}`,
-        tone: "problem",
       };
     }
     case "list-failed": {
@@ -529,6 +551,43 @@ export function noticeFor(status: ModelStatus): ModelNotice | null {
       };
     }
   }
+}
+
+/** What a connection's failed list says, with the press that most likely fixes it. */
+export function listFailureNotice(
+  failure: ListFailure,
+  {
+    isLoading = false,
+    ...connection
+  }: { isLoading?: boolean; isLocal?: boolean; name: string },
+): ModelNotice {
+  const { line, text } = listFailureWords(failure, connection);
+  return {
+    action: isKeyRefused(failure)
+      ? { id: failure.config.id, kind: "replace-key", label: "Replace key" }
+      : {
+          kind: "retry",
+          label: "Try again",
+          ...(isLoading && { isBusy: true }),
+        },
+    ...(line && { detail: line }),
+    dismissible: false,
+    text,
+    tone: "problem",
+  };
+}
+
+/** What an account signed out without the person asking says, wherever its models would be. */
+export function signedOutNotice({
+  id,
+  type,
+}: Pick<SignedOutAccount, "id" | "type">): ModelNotice {
+  return {
+    action: { account: type, accountId: id, kind: "sign-in", label: "Sign in" },
+    dismissible: false,
+    text: `You’re signed out of ${SIGN_IN_ACCOUNT_NAMES[type]}`,
+    tone: "problem",
+  };
 }
 
 /**

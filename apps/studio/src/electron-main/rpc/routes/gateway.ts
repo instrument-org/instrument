@@ -26,7 +26,12 @@ const cached = base.output(ModelListSchema.nullable()).handler(async () => {
     providers.map(({ cacheIdentifier }) => cacheIdentifier),
   );
   return models.length > 0
-    ? modelListOf({ models, providers, routes: workspaceModelRoutes.read() })
+    ? modelListOf({
+        isListing: true,
+        models,
+        providers,
+        routes: workspaceModelRoutes.read(),
+      })
     : null;
 });
 

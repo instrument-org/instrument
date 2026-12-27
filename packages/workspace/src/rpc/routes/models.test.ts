@@ -5,7 +5,7 @@ import {
 import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { call } from "@orpc/server";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type WorkspaceConfig } from "../../types";
@@ -134,7 +134,9 @@ it("streams the models as last listed, then the fresh list, and lists again when
 
   const cached = await stream.next();
   expect(cached.value).toEqual({
-    connections: [{ id: "claude-account", type: "claude-account" }],
+    connections: [
+      { id: "claude-account", name: "Claude account", type: "claude-account" },
+    ],
     errors: [],
     models: [{ ...cachedModel, details: { inputs: [] } }],
     routes: {},
@@ -217,7 +219,9 @@ it("lists no models, cached or fresh, until Claude Code's status is known, and a
   known();
 
   expect((await first).value).toMatchObject({
-    connections: [{ id: "claude-account", type: "claude-account" }],
+    connections: [
+      { id: "claude-account", name: "Claude account", type: "claude-account" },
+    ],
     models: [{ uri: cachedModel.uri }],
   });
   await listed;
@@ -277,7 +281,13 @@ it("lists the image models of only the connections that make images, with each f
         type: "google",
       },
     ],
-    errors: [{ config: { id: "o", type: "openrouter" }, message: "offline" }],
+    errors: [
+      {
+        config: { id: "o", type: "openrouter" },
+        message: "offline",
+        reason: "unknown",
+      },
+    ],
     models: [banana],
   });
 });
@@ -323,4 +333,99 @@ it("streams the image models known without reading before the fresh list, and wa
   );
   await Promise.resolve();
   expect(yielded).toBe(false);
+});
+
+describe("a connection whose list failed", () => {
+  const key = {
+    apiKey: "revoked",
+    cacheIdentifier: "k",
+    id: "k",
+    type: "anthropic",
+  } as unknown as AIGatewayProviderConfig.Type; // Its id and secret are branded.
+  const failure = {
+    config: { id: "k", type: "anthropic" },
+    message: "no",
+    reason: "refused",
+  };
+
+  /** The first list a new subscription gives, which asks no provider. */
+  async function firstListed(context: WorkspaceRPCContext) {
+    const abort = new AbortController();
+    const stream = await call(models.live.list, undefined, {
+      context,
+      signal: abort.signal,
+    });
+    const { value } = await stream.next();
+    abort.abort();
+    await stream.return?.();
+    return value;
+  }
+
+  it("stays failed, with none of its last listed models, while it is asked again, until its key changes", async () => {
+    let config = key;
+    const context = contextWith({
+      configs: () => [config],
+      modelCache: () => [cachedModel],
+    });
+    mocks.fetchModels.mockResolvedValue([{ error: failure, ok: false }]);
+    await call(models.list, undefined, { context });
+
+    expect(await firstListed(context)).toMatchObject({
+      connections: [{ id: "k", isLoading: true }],
+      errors: [failure],
+      models: [],
+    });
+
+    config = { ...key, apiKey: "replaced" };
+    expect(await firstListed(context)).toMatchObject({
+      errors: [],
+      models: [{ uri: cachedModel.uri }],
+    });
+  });
+
+  it("lists its models again once it answers", async () => {
+    const context = contextWith({
+      configs: () => [key],
+      modelCache: () => [cachedModel],
+    });
+    mocks.fetchModels.mockResolvedValueOnce([{ error: failure, ok: false }]);
+    await call(models.list, undefined, { context });
+    mocks.fetchModels.mockResolvedValueOnce([
+      { ok: true, value: [cachedModel] },
+    ]);
+    await call(models.list, undefined, { context });
+
+    expect(await firstListed(context)).toMatchObject({
+      errors: [],
+      models: [{ uri: cachedModel.uri }],
+    });
+  });
+});
+
+it("lists a connection just added as loading while its provider is asked", async () => {
+  let configs = [claude];
+  const context = contextWith({
+    configs: () => configs,
+    modelCache: (identifier) =>
+      identifier === claude.cacheIdentifier ? [cachedModel] : undefined,
+  });
+  mocks.fetchModels.mockResolvedValue([{ ok: true, value: [cachedModel] }]);
+  const abort = new AbortController();
+  const stream = await call(models.live.list, undefined, {
+    context,
+    signal: abort.signal,
+  });
+  await stream.next();
+  await stream.next();
+
+  configs = [claude, google];
+  mocks.fetchModels.mockReturnValue(new Promise(() => {}));
+  const next = stream.next();
+  publisher.publish("models.changed", null);
+
+  expect((await next).value).toMatchObject({
+    connections: [{ id: "claude-account" }, { id: "g", isLoading: true }],
+    models: [{ uri: cachedModel.uri }],
+  });
+  abort.abort();
 });

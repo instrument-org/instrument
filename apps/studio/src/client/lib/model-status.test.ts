@@ -64,8 +64,19 @@ describe("readModelStatus and noticeFor", () => {
         "fine": {
           "status": "ready",
         },
+        "its provider couldn’t be reached, trying again": {
+          "notice": "[problem] Couldn’t reach OpenRouter → Try again | Switch to Auto",
+          "status": "provider-failed",
+        },
         "its provider failed to load": {
           "notice": "[problem] Couldn’t load models from OpenRouter → Try again | Switch to Auto",
+          "status": "provider-failed",
+        },
+        "its provider is still being asked": {
+          "status": "loading",
+        },
+        "its provider refused the key": {
+          "notice": "[problem] OpenRouter didn’t accept this key → Replace key | Switch to Auto",
           "status": "provider-failed",
         },
         "loading": {

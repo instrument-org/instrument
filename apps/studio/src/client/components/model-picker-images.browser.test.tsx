@@ -89,6 +89,7 @@ function ComposerPicker() {
             initialQuery={query}
             isError={false}
             isLoading={false}
+            isRetrying={false}
             lead={lead}
             modelURI={modelURI}
             models={IMAGE_MODELS}

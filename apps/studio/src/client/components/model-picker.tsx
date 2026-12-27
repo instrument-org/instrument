@@ -15,8 +15,6 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import {
-  type Connection,
-  connectionsOf,
   isFoldedAway,
   isOurOwnModel,
   type PickerRow,
@@ -26,7 +24,6 @@ import {
   rowsForSearch,
 } from "@/client/lib/model-picker-rows";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
-import { manageProvider } from "@/client/atoms/manage-provider-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import {
   autoIncludedLine,
@@ -41,10 +38,17 @@ import {
   openWebsitePage,
 } from "@/client/lib/billing-website";
 import { contactReport } from "@/client/lib/problem-reports";
-import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
+import { railEntries, type RailEntry } from "@/client/lib/model-picker-rail";
+import {
+  listFailureNotice,
+  type ModelAction,
+  type ModelNotice,
+} from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { type SignedOutAccount } from "@/shared/notices";
+import { useManageConnection } from "@/client/hooks/use-manage-connection";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import {
   type AIGatewayModel,
@@ -87,6 +91,7 @@ import {
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 
 import { AIProviderIcon } from "./ai-provider-icon";
+import { ActionLabel } from "./action-label";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
 import { ModelDetailsCard } from "./model-details-card";
@@ -100,7 +105,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { Delayed } from "./ui/delayed";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
+import { Spinner } from "./ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
@@ -124,21 +131,13 @@ export const CHOSEN = "bg-accent text-accent-foreground";
 /** How a model's choices are set after its name in the button. */
 const WORDS = "flex shrink-0 items-center gap-1 text-xs leading-4 font-medium";
 
-type ListError = NonNullable<
-  RPCOutput["workspace"]["models"]["list"]["errors"]
->[number];
-
-/** A connection as the rail shows it: one that listed models, one whose list failed, or the chosen model's while it is not connected. */
-export type RailEntry = Connection & {
-  failed?: ListError;
-  /** The chosen model's connection, not connected: what the composer's notice says of it. */
-  missing?: ModelNotice;
-};
+type ModelList = RPCOutput["workspace"]["models"]["list"];
 
 export function ModelPicker({
   align = "start",
   choice,
   className = "",
+  connections,
   disabled = false,
   errors,
   hasShortcut = false,
@@ -159,14 +158,17 @@ export function ModelPicker({
   onValueChange,
   open: openProp,
   selectedModel,
+  signedOut,
 }: {
   /** Which edge of the trigger the panel lines up with: the end for a trigger at the right of its row. */
   align?: "end" | "start";
   /** What was chosen for the model: how hard it thinks, and Fast. */
   choice?: ModelChoice;
   className?: string;
+  /** This computer's connections, which the rail lists whether or not they list any models. */
+  connections?: ModelList["connections"];
   disabled?: boolean;
-  errors?: ListError[];
+  errors?: ModelList["errors"];
   /** Answers Choose Model's chord, so the tooltip shows its keys: the composer's picker, not Settings'. */
   hasShortcut?: boolean;
   /**
@@ -212,6 +214,8 @@ export function ModelPicker({
   /** Open from outside, for a surface that offers the picker from a menu rather than its own button. */
   open?: boolean;
   selectedModel?: AIGatewayModel.Type;
+  /** The accounts signed out without the person asking, which the rail offers to sign in to again. */
+  signedOut?: readonly SignedOutAccount[];
 }) {
   const [open, setOpen] = useState(false);
   const isOpen = openProp ?? open;
@@ -250,14 +254,12 @@ export function ModelPicker({
     (modelURI ? (modelNameFromURI(modelURI) ?? null) : null);
   // Nothing connected yet: the panel is only a way to connect something, with
   // no search or provider rail around an empty list.
+  const rail = railEntries({ connections, errors, models, notice, signedOut });
   const isEmpty =
-    !isOtherComputer &&
-    !isLoading &&
-    !isError &&
-    !models?.length &&
-    !errors?.length &&
-    !notice?.connection;
-  const placeholderText = isLoading
+    !isOtherComputer && !isLoading && !isError && rail.length === 0;
+  const isListing =
+    isLoading || (!models?.length && rail.some((entry) => entry.isLoading));
+  const placeholderText = isListing
     ? "Loading models…"
     : isError
       ? "Couldn’t load models"
@@ -429,7 +431,6 @@ export function ModelPicker({
         )}
         {isOpen && !isEmpty && tab.shows === "chat" && (
           <PickerPanel
-            errors={errors ?? []}
             isError={isError}
             isOtherComputer={isOtherComputer}
             lead={tabs}
@@ -437,10 +438,11 @@ export function ModelPicker({
             modelURI={modelURI}
             notice={notice}
             onAction={(action) => {
-              onAction?.(action);
+              // Before the action, whose dialog may take the focus.
               if (action.kind !== "retry") {
                 closePopover();
               }
+              onAction?.(action);
             }}
             onAddProvider={() => {
               closePopover();
@@ -460,6 +462,7 @@ export function ModelPicker({
                     }
                   : undefined)
             }
+            rail={rail}
             rowChoices={
               onChoiceChange && {
                 choice,
@@ -591,7 +594,6 @@ type RowLevels = RowChoices & {
  * on the chosen model's connection with an empty search.
  */
 function PickerPanel({
-  errors,
   isError,
   isOtherComputer,
   lead,
@@ -603,10 +605,10 @@ function PickerPanel({
   onOpenLink,
   onPick,
   onSearchImages,
+  rail,
   rowChoices,
   selectedModel,
 }: {
-  errors: ListError[];
   isError: boolean;
   isOtherComputer: boolean;
   /** Before the search: the composer's tabs. */
@@ -621,38 +623,11 @@ function PickerPanel({
   onPick: (model: AIGatewayModel.Type) => void;
   /** For a search, what opens Images on it, where the search finds image models there. */
   onSearchImages?: (query: string) => (() => void) | undefined;
+  rail: RailEntry[];
   /** Lets a row choose its model's level and Fast. */
   rowChoices?: RowChoices;
   selectedModel?: AIGatewayModel.Type;
 }) {
-  const listed = connectionsOf(models);
-  const rail: RailEntry[] = [
-    ...listed,
-    // A connection whose list failed lists nothing, so it would vanish from
-    // the rail at the moment it most needs explaining.
-    ...errors
-      .filter((error) => !listed.some((entry) => entry.id === error.config.id))
-      .map((error) => ({
-        failed: error,
-        id: error.config.id,
-        isOurs: error.config.type === OUR_MODELS.providerType,
-        name: error.config.displayName ?? error.config.type,
-        provider: error.config.type,
-      })),
-    // The chosen model's connection while it is not connected, so the place
-    // its models were listed is the place to bring it back.
-    ...(notice?.connection &&
-    !listed.some((entry) => entry.id === notice.connection?.id)
-      ? [
-          {
-            ...notice.connection,
-            isOurs: notice.connection.provider === OUR_MODELS.providerType,
-            missing: notice,
-          },
-        ]
-      : []),
-  ];
-
   const chosenConnection =
     selectedModel?.params.providerConfigId ??
     (modelURI ? readModelURI(modelURI)?.providerConfigId : undefined);
@@ -681,10 +656,10 @@ function PickerPanel({
 
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
-  const opened = rail.find((entry) => entry.id === openId);
+  const opened = rail.find((entry) => entry.id === openId) ?? rail[0];
   const groups = railGroups(rail);
   const openedGroup = groups.find((group) =>
-    group.members.some((entry) => entry.id === openId),
+    group.members.some((entry) => entry === opened),
   );
   const searching = query.trim().length > 0;
   const searchImages = searching ? onSearchImages?.(query) : undefined;
@@ -796,7 +771,7 @@ function PickerPanel({
                 setShowAll(false);
               }}
               onOpenLink={onOpenLink}
-              openId={openId}
+              openId={opened?.id}
               provider={openedGroup.provider}
             />
           )}
@@ -808,11 +783,11 @@ function PickerPanel({
             <CommandList className="max-h-none! overflow-visible! p-2">
               {opened?.failed && !searching ? (
                 <FailedConnection
-                  error={opened.failed}
-                  isOurs={opened.isOurs}
+                  entry={opened}
+                  failure={opened.failed}
                   onOpenLink={onOpenLink}
                   onRetry={() => {
-                    onAction({ kind: "retry", label: "Try again" });
+                    onAction(RETRY);
                   }}
                 />
               ) : opened?.missing && !searching ? (
@@ -824,7 +799,7 @@ function PickerPanel({
                 <EmptyMessage text="Couldn’t load models">
                   <Button
                     onClick={() => {
-                      onAction({ kind: "retry", label: "Try again" });
+                      onAction(RETRY);
                     }}
                     size="sm"
                     variant="outline"
@@ -832,20 +807,22 @@ function PickerPanel({
                     Try again
                   </Button>
                 </EmptyMessage>
+              ) : rows.length === 0 && !searching && opened ? (
+                <NothingListed
+                  entry={opened}
+                  onRetry={() => {
+                    onAction(RETRY);
+                  }}
+                />
               ) : rows.length === 0 ? (
-                <EmptyMessage
-                  text={
-                    searching
-                      ? noResultsFor(query)
-                      : "This provider lists no models"
-                  }
-                >
+                <EmptyMessage text={noResultsFor(query)}>
                   {searchImages ? (
                     <Button onClick={searchImages} size="sm" variant="outline">
                       Search in Images
                     </Button>
                   ) : (
-                    !isOtherComputer && (
+                    !isOtherComputer &&
+                    !rail.some(problemOf) && (
                       <AddProviderButton onClick={onAddProvider} />
                     )
                   )}
@@ -890,6 +867,13 @@ function PickerPanel({
                   rows={rows}
                   scrollRef={scrollRef}
                   selectedModel={selectedModel}
+                />
+              )}
+              {searching && (
+                <UnsearchedConnections
+                  groups={groups}
+                  onAction={onAction}
+                  onOpenLink={onOpenLink}
                 />
               )}
             </CommandList>
@@ -945,9 +929,8 @@ export function ProviderRail({
           const held = group.members.find(
             (entry) => entry.id === chosenConnection,
           );
-          const troubled = group.members.find(
-            (entry) => entry.failed ?? entry.missing,
-          );
+          const isTroubled = group.members.some(problemOf);
+          const isChosenMissing = held?.missing !== undefined;
           return (
             <button
               aria-current={isOpen ? "true" : undefined}
@@ -992,13 +975,18 @@ export function ProviderRail({
                   </>
                 )}
               </span>
-              {troubled && (
-                <>
-                  <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
-                  {troubled.missing && (
-                    <span className="sr-only">(has the chosen model)</span>
-                  )}
-                </>
+              {group.members.some((entry) => entry.isLoading) ? (
+                <Delayed placeholder={isTroubled && <TroubleMark />}>
+                  <Spinner
+                    className="size-3.5 text-muted-foreground"
+                    delay={0}
+                  />
+                </Delayed>
+              ) : (
+                isTroubled && <TroubleMark />
+              )}
+              {isChosenMissing && (
+                <span className="sr-only">(has the chosen model)</span>
               )}
             </button>
           );
@@ -1016,6 +1004,16 @@ export function ProviderRail({
         )}
       </nav>
     </div>
+  );
+}
+
+/** Beside a connection whose models can't be used until something is done about it. */
+function TroubleMark() {
+  return (
+    <WarningCircleIcon
+      aria-label="Needs attention"
+      className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300"
+    />
   );
 }
 
@@ -1112,6 +1110,9 @@ export function AccountMenu({
 }) {
   const openSettings = useOpenSettings();
   const opened = accounts.find((account) => account.id === openId);
+  const isAnotherTroubled = accounts.some(
+    (account) => account !== opened && problemOf(account),
+  );
   return (
     <div className="flex shrink-0 justify-end px-3 pt-2">
       {/* The list's keys stay with the list: the menu's events end here. */}
@@ -1126,11 +1127,12 @@ export function AccountMenu({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              aria-label={`Account: ${opened?.name ?? ""}`}
+              aria-label={`Account: ${opened?.name ?? ""}${isAnotherTroubled ? ", another account needs attention" : ""}`}
               className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
               type="button"
             >
               <span className="truncate">{opened?.name}</span>
+              {isAnotherTroubled && <TroubleMark />}
               <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
@@ -1143,7 +1145,14 @@ export function AccountMenu({
                   onChoose(account.id);
                 }}
               >
-                {account.name}
+                <span className="min-w-0 flex-1 truncate">{account.name}</span>
+                {account.missing?.action?.kind === "sign-in" ? (
+                  <span className="shrink-0 text-xs text-yellow-700 dark:text-yellow-300">
+                    Signed out
+                  </span>
+                ) : (
+                  problemOf(account) && <TroubleMark />
+                )}
               </DropdownMenuCheckboxItem>
             ))}
             <DropdownMenuSeparator />
@@ -1982,50 +1991,159 @@ function MissingConnection({
   );
 }
 
+const RETRY = {
+  kind: "retry",
+  label: "Try again",
+} as const satisfies ModelAction;
+
+/** What stands between a connection and its models, and the way past it. */
+function problemOf(entry: RailEntry): ModelNotice | undefined {
+  return (
+    entry.missing ?? (entry.failed && listFailureNotice(entry.failed, entry))
+  );
+}
+
+/** A connection's failed list: what went wrong, trying again, and where to fix it. */
 export function FailedConnection({
-  error,
-  isOurs,
+  entry,
+  failure,
   onOpenLink,
   onRetry,
 }: {
-  error: ListError;
-  isOurs: boolean;
+  entry: RailEntry;
+  failure: NonNullable<RailEntry["failed"]>;
   /** Closes the picker, whose panel would sit over what opens. */
   onOpenLink: () => void;
   onRetry: () => void;
 }) {
   const openSettings = useOpenSettings();
-  const { data: saved } = useQuery({
-    ...rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
-    select: (configs) => configs.find(({ id }) => id === error.config.id),
-  });
-  return (
-    <EmptyMessage
-      detail={error.message}
-      text={`Couldn’t load models from ${error.config.displayName ?? "this provider"}`}
+  const manageConnection = useManageConnection();
+  const { action, detail, text } = listFailureNotice(failure, entry);
+  const replacesKey = action?.kind === "replace-key";
+  const retry = (
+    <Button
+      disabled={entry.isLoading}
+      onClick={onRetry}
+      size="sm"
+      variant={replacesKey ? "outline" : "brand"}
     >
+      <ActionLabel action={{ ...RETRY, isBusy: entry.isLoading }} />
+    </Button>
+  );
+  return (
+    <EmptyMessage detail={detail} text={text}>
       <div className="flex gap-2">
-        <Button onClick={onRetry} size="sm" variant="outline">
-          Try again
-        </Button>
+        {replacesKey && retry}
         <Button
           onClick={() => {
-            if (isOurs) {
+            onOpenLink();
+            if (entry.isOurs) {
               openSettings({ tab: "General" });
-            } else if (saved) {
-              onOpenLink();
-              manageProvider(saved);
             } else {
-              openSettings({ tab: "Providers" });
+              manageConnection(entry.id, { replacesKey });
             }
           }}
           size="sm"
-          variant="outline"
+          variant={replacesKey ? "brand" : "outline"}
         >
-          {isOurs ? "Check account" : saved ? "Manage" : "Edit AI providers"}
+          {replacesKey
+            ? action.label
+            : entry.isOurs
+              ? "Check account"
+              : "Manage"}
         </Button>
+        {!replacesKey && retry}
       </div>
     </EmptyMessage>
+  );
+}
+
+/** A connection with nothing in its list: still being asked, or without any models. */
+export function NothingListed({
+  entry,
+  onRetry,
+}: {
+  entry: RailEntry;
+  onRetry: () => void;
+}) {
+  if (entry.isLoading) {
+    return (
+      <Delayed>
+        <EmptyMessage text="Loading models…" />
+      </Delayed>
+    );
+  }
+  return entry.isLocal ? (
+    <EmptyMessage
+      detail={`Download a model in ${entry.name}, then try again.`}
+      text="No models yet"
+    >
+      <Button onClick={onRetry} size="sm" variant="outline">
+        Try again
+      </Button>
+    </EmptyMessage>
+  ) : (
+    <EmptyMessage text={`${entry.name} has no models`} />
+  );
+}
+
+/**
+ * Under a search's results, the connections whose models it could not look
+ * through, each with what is wrong and its fix.
+ */
+export function UnsearchedConnections({
+  groups,
+  onAction,
+  onOpenLink,
+}: {
+  groups: RailGroup<RailEntry>[];
+  onAction: (action: ModelAction) => void;
+  onOpenLink: () => void;
+}) {
+  const manageConnection = useManageConnection();
+  return groups.flatMap((group) =>
+    group.members.map((entry) => {
+      const problem = problemOf(entry);
+      if (!problem) {
+        return null;
+      }
+      const { action } = problem;
+      return (
+        <section aria-label={entry.name} key={entry.id}>
+          <div className="flex min-w-0 items-baseline gap-1.5 px-2.5 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
+            <span className="shrink-0">{group.name}</span>
+            {group.members.length > 1 && (
+              <span className="min-w-0 truncate font-normal opacity-80">
+                {entry.name}
+              </span>
+            )}
+          </div>
+          <div className="flex min-h-9 items-center gap-2.5 px-2.5 text-sm">
+            <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
+            <span className="min-w-0 flex-1 text-muted-foreground">
+              {problem.text}
+            </span>
+            {action && (
+              <Button
+                disabled={action.kind === "retry" && action.isBusy}
+                onClick={() => {
+                  if (action.kind === "replace-key") {
+                    onOpenLink();
+                    manageConnection(action.id, { replacesKey: true });
+                  } else {
+                    onAction(action);
+                  }
+                }}
+                size="sm"
+                variant="outline"
+              >
+                <ActionLabel action={action} />
+              </Button>
+            )}
+          </div>
+        </section>
+      );
+    }),
   );
 }
 

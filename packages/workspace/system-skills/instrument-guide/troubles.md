@@ -14,6 +14,8 @@ What shows over the reply box when the chat's model can't be used. A problem kee
 - Provider removed: **<provider> isn’t connected anymore, so <model> isn’t available** [Switch to <another provider>, Add a provider]
 - Model no longer offered: **<provider> doesn’t offer <model> anymore** [Switch to <another model>]
 - Model not on the Instrument plan: **<model> is unavailable. <the reason>** [See plans, Switch to <another model>]
+- A provider refused the key: **<provider> didn’t accept this key** [Replace key, Switch to <another model>]
+- A provider or local server couldn't be reached: **Couldn’t reach <provider>** [Try again, Switch to <another model>]
 - A provider's models didn't load: **Couldn’t load models from <provider>** [Try again, Switch to <another model>]
 - No models loaded at all: **Couldn’t load models** [Try again]
 - No model chosen: **No model chosen** [Choose a model]

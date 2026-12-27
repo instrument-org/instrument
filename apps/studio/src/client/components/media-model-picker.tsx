@@ -16,6 +16,7 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { modelsHeldBack } from "@/client/lib/billing";
 import { noResultsFor } from "@/client/lib/no-results";
+import { type RailEntry } from "@/client/lib/model-picker-rail";
 import { type RailGroup, railGroups } from "@/client/lib/model-picker-rows";
 import { cn } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
@@ -48,8 +49,9 @@ import {
   PickerPanelFrame,
   PickerSearch,
   PlanNeeded,
+  NothingListed,
   ProviderRail,
-  type RailEntry,
+  UnsearchedConnections,
   usePanelEngaged,
 } from "./model-picker";
 import { ModelMakerIcon } from "./model-maker-icon";
@@ -94,6 +96,8 @@ type MediaModelsProps = {
   errors: ImageList["errors"];
   isError: boolean;
   isLoading: boolean;
+  /** The connections whose lists failed are being asked again. */
+  isRetrying: boolean;
   kind: MediaKind;
   models: MediaModel[];
   /** The model they are made with. */
@@ -193,18 +197,26 @@ export function MediaModelPicker(props: MediaModelsProps) {
 function useMediaRail({
   connections,
   errors,
-}: Pick<MediaModelsProps, "connections" | "errors">): RailEntry[] {
+  isRetrying,
+}: Pick<
+  MediaModelsProps,
+  "connections" | "errors" | "isRetrying"
+>): RailEntry[] {
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   return connections
-    .map((connection) => ({
-      failed: errors.find((error) => error.config.id === connection.id),
-      id: connection.id,
-      isOurs: connection.type === OUR_MODELS.providerType,
-      name:
-        connection.displayName ||
-        (providerMetadataMap.get(connection.type)?.name ?? connection.type),
-      provider: connection.type,
-    }))
+    .map((connection) => {
+      const failed = errors.find((error) => error.config.id === connection.id);
+      return {
+        failed,
+        id: connection.id,
+        isLoading: isRetrying && failed !== undefined,
+        isOurs: connection.type === OUR_MODELS.providerType,
+        name:
+          connection.displayName ||
+          (providerMetadataMap.get(connection.type)?.name ?? connection.type),
+        provider: connection.type,
+      };
+    })
     .toSorted((a, b) => Number(b.isOurs) - Number(a.isOurs));
 }
 
@@ -414,8 +426,8 @@ function MediaPanel({
             <CommandList className="max-h-none! overflow-visible! p-2">
               {opened?.failed && !searching ? (
                 <FailedConnection
-                  error={opened.failed}
-                  isOurs={opened.isOurs}
+                  entry={opened}
+                  failure={opened.failed}
                   onOpenLink={onOpenLink}
                   onRetry={onRetry}
                 />
@@ -425,14 +437,10 @@ function MediaPanel({
                     Try again
                   </Button>
                 </EmptyMessage>
+              ) : rows.length === 0 && !searching && opened ? (
+                <NothingListed entry={opened} onRetry={onRetry} />
               ) : rows.length === 0 ? (
-                <EmptyMessage
-                  text={
-                    searching
-                      ? noResultsFor(query)
-                      : "This provider lists no models"
-                  }
-                />
+                <EmptyMessage text={noResultsFor(query)} />
               ) : heldBack && !searching && opened?.isOurs ? (
                 <PlanNeeded
                   models={rows.flatMap((row) =>
@@ -463,6 +471,13 @@ function MediaPanel({
                     />
                   ),
                 )
+              )}
+              {searching && (
+                <UnsearchedConnections
+                  groups={groups}
+                  onAction={onRetry}
+                  onOpenLink={onOpenLink}
+                />
               )}
             </CommandList>
           </div>

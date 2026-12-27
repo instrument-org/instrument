@@ -68,9 +68,10 @@ const live = {
   /** The same with nothing standing in for a default not stored. */
   storedDefaultModelURI: liveDefault(storedDefaultModelURI),
   /**
-   * Every connection's chat models: the list as last listed, while one was,
-   * then the fresh one, read again whenever the connections, the routes or
-   * what a person may choose about a model change.
+   * Every connection's chat models: what is known of them already, then the
+   * fresh list, read again whenever the connections, the routes or what a
+   * person may choose about a model change. A connection a change adds is
+   * listed as loading while its provider is asked.
    */
   list: base.output(eventIterator(ModelListSchema)).handler(async function* ({
     context,
@@ -87,10 +88,17 @@ const live = {
     if (cached) {
       yield cached;
     }
-    yield* liveRead({
-      changes,
-      read: () => listModels(context.workspaceConfig),
-    });
+    let isFirst = true;
+    for await (const _ of liveRead({ changes, read: () => null })) {
+      const known = isFirst
+        ? undefined
+        : cachedModelList(context.workspaceConfig);
+      isFirst = false;
+      if (known?.connections.some(({ isLoading }) => isLoading)) {
+        yield known;
+      }
+      yield await listModels(context.workspaceConfig);
+    }
   }),
 };
 

@@ -3,6 +3,7 @@ import { parallel } from "radashi";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { fetchModelsForProvider } from "./fetch-models";
+import { listFailureReason } from "./list-failure-reason";
 import { type ModelCache } from "./model-cache";
 import { getProviderMetadata } from "./providers/metadata";
 
@@ -27,6 +28,7 @@ export async function fetchModelResultsForProviders(
             error.type === "gateway-fetch-error"
               ? `Failed to fetch models for ${config.displayName ?? metadata.name}`
               : error.message,
+          reason: listFailureReason(config.type, error),
         };
       },
     ),

@@ -7,6 +7,7 @@ import {
   fetchModelResultsForProviders,
   firstImageModelURI,
   firstVideoModelURI,
+  listFailureReason,
   listImageModels,
   listVideoModels,
   makesImages,
@@ -98,6 +99,21 @@ export async function claudeAccountsRead(
   return account.isRead();
 }
 
+/** The lists that failed when last read, by connection id, each with the key it was read with. */
+type Failures = Map<string, { apiKey: string; error: ModelList["errors"][0] }>;
+
+const failuresByCache = new WeakMap<object, Failures>();
+
+/** What last failed among the lists `modelCache` keeps. */
+function failuresOf({ modelCache }: Pick<ModelListConfig, "modelCache">) {
+  let failures = failuresByCache.get(modelCache);
+  if (!failures) {
+    failures = new Map();
+    failuresByCache.set(modelCache, failures);
+  }
+  return failures;
+}
+
 /**
  * Every model the connections that are on list, fetched or cached, and
  * whether any list failed: what the default model is picked from.
@@ -120,13 +136,20 @@ export async function fetchModels(config: ModelListConfig): Promise<{
   });
   const errors: ModelList["errors"] = [];
   const models: AIGatewayModel.Type[] = [];
-  for (const result of results) {
+  const failures = failuresOf(config);
+  for (const [index, result] of results.entries()) {
+    const provider = providers[index];
     if (result.ok) {
       models.push(...result.value);
+      if (provider) {
+        failures.delete(provider.id);
+      }
     } else {
-      errors.push({
-        config: result.error.config,
-        message: result.error.message,
+      const { error } = result;
+      errors.push(error);
+      failures.set(error.config.id, {
+        apiKey: provider?.apiKey ?? "",
+        error,
       });
     }
   }
@@ -149,8 +172,9 @@ export async function listModels(config: ModelListConfig): Promise<ModelList> {
 }
 
 /**
- * Every connection's models as last listed, read without asking any
- * provider; undefined when none was ever listed.
+ * What is known of every connection's models without asking any provider:
+ * each one's as last listed, or why its list last failed, until its key
+ * changes. Undefined when nothing is.
  */
 export function cachedModelList(
   config: Pick<
@@ -159,11 +183,21 @@ export function cachedModelList(
   >,
 ): ModelList | undefined {
   const providers = config.getAIProviderConfigs();
-  const models = providers.flatMap(
-    ({ cacheIdentifier }) => config.modelCache.read(cacheIdentifier) ?? [],
-  );
-  return models.length > 0
+  const failures = failuresOf(config);
+  const errors: ModelList["errors"] = [];
+  const models: AIGatewayModel.Type[] = [];
+  for (const { apiKey, cacheIdentifier, id } of providers) {
+    const failure = failures.get(id);
+    if (failure?.apiKey === apiKey) {
+      errors.push(failure.error);
+    } else {
+      models.push(...(config.modelCache.read(cacheIdentifier) ?? []));
+    }
+  }
+  return models.length > 0 || errors.length > 0
     ? modelListOf({
+        errors,
+        isListing: true,
         models,
         providers,
         routes: config.modelRoutes?.read() ?? {},
@@ -245,6 +279,7 @@ function mediaModels<Model>(
                 type: each.type,
               },
               message: result.error.message,
+              reason: listFailureReason(each.type, result.error),
             },
           ],
     ),

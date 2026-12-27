@@ -1,4 +1,4 @@
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 
 /**
@@ -15,4 +15,22 @@ export function useModelList() {
     ...rpcClient.workspace.models.live.list.experimental_liveOptions(),
     placeholderData: lastListed ?? undefined,
   });
+}
+
+/**
+ * Whether opening the picker should ask the providers again: one's list
+ * failed, or a local server listed nothing, which a download there changes.
+ */
+export function worthAskingAgain(
+  list: RPCOutput["workspace"]["models"]["list"] | undefined,
+) {
+  return (
+    list !== undefined &&
+    (list.errors.length > 0 ||
+      list.connections.some(
+        ({ id, isLocal }) =>
+          isLocal &&
+          !list.models.some(({ params }) => params.providerConfigId === id),
+      ))
+  );
 }

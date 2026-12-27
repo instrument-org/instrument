@@ -1,9 +1,6 @@
-import {
-  type AIProviderType,
-  isExpectedNetworkError,
-} from "@instrument-org/shared";
+import { type AIProviderType } from "@instrument-org/shared";
 
-import { TypedError } from "./errors";
+import { listFailureReason } from "./list-failure-reason";
 import { getProviderMetadata } from "./providers/metadata";
 
 /**
@@ -11,16 +8,12 @@ import { getProviderMetadata } from "./providers/metadata";
  * turned the key down, or it could not be checked.
  */
 export function keyErrorMessage(type: AIProviderType, error: Error): string {
-  const status = error instanceof TypedError.Fetch ? error.status : undefined;
-  const isRefused =
-    status === 401 ||
-    status === 403 ||
-    // Google answers a key it doesn't know as a bad request.
-    (status === 400 && type === "google");
+  const reason = listFailureReason(type, error);
+  const isRefused = reason === "refused";
   if (type === "openai-compatible") {
     return isRefused
       ? "This server didn’t accept the key."
-      : isExpectedNetworkError(error)
+      : reason === "unreachable"
         ? "Couldn’t reach this server. Check the address and that it’s running."
         : "Couldn’t list the models on this server. Check the address.";
   }

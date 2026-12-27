@@ -54,7 +54,9 @@ it("answers the models as last listed from disk, with this computer's connection
   mocks.readModelCache.mockResolvedValue([cachedModel]);
 
   expect(await call(gateway.models.cached, undefined, { context })).toEqual({
-    connections: [{ id: "claude-account", type: "claude-account" }],
+    connections: [
+      { id: "claude-account", name: "Claude account", type: "claude-account" },
+    ],
     errors: [],
     models: [{ ...cachedModel, details: { inputs: [] } }],
     routes: { "a/b": "claude-account" },

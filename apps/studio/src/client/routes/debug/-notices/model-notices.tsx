@@ -36,6 +36,9 @@ const scenarioOf = {
   "other-computer-same-kind":
     "another computer’s connection, one of the kind here",
   "provider-failed": "its provider failed to load",
+  "provider-key-refused": "its provider refused the key",
+  "provider-loading": "its provider is still being asked",
+  "provider-retrying": "its provider couldn’t be reached, trying again",
   "provider-off-same-model": "provider turned off, same model elsewhere",
   "provider-removed-instrument-first":
     "provider removed, same model through OpenRouter and Instrument",

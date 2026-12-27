@@ -1,6 +1,8 @@
 import { manageProviderModalAtom } from "@/client/atoms/manage-provider-modal";
+import { type ListFailure } from "@/client/lib/list-failure-words";
 import { renderWithDefaultStore } from "@/tests/render";
-import { fireEvent, screen } from "@testing-library/react";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { expect, it, vi } from "vitest";
 
@@ -14,6 +16,7 @@ vi.mock("@/client/rpc/client", async () => ({
         live: {
           list: {
             experimental_liveOptions: () => ({
+              initialData: [SAVED],
               queryFn: () => Promise.resolve([SAVED]),
               queryKey: ["providerConfig"],
             }),
@@ -24,24 +27,66 @@ vi.mock("@/client/rpc/client", async () => ({
   }),
 }));
 
-it("manages the saved key whose models didn't load, closing the picker", async () => {
-  const onOpenLink = vi.fn();
+const id = AIProviderConfigIdSchema.parse(SAVED.id);
+const entry = {
+  id,
+  isOurs: false,
+  name: "OpenRouter",
+  provider: "openrouter",
+} as const;
+const failureOf = (reason: ListFailure["reason"]): ListFailure => ({
+  config: { id, type: "openrouter" },
+  message: "no list",
+  reason,
+});
+
+it.each([
+  {
+    button: "Replace key",
+    reason: "refused",
+    replacesKey: true,
+    text: "OpenRouter didn’t accept this key",
+  },
+  {
+    button: "Manage",
+    reason: "unreachable",
+    replacesKey: false,
+    text: "Couldn’t reach OpenRouter",
+  },
+] as const)(
+  "opens the saved key’s sheet from $button, closing the picker",
+  async ({ button, reason, replacesKey, text }) => {
+    const onOpenLink = vi.fn();
+    renderWithDefaultStore(
+      <FailedConnection
+        entry={entry}
+        failure={failureOf(reason)}
+        onOpenLink={onOpenLink}
+        onRetry={vi.fn()}
+      />,
+    );
+    screen.getByText(text);
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => {
+      expect(getDefaultStore().get(manageProviderModalAtom)).toMatchObject({
+        config: SAVED,
+        replacesKey,
+      });
+    });
+    expect(onOpenLink).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("takes no second try while the first is under way", () => {
+  const onRetry = vi.fn();
   renderWithDefaultStore(
     <FailedConnection
-      error={{
-        config: {
-          displayName: "OpenRouter",
-          id: SAVED.id,
-          type: "openrouter",
-        } as Parameters<typeof FailedConnection>[0]["error"]["config"], // Its id is branded.
-        message: "Refused",
-      }}
-      isOurs={false}
-      onOpenLink={onOpenLink}
-      onRetry={vi.fn()}
+      entry={{ ...entry, isLoading: true }}
+      failure={failureOf("unknown")}
+      onOpenLink={vi.fn()}
+      onRetry={onRetry}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Manage" }));
-  expect(getDefaultStore().get(manageProviderModalAtom)?.config).toEqual(SAVED);
-  expect(onOpenLink).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(onRetry).not.toHaveBeenCalled();
 });

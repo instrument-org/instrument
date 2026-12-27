@@ -30,8 +30,8 @@ export function ProjectDetailsModal() {
   );
   // A project's whole read is refetched even once the details close, and
   // waited on before the sheet does: the next opening seeds its fields from
-  // the cache before any refetch lands, and a field seeded stale reads as an
-  // unsaved change.
+  // the cache before any refetch lands, and a field seeded stale shows what
+  // the project was.
   const afterProjectChange = {
     onSuccess: async () => {
       void refreshProjects(queryClient);

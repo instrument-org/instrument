@@ -480,6 +480,11 @@ class WordReader {
           text += "\t";
           break;
         }
+        case "ruby": {
+          const above = words(kid(child, "rt"));
+          text += `${words(kid(child, "rubyBase"))}${above && `(${above})`}`;
+          break;
+        }
         case "sym": {
           text += `[${attr(child, "font") ?? ""} symbol ${attr(child, "char") ?? ""}]`;
           break;

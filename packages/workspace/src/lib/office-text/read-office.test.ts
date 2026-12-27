@@ -163,6 +163,15 @@ describe("a Word file", () => {
     `);
   });
 
+  it("has a word with how it is read above it", () => {
+    const { content } = read(
+      docxBytes(
+        `<w:p>${run("To ")}<w:r><w:ruby><w:rt>${run("とうきょう")}</w:rt><w:rubyBase>${run("東京")}</w:rubyBase></w:ruby></w:r></w:p>`,
+      ),
+    );
+    expect(content).toBe("To 東京(とうきょう)");
+  });
+
   it("keeps the shape of an equation, a ticked box and words right to left", () => {
     const { content } = read(
       docxBytes(

@@ -26,11 +26,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### B. `HostLink.stop()` leaves the dead port in `#current`, misclassifying calls sent before `MessagePort` close as `LinkClosedError`
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [host-link.ts:135](/apps/studio/src/client/rpc/host-link.ts#L135), [host-link.ts:185](/apps/studio/src/client/rpc/host-link.ts#L185)
 - What: When the host stops for good, main sends `workspace-stopped` over Electron IPC while the port's `close` arrives over Mojo on a separate channel. `HostLink.stop()` sets `#stopped` and wakes waiters without aborting, closing, or clearing `#current`. Calls made in that window hit `#connection()`, dispatch onto the dead port, and fail with `LinkClosedError` instead of `WorkspaceStoppedError` (showing "This chat couldn’t open" + "Try again" instead of `<ChatsStopped />`), and `hasOpenPortAfter` still returns `true`.
 - Fix: Abort and close `this.#current` and clear `this.#current = undefined` inside `HostLink.stop()` before `#wakeWaiters()`.
+- Note: the window between the two is short, since both follow the process ending. The likelier way to the same wrong words was a read in flight as the last run ended: its port closed first, so it failed with `LinkClosedError`, and nothing made it again once main said no run follows. Such a read is now made again then, and fails as stopped.
 
 ### C. `ChatScreen` and `WindowShell` strand the user on a spinner or dead-end "Try again" when `chats.session` or `window.ensure` hits `WorkspaceStoppedError`
 

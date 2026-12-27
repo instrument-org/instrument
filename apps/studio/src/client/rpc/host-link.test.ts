@@ -153,6 +153,23 @@ describe("HostLink", () => {
     await expect(reading).rejects.toBeInstanceOf(WorkspaceStoppedError);
   });
 
+  it("fails a call made once main says no run follows, the last port's close not heard yet", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const hanging = client.workspace.hang();
+    await expect.poll(() => first.run.calls).toEqual(["hang"]);
+
+    link.stop();
+
+    expect(link.isUp).toBe(false);
+    await expect(hanging).rejects.toBeInstanceOf(LinkClosedError);
+    await expect(client.workspace.echo("after")).rejects.toBeInstanceOf(
+      WorkspaceStoppedError,
+    );
+  });
+
   it("fails a call in flight when its port closes, and never makes it again", async () => {
     const link = new HostLink();
     const client = clientOver(link);
@@ -328,6 +345,26 @@ describe("refetchCutOffQueries", () => {
 
     await vi.waitFor(() => {
       expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+  });
+
+  it("has a query the last run ended under fail as stopped, once no run follows", async () => {
+    const link = new HostLink();
+    const { sidebar } = placesOnScreen(link);
+    const last = hostRun(1);
+    link.usePort(last.pagePort);
+    await expect.poll(() => last.run.calls).toEqual(["places"]);
+    last.end();
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().error).toBeInstanceOf(LinkClosedError);
+    });
+
+    link.stop();
+
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().error).toBeInstanceOf(
+        WorkspaceStoppedError,
+      );
     });
   });
 

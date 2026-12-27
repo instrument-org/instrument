@@ -103,11 +103,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### K. `describeFeedback` and `chatOfFeedback` call `hostClient()` outside their `isWorkspaceNotStarted` guards, breaking Send Feedback before a host starts
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [problem-reports.ts:892](/apps/studio/src/electron-main/lib/problem-reports.ts#L892), [problem-reports.ts:951](/apps/studio/src/electron-main/lib/problem-reports.ts#L951)
 - What: Before setup places a workspace or on the missing Instrument folder screen, `hostClient()` throws `WorkspaceNotStartedError` synchronously (`!hostStartedOnce && !hostExpected`). Both `describeFeedback` (line 892, above its `.catch` on line 896) and `chatOfFeedback` (line 951, one line above its `try` on line 952) call `hostClient().internal` outside their `isWorkspaceNotStarted` handlers, so Send Feedback fails instead of falling back to `memories = []` / `chat = undefined`.
 - Fix: Move `hostClient()` inside the `try` block in `chatOfFeedback` and inside an async helper or `try/catch` for `memories` in `describeFeedback` (matching `reportKnownValues`, `chatModelOf`, `recentActions`, and `appAccounts`).
+- Note: real before setup has placed a workspace and where the Instrument folder is missing. The dialog still sends the words, but with no diagnostics. The same call sat outside its handler in the listener for the computer waking (`index.ts`), where it was an uncaught exception in main each time the computer woke with setup open; it is fixed with these.
 
 ### L. Held purged chats and unfinished trash notes are stranded across a workspace-host crash/restart
 

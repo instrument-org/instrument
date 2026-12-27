@@ -41,6 +41,8 @@ const {
     dir: "",
     ids: [] as string[],
     memories: [] as { name: string; text: string }[],
+    /** Whether main has no host process at all, as before setup places a workspace. */
+    notStarted: false,
     stopped: false,
   },
   electronApp: { isPackaged: true },
@@ -80,39 +82,44 @@ vi.mock("./exception-store", () => ({
 /** What every call to the workspace meets while chats are stopped. */
 class ChatsStoppedError extends Error {}
 // The running workspace, as the host client answers for it; while
-// `chats.stopped`, no run answers any call.
+// `chats.stopped`, no run answers any call, and while `chats.notStarted`,
+// asking for it throws.
 vi.mock("./workspace-host-client", () => ({
   hostClient: () => ({
-    internal: chats.stopped
-      ? stoppedHost()
-      : {
-          activity: {
-            chatDir: () => {
-              if (!chats.dir) {
-                return Promise.reject(new Error("No chat in this test"));
-              }
-              return Promise.resolve(chats.dir);
+    internal:
+      chats.stopped || chats.notStarted
+        ? stoppedHost()
+        : {
+            activity: {
+              chatDir: () => {
+                if (!chats.dir) {
+                  return Promise.reject(new Error("No chat in this test"));
+                }
+                return Promise.resolve(chats.dir);
+              },
+              chatIds: () => Promise.resolve(chats.ids),
+              chatSessions: () => Promise.resolve([]),
+              deletedChats: () => Promise.resolve(chats.deleted),
+              memories: () => Promise.resolve(chats.memories),
+              readActions: () => Promise.resolve([]),
             },
-            chatIds: () => Promise.resolve(chats.ids),
-            chatSessions: () => Promise.resolve([]),
-            deletedChats: () => Promise.resolve(chats.deleted),
-            memories: () => Promise.resolve(chats.memories),
-            readActions: () => Promise.resolve([]),
+            appConnections: {
+              namedAppAccounts: () => Promise.resolve([...appAccounts]),
+            },
+            chatInfo: {
+              chatModelURI: () => Promise.resolve(undefined),
+              chatStartedWithApp: () => Promise.resolve(undefined),
+            },
           },
-          appConnections: {
-            namedAppAccounts: () => Promise.resolve([...appAccounts]),
-          },
-          chatInfo: {
-            chatModelURI: () => Promise.resolve(undefined),
-            chatStartedWithApp: () => Promise.resolve(undefined),
-          },
-        },
   }),
   isWorkspaceNotStarted: (error: unknown) => error instanceof ChatsStoppedError,
 }));
 
-/** Every group's every call rejecting as no run answers it. */
+/** Every group's every call rejecting as no run answers it, or no groups at all while `chats.notStarted`. */
 function stoppedHost(): unknown {
+  if (chats.notStarted) {
+    throw new ChatsStoppedError();
+  }
   const call = () => Promise.reject(new ChatsStoppedError());
   return new Proxy({}, { get: () => new Proxy(call, { get: () => call }) });
 }
@@ -639,21 +646,24 @@ describe("problem reports", () => {
     ).toContain('"drawing": "on the GPU"');
   });
 
-  it("describes feedback while chats are stopped, leaving out what only a run of the workspace reads", async () => {
-    chats.stopped = true;
-    try {
-      const { diagnostics } = await reports.describeFeedback(
-        "2026-11-17-names-zbe0" as ChatId,
-      );
-      expect(
-        diagnostics.files.some(
-          (each) => each.path === "diagnostics/about.json",
-        ),
-      ).toBe(true);
-    } finally {
-      chats.stopped = false;
-    }
-  });
+  it.each(["stopped", "notStarted"] as const)(
+    "describes feedback while chats are %s, leaving out what only a run of the workspace reads",
+    async (state) => {
+      chats[state] = true;
+      try {
+        const { diagnostics } = await reports.describeFeedback(
+          "2026-11-17-names-zbe0" as ChatId,
+        );
+        expect(
+          diagnostics.files.some(
+            (each) => each.path === "diagnostics/about.json",
+          ),
+        ).toBe(true);
+      } finally {
+        chats[state] = false;
+      }
+    },
+  );
 
   it("writes the home folder as ~ in what it sends", async () => {
     const event = crashEvent(

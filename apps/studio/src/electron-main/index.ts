@@ -656,14 +656,17 @@ async function bootstrapPrimaryInstance() {
   timeBootStepSync("startAccounts", () => {
     // The host keeps the ChatGPT and Grok tokens fresh, on timers that stop
     // while the computer sleeps.
+    const tellHostItWoke = async () => {
+      try {
+        await hostClient().internal.accounts.woke();
+      } catch (error) {
+        if (!isWorkspaceNotStarted(error)) {
+          logger.warn("Couldn't tell the workspace the computer woke", error);
+        }
+      }
+    };
     powerMonitor.on("resume", () => {
-      hostClient()
-        .internal.accounts.woke()
-        .catch((error: unknown) => {
-          if (!isWorkspaceNotStarted(error)) {
-            logger.warn("Couldn't tell the workspace the computer woke", error);
-          }
-        });
+      void tellHostItWoke();
     });
 
     // The Claude account is whatever the CLI says: someone installs it or signs

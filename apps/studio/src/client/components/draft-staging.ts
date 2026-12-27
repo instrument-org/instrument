@@ -260,6 +260,10 @@ export function useDraftStaging({
       return ids;
     },
 
+    /** Whether an item is a paste with no copy on disk nor one being written: its write failed. */
+    isUnwritten: (item: AttachedItem) =>
+      !("path" in item) && !staged.current.has(item.id),
+
     /** Whether a path is a paste this box wrote, which the box already shows by its bytes. */
     knows: (path: string) =>
       [...staged.current.values()].some((written) => written?.path === path),
@@ -320,7 +324,8 @@ export function useDraftStaging({
  *
  * A draft that goes while the box still shows what it had, sent from another
  * window or deleted, takes that out of the box, and puts it back should the
- * draft come back. A send from this box has emptied it by then.
+ * draft come back. A paste that could not be written stays: the box has the
+ * only copy. A send from this box has emptied it by then.
  */
 export function useFolderItems({
   draft,
@@ -329,9 +334,10 @@ export function useFolderItems({
 }: {
   draft: Draft | undefined;
   input: RefObject<null | Pick<PromptInputRef, "mergeItems" | "snapshot">>;
-  /** The box's pastes: which path one was written to, and forgetting one whose file went. */
+  /** The box's pastes: which path one was written to, which have none, and forgetting one whose file went. */
   staging: {
     forget: (path: string) => string[];
+    isUnwritten: (item: AttachedItem) => boolean;
     knows: (path: string) => boolean;
   };
 }) {
@@ -350,7 +356,9 @@ export function useFolderItems({
         ? undefined
         : { id, paths: new Set(now.map((item) => item.path)) };
     if (id === undefined) {
-      const held = input.current?.snapshot().items ?? [];
+      const held = (input.current?.snapshot().items ?? []).filter(
+        (item) => !staging.isUnwritten(item),
+      );
       if (was !== undefined && held.length > 0) {
         emptiedOf.current = was.id;
         input.current?.mergeItems({

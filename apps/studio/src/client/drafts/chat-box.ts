@@ -201,10 +201,20 @@ export const boxReplyAtom = atom(
  * keep, and taken away where the box was emptied by hand and nothing was
  * pasted or attached into it: an emptied box is writing into nothing, so the
  * next words typed start a reply of their own instead of landing in another.
+ * The box counts (`hasItems`) as well as the reply, which has a picture only
+ * once its bytes are written into the reply's folder.
  */
 export const keepChatBoxAtom = atom(
   null,
-  (get, set, { chatId, words }: { chatId: ChatId; words: string }) => {
+  (
+    get,
+    set,
+    {
+      chatId,
+      hasItems,
+      words,
+    }: { chatId: ChatId; hasItems: boolean; words: string },
+  ) => {
     const draft = replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId);
     if (draft === undefined) {
       if (words.trim() !== "") {
@@ -212,7 +222,7 @@ export const keepChatBoxAtom = atom(
       }
       return;
     }
-    if (!holdsSomething({ ...draft, words })) {
+    if (!hasItems && !holdsSomething({ ...draft, words })) {
       void set(applyDraftOpsAtom, [{ id: draft.id, type: "remove" }]);
       set(bindBoxAtom, { chatId, draftId: null });
       return;

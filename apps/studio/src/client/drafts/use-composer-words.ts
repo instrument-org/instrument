@@ -13,11 +13,13 @@ import { cancelWords, flushWords, hasWaitingWords } from "./settle-words";
  * The words the editor shows, which reach the draft a beat after they are
  * typed. The editor reads its text once, at mount, from what the draft has,
  * and every edit after that comes back through `setValue`; a composer moved
- * onto another draft starts again from that one's.
+ * onto another draft starts again from that one's. `items` is what the
+ * composer has besides its words.
  */
 export function useComposerWords(
   draftKey: PromptDraftKey,
   editor: RefObject<null | { setValue: (words: string) => void }>,
+  items?: RefObject<readonly unknown[]>,
 ) {
   const keyed = draftKeyString(draftKey);
   const storedWords = useAtomValue(storedWordsAtom(draftKey));
@@ -34,7 +36,7 @@ export function useComposerWords(
     if (words === storedWords) {
       cancelWords(keyed);
     } else {
-      typeWords({ key: draftKey, words });
+      typeWords({ items, key: draftKey, words });
     }
   };
   // A composer going, or moving onto another draft, writes what it was

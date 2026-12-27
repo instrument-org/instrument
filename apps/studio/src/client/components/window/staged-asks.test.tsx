@@ -173,7 +173,11 @@ describe("asks moved into a chat's box beside their file", () => {
     expect(replies()).toEqual([{ asks: [ask("a", 1)], words: "" }]);
 
     act(() => {
-      store.set(keepChatBoxAtom, { chatId: CHAT, words: "" });
+      store.set(keepChatBoxAtom, {
+        chatId: CHAT,
+        hasItems: false,
+        words: "",
+      });
     });
     expect(replies()).toEqual([{ asks: [ask("a", 1)], words: "" }]);
     expect(pills()).toBe("a");

@@ -486,7 +486,11 @@ export const PromptInput = ({
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const draftKeyed = draftKeyString(draftKey);
-  const { setValue, value } = useComposerWords(draftKey, promptEditorRef);
+  const { setValue, value } = useComposerWords(
+    draftKey,
+    promptEditorRef,
+    reportedItems,
+  );
   const onWordsChangeEvent = useEffectEvent((words: string) => {
     onWordsChange?.(words);
   });

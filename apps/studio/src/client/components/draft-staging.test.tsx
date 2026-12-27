@@ -339,6 +339,40 @@ describe("an item taken out of the box", () => {
   });
 });
 
+describe("a paste that could not be written", () => {
+  it("stays in the box, its only copy, as its draft goes", async () => {
+    stage
+      .mockRejectedValueOnce(new Error("The disk is full"))
+      .mockResolvedValueOnce({ path: "/ws/Drafts/d1/kept.png", size: 2 });
+    const held = [pasted("lost", "lost.png"), pasted("kept", "kept.png")];
+    const mergeItems = vi.fn<PromptInputRef["mergeItems"]>();
+    const input = {
+      current: { mergeItems, snapshot: () => ({ items: held, prompt: "" }) },
+    };
+    const draft: Draft = { createdAt: 1, id: "d1", updatedAt: 1, words: "" };
+    const { rerender, result } = renderHook(
+      ({ shown }: { shown: Draft | undefined }) => {
+        const box = useDraftStaging({
+          apply: () => undefined,
+          draftFor: () => shown?.id,
+          input,
+        });
+        useFolderItems({ draft: shown, input, staging: box });
+        return box;
+      },
+      { initialProps: { shown: draft as Draft | undefined } },
+    );
+    act(() => {
+      result.current.keepItems(held);
+    });
+    await settle();
+
+    rerender({ shown: undefined });
+
+    expect(mergeItems).toHaveBeenLastCalledWith({ added: [], gone: ["kept"] });
+  });
+});
+
 describe("a box following its draft's folder", () => {
   const file = (name: string) => ({
     kind: "file" as const,
@@ -377,7 +411,11 @@ describe("a box following its draft's folder", () => {
     };
     const hook = renderHook(
       ({ draft }: { draft: Draft | undefined }) => {
-        useFolderItems({ draft, input, staging: { forget, knows } });
+        useFolderItems({
+          draft,
+          input,
+          staging: { forget, isUnwritten: () => false, knows },
+        });
       },
       { initialProps: { draft: withFolder(["a.png"]) as Draft | undefined } },
     );
@@ -447,7 +485,11 @@ describe("a box following its draft's folder", () => {
       useFolderItems({
         draft: { ...withFolder(["kept.png"]), folder: "/ws/Drafts/d" },
         input,
-        staging: { forget: () => [], knows: () => false },
+        staging: {
+          forget: () => [],
+          isUnwritten: () => false,
+          knows: () => false,
+        },
       });
     });
     const keep = mergeItems.mock.calls[0]?.[0].keep;
@@ -470,7 +512,11 @@ describe("a box following its draft's folder", () => {
           attached: [file("image 2.png")],
         },
         input,
-        staging: { forget: () => [], knows: () => false },
+        staging: {
+          forget: () => [],
+          isUnwritten: () => false,
+          knows: () => false,
+        },
       });
     });
     expect(mergeItems).not.toHaveBeenCalled();

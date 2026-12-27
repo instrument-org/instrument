@@ -28,6 +28,7 @@ import { dictatedToken } from "@instrument-org/shared/dictated-text";
 import { atom, type Getter } from "jotai";
 import { atomFamily } from "jotai/utils";
 import { isEqual } from "radashi";
+import { type RefObject } from "react";
 import { ulid } from "ulid";
 import { z } from "zod";
 
@@ -115,10 +116,18 @@ export const storedWordsAtom = atomFamily(
 /** Writes a composer's words into its draft now. */
 const commitWordsAtom = atom(
   null,
-  (_get, set, { key, words }: { key: PromptDraftKey; words: string }) => {
+  (
+    _get,
+    set,
+    {
+      hasItems = false,
+      key,
+      words,
+    }: { hasItems?: boolean; key: PromptDraftKey; words: string },
+  ) => {
     switch (key.scope) {
       case "chat": {
-        set(keepChatBoxAtom, { chatId: key.chatId, words });
+        set(keepChatBoxAtom, { chatId: key.chatId, hasItems, words });
         return;
       }
       case "draft": {
@@ -143,17 +152,34 @@ const commitWordsAtom = atom(
 /**
  * What a composer was typed into: written into its draft once the typing
  * settles. A transient composer's words are set at once, since main already
- * waits before writing what a window keeps to disk.
+ * waits before writing what a window keeps to disk. `items` is what the
+ * composer has besides its words, read as they are written.
  */
 export const typedWordsAtom = atom(
   null,
-  (_get, set, { key, words }: { key: PromptDraftKey; words: string }) => {
+  (
+    _get,
+    set,
+    {
+      items,
+      key,
+      words,
+    }: {
+      items?: RefObject<readonly unknown[]>;
+      key: PromptDraftKey;
+      words: string;
+    },
+  ) => {
     if (key.scope === "transient") {
       set(commitWordsAtom, { key, words });
       return;
     }
     settleWords(draftKeyString(key), () => {
-      set(commitWordsAtom, { key, words });
+      set(commitWordsAtom, {
+        hasItems: (items?.current.length ?? 0) > 0,
+        key,
+        words,
+      });
     });
   },
 );

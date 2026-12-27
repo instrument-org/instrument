@@ -580,7 +580,6 @@ class Round {
       // Its end is being written too, and whichever comes first stands.
       return () => undefined;
     }
-    turn.isStopping = true;
     turn.isUnsure = true;
     return () => {
       turn.how = "stopped";

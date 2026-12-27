@@ -354,7 +354,7 @@ export async function sessionToMarkdown(
     ...(includeContextMessages
       ? alphabetical(contextMessages, (m) => m.id)
       : []),
-    ...alphabetical(nonContextMessages, (m) => m.id),
+    ...nonContextMessages,
   ];
 
   // Mapped as one list, because the notes a user turn carries depend on the

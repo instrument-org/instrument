@@ -9,6 +9,7 @@ import { workDir } from "./work-dir";
 import { errAsync, ResultAsync } from "neverthrow";
 import {
   afterEach,
+  assert,
   beforeEach,
   describe,
   expect,
@@ -27,6 +28,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { asStudio } from "../test/helpers/other-computer";
 import { noteTick, resetAwakeClock } from "./awake-clock";
 import { appendAnswer } from "./chat/asks";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
@@ -37,6 +39,8 @@ import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
+import { chatRecords } from "./records/chat-records";
+import { DEVICE_B } from "./records/test-records";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
@@ -718,6 +722,58 @@ describe("prepareModelMessages", () => {
       expect(
         userTexts.filter((text) => !text.startsWith("<system_note>")),
       ).toEqual(["first", "second"]);
+    });
+
+    it("sends what a computer wrote late for a message above the replies of the one asked after it", async () => {
+      const question = userMessage("Is the greenhouse order in?");
+      await save(question);
+      const [studio, here] = [DEVICE_B, chatRecords().device].map(
+        (device, index) => ({
+          at: new Date(Date.now() + index),
+          device,
+          from: chatRecords().device,
+          id: StoreId.newSessionId(),
+          kind: "turn" as const,
+          turn: { message: question.id },
+        }),
+      );
+      assert(studio && here);
+      for (const ask of [studio, here]) {
+        const asked = await ChatWrites.deviceAsk(chatId, sessionId, ask);
+        asked._unsafeUnwrap();
+      }
+      const notesFor = (ask: { id: string }) => {
+        const notes = userMessage(`notes for ${ask.id}`);
+        return {
+          ...notes,
+          metadata: { ...notes.metadata, turnAsk: ask.id },
+          parts: [],
+        };
+      };
+      const said = (text: string) => {
+        const reply = assistantMessage(text);
+        return {
+          ...reply,
+          metadata: { ...reply.metadata, finishedAt: new Date() },
+        };
+      };
+      await asStudio(chatId, async (records) => {
+        await records.appendMessageWithParts(chatId, notesFor(studio));
+        await records.appendMessageWithParts(chatId, said("Studio, first."));
+      });
+      await save(notesFor(here));
+      await save(said("Here, last."));
+      await asStudio(chatId, (records) =>
+        records.appendMessageWithParts(chatId, said("Studio, late.")),
+      );
+
+      const request = JSON.stringify(await prepare());
+      expect(
+        ["Studio, first.", "Studio, late.", "Here, last."].toSorted(
+          (a, b) => request.indexOf(a) - request.indexOf(b),
+        ),
+      ).toEqual(["Studio, first.", "Studio, late.", "Here, last."]);
+      expect(request).toContain("Studio, late.");
     });
 
     it("hoists the system prompt over a context message minted before it", async () => {

@@ -4,7 +4,6 @@ import {
   providerOptionsForModel,
 } from "@instrument-org/ai-gateway";
 import { generateText } from "ai";
-import { alphabetical } from "radashi";
 
 import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { RUN_CHECK_INSTRUCTIONS } from "../../model-text/request/run-check-instructions";
@@ -79,13 +78,12 @@ export function readRunVerdict(
 export function lastRunReply(
   messages: SessionMessage.WithParts[],
 ): string | undefined {
-  const sorted = alphabetical(messages, (message) => message.id);
-  const start = sorted.findLastIndex(
+  const start = messages.findLastIndex(
     (message) =>
       message.role === "user" &&
       message.parts.some((part) => part.type === "data-scheduledRun"),
   );
-  return lastAssistantTextIn(sorted.slice(start + 1));
+  return lastAssistantTextIn(messages.slice(start + 1));
 }
 
 /**

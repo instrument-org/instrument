@@ -1,5 +1,4 @@
 import { fetchModel } from "@instrument-org/ai-gateway";
-import { alphabetical } from "radashi";
 
 import { publisher } from "../../rpc/publisher";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -64,9 +63,8 @@ export async function retitleChat({
   if (messages.isErr()) {
     return undefined;
   }
-  const sorted = alphabetical(messages.value, (message) => message.id);
-  const root = sorted.find(isRoot);
-  const laterMessages = sorted
+  const root = messages.value.find(isRoot);
+  const laterMessages = messages.value
     .filter((message) => message !== root && isRoot(message))
     .slice(-LATER_MESSAGES)
     .map((message) =>
@@ -74,7 +72,7 @@ export async function retitleChat({
     );
   // Cut plainly: the note-shaped cut addresses the conversation, and this
   // reply is going to the title model.
-  const said = lastAssistantTextIn(sorted);
+  const said = lastAssistantTextIn(messages.value);
   const reply =
     said === undefined ? undefined : truncateAtWordBoundary(said, REPLY_MAX);
   if (!root || !reply) {
@@ -218,7 +216,5 @@ async function asksIn(
   sessionId: StoreId.Session,
 ): Promise<SessionMessage.UserWithParts[]> {
   const messages = await ChatReads.transcript({ chatId, sessionId });
-  return messages.isOk()
-    ? alphabetical(messages.value, (message) => message.id).filter(isRoot)
-    : [];
+  return messages.isOk() ? messages.value.filter(isRoot) : [];
 }

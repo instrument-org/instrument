@@ -49,6 +49,8 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 
+/** Where each view stands, by its page. */
+const viewBounds = vi.hoisted(() => new Map<unknown, unknown>());
 /** The window of each host that has one, by the host's id. */
 const windowsOfHosts = vi.hoisted(() => new Map<number, unknown>());
 vi.mock("electron", () => ({
@@ -60,7 +62,15 @@ vi.mock("electron", () => ({
     constructor({ webContents }: { webContents: unknown }) {
       this.webContents = webContents;
     }
-    setBounds() {}
+    getBounds() {
+      return viewBounds.get(this.webContents);
+    }
+    getVisible() {
+      return true;
+    }
+    setBounds(bounds: object) {
+      viewBounds.set(this.webContents, bounds);
+    }
     setVisible() {}
   },
 }));
@@ -922,20 +932,27 @@ describe("getBrowserViewManager", () => {
     const popupInAnotherWindow = (openedIn: number, takenBy: number) => {
       const windowOf = (hostId: number) => {
         const state = { isDestroyed: false };
+        let size = [1024, 768];
+        const resized: (() => void)[] = [];
         const useView = () => {
           if (state.isDestroyed) {
             throw new Error("Object has been destroyed");
           }
         };
-        const host = Object.assign(hostWith(hostId), {
-          isDestroyed: () => state.isDestroyed,
-          isFocused: () => false,
-        });
         windowsOfHosts.set(hostId, {
           contentView: { addChildView: useView, removeChildView: useView },
           getContentBounds: () => ({ height: 768, width: 1024 }),
+          getContentSize: () => size,
           isFocused: () => false,
-          on: vi.fn(),
+          on: (event: string, listener: () => void) => {
+            if (event === "resize") {
+              resized.push(listener);
+            }
+          },
+        });
+        const host = Object.assign(hostWith(hostId), {
+          isDestroyed: () => state.isDestroyed,
+          isFocused: () => false,
         });
         return {
           close: () => {
@@ -943,6 +960,12 @@ describe("getBrowserViewManager", () => {
             host.emit("destroyed");
           },
           host,
+          resize: (width: number, height: number) => {
+            size = [width, height];
+            for (const listener of resized) {
+              listener();
+            }
+          },
         };
       };
       const opening = windowOf(openedIn);
@@ -963,10 +986,13 @@ describe("getBrowserViewManager", () => {
       const popup = new Proxy(
         Object.assign(new EventEmitter(), {
           close,
+          executeJavaScriptInIsolatedWorld: vi.fn(() => Promise.resolve()),
           debugger: {
             isAttached: () => true,
             sendCommand: () => Promise.resolve(answersAnything()),
           },
+          getOSProcessId: () => openedIn,
+          getURL: () => "https://accounts.example.com/authorize",
           id: openedIn * 10 + 1,
           isCrashed: () => false,
           isDestroyed: () => isGone,
@@ -975,6 +1001,7 @@ describe("getBrowserViewManager", () => {
             canGoForward: () => false,
             getActiveIndex: () => 0,
             getAllEntries: () => [],
+            getEntryAtIndex: () => undefined,
             length: () => 0,
           },
         }),
@@ -985,6 +1012,7 @@ describe("getBrowserViewManager", () => {
               : answersAnything(),
         },
       );
+      guests.track(popup as unknown as WebContents, "popup");
       const [openFromPage] = opener.setWindowOpenHandler.mock.calls[0] ?? [];
       const answer = openFromPage({
         disposition: "new-window",
@@ -1005,6 +1033,7 @@ describe("getBrowserViewManager", () => {
           isGone = true;
           popup.emit("destroyed");
         },
+        page: popup,
         manager,
         opening,
         popupId: popupId as BrowserTargetId,
@@ -1025,6 +1054,35 @@ describe("getBrowserViewManager", () => {
       await closed;
 
       expect(close).toHaveBeenLastCalledWith();
+    });
+
+    it("stands a popup over its whole window while its page is full screen, and back in its slot after", () => {
+      const { manager, page, popupId, taking } = popupInAnotherWindow(
+        1291,
+        1292,
+      );
+      const slot = { height: 600, width: 700, x: 300, y: 80 };
+      manager.placePopup(popupId, slot);
+      manager.setGuestShown(popupId, true);
+
+      page.emit("enter-html-full-screen");
+      taking.resize(1920, 1080);
+      expect(viewBounds.get(page)).toEqual({
+        height: 1080,
+        width: 1920,
+        x: 0,
+        y: 0,
+      });
+      // The slot grows with the window under the page.
+      manager.placePopup(popupId, { ...slot, width: 1500 });
+      expect(viewBounds.get(page)).toMatchObject({ width: 1920, x: 0 });
+
+      page.emit("leave-html-full-screen");
+      expect(viewBounds.get(page)).toEqual({ ...slot, width: 1500 });
+
+      page.emit("enter-html-full-screen");
+      manager.setGuestShown(popupId, false);
+      expect(page.executeJavaScriptInIsolatedWorld).toHaveBeenCalledOnce();
     });
 
     it.each([

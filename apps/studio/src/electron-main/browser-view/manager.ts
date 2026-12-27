@@ -229,6 +229,7 @@ import {
 } from "./popup-agent-overlay";
 import {
   forwardPopupEvents,
+  leavePopupFullScreen,
   placePopupView,
   popupState,
   publishPopupState,
@@ -1959,6 +1960,12 @@ function createBrowserViewManager(): BrowserViewManager {
     // request carried (`page-identity.ts`) rather than the default.
     ensureDebuggerAttached(entry);
     forwardPopupEvents(targetId, popup);
+    popup.on("enter-html-full-screen", () => {
+      settlePopup(entry);
+    });
+    popup.on("leave-html-full-screen", () => {
+      settlePopup(entry);
+    });
     popup.once("destroyed", () => {
       // Ended with its window, its tab stays for when the window comes back.
       if (isHostLive(entry.hostId)) {
@@ -2017,6 +2024,17 @@ function createBrowserViewManager(): BrowserViewManager {
     const hostWindow = BrowserWindow.fromWebContents(host);
     if (hostWindow) {
       resyncPagesAfterFullScreen(hostWindow);
+      hostWindow.on("resize", () => {
+        for (const entry of entries.values()) {
+          if (
+            entry.popupView &&
+            entry.hostId === host.id &&
+            isInFullScreen(entry)
+          ) {
+            settlePopup(entry);
+          }
+        }
+      });
       hostWindow.on("focus", () => {
         frontHost = host;
       });
@@ -2334,6 +2352,38 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * Puts a popup's view over the slot showing its tab, or over its whole
+   * window while its page is in HTML full screen: Electron stands a
+   * `<webview>` over the window then, and leaves a view where it is.
+   */
+  function settlePopup(entry: BrowserEntry) {
+    const { popupSlot: slot, popupView: view } = entry;
+    // The entry's page, which is the view's while both are there: a
+    // destroyed view's own can be gone.
+    const page = entry.webContents;
+    if (!view || !page || page.isDestroyed()) {
+      return;
+    }
+    const host = isInFullScreen(entry) ? hostOf(entry.targetId) : null;
+    const window =
+      host && !host.isDestroyed() ? BrowserWindow.fromWebContents(host) : null;
+    if (slot && window) {
+      const [width = 0, height = 0] = window.getContentSize();
+      placePopupView(view, { height, width, x: 0, y: 0 });
+    } else {
+      placePopupView(view, slot);
+    }
+    popupOverlays
+      .get(entry.targetId)
+      ?.place(view.getVisible() ? view.getBounds() : null);
+  }
+
+  function isInFullScreen(entry: BrowserEntry) {
+    const page = entry.webContents;
+    return page !== null && (guests.get(page.id)?.htmlFullScreen ?? false);
+  }
+
+  /**
    * A guest of another window's, brought to this one. A guest cannot change
    * the renderer it is attached to, so this is a fresh guest that reloads its
    * page, with its history, in place of the one that goes.
@@ -2358,6 +2408,7 @@ function createBrowserViewManager(): BrowserViewManager {
     popupOverlays.delete(entry.targetId);
     overlay?.close();
     view.setVisible(false);
+    entry.popupSlot = null;
     window.contentView.addChildView(view);
     entry.hostId = webContentsId;
     notifyEntriesChanged();
@@ -3464,15 +3515,9 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     placePopup: (targetId, bounds) => {
       const entry = entries.get(targetId);
-      const view = entry?.popupView;
-      // The entry's page, which is the view's while both are there: a
-      // destroyed view's own can be gone.
-      const page = entry?.webContents;
-      if (view && page && !page.isDestroyed()) {
-        placePopupView(view, bounds);
-        popupOverlays
-          .get(targetId)
-          ?.place(view.getVisible() ? view.getBounds() : null);
+      if (entry?.popupView) {
+        entry.popupSlot = bounds;
+        settlePopup(entry);
       }
     },
     overlayPopup: (targetId, look, onDismiss) => {
@@ -3566,6 +3611,10 @@ function createBrowserViewManager(): BrowserViewManager {
           } else {
             entry.parkedAt = Date.now();
             keysForWindow.letGo(targetId);
+            // As the pool does for a `<webview>` it parks.
+            if (entry.popupView && entry.webContents && isInFullScreen(entry)) {
+              leavePopupFullScreen(entry.webContents);
+            }
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,

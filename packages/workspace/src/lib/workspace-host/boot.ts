@@ -41,6 +41,7 @@ import { setAsideDamagedConnections } from "../apps/stored-connections";
 import { loadAppKeys } from "../apps/stored-keys";
 import { loadAppSignIns } from "../apps/stored-sign-ins";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
+import { tellMainDefaultModel } from "../model-access/default-model";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { loadModelCaches } from "../model-access/model-caches";
@@ -192,6 +193,7 @@ export async function startInHost(): Promise<void> {
       launchedAt: start.launchedAt,
     }),
   );
+  tellMainDefaultModel(fromMain.noteDefaultModel);
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
   void forgetThenPublish();

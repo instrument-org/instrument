@@ -3,7 +3,6 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { machineChoice } from "@/electron-main/stores/machine/preferences";
 import {
   getWorkspaceFeatures,
-  storedDefaultModel,
   workspaceChoice,
 } from "@/electron-main/stores/workspace/preferences";
 import { preferencesStateOf } from "@instrument-org/workspace/electron";
@@ -22,7 +21,6 @@ function preferencesNow(): PreferencesState["preferences"] {
     mayOfferFeedback: () => machineChoice("offerFeedback"),
     mayShareActions: () => workspaceChoice("shareActionsWithChats"),
     mayKeepHistory: () => workspaceChoice("keepHistory"),
-    storedDefaultModel,
   }).preferences;
 }
 

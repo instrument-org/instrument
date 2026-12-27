@@ -87,7 +87,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 30;
+export const HOST_PROTOCOL_VERSION = 31;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -529,14 +529,12 @@ const hostedRows = {
 } as const satisfies RowTable<HostedService>;
 
 /**
- * The models: the routes kept in main's workspace state and the default
- * model Settings stores, the account and its state, the key files main
- * seals, what the sign-ins need of main, and what a web search is sent
- * with. The connections main signs in to the host reads from its copy of
- * main's state (`ModelsState`), asking for them afresh where it must have
- * what main changed just before (`mainConnections`), the stored default
- * from the preferences
- * (`PreferencesState`), and the account's last-read state from the hosted
+ * The models: the routes kept in main's workspace state, the account and
+ * its state, the key files main seals, what the sign-ins need of main, and
+ * what a web search is sent with. The connections main signs in to the host
+ * reads from its copy of main's state (`ModelsState`), asking for them
+ * afresh where it must have what main changed just before
+ * (`mainConnections`), and the account's last-read state from the hosted
  * features (`HostedState`).
  */
 export type ModelsService = Pick<
@@ -546,6 +544,7 @@ export type ModelsService = Pick<
   | "keyFiles"
   | "mainConnections"
   | "noteConnections"
+  | "noteDefaultModel"
   | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
@@ -555,10 +554,6 @@ export type ModelsService = Pick<
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
   claudeAccount?: Omit<NonNullable<WorkspaceConfig["claudeAccount"]>, "isRead">;
   forgetMediaModelsOf?: WorkspaceConfig["forgetMediaModelsOf"];
-  storedDefaultModel?: Pick<
-    NonNullable<WorkspaceConfig["storedDefaultModel"]>,
-    "save"
-  >;
 };
 
 const modelsRows = {
@@ -570,6 +565,7 @@ const modelsRows = {
   keyFiles: { canSave: "call", read: "call", write: "call" },
   mainConnections: "call",
   noteConnections: "notice",
+  noteDefaultModel: "notice",
   noteSignedOut: "notice",
   planSignIns: {
     chatGPTRedirectURI: "call",
@@ -578,7 +574,6 @@ const modelsRows = {
     setup: "call",
   },
   platformSearchRequest: "call",
-  storedDefaultModel: { save: "call" },
   storedModelRoutes: { read: "call", remember: "notice" },
   videoModelURI: "call",
 } as const satisfies RowTable<ModelsService>;
@@ -991,13 +986,13 @@ export const WHY_IN_MAIN = {
   "services.models.keyFiles.write": "electron",
   "services.models.mainConnections": "secret",
   "services.models.noteConnections": "main-store",
+  "services.models.noteDefaultModel": "main-store",
   "services.models.noteSignedOut": "main-store",
   "services.models.planSignIns.chatGPTRedirectURI": "electron",
   "services.models.planSignIns.focusApp": "electron",
   "services.models.planSignIns.openPage": "electron",
   "services.models.planSignIns.setup": "studio-code",
   "services.models.platformSearchRequest": "secret",
-  "services.models.storedDefaultModel.save": "main-store",
   "services.models.storedModelRoutes.read": "main-store",
   "services.models.storedModelRoutes.remember": "main-store",
   "services.models.videoModelURI": "main-store",
@@ -1125,7 +1120,6 @@ export const ANSWERED_IN_HOST = {
   replaceRefusedCredential: "host",
   requestDownload: "host",
   resolveAlias: "host",
-  "storedDefaultModel.read": "mirror",
   "tablessPages.list": "mirror",
   "videoModelCache.read": "host",
   "videoModelCache.write": "host",

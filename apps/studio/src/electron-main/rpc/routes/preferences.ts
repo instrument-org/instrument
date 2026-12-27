@@ -5,7 +5,6 @@ import {
   notificationSettingsTarget,
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
-import { saveDefaultModelAsPerson } from "@/electron-main/lib/set-default-model";
 import {
   effectiveImageModelURI,
   saveImageModelAsPerson,
@@ -56,21 +55,22 @@ import {
   platformApiServerLabel,
   resolvePlatformApiBaseUrl,
 } from "@/shared/platform-api-server";
-import {
-  AIGatewayModelURI,
-  ModelChoiceSchema,
-} from "@instrument-org/ai-gateway/electron";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/electron";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { call, eventIterator } from "@orpc/server";
 import { app } from "electron";
 import { z } from "zod";
 
 /**
- * Both halves, as one settings screen reads them, but for
- * `suggestNextMessage`, whose value the workspace has
- * (`workspace.settings.live.suggestNextMessage`).
+ * Both halves, as one settings screen reads them, but for the ones the
+ * workspace has, whose values here are what a build from before that reads:
+ * the default model (`workspace.models.live`) and whether chats suggest the
+ * next message (`workspace.settings.live.suggestNextMessage`).
  */
 const PreferencesSchema = WorkspacePreferencesSchema.omit({
+  defaultModelChoice: true,
+  defaultModelStandsInFor: true,
+  defaultModelURI: true,
   suggestNextMessage: true,
 })
   .extend(MachinePreferencesSchema.shape)
@@ -408,32 +408,6 @@ const getAppVersion = base.handler(() => {
   return { version: app.getVersion() };
 });
 
-const setDefaultModelURI = base
-  .input(
-    z.object({
-      /** What was chosen for it, for the next new chat to open with. */
-      choice: ModelChoiceSchema.optional(),
-      modelURI: AIGatewayModelURI.Schema,
-      /** The Instrument model this one stands in for until a plan starts. */
-      standsInFor: AIGatewayModelURI.Schema.optional(),
-    }),
-  )
-  .handler(async ({ input }) => {
-    const changed = await saveDefaultModelAsPerson(input.modelURI, {
-      standsInFor: input.standsInFor,
-    });
-    const preferencesStore = getWorkspacePreferences();
-    if (input.choice) {
-      preferencesStore.set("defaultModelChoice", input.choice);
-    } else {
-      preferencesStore.delete("defaultModelChoice");
-    }
-    // Every message sent from a new chat, and every pick in a chat's model
-    // picker, saves its model here; the action log keeps only a save that
-    // changed it.
-    return { changed };
-  });
-
 /**
  * Saves the image model the person picked in Settings, the one every chat
  * makes images with, and answers whether that changed it.
@@ -512,15 +486,6 @@ const get = base.output(PreferencesSchema).handler(() => {
 });
 
 const live = {
-  defaultModelChoice: base
-    .output(eventIterator(ModelChoiceSchema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: [publisher.subscribe("preferences.updated", { signal })],
-        read: () =>
-          Promise.resolve(getWorkspacePreferences().get("defaultModelChoice")),
-      });
-    }),
   imageModelReset: imageModelLive.reset,
   imageModelURI: imageModelLive.effective,
   storedImageModelURI: imageModelLive.stored,
@@ -555,7 +520,6 @@ export const preferences = {
   setBlockAdsOnSite,
   setCountActiveUsers,
   setRunProgramsWithoutSandbox,
-  setDefaultModelURI,
   setDeveloperMode,
   setImageModelURI,
   setVideoModelURI,

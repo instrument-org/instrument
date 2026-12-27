@@ -397,7 +397,8 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   /**
    * What the workspace last knew on this computer of a choice in its
    * `settings` store, for until the store is read
-   * (`lib/settings/suggest-next-message.ts` in the workspace package).
+   * (`lib/settings/suggest-next-message.ts` in the workspace package), and
+   * the model this computer uses, whoever chose it (`model-picks.ts` there).
    */
   agentState: "agent-state.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */

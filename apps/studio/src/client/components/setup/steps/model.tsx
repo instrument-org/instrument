@@ -11,6 +11,7 @@ import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { connectionsOf } from "@/client/lib/model-picker-rows";
+import { toast } from "@/client/lib/toast";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -132,7 +133,11 @@ export function useMainModelChoice(
     rpcClient.workspace.models.live.storedDefaultModelURI.experimental_liveOptions(),
   );
   const { isPending, mutate: saveDefault } = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+    rpcClient.workspace.models.setDefaultModelURI.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change the default model", { cause: error });
+      },
+    }),
   );
   // The default as it stood until the pick is saved: the app may still be
   // moving it to the connection just made, but saving the pick makes it the

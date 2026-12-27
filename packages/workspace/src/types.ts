@@ -629,23 +629,6 @@ export interface WorkspaceConfig {
    */
   defaultModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /**
-   * The default model Settings stores, whoever chose it, and the Instrument
-   * model it stands in for until a plan starts, if it does. A save without
-   * `standsInFor` clears what it stood in for, and settles once it is
-   * stored. Absent, nothing is stored, and the app chooses no default of
-   * its own.
-   */
-  storedDefaultModel?: {
-    read(): {
-      modelURI?: AIGatewayModelURI.Type;
-      standsInFor?: AIGatewayModelURI.Type;
-    };
-    save(
-      modelURI: AIGatewayModelURI.Type,
-      options: { standsInFor?: AIGatewayModelURI.Type },
-    ): Promise<void>;
-  };
-  /**
    * The Instrument account's `state`, as the platform's billing status gives
    * it: `read` asks the platform now (`signed-out` with no account, undefined
    * with no answer in time), and `lastRead` answers what the last status
@@ -689,6 +672,11 @@ export interface WorkspaceConfig {
     /** In the order the accounts were first signed in to, ChatGPT's first. */
     people: AccountPerson[];
   }) => void;
+  /**
+   * Tells main the model kept as the default, or that none is, for how loud
+   * its notice of a signed-out account is.
+   */
+  noteDefaultModel?: (modelURI: AIGatewayModelURI.Type | undefined) => void;
   /**
    * Tells main which of an account type's accounts are signed out without
    * the person asking, for its notices: all of them, each time.

@@ -1,11 +1,8 @@
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  getDefaultModelStandsInFor,
   getWorkspaceFeatures,
   getWorkspacePreferences,
-  setDefaultModelURI,
   setWorkspaceFeature,
   WorkspacePreferencesSchema,
 } from "./preferences";
@@ -23,25 +20,6 @@ vi.mock("@/electron-main/stores/store", () => ({
     set = (key: string, value: unknown) => this.stored.set(key, value);
   },
 }));
-
-describe("setDefaultModelURI", () => {
-  it("forgets the model the last default stood in for", () => {
-    const auto = AIGatewayModelURI.Schema.parse(
-      "instrument/auto?provider=instrument&providerConfigId=instrument",
-    );
-    const claude = AIGatewayModelURI.Schema.parse(
-      "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-account",
-    );
-    const gpt = AIGatewayModelURI.Schema.parse(
-      "openai/gpt-6.2?provider=chatgpt-account&providerConfigId=chatgpt-account",
-    );
-    setDefaultModelURI(claude, { standsInFor: auto });
-    expect(getDefaultModelStandsInFor()).toBe(auto);
-
-    setDefaultModelURI(gpt);
-    expect(getDefaultModelStandsInFor()).toBeUndefined();
-  });
-});
 
 describe("the choice of suggested messages the workspace reads once", () => {
   it("stays as an earlier build wrote it, and is not made up where there is none", () => {

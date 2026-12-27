@@ -12,7 +12,6 @@ type PreferencesConfig = Pick<
   | "mayOfferFeedback"
   | "mayShareActions"
   | "programsWithoutSandbox"
-  | "storedDefaultModel"
 >;
 
 /**
@@ -30,10 +29,6 @@ export interface PreferencesState {
     mayOfferFeedback: PersonChoice;
     mayShareActions: PersonChoice;
     programsWithoutSandbox: PersonChoice;
-    /** The default model Settings stores, and what it stands in for (`storedDefaultModel`). */
-    storedDefaultModel: ReturnType<
-      NonNullable<WorkspaceConfig["storedDefaultModel"]>["read"]
-    >;
   };
 }
 
@@ -55,7 +50,6 @@ export function preferencesStateOf(
       mayOfferFeedback: config.mayOfferFeedback?.() ?? "not read",
       mayShareActions: config.mayShareActions?.() ?? "not read",
       programsWithoutSandbox: config.programsWithoutSandbox?.() ?? "not read",
-      storedDefaultModel: config.storedDefaultModel?.read() ?? {},
     },
   };
 }

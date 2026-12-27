@@ -1,4 +1,3 @@
-import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { type } from "@orpc/server";
 
 import { base } from "../../../rpc/base";
@@ -8,7 +7,6 @@ import {
   type DefaultReplacing,
   endDefaultModelStandIn,
   isDefaultModelChosen,
-  saveDefaultModelAsPerson,
   setAccountDefaultModel,
   setDefaultModel,
 } from "../../model-access/default-model";
@@ -37,7 +35,7 @@ export const models = {
     .handler(async ({ input }) => {
       await setConnectionEnabled(input.id, true);
     }),
-  /** Puts back the model the default stands in for, once a plan runs it (`endDefaultModelStandIn`). */
+  /** Takes away the model used only until a plan starts, once one runs the model it stands in for (`endDefaultModelStandIn`). */
   endDefaultStandIn: base
     .input(type<{ account: { state: string; tier: string } }>())
     .handler(async ({ input }) => {
@@ -51,25 +49,12 @@ export const models = {
       await readMainConnections();
       return isDefaultModelChosen(input.when);
     }),
-  /** Saves the model the person picked as the default, answering whether it changed (`saveDefaultModelAsPerson`). */
-  saveDefaultAsPerson: base
-    .input(
-      type<{
-        modelURI: AIGatewayModelURI.Type;
-        standsInFor?: AIGatewayModelURI.Type;
-      }>(),
-    )
-    .handler(async ({ input }) => {
-      await readMainConnections();
-      return saveDefaultModelAsPerson(input.modelURI, {
-        standsInFor: input.standsInFor,
-      });
-    }),
   /** Makes an account's model the default, answering its name (`setAccountDefaultModel`). */
   setAccountDefault: base
     .input(
       type<{
         accountId?: string;
+        isFound?: boolean;
         provider: DefaultingAccount;
       }>(),
     )
@@ -82,6 +67,7 @@ export const models = {
     .input(
       type<{
         atLaunch?: boolean;
+        leavesUnset?: boolean;
         replacing: DefaultReplacing;
       }>(),
     )

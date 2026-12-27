@@ -4,8 +4,7 @@ type Account = { planName?: string; state: string; tier: string };
 
 const main = vi.hoisted(() => ({
   account: { state: "plan-required", tier: "free" } as Account,
-  defaultModel: undefined as string | undefined,
-  defaultsPicked: 0,
+  defaultsPicked: [] as string[],
   focused: [] as (number | undefined)[],
   isOffline: false,
   opened: [] as { page: string; plan?: string }[],
@@ -52,13 +51,10 @@ vi.mock("@/electron-main/lib/billing-website", () => ({
   },
 }));
 vi.mock("@/electron-main/lib/set-default-model", () => ({
-  setDefaultModel: () => {
-    main.defaultsPicked += 1;
+  setDefaultModel: ({ replacing }: { replacing: string }) => {
+    main.defaultsPicked.push(replacing);
     return Promise.resolve();
   },
-}));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getDefaultModelURI: () => main.defaultModel,
 }));
 vi.mock("@/electron-main/windows/app-window", () => {
   const windows = () =>
@@ -110,8 +106,7 @@ beforeEach(async () => {
   accounts += 1;
   Object.assign(main, {
     account: { state: "plan-required", tier: "free" },
-    defaultModel: undefined,
-    defaultsPicked: 0,
+    defaultsPicked: [],
     focused: [],
     isOffline: false,
     opened: [],
@@ -156,28 +151,20 @@ describe("a plan bought on the website", () => {
     expect(websiteWaitIn(1)).toEqual({ late: null, wait: null });
   });
 
-  it("picks the default model where none is stored, seen or closed", async () => {
+  it("has the default model picked where none is stored, seen or closed", async () => {
     seePlans();
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(main.defaultsPicked).toBe(0);
+    expect(main.defaultsPicked).toEqual([]);
     paid();
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(main.defaultsPicked).toBe(1);
+    expect(main.defaultsPicked).toEqual(["unset"]);
 
-    main.defaultModel = "theirs";
     seePlans();
     closeWebsiteWait(1);
     paid("Pro");
     await vi.advanceTimersByTimeAsync(30_000);
     expect(websiteWaitIn(1).late).toMatchObject({ got: "plan" });
-    expect(main.defaultsPicked).toBe(1);
-
-    main.defaultModel = undefined;
-    seePlans();
-    closeWebsiteWait(1);
-    paid("Max");
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(main.defaultsPicked).toBe(2);
+    expect(main.defaultsPicked).toEqual(["unset", "unset"]);
   });
 
   it("is sent to every window as it lands, at one read of the account", async () => {

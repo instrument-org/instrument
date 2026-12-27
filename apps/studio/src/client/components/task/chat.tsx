@@ -536,7 +536,7 @@ export function ChatConversation({
   // A pick in a chat is also the model new chats start with, as a send from
   // a new chat makes it.
   const { mutate: saveDefaultModel } = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+    rpcClient.workspace.models.setDefaultModelURI.mutationOptions(),
   );
   const pickModel = (modelURI: AIGatewayModelURI.Type) => {
     setSelectedModelURI(modelURI);

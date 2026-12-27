@@ -6,11 +6,21 @@ import {
   onReportedFastMode,
 } from "@instrument-org/ai-gateway";
 import { onReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
-import { eventIterator } from "@orpc/server";
-
 import {
+  AIGatewayModelURI,
+  ModelChoiceSchema,
+} from "@instrument-org/ai-gateway/schemas";
+import { DEFAULT_MODEL_SETTING } from "@instrument-org/shared";
+import { eventIterator } from "@orpc/server";
+import { z } from "zod";
+
+import { recordAction } from "../../lib/actions/log";
+import { modelWords } from "../../lib/actions/model-words";
+import { TypedError } from "../../lib/errors";
+import {
+  defaultModelChoice,
   effectiveDefaultModelURI,
+  saveDefaultModelAsPerson,
   storedDefaultModelURI,
 } from "../../lib/model-access/default-model";
 import {
@@ -21,8 +31,8 @@ import {
   type MediaModels,
   videoModels as videoModelsOf,
 } from "../../lib/model-access/model-list";
-import { base } from "../base";
-import { liveRead } from "../live-read";
+import { base, toORPCError } from "../base";
+import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
 
 let followsReports = false;
@@ -62,7 +72,57 @@ function liveDefault(read: () => Promise<AIGatewayModelURI.Type | undefined>) {
     });
 }
 
+/**
+ * Saves the model the person picked, or sent a new chat with, as the
+ * default, and answers whether that changed it. Every message sent from a
+ * new chat, and every pick in a chat's model picker, saves its model here;
+ * the action log keeps only a save that changed it.
+ */
+const setDefaultModelURI = base
+  .input(
+    z.object({
+      /** What was chosen for it, for the next new chat to open with. */
+      choice: ModelChoiceSchema.optional(),
+      modelURI: AIGatewayModelURI.Schema,
+      /** The Instrument model this one stands in for until a plan starts. */
+      standsInFor: AIGatewayModelURI.Schema.optional(),
+    }),
+  )
+  .output(z.object({ changed: z.boolean() }))
+  .handler(async ({ errors, input: { modelURI, ...how } }) => {
+    let changed: boolean;
+    try {
+      changed = await saveDefaultModelAsPerson(modelURI, how);
+    } catch (error) {
+      throw toORPCError(
+        new TypedError.Storage("The default model was not saved", {
+          cause: error,
+        }),
+        errors,
+      );
+    }
+    if (changed) {
+      recordAction({
+        kind: "setting",
+        name: DEFAULT_MODEL_SETTING,
+        value: modelWords(modelURI),
+      });
+    }
+    return { changed };
+  });
+
 const live = {
+  /** What was chosen for the default model when it was last picked or started with. */
+  defaultModelChoice: base
+    .output(eventIterator(ModelChoiceSchema.optional()))
+    .handler(async function* ({ signal }) {
+      yield* distinct(
+        liveRead({
+          changes: [publisher.subscribe("defaultModel.changed", { signal })],
+          read: () => Promise.resolve(defaultModelChoice()),
+        }),
+      );
+    }),
   /** The model a new chat starts on, as Settings › Default model has it. */
   defaultModelURI: liveDefault(effectiveDefaultModelURI),
   /** The same with nothing standing in for a default not stored. */
@@ -111,7 +171,7 @@ async function* liveMediaModels<Model>(
   yield* liveRead({ changes, read: () => media.list() });
 }
 
-export const models = { list, live };
+export const models = { list, live, setDefaultModelURI };
 
 const ImageModelListSchema = mediaModelListSchema(AIGatewayImageModel.Schema);
 

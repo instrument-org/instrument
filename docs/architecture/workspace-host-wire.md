@@ -75,13 +75,13 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.keyFiles.write` | call | electron |
 | `services.models.mainConnections` | call | secret |
 | `services.models.noteConnections` | notice | main-store |
+| `services.models.noteDefaultModel` | notice | main-store |
 | `services.models.noteSignedOut` | notice | main-store |
 | `services.models.planSignIns.chatGPTRedirectURI` | call | electron |
 | `services.models.planSignIns.focusApp` | notice | electron |
 | `services.models.planSignIns.openPage` | call | electron |
 | `services.models.planSignIns.setup` | call | studio-code |
 | `services.models.platformSearchRequest` | call | secret |
-| `services.models.storedDefaultModel.save` | call | main-store |
 | `services.models.storedModelRoutes.read` | call | main-store |
 | `services.models.storedModelRoutes.remember` | notice | main-store |
 | `services.models.videoModelURI` | call | main-store |
@@ -180,7 +180,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `replaceRefusedCredential` | host |
 | `requestDownload` | host |
 | `resolveAlias` | host |
-| `storedDefaultModel.read` | mirror |
 | `tablessPages.list` | mirror |
 | `videoModelCache.read` | host |
 | `videoModelCache.write` | host |
@@ -188,7 +187,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-87 procedures only main may call, and the 229 of the window port below.
+86 procedures only main may call, and the 231 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -266,7 +265,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.models.endDefaultStandIn` | call |
 | `internal.models.forgetTurnedOff` | call |
 | `internal.models.isDefaultChosen` | call |
-| `internal.models.saveDefaultAsPerson` | call |
 | `internal.models.setAccountDefault` | call |
 | `internal.models.setDefault` | call |
 | `internal.privateChats.live` | stream |
@@ -306,7 +304,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-229 procedures, served to each window on a port of its own and to main on the host port.
+231 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -459,9 +457,11 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.message.sentFromDraft` | call |
 | `workspace.message.version` | call |
 | `workspace.models.list` | call |
+| `workspace.models.live.defaultModelChoice` | stream |
 | `workspace.models.live.defaultModelURI` | stream |
 | `workspace.models.live.list` | stream |
 | `workspace.models.live.storedDefaultModelURI` | stream |
+| `workspace.models.setDefaultModelURI` | call |
 | `workspace.permissions.allowThroughProtection` | call |
 | `workspace.permissions.answer` | call |
 | `workspace.permissions.cloudFolders` | call |

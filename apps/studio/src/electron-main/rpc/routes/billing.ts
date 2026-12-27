@@ -24,7 +24,6 @@ import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { authenticated, base, devOnly } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { setSessionToken } from "@/electron-main/stores/workspace/session";
 import { holdsBackModels } from "@instrument-org/shared";
 import { readPlatformRefusal } from "@instrument-org/ai-gateway/electron";
@@ -47,8 +46,8 @@ onBillingStatus(({ account }) => {
 const status = authenticated.handler(async () => {
   const read = await readBillingStatus();
   // A plan or trial that landed since the sign-in, which stored no default.
-  if (!holdsBackModels(read.account) && getDefaultModelURI() === undefined) {
-    void setDefaultModel({ replacing: "nothing" });
+  if (!holdsBackModels(read.account)) {
+    void setDefaultModel({ replacing: "unset" });
   }
   return read;
 });

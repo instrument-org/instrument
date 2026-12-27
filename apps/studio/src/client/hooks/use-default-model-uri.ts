@@ -12,7 +12,7 @@ export function useDefaultModelURI() {
     rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
   const { data: serverChoice } = useQuery(
-    rpcClient.preferences.live.defaultModelChoice.experimental_liveOptions(),
+    rpcClient.workspace.models.live.defaultModelChoice.experimental_liveOptions(),
   );
   const [localChoice, setLocalChoice] = useState<{
     choice: ModelChoice | undefined;
@@ -21,7 +21,12 @@ export function useDefaultModelURI() {
     AIGatewayModelURI.Type | undefined
   >(undefined);
   const setDefaultModelMutation = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+    rpcClient.workspace.models.setDefaultModelURI.mutationOptions({
+      onError: () => {
+        setLocalModelURI(undefined);
+        setLocalChoice(undefined);
+      },
+    }),
   );
 
   // A pick not yet sent gives way when the saved default changes, from
@@ -45,11 +50,13 @@ export function useDefaultModelURI() {
     setLocalModelURI(uri);
   };
 
+  // One not saved gives way to the default that stands.
   const saveModelURI = (
     uri: AIGatewayModelURI.Type,
     choice: ModelChoice | undefined,
+    { onError }: { onError?: (error: Error) => void } = {},
   ) => {
-    setDefaultModelMutation.mutate({ choice, modelURI: uri });
+    setDefaultModelMutation.mutate({ choice, modelURI: uri }, { onError });
   };
 
   // What was chosen for the model, beside it: it names the model it is for,

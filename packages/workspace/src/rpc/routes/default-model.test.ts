@@ -1,0 +1,95 @@
+import {
+  AIGatewayModelURI,
+  ModelChoiceSchema,
+} from "@instrument-org/ai-gateway/schemas";
+import { call } from "@orpc/server";
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { recordAction } from "../../lib/actions/log";
+import { loadModelPicks, modelPicks } from "../../lib/settings/model-picks";
+import { closeHeldStores } from "../../lib/synced-store/held-stores";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../../lib/workspace-config";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { withTempDir } from "../../test/helpers/temp-dir";
+import { type WorkspaceRPCContext } from "../base";
+import { models } from "./models";
+
+vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  recordAction: vi.fn(() => true),
+}));
+
+const GPT = AIGatewayModelURI.Schema.parse(
+  "openai/gpt-5.5?provider=openai&providerConfigId=key",
+);
+const HIGH = ModelChoiceSchema.parse({
+  effort: "high",
+  model: "gpt-5.5",
+  provider: "openai",
+});
+
+const previous = getWorkspaceConfig();
+const root = withTempDir("default-model-routes");
+let controller: AbortController;
+const context = (): WorkspaceRPCContext => ({
+  workspaceConfig: getWorkspaceConfig(),
+  // These routes never read the workspace.
+  workspaceRef: undefined as never,
+});
+const set = (input: { choice?: typeof HIGH; modelURI: typeof GPT }) =>
+  call(models.setDefaultModelURI, input, { context: context() });
+
+beforeEach(async () => {
+  vi.mocked(recordAction).mockClear();
+  controller = new AbortController();
+  const at = (name: string) => path.join(root.path, name);
+  setWorkspaceConfig({
+    ...previous,
+    rootDir: WorkspaceDirSchema.parse(at("workspace")),
+    userDataDir: AbsolutePathSchema.parse(at("user-data")),
+    workspaceMachineDir: AbsolutePathSchema.parse(at("machine")),
+  });
+  await loadModelPicks(getWorkspaceConfig());
+});
+
+afterEach(async () => {
+  controller.abort();
+  modelPicks().stop();
+  await closeHeldStores();
+  setWorkspaceConfig(previous);
+});
+
+it("saves a pick and what was chosen for it, tells a window, and records only a save of another model", async () => {
+  const live = await call(models.live.defaultModelChoice, undefined, {
+    context: context(),
+    signal: controller.signal,
+  });
+  expect((await live.next()).value).toBeUndefined();
+
+  expect(await set({ modelURI: GPT })).toEqual({ changed: true });
+  expect(await set({ choice: HIGH, modelURI: GPT })).toEqual({
+    changed: false,
+  });
+  expect((await live.next()).value).toEqual(HIGH);
+  expect(recordAction).toHaveBeenCalledExactlyOnceWith({
+    kind: "setting",
+    name: "Default model",
+    value: "openai/gpt-5.5 via OpenAI",
+  });
+});
+
+it("says a pick that did not save was not saved, and records none", async () => {
+  // A file where the workspace's folder goes, so nothing is written under it.
+  fs.writeFileSync(getWorkspaceConfig().rootDir, "");
+  fs.writeFileSync(getWorkspaceConfig().workspaceMachineDir, "");
+  await expect(set({ modelURI: GPT })).rejects.toMatchObject({
+    code: "STORAGE_ERROR",
+    message: "The default model was not saved",
+  });
+  expect(recordAction).not.toHaveBeenCalled();
+});

@@ -1,6 +1,4 @@
 import {
-  AIGatewayModel,
-  AIGatewayModelURI,
   AIGatewayProviderConfig,
   aiGatewayApp,
 } from "@instrument-org/ai-gateway";
@@ -49,33 +47,9 @@ function providerConfig(apiKey: string) {
   });
 }
 
-function model(name: string): AIGatewayModel.Type {
-  const params = {
-    provider: "openrouter" as const,
-    providerConfigId: providerConfig("").id,
-  };
-  return AIGatewayModel.Schema.parse({
-    author: "anthropic",
-    canonicalId: name,
-    features: ["inputText", "outputText", "tools"],
-    name,
-    params,
-    providerId: `anthropic/${name}`,
-    providerName: "Anthropic",
-    tags: [],
-    uri: AIGatewayModelURI.fromModel({
-      author: "anthropic",
-      canonicalId: AIGatewayModel.CanonicalIdSchema.parse(name),
-      params,
-    }),
-  });
-}
-
 /** Main's model connections and the routes it keeps, noting what reached them. */
 function makeConfig() {
   const told: unknown[] = [];
-  const listed = [model("claude-sonnet")];
-  let storedDefault = { modelURI: listed[0]?.uri };
   const config: Partial<WorkspaceConfig> = {
     accountState: {
       lastRead: () => "trial-ended",
@@ -97,14 +71,6 @@ function makeConfig() {
       read: () => ({}),
       remember: () => undefined,
       unavailable: () => new Set(["chatgpt-signed-out"]),
-    },
-    storedDefaultModel: {
-      read: () => storedDefault,
-      save: (modelURI) => {
-        storedDefault = { modelURI };
-        told.push({ savedDefault: modelURI });
-        return Promise.resolve();
-      },
     },
     storedModelRoutes: {
       read: () =>
@@ -163,7 +129,7 @@ function linked(
 
 describe("the models service over a port", () => {
   it("reaches main's calls, and reads the connections from the host's copy of main's state", async () => {
-    const { config, told } = makeConfig();
+    const { config } = makeConfig();
     const { host } = linked(config);
 
     expect(host.getAIProviderConfigs()).toEqual([
@@ -174,15 +140,6 @@ describe("the models service over a port", () => {
     );
     expect(host).not.toHaveProperty("modelCache");
 
-    expect(host.storedDefaultModel?.read()).toEqual({
-      modelURI: model("claude-sonnet").uri,
-    });
-    const saved = host.storedDefaultModel?.save(model("gpt").uri, {});
-    expect(host.storedDefaultModel?.read()).toEqual({
-      modelURI: model("gpt").uri,
-    });
-    await saved;
-    expect(told).toContainEqual({ savedDefault: model("gpt").uri });
     expect(host.accountState?.lastRead()).toBe("trial-ended");
     expect(await host.accountState?.read()).toBe("active");
     expect(await host.getUser?.()).toEqual({

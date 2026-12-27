@@ -79,27 +79,6 @@ describe("actionsOfCall", () => {
       ],
     ],
     [
-      "preferences.setDefaultModelURI",
-      {
-        modelURI:
-          "anthropic/claude-sonnet-5?provider=anthropic&providerConfigId=pc_1",
-      },
-      { changed: true },
-      [
-        {
-          kind: "setting",
-          name: "Default model",
-          value: "anthropic/claude-sonnet-5 via Anthropic",
-        },
-      ],
-    ],
-    [
-      "preferences.setDefaultModelURI",
-      { modelURI: "anthropic/claude-sonnet-5" },
-      { changed: false },
-      [],
-    ],
-    [
       "auth.signInSocial",
       undefined,
       "on-web",

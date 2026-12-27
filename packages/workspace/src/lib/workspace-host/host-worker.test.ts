@@ -105,6 +105,7 @@ describe("the host in a worker thread", () => {
       imageModelURI: () => Promise.resolve(undefined),
       modelCache: noopModelCache,
       noteConnections: () => undefined,
+      noteDefaultModel: () => undefined,
       noteSignedOut: () => undefined,
       readBrowserSites: () => Promise.resolve([]),
       trashItem: () => Promise.resolve(),

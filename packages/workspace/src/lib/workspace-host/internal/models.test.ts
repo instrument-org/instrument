@@ -1,19 +1,19 @@
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
-import { afterEach, expect, it } from "vitest";
+import path from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { AbsolutePathSchema } from "../../../schemas/paths";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { withTempDir } from "../../../test/helpers/temp-dir";
+import { loadModelPicks } from "../../settings/model-picks";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 
 const config = getWorkspaceConfig();
+const dir = withTempDir("host-models");
 
 afterEach(() => {
   setWorkspaceConfig(config);
 });
-
-const MODEL_URI = AIGatewayModelURI.Schema.parse(
-  "anthropic/claude-sonnet-4.6?provider=openrouter&providerConfigId=o",
-);
 
 it.each([
   {
@@ -24,11 +24,6 @@ it.each([
   {
     ask: (models: Models) => models.isDefaultChosen({ when: "launch" }),
     call: "isDefaultChosen",
-  },
-  {
-    ask: (models: Models) =>
-      models.saveDefaultAsPerson({ modelURI: MODEL_URI }),
-    call: "saveDefaultAsPerson",
   },
   {
     ask: (models: Models) => models.setAccountDefault({ provider: "claude" }),
@@ -43,10 +38,28 @@ it.each([
   async ({ ask }) => {
     const reads: string[] = [];
     let isAsked = false;
+    const read = () => {
+      reads.push(isAsked ? "after" : "before");
+    };
+    const picks = await loadModelPicks({
+      ...config,
+      userDataDir: AbsolutePathSchema.parse(dir.path),
+      workspaceMachineDir: AbsolutePathSchema.parse(
+        path.join(dir.path, "machine"),
+      ),
+    });
+    vi.spyOn(picks, "inUse").mockImplementation(() => {
+      read();
+      return undefined;
+    });
+    vi.spyOn(picks, "change").mockImplementation(() => {
+      read();
+      return Promise.resolve(false);
+    });
     setWorkspaceConfig({
       ...config,
       getAIProviderConfigs: () => {
-        reads.push(isAsked ? "after" : "before");
+        read();
         return [];
       },
       mainConnections: async () => {
@@ -57,13 +70,6 @@ it.each([
           providerConfigs: [],
           unavailableProviders: [],
         };
-      },
-      storedDefaultModel: {
-        read: () => {
-          reads.push(isAsked ? "after" : "before");
-          return {};
-        },
-        save: () => Promise.resolve(),
       },
     });
     const context: WorkspaceRPCContext = {

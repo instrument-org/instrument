@@ -22,7 +22,6 @@ const READ_BY_MODEL_LISTS = [
 /** The parts of main's state the default model is worked out from (`defaultModel.changed`). */
 const READ_FOR_THE_DEFAULT = [
   "hosted",
-  "preferences",
   "providerConfigs",
 ] as const satisfies (keyof MainState)[];
 

@@ -1,4 +1,3 @@
-import { publisher } from "../../../rpc/publisher";
 import { effectiveDefaultModelURI } from "../../model-access/default-model";
 import {
   refreshExpiredTokens,
@@ -18,16 +17,14 @@ import { type WorkspaceInput } from "../../workspace";
 import { type FromMain } from "./from-main";
 
 /**
- * The model connections and credentials, the stored default model and the
- * account's state, and what a web search is sent with, as the host reaches
- * them through main: the calls and the default's save through main's
- * service, and the reads from the host's copy of main's state, which has
- * the save at once, held until main has applied it (`FromMain.hold`). The
- * saved keys and the connections turned off are the host's own, in the key
- * file main seals (`provider-connections.ts`), as are the routes, which
- * main keeps (`model-routes.ts`), and the default a new chat starts on is
- * worked out here (`effectiveDefaultModelURI`). The model caches are the
- * host's files (`model-caches.ts`).
+ * The model connections and credentials, the account's state, and what a
+ * web search is sent with, as the host reaches them through main: the calls
+ * through main's service, and the reads from the host's copy of main's
+ * state. The saved keys and the connections turned off are the host's own,
+ * in the key file main seals (`provider-connections.ts`), as are the
+ * routes, which main keeps (`model-routes.ts`), and the default a new chat
+ * starts on is worked out here (`effectiveDefaultModelURI`). The model
+ * caches are the host's files (`model-caches.ts`).
  */
 export function modelsFromMain(
   main: FromMain,
@@ -46,12 +43,12 @@ export function modelsFromMain(
   | "mainConnections"
   | "modelRoutes"
   | "noteConnections"
+  | "noteDefaultModel"
   | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
-  | "storedDefaultModel"
   | "storedModelRoutes"
   | "videoModelURI"
 > {
@@ -104,6 +101,9 @@ export function modelsFromMain(
     noteConnections: (connections) => {
       void rows.noteConnections(connections);
     },
+    noteDefaultModel: (modelURI) => {
+      void rows.noteDefaultModel(modelURI);
+    },
     noteSignedOut: (type, accounts) => {
       void rows.noteSignedOut(type, accounts);
     },
@@ -127,23 +127,6 @@ export function modelsFromMain(
         replaceRefusedGrokToken(providerConfigId, refusedKey),
       ]);
       return replaced.some(Boolean);
-    },
-    storedDefaultModel: {
-      read: () => main.state.current().preferences.storedDefaultModel,
-      save: (modelURI, { standsInFor }) => {
-        const saved = { modelURI, ...(standsInFor && { standsInFor }) };
-        const applied = rows.storedDefaultModel.save(modelURI, {
-          standsInFor,
-        });
-        main.hold(
-          (state) => ({
-            preferences: { ...state.preferences, storedDefaultModel: saved },
-          }),
-          applied,
-        );
-        publisher.publish("defaultModel.changed", null);
-        return applied;
-      },
     },
     storedModelRoutes: {
       read: rows.storedModelRoutes.read,

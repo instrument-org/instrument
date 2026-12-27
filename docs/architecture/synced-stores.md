@@ -65,9 +65,10 @@ Builds before the store kept these on each computer (three kept atoms and one `l
 
 ## Settings
 
-The workspace package owns the `settings` store (`lib/settings/settings-store.ts`), what the person chose for how the agent works. A key names a setting, and its newest value, whichever computer wrote it, is the choice on every computer sharing the workspace; a choice that is one computer's alone is in its machine folder instead. Each value is an object, so a build can add a field to one: an older build keeps it on a write (`withUnknownFieldsOf`). A value this build cannot read is told apart from none (`settingIn`), since someone chose it. What a setting holds is a schema there:
+The workspace package owns the `settings` store (`lib/settings/settings-store.ts`), what the person chose for how the agent works. A key names a setting, and its newest value, whichever computer wrote it, is the choice on every computer sharing the workspace. A key that ends in a device's id is that computer's own choice, which only it writes and every computer can read. Each value is an object, so a build can add a field to one: an older build keeps it on a write (`withUnknownFieldsOf`). A value this build cannot read is told apart from none (`settingIn`), since someone chose it. What a setting holds is a schema there:
 
 - **`suggest-next-message`**: `on`, whether a chat that settles offers what the person might send next.
+- **`chat-model/<device>`**: `model`, the URI of the model new chats start on at that computer, `choice`, its effort and Fast, and `by`, who chose it: the `person`, a `sign-in` they made to use its plan, or `unknown`. The URI is kept as plain text, so a build that doesn't know its kind of connection leaves it as it is and doesn't use it.
 
 The workspace's process reads, writes and announces `suggest-next-message` (`lib/settings/suggest-next-message.ts`): a window follows `workspace.settings.live.suggestNextMessage`, and `instrument settings` lists it beside the app's own (`WORKSPACE_SETTINGS`). A card for a turn that set it can be undone from any computer (`canSetBackHere`), where one with an app setting on it can only be on its own. What it answers, in order:
 
@@ -77,6 +78,22 @@ The workspace's process reads, writes and announces `suggest-next-message` (`lib
 4. With no last value, as on a new computer, off, until the wait for the files (`caughtUp`) has run out, then on. An "off" that arrives later turns it off.
 
 Builds before this kept it per computer, in the machine folder's `preferences.json`, whose value is the last one known while `agent-state.json` has none. An "off" there goes into the store dated at the epoch, so any choice made there stands; an "on" was also that file's default and goes nowhere. `agent-state.json` is written only once the store has answered, so a crash in between takes the old value again, and the old key stays where it was for an older build, whose later changes to it are not seen. Either file being unreadable is reported, tried again each minute and at each start, and never written over, and until then rule 2 does not hold.
+
+### The models a computer uses
+
+Which model a new chat starts on is each computer's own, kept and answered by the workspace's process (`ModelPicks` in `lib/settings/model-picks.ts`). The machine folder's `agent-state.json` has up to three of them, and the first there is the one in use:
+
+1. `standIn`, a model used in place of the two below, which are left as they are. It lasts until the person picks one, or, with `until: "plan"`, until the account has a plan that runs Instrument's. The app makes one when it moves new chats off a model somebody chose: at a sign-out, or as another account connects after a trial ended. The person makes one with a model picked from the note over an ended trial.
+2. `own`, the one somebody chose here, with when. This is the one the store has under this computer's device id. The person's pick takes away the other two.
+3. `app`, the one the app chose here, which is never in the store. A model of Instrument's chosen this way gives way to another connection while the account has no plan (`isDefaultModelChosen`); any other model stays until somebody picks one.
+
+With none of them, `effectiveDefaultModelURI` works out what a new chat starts on each time, and stores nothing. Going along with the model in use is no pick: it stays whoever's it was, with the effort and Fast chosen for it.
+
+A pick is written to the store and then to `agent-state.json`, and fails, with nothing changed, where the store can't be written. The newer of the two stands at the next start, so a crash or a failed write between them is put right then. A computer whose device id changed writes its pick again under the new one, as of when it was chosen, and a process that writes the workspace as a device of one launch only (`chooseLaunchDeviceId`) puts none in the store until a launch with the kept id.
+
+Builds before this kept the default model in the machine folder's `preferences.json` (`defaultModelURI`, `defaultModelChoice`, `defaultModelStandsInFor`). It is taken from there once, while `agent-state.json` has no field for it, and those keys stay as they were for an older build, whose later changes to them are not seen. The action log's newest line for the default says whose it was: the person's, as of that line, or the app's, a sign-in's among them, since the log does not tell those apart. With no line for that model it is `unknown`, dated at the epoch. While either file can't be read, what it has is unknown and not none: the app then chooses no default, and the file is reported, tried again each minute and at each start, and never written over.
+
+Main asks the workspace's process to move the default as the Instrument account changes and at launch (`internal.models`), and is told the model kept, for the notice of a signed-out account (`noteDefaultModel`).
 
 ## Guides
 

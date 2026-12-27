@@ -235,7 +235,6 @@ function hostConfigOverPort(reached: Set<string>) {
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
   "hostedLimiter.acquire": [{ key: "" }],
   reportUnseenError: ["error", {}],
-  "storedDefaultModel.save": ["model", {}],
 };
 
 /** Whether `at` is a model cache's, which the host reads from its own files beside this config (`loadModelCaches`). */

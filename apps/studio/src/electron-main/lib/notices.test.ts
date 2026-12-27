@@ -16,21 +16,18 @@ import {
   vi,
 } from "vitest";
 
-const { env, gpu, host, prefs, sandbox, userData, workspace } = vi.hoisted(
-  () => ({
-    env: { version: "2.0.0-beta.58" },
-    host: { held: false, stoppedAt: undefined as string | undefined },
-    workspace: { defaultModelURI: undefined as string | undefined },
-    gpu: { fallbackAt: undefined as string | undefined },
-    sandbox: { browser: false, off: undefined as string | undefined },
-    prefs: {
-      countActiveUsers: true,
-      releaseChannel: undefined as string | undefined,
-      runAnyway: false,
-    },
-    userData: { dir: "" },
-  }),
-);
+const { env, gpu, host, prefs, sandbox, userData } = vi.hoisted(() => ({
+  env: { version: "2.0.0-beta.58" },
+  host: { held: false, stoppedAt: undefined as string | undefined },
+  gpu: { fallbackAt: undefined as string | undefined },
+  sandbox: { browser: false, off: undefined as string | undefined },
+  prefs: {
+    countActiveUsers: true,
+    releaseChannel: undefined as string | undefined,
+    runAnyway: false,
+  },
+  userData: { dir: "" },
+}));
 
 vi.mock("electron", () => ({
   app: {
@@ -90,9 +87,6 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
           : prefs.releaseChannel,
   }),
 }));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getDefaultModelURI: () => workspace.defaultModelURI,
-}));
 vi.mock("@/electron-main/platform-api/headers", () => ({
   getPlatformApiHeaders: () => ({ "x-client-version": env.version }),
 }));
@@ -146,7 +140,6 @@ describe("notices", () => {
     env.version = "2.0.0-beta.58";
     prefs.releaseChannel = undefined;
     prefs.countActiveUsers = true;
-    workspace.defaultModelURI = undefined;
     prefs.runAnyway = false;
     sandbox.off = undefined;
     sandbox.browser = false;
@@ -831,7 +824,7 @@ describe("notices", () => {
         { id: "01J0000000000000000000000A", label: "me@example.com" },
       ]);
       vi.useRealTimers();
-      workspace.defaultModelURI = claudeOpus;
+      notices.noteDefaultModel(claudeOpus);
 
       expect(
         (await notices.listNotices()).map(
@@ -870,7 +863,7 @@ describe("notices", () => {
 
     it("toasts the loud one", async () => {
       const notices = await load();
-      workspace.defaultModelURI = claudeOpus;
+      notices.noteDefaultModel(claudeOpus);
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
 
       expect(

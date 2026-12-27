@@ -1,5 +1,6 @@
 import { attachChats } from "../chat/attach";
 import { loadChatIndex } from "../record-folders";
+import { loadModelPicks } from "../settings/model-picks";
 import { loadSuggestNextMessage } from "../settings/suggest-next-message";
 import { Workspace } from "../workspace";
 import { setWorkspaceConfig } from "../workspace-config";
@@ -29,7 +30,8 @@ export async function startWorkspace(
   // Read before the config is published, which every use of the chat index
   // needs, so each one after it answers from memory.
   const { chatsDir, workspaceDbFile, workspaceMachineDir } = input.config;
-  const [suggestNextMessage] = await Promise.all([
+  const [modelPicks, suggestNextMessage] = await Promise.all([
+    loadModelPicks(input.config),
     loadSuggestNextMessage(workspaceMachineDir),
     loadChatIndex(chatsDir, {
       kept: workspaceDbFile && keptDeletions(workspaceDbFile),
@@ -45,6 +47,7 @@ export async function startWorkspace(
   }
   attachChats(workspace);
   workspace.start();
+  void modelPicks.settle();
   void suggestNextMessage.settle();
   return { workspaceConfig: workspace.config, workspaceRef: workspace };
 }

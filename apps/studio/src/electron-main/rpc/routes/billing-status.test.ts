@@ -10,7 +10,6 @@ import { billing } from "./billing";
 
 const mocks = vi.hoisted(() => ({
   account: "active",
-  defaultURI: undefined as string | undefined,
 }));
 
 vi.mock("electron", () => ({ app: { isPackaged: true } }));
@@ -49,9 +48,6 @@ vi.mock("@/electron-main/rpc/base", () => ({
   base: os,
   devOnly: os,
 }));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getDefaultModelURI: () => mocks.defaultURI,
-}));
 vi.mock("@/electron-main/stores/workspace/session", () => ({}));
 
 beforeEach(() => {
@@ -59,18 +55,16 @@ beforeEach(() => {
 });
 
 it.each([
-  { account: "active", defaultURI: undefined, picks: 1 },
-  { account: "active", defaultURI: "gpt", picks: 0 },
-  { account: "plan-required", defaultURI: undefined, picks: 0 },
+  { account: "active", fills: [{ replacing: "unset" }] },
+  { account: "plan-required", fills: [] },
 ])(
-  "picks a default $picks times for a status of $account with the default $defaultURI",
-  async ({ account, defaultURI, picks }) => {
+  "asks for a default where none is stored, for a status of $account: $fills",
+  async ({ account, fills }) => {
     mocks.account = account;
-    mocks.defaultURI = defaultURI;
     // `as`: nothing of the context is read here.
     const context = {} as InitialRPCContext;
     await call(billing.status, undefined, { context });
-    expect(setDefaultModel).toHaveBeenCalledTimes(picks);
+    expect(vi.mocked(setDefaultModel).mock.calls.flat()).toEqual(fills);
     expect(endDefaultModelStandIn).toHaveBeenLastCalledWith({ state: account });
   },
 );

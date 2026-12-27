@@ -1,8 +1,4 @@
-import {
-  DEFAULT_MODEL_SETTING,
-  IMAGE_MODEL_SETTING,
-  VIDEO_MODEL_SETTING,
-} from "@/shared/actions";
+import { IMAGE_MODEL_SETTING, VIDEO_MODEL_SETTING } from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { osConventionsFor } from "@/shared/os-conventions";
@@ -243,19 +239,6 @@ const ROUTES = {
     "Block ads",
     z.object({ enabled: z.boolean(), site: z.string() }),
     ({ enabled, site }) => `${onOff(enabled)} on ${site}`,
-  ),
-  // Sending from a new chat saves the model it sent with, so only a save
-  // that changed it is kept.
-  "preferences.setDefaultModelURI": mapper(
-    z.object({ modelURI: z.string() }),
-    z.object({ changed: z.literal(true) }),
-    ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: DEFAULT_MODEL_SETTING,
-        value: modelWords(modelURI),
-      },
-    ],
   ),
   // A pick of the model already set changes nothing, so isn't kept.
   "preferences.setImageModelURI": mapper(

@@ -67,7 +67,6 @@ import {
   openKeyring,
 } from "@/electron-main/lib/key-file";
 import { rememberStoreReads } from "@/electron-main/stores/store";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
   asksOfAppFiles,
   openAppWindow,
@@ -684,9 +683,11 @@ async function bootstrapPrimaryInstance() {
       ) {
         await setClaudeAccountDefaultModel();
       }
-      if (!setupStillAsks() || getDefaultModelURI() !== undefined) {
-        await setDefaultModel({ atLaunch: true, replacing: "nothing" });
-      }
+      await setDefaultModel({
+        atLaunch: true,
+        leavesUnset: setupStillAsks(),
+        replacing: "nothing",
+      });
     })().catch(captureServerException);
     startVideoProviderWatch();
     // A workspace with no image or video model yet takes the first that

@@ -285,7 +285,7 @@ export async function registerStub(rpc, { baseURL, modelId }, name) {
       return text.includes(modelId) && text.includes(`providerConfigId=${id}`);
     })?.uri;
     if (uri) {
-      await rpc("preferences.setDefaultModelURI", { modelURI: uri });
+      await rpc("workspace.models.setDefaultModelURI", { modelURI: uri });
       return { id, uri };
     }
     if (Date.now() > deadline) {

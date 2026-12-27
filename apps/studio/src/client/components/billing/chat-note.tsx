@@ -162,7 +162,7 @@ export function useChatNote({
     rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
   const { mutate: saveDefaultModel } = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+    rpcClient.workspace.models.setDefaultModelURI.mutationOptions(),
   );
   // When Start free trial sent the person to the website, so the trial
   // that starts there leads back into the chat.

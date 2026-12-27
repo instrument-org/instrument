@@ -1612,14 +1612,14 @@ export function createWords(app, config = {}) {
     async replies(replies, options) {
       const stub = await startModelStub(replies, options);
       stubs.push(stub);
-      const { defaultModelURI } = await rpc("preferences.get", {});
+      const defaultModelURI = await callRpc(cdp, "workspace.models.live.storedDefaultModelURI", {}, { first: true });
       const { id, uri } = await registerStub(rpc, stub, "Studio drive script");
       // Ended with the run, so the instance goes back to the model it had
       // (its own stand-in, booted with it) instead of naming a gone one.
       stub.forget = async () => {
         await rpc("workspace.providerConfig.remove", { id });
         if (defaultModelURI && defaultModelURI !== uri) {
-          await rpc("preferences.setDefaultModelURI", { modelURI: defaultModelURI });
+          await rpc("workspace.models.setDefaultModelURI", { modelURI: defaultModelURI });
         }
       };
       await settle();

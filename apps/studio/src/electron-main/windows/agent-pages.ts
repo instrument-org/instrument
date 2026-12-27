@@ -245,12 +245,10 @@ function agentPopupPlace(
     const { isLoaded, tabId, url } = popup;
     const chatTab = agentChatTab(chatId);
     if (chatTab === undefined) {
-      if (!isLoaded) {
-        makeTabGuest(
-          { id: firstVisitOf(tabId), url },
-          hostWindowForGroup(undefined, chatId),
-        );
-      }
+      makeTabGuest(
+        { id: firstVisitOf(tabId), ...(isLoaded ? { isLoaded } : { url }) },
+        hostWindowForGroup(undefined, chatId),
+      );
       keepTablessPage({ chatId, tabId, url });
     } else {
       openBehindTab(opener, { ...chatTab, openedBy: chatId }, popup);

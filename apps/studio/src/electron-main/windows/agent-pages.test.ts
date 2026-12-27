@@ -459,6 +459,16 @@ describe("what an agent's page opens", () => {
     ]);
   });
 
+  it("has its guest noted where it loaded before it was placed with no tab", () => {
+    const opener = openerPage();
+    main.guests.set(browserTargetOf(popup), new Emitter());
+
+    placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
+
+    expect(keptTabs()).toEqual([popup]);
+    expect(main.madeForTabs).toEqual([popup]);
+  });
+
   it("goes behind its chat's tab, from a page with none, where the chat has one, the tab up staying up", () => {
     main.groups = chatTab;
     const opener = openerPage();

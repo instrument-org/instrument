@@ -50,7 +50,12 @@ export async function fetchModel({
     if (!config) {
       return Result.error(
         new TypedError.NotFound(
-          `Provider config for ${modelURIDetails.params.providerConfigId} not found`,
+          "This model’s provider isn’t connected on this computer",
+          {
+            cause: new Error(
+              `Provider config for ${modelURIDetails.params.providerConfigId} not found`,
+            ),
+          },
         ),
       );
     }

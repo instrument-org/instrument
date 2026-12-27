@@ -206,8 +206,8 @@ describe("fetchModel", () => {
         modelURI: THEIRS,
       });
 
-      expect(result.error?.message).toBe(
-        "Provider config for their-anthropic not found",
+      expect(result.error?.cause).toEqual(
+        new Error("Provider config for their-anthropic not found"),
       );
     });
   });

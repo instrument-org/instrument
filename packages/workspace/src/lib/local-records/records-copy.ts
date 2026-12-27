@@ -77,6 +77,13 @@ export interface CopiedKind {
    * side lacks it gets it.
    */
   mode?: "lines" | "once" | "whole";
+  /**
+   * Whether the device that writes a file of lines may also take lines out
+   * of it, or remove it ({@link rewriteOwnFile}). No device does to any
+   * other kind, so there a folder copy with less than the local one is
+   * damaged, and is not followed.
+   */
+  losesLines?: boolean;
   /** Whether its files are also in folders under `folder`, each named by its path there. */
   nested?: boolean;
   /** Whether only this device's files are copied: sent, and never taken in from another device, for files only a phone reads. */
@@ -1976,19 +1983,23 @@ export class RecordsCopy implements DevicesCopy {
     if (mode === "whole") {
       return own ? this.#takeInOwnWhole(file) : this.#takeInWhole(file);
     }
-    return own ? this.#takeInOwn(file, kind) : this.#takeInOther(file);
+    return own ? this.#takeInOwn(file, kind) : this.#takeInOther(file, kind);
   }
 
   /**
    * Another device's files the folder no longer has: that device removed
-   * them, so the local copy does too. Only a file taken in from the folder
-   * goes; this device's own are settled by sending.
+   * them, so the local copy does too, unless the workspace folder itself is
+   * gone. Only a file taken in from the folder goes; this device's own are
+   * settled by sending, and one of lines no device removes stays.
    */
   async #goneFrom(
     group: string,
     kind: CopiedKind,
     names: readonly string[],
   ): Promise<string[]> {
+    if ((kind.mode ?? "lines") === "lines" && !kind.losesLines) {
+      return [];
+    }
     const listed = new Set(names);
     const gone: string[] = [];
     const dir = path.join(this.localPath(group), kind.folder);
@@ -2003,6 +2014,9 @@ export class RecordsCopy implements DevicesCopy {
         this.#takenIn.get(file) === undefined
       ) {
         continue;
+      }
+      if (!(await this.#workspaceIsThere())) {
+        return gone;
       }
       await fs.promises.rm(this.localPath(file), { force: true });
       this.#takenIn.delete(file);
@@ -2339,11 +2353,16 @@ export class RecordsCopy implements DevicesCopy {
 
   /**
    * Another device's file (or a sync engine's copy of one of this device's):
-   * its whole lines, as the folder has them. A file that no longer begins
-   * with what the local copy has was rewritten by its device (a clear), and
-   * the local copy follows it, shorter included.
+   * its whole lines, as the folder has them. One that no longer begins with
+   * what the local copy has replaces it; but one with only the first of its
+   * lines, or none, is followed only where its device takes lines out (a
+   * clear, `losesLines`): any other is blank or cut short, and the local
+   * copy stays until the folder's has more.
    */
-  async #takeInOther(file: string): Promise<"changed" | "later" | "same"> {
+  async #takeInOther(
+    file: string,
+    kind: CopiedKind,
+  ): Promise<"changed" | "later" | "same"> {
     const from = this.folderPath(file);
     const stats = await this.#folderStat(from);
     if (!stats) {
@@ -2383,7 +2402,7 @@ export class RecordsCopy implements DevicesCopy {
           this.#wroteFile(file, "added", theirs.length - mine.length);
           result = "changed";
         }
-      } else {
+      } else if (kind.losesLines || !startsWith(mine, theirs)) {
         await replaceFile(to, theirs, this.#makeLocalDir);
         this.#wroteFile(file, "taken-in", theirs.length);
         result = "changed";

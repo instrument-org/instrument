@@ -749,6 +749,67 @@ describe("taking in", () => {
     expect([...store.entries().keys()]).toEqual(["x", "y", "z"]);
   });
 
+  it.each([
+    { damage: "blank", leave: () => "" },
+    { damage: "cut short", leave: (whole: string) => whole.slice(0, -5) },
+    { damage: "missing", leave: () => undefined },
+  ])(
+    "keeps another device's lines where the folder's copy of them is $damage, and takes in what it adds once it is whole",
+    async ({ leave }) => {
+      const { copy } = computer();
+      const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+      const whole = line(DEVICE_B, 0, "a") + line(DEVICE_B, 1, "b");
+      write(folder(theirs), whole);
+      await copy.takeIn([BOOKMARKS]);
+
+      const left = leave(whole);
+      if (left === undefined) {
+        fs.rmSync(folder(theirs));
+      } else {
+        write(folder(theirs), left);
+      }
+      await copy.takeIn([BOOKMARKS]);
+      expect(read(local(theirs))).toBe(whole);
+
+      const more = whole + line(DEVICE_B, 2, "c");
+      write(folder(theirs), more);
+      await copy.takeIn([BOOKMARKS]);
+      expect(read(local(theirs))).toBe(more);
+    },
+  );
+
+  it("replaces another device's lines with a folder copy that has others in their place", async () => {
+    const { copy } = computer();
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    write(folder(theirs), line(DEVICE_B, 0, "a") + line(DEVICE_B, 1, "b"));
+    await copy.takeIn([BOOKMARKS]);
+    write(folder(theirs), line(DEVICE_B, 0, "other"));
+    await copy.takeIn([BOOKMARKS]);
+    expect(read(local(theirs))).toBe(line(DEVICE_B, 0, "other"));
+  });
+
+  it("follows another device's activity log it cut short or removed, as a clear does, but not one gone with the folder", async () => {
+    const record = path.join(dir.path, "workspace.json");
+    write(record, "{}");
+    const { copy } = computer({ workspaceRecord: record });
+    const theirs = `${DEVICE_B}/activity/2026-12.jsonl`;
+    write(folder(theirs), "one\ntwo\n");
+    await copy.takeIn([ACTIVITY_KIND]);
+
+    write(folder(theirs), "one\n");
+    await copy.takeIn([ACTIVITY_KIND]);
+    expect(read(local(theirs))).toBe("one\n");
+
+    fs.rmSync(folder(theirs));
+    fs.rmSync(record);
+    await copy.takeIn([ACTIVITY_KIND]);
+    expect(read(local(theirs))).toBe("one\n");
+
+    write(record, "{}");
+    await copy.takeIn([ACTIVITY_KIND]);
+    expect(fs.existsSync(local(theirs))).toBe(false);
+  });
+
   it("makes no folder again where the workspace folder goes between two files it sends", async () => {
     const record = path.join(folder(), "workspace.json");
     write(record, "{}");

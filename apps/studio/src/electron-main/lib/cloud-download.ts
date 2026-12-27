@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { isDatalessAsync } from "./dataless";
 import { downloadPercent, requestDownload } from "./mac-native";
@@ -44,15 +45,29 @@ export async function downloadFromCloud(filePath: string): Promise<boolean> {
 /**
  * Resolves once a file can be read without its read waiting on a cloud
  * service: at once for one already here, and once it has downloaded, in its
- * turn, for one kept by name only, however large. Every read of a person's
- * file for a window or a page waits for this first, since a read of a file
- * kept by name only holds one of the few threads all files are read on until
- * the service delivers it. Rejects as the read would where the file can't be
- * downloaded. Whether it had to be.
+ * turn, for one kept by name only. Every read of a person's file for a window
+ * or a page waits for this first, since a read of a file kept by name only
+ * holds one of the few threads all files are read on until the service
+ * delivers it. One past {@link CLOUD_DOWNLOAD_MAX_BYTES} is asked of the
+ * service and takes no turn, which it would keep from every other file for as
+ * long as it takes; only where the service refuses is it read like the rest.
+ * Rejects as the read would where the file can't be downloaded. Whether it had
+ * to be.
  */
 export async function downloadToRead(filePath: string): Promise<boolean> {
   if (!(await isDatalessAsync(filePath))) {
     return false;
+  }
+  const stats = await fs.stat(filePath).catch(() => null);
+  if (
+    stats !== null &&
+    stats.size > CLOUD_DOWNLOAD_MAX_BYTES &&
+    (await askPastCapOnce(filePath))
+  ) {
+    while (await isDatalessAsync(filePath)) {
+      await sleep(PROGRESS_EVERY_MS);
+    }
+    return true;
   }
   await download(filePath);
   return true;
@@ -60,9 +75,11 @@ export async function downloadToRead(filePath: string): Promise<boolean> {
 
 /**
  * Files past {@link CLOUD_DOWNLOAD_MAX_BYTES} whose download someone asked
- * for by opening them (`downloadOpened`), until they are here.
+ * for by opening them (`downloadOpened`) or a document showing them
+ * (`downloadToRead`), until they are here, each with whether the service took
+ * the ask.
  */
-const openedPastCap = new Set<string>();
+const openedPastCap = new Map<string, Promise<boolean>>();
 
 /**
  * Asks for a file kept by name only that someone opened, as
@@ -80,13 +97,31 @@ export async function downloadOpened(filePath: string): Promise<boolean> {
   ) {
     return downloadFromCloud(filePath);
   }
-  openedPastCap.add(filePath);
-  await requestDownload(filePath).catch(() => undefined);
-  track(filePath);
+  await askPastCap(filePath);
   return true;
 }
 
-/** Whether a file past the cap was opened and asked for (`downloadOpened`), while it is still not here. */
+/** Asks the service for a file past the cap. Whether it took the ask. */
+async function askPastCap(filePath: string): Promise<boolean> {
+  const asked = requestDownload(filePath).then(
+    () => true,
+    () => false,
+  );
+  openedPastCap.set(filePath, asked);
+  await asked;
+  track(filePath);
+  return asked;
+}
+
+/** `askPastCap`, or its answer for one whose download is under way. */
+function askPastCapOnce(filePath: string): Promise<boolean> {
+  const asked = followed.has(filePath)
+    ? openedPastCap.get(filePath)
+    : undefined;
+  return asked ?? askPastCap(filePath);
+}
+
+/** Whether a file past the cap was asked for (`openedPastCap`), while it is still not here. */
 export function isOpenedPastCap(filePath: string): boolean {
   return openedPastCap.has(filePath);
 }

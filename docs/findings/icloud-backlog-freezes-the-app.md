@@ -28,11 +28,11 @@ Every read the window waits on (a chat's logs, its blobs, the chat list's first 
 
 A person's file in iCloud Drive can be evicted too, and moving the records out of the workspace does nothing for it. A Markdown note with 24 evicted pictures asked the file channel for all of them, each `createReadStream` held one of the 16 threads, and no other file opened until iCloud delivered (checked in the app with named pipes behind the reads; the finding above is the same state reached through the records).
 
-Every read of a person's file for a window or a page waits its turn first (`downloadToRead` in `cloud-download.ts`), so at most four are asked for at once and the rest wait holding no thread: the file channel's GET, the `files` routes that read a whole file, a picture's size, and a `file:` request from a page in the browser (`localFileResponse`). A request waits rather than being turned away, so a viewer that asks once is answered when the file lands and needs no retry of its own. A picture in a note asks with a HEAD after half a second and says it is downloading until then.
+Every read of a person's file for a window or a page waits its turn first (`downloadToRead` in `cloud-download.ts`), so at most four are asked for at once and the rest wait holding no thread: the file channel's GET, the `files` routes that read a whole file, a picture's size, and a `file:` request from a page in the browser (`localFileResponse`). A file past the size downloaded unasked (50 MB) is asked of the service and takes no turn, so a few films don't keep every other file waiting for gigabytes. A request waits rather than being turned away, so a viewer that asks once is answered when the file lands and needs no retry of its own. A picture in a note asks with a HEAD after half a second and says it is downloading until then.
 
 Asking whether a file is there can wait as well, on a network disk whose server is gone. The downloads list and the extensions' downloads calls answer with what was last known and look in the background (`download-files.ts`), and `studio/no-sync-file-check` refuses a synchronous look in the browser and the file channel.
 
-What this leaves: four downloads iCloud never makes hold the four turns, so no other evicted file shows until one ends, while files on the disk still open. A file evicted between the check and the read holds a thread as before.
+What this leaves: four downloads iCloud never makes hold the four turns, so no other evicted file shows until one ends, while files on the disk still open. A film whose service refuses the ask takes a turn as any file does. A file evicted between the check and the read holds a thread as before.
 
 ## What this changes
 

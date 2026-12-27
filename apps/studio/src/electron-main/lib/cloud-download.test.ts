@@ -7,6 +7,14 @@ import type * as CloudDownload from "./cloud-download";
 import type * as Dataless from "./dataless";
 import type * as MacNative from "./mac-native";
 
+// The global timer, which fake timers replace and this module's own they don't.
+vi.mock("node:timers/promises", () => ({
+  setTimeout: (ms: number) =>
+    new Promise<void>((resolve) => {
+      // oxlint-disable-next-line studio/no-real-wait -- the wait of the code under test, on fake timers where one is long
+      setTimeout(resolve, ms);
+    }),
+}));
 vi.mock("./dataless", () => ({
   isDatalessAsync: vi.fn(() => Promise.resolve(true)),
 }));
@@ -45,6 +53,7 @@ beforeEach(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "cloud-download-"));
   vi.mocked(isDatalessAsync).mockReset().mockResolvedValue(true);
   vi.mocked(downloadPercent).mockReset().mockResolvedValue(undefined);
+  vi.mocked(requestDownload).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -130,10 +139,10 @@ describe("downloadFromCloud", () => {
 });
 
 describe("downloadToRead", () => {
-  it("waits for a file of any size in the turns downloads take, and for none already here", async () => {
+  it("waits for a file in the turns downloads take, and for none already here", async () => {
     const opens = holdOpens();
     const here = await fileOf("here.png");
-    const film = await fileOf("film.mov", CLOUD_DOWNLOAD_MAX_BYTES + 1);
+    const note = await fileOf("note.md");
     const pictures = await Promise.all(
       ["a", "b", "c", "d"].map((name) => fileOf(`${name}.png`)),
     );
@@ -145,7 +154,7 @@ describe("downloadToRead", () => {
     await vi.waitFor(() => {
       expect(opens.spy).toHaveBeenCalledTimes(4);
     });
-    const reads = [film, film].map((file) => downloadToRead(file));
+    const reads = [note, note].map((file) => downloadToRead(file));
     await expect(downloadToRead(here)).resolves.toBe(false);
     expect(opens.spy).toHaveBeenCalledTimes(4);
 
@@ -153,6 +162,44 @@ describe("downloadToRead", () => {
     await expect(Promise.all(reads)).resolves.toEqual([true, true]);
     await Promise.all(downloads);
     expect(opens.spy).toHaveBeenCalledTimes(5);
+  });
+
+  it("leaves the turns to other files while films past the cap download", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const opens = vi.spyOn(fs, "open");
+    const films = await Promise.all(
+      ["a", "b", "c", "d"].map((name) =>
+        fileOf(`${name}.mov`, CLOUD_DOWNLOAD_MAX_BYTES + 1),
+      ),
+    );
+    const note = await fileOf("note.md");
+    const inCloud = new Set([...films, note]);
+    vi.mocked(isDatalessAsync).mockImplementation((file) =>
+      Promise.resolve(inCloud.has(file)),
+    );
+    await downloadOpened(films[0]!);
+
+    const reads = Promise.all(films.map((film) => downloadToRead(film)));
+    await vi.waitFor(() => {
+      expect(requestDownload).toHaveBeenCalledTimes(4);
+    });
+    expect(films.every((film) => isOpenedPastCap(film))).toBe(true);
+    await expect(downloadToRead(note)).resolves.toBe(true);
+    expect(opens.mock.calls.map(([file]) => file)).toEqual([note]);
+
+    inCloud.clear();
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(reads).resolves.toEqual([true, true, true, true]);
+    vi.useRealTimers();
+  });
+
+  it("reads a film past the cap that its service won't be asked for", async () => {
+    const opens = vi.spyOn(fs, "open");
+    const film = await fileOf("film.mov", CLOUD_DOWNLOAD_MAX_BYTES + 1);
+    vi.mocked(requestDownload).mockRejectedValueOnce(new Error("refused"));
+
+    await expect(downloadToRead(film)).resolves.toBe(true);
+    expect(opens).toHaveBeenCalledOnce();
   });
 
   it("fails as the read does, and gives its turn back", async () => {

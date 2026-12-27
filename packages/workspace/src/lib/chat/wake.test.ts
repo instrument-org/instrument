@@ -3,6 +3,7 @@ import ms from "ms";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { RESTARTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
@@ -1720,12 +1721,13 @@ describe("a follow-up that ended before it did anything", () => {
       after: asked,
     });
     began._unsafeUnwrap();
+    const repliedAt = new Date();
     const reply = await ChatWrites.saveMessageWithParts(
       {
         id: messageId,
         metadata: {
-          createdAt: new Date(),
-          finishedAt: new Date(),
+          createdAt: repliedAt,
+          finishedAt: repliedAt,
           finishReason: "stop",
           modelId: "glm-5.3-flash",
           providerId: "openai-compatible",
@@ -1760,6 +1762,11 @@ describe("a follow-up that ended before it did anything", () => {
     reply._unsafeUnwrap();
     const ended = await ChatWrites.turnEnded(chatId, taskSession, "finished");
     ended._unsafeUnwrap();
+    // A reply is the newest turn's begun by its time, so the next turn begins
+    // past the millisecond this one's reply was made in.
+    while (Date.now() <= repliedAt.getTime()) {
+      await setImmediate();
+    }
     const next = await writtenTo(chatId, taskSession, "Now email it.");
     const begun = await ChatWrites.turnBegan(chatId, taskSession, {
       after: next,

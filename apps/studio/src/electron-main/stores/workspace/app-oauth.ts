@@ -14,6 +14,7 @@ import {
   type OriginBound,
 } from "@instrument-org/workspace/electron";
 import { defineStore } from "@/electron-main/stores/store";
+import { z } from "zod";
 
 interface AppOAuthStoreShape {
   flows: Record<string, OAuthFlowRecord>;
@@ -51,6 +52,11 @@ function withOrigin<T>(
     : undefined;
 }
 
+// Each flow is what this store wrote, so it is read back as its own shape.
+const AppOAuthStoreSchema = z.looseObject({
+  flows: z.record(z.string(), z.custom<OAuthFlowRecord>()).default({}),
+});
+
 const getStore = defineStore<AppOAuthStoreShape>(() => ({
   cwd: workspaceKeysDir(),
   defaults: { flows: {} },
@@ -59,8 +65,7 @@ const getStore = defineStore<AppOAuthStoreShape>(() => ({
     log: logger,
     lost: "the apps' sign-ins",
     name: "the app OAuth store",
-    // What this store wrote, so read back as its own shape.
-    parse: (json) => json as AppOAuthStoreShape,
+    parse: (json) => AppOAuthStoreSchema.parse(json),
   }),
   fileExtension: KEY_FILE_EXTENSION,
   name: KEY_STORE_NAMES.appOAuth,

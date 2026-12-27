@@ -285,6 +285,10 @@ describe.each([...stores, ...keptFiles])("$file", ({ file, launch }) => {
       damage: (text: string) => text.slice(0, Math.ceil(text.length / 2)),
       what: "cut short",
     },
+    // A store's schema refuses it, though it is whole JSON.
+    ...(stores.some((store) => store.file === file)
+      ? [{ damage: (text: string) => `[${text}]`, what: "of another shape" }]
+      : []),
   ])("keeps what is left of one that is $what", async ({ damage }) => {
     const left = damage(await savedText());
     fs.writeFileSync(path.join(dir.path, file), left);

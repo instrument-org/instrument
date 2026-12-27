@@ -89,11 +89,7 @@ let REWRITE_ON_OPEN = false;
  * and kept on every write.
  */
 function parseSessionState(raw: unknown): SessionState {
-  const parsed = SessionStateSchema.safeParse(raw);
-  if (!parsed.success) {
-    logger.error("Failed to parse session state", parsed.error);
-    return {};
-  }
+  const parsed = SessionStateSchema.parse(raw);
   if (
     typeof raw === "object" &&
     raw !== null &&
@@ -101,13 +97,10 @@ function parseSessionState(raw: unknown): SessionState {
   ) {
     REWRITE_ON_OPEN = true;
   }
-  if (
-    parsed.data.apiBearerToken != null ||
-    hasUncopiedLegacyToken(parsed.data)
-  ) {
+  if (parsed.apiBearerToken != null || hasUncopiedLegacyToken(parsed)) {
     REWRITE_ON_OPEN = true;
   }
-  return withTokensByOrigin(parsed.data, buildDefaultOrigin());
+  return withTokensByOrigin(parsed, buildDefaultOrigin());
 }
 
 /**

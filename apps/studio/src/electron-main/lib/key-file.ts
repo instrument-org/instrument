@@ -218,7 +218,6 @@ export function keyFileWriter({
     const json = JSON.stringify(value);
     const encoded = is.dev ? json : sealed.get(json);
     if (encoded !== undefined) {
-      copyUndecodable(path.join(dir(), keyFileName(name)), log);
       return encoded;
     }
     // A store opening its file writes its defaults before anything is set.
@@ -249,50 +248,15 @@ export function keyFileWriter({
 const KEPT_VALUES = 8;
 
 /**
- * Copies `file` aside (`copyUnreadable`) when it holds something this launch
- * can't decode, before a write replaces it. A file encrypted under a keyring
- * this launch doesn't reach (a Linux session that came up on another secret
- * store) decodes again on a later launch, and the copy is then the only
- * place its other keys and sign-ins are. Throws where it can't be read or
- * copied, so nothing is written over it.
- */
-function copyUndecodable(
-  file: string,
-  log: { error: (...data: unknown[]) => void },
-): void {
-  let text: string;
-  try {
-    // oxlint-disable-next-line studio/no-sync-content-read -- a store's serialize is synchronous, and the keys folder is in this computer's machine folder, never a synced one
-    text = fs.readFileSync(file, "utf8");
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return;
-    }
-    throw error;
-  }
-  if (text === "") {
-    return;
-  }
-  try {
-    JSON.parse(decodeKeyFile(text));
-    return;
-  } catch {
-    // Undecodable: copied below.
-  }
-  log.error(
-    `Kept a key file that can't be decoded as ${String(copyUnreadable(file))}`,
-  );
-}
-
-/**
  * A key store's `deserialize`: `parse` reads the decoded JSON, and a file
- * that can't be decoded or parsed answers `fallback()`, empty. The store
- * answers from memory while its file is unchanged (`stores/store.ts`), and
- * a failed file is also remembered by its contents, for a read that memory
- * does not answer: the failure is logged once, with `lost` (what the person finds
- * missing) in the line, and the same contents answer `fallback()` without
- * being decrypted again until the file changes, which saving to the store
- * (signing in again, adding the key again) does.
+ * that can't be decoded or parsed throws, for the store (`stores/store.ts`) to
+ * answer its defaults and copy the file aside before a save replaces it. A
+ * file encrypted under a keyring this launch doesn't reach (a Linux session
+ * that came up on another secret store) decodes again on a later launch, and
+ * the copy is then the only place its other keys and sign-ins are. The failure
+ * is logged once for the same contents, with `lost` (what the person finds
+ * missing) in the line. An empty file, and any file until the keyring is open,
+ * answers `fallback()`: neither says the file is damaged.
  */
 export function keyFileDeserializer<T>({
   fallback,
@@ -312,22 +276,23 @@ export function keyFileDeserializer<T>({
   let unreadable: string | undefined;
   return (value) => {
     // An empty file is a store that has had nothing set.
-    if (value === unreadable || (value === "" && isKeyringOpen)) {
+    if (value === "" && isKeyringOpen) {
       return fallback();
     }
     try {
       return parse(JSON.parse(decodeKeyFile(value)));
     } catch (error) {
-      // Until the keyring is open no file can be decrypted, so only a failure
-      // with it open says the file itself is unreadable.
-      if (isKeyringOpen) {
-        unreadable = value;
+      if (value !== unreadable) {
+        log.error(
+          `Can't read ${name}, so ${lost} read as gone until they are saved again. A key file encrypted by another build of the app, or before this computer's keyring was reset, can't be decrypted here.`,
+          error,
+        );
       }
-      log.error(
-        `Can't read ${name}, so ${lost} read as gone until they are saved again. A key file encrypted by another build of the app, or before this computer's keyring was reset, can't be decrypted here.`,
-        error,
-      );
-      return fallback();
+      if (!isKeyringOpen) {
+        return fallback();
+      }
+      unreadable = value;
+      throw error;
     }
   };
 }

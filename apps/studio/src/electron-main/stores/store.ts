@@ -182,10 +182,7 @@ interface SchemaOptions<T> {
   schema: z.ZodType<T>;
 }
 
-/**
- * A store of keys, whose file `lib/key-file.ts` encrypts and reads. A file it
- * can't decrypt is copied by its own `serialize`.
- */
+/** A store of keys, whose file `lib/key-file.ts` encrypts and reads. */
 type KeyFileOptions<T extends Record<string, unknown>> = Pick<
   Options<T>,
   "defaults"

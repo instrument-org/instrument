@@ -1,9 +1,13 @@
 import { call } from "@orpc/server";
+import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { thisDevice } from "../../lib/chat/asks";
-import { settleRecordsCopies } from "../../lib/local-records/held-copies";
+import {
+  localDevicesDir,
+  settleRecordsCopies,
+} from "../../lib/local-records/held-copies";
 import { recordAction } from "../../lib/actions/log";
 import { DEVICE_B } from "../../lib/records/test-records";
 import { appSettings } from "../../lib/setting-changes";
@@ -113,6 +117,30 @@ it("records the person's press, and has the choice at the next start", async () 
     name: "Suggest a next message",
     value: "Off",
   });
+});
+
+it("says a choice that did not save was not saved, and records no press", async () => {
+  // A folder where the store's file goes fails its write.
+  const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
+  const file = path.join(
+    localDevicesDir(workspaceMachineDir),
+    deviceId,
+    "settings.jsonl",
+  );
+  fs.rmSync(file, { force: true });
+  fs.mkdirSync(file, { recursive: true });
+
+  await expect(
+    call(
+      settings.setSuggestNextMessage,
+      { enabled: false },
+      { context: context() },
+    ),
+  ).rejects.toMatchObject({
+    code: "STORAGE_ERROR",
+    message: "The setting was not saved",
+  });
+  expect(recordAction).not.toHaveBeenCalled();
 });
 
 it("is listed and set by a chat with no app behind the workspace, and undone from its card", async () => {

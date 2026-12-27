@@ -4,6 +4,7 @@ import { z } from "zod";
 import { thisDevice } from "../../lib/chat/asks";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { recordAction } from "../../lib/actions/log";
+import { TypedError } from "../../lib/errors";
 import { changesTo } from "../../lib/live-changes";
 import { appSettings, undoSettingChanges } from "../../lib/setting-changes";
 import {
@@ -13,7 +14,7 @@ import {
 import { WORKSPACE_SETTINGS } from "../../lib/settings/workspace-settings";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
-import { base } from "../base";
+import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
 
 /**
@@ -87,8 +88,15 @@ const liveSuggestNextMessage = base
 
 const setSuggestNextMessage = base
   .input(z.object({ enabled: z.boolean() }))
-  .handler(async ({ input }) => {
-    await setSuggestsNextMessage(input.enabled);
+  .handler(async ({ errors, input }) => {
+    try {
+      await setSuggestsNextMessage(input.enabled);
+    } catch (error) {
+      throw toORPCError(
+        new TypedError.Storage("The setting was not saved", { cause: error }),
+        errors,
+      );
+    }
     recordAction({
       kind: "setting",
       name: WORKSPACE_SETTINGS["suggest-next-message"].title,

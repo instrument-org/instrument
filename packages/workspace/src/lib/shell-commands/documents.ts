@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   DOCUMENTS_COMMAND,
   DOCUMENTS_USAGE,
+  textOnceNote,
 } from "../../model-text/commands/documents-command";
 import {
   DOCUMENT_KINDS,
@@ -41,6 +42,8 @@ const AROUND_MATCH = 120;
 /** Names given of the files not looked inside, per reason. */
 const NAMES_SHOWN = 5;
 const PROGRESS_EVERY_MS = 5000;
+/** A search that took this long says how to read the files only once. */
+const SLOW_SEARCH_MS = 15_000;
 
 /** From the file's own stats: the app's checks are not to be had in the shell's process. */
 const CLOUD_CHECKS: CloudFileChecks = {
@@ -165,7 +168,10 @@ const REASONS: Record<
   [string, string]
 > = {
   locked: ["locked with a password", ""],
-  "no-text": ["with no text, such as scans", "`darkline` can OCR a PDF"],
+  "no-text": [
+    "with no text, such as scans",
+    "`darkline ocr <file>...` reads a scanned PDF",
+  ],
   older: [
     "in an older format",
     "`office convert <file> --to docx`, `xlsx` or `pptx` makes one that can be read",
@@ -543,6 +549,7 @@ async function search(shell: Shell, options: Options) {
   // Refuses a pattern that is no regex before reading anything for it.
   await matchesIn([{ file: "", lines: [""] }], regex, flags, ran);
 
+  const startedAt = Date.now();
   const reports = new Map<string, string>();
   const searched: string[] = [];
   let batch: { file: string; lines: string[] }[] = [];
@@ -573,13 +580,14 @@ async function search(shell: Shell, options: Options) {
   if (batch.length > 0) {
     await searchBatch();
   }
+  const took = Date.now() - startedAt;
   const summary =
     searched.length === 0
       ? `No documents ${passedOver.size > 0 ? "could be searched" : "there"}.\n`
       : `${reports.size === 0 ? "No match" : counted(reports.size, "file has a match", "files have a match")} in ${kindsOf(searched)}. Plain text files are left to rg.\n`;
   return {
     exitCode: reports.size > 0 ? 0 : 1,
-    stderr: `${stderr}${summary}${passedOverLines(passedOver)}`,
+    stderr: `${stderr}${summary}${passedOverLines(passedOver)}${took > SLOW_SEARCH_MS ? textOnceNote(Math.round(took / 1000)) : ""}`,
     stdout: files
       .filter((file) => reports.has(file))
       .map((file) => `${file}\n${reports.get(file) ?? ""}`)

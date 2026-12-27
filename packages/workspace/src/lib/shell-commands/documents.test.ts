@@ -100,7 +100,7 @@ describe("documents search", () => {
     expect(stderr).toMatchInlineSnapshot(`
       "4 files have a match in 1 OpenDocument, 1 PDF, 1 Word, and 1 e-book files. Plain text files are left to rg.
       Not searched: 1 file locked with a password ('./locked.pdf').
-      Not searched: 1 file with no text, such as scans ('./scan.pdf'); \`darkline\` can OCR a PDF.
+      Not searched: 1 file with no text, such as scans ('./scan.pdf'); \`darkline ocr <file>...\` reads a scanned PDF.
       Not searched: 1 file in an older format ('./old.doc'); \`office convert <file> --to docx\`, \`xlsx\` or \`pptx\` makes one that can be read.
       Not searched: 1 file that could not be read and may be damaged ('./broken.docx').
       "

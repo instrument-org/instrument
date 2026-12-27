@@ -21,6 +21,11 @@ The pattern is a regex as in rg. With no folder, the current one is searched.
 Plain text files (.txt, .md, .csv, code) are left to rg.
 `;
 
+/** After a search slow enough that a second one should not read the files again. */
+export function textOnceNote(seconds: number): string {
+  return `Reading them took ${seconds} seconds. To search them again, write their text once with \`documents text <folder> --out <dir>\` and use rg there.\n`;
+}
+
 /** After `rg` went through a folder with documents it could not look inside. */
 export function documentsNotSearched(kinds: string, command: string): string {
   return `rg: not searched, since rg reads only plain text: ${kinds}. To look inside them: ${command}`;

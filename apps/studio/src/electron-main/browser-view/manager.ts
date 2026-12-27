@@ -1449,6 +1449,7 @@ function createBrowserViewManager(): BrowserViewManager {
         publisher.publish("browser.page-pressed", { targetId });
       }
       if (byPerson) {
+        notePageShown(targetId);
         allowSoundForPerson(guest);
         tellGuestsChanged();
       }
@@ -2645,6 +2646,9 @@ function createBrowserViewManager(): BrowserViewManager {
   ) {
     if (byAgent && entries.has(targetId) && isPageWork(method, params)) {
       noteAgentWork(targetId);
+    }
+    if (byAgent && method.startsWith("Input.")) {
+      notePageShown(targetId);
     }
     if (method === "Page.navigate" && frameSession === undefined) {
       notePageSentTo(targetId, (params as { url: string }).url);

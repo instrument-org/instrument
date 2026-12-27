@@ -1071,6 +1071,49 @@ describe("getBrowserViewManager", () => {
       expect(openingOfPage(targetId)).toBeUndefined();
     });
 
+    // A popup opened blank and written into by its opener never goes to an
+    // address, and has a page for all that.
+    it.each<
+      [
+        string,
+        (page: { guest: EventEmitter; targetId: BrowserTargetId }) => void,
+      ]
+    >([
+      [
+        "a person's",
+        ({ guest }) => {
+          guest.emit("before-mouse-event", {}, { type: "mouseDown" });
+        },
+      ],
+      [
+        "an agent's",
+        ({ targetId }) => {
+          void getBrowserViewManager()
+            .browser.sendCommand(targetId, "Input.dispatchMouseEvent", {})
+            .catch(() => undefined);
+        },
+      ],
+    ])("counts a blank page as opening until %s click in it", (by, click) => {
+      const hostId = by === "a person's" ? 1262 : 1263;
+      const host = Object.assign(hostWith(hostId), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void getBrowserViewManager()
+        .browser.createTarget(targetId, partition, { webContentsId: hostId })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, hostId * 10);
+      guests.track(guest as unknown as WebContents, "webview");
+      notePageOpening(targetId, { address: "about:blank" });
+      guest.emit("before-mouse-event", {}, { type: "mouseMove" });
+      expect(openingOfPage(targetId)).toBeDefined();
+
+      click({ guest, targetId });
+
+      expect(openingOfPage(targetId)).toBeUndefined();
+    });
+
     it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {
       const host = Object.assign(hostWith(1261), {
         isDestroyed: () => false,

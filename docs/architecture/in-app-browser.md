@@ -217,7 +217,7 @@ What a page with no tab opens is placed by main as it opens (`tablessPopupPlace`
 
 ### An address that is a file
 
-An address an agent opens can be a file to download, which leaves its page nothing to show. Main keeps where each such page was sent (`openingOfPage` in `page-sessions.ts`) until the page shows a document or is sent elsewhere. A download that starts before then is the agent's, however long the server took to answer: it goes to the downloads folder of its session's chat, and the session is told of it by the address.
+An address an agent opens can be a file to download, which leaves its page nothing to show. Main keeps where each such page was sent (`openingOfPage` in `page-sessions.ts`) until the page shows a document, is clicked or typed in, or is sent elsewhere. A click or key counts, a person's or an agent's, since a page can write into a popup it opened blank, which then shows something at no address of its own. A download that starts before then is the agent's, however long the server took to answer: it goes to the downloads folder of its session's chat, and the session is told of it by the address.
 
 `pages.open` waits for its page, so it closes the page itself and answers `download`. An open that gives the page a tab (`window show`) answers before the page has begun to load, so that an ordinary page is not waited for. Its ask carries the session and the chat's downloads folder (`opensFor`), which main keeps before the page is made. As the download starts, main closes the tab, whether or not a window is open (`closeTabsOfDownloads` in `agent-pages.ts`), and the download's line in the session's next result says the tab closed (`closedTab`). A tab that showed something before goes back to it.
 

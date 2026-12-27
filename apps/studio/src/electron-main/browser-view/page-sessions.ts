@@ -72,7 +72,11 @@ export function notePageOpening(
   };
 }
 
-/** Notes that a page shows a document, whose downloads are from then on what a page does. */
+/**
+ * Notes that a page shows something, whose downloads are from then on what a
+ * page does: a document it went to, or, as its first click or key says, one
+ * written into it by the page that opened it, which stays at a blank address.
+ */
 export function notePageShown(targetId: BrowserTargetId): void {
   openings.delete(targetId);
 }

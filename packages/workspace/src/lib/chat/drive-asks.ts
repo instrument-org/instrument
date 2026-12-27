@@ -49,7 +49,11 @@ import {
   macosRefusalStatus,
   watchMacosPrompt,
 } from "../permissions/macos";
-import { type Level, placePaths } from "../permissions/places";
+import {
+  isInPasswordsPlace,
+  type Level,
+  placePaths,
+} from "../permissions/places";
 import { type AdminRun, runAsAdmin } from "../permissions/run-as-admin";
 import {
   type PermissionSettings,
@@ -508,16 +512,24 @@ async function carryOut(
     return { look: startAdminRun(chatId, ask, answer, workspaceRef) };
   }
   const home = "home" in answer && answer.home === true;
+  // Another device can answer always, not knowing this computer's sign-in
+  // folders, and its yes is taken for this chat.
+  const decision = isSignInFolder(ask) ? "allowed" : answer.decision;
   try {
-    await grant(chatId, ask, answer.decision, home);
+    await grant(chatId, ask, decision, home);
   } catch (error) {
     await failTaken(chatId, ask.id, answer, error);
     throw error;
   }
   // Wrapped, so awaiting the carrying out does not wait for the look.
   return {
-    look: startLook(chatId, ask, answer.decision, workspaceRef, home),
+    look: startLook(chatId, ask, decision, workspaceRef, home),
   };
+}
+
+/** Whether an ask of this computer's is for a folder or file of sign-ins, which no answer opens to every chat. */
+function isSignInFolder({ on, target }: PermissionAskRecord): boolean {
+  return on === "folder" && isInPasswordsPlace(target);
 }
 
 /**
@@ -1467,6 +1479,16 @@ export async function answerAsk(
   if (ask.on === "folder" && ask.file && decision === "always") {
     throw new ORPCError("BAD_REQUEST", {
       message: "A file can only be allowed in this chat.",
+    });
+  }
+  // Sign-ins are opened to one chat at a time.
+  if (
+    decision === "always" &&
+    ask.device === thisDevice() &&
+    isSignInFolder(ask)
+  ) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "A folder with your sign-ins can only be allowed in this chat.",
     });
   }
   if (home && !(ask.on === "folder" && ask.file && decision === "allowed")) {

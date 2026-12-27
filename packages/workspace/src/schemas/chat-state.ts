@@ -115,6 +115,8 @@ const PermissionAskSchema = z.object({
     .optional(),
   /** Whether the ask belongs to this computer, which alone acts on it. */
   here: z.boolean(),
+  /** A folder ask for a place that keeps the person's sign-ins, which is never opened to every chat. */
+  holdsSignIns: z.literal(true).optional(),
   id: z.string(),
   kind: SessionMessageDataPart.PermissionOnSchema,
   page: z.object({ title: z.string(), url: z.string() }).optional(),

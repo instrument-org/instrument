@@ -329,10 +329,10 @@ function PermissionAskCard({
   // The box beside the answers: on a folder, app or location card it keeps either
   // answer for every chat, and on a card for one file directly in the home
   // folder it widens a yes to the whole home folder, for a person tired of
-  // being asked file by file. Left off a folder of sign-ins, so nobody keeps
-  // one open with a stray click.
+  // being asked file by file. Left off a folder of sign-ins, which is opened to
+  // one chat at a time.
   const [boxChecked, setBoxChecked] = useState(false);
-  const box = holds
+  const box = ask.holdsSignIns
     ? undefined
     : ask.file
       ? "Allow the whole home folder"

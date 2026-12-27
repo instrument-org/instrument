@@ -528,6 +528,29 @@ describe("permissions.answer", () => {
     );
   });
 
+  it("refuses Always allow for a folder of sign-ins, one with no warning on its card included", async () => {
+    const { chatId, own } = await chatWithTask();
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      path.join(os.homedir(), ".railway"),
+    );
+    const [card] = await openAsks(chatId);
+    expect(card).toMatchObject({ holdsSignIns: true });
+
+    await expect(
+      call(
+        permissions.answer,
+        { askId: card?.id ?? "", decision: "always", id: chatId },
+        { context: context() },
+      ),
+    ).rejects.toThrow(
+      "A folder with your sign-ins can only be allowed in this chat.",
+    );
+    expect(await chatGrants(chatId)).toEqual([]);
+    expect((await readPermissionSettings()).folders).toEqual([]);
+  });
+
   describe("a card for one file directly in the home folder", () => {
     const home = "/Users/me";
     const notes = `${home}/notes.txt`;
@@ -1481,6 +1504,31 @@ describe("permissions.answer", () => {
       ]);
       expect(await openAsks(chatId)).toEqual([]);
       expect(await on(laptop, () => openAsks(chatId))).toEqual([]);
+    });
+
+    it("opens a folder of sign-ins to this chat alone on another device's Always allow", async () => {
+      const { chatId, own } = await chatWithTask();
+      const sentry = path.join(os.homedir(), ".config", "sentry");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        sentry,
+      );
+      const phone = await computer("Alex's iPhone");
+      const [card] = await on(phone, () => openAsks(chatId));
+      expect(card).toMatchObject({ holdsSignIns: true });
+      await on(phone, () => answer(chatId, card?.id ?? "", "always"));
+      const sentBefore = sent.length;
+      await owner().catchUp(chatId);
+      await driveAsks(chatId, context().workspaceRef);
+
+      expect(wokenSince(sentBefore)).toEqual([
+        { answer: ["allowed"], sessionId: own },
+      ]);
+      expect(await chatGrants(chatId)).toEqual([
+        expect.objectContaining({ path: sentry }),
+      ]);
+      expect((await readPermissionSettings()).folders).toEqual([]);
     });
 
     it("refuses a later answer once one is given, and shows it waiting for the owner", async () => {

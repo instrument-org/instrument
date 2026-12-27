@@ -34,6 +34,7 @@ import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
 import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
+import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
 import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
@@ -693,6 +694,12 @@ async function permissionAskOf(
       failed: { decision: ask.failed.decision, message: ask.failed.message },
     }),
     here,
+    ...(ask.on === "folder" &&
+      (here
+        ? isInPasswordsPlace(ask.target)
+        : endsAsSignInPlace(ask.target)) && {
+        holdsSignIns: true,
+      }),
     id: ask.id,
     kind: ask.on,
     ...(otherChatsAllowed > 0 && { otherChatsAllowed }),

@@ -169,7 +169,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### U. Multi-window packaged launch stalls `restoreAppWindows` on `ready-to-show`, breaking front-window restoration and stranding `comingToFront`
 
-- Status: fixed, from the code alone: no test covers it, and it is not yet checked on a packaged multi-window launch.
+- Status: fixed, with no test of `restoreAppWindows`. The stall was narrower than described: Electron 46 sends `ready-to-show` for each page a window loads, so the early window sends it again for the app's own page. A launch of three windows held off screen, early window included, put the right one first with the old count and the new. The old count still stalled where a window closed before it came up, and on Linux, where the event may never come. Which window has the focus on screen is not yet checked.
 - Impact: high (background windows steal focus on every multi-window packaged launch; `comingToFront` remains stuck until `front` closes)
 - Fix size: small
 - Where: [app-window.ts:739-788](/apps/studio/src/electron-main/windows/app-window.ts#L739-L788), [early-window.ts:58-86](/apps/studio/src/electron-main/windows/early-window.ts#L58-L86)

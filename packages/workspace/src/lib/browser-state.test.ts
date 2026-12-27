@@ -118,6 +118,17 @@ describe("restoring a reopened tab", () => {
     expect(loadPage).not.toHaveBeenCalled();
   });
 
+  it("leaves a popup's page where its opener sent it, blank where that was a file", async () => {
+    const loadPage = withTargets([{ ...target(BLANK_PAGE_URL), popup: true }]);
+
+    await restoreLastPage({
+      fallbackUrl: "https://example.org/report.pdf",
+      targetId,
+    });
+
+    expect(loadPage).not.toHaveBeenCalled();
+  });
+
   it("stands aside while a page the user asked for is on its way, and restores once it has gone", async () => {
     // A window opening a tab at an address sends that open, then draws the
     // tab, whose blank guest asks for a restore of the same target before

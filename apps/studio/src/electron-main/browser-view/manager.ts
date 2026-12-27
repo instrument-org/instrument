@@ -2386,6 +2386,7 @@ function createBrowserViewManager(): BrowserViewManager {
 
       targets.push({
         id: targetId,
+        ...(entry.popupView ? { popup: true as const } : {}),
         title: wc.getTitle() || "about:blank",
         type: "page",
         url: wc.getURL() || "about:blank",

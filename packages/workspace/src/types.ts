@@ -301,6 +301,8 @@ export interface BrowserConfig {
 
 export interface BrowserTarget {
   id: BrowserTargetId;
+  /** Set for a popup's own page, which its opener sends where it goes. */
+  popup?: true;
   title: string;
   type: "page";
   url: string;

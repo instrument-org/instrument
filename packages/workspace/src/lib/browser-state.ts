@@ -133,7 +133,9 @@ export function recordVisitedHosts({
  * Only ever acts on a blank target, so it cannot disturb a live page: this runs
  * on every panel mount, and most of those find a browser that was never reaped
  * and is sitting on the page the user left. A blank one with a page on its way
- * (`pageOnItsWay`) is about to have one.
+ * (`pageOnItsWay`) is about to have one. A popup's page goes where its opener
+ * sent it, and stays blank where that was a file, which loading the address
+ * again would download twice.
  */
 export function restoreLastPage({
   fallbackUrl,
@@ -157,6 +159,7 @@ export function restoreLastPage({
         if (
           !target ||
           target.url !== BLANK_PAGE_URL ||
+          target.popup ||
           pagesOnTheirWay.has(targetId)
         ) {
           return ok(undefined);

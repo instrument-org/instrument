@@ -20,6 +20,14 @@ import { publisher } from "@/electron-main/rpc/publisher";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
+  WebContentsView: class {
+    readonly setBounds = vi.fn();
+    readonly setVisible = vi.fn();
+    readonly webContents: unknown;
+    constructor(options: { webContents?: unknown }) {
+      this.webContents = options.webContents;
+    }
+  },
 }));
 vi.mock("./page-dialogs", () => ({
   answerAgentDialog: () => ({}),
@@ -715,6 +723,49 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(false);
       guest.emit("before-mouse-event", {}, { type: "mouseDown" });
       expect(opensInFront()).toBe(true);
+    });
+
+    it("lists a popup's page as one, and its opener's as not", async () => {
+      const host = Object.assign(hostWith(1257), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
+      const { browser } = getBrowserViewManager();
+      const opener = browserTargetOf(StoreId.newTabId());
+      void browser
+        .createTarget(opener, partition, { webContentsId: 1257 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, opener, 12570);
+      guests.track(guest as unknown as WebContents, "webview");
+      const before = await browser.listTargets();
+      const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+      const { createWindow } = openFromPage({
+        disposition: "new-window",
+        features: "width=600,height=400",
+        frameName: "",
+        url: "https://example.com/report.pdf",
+      }) as { createWindow: (options: object) => WebContents };
+      createWindow({
+        webContents: new Proxy(
+          Object.assign(new EventEmitter(), { id: 12571 }),
+          {
+            get: (target, key, receiver): unknown =>
+              key in target
+                ? Reflect.get(target, key, receiver)
+                : key === "isDestroyed"
+                  ? () => false
+                  : answersAnything(),
+          },
+        ),
+      });
+
+      const listed = await browser.listTargets();
+      expect(listed.find(({ id }) => id === opener)).not.toHaveProperty(
+        "popup",
+      );
+      expect(
+        listed.filter(({ id }) => before.every((each) => each.id !== id)),
+      ).toEqual([expect.objectContaining({ popup: true })]);
     });
 
     it("opens an agent's tab behind, under an id, only where its page can't go there itself", async () => {

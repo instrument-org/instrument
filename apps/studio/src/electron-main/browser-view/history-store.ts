@@ -315,7 +315,9 @@ export function createHistoryStore(
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
   const database = new DatabaseSync(file);
-  database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+  database.exec(
+    "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON;",
+  );
   const version = database.prepare("PRAGMA user_version").get()?.user_version;
   if (version !== SCHEMA_VERSION) {
     // History is not migrated: a file of another version starts over.
@@ -379,6 +381,23 @@ export function createHistoryStore(
     database.exec(
       "DELETE FROM icons WHERE url NOT IN (SELECT favicon FROM urls WHERE favicon IS NOT NULL)",
     );
+  };
+
+  /**
+   * Leaves none of the bytes of what was just removed in the file or its
+   * write-ahead log: deleting a row zeroes it (`secure_delete`), and this
+   * empties the log, which has the row as it was. With `everything`, the file
+   * is made anew first, without the pages a build that didn't zero left.
+   */
+  const wipeRemoved = ({ everything = false } = {}) => {
+    try {
+      if (everything) {
+        database.exec("VACUUM");
+      }
+      database.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    } catch (error) {
+      logger.warn("Could not wipe removed history from its file", error);
+    }
   };
 
   const urlIdOf = (url: string): number => {
@@ -516,6 +535,7 @@ export function createHistoryStore(
         .prepare("DELETE FROM frequent_hidden WHERE at >= ? AND at < ?")
         .run(from, to);
       database.exec(REFRESH);
+      wipeRemoved({ everything: allHistory });
       pagesChanged();
       tellRemoved(had, allHistory);
       return { removed };
@@ -538,6 +558,7 @@ export function createHistoryStore(
       database.exec(
         "UPDATE files SET open_count = (SELECT count(*) FROM file_opens WHERE file_id = files.id), last_open = (SELECT max(at) FROM file_opens WHERE file_id = files.id)",
       );
+      wipeRemoved({ everything: since === undefined });
       filesChanged();
       return { removed };
     },
@@ -624,6 +645,7 @@ export function createHistoryStore(
         );
         filesChanged();
       }
+      wipeRemoved();
       return { removed };
     },
 
@@ -896,6 +918,7 @@ export function createHistoryStore(
       database.prepare("DELETE FROM fetched_titles WHERE url = ?").run(url);
       const row = statements.urlId.get(url);
       if (row === undefined) {
+        wipeRemoved();
         return;
       }
       const urlId = Number(row.id);
@@ -916,6 +939,7 @@ export function createHistoryStore(
         dropUnvisited();
         database.exec(REFRESH);
       }
+      wipeRemoved();
       pagesChanged(hops > 0 ? undefined : [url]);
       tellRemoved(had);
     },

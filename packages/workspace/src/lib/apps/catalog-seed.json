@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-26T23:23:39.000Z",
-  "entriesHash": "5d89494cac7e49c0",
+  "revision": "2026-12-27T14:42:35.000Z",
+  "entriesHash": "84c9f0ad0db5fac8",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -31135,7 +31135,7 @@
     {
       "slug": "slack",
       "name": "Slack",
-      "tagline": "Read, search, and send messages where your team already works.",
+      "tagline": "Channels, threads, and direct messages.",
       "benefit": "search messages, summarize threads and reply",
       "examples": [
         "What did I miss today?",

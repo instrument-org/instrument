@@ -26,6 +26,7 @@
     "./key-address-copy": "./src/key-address-copy.ts",
     "./merge-generators": "./src/merge-generators.ts",
     "./name-match": "./src/name-match.ts",
+    "./number-format": "./src/number-format.ts",
     "./page-distill": "./src/page-distill.ts",
     "./page-hosts": "./src/page-hosts.ts",
     "./page-text": "./src/page-text.ts",
@@ -34,6 +35,7 @@
     "./project-marks": "./src/project-marks.ts",
     "./secrets": "./src/secrets.ts",
     "./skill-mention": "./src/skill-mention.ts",
+    "./spreadsheet-colors": "./src/spreadsheet-colors.ts",
     "./strip-markdown": "./src/strip-markdown.ts",
     "./windows-version": "./src/windows-version.ts"
   },

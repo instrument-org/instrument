@@ -70,11 +70,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### G. `hostedLeases.acquire` still leaks a hosted limiter slot when aborted or released while `limiter.acquire` is resolving
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [hosted-limiter.ts:66](/apps/studio/src/electron-main/lib/hosted-limiter.ts#L66), [hosted.ts:14](/packages/workspace/src/lib/workspace-host/main-contract/hosted.ts#L14)
 - What: After `await limiter.acquire({ ...request, signal })` resolves, line 66 checks only `if (closed?.aborted)`, not `if (signal.aborted)`. If the host aborts and sends `leases.release({ lease })` (aborting `released.signal`) or oRPC aborts `options?.signal` in the microtask between `limiter.acquire` resolving and line 66 resuming, `releases.get(lease)` is still `undefined` during `release()`, and line 70 then inserts `release` into `releases` while oRPC discards the return value. The slot remains leaked until the host exits. (Follow-up to second review Finding E, `dfae514ef`.)
 - Fix: Check `if (signal.aborted)` instead of `if (closed?.aborted)` at `hosted-limiter.ts:66`, calling `release()` and `signal.throwIfAborted()`.
+- Note: it needs the give-up to reach main in the very turn the slot is granted, which is rare, but each slot lost that way stays lost until the host ends, and once they are all lost every request on Instrument's AI waits forever. The other callers that acquire a slot release it in a `finally`, whatever their signal does.
 
 ### H. `mainStateInbox.mainState` never applies `followTimeZone` on the initial snapshot
 

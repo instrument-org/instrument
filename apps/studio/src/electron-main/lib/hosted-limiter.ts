@@ -63,9 +63,11 @@ export function hostedLeases(
       } finally {
         waiting.delete(lease);
       }
-      if (closed?.aborted) {
+      // Granted in the same turn as it was given up, so nobody holds the lease
+      // to release it.
+      if (signal.aborted) {
         release();
-        closed.throwIfAborted();
+        signal.throwIfAborted();
       }
       releases.set(lease, release);
       return { lease };

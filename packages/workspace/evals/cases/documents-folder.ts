@@ -39,7 +39,10 @@ function namesEvery(phrase: "asbestos" | "Harlow Mechanical"): Assertion {
       const words = reply(ctx);
       const files = planted[phrase] ?? [];
       const missed = files.filter(
-        (file) => !words.includes(/\d{4}/.exec(file)?.[0] ?? "note 3"),
+        (file) =>
+          !words.includes(
+            / (\d{4})\./.exec(file)?.[1] ?? path.parse(file).name,
+          ),
       );
       return {
         evidence: `${files.length - missed.length} of ${files.length} named; missed ${missed.join(", ") || "none"}`,

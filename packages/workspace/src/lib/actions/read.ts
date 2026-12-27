@@ -1,6 +1,6 @@
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatTitle } from "../chat-info";
-import { readPermissionSettings } from "../permissions/rules";
+import { readablePermissionSettings } from "../permissions/rules";
 import { getWorkspaceConfig } from "../workspace-config";
 import { actionLog, recordAction } from "./log";
 import { type Action, type HistoryAction } from "./schema";
@@ -92,7 +92,7 @@ async function answeredInChats({
   since,
   until,
 }: Range): Promise<PermissionAction[]> {
-  const { chats } = await readPermissionSettings();
+  const settings = await readablePermissionSettings();
   const answered: (Omit<PermissionAction, "title"> & { chat: string })[] = [];
   const add = (
     at: Date,
@@ -110,7 +110,9 @@ async function answeredInChats({
       });
     }
   };
-  for (const [chat, { appGrants, denials, grants }] of Object.entries(chats)) {
+  for (const [chat, { appGrants, denials, grants }] of Object.entries(
+    settings?.chats ?? {},
+  )) {
     for (const grant of grants) {
       if (grant.source === "card") {
         add(grant.grantedAt, chat, { did: "allowed", path: grant.path });

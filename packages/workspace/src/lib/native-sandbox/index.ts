@@ -10,6 +10,7 @@ import {
 } from "./bwrap";
 import { type MxcCommand, mxcLaunch, mxcPolicyFor, mxcState } from "./mxc";
 import { recordProgramStart } from "../shell-commands/command-runs";
+import { PERMISSIONS_UNREAD } from "../permissions/permissions-file";
 import { currentReach, type NativeReach } from "./reach";
 import { seatbeltAvailable, seatbeltCommand, seatbeltState } from "./seatbelt";
 
@@ -107,17 +108,19 @@ export function nativeCommandsSandboxed(): boolean {
 /**
  * Thrown in place of running a command with no sandbox, where none holds
  * native commands here and the person has not chosen to run them without
- * one, or whether they have was not read.
+ * one, or whether they have, or the rules a sandbox would hold it to, was not
+ * read.
  */
 export class NativeSandboxUnavailableError extends Error {
-  constructor(file: string) {
-    super(
-      `${path.basename(file)} did not run: no sandbox holds programs to the permission settings on this computer, and ${
-        getWorkspaceConfig().programsWithoutSandbox?.() === false
-          ? "Instrument runs none without one unless the person allows it"
-          : "Instrument could not read whether the person allows them without one, so it runs none"
-      }. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
-    );
+  constructor(
+    file: string,
+    why = `no sandbox holds programs to the permission settings on this computer, and ${
+      getWorkspaceConfig().programsWithoutSandbox?.() === false
+        ? "Instrument runs none without one unless the person allows it"
+        : "Instrument could not read whether the person allows them without one, so it runs none"
+    }. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
+  ) {
+    super(`${path.basename(file)} did not run: ${why}`);
     this.name = "NativeSandboxUnavailableError";
   }
 }
@@ -191,6 +194,9 @@ function wrap(
   // not-found diagnostic names it rather than sandbox-exec's execvp error.
   if (!reach || (path.isAbsolute(file) && !existsSync(file))) {
     return unwrapped;
+  }
+  if (reach.rules.unread) {
+    throw new NativeSandboxUnavailableError(file, PERMISSIONS_UNREAD);
   }
   const seatbelt = seatbeltState();
   if (seatbelt === "works") {

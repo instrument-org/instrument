@@ -34,7 +34,8 @@ import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
 import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
-import { readPermissionSettings } from "../permissions/rules";
+import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
+import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
@@ -693,6 +694,12 @@ async function permissionAskOf(
       failed: { decision: ask.failed.decision, message: ask.failed.message },
     }),
     here,
+    ...(ask.on === "folder" &&
+      (here
+        ? isInPasswordsPlace(ask.target)
+        : endsAsSignInPlace(ask.target)) && {
+        holdsSignIns: true,
+      }),
     id: ask.id,
     kind: ask.on,
     ...(otherChatsAllowed > 0 && { otherChatsAllowed }),
@@ -711,8 +718,8 @@ async function otherChatsAllowing(
   if (on !== "folder" && on !== "app") {
     return 0;
   }
-  const { chats } = await readPermissionSettings();
-  return Object.entries(chats).filter(
+  const settings = await readablePermissionSettings();
+  return Object.entries(settings?.chats ?? {}).filter(
     ([id, held]) =>
       id !== chatId &&
       (on === "folder"

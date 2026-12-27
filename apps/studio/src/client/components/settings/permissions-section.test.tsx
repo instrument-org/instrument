@@ -41,6 +41,15 @@ describe("PermissionsSection", () => {
     },
   );
 
+  it("offers only a reset while the permissions can't be read", async () => {
+    showView({ ...NO_PLACES, unread: true, untouched: false });
+    expect(
+      await screen.findByRole("button", { name: "Reset permissions…" }),
+    ).toBeDefined();
+    // The rules it would list are not the person's.
+    expect(screen.queryByText("Folders")).toBeNull();
+  });
+
   it.each([
     // A backslash is a character a name can hold on a Mac or Linux.
     [

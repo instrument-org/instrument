@@ -1,13 +1,16 @@
-import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import path from "node:path";
 import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { getCurrentDate } from "../get-current-date";
-import { readJsonRecord, updateJsonRecord } from "../json-record-file";
+import { TypedError } from "../errors";
+import { updateJsonRecord } from "../json-record-file";
 import { recordChanged } from "../record-changes";
-import { workspaceMachineDir } from "../workspace-machine-dir";
+import {
+  PERMISSIONS_UNREAD,
+  permissionsFile,
+  readPermissionsFile,
+} from "./permissions-file";
 import { type Level, LevelSchema } from "./places";
 
 /**
@@ -49,14 +52,6 @@ const LocationPermissionsSchema = z
 
 export type LocationPermissions = z.output<typeof LocationPermissionsSchema>;
 
-/** `permissions.json` in this computer's folder for the workspace, which `rules.ts` keeps the rest of. */
-function permissionsFile(): string {
-  return path.join(
-    workspaceMachineDir(),
-    WORKSPACE_MACHINE_ENTRIES.permissions,
-  );
-}
-
 /** The `location` key of a `permissions.json` record, read leniently. */
 function locationPermissionsOf(record: unknown): LocationPermissions {
   const location =
@@ -66,8 +61,12 @@ function locationPermissionsOf(record: unknown): LocationPermissions {
   return LocationPermissionsSchema.parse(location ?? {});
 }
 
+/** Throws while the file can't be read, as `readPermissionSettings` does. */
 export async function readLocationPermissions(): Promise<LocationPermissions> {
-  const read = await readJsonRecord(permissionsFile());
+  const read = await readPermissionsFile();
+  if (read.kind === "unreadable") {
+    throw new TypedError.FileSystem(PERMISSIONS_UNREAD);
+  }
   return locationPermissionsOf(read.kind === "read" ? read.record : {});
 }
 

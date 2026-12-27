@@ -22,6 +22,7 @@ import {
   MAX_REPORT_DETAILS,
   MAX_REPORT_EVENTS,
   MAX_REPORT_FILES,
+  MAX_REPORT_TITLE,
   type OnScreen,
   type PendingProblem,
   type ReportInput,
@@ -125,7 +126,58 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
  * query, and Show details never shows it, so it is redacted as the log is.
  */
 export async function reportTitleAsSent(title: string): Promise<string> {
-  return (await reportRedactor(await reportAccounts())).log(title);
+  return titleAsSent(await reportRedactor(await reportAccounts()), title);
+}
+
+/**
+ * Feedback's write-ups as they are sent. One can carry an error in a
+ * provider's own words, or what the agent wrote of the person's files, so
+ * each is redacted as the log is; the dialog shows what this answers.
+ */
+export async function writeupsAsSent(
+  writeups: readonly { text: string; title: string }[],
+): Promise<{ text: string; title: string }[]> {
+  const redactor = await reportRedactor(await reportAccounts());
+  return writeups.map(({ text, title }) => ({
+    text: redactor.log(text),
+    title: titleAsSent(redactor, title),
+  }));
+}
+
+/** Cut once it is redacted, since what is left of a key cut short is no longer known as one. */
+function titleAsSent(
+  redactor: Awaited<ReturnType<typeof reportRedactor>>,
+  title: string,
+) {
+  return redactor.log(title).slice(0, MAX_REPORT_TITLE);
+}
+
+/**
+ * What feedback was given, with its write-ups redacted, and its title where
+ * the person wrote no note, since it is then a write-up's. Their own note,
+ * and the title taken from it, go as typed.
+ */
+export async function feedbackAsSent<
+  T extends { items: readonly FeedbackItem[]; note?: string; title: string },
+>(feedback: T): Promise<T & { items: FeedbackItem[] }> {
+  const redactor = await reportRedactor(await reportAccounts());
+  return {
+    ...feedback,
+    items: feedback.items.map((item) =>
+      item.kind === "writeup"
+        ? {
+            ...item,
+            files: item.files.map((file) => ({
+              ...file,
+              content: redactor.log(file.content),
+            })),
+          }
+        : item,
+    ),
+    title: feedback.note
+      ? feedback.title
+      : titleAsSent(redactor, feedback.title),
+  };
 }
 
 /**

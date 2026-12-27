@@ -776,7 +776,7 @@ describe("a skill source the shell mounts", () => {
 });
 
 describe("permissionSettingsOf", () => {
-  it("keeps every rule that reads beside one that does not", () => {
+  it("keeps every rule that reads beside one that does not, a level it doesn't know as Not allowed", () => {
     const addedAt = "2026-01-01T00:00:00.000Z";
     const kept = inHome("Payroll");
     const read = permissionSettingsOf({
@@ -794,20 +794,31 @@ describe("permissionSettingsOf", () => {
       },
       folders: [
         { addedAt, level: "never", path: kept },
+        { addedAt, level: "sometimes", path: inHome("Taxes") },
         { addedAt, level: "never", path: "not/absolute" },
       ],
-      places: { downloads: "never", "a-newer-place": "never" },
+      places: {
+        "a-newer-place": "never",
+        documents: "sometimes",
+        downloads: "never",
+      },
     });
     expect({
-      apps: read.apps.map((app) => app.name),
-      folders: read.folders.map((folder) => folder.path),
+      apps: read.apps.map((app) => [app.name, app.level]),
+      folders: read.folders.map((folder) => [folder.path, folder.level]),
       grants: read.chats.c?.grants.map((grant) => grant.path),
       places: read.places,
     }).toEqual({
-      apps: ["Mail"],
-      folders: [kept],
+      apps: [
+        ["Mail", "never"],
+        ["Notes", "never"],
+      ],
+      folders: [
+        [kept, "never"],
+        [inHome("Taxes"), "never"],
+      ],
       grants: [kept],
-      places: { downloads: "never" },
+      places: { documents: "never", downloads: "never" },
     });
   });
 });

@@ -255,17 +255,20 @@ function setAsideUndecodable(
   } catch {
     // Undecodable: kept below.
   }
-  setAside(file, log);
+  copyAside(file, log);
 }
 
-/** Copies `file` to `<file>.unreadable-<ms>` (`setAsideUndecodable`). */
-export function setAside(
+/** What a copy of a file that would not read is named by, before the time it was made. */
+const UNREADABLE_COPY = ".unreadable-";
+
+/** Copies `file` to `<file>.unreadable-<ms>`, logging a copy that fails. */
+export function copyAside(
   file: string,
   log: { error: (...data: unknown[]) => void },
 ): void {
-  const aside = `${file}.unreadable-${Date.now().toString()}`;
+  const aside = `${file}${UNREADABLE_COPY}${Date.now().toString()}`;
   try {
-    // oxlint-disable-next-line studio/no-sync-write, studio/no-sync-content-read -- a store's serialize is synchronous, the keys folder is in this computer's machine folder, never a synced one, and this runs only on a save over a key file that can't be decoded
+    // oxlint-disable-next-line studio/no-sync-write, studio/no-sync-content-read -- a store's serialize is synchronous, the file is in this computer's machine folder, never a synced one, and this runs only on a save over a file that can't be read
     fs.copyFileSync(file, aside);
     log.error(`Kept a key file that can't be decoded as ${aside}`);
   } catch (error) {
@@ -322,38 +325,76 @@ export function keyFileDeserializer<T>({
 }
 
 /**
- * Writes an encrypted file that has no store. The last call wins: one still
- * being encrypted when another starts writes nothing. Undefined removes the
- * file, at once. Answers whether the file is as asked; with no keyring it is
- * left as it is.
+ * An encrypted file that has no store. A file whose contents would not read
+ * (`keepUnread`) may read again on a later launch, as when the keychain was
+ * refused in this one, so it stays until there is something to write in its
+ * place, and a copy of it after that.
  */
-export function sealedFile(): (
-  file: string,
-  json: string | undefined,
-) => Promise<boolean> {
+export function sealedFile(log: { error: (...data: unknown[]) => void }): {
+  /** Removes the file and every copy kept of it, read or not, at once: for what the person asked to be cleared. Logs what would not go. */
+  clear: (file: string) => void;
+  /** Says the file on disk would not read, for what is written after. */
+  keepUnread: () => void;
+  /**
+   * Writes the file. The last call wins: one still being encrypted when
+   * another starts writes nothing. Undefined removes the file, at once.
+   * Answers whether the file is as asked; with no keyring it is left as it is.
+   */
+  write: (file: string, json: string | undefined) => Promise<boolean>;
+} {
   let latest = 0;
-  return async (file, json) => {
-    latest += 1;
-    const write = latest;
-    if (json === undefined) {
-      fs.rmSync(file, { force: true });
-      return true;
-    }
-    const text = await seal(json);
-    if (text === undefined || write !== latest) {
-      return false;
-    }
-    const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
-    await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    try {
-      await fs.promises.writeFile(temporary, text, { mode: 0o600 });
-      if (write !== latest) {
+  let isUnread = false;
+  return {
+    clear: (file) => {
+      latest += 1;
+      isUnread = false;
+      const folder = path.dirname(file);
+      try {
+        fs.rmSync(file, { force: true });
+        // oxlint-disable-next-line studio/no-sync-content-read -- the file is in this computer's machine folder, never a synced one, and this runs only as the person clears site data
+        const names = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+        for (const name of names) {
+          if (name.startsWith(`${path.basename(file)}${UNREADABLE_COPY}`)) {
+            fs.rmSync(path.join(folder, name), { force: true });
+          }
+        }
+      } catch (error) {
+        log.error(`Could not clear ${file}`, error);
+      }
+    },
+    keepUnread: () => {
+      isUnread = true;
+    },
+    write: async (file, json) => {
+      latest += 1;
+      const write = latest;
+      if (json === undefined) {
+        if (isUnread) {
+          return false;
+        }
+        fs.rmSync(file, { force: true });
+        return true;
+      }
+      const text = await seal(json);
+      if (text === undefined || write !== latest) {
         return false;
       }
-      fs.renameSync(temporary, file);
-      return true;
-    } finally {
-      await fs.promises.rm(temporary, { force: true });
-    }
+      const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
+      await fs.promises.mkdir(path.dirname(file), { recursive: true });
+      try {
+        await fs.promises.writeFile(temporary, text, { mode: 0o600 });
+        if (write !== latest) {
+          return false;
+        }
+        if (isUnread) {
+          copyAside(file, log);
+          isUnread = false;
+        }
+        fs.renameSync(temporary, file);
+        return true;
+      } finally {
+        await fs.promises.rm(temporary, { force: true });
+      }
+    },
   };
 }

@@ -1,10 +1,7 @@
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { updateJsonRecordSync } from "../json-record-file";
-import {
-  type PermissionSettings,
-  permissionSettingsOf,
-  permissionsFileIn,
-} from "./rules";
+import { type PermissionSettings, permissionSettingsOf } from "./rules";
+import { permissionsFileIn } from "./permissions-file";
 
 /**
  * The folders builds before 3.0 granted under each project on this computer,

@@ -21,22 +21,10 @@ import {
   type TabSessionStorage,
 } from "./tab-session-storage";
 
-vi.mock("../lib/key-file", () => ({
-  KEY_FILE_EXTENSION: "json",
-  canSaveKeys: () => true,
-  decodeKeyFile: (value: string) => value,
-  readSealed: (text: string) => Promise.resolve(text),
-  sealedFile: () => (file: string, json: string | undefined) => {
-    if (json === undefined) {
-      fs.rmSync(file, { force: true });
-    } else {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, json);
-    }
-    return Promise.resolve(true);
-  },
-}));
-vi.mock("./log", () => ({ log: { warn: vi.fn() } }));
+// Key files as a development run writes them, plain.
+vi.mock("@electron-toolkit/utils", () => ({ is: { dev: true } }));
+vi.mock("electron", () => ({ default: {}, safeStorage: {} }));
+vi.mock("./log", () => ({ log: { error: vi.fn(), warn: vi.fn() } }));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -191,6 +179,19 @@ it("writes for the next launch what is kept of the tabs given, and removes the f
   expect(fs.existsSync(file)).toBe(false);
 });
 
+it("keeps a file that would not read while there is nothing to save, until a site's data is deleted", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tab-session-storage-"));
+  const file = path.join(dir, "tab-session-storage.json");
+  fs.writeFileSync(file, "unreadable today");
+  const kept = createKeptSessionStorage(() => file);
+  kept.readSaved();
+  await kept.writeNow([]);
+  expect(fs.readFileSync(file, "utf8")).toBe("unreadable today");
+
+  kept.forgetOrigins((origin) => origin === A);
+  expect(fs.existsSync(file)).toBe(false);
+});
+
 it("forgets one site's origins from every tab, and a tab left with none", () => {
   const [both, onlyA] = [1, 2].map(() =>
     browserTargetOf(StoreId.newTabId()),
@@ -231,14 +232,16 @@ it("forgets one site's origins from the file alone, adding nothing to it", async
   kept.readSaved();
   kept.keep(live, [ofB]);
 
-  await kept.forgetSavedOrigins((origin) => origin === A);
+  kept.forgetOrigins((origin) => origin === A);
+  await kept.rewriteSaved();
   const left = () => readSavedSessionStorage(fs.readFileSync(file, "utf8"));
   expect(left()).toEqual([[both, [ofB]]]);
 
   await kept.writeNow(undefined);
   expect(left()).toEqual([[both, [ofB]]]);
 
-  await kept.forgetSavedOrigins(() => true);
+  kept.forgetOrigins(() => true);
+  await kept.rewriteSaved();
   expect(fs.existsSync(file)).toBe(false);
   fs.rmSync(dir, { force: true, recursive: true });
 });

@@ -547,6 +547,28 @@ describe("a tab group's lifetime", () => {
     }
   });
 
+  // The launch looks at its front window's file before the windows' state is read.
+  it.each(["open", "closed"])(
+    "outlives a damaged file of its window %s, listed in the window a launch brings back in front",
+    async (damaged) => {
+      fs.writeFileSync(path.join(dir, `windows/${damaged}.json`), "");
+      const kept = await launch();
+      kept.peekWindowKeptState("open", "card-insets.v1");
+      kept.listStrandedTabGroups("open");
+      expect(kept.getWindowKeptState("open", "tab-group-list.v3")).toEqual(
+        damaged === "open"
+          ? ["group:a", "group:gone", "site:s"]
+          : ["group:a", "group:empty", "group:b", "group:gone", "site:s"],
+      );
+      kept.forgetWindowKeptState("closed");
+      for (const group of ["group:a", "group:gone"]) {
+        expect(
+          kept.getKeptState("groups", `tab-groups.v4/${group}`),
+        ).toBeDefined();
+      }
+    },
+  );
+
   it("starts a launch with no page an agent opened with no tab, the person's kept", async () => {
     const groups = JSON.parse(
       fs.readFileSync(path.join(dir, "groups.json"), "utf8"),

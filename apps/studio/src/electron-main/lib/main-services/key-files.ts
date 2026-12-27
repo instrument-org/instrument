@@ -5,11 +5,11 @@ import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
 import {
   canSaveKeys,
+  copyAside,
   KEY_STORE_NAMES,
   keyFileName,
   readKeyFileText,
   seal,
-  setAside,
 } from "@/electron-main/lib/key-file";
 import {
   type KeyFileName,
@@ -65,7 +65,7 @@ async function readKeyFile(name: KeyFileName): Promise<KeyFileRead> {
  * Seals `json` and writes it whole in place of the file. Without a
  * keyring the file is left as it is, so a file sealed on a launch that had
  * one is still whole on the next. A file this launch can't unseal is kept
- * beside it first (`setAside`).
+ * beside it first (`copyAside`).
  */
 async function writeKeyFile(
   name: KeyFileName,
@@ -87,7 +87,7 @@ async function writeKeyFile(
       })
       .catch(() => false));
   if (!isReadable) {
-    setAside(file, logger);
+    copyAside(file, logger);
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid.toString()}.tmp`;

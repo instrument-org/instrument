@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { createDiskQueue, createSaveQueue } from "./live-file";
+import { finishAllBeforeLeaving } from "./before-leaving";
+import { createDiskQueue, createSaveQueue, flushOnLeave } from "./live-file";
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
@@ -69,4 +70,38 @@ it("covers a read queued while one already waits", async () => {
   disk.pull(read);
   await disk.settled();
   expect(read).toHaveBeenCalledOnce();
+});
+
+it("writes a scheduled save before the app quits, and again at a quit after one called off", async () => {
+  vi.stubGlobal("document", new EventTarget());
+  let text = "";
+  const writes: string[] = [];
+  const saves = createSaveQueue({
+    label: "test",
+    onStatus: vi.fn(),
+    save: () => {
+      writes.push(text);
+      return Promise.resolve();
+    },
+  });
+  const stop = flushOnLeave(saves.flush);
+
+  text = "typed just before";
+  saves.schedule();
+  await finishAllBeforeLeaving();
+  expect(writes).toEqual(["typed just before"]);
+
+  // The quit was called off, and the person typed on.
+  text = "typed after";
+  saves.schedule();
+  await finishAllBeforeLeaving();
+  expect(writes).toEqual(["typed just before", "typed after"]);
+
+  // The editor closed.
+  stop();
+  saves.schedule();
+  await finishAllBeforeLeaving();
+  expect(writes).toHaveLength(2);
+  saves.cancel();
+  vi.unstubAllGlobals();
 });

@@ -9,7 +9,7 @@ import {
   forgetSitePictures,
 } from "@/electron-main/windows/tab-pictures";
 import { forgetSiteCapture } from "./page-capture";
-import { forgetSessionCookies } from "./session-cookies";
+import { forgetSessionCookies, rewriteSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
 export function browserSession(): Session {
@@ -111,6 +111,7 @@ export async function deleteSiteData(url: string): Promise<string | undefined> {
     origin: parsed.origin,
     storages: SITE_STORAGES.filter((storage) => storage !== "cookies"),
   });
+  rewriteSessionCookies();
   await ses.cookies.flushStore();
   await forgetSitePictures(site);
   return site;

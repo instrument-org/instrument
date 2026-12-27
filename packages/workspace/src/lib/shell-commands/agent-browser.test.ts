@@ -705,6 +705,11 @@ describe("resolveAgentBrowserPathArgs", () => {
       ["screenshot", "shot.png"],
       ["screenshot", host("work", "shot.png")],
     ],
+    // The CLI takes an image name in capitals for a path too.
+    [
+      ["screenshot", "Shot.PNG"],
+      ["screenshot", host("work", "Shot.PNG")],
+    ],
     [
       ["screenshot", ".hero", "a.png"],
       ["screenshot", ".hero", host("work", "a.png")],
@@ -2523,6 +2528,7 @@ describe("agent-browser file operands spelled as the host spells them", () => {
     String.raw`C:\Users\other\Shot.PNG`,
     "C:/Users/other/shot",
     String.raw`\\server\share\shot`,
+    String.raw`out\..\..\..\..\other\shot.PNG`,
   ])(
     "refuses screenshot's only operand %s as the file it names",
     async (named) => {

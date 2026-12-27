@@ -107,6 +107,20 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
       sendFeedback: { call: vi.fn() },
+      writeups: {
+        queryOptions: ({
+          input,
+        }: {
+          input: { text: string; title: string }[];
+        }) => ({
+          queryFn: () =>
+            input.map(({ text, title }) => ({
+              text: text.replaceAll("sam@example.com", "[email]"),
+              title: title.replaceAll("sam@example.com", "[email]"),
+            })),
+          queryKey: ["problems.writeups", input],
+        }),
+      },
     },
   }),
 }));
@@ -283,6 +297,18 @@ describe("FeedbackDialogContent", () => {
     fireEvent.click(card());
     expect(screen.getByRole("heading", { name: "Your idea" })).toBeTruthy();
     expect(screen.getByText(/The tab crashed\./)).toBeTruthy();
+  });
+
+  it("shows a write-up redacted as it will be sent, on its card and its page", async () => {
+    await open({
+      text: "No reply for sam@example.com.",
+      title: "Model error: sam@example.com",
+    });
+    const card = await screen.findByRole("button", { name: /Model error/ });
+    expect(card.textContent).toContain("Model error: [email]");
+    fireEvent.click(card);
+    expect(screen.getByText(/No reply for \[email\]\./)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("sam@example.com");
   });
 
   const sentItems = () =>
@@ -513,7 +539,7 @@ describe("the feedback draft", () => {
       "value",
       "It stopped halfway.",
     );
-    expect(screen.getByRole("button", { name: /Tab crashed/ })).toBeTruthy();
+    await screen.findByRole("button", { name: /Tab crashed/ });
     expect(
       screen.getByRole("button", { name: "Bug" }).getAttribute("aria-pressed"),
     ).toBe("true");

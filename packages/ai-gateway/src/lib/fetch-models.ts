@@ -38,15 +38,18 @@ export function fetchModelsForProvider(
     modelCache,
   }: { captureException: CaptureExceptionFunction; modelCache: ModelCache },
 ) {
+  const onDropped = (error: Error) => {
+    captureOnce(config, error, captureException);
+  };
   return (
     Result.fromAsyncCatching(
       async () => {
         switch (config.type) {
           case "anthropic": {
-            return fetchAndParseAnthropicModels(config);
+            return fetchAndParseAnthropicModels(config, onDropped);
           }
           case "chatgpt-account": {
-            return fetchAndParseChatGPTAccountModels(config);
+            return fetchAndParseChatGPTAccountModels(config, onDropped);
           }
           case "claude-account": {
             const { fetchClaudeAccountModels } =
@@ -54,34 +57,34 @@ export function fetchModelsForProvider(
             return fetchClaudeAccountModels(config);
           }
           case "google": {
-            return fetchAndParseGoogleModels(config);
+            return fetchAndParseGoogleModels(config, onDropped);
           }
           case "openai": {
-            return fetchAndParseOpenAIModels(config);
+            return fetchAndParseOpenAIModels(config, onDropped);
           }
           case "openai-compatible": {
             if (isWorkersAiProviderConfig(config)) {
-              return fetchAndParseWorkersAiModels(config);
+              return fetchAndParseWorkersAiModels(config, onDropped);
             }
-            return fetchAndParseOpenAICompatibleModels(config);
+            return fetchAndParseOpenAICompatibleModels(config, onDropped);
           }
           case "opencode-go":
           case "opencode-zen": {
-            return fetchAndParseOpenCodeModels(config);
+            return fetchAndParseOpenCodeModels(config, onDropped);
           }
           case "openrouter":
           case OUR_PROVIDER_CONFIG.type: {
-            return fetchModelsForOpenRouter(config);
+            return fetchModelsForOpenRouter(config, onDropped);
           }
           case "vercel": {
-            return fetchModelsForVercel(config);
+            return fetchModelsForVercel(config, onDropped);
           }
           case "grok-account":
           case "x-ai": {
-            return fetchAndParseXAIModels(config);
+            return fetchAndParseXAIModels(config, onDropped);
           }
           default: {
-            return fetchAndParseOpenAICompatibleModels(config);
+            return fetchAndParseOpenAICompatibleModels(config, onDropped);
           }
         }
       },

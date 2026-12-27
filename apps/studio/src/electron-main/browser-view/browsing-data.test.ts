@@ -19,7 +19,10 @@ vi.mock("@/electron-main/windows/tab-pictures", () => ({
   clearPictures: vi.fn(),
   forgetSitePictures,
 }));
-vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
+vi.mock("./session-cookies", () => ({
+  forgetSessionCookies: vi.fn(),
+  rewriteSessionCookies: vi.fn(),
+}));
 
 describe("cookieSitesOf", () => {
   it("names each site once by its registrable domain, most cookies first", () => {

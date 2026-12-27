@@ -1,6 +1,7 @@
 import ms from "ms";
 import { unique } from "radashi";
 import { Result } from "typescript-result";
+import { z } from "zod";
 
 import { AIGatewayModel } from "../../schemas/model";
 import { AIGatewayModelURI } from "../../schemas/model-uri";
@@ -10,6 +11,7 @@ import { createResultCache } from "../cache";
 import { TypedError } from "../errors";
 import { featuresByModelId } from "../get-model-features";
 import { getProviderMetadata } from "../providers/metadata";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
 // Unlike the other providers, Vercel model fetching goes through the AI SDK
 // gateway (not fetchJson), whose getAvailableModels() takes no abort signal.
@@ -19,7 +21,18 @@ const MODELS_FETCH_TIMEOUT = ms("15 seconds");
 
 const modelsCache = createResultCache<AIGatewayModel.Type[]>();
 
-export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
+const ModelSchema = z.object({
+  id: z.string(),
+  modelType: z.string().nullish(),
+  name: z.string(),
+  // The one version of the language model interface the gateway client speaks.
+  specification: z.object({ specificationVersion: z.literal("v4") }),
+});
+
+export function fetchModelsForVercel(
+  config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
+) {
   return Result.gen(function* () {
     const metadata = getProviderMetadata(config.type);
     const cacheKey = `vercel-models-${config.apiKey}`;
@@ -29,13 +42,26 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
       return cachedModels;
     }
 
-    const { models } = yield* Result.try(
+    // The gateway client checks its list whole, so it is handed an empty one,
+    // and the models it asked for are read here one at a time.
+    let answer: unknown;
+    yield* Result.try(
       async () => {
         // Loaded here, so main, which lists models without calling one,
         // loads none of the AI SDK at startup.
         const { createGateway } = await import("@ai-sdk/gateway");
         return await withTimeout(
-          createGateway({ apiKey: config.apiKey }).getAvailableModels(),
+          createGateway({
+            apiKey: config.apiKey,
+            fetch: async (input, init) => {
+              const response = await fetch(input, init);
+              if (!response.ok) {
+                return response;
+              }
+              answer = await response.json();
+              return Response.json({ models: [] });
+            },
+          }).getAvailableModels(),
           "Fetching models from Vercel AI Gateway timed out",
         );
       },
@@ -45,37 +71,39 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
         }),
     );
 
-    const validModels: AIGatewayModel.Type[] = [];
+    const listed = yield* listedModels(answer, "models", config);
+    const models = yield* readModels({
+      config,
+      listed,
+      onDropped,
+      schema: ModelSchema,
+      toModel: (model) => {
+        // The gateway lists embedding/image/video models alongside
+        // language ones. Only language models can use tools, so skip the rest
+        // rather than surfacing them as falsely tool-capable chat models. Entries
+        // with no modelType are treated as language to preserve prior behavior.
+        if (model.modelType && model.modelType !== "language") {
+          return undefined;
+        }
 
-    for (const model of models) {
-      // The gateway lists embedding/image/video models alongside
-      // language ones. Only language models can use tools, so skip the rest
-      // rather than surfacing them as falsely tool-capable chat models. Entries
-      // with no modelType are treated as language to preserve prior behavior.
-      if (model.modelType && model.modelType !== "language") {
-        continue;
-      }
+        const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
+        const [author, modelId] = providerId.split("/");
+        if (!author || !modelId) {
+          throw new Error(`Invalid model ID for vercel: ${model.id}`);
+        }
 
-      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
-      const [author, modelId] = providerId.split("/");
-      if (!author || !modelId) {
-        return Result.error(
-          new TypedError.Parse(`Invalid model ID for vercel: ${model.id}`),
-        );
-      }
+        const canonicalModelId =
+          AIGatewayModel.CanonicalIdSchema.parse(modelId);
+        const byId = featuresByModelId(canonicalModelId);
+        let { features } = byId;
 
-      const canonicalModelId = AIGatewayModel.CanonicalIdSchema.parse(modelId);
-      const byId = featuresByModelId(canonicalModelId);
-      let { features } = byId;
+        if (model.modelType === "language") {
+          features = unique([...features, "tools", "inputText", "outputText"]);
+        }
 
-      if (model.modelType === "language") {
-        features = unique([...features, "tools", "inputText", "outputText"]);
-      }
+        const params = { provider: config.type, providerConfigId: config.id };
 
-      const params = { provider: config.type, providerConfigId: config.id };
-
-      validModels.push(
-        addHeuristicTags(
+        return addHeuristicTags(
           {
             author,
             canonicalId: canonicalModelId,
@@ -93,12 +121,12 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
             }),
           },
           config,
-        ),
-      );
-    }
+        );
+      },
+    });
 
-    modelsCache.set(cacheKey, validModels);
-    return validModels;
+    modelsCache.set(cacheKey, models);
+    return models;
   });
 }
 

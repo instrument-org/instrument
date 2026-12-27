@@ -5,7 +5,6 @@ import { AIGatewayModel } from "../../schemas/model";
 import { AIGatewayModelURI } from "../../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
-import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { generateModelName } from "../generate-model-name";
 import { featuresByModelId } from "../get-model-features";
@@ -14,6 +13,7 @@ import { modelReleaseDate } from "../parse-model-date";
 import { apiURL } from "../providers/api-url";
 import { getProviderMetadata } from "../providers/metadata";
 import { setProviderAuthHeaders } from "../providers/set-auth-headers";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
 const ModelSchema = z.object({
   created: z.number().optional(),
@@ -29,55 +29,54 @@ type MinimalProviderConfig = Pick<
 
 export function fetchAndParseOpenAIModels(
   config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
 ) {
   return Result.gen(function* () {
     const data = yield* fetchOpenAIModels(config);
-
-    const modelsResult = yield* Result.try(
-      () => z.object({ data: z.array(ModelSchema) }).parse(data),
-      (error) =>
-        new TypedError.Parse(`Failed to validate models from ${config.type}`, {
-          cause: error,
-        }),
-    );
-
+    const listed = yield* listedModels(data, "data", config);
     const metadata = getProviderMetadata(config.type);
 
-    return modelsResult.data.map((model) => {
-      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
-      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(providerId);
-      const author = "openai";
-      const modelName = generateModelName(canonicalId);
+    return yield* readModels({
+      config,
+      listed,
+      onDropped,
+      schema: ModelSchema,
+      toModel: (model) => {
+        const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
+        const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(providerId);
+        const author = "openai";
+        const modelName = generateModelName(canonicalId);
 
-      const tags: AIGatewayModel.ModelTag[] = [];
-      const isNew = isModelNew(model.created);
-      if (isNew) {
-        tags.push("new");
-      }
-      const params = {
-        provider: config.type,
-        providerConfigId: config.id,
-      };
+        const tags: AIGatewayModel.ModelTag[] = [];
+        const isNew = isModelNew(model.created);
+        if (isNew) {
+          tags.push("new");
+        }
+        const params = {
+          provider: config.type,
+          providerConfigId: config.id,
+        };
 
-      return addHeuristicTags(
-        {
-          author,
-          canonicalId,
-          ...featuresByModelId(canonicalId),
-          name: modelName,
-          params,
-          providerId,
-          providerName: config.displayName ?? metadata.name,
-          releasedAt: modelReleaseDate(model.created),
-          tags,
-          uri: AIGatewayModelURI.fromModel({
+        return addHeuristicTags(
+          {
             author,
             canonicalId,
+            ...featuresByModelId(canonicalId),
+            name: modelName,
             params,
-          }),
-        },
-        config,
-      );
+            providerId,
+            providerName: config.displayName ?? metadata.name,
+            releasedAt: modelReleaseDate(model.created),
+            tags,
+            uri: AIGatewayModelURI.fromModel({
+              author,
+              canonicalId,
+              params,
+            }),
+          },
+          config,
+        );
+      },
     });
   });
 }

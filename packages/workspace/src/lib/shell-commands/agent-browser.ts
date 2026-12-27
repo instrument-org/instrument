@@ -857,10 +857,10 @@ function positionalsOf(
 
 /**
  * Whether `screenshot`'s only operand is the file it writes rather than a
- * selector, by the CLI's rule (`screenshot_positional_is_path`). The CLI
- * takes a drive path (`C:\...`) or a share path (`\\server\...`) as a file
- * only on Windows; it is one here on every platform, so nothing the CLI
- * could write to passes as a selector.
+ * selector, by the CLI's rule (`screenshot_positional_is_path`), which reads
+ * the extension in either case. The CLI takes a drive path (`C:\...`) or a
+ * share path (`\\server\...`) as a file only on Windows; it is one here on
+ * every platform, so nothing the CLI could write to passes as a selector.
  */
 function isScreenshotPath(value: string): boolean {
   const relative = value.startsWith("./") || value.startsWith("../");
@@ -871,7 +871,7 @@ function isScreenshotPath(value: string): boolean {
     !selector &&
     (relative ||
       value.includes("/") ||
-      /\.(?:png|jpe?g|webp)$/.test(value) ||
+      /\.(?:png|jpe?g|webp)$/i.test(value) ||
       drive ||
       share)
   );

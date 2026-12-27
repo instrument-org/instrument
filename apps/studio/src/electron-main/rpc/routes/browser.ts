@@ -39,10 +39,7 @@ import {
 import { holdPageDrawn } from "@/electron-main/browser-view/page-clocks";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
-import {
-  listPageMedia,
-  pageMediaChanged,
-} from "@/electron-main/browser-view/page-media";
+import { listPageMedia } from "@/electron-main/browser-view/page-media";
 import {
   keepBusyPageRunning,
   listBusyPages,
@@ -1169,7 +1166,6 @@ const popup = {
     .input(
       popupInput.extend({
         act: z.enum([
-          "allowSound",
           "back",
           "clearHistory",
           "devTools",
@@ -1188,11 +1184,6 @@ const popup = {
       }
       const history = popupContents.navigationHistory;
       switch (input.act) {
-        case "allowSound": {
-          popupContents.setAudioMuted(false);
-          pageMediaChanged();
-          return;
-        }
         case "back": {
           history.goBack();
           return;
@@ -1301,6 +1292,15 @@ const turnOnAdBlocking = base
     adBlockingChanged();
   });
 
+/** Lets a page a person opened from the window play sound, unless they muted it. */
+const allowPageSound = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().allowSound(input.targetId);
+    }
+  });
+
 /** Mutes or unmutes pages from a speaker the person clicked: a tab's, the address field's, or a tab group's. */
 const setPageSoundMuted = base
   .input(
@@ -1315,6 +1315,7 @@ const setPageSoundMuted = base
 
 export const browser = {
   allowPageCapture,
+  allowPageSound,
   answerPageCapture,
   answerPageDialog,
   answerCertificateRequest,

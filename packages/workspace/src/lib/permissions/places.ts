@@ -369,6 +369,15 @@ export function isInPasswordsPlace(target: string, home = os.homedir()) {
   });
 }
 
+/**
+ * Whether `target`, a path on another computer whose home folder this one
+ * does not know, ends as one of the folders or files of sign-ins does.
+ */
+export function endsAsSignInPlace(target: string): boolean {
+  const spelled = target.replaceAll("\\", "/");
+  return SIGN_IN_PLACES.some((place) => spelled.endsWith(`/${place}`));
+}
+
 /** Every built-in place this platform has, as paths in `home`. */
 export function placePaths(
   home = os.homedir(),

@@ -3662,7 +3662,7 @@ function createBrowserViewManager(): BrowserViewManager {
       const kept = sessionStorageToSave();
       await (kept
         ? keptSessionStorage.writeNow(kept)
-        : keptSessionStorage.forgetSavedOrigins(isForgotten));
+        : keptSessionStorage.rewriteSaved());
     },
     closePagesForQuit: async () => {
       // A window still up asks for its page again as it goes.

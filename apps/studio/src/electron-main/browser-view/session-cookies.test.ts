@@ -8,25 +8,14 @@ import {
   cookieToSet,
   forgetSessionCookies,
   keepSessionCookies,
+  rewriteSessionCookies,
   savedCookieOf,
   writeSessionCookies,
 } from "./session-cookies";
 
-vi.mock("../lib/key-file", () => ({
-  KEY_FILE_EXTENSION: "json",
-  canSaveKeys: () => true,
-  decodeKeyFile: (value: string) => value,
-  readSealed: (text: string) => Promise.resolve(text),
-  sealedFile: () => (file: string, json: string | undefined) => {
-    if (json === undefined) {
-      fs.rmSync(file, { force: true });
-    } else {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, json);
-    }
-    return Promise.resolve(true);
-  },
-}));
+// Key files as a development run writes them, plain.
+vi.mock("@electron-toolkit/utils", () => ({ is: { dev: true } }));
+vi.mock("electron", () => ({ default: {}, safeStorage: {} }));
 vi.mock("./log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 
 type Changed = (
@@ -211,5 +200,36 @@ describe("keepSessionCookies", () => {
     const next = fakeSession();
     await keepSessionCookies(next.session, dir);
     expect(next.set).toEqual([]);
+  });
+
+  it("keeps a file that would not read through a launch with nothing to save, and a copy of it once there is", async () => {
+    fs.writeFileSync(fileIn(dir), "unreadable today");
+    const run = fakeSession();
+    await keepSessionCookies(run.session, dir);
+    await writeSessionCookies();
+    expect(fs.readFileSync(fileIn(dir), "utf8")).toBe("unreadable today");
+
+    run.change(signIn);
+    await writeSessionCookies();
+    const copies = fs
+      .readdirSync(dir)
+      .filter((name) => name !== path.basename(fileIn(dir)));
+    expect(
+      copies.map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+    ).toEqual(["unreadable today"]);
+    expect(fs.readFileSync(fileIn(dir), "utf8")).toContain("bank.example");
+
+    forgetSessionCookies();
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it.each([
+    ["all site data is cleared", forgetSessionCookies],
+    ["one site's data is deleted", rewriteSessionCookies],
+  ])("removes a file that would not read when %s", async (_when, clear) => {
+    fs.writeFileSync(fileIn(dir), "unreadable today");
+    await keepSessionCookies(fakeSession().session, dir);
+    clear();
+    expect(fs.readdirSync(dir)).toEqual([]);
   });
 });

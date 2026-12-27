@@ -5,110 +5,104 @@ import { AIGatewayModel } from "../../schemas/model";
 import { AIGatewayModelURI } from "../../schemas/model-uri";
 import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
-import { TypedError } from "../errors";
 import { generateModelName } from "../generate-model-name";
 import { getModelFeatures } from "../get-model-features";
 import { getProviderMetadata } from "../providers/metadata";
 import { outranksRelease, readModelRelease } from "../read-model-release";
 import { fetchOpenAIModels } from "./openai";
+import { listedModels, type OnDropped, readModels } from "./read-models";
 
 /**
- * The catalog a ChatGPT account answers `/v1/models` with: the models this
- * account may use, in the order ChatGPT shows them. It is not the API's
- * `{ data: [{ id }] }` list.
+ * A model in the catalog a ChatGPT account answers `/v1/models` with: the
+ * models this account may use, in the order ChatGPT shows them. It is not the
+ * API's `{ data: [{ id }] }` list.
  */
-const ChatGPTAccountModelsSchema = z.object({
-  models: z.array(
-    z.object({
-      auto_compact_token_limit: z.number().int().positive().nullish(),
-      context_window: z.number().int().positive().optional(),
-      default_reasoning_level: z.string().optional(),
-      display_name: z.string().optional(),
-      input_modalities: z.array(z.string()).nullish(),
-      service_tiers: z
-        .array(z.object({ description: z.string().optional(), id: z.string() }))
-        .nullish(),
-      slug: z.string(),
-      supported_reasoning_levels: z
-        .array(
-          z.object({ description: z.string().optional(), effort: z.string() }),
-        )
-        .optional(),
-      supported_in_api: z.boolean().optional(),
-      visibility: z.string().optional(),
-    }),
-  ),
+const ChatGPTAccountModelSchema = z.object({
+  auto_compact_token_limit: z.number().int().positive().nullish(),
+  context_window: z.number().int().positive().optional(),
+  default_reasoning_level: z.string().optional(),
+  display_name: z.string().optional(),
+  input_modalities: z.array(z.string()).nullish(),
+  service_tiers: z
+    .array(z.object({ description: z.string().optional(), id: z.string() }))
+    .nullish(),
+  slug: z.string(),
+  supported_reasoning_levels: z
+    .array(z.object({ description: z.string().optional(), effort: z.string() }))
+    .optional(),
+  supported_in_api: z.boolean().optional(),
+  visibility: z.string().optional(),
 });
 
 export function fetchAndParseChatGPTAccountModels(
   config: AIGatewayProviderConfig.Type,
+  onDropped?: OnDropped,
 ) {
   return Result.gen(function* () {
     // The catalog is per account and changes with the plan, so it is always
     // read fresh.
     const data = yield* fetchOpenAIModels(config, { cache: false });
-
-    const { models } = yield* Result.try(
-      () => ChatGPTAccountModelsSchema.parse(data),
-      (error) =>
-        new TypedError.Parse(
-          "Failed to validate the ChatGPT account's models",
-          {
-            cause: error,
-          },
-        ),
-    );
+    const listed = yield* listedModels(data, "models", config);
 
     const metadata = getProviderMetadata(config.type);
     const author = "openai";
     const params = { provider: config.type, providerConfigId: config.id };
 
-    return models.filter(isOfferedModel).map((model) => {
-      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.slug);
-      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(providerId);
-      const fast = model.service_tiers?.find(({ id }) => id === "priority");
-      return addHeuristicTags(
-        {
-          author,
-          autoCompactTokenLimit: autoCompactTokenLimitOf(model),
-          canonicalId,
-          contextLength: model.context_window,
-          fast: fast && { note: fast.description },
-          features: chatGPTAccountModelFeatures(
+    return yield* readModels({
+      config,
+      listed,
+      onDropped,
+      schema: ChatGPTAccountModelSchema,
+      toModel: (model) => {
+        if (!isOfferedModel(model)) {
+          return undefined;
+        }
+        const providerId = AIGatewayModel.ProviderIdSchema.parse(model.slug);
+        const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(providerId);
+        const fast = model.service_tiers?.find(({ id }) => id === "priority");
+        return addHeuristicTags(
+          {
+            author,
+            autoCompactTokenLimit: autoCompactTokenLimitOf(model),
             canonicalId,
-            model.input_modalities,
-          ),
-          name: model.display_name
-            ? spaceBeforeFamily(model.display_name)
-            : generateModelName(canonicalId),
-          params,
-          providerId,
-          providerName: config.displayName ?? metadata.name,
-          // The plan's own levels, so the effort picker offers what the
-          // plan accepts. Every model it lists reasons, and cannot be told
-          // not to.
-          reasoning: model.supported_reasoning_levels?.length
-            ? {
-                defaultEffort: model.default_reasoning_level,
-                descriptions: Object.fromEntries(
-                  model.supported_reasoning_levels.flatMap((level) =>
-                    level.description
-                      ? [[level.effort, level.description]]
-                      : [],
+            contextLength: model.context_window,
+            fast: fast && { note: fast.description },
+            features: chatGPTAccountModelFeatures(
+              canonicalId,
+              model.input_modalities,
+            ),
+            name: model.display_name
+              ? spaceBeforeFamily(model.display_name)
+              : generateModelName(canonicalId),
+            params,
+            providerId,
+            providerName: config.displayName ?? metadata.name,
+            // The plan's own levels, so the effort picker offers what the
+            // plan accepts. Every model it lists reasons, and cannot be told
+            // not to.
+            reasoning: model.supported_reasoning_levels?.length
+              ? {
+                  defaultEffort: model.default_reasoning_level,
+                  descriptions: Object.fromEntries(
+                    model.supported_reasoning_levels.flatMap((level) =>
+                      level.description
+                        ? [[level.effort, level.description]]
+                        : [],
+                    ),
                   ),
-                ),
-                efforts: model.supported_reasoning_levels.map(
-                  (level) => level.effort,
-                ),
-                enabledByDefault: true,
-                mandatory: true,
-              }
-            : undefined,
-          tags: [],
-          uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
-        },
-        config,
-      );
+                  efforts: model.supported_reasoning_levels.map(
+                    (level) => level.effort,
+                  ),
+                  enabledByDefault: true,
+                  mandatory: true,
+                }
+              : undefined,
+            tags: [],
+            uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
+          },
+          config,
+        );
+      },
     });
   });
 }

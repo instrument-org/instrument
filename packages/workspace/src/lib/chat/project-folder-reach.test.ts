@@ -18,11 +18,8 @@ import { runningPlace } from "../synced-store/held-stores";
 import { adoptProjectFolders } from "./adopt-project-folders";
 import { writeProject } from "./legacy-projects";
 import { toTheSecond } from "./project-file";
-import {
-  permissionsFileIn,
-  readPermissionSettings,
-  reachOf,
-} from "../permissions/rules";
+import { permissionsFileIn } from "../permissions/permissions-file";
+import { readPermissionSettings, reachOf } from "../permissions/rules";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   createProject,

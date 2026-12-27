@@ -9,7 +9,7 @@ import { ChatReads } from "../chat-reads";
 import { sessionOfChat } from "../record-folders";
 import { chatGrants } from "./grants";
 import { type PlaceId, placePaths } from "../permissions/places";
-import { readPermissionSettings } from "../permissions/rules";
+import { readablePermissionSettings } from "../permissions/rules";
 import { outputFolderPath } from "./output-folder";
 import {
   type ListedProject,
@@ -70,9 +70,9 @@ export async function folderReach(
     // chat's own so a name it already uses never moves: a folder's own
     // rule, and the folders of a place of work set to Allowed (Documents,
     // or the drives, which no other folder the chat reaches holds).
-    const settings = await readPermissionSettings();
+    const settings = await readablePermissionSettings();
     const allowed = [
-      ...settings.folders
+      ...(settings?.folders ?? [])
         .filter((folder) => folder.level === "allow")
         .map((folder) => folder.path),
       ...placePaths()
@@ -80,7 +80,7 @@ export async function folderReach(
           (place) =>
             place.id !== "output" &&
             WORK_PLACES.has(place.id) &&
-            settings.places[place.id] === "allow",
+            settings?.places[place.id] === "allow",
         )
         .flatMap((place) =>
           place.paths.map((placePath) => AbsolutePathSchema.parse(placePath)),

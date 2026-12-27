@@ -183,7 +183,7 @@ describe("a key file", () => {
 describe("sealedFile", () => {
   it("writes the last text asked for, and a removal wins over a write still being encrypted", async () => {
     const { sealedFile } = await launch();
-    const write = sealedFile();
+    const { write } = sealedFile(log);
     const at = path.join(dir, "made", "cookies.json.enc");
     await Promise.all([write(at, "one"), write(at, "two")]);
     expect(fs.readFileSync(at, "utf8")).toBe(encrypted("ours:two"));

@@ -101,8 +101,9 @@ function hostRun(run: number) {
 async function freshClient() {
   vi.resetModules();
   const client = await import("./workspace-host-client");
+  const telling = await import("./tell-host");
   const runs = await import("./workspace-host-runs");
-  return { ...client, ...runs };
+  return { ...client, ...telling, ...runs };
 }
 
 const page = BrowserTargetIdSchema.parse("tab_01ARZ3NDEKTSV4RRFFQ69G5FAV");

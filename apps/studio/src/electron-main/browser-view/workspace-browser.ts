@@ -12,10 +12,10 @@ import path from "node:path";
 
 import { followHost } from "../lib/follow-host";
 import { workspaceWorkFoldersDir } from "../lib/get-workspace-folder";
+import { postToHost } from "../lib/tell-host";
 import {
   hostClientNow,
   isWorkspaceNotStarted,
-  postToHost,
 } from "../lib/workspace-host-client";
 
 /**

@@ -6,7 +6,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
-import { postToHost } from "./workspace-host-client";
+import { postToHost } from "./tell-host";
 
 /**
  * What our API says each model's thinking levels and fast mode are, for the

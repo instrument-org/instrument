@@ -99,13 +99,13 @@ import { startWindowHostPorts } from "./window-host-ports";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
+import { postToHost } from "./tell-host";
 import {
   againOnNextRun,
   runEndedUnder,
   expectHostRuns,
   hostClient,
   hostClientNow,
-  postToHost,
   stopHost,
 } from "./workspace-host-client";
 

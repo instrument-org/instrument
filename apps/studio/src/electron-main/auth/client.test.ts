@@ -75,7 +75,7 @@ vi.mock("better-auth/client", () => ({
     },
   }),
 }));
-vi.mock("../lib/workspace-host-client", () => ({ postToHost: vi.fn() }));
+vi.mock("../lib/tell-host", () => ({ postToHost: vi.fn() }));
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
@@ -86,7 +86,7 @@ import {
   signInSocial,
   signOut,
 } from "./client";
-import { postToHost } from "../lib/workspace-host-client";
+import { postToHost } from "../lib/tell-host";
 
 describe("signInSocial", () => {
   it.each([

@@ -38,7 +38,7 @@ vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
   programSearchPath: () => shell.path,
   shellPathReady: () => shell.ready,
 }));
-vi.mock("../workspace-host-client", () => ({
+vi.mock("../tell-host", () => ({
   postToHost: (message: unknown) => {
     posted.push(message);
   },

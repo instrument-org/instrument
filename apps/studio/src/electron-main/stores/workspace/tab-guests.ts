@@ -4,11 +4,8 @@ import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { onHostStarted } from "@/electron-main/lib/workspace-host-runs";
-import {
-  isHostRunStarted,
-  postToHost,
-  whenHostReady,
-} from "@/electron-main/lib/workspace-host-client";
+import { isHostRunStarted, postToHost } from "@/electron-main/lib/tell-host";
+import { whenHostReady } from "@/electron-main/lib/workspace-host-client";
 import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import {
   type BrowserTargetId,

@@ -2,7 +2,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { makesVideo } from "@instrument-org/ai-gateway/electron";
 
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
-import { postToHost } from "./workspace-host-client";
+import { postToHost } from "./tell-host";
 
 const hasVideoProvider = () =>
   getAIProviderConfigs().some(({ type }) => makesVideo(type));

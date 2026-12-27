@@ -151,9 +151,9 @@ vi.mock("../lib/workspace-host-client", () => ({
   },
   isWorkspaceNotStarted: (error: unknown) =>
     error instanceof WorkspaceNotStartedError,
-  postToHost: vi.fn(),
   whenHostReady: () => Promise.resolve(client),
 }));
+vi.mock("../lib/tell-host", () => ({ postToHost: vi.fn() }));
 
 const { emitHostEnd } = await import("../lib/workspace-host-runs");
 const { isScheduledRunUnderWay } = await import("./runs-under-way");

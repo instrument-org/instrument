@@ -39,7 +39,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 
 import { captureServerException } from "../lib/capture-server-exception";
-import { postToHost } from "../lib/workspace-host-client";
+import { postToHost } from "../lib/tell-host";
 
 /** The auth client of the platform API at `baseUrl`. */
 function authClientFor(baseUrl: string) {

@@ -22,7 +22,7 @@ vi.mock("@/electron-main/stores/workspace/session", () => ({
 vi.mock("@instrument-org/workspace/electron", () => ({
   applyServedAppCatalog: apply,
 }));
-vi.mock("./workspace-host-client", () => ({ postToHost: posted }));
+vi.mock("./tell-host", () => ({ postToHost: posted }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }),
 }));

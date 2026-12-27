@@ -78,9 +78,11 @@ vi.mock("@/electron-main/lib/workspace-host-runs", () => ({
     return () => runs.started.delete(listener);
   },
 }));
-vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+vi.mock("@/electron-main/lib/tell-host", () => ({
   isHostRunStarted: () => host.started,
   postToHost: host.postToHost,
+}));
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
   whenHostReady: host.whenHostReady,
 }));
 

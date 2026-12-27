@@ -8,7 +8,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
-import { postToHost } from "./workspace-host-client";
+import { postToHost } from "./tell-host";
 
 /**
  * The app directory as our API serves it, so a fix to the directory (a moved

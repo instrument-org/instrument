@@ -8,11 +8,11 @@ import { powerMonitor, powerSaveBlocker } from "electron";
 import { notifyRunStalled } from "../lib/agent-completion-notifications";
 import { createScopedLogger } from "../lib/electron-logger";
 import { followHost } from "../lib/follow-host";
+import { postToHost } from "../lib/tell-host";
 import {
   hostClient,
   hostClientNow,
   isWorkspaceNotStarted,
-  postToHost,
 } from "../lib/workspace-host-client";
 import { onHostEnd } from "../lib/workspace-host-runs";
 import { noteScheduledChats } from "../tray/keeps-running";

@@ -27,11 +27,10 @@ import {
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
+import { postedInboxSeq, postToHost } from "./tell-host";
 import {
   bindHostRun,
   noteHostStarted,
-  postedInboxSeq,
-  postToHost,
   withheldChats,
 } from "./workspace-host-client";
 import { type AwakeTimeout, awakeTimeout } from "./awake-timeout";

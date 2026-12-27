@@ -1,25 +1,24 @@
 import { WorkspaceNotStartedError } from "@instrument-org/workspace/electron";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import {
-  INBOX,
-  type InboxBatch,
-  type InboxMessage,
   type MainState,
   type HostClient,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";
 
-import { captureServerException } from "./capture-server-exception";
+import {
+  currentRun,
+  forgetRuns,
+  type LinkedRun,
+  linkRun,
+  startLinkedRun,
+} from "./tell-host";
 import {
   HOST_HELLO_WAIT_MS,
   LONGEST_RESTART_DELAY_MS,
 } from "./workspace-host-supervisor";
-import {
-  emitHostStarted,
-  onHostEnd,
-  onHostStoppedForGood,
-} from "./workspace-host-runs";
+import { emitHostStarted, onHostStoppedForGood } from "./workspace-host-runs";
 
 /**
  * Thrown by a call to the workspace made before it started: the workspace
@@ -62,19 +61,6 @@ function wakeStartWaiters(): void {
 export const HOST_RUN_WAIT_MS =
   LONGEST_RESTART_DELAY_MS + HOST_HELLO_WAIT_MS + ms("15 seconds");
 
-/** A run of the host process main has linked (`bindHostRun`). */
-interface LinkedRun {
-  client: HostClient;
-  closed: AbortSignal;
-  /** The batch of messages told this tick, numbered already and posted at the tick's end. */
-  gathering?: InboxBatch;
-  run: number;
-  /** The number of the last inbox batch main posted to this run, from 1. */
-  seq: number;
-}
-
-let linkedRun: LinkedRun | undefined;
-let startedRun: LinkedRun | undefined;
 /** Whether a run of the host process has started since launch. */
 let hostStartedOnce = false;
 /** Whether main has forked the host process this run (`expectHostRuns`). */
@@ -101,7 +87,7 @@ async function whenRun(
   until: "linked" | "started",
   { signal, waitMs }: { signal?: AbortSignal; waitMs?: number } = {},
 ): Promise<LinkedRun> {
-  const now = until === "linked" ? linkedRun : startedRun;
+  const now = currentRun(until);
   if (now) {
     return now;
   }
@@ -186,152 +172,6 @@ const startedRunClient = clientOfRun((signal) =>
 const linkedRunControl = clientOfRun((signal) => whenRun("linked", { signal }))
   .internal.control;
 
-/**
- * Messages a run's first batch sends whole (`mainState`), covers
- * (`mainStateChanged`) or sends again from what main last told
- * (`toldAgainEachRun`), as `INBOX` marks each, so one told while no run is
- * linked is not kept for the next.
- */
-const SENT_IN_FIRST_BATCH = new Set(
-  Object.entries(INBOX).flatMap(([type, { eachRun }]) =>
-    eachRun === "first" || eachRun === "covered" || eachRun === "again"
-      ? [type]
-      : [],
-  ),
-);
-
-/**
- * Changes of the network's status kept to tell each run again: twice the
- * drops the workspace keeps (`connection-drops.ts`), a start and an end
- * each.
- */
-const CONNECTION_NOTES_KEPT = 200;
-
-let inFront: Extract<InboxMessage, { type: "setWorkspaceInFront" }> | undefined;
-const connectionNotes: Extract<InboxMessage, { type: "noteConnection" }>[] = [];
-let servedCatalog:
-  | Extract<InboxMessage, { type: "applyServedAppCatalog" }>
-  | undefined;
-let servedModelSettings:
-  | Extract<InboxMessage, { type: "applyServedModelSettings" }>
-  | undefined;
-
-/** Keeps what a run of the host process needs told again from `message`. */
-function rememberForRuns(message: InboxMessage): void {
-  switch (message.type) {
-    case "applyServedAppCatalog": {
-      servedCatalog = message;
-      return;
-    }
-    case "applyServedModelSettings": {
-      servedModelSettings = message;
-      return;
-    }
-    case "noteConnection": {
-      if (connectionNotes.at(-1)?.connected === message.connected) {
-        return;
-      }
-      connectionNotes.push(message);
-      if (connectionNotes.length > CONNECTION_NOTES_KEPT) {
-        connectionNotes.shift();
-      }
-      return;
-    }
-    case "setWorkspaceInFront": {
-      inFront = message;
-      return;
-    }
-    default:
-  }
-}
-
-/**
- * What main told the workspace that lives in the host's memory, told again
- * to each run: whether a window is in front, the network's changes, and
- * the app catalog and model settings our API served.
- */
-function toldAgainEachRun(): InboxMessage[] {
-  return [
-    ...(inFront ? [inFront] : []),
-    ...connectionNotes,
-    ...(servedCatalog ? [servedCatalog] : []),
-    ...(servedModelSettings ? [servedModelSettings] : []),
-  ];
-}
-
-/** Messages told while no run was linked that wait for the next. */
-const waitingForRun: InboxMessage[] = [];
-
-/**
- * Posts `batch` to `run`; where it fails, posts its number again empty,
- * since the host holds every later batch until it has it. Settles, never
- * failing, once the host has answered the first post or it failed.
- */
-function sendBatch(run: LinkedRun, batch: InboxBatch): Promise<void> {
-  const failed = (error: unknown) => {
-    if (!run.closed.aborted) {
-      captureServerException(error);
-    }
-  };
-  return run.client.internal.inbox.post(batch).catch((error: unknown) => {
-    failed(error);
-    if (!run.closed.aborted) {
-      run.client.internal.inbox
-        .post({ messages: [], seq: batch.seq })
-        .catch(failed);
-    }
-  });
-}
-
-/** Tells `message` to the linked run in this tick's batch. */
-function gatherForRun(run: LinkedRun, message: InboxMessage): void {
-  if (run.gathering) {
-    run.gathering.messages.push(message);
-    return;
-  }
-  run.seq += 1;
-  const batch: InboxBatch = { messages: [message], seq: run.seq };
-  run.gathering = batch;
-  queueMicrotask(() => {
-    run.gathering = undefined;
-    void sendBatch(run, batch);
-  });
-}
-
-/**
- * Tells the host process `message`: in this tick's batch to the linked
- * run, where `INBOX` would not drop it before the run started.
- * Told while no run is linked, it waits for the next unless the next
- * run's first batch sends it anyway (`SENT_IN_FIRST_BATCH`).
- */
-function tellHostRun(message: InboxMessage): void {
-  const drops = INBOX[message.type].beforeStart === "drop";
-  if (!linkedRun) {
-    if (!drops && !SENT_IN_FIRST_BATCH.has(message.type)) {
-      waitingForRun.push(message);
-    }
-    return;
-  }
-  if (drops && startedRun !== linkedRun) {
-    return;
-  }
-  gatherForRun(linkedRun, message);
-}
-
-/** Forgets run `run` as linked and as started, once it has ended. */
-function endHostRun(run: number): void {
-  if (startedRun?.run === run) {
-    startedRun = undefined;
-  }
-  if (linkedRun?.run === run) {
-    linkedRun = undefined;
-  }
-}
-
-onHostEnd(({ run }) => {
-  endHostRun(run);
-});
-
 /** No run follows: every call waiting for one, and each one after, fails at once. */
 function stopWaitingForRuns(): void {
   hostStoppedForGood = true;
@@ -344,50 +184,24 @@ onHostStoppedForGood(stopWaitingForRuns);
 
 /**
  * Links main to run `run` of the host process over `client`, the
- * connection main's own calls and subscribers use, until `closed` fires or
- * the run ends (`onHostEnd`). Posts the run's first inbox batch at once:
- * `state`, all of main's state the host reads synchronously as main has it
- * now (`fullMainState`), what the workspace keeps in memory that main told
- * it before (which window is in front, the network's changes, the served
- * app catalog), then what waited for a run. From here calls through
- * `hostControl()` reach this run; `hostClient()` and `whenHostReady()`
- * reach it once it has started (`noteHostStarted`). Settles, never failing,
- * once the run has answered that first batch or posting it failed: a
- * round trip over `client`, after which the run has every port main
- * granted it before.
+ * connection main's own calls and subscribers use, and posts its first
+ * inbox batch (`linkRun`). From here calls through `hostControl()` reach
+ * this run; `hostClient()` and `whenHostReady()` reach it once it has
+ * started (`noteHostStarted`). Settles, never failing, once the run has
+ * answered that first batch or posting it failed: a round trip over
+ * `client`, after which the run has every port main granted it before.
  */
-export function bindHostRun({
-  client: runClient,
-  closed,
-  run,
-  state,
-}: {
+export function bindHostRun(link: {
   client: HostClient;
   closed: AbortSignal;
   run: number;
   state: MainState;
 }): Promise<void> {
-  const linking: LinkedRun = { client: runClient, closed, run, seq: 1 };
-  if (startedRun && startedRun.run !== run) {
-    startedRun = undefined;
+  const firstBatch = linkRun(link);
+  const linked = currentRun("linked");
+  if (linked) {
+    wakeRunWaiters("linked", linked);
   }
-  linkedRun = linking;
-  closed.addEventListener(
-    "abort",
-    () => {
-      endHostRun(run);
-    },
-    { once: true },
-  );
-  const firstBatch = sendBatch(linking, {
-    messages: [
-      { state, type: "mainState" },
-      ...toldAgainEachRun(),
-      ...waitingForRun.splice(0),
-    ],
-    seq: 1,
-  });
-  wakeRunWaiters("linked", linking);
   return firstBatch;
 }
 
@@ -397,31 +211,14 @@ export function bindHostRun({
  * `onHostStarted` listeners hear of it.
  */
 export function noteHostStarted(run: number): void {
-  if (linkedRun?.run !== run) {
+  const started = startLinkedRun(run);
+  if (!started) {
     return;
   }
-  startedRun = linkedRun;
   hostStartedOnce = true;
-  wakeRunWaiters("started", linkedRun);
+  wakeRunWaiters("started", started);
   wakeStartWaiters();
   emitHostStarted(run);
-}
-
-/**
- * Whether a run of the host process has started and not ended, so a message
- * told now reaches it whatever `INBOX` says of its type.
- */
-export function isHostRunStarted(): boolean {
-  return startedRun !== undefined;
-}
-
-/**
- * The number of the last inbox batch main posted to run `run`, which each
- * answer main gives that run is stamped with (`stampInboxSeq`); 0 where it
- * is not the linked run.
- */
-export function postedInboxSeq(run: number): number {
-  return linkedRun?.run === run ? linkedRun.seq : 0;
 }
 
 /**
@@ -459,10 +256,11 @@ export function hostClient(): HostClient {
  * `LinkClosedError`.
  */
 export function hostClientNow(): HostClient {
-  if (!startedRun) {
+  const started = currentRun("started");
+  if (!started) {
     throw new WorkspaceNotStartedError();
   }
-  return startedRun.client;
+  return started.client;
 }
 
 /**
@@ -539,8 +337,7 @@ export function withheldChats(): string[] {
  * linked or started from here, and a call waiting for one fails at once.
  */
 export function stopHost(): void {
-  linkedRun = undefined;
-  startedRun = undefined;
+  forgetRuns();
   stopWaitingForRuns();
 }
 
@@ -551,7 +348,7 @@ export function stopHost(): void {
  */
 export async function whenHostReady(): Promise<HostClient> {
   for (;;) {
-    const ready = startedRun?.client;
+    const ready = currentRun("started")?.client;
     if (ready) {
       return ready;
     }
@@ -559,17 +356,4 @@ export async function whenHostReady(): Promise<HostClient> {
       startWaiters.add(resolve);
     });
   }
-}
-
-/**
- * Tells the running workspace something one way. Messages told in one tick
- * go together, and each batch after the one before it, so the workspace
- * applies them in the order they were told. One told before a run started
- * waits for it or is dropped, as `INBOX` says of its type. Each
- * run's batches are numbered from 1, and the host applies them in that
- * order (`tellHostRun`).
- */
-export function postToHost(message: InboxMessage): void {
-  rememberForRuns(message);
-  tellHostRun(message);
 }

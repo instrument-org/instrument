@@ -6,7 +6,7 @@ import {
   type Reachability,
   startPlatformApiReachability,
 } from "@/electron-main/platform-api/reachability";
-import { postToHost } from "@/electron-main/lib/workspace-host-client";
+import { postToHost } from "@/electron-main/lib/tell-host";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type NetworkStatus,

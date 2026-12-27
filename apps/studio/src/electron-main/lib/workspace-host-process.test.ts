@@ -80,6 +80,7 @@ async function freshMain(
   vi.resetModules();
   const served = await import("./workspace-host-process");
   const client = await import("./workspace-host-client");
+  const { isHostRunStarted } = await import("./tell-host");
   const { chatRecords, listApps, placePaths } =
     await import("@instrument-org/workspace/electron");
   const files = await import("@instrument-org/workspace/workspace-files");
@@ -88,6 +89,7 @@ async function freshMain(
     ...served,
     ...client,
     files,
+    isHostRunStarted,
     workspace: { chatRecords, listApps, placePaths },
   };
 }

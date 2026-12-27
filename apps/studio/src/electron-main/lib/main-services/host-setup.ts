@@ -10,7 +10,7 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { findInstalledMacApps } from "../file-open-target";
-import { postToHost } from "../workspace-host-client";
+import { postToHost } from "../tell-host";
 
 /**
  * Main's side of what the host asks main to set itself up

@@ -8,7 +8,7 @@ import { RPCHandler } from "@orpc/server/message-port";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { holdVideoWake, startVideoProviderWatch } from "./video-provider-watch";
-import { postToHost } from "./workspace-host-client";
+import { postToHost } from "./tell-host";
 
 const connected = vi.hoisted(() => ({ types: [] as string[] }));
 
@@ -21,7 +21,7 @@ vi.mock("@/electron-main/lib/claude-account", () => ({
 vi.mock("./get-ai-provider-configs", () => ({
   getAIProviderConfigs: () => connected.types.map((type) => ({ type })),
 }));
-vi.mock("./workspace-host-client", () => ({ postToHost: vi.fn() }));
+vi.mock("./tell-host", () => ({ postToHost: vi.fn() }));
 
 const wakes = () =>
   vi

@@ -215,21 +215,26 @@ export async function listMemories(dir: AbsolutePath): Promise<Memory[]> {
 
 /**
  * Every memory whose file reads at once, newest first, and the names of the
- * rest: files a cloud service keeps by name only, whose download is asked
- * for and which no read waits on, files not read within `withinMs`, and
- * files that can't be read. Throws where the folder can't be listed, or is
- * missing with the whole workspace, which is not an empty memory.
+ * rest. `notAtHand`: files a cloud service keeps by name only, whose download
+ * is asked for and which no read waits on, and files not read within
+ * `withinMs`. `unreadable`: files whose read failed. Throws where the folder
+ * can't be listed, or is missing with the whole workspace, which is not an
+ * empty memory.
  */
 export async function listMemoriesAtHand(
   dir: AbsolutePath,
   { withinMs = MEMORY_READ_MS }: { withinMs?: number } = {},
-): Promise<{ memories: Memory[]; notAtHand: string[] }> {
+): Promise<{
+  memories: Memory[];
+  notAtHand: string[];
+  unreadable: string[];
+}> {
   let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
   } catch (error) {
     if (await isGone(dir, error)) {
-      return { memories: [], notAtHand: [] };
+      return { memories: [], notAtHand: [], unreadable: [] };
     }
     throw error;
   }
@@ -245,12 +250,17 @@ export async function listMemoriesAtHand(
   );
   const records = await readMemoryRecords(dir);
   const notAtHand: string[] = [];
+  const unreadable: string[] = [];
   const memories = await Promise.all(
     [...fileNames].map((fileName) =>
-      readMemoryFile(dir, fileName, records, withinMs).catch(() => {
-        notAtHand.push(fileName.slice(0, -FILE_EXTENSION.length));
-        return undefined;
-      }),
+      readMemoryFile(dir, fileName, records, withinMs).catch(
+        (error: unknown) => {
+          (error instanceof FileNotAtHand ? notAtHand : unreadable).push(
+            fileName.slice(0, -FILE_EXTENSION.length),
+          );
+          return undefined;
+        },
+      ),
     ),
   );
   return {
@@ -258,6 +268,7 @@ export async function listMemoriesAtHand(
       .flatMap((memory) => (memory ? [memory] : []))
       .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)),
     notAtHand: notAtHand.toSorted(),
+    unreadable: unreadable.toSorted(),
   };
 }
 

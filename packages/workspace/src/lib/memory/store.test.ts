@@ -491,6 +491,7 @@ describe("listMemoriesAtHand", () => {
         expect(await listMemoriesAtHand(dir)).toEqual({
           memories: [],
           notAtHand: ["pacific-time"],
+          unreadable: [],
         });
         expect(readFile).not.toHaveBeenCalled();
         expect(requestDownload).toHaveBeenCalledWith(file);
@@ -538,7 +539,7 @@ describe("memory that can't be looked at", () => {
       const listed = await listMemoriesAtHand(dir);
 
       expect(listed.memories.map((memory) => memory.name)).toEqual(["address"]);
-      expect(listed.notAtHand).toEqual(["roofer"]);
+      expect(listed).toMatchObject({ notAtHand: [], unreadable: ["roofer"] });
       await expect(readMemory(dir, "roofer")).rejects.toThrow("EACCES");
     },
   );

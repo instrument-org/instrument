@@ -1338,9 +1338,9 @@ function VirtualRows({
           : 36;
     },
     getScrollElement: () => scrollRef.current,
-    // `offsetHeight`, not `getBoundingClientRect()`: the picker sits inside CSS
-    // `zoom`, where the rect is the on-screen height while the row offsets and
-    // spacer height this feeds are layout px.
+    // `offsetHeight`, not `getBoundingClientRect()`: the picker scales as it
+    // opens, which a rect has in it and the row offsets and spacer height this
+    // feeds do not.
     measureElement: (element) => element.offsetHeight,
     // Same unit, for the scrollport this reads its visible range from.
     observeElementRect: (instance, callback) => {

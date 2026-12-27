@@ -805,7 +805,6 @@ function useLayoutHeight(ref: RefObject<HTMLElement | null>) {
       return;
     }
     let settle: ReturnType<typeof setTimeout> | undefined;
-    // Layout px, as the rows are measured in, at any zoom.
     const measure = () => {
       const height = element.offsetHeight;
       setSize((was) =>

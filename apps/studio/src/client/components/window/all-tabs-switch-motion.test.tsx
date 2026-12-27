@@ -32,12 +32,9 @@ let animations: { cancel: () => void; keyframes: unknown; on: Element }[] = [];
  */
 function draw({
   cards,
-  layoutWidth,
   pictures,
 }: {
   cards: Box[];
-  /** The first side's width in layout px, its width on screen over the window's zoom. */
-  layoutWidth?: number;
   pictures: { natural: [number, number]; tab: string }[];
 }) {
   const group = document.createElement("div");
@@ -49,7 +46,7 @@ function draw({
     place(side, box);
     if (at === 0) {
       Object.defineProperty(side, "offsetWidth", {
-        value: layoutWidth ?? box.width,
+        value: box.width,
       });
     }
     group.append(side);
@@ -159,22 +156,13 @@ describe("takePictures", () => {
   });
 
   it.each([
-    { covered: 1168, name: "wider", natural: 1168, widerBy: 264, zoom: 1 },
-    { covered: 904, name: "narrower", natural: 640, widerBy: -264, zoom: 1 },
-    // On screen the window's zoom scales what the side panel takes.
-    {
-      covered: 1432,
-      name: "wider, zoomed",
-      natural: 1432,
-      widerBy: 264,
-      zoom: 2,
-    },
+    { covered: 1168, name: "wider", natural: 1168, widerBy: 264 },
+    { covered: 904, name: "narrower", natural: 640, widerBy: -264 },
   ])(
     "lands a picture in a group that comes up $name",
-    ({ covered, natural, widerBy, zoom }) => {
+    ({ covered, natural, widerBy }) => {
       const holder = draw({
         cards: [ONE_SIDE],
-        layoutWidth: ONE_SIDE.width / zoom,
         pictures: [{ natural: [natural, 800], tab: "a" }],
       });
       takePictures(holder, [{ hasTabsRow: false, tab: "a" }], {

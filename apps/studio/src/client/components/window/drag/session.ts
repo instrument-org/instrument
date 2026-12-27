@@ -439,11 +439,7 @@ function scrollLists(current: Session, now: number) {
       heldFor: now - since,
       start: first,
     });
-    // In the list's own px, which the window's zoom scales.
-    const zoom = isX
-      ? bounds.width / (element.offsetWidth || 1)
-      : bounds.height / (element.offsetHeight || 1);
-    const by = (speed * elapsed) / 1000 / (zoom || 1);
+    const by = (speed * elapsed) / 1000;
     if (isX) {
       element.scrollLeft += by;
     } else {

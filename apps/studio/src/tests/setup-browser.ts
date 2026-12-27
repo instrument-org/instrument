@@ -54,10 +54,9 @@ afterEach(() => {
 // `localStorage`, which every file in this project shares -- same origin, and
 // isolating a file into its own iframe does not give it its own storage. An
 // atom read on init then reads whatever the last test left, so a test that
-// sets UI zoom to 0.75x hands the next one a window laid out at 0.75x. What
-// that looks like from the far end is a placement test failing by exactly its
-// zoom factor, in a file that never mentions zoom, depending on what ran
-// before it.
+// sets the sidebar's width hands the next one a window laid out around it:
+// a placement test failing in a file that never mentions the sidebar,
+// depending on what ran before it.
 afterEach(() => {
   clearKeptState();
   localStorage.clear();

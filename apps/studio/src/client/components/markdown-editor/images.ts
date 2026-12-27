@@ -490,17 +490,12 @@ export function imageView(
       handle.setPointerCapture(event.pointerId);
       const startX = event.clientX;
       const startWidth = img.offsetWidth;
-      // On-screen pixels per layout pixel, which the app's zoom changes.
-      const scale = img.getBoundingClientRect().width / (startWidth || 1);
       const room = frame.parentElement?.clientWidth ?? Number.POSITIVE_INFINITY;
       let width = startWidth;
       frame.classList.add("md-image-resizing");
       const move = (e: PointerEvent) => {
         width = Math.round(
-          Math.min(
-            room,
-            Math.max(MIN_WIDTH, startWidth + (e.clientX - startX) / scale),
-          ),
+          Math.min(room, Math.max(MIN_WIDTH, startWidth + e.clientX - startX)),
         );
         img.style.width = `${String(width)}px`;
       };

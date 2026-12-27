@@ -124,7 +124,7 @@ export function ComposerFrame({
    * either. It folds once a press or a layer that took the keyboard is over.
    */
   folds?: boolean;
-  /** Layout px, or a CSS length in them: inside the zoom root, so the cap scales with the rest of the UI. Null for no cap but the host's layout. */
+  /** Px, or a CSS length. Null for no cap but the host's layout. */
   maxHeight: null | number | string;
   /** Laid over the whole box, out of flow: the drop target, the re-entry ring. */
   overlay?: React.ReactNode;

@@ -422,12 +422,11 @@ function flyFrom(
     start.right > 0 &&
     start.top < window.innerHeight &&
     start.left < window.innerWidth;
-  if (!onScreen || end.width === 0 || panel.offsetWidth === 0) {
+  if (!onScreen || end.width === 0) {
     return;
   }
-  const zoom = end.width / panel.offsetWidth;
-  const x = (start.left + start.width / 2 - (end.left + end.width / 2)) / zoom;
-  const y = (start.top + start.height / 2 - (end.top + end.height / 2)) / zoom;
+  const x = start.left + start.width / 2 - (end.left + end.width / 2);
+  const y = start.top + start.height / 2 - (end.top + end.height / 2);
   panel.style.setProperty(`${prefix}-translate-x`, `${x}px`);
   panel.style.setProperty(`${prefix}-translate-y`, `${y}px`);
   panel.style.setProperty(

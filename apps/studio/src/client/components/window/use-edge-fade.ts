@@ -78,13 +78,10 @@ function fadeEnds(
   let isPast = false;
   if (lifted !== undefined) {
     const box = row.getBoundingClientRect();
-    // Rects are on-screen px and the fade is layout px, which differ by the
-    // window's zoom.
-    const zoom = box.width / row.offsetWidth;
     for (const tab of row.querySelectorAll(lifted)) {
       const { left, right } = tab.getBoundingClientRect();
-      const pastStart = (box.left - left) / zoom;
-      const pastEnd = (right - box.right) / zoom;
+      const pastStart = box.left - left;
+      const pastEnd = right - box.right;
       isPast ||= pastStart >= 1 || pastEnd >= 1;
       start = Math.max(start, pastStart);
       end = Math.max(end, pastEnd);

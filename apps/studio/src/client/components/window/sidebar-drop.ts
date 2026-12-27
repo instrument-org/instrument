@@ -315,8 +315,7 @@ function placeIn(
  * the room just above the line over New, which pins it. A well lands its drop in its project (its
  * box's `data-project`) and the rest at the root. A well held lands among
  * the wells or the rows under New (`wellDropAt`). Measured from the list as laid out, so the rows moved aside for
- * a room do not move the room, and in the list's own px, which the window's
- * zoom scales. Over the sidebar but not its list (its search), or over a
+ * a room do not move the room. Over the sidebar but not its list (its search), or over a
  * list showing search, it lands nowhere but is still over the sidebar.
  */
 export function sidebarDropAt(
@@ -331,9 +330,7 @@ export function sidebarDropAt(
     ].some((each) => contains(each, x, y));
     return { drop: undefined, isOver };
   }
-  const bounds = list.getBoundingClientRect();
-  const zoom = list.offsetHeight > 0 ? bounds.height / list.offsetHeight : 1;
-  const at = (y - bounds.top) / zoom + list.scrollTop;
+  const at = y - list.getBoundingClientRect().top + list.scrollTop;
   const items = [
     ...list.querySelectorAll<HTMLElement>("[data-drop-item]"),
   ].filter(

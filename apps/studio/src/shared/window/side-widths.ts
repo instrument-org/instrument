@@ -176,12 +176,11 @@ export type GutterPushes = {
   right?: { push: number; stop: number; width: number };
   room: number;
   rowLeft: number;
-  zoom: number;
 };
 
 /**
- * Where a gutter dragged across a row from `rowLeft`, sharing `room` layout
- * px at `zoom`, pushes the rails beside the row, each given by its width
+ * Where a gutter dragged across a row from `rowLeft`, sharing `room` px,
+ * pushes the rails beside the row, each given by its width
  * while open: a side stops at its floor, and `SIDE_PUSH_PX` past that the
  * rail on its far side goes. Read at the press and kept through the drag, so
  * a rail going or coming, which moves the row, never moves where either
@@ -192,25 +191,23 @@ export function gutterPushesAt({
   rightRail,
   room,
   rowLeft,
-  zoom,
 }: {
   leftRail: number | undefined;
   rightRail: number | undefined;
   room: number;
   rowLeft: number;
-  zoom: number;
 }): GutterPushes {
   if (room < SIDE_WIDTH_MIN * 2) {
-    return { room, rowLeft, zoom };
+    return { room, rowLeft };
   }
-  const leftStop = rowLeft + SIDE_WIDTH_MIN * zoom;
-  const rightStop = rowLeft + (room - SIDE_WIDTH_MIN) * zoom;
+  const leftStop = rowLeft + SIDE_WIDTH_MIN;
+  const rightStop = rowLeft + room - SIDE_WIDTH_MIN;
   return {
     ...(leftRail === undefined
       ? {}
       : {
           left: {
-            push: leftStop - SIDE_PUSH_PX * zoom,
+            push: leftStop - SIDE_PUSH_PX,
             stop: leftStop,
             width: leftRail,
           },
@@ -219,14 +216,13 @@ export function gutterPushesAt({
       ? {}
       : {
           right: {
-            push: rightStop + SIDE_PUSH_PX * zoom,
+            push: rightStop + SIDE_PUSH_PX,
             stop: rightStop,
             width: rightRail,
           },
         }),
     room,
     rowLeft,
-    zoom,
   };
 }
 
@@ -266,6 +262,6 @@ export function gutterSettledAt(
   const right = pushed.right ? (pushes.right?.width ?? 0) : 0;
   return {
     room: pushes.room + left + right,
-    width: (x - pushes.rowLeft) / pushes.zoom + left,
+    width: x - pushes.rowLeft + left,
   };
 }

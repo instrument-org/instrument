@@ -48,10 +48,7 @@ function linesOf(view: EditorView, paragraph: ProseMirrorNode, start: number) {
   const lines: Place[][] = [];
   // A line's own height keeps a taller or shorter thing on it from reading
   // as a line of its own.
-  const apart =
-    Number.parseFloat(getComputedStyle(view.dom).lineHeight) *
-    (view.dom.currentCSSZoom || 1) *
-    0.5;
+  const apart = Number.parseFloat(getComputedStyle(view.dom).lineHeight) * 0.5;
   for (let at = 0; at <= paragraph.content.size; at++) {
     const place = placeAt(view, start + at);
     const line = lines.at(-1);

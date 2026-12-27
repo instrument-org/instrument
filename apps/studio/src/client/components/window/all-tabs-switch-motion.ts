@@ -45,8 +45,7 @@ const pageOf = (tab: string) =>
 /**
  * Where the window draws a tab group, read from the one on screen: from its
  * first side's card to its last's, the gap between two cards, and how tall
- * a side's row of tabs stands over its page, in on-screen px, and the
- * window's zoom. Another group comes up in the same place unless its side
+ * a side's row of tabs stands over its page. Another group comes up in the same place unless its side
  * panel is open where this one's is not, or the other way round.
  */
 function groupArea() {
@@ -61,16 +60,13 @@ function groupArea() {
     return undefined;
   }
   const box = first.getBoundingClientRect();
-  // A card's width on screen over its layout width is the window's zoom.
-  const zoom = box.width / first.offsetWidth;
   return {
     bottom: box.bottom,
-    gap: WINDOW_CARD_GAP * zoom,
+    gap: WINDOW_CARD_GAP,
     left: box.left,
     right: last.getBoundingClientRect().right,
-    tabsRow: TOOLBAR_HEIGHT * zoom,
+    tabsRow: TOOLBAR_HEIGHT,
     top: box.top,
-    zoom,
   };
 }
 
@@ -85,9 +81,9 @@ function groupArea() {
  * narrower or wider, in the middle of its side, when the side was another
  * width then, so what it shows is the size the page shows it. The group's
  * area cuts what is wider. That area is the one of the group on screen,
- * `widerBy` layout px wider at its far edge, and two sides share it as
+ * `widerBy` px wider at its far edge, and two sides share it as
  * `leftWidth` says: the left side's width where the two have `room` between
- * them, both in layout px. The pictures copied
+ * them. The pictures copied
  * are hidden, their copies having left. Gives back what runs the switch
  * once they are on their way. Nothing unless each of `sides` has a picture
  * under `holder` and no pictures are growing already.
@@ -134,7 +130,7 @@ export function takePictures(
   const layer = document.createElement("div");
   layer.className = "pointer-events-none fixed inset-0 z-(--layer-drag)";
   layer.setAttribute(GROWING, "");
-  const right = area.right + widerBy * area.zoom;
+  const right = area.right + widerBy;
   const whole = new DOMRect(
     area.left,
     area.top,
@@ -168,7 +164,7 @@ export function takePictures(
     : "absolute";
   layer.append(plate, within);
   const room = whole.width - area.gap * (taken.length - 1);
-  const leftSide = leftWidth(room / area.zoom) * area.zoom;
+  const leftSide = leftWidth(room);
   let left = 0;
   const cards = taken.map(
     ({ drawn, hasTabsRow, height, src, tab, width }, at) => {

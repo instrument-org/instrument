@@ -915,7 +915,7 @@ function GroupSides({
               const row = rowRef.current;
               const box = row?.getBoundingClientRect();
               push.current =
-                row && box && row.offsetWidth > 0
+                box && box.width > 0
                   ? {
                       at: gutterPushesAt({
                         leftRail:
@@ -926,7 +926,6 @@ function GroupSides({
                             : undefined,
                         room: roomNow(),
                         rowLeft: box.left,
-                        zoom: box.width / row.offsetWidth,
                       }),
                       pushed: { left: false, right: false },
                     }

@@ -29,11 +29,7 @@ export function fitSelectionToolbar(
     const right =
       Math.min(scroller?.right ?? Infinity, view.clientWidth) - EDGE_PAD;
     const top = Math.max(scroller?.top ?? 0, 0) + EDGE_PAD;
-    // On-screen px per layout px, which is the zoom the editor is drawn at.
-    // Read off the editor rather than the toolbar, and the cap rounded down,
-    // so that capping the toolbar's width cannot change the next reading.
-    const scale = root.getBoundingClientRect().width / root.offsetWidth || 1;
-    const maxWidth = `${Math.floor(Math.max(right - left, 0) / scale)}px`;
+    const maxWidth = `${Math.floor(Math.max(right - left, 0))}px`;
     if (toolbar.style.maxWidth !== maxWidth) {
       toolbar.style.maxWidth = maxWidth;
     }
@@ -42,13 +38,13 @@ export function fitSelectionToolbar(
     const dx = Math.max(left - box.left, Math.min(right - box.right, 0));
     if (Math.abs(dx) >= 0.5) {
       const at = Number.parseFloat(toolbar.style.left) || toolbar.offsetLeft;
-      toolbar.style.left = `${at + dx / scale}px`;
+      toolbar.style.left = `${at + dx}px`;
     }
     const selection = box.top < top ? selectionBox() : null;
     if (selection && box.top < selection.top) {
       const dy = selection.bottom + SELECTION_GAP - box.top;
       const at = Number.parseFloat(toolbar.style.top) || toolbar.offsetTop;
-      toolbar.style.top = `${at + dy / scale}px`;
+      toolbar.style.top = `${at + dy}px`;
     }
   };
   return watchPlacement(root, "milkdown-toolbar", fit);
@@ -86,19 +82,16 @@ export function fitSlashMenu(
     const left = Math.max(scroller?.left ?? 0, 0) + EDGE_PAD;
     const right =
       Math.min(scroller?.right ?? Infinity, view.clientWidth) - EDGE_PAD;
-    // On-screen px per layout px; see fitSelectionToolbar.
-    const scale = root.getBoundingClientRect().width / root.offsetWidth || 1;
     const line = lineBox();
-    // The menu's height, in layout px, with its whole list showing, and with
+    // The menu's height with its whole list showing, and with
     // the list's own cap from Crepe's stylesheet rather than the one set here.
     const chrome = menu.offsetHeight - groups.offsetHeight;
-    const whole =
-      (chrome + Math.min(groups.scrollHeight, MENU_LIST_CAP)) * scale;
+    const whole = chrome + Math.min(groups.scrollHeight, MENU_LIST_CAP);
     const below = bottom - (line.bottom + MENU_GAP);
     const above = line.top - MENU_GAP - top;
     const goesBelow = whole <= below || (whole > above && below >= above);
     const height = Math.min(whole, Math.max(goesBelow ? below : above, 0));
-    const maxHeight = `${Math.floor(Math.max(height / scale - chrome, 0))}px`;
+    const maxHeight = `${Math.floor(Math.max(height - chrome, 0))}px`;
     if (groups.style.maxHeight !== maxHeight) {
       groups.style.maxHeight = maxHeight;
     }
@@ -109,12 +102,12 @@ export function fitSlashMenu(
     const dy = wantTop - box.top;
     if (Math.abs(dy) >= 0.5) {
       const at = Number.parseFloat(menu.style.top) || menu.offsetTop;
-      menu.style.top = `${at + dy / scale}px`;
+      menu.style.top = `${at + dy}px`;
     }
     const dx = Math.max(left - box.left, Math.min(right - box.right, 0));
     if (Math.abs(dx) >= 0.5) {
       const at = Number.parseFloat(menu.style.left) || menu.offsetLeft;
-      menu.style.left = `${at + dx / scale}px`;
+      menu.style.left = `${at + dx}px`;
     }
   };
   return watchPlacement(root, "milkdown-slash-menu", fit);

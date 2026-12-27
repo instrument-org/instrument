@@ -573,7 +573,6 @@ function OfferLine({ sentence, short }: { sentence: string; short: string }) {
     if (!whole || !slot || !row) {
       return;
     }
-    // All on-screen px under the same zoom, so the zoom cancels out.
     const measure = () => {
       const first = row.firstElementChild?.getBoundingClientRect();
       const last = row.lastElementChild?.getBoundingClientRect();

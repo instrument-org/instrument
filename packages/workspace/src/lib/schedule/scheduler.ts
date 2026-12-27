@@ -80,7 +80,14 @@ export interface SchedulerDeps {
    * (`scheduleChanged`), so its schedule picks up as it was.
    */
   isTrashed: (chatId: ChatId) => boolean;
+  /** Whether anything of the chat's is under way on this computer. */
   isWorking: (chatId: ChatId) => Promise<boolean>;
+  /**
+   * Whether another computer that is awake has a turn of the chat under way,
+   * which a run started now would wait behind. Apart from `isWorking`, since
+   * a run that ended here is over whatever that computer does.
+   */
+  isWorkingElsewhere: (chatId: ChatId) => Promise<boolean>;
   /**
    * The latest run time the chat's records say a run was for; rejects when
    * the records can't be read, which is not the same as no run.
@@ -101,7 +108,10 @@ export interface SchedulerDeps {
   showChat: (chatId: ChatId) => void;
   /** One chat's schedule as it stands, none when it has none; rejects when it can't be read. */
   readSchedule: (chatId: ChatId) => Promise<ScheduledChat | undefined>;
-  /** Starts the run's turn in the chat; settles once the turn is under way. */
+  /**
+   * Starts the run's turn in the chat; settles once the turn is under way,
+   * which can wait behind another computer's turn for as long as that runs.
+   */
   startRun: (chatId: ChatId, part: ScheduledRunPart) => Promise<void>;
   /** {@link SYNC_WAIT_MS} unless given. */
   syncWaitMs?: number;
@@ -274,6 +284,13 @@ export function createScheduler(deps: SchedulerDeps) {
       if (due === undefined) {
         continue;
       }
+      try {
+        isWorking ||= await deps.isWorkingElsewhere(chatId);
+      } catch (error) {
+        deps.log(`Could not read ${chatId}: ${String(error)}`);
+        leftUnread = true;
+        continue;
+      }
       const missed: number[] = [];
       for (const time of runTimes(schedule.rule, from)) {
         if (time >= due) {
@@ -387,11 +404,14 @@ export function createScheduler(deps: SchedulerDeps) {
         if (
           // One that can't be read may be working: its next run names this one.
           (await deps.isWorking(start.chatId).catch(() => true)) ||
-          !(await begin(start.chatId, start.part))
+          (await deps.isWorkingElsewhere(start.chatId).catch(() => true)) ||
+          running.has(start.chatId)
         ) {
           skip(chat, start.part.due === undefined ? [] : [start.part.due]);
           continue;
         }
+        // Not waited for: one that waits holds up none of the others.
+        void begin(start.chatId, start.part);
         lastStartAt = performance.now();
       }
     } finally {

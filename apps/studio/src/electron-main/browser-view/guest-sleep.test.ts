@@ -58,6 +58,16 @@ describe("mayGuestSleep", () => {
     change(entry);
     expect(mayGuestSleep(entry, state)).toBe(false);
   });
+
+  it("keeps a page awake until the page that opened it is gone", () => {
+    const { guest } = makeGuest();
+    const entry = makeEntry(guest);
+    Object.assign(guest, { opener: {} });
+    expect(mayGuestSleep(entry, idle)).toBe(false);
+
+    Object.assign(guest, { opener: null });
+    expect(mayGuestSleep(entry, idle)).toBe(true);
+  });
 });
 
 describe("wakeGuest", () => {

@@ -30,6 +30,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";
 import { sizeWindowAsPage } from "./outer-size";
+import { reportScriptOpens } from "./script-opens";
 
 /** Whether this frame is the page's own, not one embedded in it. */
 const isMainFrame = window === window.top;
@@ -701,6 +702,7 @@ function reportUnusedChords() {
 }
 
 sizeWindowAsPage();
+reportScriptOpens();
 reportCapture();
 reportEdits();
 reportPictureInPicture();

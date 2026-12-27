@@ -49,6 +49,7 @@ import {
 } from "./workspace-browser";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { PAGE_SCRIPT_OPEN_CHANNEL } from "@/shared/browser-guest-channels";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 
@@ -339,11 +340,13 @@ describe("getBrowserViewManager", () => {
             entries[index]?.url ??
             "",
           getZoomFactor: () => 1,
+          ipc: new EventEmitter(),
           loadURL: vi.fn((_url: string) => Promise.resolve()),
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
           debugger: debuggerOfGuest,
           mainFrame,
+          opener: null,
           setWindowOpenHandler: vi.fn(),
           navigationHistory: {
             canGoBack: () => index > 0,
@@ -1114,7 +1117,7 @@ describe("getBrowserViewManager", () => {
       const answer = openFromPage({
         disposition: "new-window",
         features: "popup,width=400",
-        frameName: "",
+        frameName: "signin",
         url: "https://accounts.example.com/authorize",
       });
       answer.createWindow({ webContents: popup });
@@ -1132,6 +1135,8 @@ describe("getBrowserViewManager", () => {
         },
         page: popup,
         manager,
+        openFromPage,
+        opener,
         opening,
         popupId: popupId as BrowserTargetId,
         taking,
@@ -1151,6 +1156,43 @@ describe("getBrowserViewManager", () => {
       await closed;
 
       expect(close).toHaveBeenLastCalledWith();
+    });
+
+    it("brings a page's named popup up when the page opens it again", () => {
+      const { opener, popupId } = popupInAnotherWindow(1295, 1296);
+      const shown = () =>
+        vi
+          .mocked(publisher.publish)
+          .mock.calls.flatMap(([event, sent]) =>
+            event === "browser.show-page" ? [sent] : [],
+          );
+      vi.mocked(publisher.publish).mockClear();
+      const openAgain = (name: string) => {
+        opener.ipc.emit(PAGE_SCRIPT_OPEN_CHANNEL, {}, "start");
+        opener.ipc.emit(PAGE_SCRIPT_OPEN_CHANNEL, {}, "end", name);
+      };
+
+      openAgain("another");
+      expect(shown()).toEqual([]);
+      openAgain("signin");
+      expect(shown()).toEqual([{ targetId: popupId }]);
+    });
+
+    it("keeps what a page's script opens with the page, and open after it", () => {
+      const { openFromPage, opener } = popupInAnotherWindow(1297, 1298);
+      const asked = {
+        disposition: "foreground-tab",
+        features: "",
+        frameName: "",
+        url: "https://accounts.example.com/authorize",
+      };
+      opener.ipc.emit(PAGE_SCRIPT_OPEN_CHANNEL, {}, "start");
+      expect(openFromPage(asked)).toMatchObject({
+        action: "allow",
+        outlivesOpener: true,
+      });
+      opener.ipc.emit(PAGE_SCRIPT_OPEN_CHANNEL, {}, "end");
+      expect(openFromPage(asked)).toMatchObject({ action: "deny" });
     });
 
     it("stands a popup over its whole window while its page is full screen, and back in its slot after", () => {

@@ -177,6 +177,9 @@ export interface BrowserEntry {
   // identifier in BrowserConfig. Independent of webContents.id (which becomes
   // undefined after destruction in Electron 41+, electron/electron#50249).
   targetId: BrowserTargetId;
+  // The tab whose page opened this one as a popup, and the name it gave it
+  // (`window.open(url, name)`, empty for none). Null for every other tab.
+  openedAs: null | { name: string; opener: BrowserTargetId };
   // The view a page's popup is drawn in, in its opener's window: a tab whose
   // page is a popup has no `<webview>`, and main places the view where the
   // renderer shows the tab (`placePopup`). Null for every other tab.
@@ -242,6 +245,7 @@ export function createEntry({
     pendingDownloadGuids: new Map(),
     agentDownloads: new Set(),
     phase: "pending",
+    openedAs: null,
     popupView: null,
     popupSlot: null,
     putAway: false,

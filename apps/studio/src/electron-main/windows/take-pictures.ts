@@ -1,5 +1,9 @@
 import { captureFrame } from "@/electron-main/browser-view/capture-frame";
 import { captureScale } from "@/electron-main/lib/captured-pixels";
+import {
+  guests,
+  isTabGuest,
+} from "@/electron-main/browser-view/guest-registry";
 import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { type Rectangle, webContents, type WebContents } from "electron";
@@ -109,8 +113,8 @@ export async function keepWindowPictures(id: number): Promise<PictureKept[]> {
 
 /**
  * A picture of a browser guest's page as it is drawn now, on screen or not,
- * kept under `key`. Only a `<webview>` guest is captured; any other contents
- * is refused. The window is kept drawing while the picture is taken, so a
+ * kept under `key`. Only a tab's guest is captured; any other contents is
+ * refused. The window is kept drawing while the picture is taken, so a
  * page behind another app's window or a minimized one still gives a frame.
  * Nothing when the guest is gone, drew nothing, moved to another address
  * while it was taken, or a newer picture of the same key was kept meanwhile.
@@ -123,7 +127,7 @@ export async function takePagePicture({
   webContentsId: number;
 }): Promise<null | PictureKept> {
   const guest = webContents.fromId(webContentsId);
-  if (!guest || guest.isDestroyed() || guest.getType() !== "webview") {
+  if (!guest || guest.isDestroyed() || !isTabGuest(guests.get(guest.id))) {
     return null;
   }
   const page = guest.getURL();

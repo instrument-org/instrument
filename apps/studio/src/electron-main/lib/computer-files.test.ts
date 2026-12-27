@@ -439,7 +439,9 @@ describe("what the token rests on", () => {
   it("no window loads the preload bridge into sub-frames", async () => {
     const offenders = await filesMatching(
       path.join(studioSrc, "electron-main"),
-      /nodeIntegrationInSubFrames\s*:\s*true/,
+      // A page's popup loads the guest preload in every frame, as a tab's
+      // page does, which has no bridge in it.
+      /nodeIntegrationInSubFrames\s*:\s*true(?!,\s*preload: GUEST_PRELOAD)/,
     );
     expect(offenders).toEqual([]);
   });

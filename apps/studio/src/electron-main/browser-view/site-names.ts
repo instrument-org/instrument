@@ -1,6 +1,8 @@
 import { webContents } from "electron";
 import { z } from "zod";
 
+import { guests, isTabGuest } from "./guest-registry";
+
 /** How long a page has to answer before its names are left out. */
 const READ_MS = 1_000;
 
@@ -33,7 +35,7 @@ export async function readSiteNames(
     .find(
       (contents) =>
         !contents.isDestroyed() &&
-        contents.getType() === "webview" &&
+        isTabGuest(guests.get(contents.id)) &&
         contents.getURL() === url,
     );
   if (page === undefined) {

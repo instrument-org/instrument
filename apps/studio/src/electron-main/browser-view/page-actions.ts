@@ -3,17 +3,17 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { ShareMenu, webContents, type WebContents } from "electron";
 
-import { guests } from "./guest-registry";
+import { guests, isTabGuest } from "./guest-registry";
 import { savePageWithDialog } from "./save-page";
 import { isHttpUrl } from "./window-open-policy";
 
 /**
- * A browser guest by its contents id. Only a `<webview>` guest is saved or
- * printed; any other contents is refused, so a window cannot be through this.
+ * A browser guest by its contents id. Only a tab's guest is saved or printed;
+ * any other contents is refused, so a window cannot be through this.
  */
 function guestOf(webContentsId: number): null | WebContents {
   const guest = webContents.fromId(webContentsId);
-  return guest && !guest.isDestroyed() && guest.getType() === "webview"
+  return guest && !guest.isDestroyed() && isTabGuest(guests.get(guest.id))
     ? guest
     : null;
 }

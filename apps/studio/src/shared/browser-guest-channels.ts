@@ -52,6 +52,13 @@ export const PAGE_CAPTURE_CHANNEL = "page-capture";
 export const PAGE_EDIT_CHANNEL = "page-edit";
 
 /**
+ * The page's script calling `window.open`, from the guest's preload to main,
+ * synchronously: `"start"` before the call, and `"end"` once it returned,
+ * with the name it gave where it got a window back.
+ */
+export const PAGE_SCRIPT_OPEN_CHANNEL = "page-script-open";
+
+/**
  * A Command or Control chord the page swallowed with nothing typed in and
  * nothing on the page changing after it, from the guest preload's main frame
  * to main, as the key's `code`.

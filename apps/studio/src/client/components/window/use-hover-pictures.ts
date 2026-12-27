@@ -2,6 +2,7 @@ import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
 import { pageZoom } from "@/client/lib/page-zoom";
 import { isShownPageBlank, onShownPageLoaded } from "@/client/lib/browser-pool";
 import { isPointerHeld } from "@/client/lib/page-pointer";
+import { picturePopupsBehind } from "@/client/lib/popup-pool";
 import { railSlides } from "@/client/lib/page-width-hold";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -114,8 +115,9 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
     const before = changes;
     const slidesBefore = railSlides().begun;
     isTaking = true;
-    void safe(rpcClient.tabPictures.take.call({ parts })).then(
-      async ({ data: id }) => {
+    void picturePopupsBehind()
+      .then(() => safe(rpcClient.tabPictures.take.call({ parts })))
+      .then(async ({ data: id }) => {
         isTaking = false;
         if (railSlides().begun !== slidesBefore) {
           soon(SETTLE_MS, RETRIES);
@@ -133,8 +135,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
         }
         const { data } = await safe(rpcClient.tabPictures.keep.call({ id }));
         await holdPictures(store, data ?? []);
-      },
-    );
+      });
     return true;
   };
   const read = () => readPictures(store, wantedOf(store.get(windowTabsAtom)));

@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { type PageSkillHints } from "@/shared/skill-sources";
 
+import { guests, isTabGuest } from "./guest-registry";
+
 /** Its own world, so the page's scripts can neither see the read nor change what it finds. */
 const HINTS_WORLD = 1082;
 /** How long a page still loading is waited for before it is read as it is. */
@@ -70,7 +72,7 @@ async function pageAt(url: string): Promise<WebContents | undefined> {
       .find(
         (contents) =>
           !contents.isDestroyed() &&
-          contents.getType() === "webview" &&
+          isTabGuest(guests.get(contents.id)) &&
           contents.getURL() === url,
       );
     if (page !== undefined || Date.now() >= until) {

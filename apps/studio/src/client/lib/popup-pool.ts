@@ -1,6 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
+import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { mainClient } from "@/client/rpc/main-client";
 import {
   type BrowserGuestTarget,
@@ -295,16 +296,34 @@ function place(popup: Popup) {
   }
   popup.covered = true;
   // The picture first, then the view hides over it, so nothing blinks.
-  void popup.handle.capture().then((picture) => {
-    if (!popup.covered) {
-      return;
+  void takePicture(popup).then(() => {
+    if (popup.covered) {
+      popup.cover.style.display = "block";
+      tellMain(popup, null);
     }
-    if (picture) {
-      popup.cover.style.backgroundImage = `url("${picture}")`;
-    }
-    popup.cover.style.display = "block";
-    tellMain(popup, null);
   });
+}
+
+async function takePicture(popup: Popup) {
+  const picture = await popup.handle.capture();
+  if (picture) {
+    popup.cover.style.backgroundImage = `url("${picture}")`;
+  }
+}
+
+/** Puts a picture of each popup in sight behind its view, for a capture of the window, which leaves native views out. */
+export async function picturePopupsBehind() {
+  await Promise.all(
+    [...popups.values()].map(async (popup) => {
+      if (popup.placed) {
+        await takePicture(popup);
+      }
+      if (popup.placed) {
+        popup.cover.style.display = "block";
+        await afterNextPaint();
+      }
+    }),
+  );
 }
 
 /**
@@ -391,7 +410,7 @@ function popupHandle(
       act(ignoreCache ? "reloadIgnoringCache" : "reload");
     },
     run: (code) => mainClient.browser.popup.run.call({ code, targetId }),
-    // A popup's page has no preload of the app's to hear a channel.
+    // What the window sends a guest is for a local page, which no popup is.
     send: () => undefined,
     setZoom: (factor) => {
       toMain(mainClient.browser.popup.setZoom.call({ factor, targetId }));
@@ -478,6 +497,11 @@ export function initPopupPool(): () => void {
               event.name === "dom-ready"
             ) {
               popup.load = nextLoad(popup.load, { type: event.name });
+            } else if (event.name === "found-in-page" && popup.covered) {
+              // The find bar stands over the page, so what it found, marked
+              // and scrolled to, shows only in a new picture. A hidden page
+              // draws when it is pictured, so the first can be a frame old.
+              void takePicture(popup).then(() => takePicture(popup));
             }
             emit(popup, event);
           }

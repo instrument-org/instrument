@@ -215,6 +215,7 @@ import {
 } from "@/electron-main/drafts/serve-drafts";
 import { serveGuides } from "./page-guides";
 import { readMemoryLevel } from "./memory-level";
+import { followScriptOpens } from "./script-opens";
 import { createSpareGuests, keepsSparePage } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
 import { describeStack, readPageStack } from "./page-stack";
@@ -341,6 +342,11 @@ const SENT_ASLEEP: ReadonlySet<string> = new Set([
   "Accessibility.disable",
   "Target.setAutoAttach",
 ]);
+
+const GUEST_PRELOAD = path.join(
+  import.meta.dirname,
+  "../browser-guest/preload.cjs",
+);
 
 /** Puts a popup where it goes: `isLoaded` for one whose page is up already, and the rest, whose page is still to be made at `url`. */
 export type PopupPlace = (popup: {
@@ -1132,29 +1138,58 @@ function createBrowserViewManager(): BrowserViewManager {
     // guestWindowOpenHandler), so the opener/postMessage channel that
     // "Continue with Google" and similar flows complete through stays intact
     // instead of hanging.
-    guest.setWindowOpenHandler((asked) => {
-      // A link to a file in the app's own scheme opens as the page's link to
-      // that file would, rather than going to the system.
-      const details = { ...asked, url: pageAddressOfLink(asked.url) };
-      const isAgentLast = agentUsedPageLast({
+    const isAgentLast = () =>
+      agentUsedPageLast({
         guarded: focusGuard.isGuarded(targetId),
         lastAgentCommandAt: entry.lastAgentCommandAt,
         userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
       });
+    const scriptOpens = followScriptOpens(guest, (name) => {
+      // The tab the page last opened under that name comes up for the person,
+      // as a browser brings it up.
+      const reused = [...entries.values()].findLast(
+        ({ openedAs }) =>
+          openedAs?.opener === targetId && openedAs.name === name,
+      );
+      if (reused && !isAgentLast()) {
+        publisher.publish("browser.show-page", { targetId: reused.targetId });
+      }
+    });
+    guest.setWindowOpenHandler((asked) => {
+      const byScript = scriptOpens.wasAsked();
+      // A link to a file in the app's own scheme opens as the page's link to
+      // that file would, rather than going to the system.
+      const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      const agentLast = isAgentLast();
       // No person has a page with no tab in front of them, so what it opens
       // is its agent's.
-      const place = agentPopupPlace?.(targetId, { byAgent: isAgentLast });
-      const byAgent = place !== undefined || isAgentLast;
+      const place = agentPopupPlace?.(targetId, { byAgent: agentLast });
+      const byAgent = place !== undefined || agentLast;
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
-        guestWindowOpenHandler(details).action === "allow" &&
-        (isBlankPopup(details) || mayOpenFromPage(details.url))
+        guestWindowOpenHandler(details, { byScript }).action === "allow" &&
+        (isBlankPopup(details, { byScript }) || mayOpenFromPage(details.url))
       ) {
         return {
           action: "allow",
           createWindow: (options) =>
-            adoptPopup(entry, options, { byAgent, place, url: details.url }),
+            adoptPopup(entry, options, {
+              byAgent,
+              name: details.frameName,
+              place,
+              url: details.url,
+            }),
+          // As in Chrome: closing the page that opened it, or moving that
+          // page to another window, which loads it again, leaves it open.
+          outlivesOpener: true,
+          overrideBrowserWindowOptions: {
+            webPreferences: {
+              nodeIntegrationInSubFrames: true,
+              preload: GUEST_PRELOAD,
+              scrollBounce: true,
+            },
+          },
         };
       }
       const response: WindowOpenHandlerResponse = { action: "deny" };
@@ -1906,9 +1941,15 @@ function createBrowserViewManager(): BrowserViewManager {
     options: BrowserWindowConstructorOptions,
     {
       byAgent,
+      name,
       place,
       url,
-    }: { byAgent: boolean; place: PopupPlace | undefined; url: string },
+    }: {
+      byAgent: boolean;
+      name: string;
+      place: PopupPlace | undefined;
+      url: string;
+    },
   ): WebContents {
     // Electron puts the popup's page in the options it hands `createWindow`,
     // a key its typings leave out of the window options.
@@ -1936,6 +1977,7 @@ function createBrowserViewManager(): BrowserViewManager {
       partitionDir: opener.partitionDir,
       targetId,
     });
+    entry.openedAs = { name, opener: opener.targetId };
     entry.popupView = view;
     entry.shown = !byAgent;
     if (byAgent) {
@@ -2185,10 +2227,7 @@ function createBrowserViewManager(): BrowserViewManager {
       // sites included: what it reports of a page (capture, a floating video,
       // entries) happens in an embedded player or call as often as in the
       // page itself. Each of its jobs says which frames it runs in.
-      webPreferences.preload = path.join(
-        import.meta.dirname,
-        "../browser-guest/preload.cjs",
-      );
+      webPreferences.preload = GUEST_PRELOAD;
       webPreferences.nodeIntegrationInSubFrames = true;
 
       // Electron loads the element's address as it attaches, over whatever

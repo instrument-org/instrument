@@ -24,6 +24,8 @@ A workspace moves only when the person picks a folder for it (Settings › Stora
 
 The pick is recorded in the workspace's registry entry and the app restarts. The next launch moves its `.instrument/` there before any store opens ([`lib/workspace-move.ts`](../../apps/studio/src/electron-main/lib/workspace-move.ts)) and writes the paths it moved into the files holding them, so a stored path says where its folder is. That is `rewriteStoredPaths`, which also writes every store Studio owns, registered once at the start of the launch by `registerAppStoredPaths` in [`lib/app-stored-paths.ts`](../../apps/studio/src/electron-main/lib/app-stored-paths.ts).
 
+A step that fails is tried again at the next launch, and given up after three launches it failed in. A move whose records have arrived while the disk with the old folder is away waits for that disk, however many launches that takes, and then moves the rest.
+
 A workspace in the app's own data is where the 1.x and beta layout sweeps run. One in a picked folder never runs them, and its top level is the person's and the output folder (`outputDir`).
 
 ## What a launch does with a folder it can't open

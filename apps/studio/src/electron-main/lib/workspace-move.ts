@@ -519,7 +519,8 @@ const MOVE_FAILURES = 3;
  * three gives up what is left. Before step 1 has finished that leaves
  * everything where it was; after it, the records stay at the target, the
  * stored paths are written there, and whatever of the old folder had not
- * moved stays in it.
+ * moved stays in it. A launch that finds the records at the target and the
+ * old folder's disk away leaves the rest pending and counts no failure.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -612,6 +613,20 @@ function makeMove({
         `left the move to ${to} for a launch that finds process ${holder.toString()} gone`,
       );
       return { done, workspace: pointed || placed ? moved : workspace };
+    }
+    // Not counted as a failure, which would give up what is on the disk while
+    // it is only unplugged.
+    if ((pointed || placed) && isAway(from)) {
+      at = moved;
+      done.push(
+        `left what is still in ${from}, whose disk is not here now; the next launch tries again`,
+        ...rewriteStoredPaths({
+          machineDir,
+          moves: [{ from, to }],
+          rootDir: to,
+        }),
+      );
+      return { done, workspace: moved };
     }
     if (!pending.leftAside) {
       if (!pointed) {
@@ -975,6 +990,15 @@ function isFolder(dir: string) {
   }
 }
 
+/**
+ * Whether a folder is missing along with the one it was in, as with its disk
+ * unplugged, which says nothing of what is in it. One gone from a folder that
+ * is there was removed.
+ */
+function isAway(dir: string) {
+  return !entryExists(dir) && !isFolder(path.dirname(dir));
+}
+
 /** Whether two paths reach one folder, by its device and file id. */
 function isSameFolder(a: string, b: string) {
   try {
@@ -1072,8 +1096,11 @@ function moveTheRest({
   let names: string[];
   try {
     names = fs.readdirSync(from);
-  } catch {
-    return;
+  } catch (error) {
+    if (isErrorCode(error, "ENOENT") && !isAway(from)) {
+      return;
+    }
+    throw error;
   }
   for (const name of names) {
     const entry = path.join(from, name);

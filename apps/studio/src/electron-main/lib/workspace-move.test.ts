@@ -740,6 +740,50 @@ describe("finishPendingMove", () => {
     });
   });
 
+  it("waits for the old folder's disk, however many launches it is away, then moves the rest", () => {
+    const disk = path.join(root, "disk");
+    const from = path.join(disk, "Instrument");
+    fs.mkdirSync(disk);
+    fs.renameSync(workspace.path, from);
+    updateRegistry(userDataDir, (registry) => ({
+      ...registry,
+      workspaces: registry.workspaces.map((entry) => ({
+        ...entry,
+        path: from,
+      })),
+    }));
+    const launch = () =>
+      finishPendingMove({
+        temporaryDirs: [],
+        userDataDir,
+        workspace: resolveWorkspace({ pin: undefined, userDataDir }).workspace,
+      });
+    requestWorkspaceMove({
+      target: picked,
+      userDataDir,
+      workspace: { ...workspace, path: from },
+    });
+    // The disk drops once the records are at the target.
+    failWhen("renameSync", (entry) => entry === path.join(from, "downloads"));
+    launch();
+    vi.restoreAllMocks();
+
+    fs.renameSync(disk, `${disk} away`);
+    for (let n = 1; n <= 4; n++) {
+      const { done, workspace: opened } = launch();
+      expect(opened.path).toBe(picked);
+      expect(done.join("\n")).toContain("the next launch tries again");
+    }
+    fs.renameSync(`${disk} away`, disk);
+    launch();
+
+    expect(fs.existsSync(path.join(picked, "downloads", "a.zip"))).toBe(true);
+    expect(fs.existsSync(from)).toBe(false);
+    expect(
+      readRegistry(userDataDir).workspaces[0]?.pendingMove,
+    ).toBeUndefined();
+  });
+
   it("never sets aside records the target reaches as its own", () => {
     const from = workspace.path;
     requestWorkspaceMove({ target: picked, userDataDir, workspace });
@@ -1124,6 +1168,14 @@ describe("finishPendingMove", () => {
       })),
       {
         fault: () => {
+          failWhen("readdirSync", (dir) => dir === workspace.path);
+        },
+        launches: 1,
+        name: "the old folder cannot be listed",
+        volumes: "one",
+      },
+      {
+        fault: () => {
           failWhen("renameSync", (_from, to) =>
             to.endsWith("permissions.json"),
           );
@@ -1404,7 +1456,7 @@ function listing(dir: string): string[] {
  * `copy` is the copy across volumes: ditto on macOS, and elsewhere a file at a
  * time (`copyTreeSync`), so a fault there is one on any file inside it.
  */
-type FaultyMethod = "copy" | "renameSync" | "rmSync";
+type FaultyMethod = "copy" | "readdirSync" | "renameSync" | "rmSync";
 
 /** How an injected fault fails: as a move across volumes, part of the way, or outright. */
 type Failure = "EXDEV" | "part-way" | "refused";
@@ -1412,6 +1464,7 @@ type Failure = "EXDEV" | "part-way" | "refused";
 const real = {
   copyFileSync: fs.copyFileSync,
   execFileSync: childProcess.execFileSync,
+  readdirSync: fs.readdirSync,
   renameSync: fs.renameSync,
   rmSync: fs.rmSync,
 };
@@ -1479,6 +1532,19 @@ function spyOn(method: FaultyMethod) {
         }
         real.copyFileSync(from, to, mode);
       });
+      break;
+    }
+    case "readdirSync": {
+      // `as`: a wrapper has one signature, and the listing has an overload for
+      // each shape it answers.
+      const list = ((dir: string, options: { withFileTypes: true }) => {
+        const failure = fault(dir);
+        if (failure !== undefined) {
+          throw injected(failure);
+        }
+        return real.readdirSync(dir, options);
+      }) as typeof fs.readdirSync;
+      vi.spyOn(fs, "readdirSync").mockImplementation(list);
       break;
     }
     case "renameSync": {

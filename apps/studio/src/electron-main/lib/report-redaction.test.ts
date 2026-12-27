@@ -333,6 +333,21 @@ describe("createReportRedactor", () => {
     );
   });
 
+  it("takes a token out of a web address in a chat and keeps the rest of the address", () => {
+    const [file] = createReportRedactor({ chatId: CHAT }).chatFiles([
+      {
+        content: JSON.stringify({
+          output:
+            "GET https://files.example.com/logs?page=2&token=tok_9f8e7d6c5b4a failed",
+        }),
+        name: "ses_1.mac.jsonl",
+      },
+    ]);
+    expect(file?.content).toBe(
+      '{"output":"GET https://files.example.com/logs?page=2&token=[secret: token] failed"}',
+    );
+  });
+
   it("takes other chats' ids and every address's query out of the app log", () => {
     const redactor = createReportRedactor({ chatId: CHAT });
     expect(

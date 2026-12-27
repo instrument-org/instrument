@@ -2,6 +2,7 @@ import { homeSpellings } from "@instrument-org/shared/home-folder";
 import {
   redactSecrets,
   redactUrlQueries,
+  redactUrlTokens,
 } from "@instrument-org/shared/secrets";
 
 /** Someone a report may name: an account signed in on this computer. */
@@ -245,7 +246,7 @@ export function createReportRedactor(known: ReportKnownValues) {
     if (emailNames) {
       out = out.replaceAll(emailNames, "[email name]");
     }
-    return redactSecrets(out);
+    return redactUrlTokens(redactSecrets(out));
   };
 
   /**

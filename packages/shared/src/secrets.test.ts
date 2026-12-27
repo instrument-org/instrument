@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { findSecrets, redactSecrets, redactUrlQueries } from "./secrets";
+import {
+  findSecrets,
+  redactSecrets,
+  redactUrlQueries,
+  redactUrlTokens,
+} from "./secrets";
 
 /**
  * A run of letters and digits that is the same on every run. Secrets in this
@@ -115,5 +120,37 @@ describe("redactUrlQueries", () => {
     ).toMatchInlineSnapshot(
       `"Failed to load URL: https://sync.example.com/api/v1/start?[query], then https://example.com/callback?[query] and https://example.com/plain."`,
     );
+  });
+
+  it("leaves an address it already redacted", () => {
+    const once = redactUrlQueries("(see https://example.com/logs?page=2): no");
+    expect(redactUrlQueries(once)).toBe(once);
+  });
+});
+
+describe("redactUrlTokens", () => {
+  it.each([
+    [
+      "GET https://files.example.com/logs?page=2&token=tok_9f8e7d6c5b4a&sort=name failed",
+      "GET https://files.example.com/logs?page=2&token=[secret: token]&sort=name failed",
+    ],
+    [
+      "https://app.example.com/done#accessToken=9f8e7d6c5b4a",
+      "https://app.example.com/done#accessToken=[secret: token]",
+    ],
+    // JSON inside a string, as a tool's output holds it.
+    [
+      String.raw`{"href":"https://x.example.com/a?v=1\u0026X-Amz-Signature=9f8e7d6c5b4a"}`,
+      String.raw`{"href":"https://x.example.com/a?v=1\u0026X-Amz-Signature=[secret: token]"}`,
+    ],
+  ])("takes the credential out of %s", (text, redacted) => {
+    expect(redactUrlTokens(text)).toBe(redacted);
+  });
+
+  it.each([
+    "https://example.com/list?key=documents&code=404",
+    "https://example.com/list?token=${ACCESS_TOKEN_2}",
+  ])("leaves %s", (text) => {
+    expect(redactUrlTokens(text)).toBe(text);
   });
 });

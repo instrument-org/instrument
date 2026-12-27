@@ -35,11 +35,17 @@ export function QuoteSelection({
     words: string;
   }>(null);
 
+  const { releaseAutoScroll, scrollToMessage } = useMessageScroller();
   useEffect(() => {
     let pressed = false;
     let frame = 0;
     const update = () => {
       if (pressed) {
+        // A reply still being written would carry the words away from under
+        // the pointer.
+        if (document.getSelection()?.isCollapsed === false) {
+          releaseAutoScroll();
+        }
         return;
       }
       const root = rootRef.current;
@@ -73,9 +79,8 @@ export function QuoteSelection({
       document.removeEventListener("pointercancel", onUp, true);
       document.removeEventListener("selectionchange", update);
     };
-  }, [rootRef]);
+  }, [releaseAutoScroll, rootRef]);
 
-  const { releaseAutoScroll, scrollToMessage } = useMessageScroller();
   const farRows = useOptionalFarRows();
   useImperativeHandle(ref, () => ({
     show: async (words) => {

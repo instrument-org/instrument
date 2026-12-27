@@ -74,7 +74,6 @@ type MemberPath<
  *
  * - `start`: main hands it the host as it starts it (`StartValues`), or,
  *   for `browser.hasNoWindow`, it follows from the host's start flags.
- * - `mirror`: read from its copy of main's state as the config is built.
  * - `host`: made in the host from its start values.
  */
 const VALUES = {
@@ -91,7 +90,6 @@ const VALUES = {
   nodeExecEnv: "start",
   outputDir: "start",
   pnpmBinPath: "start",
-  programsWithoutSandbox: "mirror",
   reasoningEffort: "start",
   registryDir: "start",
   rootDir: "start",
@@ -108,7 +106,7 @@ const VALUES = {
   workspaceMachineDir: "start",
 } as const satisfies Record<
   MemberPath<WorkspaceConfig, false>,
-  "host" | "mirror" | "start"
+  "host" | "start"
 >;
 
 type StartPath = {
@@ -194,7 +192,7 @@ function hostConfigOverPort(reached: Set<string>) {
   }) as WorkspaceConfig;
   // Built from the setup's config, which has every required member.
   const mainConfig = withFunctionsAt(
-    { ...getWorkspaceConfig(), programsWithoutSandbox: true },
+    getWorkspaceConfig(),
     Object.keys(CROSSINGS),
     () => () => undefined,
   ) as WorkspaceConfig;
@@ -225,7 +223,7 @@ function hostConfigOverPort(reached: Set<string>) {
     },
     state,
   });
-  return { failures, host, mainConfig };
+  return { failures, host };
 }
 
 /**
@@ -265,25 +263,15 @@ async function failureOf(
 describe("the workspace config as the host has it from main", () => {
   it("has each value from where it is sorted", () => {
     expect(startValuesSorted).toBe(true);
-    const { host, mainConfig } = hostConfigOverPort(new Set());
+    const { host } = hostConfigOverPort(new Set());
 
-    const misplaced = Object.entries(VALUES).flatMap(([at, crossing]) => {
+    const misplaced = Object.keys(VALUES).flatMap((at) => {
       const value = memberAt(host, at);
-      switch (crossing) {
-        case "mirror": {
-          return value === memberAt(mainConfig, at)
-            ? []
-            : [`${at} is not main's`];
-        }
-        case "host":
-        case "start": {
-          // The host's start flags say whether main's browser has a window.
-          if (at === "browser.hasNoWindow") {
-            return value === false ? [] : [`${at} does not follow hasWindow`];
-          }
-          return value === undefined ? [] : [`${at} comes from main's config`];
-        }
+      // The host's start flags say whether main's browser has a window.
+      if (at === "browser.hasNoWindow") {
+        return value === false ? [] : [`${at} does not follow hasWindow`];
       }
+      return value === undefined ? [] : [`${at} comes from main's config`];
     });
     expect(misplaced).toEqual([]);
   });

@@ -32,7 +32,7 @@ The workspace router, plus internal procedures main needs and the renderer must 
 - **Chat reads** (12 symbols): chat folders, sessions, asks, drafts in a chat, the developer-details text, plus the nine router calls main makes today (`chats.byId`, `chats.ensure`, the alive counts, `message.list`, `message.create`, `window.ensure`, `permissions.answer`).
 - **Projects**: list, create, update, details. `heldStore("projects")`.
 - **Activity log**: record, read, count, clear, CSV. The action log writer plus the `workspace.db` activity table.
-- **Settings that rewrite the running config**: `allowProgramsWithoutSandbox` and the sandbox simulation.
+- **The sandbox**: whether one holds the programs a chat runs, and the simulation of it off.
 - **Host control**: start, the boot migrations, interrupt tasks for quit, kill background processes, list them, dispose records, shut down.
 
 ### Host to main, one way
@@ -166,9 +166,8 @@ The barrel main imports from, `@instrument-org/workspace/electron`, re-exports o
 | Derived places | The chats folder (local records where a copier runs), the legacy tasks folder, the paths parsed | The host, computed from the start values (`workspaceConfigOf`) |
 | Main's services (12 of `MainServices`) | The browser, credentials, drafts, files, the hosted limiter, models, person data, preferences, printing, the tab host, telemetry, the Trash | Main, which implements them (`apps/studio/src/electron-main/lib/main-services/`); the host holds a client of them (`MainClient`) and nothing of the config |
 | Model access | The saved keys and the ChatGPT and Grok accounts, with their sign-ins and token refreshes, the model list, the default model, the account check | The host (`lib/model-access/`), its keys and tokens in key files main seals and unseals on request (`keyFiles`) |
-| Main's state (`mirror` rows) | Instrument's and Claude's connections, preferences and flags, the browser's guests | Main; the host reads its copy (`MainState`) directly, not through the config |
+| Main's state (`mirror` rows) | Instrument's and Claude's connections, preferences and flags (`programsWithoutSandbox` among them), the browser's guests | Main; the host reads its copy (`MainState`) directly, not through the config |
 | The reporter (`report`) | Every error the workspace reports | The host's process, installed once by its boot with the call breadcrumbs, crossing to main as the telemetry service's `captureException` notice |
-| Host state (`programsWithoutSandbox`) | Whether the person let programs run outside the sandbox | The host, as a value of the sandbox's own |
 
 The order, each step landing alone with behavior unchanged:
 

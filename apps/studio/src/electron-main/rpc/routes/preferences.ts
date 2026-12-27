@@ -22,7 +22,6 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { isNewerVersion } from "@/electron-main/lib/update-status";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { chooseOpenAtLogin } from "@/electron-main/tray/keeps-running";
 import { opensAtLogin } from "@/electron-main/tray/login-item";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
@@ -165,11 +164,8 @@ const removeFavoritePlace = base
  */
 const setRunProgramsWithoutSandbox = base
   .input(z.object({ enabled: z.boolean() }))
-  .handler(async ({ input }) => {
+  .handler(({ input }) => {
     getMachinePreferences().set("runProgramsWithoutSandbox", input.enabled);
-    await hostClient().internal.settings.allowProgramsWithoutSandbox({
-      allowed: input.enabled,
-    });
     publisher.publish("notices.updated", null);
   });
 

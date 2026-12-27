@@ -994,9 +994,10 @@ export interface WorkspaceConfig {
   /**
    * Whether the person chose to let native commands run with no sandbox on
    * this computer, where none can be made or none starts. Without it such a
-   * command does not run. A plain flag for the same reason as `nativeSandbox`.
+   * command does not run. Asked for each command, since they may change it at
+   * any time; the bash worker is sent the answer with the command.
    */
-  programsWithoutSandbox?: boolean;
+  programsWithoutSandbox?: () => boolean;
   pnpmBinPath: AbsolutePath;
   /**
    * Told the words of each message a person sends, for the app to look up the

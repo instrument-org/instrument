@@ -180,6 +180,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `modelRoutes.read` | host |
 | `modelRoutes.remember` | host |
 | `modelRoutes.unavailable` | mirror |
+| `programsWithoutSandbox` | mirror |
 | `refreshExpiredCredentials` | host |
 | `replaceRefusedCredential` | host |
 | `requestDownload` | host |
@@ -193,7 +194,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-140 procedures only main may call, and the 205 of the window port below.
+139 procedures only main may call, and the 205 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -332,7 +333,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.schedules.runNow` | call |
 | `internal.schedules.runs` | stream |
 | `internal.schedules.start` | call |
-| `internal.settings.allowProgramsWithoutSandbox` | call |
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
 | `internal.tray.computerName` | call |

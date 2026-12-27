@@ -639,6 +639,7 @@ function workerConfig(data: WorkerConfig): WorkspaceConfig {
   const available: Partial<WorkspaceConfig> = {
     ...data,
     captureException,
+    programsWithoutSandbox: () => data.programsWithoutSandbox,
   };
   // `as`, because this is not a whole config: every other key is a function
   // or live object on the main thread, reached only by the commands proxied

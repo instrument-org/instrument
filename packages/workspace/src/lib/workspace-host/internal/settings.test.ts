@@ -6,7 +6,7 @@ import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { dropsBetween, resetConnectionDrops } from "../../connection-drops";
 import { simulateSandboxOff } from "../../native-sandbox";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 
@@ -20,23 +20,13 @@ function internal() {
   return hostClientInProcess(context).internal;
 }
 
-const config = getWorkspaceConfig();
-
 afterEach(() => {
-  setWorkspaceConfig(config);
   simulateSandboxOff(undefined);
   resetConnectionDrops();
 });
 
-it("rewrites the running config and reports the sandbox as main asks", async () => {
-  // The one object the process runs on, as its composition root publishes it.
-  const running = { ...config, programsWithoutSandbox: false };
-  setWorkspaceConfig(running);
+it("reports the sandbox as main asks", async () => {
   const { settings } = internal();
-
-  await settings.allowProgramsWithoutSandbox({ allowed: true });
-  expect(getWorkspaceConfig()).toBe(running);
-  expect(running.programsWithoutSandbox).toBe(true);
 
   await settings.simulateSandboxOff({ off: "no-bubblewrap" });
   expect(await settings.sandboxOff()).toBe("no-bubblewrap");

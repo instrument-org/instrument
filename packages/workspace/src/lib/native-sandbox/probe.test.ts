@@ -33,7 +33,8 @@ vi.mock("node:child_process", async (importOriginal) => ({
 // no Seatbelt launcher keeps every wrapped command on sandbox-exec. Before the
 // workspace starts there is none, and reading it throws.
 const config = vi.hoisted(() => ({
-  programsWithoutSandbox: false,
+  isAllowed: false,
+  programsWithoutSandbox: () => config.isAllowed,
   started: true,
 }));
 
@@ -65,7 +66,7 @@ describe("the sandbox probe on macOS", () => {
   beforeEach(() => {
     vi.resetModules();
     execFileSync.mockReset();
-    config.programsWithoutSandbox = false;
+    config.isAllowed = false;
     config.started = true;
     vi.spyOn(console, "warn").mockImplementation(() => {});
     Object.defineProperty(process, "platform", { value: "darwin" });
@@ -120,7 +121,7 @@ describe("the sandbox probe on Linux", () => {
   beforeEach(() => {
     vi.resetModules();
     execFileSync.mockReset();
-    config.programsWithoutSandbox = false;
+    config.isAllowed = false;
     config.started = true;
     vi.spyOn(console, "warn").mockImplementation(() => {});
     Object.defineProperty(process, "platform", { value: "linux" });
@@ -152,7 +153,7 @@ describe("the sandbox probe on Linux", () => {
       expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
         NativeSandboxUnavailableError,
       );
-      config.programsWithoutSandbox = true;
+      config.isAllowed = true;
       expect(wrapNativeCommand("cat", ["x"], reach).kind).toBe("unwrapped");
     },
   );

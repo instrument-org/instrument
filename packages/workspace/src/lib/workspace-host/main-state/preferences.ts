@@ -18,8 +18,8 @@ type PreferencesConfig = Pick<
 
 /**
  * The person's settings and the app's Developer flags as the host reads
- * them synchronously: each answer of the config's `isFeatureOn` and `may*`
- * functions, as main answers it now.
+ * them synchronously: each answer of the config's `isFeatureOn`, `may*` and
+ * `programsWithoutSandbox` functions, as main answers it now.
  */
 export interface PreferencesState {
   preferences: {
@@ -31,7 +31,6 @@ export interface PreferencesState {
     mayOfferFeedback: boolean;
     mayShareActions: boolean;
     maySuggestNextMessage: boolean;
-    /** The config's `programsWithoutSandbox`, read where the host's config is built. */
     programsWithoutSandbox: boolean;
     /** The default model Settings stores, and what it stands in for (`storedDefaultModel`). */
     storedDefaultModel: ReturnType<
@@ -59,7 +58,7 @@ export function preferencesStateOf(
       mayOfferFeedback: config.mayOfferFeedback?.() ?? true,
       mayShareActions: config.mayShareActions?.() ?? true,
       maySuggestNextMessage: config.maySuggestNextMessage?.() ?? true,
-      programsWithoutSandbox: config.programsWithoutSandbox === true,
+      programsWithoutSandbox: config.programsWithoutSandbox?.() ?? false,
       storedDefaultModel: config.storedDefaultModel?.read() ?? {},
     },
   };
@@ -76,6 +75,7 @@ export function preferencesReads(state: {
     | "mayOfferFeedback"
     | "mayShareActions"
     | "maySuggestNextMessage"
+    | "programsWithoutSandbox"
   >
 > {
   const now = () => state.current().preferences;
@@ -85,5 +85,6 @@ export function preferencesReads(state: {
     mayOfferFeedback: () => now().mayOfferFeedback,
     mayShareActions: () => now().mayShareActions,
     maySuggestNextMessage: () => now().maySuggestNextMessage,
+    programsWithoutSandbox: () => now().programsWithoutSandbox,
   };
 }

@@ -45,8 +45,6 @@ export const WORKER_CONFIG_KEYS = [
   "mxcExecPath",
   "nativeSandbox",
   "nodeExecEnv",
-  // The person's choice to run programs where no sandbox holds them.
-  "programsWithoutSandbox",
   // The Instrument folder, whose Files folder the shell names `INSTRUMENT_FILES`.
   "outputDir",
   "pnpmBinPath",
@@ -263,7 +261,10 @@ export type WireResult = Pick<
 export type WorkerConfig = Pick<
   WorkspaceConfig,
   (typeof WORKER_CONFIG_KEYS)[number]
->;
+> & {
+  /** Whether the person lets programs run where no sandbox holds them, as the command was sent. */
+  programsWithoutSandbox: boolean;
+};
 
 /** The error a `WireError` was made from, as near as one can be rebuilt. */
 export function fromWireError({

@@ -1163,6 +1163,7 @@ export const ANSWERED_IN_HOST = {
   "modelRoutes.read": "host",
   "modelRoutes.remember": "host",
   "modelRoutes.unavailable": "mirror",
+  programsWithoutSandbox: "mirror",
   refreshExpiredCredentials: "host",
   replaceRefusedCredential: "host",
   requestDownload: "host",

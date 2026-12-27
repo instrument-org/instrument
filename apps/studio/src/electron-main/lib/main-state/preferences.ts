@@ -18,9 +18,8 @@ import { isEqual } from "radashi";
 function preferencesNow(): PreferencesState["preferences"] {
   return preferencesStateOf({
     appSettings: agentSettings,
-    programsWithoutSandbox: getMachinePreferences().get(
-      "runProgramsWithoutSandbox",
-    ),
+    programsWithoutSandbox: () =>
+      getMachinePreferences().get("runProgramsWithoutSandbox"),
     isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
     mayOfferFeedback: () => getMachinePreferences().get("offerFeedback"),
     mayShareActions: () =>

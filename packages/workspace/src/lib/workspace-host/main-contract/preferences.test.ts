@@ -71,24 +71,27 @@ describe("the person's settings and flags the host reaches through main", () => 
   it("answers the flags and may reads from main's state, following each change main pushes", () => {
     const flags = new Set<string>(["guides"]);
     let keepsHistory = false;
+    let withoutSandbox = false;
     const main = mainConfig({
       isFeatureOn: (feature) => flags.has(feature),
       mayKeepHistory: () => keepsHistory,
-      programsWithoutSandbox: true,
+      programsWithoutSandbox: () => withoutSandbox,
     });
     const { host, state } = hostConfigOf(main);
 
     expect(host.isFeatureOn?.("guides")).toBe(true);
     expect(host.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.mayKeepHistory?.()).toBe(false);
-    expect(host.programsWithoutSandbox).toBe(true);
+    expect(host.programsWithoutSandbox?.()).toBe(false);
 
     flags.add("other_computers");
     keepsHistory = true;
+    withoutSandbox = true;
     state.update(preferencesStateOf(main));
 
     expect(host.isFeatureOn?.("other_computers")).toBe(true);
     expect(host.mayKeepHistory?.()).toBe(true);
+    expect(host.programsWithoutSandbox?.()).toBe(true);
   });
 
   it("answers what main's config leaves out as the workspace reads it absent", () => {
@@ -99,7 +102,7 @@ describe("the person's settings and flags the host reaches through main", () => 
     expect(host.mayShareActions?.()).toBe(true);
     expect(host.maySuggestNextMessage?.()).toBe(true);
     expect(host.mayKeepHistory?.()).toBe(true);
-    expect(host.programsWithoutSandbox).toBe(false);
+    expect(host.programsWithoutSandbox?.()).toBe(false);
     expect(host.appSettings).toBeUndefined();
   });
 

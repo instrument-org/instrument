@@ -253,10 +253,15 @@ export function createRemoteBash(
         checkAnswers(instance);
         try {
           const chatId = resolveChat(options.chatId);
+          const config = getWorkspaceConfig();
           instance.post({
             bashEnv: omit(options, ["remainingYieldMs"]),
             command,
-            config: pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
+            config: {
+              ...pick(config, WORKER_CONFIG_KEYS),
+              programsWithoutSandbox:
+                config.programsWithoutSandbox?.() ?? false,
+            },
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,

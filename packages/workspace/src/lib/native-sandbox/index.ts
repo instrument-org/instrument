@@ -66,14 +66,6 @@ export function simulateSandboxOff(off: SandboxOff | undefined): void {
   simulatedOff = off;
 }
 
-/**
- * Records the person's choice to let native commands run with no sandbox on
- * this computer where none holds them, which every later command reads.
- */
-export function allowProgramsWithoutSandbox(allowed: boolean): void {
-  getWorkspaceConfig().programsWithoutSandbox = allowed;
-}
-
 export function nativeSandboxOff(): SandboxOff | undefined {
   if (simulatedOff) {
     return simulatedOff;
@@ -207,7 +199,7 @@ function wrap(
   // No sandbox holds it: it runs only where the person chose that, and on
   // Windows, which Settings says has none until MXC can hold it.
   const runsAnyway =
-    getWorkspaceConfig().programsWithoutSandbox === true ||
+    getWorkspaceConfig().programsWithoutSandbox?.() === true ||
     (process.platform === "win32" && !failed);
   if (failed && !runsAnyway) {
     throw new NativeSandboxUnavailableError(file);

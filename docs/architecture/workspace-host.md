@@ -87,7 +87,7 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (5 rows: the browser's events and four of the copier's). |
 | `notice` | host to main | Told one way through the notice lane (20 rows). |
-| `mirror` | main to host | Read synchronously from the host's copy of main's state (27 functions). |
+| `mirror` | main to host | Read synchronously from the host's copy of main's state (28 functions). |
 | `host` | none | Answered in the host from its start, its own reads of the system and its own files (the model caches and routes among them), and the web search it makes of what main hands it for each (20 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |

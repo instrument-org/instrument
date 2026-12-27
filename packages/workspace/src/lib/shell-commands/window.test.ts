@@ -919,12 +919,13 @@ describe("window show, for something new", () => {
     `);
   });
 
-  it("still opens the page when no window answers", async () => {
+  it("doesn't say it opened a page no window answered for", async () => {
     stopAnswering();
     const result = await run({ timeoutMs: 20 }, "show", "https://example.com/");
 
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe("Opened https://example.com/.\n");
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("it did not answer in time.");
   });
 });
 
@@ -1254,12 +1255,19 @@ describe("window close, show and read on a tab", () => {
     );
   });
 
-  it("says nothing changed when no window answers", async () => {
+  it("says to look at the tabs when no window answers a change, and only that of a read", async () => {
     stopAnswering();
-    const result = await run({ timeoutMs: 20 }, "show", "tab_known");
+    const shown = await run({ timeoutMs: 20 }, "show", "tab_known");
+    expect(shown.exitCode).toBe(1);
+    expect(shown.stderr).toBe(
+      "instrument window: it did not answer in time. Look at the tabs before trying again.\n",
+    );
 
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("the window did not answer");
+    const listed = await run({ timeoutMs: 20 }, "list");
+    expect(listed.exitCode).toBe(1);
+    expect(listed.stderr).toBe(
+      "instrument window: the window did not answer.\n",
+    );
   });
 
   // Bare, it is asked for its usage, as every command made of subcommands is.

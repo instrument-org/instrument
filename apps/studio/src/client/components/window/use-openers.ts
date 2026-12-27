@@ -2276,6 +2276,11 @@ export function useOpeners({
     }
     const controller = new AbortController();
     const answerAsk = async (request: WindowTabRequest) => {
+      // Nobody waits for it: its agent was told to look at the tabs again,
+      // and may have asked for something else since.
+      if (request.deadline !== undefined && Date.now() > request.deadline) {
+        return;
+      }
       const answer = await latest.actOnTab(request).catch((error: unknown) => {
         captureException(error);
         return { error: "the window could not do that." };

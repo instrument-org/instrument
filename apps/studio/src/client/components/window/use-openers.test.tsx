@@ -683,6 +683,31 @@ describe("an agent's asks after one that goes wrong", () => {
   });
 });
 
+describe("an agent's ask the window gets to late", () => {
+  it("moves no tab once its deadline has passed, and the next is acted on", async () => {
+    const { result } = windowOnTwoSides();
+    agent.ask({
+      action: { kind: "show", tabId: RIGHT_BEHIND },
+      deadline: Date.now() - 1,
+      requestId: "late",
+    });
+    agent.ask({
+      action: { kind: "restore", tabId: "tab_gone" },
+      deadline: Date.now() + 60_000,
+      requestId: "in-time",
+    });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: "in-time" }),
+      );
+    });
+    expect(tabDone).toHaveBeenCalledOnce();
+    expect(result.current.windowTabs.layoutOf(GROUP).sides[1]?.up).not.toBe(
+      RIGHT_BEHIND,
+    );
+  });
+});
+
 describe("an app asked for in a tab of its own", () => {
   const APP = "/apps/github";
   const appTabs = (state: { tabs: readonly { href?: string; id: string }[] }) =>

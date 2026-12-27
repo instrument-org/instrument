@@ -40,7 +40,8 @@ export const WINDOW_TAB_TIMEOUT_MS: number = 2000;
  * Asks the window to act on its tabs and waits for its answer, or for the
  * wait to run out, which answers undefined: no window is there to ask. The
  * answer is listened for before the ask goes out, so a window that answers at
- * once is not missed. What the host answers itself from the tabs it keeps
+ * once is not missed. The ask carries the time the wait runs out, past which
+ * a window that gets to it late leaves the tabs as they are. What the host answers itself from the tabs it keeps
  * (`WorkspaceConfig.answerTabAsk`) goes to no window, and neither does what
  * an ask comes to for a page of the chat's with no tab (`actOnTablessPages`).
  *
@@ -78,11 +79,13 @@ export async function askWindow({
   const answers = publisher.subscribe("window.tabDone", {
     signal: controller.signal,
   });
+  const deadline = Date.now() + timeoutMs;
   const timer = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
   publisher.publish("window.tab", {
     action,
+    deadline,
     id: askedBy,
     requestId,
     ...(group ? { chatId: group } : {}),

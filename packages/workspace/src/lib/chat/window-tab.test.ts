@@ -225,3 +225,21 @@ it("lists the chat's pages with no tab while the chat is in no tab group", async
   // Which tabs stand in a group of the chat's is not known, rather than none.
   expect(tabs?.standing).toBeUndefined();
 });
+
+it("sends the window the time the ask is waited for until", async () => {
+  setWorkspaceConfig({ ...getWorkspaceConfig(), answerTabAsk: undefined });
+  const controller = new AbortController();
+  const asks = publisher.subscribe("window.tab", { signal: controller.signal });
+  const askedAt = Date.now();
+  const answer = askWindow({
+    action: { kind: "list" },
+    askedBy: otherChat,
+    group: otherChat,
+    timeoutMs: 20,
+  });
+  const { value: ask } = await asks.next();
+  expect(ask?.deadline).toBeGreaterThanOrEqual(askedAt + 20);
+  expect(ask?.deadline).toBeLessThanOrEqual(Date.now() + 20);
+  await expect(answer).resolves.toBeUndefined();
+  controller.abort();
+});

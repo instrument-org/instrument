@@ -105,7 +105,12 @@ import {
 
 const NAME = WINDOW_COMMAND.name;
 
-const NO_WINDOW = "the window did not answer, so no tab changed.";
+/** A change the window gave no answer to, which it may have begun in time. */
+const NO_ANSWER =
+  "it did not answer in time. Look at the tabs before trying again.";
+
+/** Something read from the tabs that the window gave no answer to. */
+const NOT_READ = "the window did not answer.";
 
 /** Changing what the person sees is the chat's. */
 const CHATS = { roleRefusal: WINDOW_IS_THE_CHATS, roles: ["chat"] } as const;
@@ -454,7 +459,7 @@ export const windowList = defineCapability({
   async run({ all, group }, ctx) {
     const answer = await ask({ kind: "list" }, ctx);
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NOT_READ);
     }
     if (answer.error) {
       throw new Error(answer.error);
@@ -555,7 +560,7 @@ export const windowRead = defineCapability({
     }
     const answer = await ask({ kind: "read", tabId: tab }, ctx);
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NOT_READ);
     }
     if (answer.error) {
       throw new Error(answer.error);
@@ -810,7 +815,7 @@ async function showOne(
       { ...(front ? { front } : {}), kind: "show", tabId: arg },
       ctx,
     );
-    const error = answer ? answer.error : NO_WINDOW;
+    const error = answer ? answer.error : NO_ANSWER;
     // By the id agents name the tab by, where the agent named its page's.
     const shown = answer?.tabId ?? arg;
     if (answer?.unshown) {
@@ -875,10 +880,13 @@ async function showOne(
     },
     ctx,
   );
-  if (answer?.error) {
+  if (!answer) {
+    return { failed: true, said: NO_ANSWER, target: arg };
+  }
+  if (answer.error) {
     return { failed: true, said: answer.error, target: arg };
   }
-  if (answer?.unopened) {
+  if (answer.unopened) {
     const listed = await ask({ kind: "list" }, ctx);
     return {
       failed: true,
@@ -894,18 +902,16 @@ async function showOne(
       target: arg,
     };
   }
-  const tabId = answer?.tabId;
-  noteOpenedPage(answer?.targetId ?? tabId);
+  const tabId = answer.tabId;
+  noteOpenedPage(answer.targetId ?? tabId);
   if (forWork && tabId !== undefined) {
-    await keepTabForWork(tabId, answer?.targetId, ctx);
+    await keepTabForWork(tabId, answer.targetId, ctx);
   }
-  // With no window to answer the page still counts as opened: it is the
-  // tab's id that is missing, not the page.
   const place =
     tabId === undefined
       ? undefined
       : ((await placeOf(tabId, ctx)) ??
-        (answer?.behind
+        (answer.behind
           ? "hidden behind another tab, since the user is working on that side"
           : undefined));
   // A page on the site of an app that needs a sign-in says the page's
@@ -1100,7 +1106,7 @@ async function replace(
     { ...(anyway ? { anyway } : {}), kind: "replace", tabId, target },
     ctx,
   );
-  const error = answer ? answer.error : NO_WINDOW;
+  const error = answer ? answer.error : NO_ANSWER;
   if (error !== undefined) {
     return { failed: true, said: error, target: arg };
   }
@@ -1179,7 +1185,7 @@ export const windowClose = defineCapability({
         { ...(anyway ? { anyway } : {}), kind: "close", tabId },
         ctx,
       );
-      const error = answer ? answer.error : NO_WINDOW;
+      const error = answer ? answer.error : NO_ANSWER;
       if (answer?.workedIn !== undefined) {
         outcomes.push({
           failed: true,
@@ -1241,7 +1247,7 @@ async function stepTab(
     ctx,
   );
   if (!answer) {
-    throw new Error(NO_WINDOW);
+    throw new Error(NO_ANSWER);
   }
   if (answer.error !== undefined) {
     throw new Error(answer.error);
@@ -1370,7 +1376,7 @@ async function closeGroup(
     { ...(anyway ? { anyway } : {}), group, kind: "closeGroup" },
     ctx,
   );
-  const error = answer ? answer.error : NO_WINDOW;
+  const error = answer ? answer.error : NO_ANSWER;
   if (error !== undefined) {
     return { failed: true, said: error, target: group };
   }
@@ -1431,7 +1437,7 @@ export const windowWait = defineCapability({
     }
     const own = await ask({ kind: "list" }, ctx);
     if (!own) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NOT_READ);
     }
     // By the id agents name the tab by, or its page's, which earlier builds
     // named a tab on an HTML file by. A page of the chat's with no tab is
@@ -1457,7 +1463,7 @@ export const windowWait = defineCapability({
     // A page that would come up over the tab they are working in stays
     // behind it, and the card brings it up when they press for it.
     const shown = await ask({ kind: "show", tabId: page.id }, ctx);
-    const failed = shown ? shown.error : NO_WINDOW;
+    const failed = shown ? shown.error : NO_ANSWER;
     if (failed !== undefined) {
       throw new Error(
         `tab ${page.id} could not be shown, so no card was raised: ${failed}`,
@@ -1534,7 +1540,7 @@ export const windowGroup = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NO_ANSWER);
     }
     if (answer.workedIn !== undefined) {
       throw new Error(
@@ -1546,7 +1552,7 @@ export const windowGroup = defineCapability({
       );
     }
     if (answer.error !== undefined || answer.group === undefined) {
-      throw new Error(answer.error ?? NO_WINDOW);
+      throw new Error(answer.error ?? NO_ANSWER);
     }
     const made = await groupById(answer.group, ctx);
     const words = made ? groupWords(made) : groupAddressOf(answer.group);
@@ -1639,7 +1645,7 @@ export const windowMove = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NO_ANSWER);
     }
     if (answer.error !== undefined) {
       throw new Error(answer.error);
@@ -1694,7 +1700,7 @@ export const windowJoin = defineCapability({
   async run({ group }, ctx) {
     const list = await ask({ kind: "list" }, ctx);
     if (!list) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NOT_READ);
     }
     const own = list.read?.layout;
     // As its window lists it, which names it as its sidebar row does.
@@ -1719,7 +1725,7 @@ export const windowJoin = defineCapability({
       { group: named.group.group.id, kind: "joinSides" },
       ctx,
     );
-    const error = answer ? answer.error : NO_WINDOW;
+    const error = answer ? answer.error : NO_ANSWER;
     if (error !== undefined) {
       throw new Error(error);
     }
@@ -1775,10 +1781,10 @@ export const windowNew = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NO_ANSWER);
     }
     if (answer.error !== undefined || answer.group === undefined) {
-      throw new Error(answer.error ?? NO_WINDOW);
+      throw new Error(answer.error ?? NO_ANSWER);
     }
     return `Opened a new window on the tab group ${groupAddressOf(answer.group)}.`;
   },
@@ -1806,7 +1812,7 @@ async function pinGroups(
     const { id } = named.group.group;
     const words = groupWords(named.group);
     const answer = await ask({ group: id, kind: "pinGroup", pinned }, ctx);
-    const error = answer ? answer.error : NO_WINDOW;
+    const error = answer ? answer.error : NO_ANSWER;
     outcomes.push(
       error === undefined
         ? {
@@ -1899,7 +1905,7 @@ export const windowName = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NO_ANSWER);
     }
     if (answer.error !== undefined) {
       throw new Error(answer.error);
@@ -1972,7 +1978,7 @@ export const windowProject = defineCapability({
         },
         ctx,
       );
-      const error = answer ? answer.error : NO_WINDOW;
+      const error = answer ? answer.error : NO_ANSWER;
       outcomes.push(
         error === undefined
           ? {
@@ -2039,7 +2045,7 @@ export const windowPlace = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NO_ANSWER);
     }
     if (answer.error !== undefined) {
       throw new Error(answer.error);
@@ -2228,7 +2234,7 @@ export const windowHistory = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NOT_READ);
     }
     if (answer.error !== undefined) {
       throw new Error(answer.error);
@@ -2369,7 +2375,7 @@ export const windowRestore = defineCapability({
       ctx,
     );
     if (!answer) {
-      throw new Error(NO_WINDOW);
+      throw new Error(NO_ANSWER);
     }
     if (answer.error !== undefined) {
       throw new Error(answer.error);

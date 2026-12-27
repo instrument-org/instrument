@@ -248,6 +248,8 @@ export type WindowTabAction = z.output<typeof WindowTabActionSchema>;
 /** One ask as the window receives it: the action, a request id its answer comes back under, and the chat it belongs to. */
 export const WindowTabRequestSchema = z.object({
   action: WindowTabActionSchema,
+  /** When the ask stops being waited for, in milliseconds since the epoch on this computer's clock: the window does nothing for it from then on. Absent, it is acted on whenever it comes. */
+  deadline: z.number().optional(),
   requestId: z.string(),
   /** The chat the tab belongs to; absent outside one. */
   chatId: ChatIdSchema.optional(),

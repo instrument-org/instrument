@@ -648,7 +648,9 @@ class ModelPicks {
    * (`setAsideDamagedRecords`), the kind was taken before and may have changed
    * since. A chat model is then taken again only where the log's newest change
    * is to it, and an image or video model, which the app clears with no line,
-   * never is. The store has what somebody chose since.
+   * never is. The store has what somebody chose since, but not that a model
+   * stood in for it, so a stand-in is taken again too where the log has no
+   * change at all, as for a person who keeps no history.
    */
   async #takenFrom(kind: ModelKind): Promise<KeptModel> {
     const { name, old: from } = KINDS[kind];
@@ -687,7 +689,8 @@ class ModelPicks {
       throw error;
     }
     if (change?.kind !== "setting" || change.value !== modelWords(model)) {
-      return isTakenBefore ? {} : nobodys;
+      const mayHaveChanged = insteadOf === undefined || change !== undefined;
+      return isTakenBefore && mayHaveChanged ? {} : nobodys;
     }
     if (insteadOf !== undefined) {
       return nobodys;

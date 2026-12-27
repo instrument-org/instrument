@@ -276,16 +276,32 @@ describe("the models an earlier build kept, once `agent-state.json` is set aside
     expect(stored(await openStore()).pick).toBe("unset");
   });
 
-  it("go on standing in for Instrument's, where nothing has changed that since", async () => {
+  it.each([
+    {
+      line: () => logged(GPT),
+      now: { from: "standIn", model: GPT },
+      what: "go on standing in for Instrument's, where the log's newest line is of that",
+    },
+    {
+      line: () => undefined,
+      now: { from: "standIn", model: GPT },
+      what: "go on standing in for Instrument's, where the log has no line, as with no history kept",
+    },
+    {
+      line: () => logged(OPUS, "app"),
+      now: { from: "own", model: AUTO },
+      what: "stand in for Instrument's no more, where the log's newest line is of another",
+    },
+  ])("$what", async ({ line, now }) => {
     write("preferences", {
       defaultModelStandsInFor: AUTO,
       defaultModelURI: GPT,
     });
-    logged(GPT);
+    line();
     await (await launch()).settle();
 
     await launchAfterDamage();
-    expect(inUse()).toMatchObject({ from: "standIn", model: GPT });
+    expect(inUse()).toMatchObject(now);
   });
 });
 

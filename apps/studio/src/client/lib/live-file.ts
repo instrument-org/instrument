@@ -4,6 +4,7 @@
  * leaving, and the watch that pulls the agent's writes in.
  */
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
+import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
@@ -154,8 +155,9 @@ export function createSaveQueue({
 }
 
 /**
- * Leaving is a save: the window hiding, the window closing, and, given the
- * editor's element, the caret going elsewhere. Returns the way to stop.
+ * Leaving is a save: the window hiding, the window closing or the app
+ * quitting (`before-leaving.ts`), and, given the editor's element, the caret
+ * going elsewhere. Returns the way to stop.
  */
 export function flushOnLeave(flush: () => Promise<void>, editor?: HTMLElement) {
   const onFocusOut = (e: FocusEvent) => {
@@ -171,16 +173,22 @@ export function flushOnLeave(flush: () => Promise<void>, editor?: HTMLElement) {
       void flush();
     }
   };
-  const onUnload = () => {
-    void flush();
+  // Each job runs once, and a close or a quit asked for can still be called
+  // off, so the job puts itself back for the next one.
+  let leave = () => {};
+  const flushBeforeLeaving = () => {
+    leave = finishBeforeLeaving(() => {
+      flushBeforeLeaving();
+      return flush();
+    });
   };
+  flushBeforeLeaving();
   editor?.addEventListener("focusout", onFocusOut);
   document.addEventListener("visibilitychange", onHide);
-  window.addEventListener("beforeunload", onUnload);
   return () => {
     editor?.removeEventListener("focusout", onFocusOut);
     document.removeEventListener("visibilitychange", onHide);
-    window.removeEventListener("beforeunload", onUnload);
+    leave();
   };
 }
 

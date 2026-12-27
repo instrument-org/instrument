@@ -87,15 +87,16 @@ export function runPictureJob<K extends PictureJobKind>(
   const thread = pictureWorker(factory);
   const id = nextId++;
   return new Promise((resolve, reject) => {
+    // First, so a job that can't be posted leaves nothing waiting on it.
+    thread.postMessage(
+      { id, input, kind } satisfies PictureJobMessage<K>,
+      buffersOf(handOver),
+    );
     waiting.set(id, {
       reject,
       // The worker answers each job with its own kind's output (`doPictureJob`).
       resolve: resolve as (output: unknown) => void,
     });
     thread.ref();
-    thread.postMessage(
-      { id, input, kind } satisfies PictureJobMessage<K>,
-      buffersOf(handOver),
-    );
   });
 }

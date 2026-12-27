@@ -1,10 +1,12 @@
 import { usePageZoom } from "@/client/lib/page-zoom";
 import { useAtomValue, useSetAtom } from "jotai";
+import { useHydrateAtoms } from "jotai/utils";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   sidebarWidthAtom,
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
+import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { type useWindowTabs } from "./window-tabs";
 import {
   sidePanelRoomOf,
@@ -19,15 +21,35 @@ import {
   takePanelPickAcross,
 } from "./side-panel-state";
 
+/** The width a group and its side panel share: the window past the sidebar, less the ground on both sides of the card. */
+function roomPastSidebar(sidebarWidth: number) {
+  return window.innerWidth - sidebarWidth - 2 * WINDOW_CARD_GAP;
+}
+
+/**
+ * Decides the side panel's room as the window is first rendered, so a window
+ * too narrow for the panel opens without it. Called before anything reads
+ * the room (`useSidePanel`); `useSidePanelRoom` decides from then on.
+ */
+export function useSidePanelRoomAtStart(isSidebarOpen: boolean) {
+  const sidebarWidth = useAtomValue(sidebarWidthAtom);
+  const panelWidth = useAtomValue(sidePanelWidthAtom);
+  const room = roomPastSidebar(isSidebarOpen ? sidebarWidth : 0);
+  useHydrateAtoms([
+    [sidePanelRoomAtomOf(1), sidePanelRoomOf(room, panelWidth, 1)],
+    [sidePanelRoomAtomOf(2), sidePanelRoomOf(room, panelWidth, 2)],
+    [sidesFitAtomOf(1), sidesFitBesidePanel(room, panelWidth, 1)],
+    [sidesFitAtomOf(2), sidesFitBesidePanel(room, panelWidth, 2)],
+  ]);
+}
+
 export function useSidePanelRoom({
   groupUp,
   isSidebarOpen,
-  rowElement,
   windowTabs,
 }: {
   groupUp: string | undefined;
   isSidebarOpen: boolean;
-  rowElement: HTMLDivElement | null;
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const sidebarWidth = useAtomValue(sidebarWidthAtom);
@@ -63,15 +85,7 @@ export function useSidePanelRoom({
   // The room as last read, by a resize or as the layout settled.
   const sidePanelRoomRead = useRef<boolean>(undefined);
   const readSidePanelRoom = useEffectEvent(() => {
-    if (!rowElement) {
-      return undefined;
-    }
-    const style = getComputedStyle(rowElement);
-    const room =
-      window.innerWidth -
-      (isSidebarOpen ? sidebarWidth : 0) -
-      Number.parseFloat(style.marginLeft) -
-      Number.parseFloat(style.marginRight);
+    const room = roomPastSidebar(isSidebarOpen ? sidebarWidth : 0);
     return {
       fits: sidesFitBesidePanel(room, sidePanelWidth, groupUpSides),
       hasRoom: sidePanelRoomOf(room, sidePanelWidth, groupUpSides),
@@ -83,7 +97,7 @@ export function useSidePanelRoom({
   const isSidesResizing = useAtomValue(sidesResizingAtom);
   const decideSidePanelRoom = useEffectEvent((isCrossing: boolean) => {
     const read = readSidePanelRoom();
-    if (read === undefined || isSidesResizing) {
+    if (isSidesResizing) {
       return;
     }
     setSidesFit(read.fits);
@@ -101,7 +115,7 @@ export function useSidePanelRoom({
   // As the window opens and as the app zooms, the room decides outright.
   useEffect(() => {
     decideSidePanelRoom(false);
-  }, [rowElement, zoom]);
+  }, [zoom]);
   useEffect(() => {
     const resized = () => {
       decideSidePanelRoom(true);
@@ -122,11 +136,7 @@ export function useSidePanelRoom({
   }, [isSidebarOpen]);
   const putAwayForSplit = useEffectEvent((group: string) => {
     const read = readSidePanelRoom();
-    if (
-      read !== undefined &&
-      !read.opensSplit &&
-      windowTabs.groupOwn[group]?.sidePanel === true
-    ) {
+    if (!read.opensSplit && windowTabs.groupOwn[group]?.sidePanel === true) {
       windowTabs.setGroupOwn(group, { sidePanel: undefined });
     }
   });
@@ -157,10 +167,8 @@ export function useSidePanelRoom({
   // once.
   useEffect(() => {
     const read = readSidePanelRoom();
-    sidePanelRoomRead.current = read?.hasRoom;
-    if (read) {
-      setSidesFit(read.fits);
-      setOtherSidesFit(read.otherFits);
-    }
-  }, [rowElement, setOtherSidesFit, setSidesFit, sidePanelWidth, sidebarWidth]);
+    sidePanelRoomRead.current = read.hasRoom;
+    setSidesFit(read.fits);
+    setOtherSidesFit(read.otherFits);
+  }, [setOtherSidesFit, setSidesFit, sidePanelWidth, sidebarWidth]);
 }

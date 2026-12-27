@@ -114,7 +114,10 @@ import { useChatChrome } from "./use-chat-chrome";
 import { KeepSidebar } from "./keep-sidebar";
 import { useListedDrafts } from "./use-listed-drafts";
 import { useRowElement } from "./use-row-element";
-import { useSidePanelRoom } from "./use-side-panel-room";
+import {
+  useSidePanelRoom,
+  useSidePanelRoomAtStart,
+} from "./use-side-panel-room";
 import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
@@ -144,6 +147,7 @@ export function WindowShell({
   useHeldChordHints();
   useMoveChatStarsToBookmarks();
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
+  useSidePanelRoomAtStart(isSidebarOpen);
   const groupUp = useRouterState({
     select: (routerState) => groupOfHref(routerState.location.href),
   });
@@ -229,10 +233,10 @@ export function WindowShell({
     setDefaultModelChoice,
   ] = useDefaultModelURI();
   const drafts = useAtomValue(draftsAtom);
-  const { rowElement, setRowElement } = useRowElement();
+  const { setRowElement } = useRowElement();
   const [browser, setBrowser] = useState<BrowserTabsHandle | null>(null);
   const windowTabs = useWindowTabs();
-  useSidePanelRoom({ groupUp, isSidebarOpen, rowElement, windowTabs });
+  useSidePanelRoom({ groupUp, isSidebarOpen, windowTabs });
   // Every screen a group's tab stands on is walked by a router of its own.
   useGroupTabRouters(windowTabs.allTabs, windowTabs.screenMoved);
 

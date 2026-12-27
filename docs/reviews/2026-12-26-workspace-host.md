@@ -121,11 +121,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### N. Process-global `refusedOpens` in `watcher-worker/client.ts` poisons later watches after a folder is created or recreated
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [client.ts:123](/packages/workspace/src/lib/watcher-worker/client.ts#L123), [client.ts:248](/packages/workspace/src/lib/watcher-worker/client.ts#L248)
 - What: When a worker `fs.watch(dir)` fails at open (`atOpen: true`, e.g. `ENOENT`), `refusedOpens.set(dir, error)` caches the error process-wide. `folder-watch.ts` sees the folder is gone and switches to `afterFolderAppears` without calling `arm()`, leaving `dir` in `refusedOpens` indefinitely. When `dir` is later created/recreated, `watch(dir, ...)` hits the stale `refusedOpens` entry and synchronously throws `ENOENT`, causing `folder-watch.ts` to leave `dir` unwatched.
 - Fix: Drop the sticky process-global `refusedOpens` map (or expire entries after a short window / scope retries per caller).
+- Note: the entry was thrown once and then gone, so a folder missed its watch until a later read found a change in it: up to a minute late in `watchFolder`, and in Files a folder read every 4 seconds rather than watched while it stayed open.
 
 ### O. Race between `schedules.runs` and `events.chatSettles` drops scheduled-run completion notifications when the app is in front
 

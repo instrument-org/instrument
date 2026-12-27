@@ -52,7 +52,9 @@ let nextId = 1;
  * would have, so a caller that sets a failed watch up again (`watchFolder`,
  * `liveComputerFolder`) gives the folder up at its second try, as it does
  * where `fs.watch` throws, rather than trying again each time the failure
- * arrives.
+ * arrives. A folder that was not there (`ENOENT`) is not kept: a caller that
+ * sets a failed watch up again looks for the folder first, so its next open
+ * is of one made since.
  */
 const refusedOpens = new Map<string, WatcherError>();
 
@@ -85,8 +87,8 @@ export function setWatcherWorkerFactory(
  * (tests, scripts), it is `fs.watch` on this thread.
  *
  * A failure to open (a path that is not there included) and every later one
- * is the watch's `error`, after which it is closed, and a failure to open is
- * thrown here at the path's next open too (`refusedOpens`). The watch opens
+ * is the watch's `error`, after which it is closed, and a failure to open a
+ * path that is there is thrown here at its next open too (`refusedOpens`). The watch opens
  * in the worker just after this returns, so a change in between may go
  * unreported, as one does while a macOS watcher's stream starts.
  *
@@ -245,7 +247,7 @@ function runningWorker(
       const watcher = started.watchers.get(note.id);
       if (note.t === "error") {
         ended = started.watchers.delete(note.id) || ended;
-        if (note.atOpen && watcher) {
+        if (note.atOpen && watcher && note.error.code !== "ENOENT") {
           refusedOpens.set(watcher.path, note.error);
         }
       }

@@ -85,7 +85,7 @@ describe("watch with a watcher worker", () => {
     expect(watchers.opened).toBe(0);
   });
 
-  it("ends a watch of a folder that is not there with ENOENT, and throws it at the folder's next open", async () => {
+  it("ends a watch of a folder that is not there with ENOENT, and watches it once it is made", async () => {
     setWatcherWorkerFactory(startWorker);
     const missing = path.join(dir, "missing");
     const errors: Error[] = [];
@@ -96,9 +96,16 @@ describe("watch with a watcher worker", () => {
     await vi.waitFor(() => {
       expect(errors).toEqual([expect.objectContaining({ code: "ENOENT" })]);
     }, WAIT);
-    expect(() => watch(missing, () => undefined)).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
+    fs.mkdirSync(missing);
+    const heard: (null | string)[] = [];
+    const made = watch(missing, (_event, filename) => {
+      heard.push(filename);
+    });
+    await vi.waitFor(() => {
+      fs.writeFileSync(path.join(missing, "notes.txt"), String(Date.now()));
+      expect(heard).toContain("notes.txt");
+    }, WAIT);
+    made.close();
   });
 
   it("ends a watch with the error the worker's watch ended with", async () => {

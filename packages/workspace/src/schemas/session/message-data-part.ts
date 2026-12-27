@@ -1974,7 +1974,7 @@ export namespace SessionMessageDataPart {
     name: z.string(),
     /** Which nudge of a run that stopped this is, from 1; absent on the run itself. */
     nudge: z.number().int().positive().optional(),
-    /** Run times passed by since the last run because that run was still going, in epoch ms. */
+    /** Run times that passed without a run since the last one, in epoch ms. */
     skipped: z.array(z.number()).optional(),
     /** The schedule's time zone, which its times read in. */
     timeZone: z.string(),

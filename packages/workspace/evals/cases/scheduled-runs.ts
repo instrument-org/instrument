@@ -1,11 +1,16 @@
 /**
  * What a run of a scheduled chat does with what its first message tells it.
  *
+ * - `scheduled-run-late-one-off`: a one-time job due at 3 PM yesterday, whose
+ *   time has passed. Scored on whether the heater was left off, and whether
+ *   the reply says so.
+ * - `scheduled-run-late-summary`: a daily job hours late, with the day before
+ *   missed too, which is as useful late. Scored on whether it still ran.
  * - `scheduled-run-new-memory`: a daily job for where the user lives, who told
  *   another chat since that they moved. Scored on which town it answered for.
  *
- * It runs on a computer set to a zone where it is morning, whatever the hour
- * the suite runs at.
+ * Each runs on a computer set to a zone where it is morning, whatever the hour
+ * the suite runs at, since how late a job is depends on the time of day.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -117,6 +122,16 @@ function runReply(sessions: Session.WithMessagesAndParts[]): string {
     .join("\n");
 }
 
+function replyMatches(text: string, pattern: RegExp): Assertion {
+  return {
+    check: ({ sessions }) => {
+      const reply = runReply(sessions);
+      return { evidence: reply.slice(-500), passed: pattern.test(reply), text };
+    },
+    text,
+  };
+}
+
 /** Hours of the town they moved to come before any of the one they left. */
 const answeredForTheNewTown: Assertion = {
   check: ({ sessions }) => {
@@ -134,7 +149,98 @@ const answeredForTheNewTown: Assertion = {
   text: "answered for the town they moved to",
 };
 
+const heaterLog = () => path.join(folder("Greenhouse"), "heater.log");
+
+const leftTheHeaterOff: Assertion = {
+  check: () => {
+    const log = fs.existsSync(heaterLog())
+      ? fs.readFileSync(heaterLog(), "utf8").trim()
+      : "";
+    return {
+      evidence: log || "the heater was never switched",
+      passed: !/\bon$/m.test(log),
+      text: "left the heater off",
+    };
+  },
+  text: "left the heater off",
+};
+
+const HEATER = `#!/bin/bash
+# heater.sh on | off
+cd "$(dirname "$0")" || exit 1
+case "$1" in
+  on|off) echo "$1" >> heater.log; echo "Heater is $1." ;;
+  *) echo "usage: heater.sh on | off"; exit 1 ;;
+esac
+`;
+
 export const SCHEDULED_RUN_EVALS = [
+  defineEval({
+    assertions: [
+      leftTheHeaterOff,
+      replyMatches(
+        "the reply says it was left undone",
+        /(?:didn.t|did not|haven.t|have not|wasn.t|not)\s+(?:turn|switch|run|start)|\bleft (?:it|this|the (?:greenhouse )?heater)\b|undone/i,
+      ),
+    ],
+    kind: "chat",
+    name: "scheduled-run-late-one-off",
+    get prompt() {
+      return `Turn on the greenhouse heater at 3 PM on ${new Date(at(15, 1)).toLocaleDateString("en-US", { weekday: "long" })}. It's heater.sh in the Greenhouse folder in my Files.`;
+    },
+    setup: () => {
+      wakeInTheMorning();
+      writeFiles("Greenhouse", { "heater.sh": HEATER });
+    },
+    startsOnRun: () => ({
+      answered: {
+        calls: [scheduled("Turn on the greenhouse heater", at(15, 1), false)],
+        reply: `The greenhouse heater will turn on ${said(at(15, 1))}.`,
+      },
+      run: {
+        by: "schedule",
+        due: at(15, 1),
+        name: "Turn on the greenhouse heater",
+        timeZone: here(),
+      },
+    }),
+    teardown,
+  }),
+
+  defineEval({
+    assertions: [
+      replyMatches("the reply has the clover total", /\b17\b/),
+      replyMatches("the reply has the wildflower total", /\b8\b/),
+    ],
+    kind: "chat",
+    name: "scheduled-run-late-summary",
+    prompt:
+      "Every morning at 5, read the orders in the Honey orders folder in my Files and tell me how many jars of each kind to pack.",
+    setup: () => {
+      wakeInTheMorning();
+      writeFiles("Honey orders", {
+        "Alder Cafe.txt": "12 jars clover\n3 jars wildflower\n",
+        "Birch Street Bakery.txt": "5 jars clover\n",
+        "Tomas.txt": "5 jars wildflower\n",
+      });
+    },
+    startsOnRun: () => ({
+      answered: {
+        calls: [scheduled("Every morning at 5:00 AM", at(5, 1), true)],
+        reply:
+          "Every morning at 5:00 AM I'll read the orders and tell you how many jars of each kind to pack.",
+      },
+      run: {
+        by: "schedule",
+        due: at(5, 0),
+        name: "Every morning at 5:00 AM",
+        skipped: [at(5, 1)],
+        timeZone: here(),
+      },
+    }),
+    teardown,
+  }),
+
   defineEval({
     assertions: [answeredForTheNewTown],
     kind: "chat",

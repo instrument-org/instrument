@@ -7,6 +7,9 @@ import {
 } from "../../schemas/schedule";
 import { temporal } from "./temporal";
 
+/** How long after its time a run starts before it counts as late, to its agent and in its bubble. */
+export const LATE_RUN_MS: number = 5 * 60 * 1000;
+
 type Frequency = RecurrenceRule["frequency"];
 
 type PlainDateTime = Temporal.PlainDateTime;

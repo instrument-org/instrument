@@ -1036,7 +1036,9 @@ const USER_TURN_NOTES = [
   noted("intent", ({ data }) => data.text),
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),
-  noted("scheduledRun", ({ data }) => scheduledRunModelNote(data)),
+  noted("scheduledRun", ({ data, metadata }) =>
+    scheduledRunModelNote(data, metadata.createdAt),
+  ),
   noted("appEvent", ({ data }, _context, parts) =>
     appEventModelNote(data, {
       inRun: parts.some((part) => part.type === "data-scheduledRun"),

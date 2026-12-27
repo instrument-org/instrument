@@ -1,3 +1,7 @@
+import { APP_NAME } from "@instrument-org/shared";
+import { formatDistanceStrict } from "date-fns/formatDistanceStrict";
+
+import { LATE_RUN_MS } from "../../lib/schedule/run-times";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { systemNote } from "./system-note";
 
@@ -20,16 +24,24 @@ function when(ms: number, timeZone: string): string {
 /**
  * What starts a run of a scheduled chat, as the agent reads it in place of
  * a message: which run, when it was due, what passed by, and that nobody is
- * waiting at the screen. A nudge says the run stopped before it finished.
+ * waiting at the screen. A run that started more than `LATE_RUN_MS` after it
+ * was due says how late it is, and leaves out a job only its own time made
+ * sense of. Why it is late is not recorded: a sleep or a quit most often, but
+ * also low memory, a queue of other runs, or a chat unarchived since. A nudge
+ * says the run stopped before it finished.
  */
-export function scheduledRunModelNote({
-  by,
-  due,
-  name,
-  nudge,
-  skipped = [],
-  timeZone,
-}: SessionMessageDataPart.ScheduledRunDataPart): string {
+export function scheduledRunModelNote(
+  {
+    by,
+    due,
+    name,
+    nudge,
+    skipped = [],
+    timeZone,
+  }: SessionMessageDataPart.ScheduledRunDataPart,
+  /** When the run started, which is when its note was written. */
+  startedAt: Date,
+): string {
   if (nudge !== undefined) {
     return systemNote`This scheduled run ("${name}") ended without finishing what the schedule is for (nudge ${nudge.toString()} of ${SCHEDULED_RUN_NUDGES.toString()}). Carry on with it, or say plainly why you can't.`;
   }
@@ -40,6 +52,13 @@ export function scheduledRunModelNote({
   const passed =
     skipped.length === 0
       ? ""
-      : ` The run${skipped.length === 1 ? "" : "s"} due ${skipped.map((ms) => when(ms, timeZone)).join(", ")} ${skipped.length === 1 ? "was" : "were"} skipped because the run before was still going.`;
-  return systemNote`${which}${passed} Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.`;
+      : ` The run${skipped.length === 1 ? "" : "s"} due ${skipped.map((ms) => when(ms, timeZone)).join(", ")} passed without running.`;
+  const isLate = due !== undefined && startedAt.getTime() - due > LATE_RUN_MS;
+  const late = isLate
+    ? ` It is now ${when(startedAt.getTime(), timeZone)}, so this run is ${formatDistanceStrict(startedAt, new Date(due))} late, most likely because the computer was asleep or ${APP_NAME} was closed.`
+    : "";
+  const job = isLate
+    ? "If the job only made sense at its own time, don't do it: say in one line that you left it undone and why. Otherwise do"
+    : "Do";
+  return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.`;
 }

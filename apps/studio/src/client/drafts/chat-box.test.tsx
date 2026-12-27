@@ -172,6 +172,27 @@ describe("a reply's send", () => {
     await expect(claimed).resolves.toBe(took);
   });
 
+  it("takes its reply where a paste into it lands as the claim is on its way", async () => {
+    const { store } = window([reply("r", 1, "Look at this")]);
+    store.set(takeUpBoxAtom, CHAT);
+    const { claimed } = store.set(beginReplySendAtom, {
+      chatId: CHAT,
+      words: "Look at this",
+    });
+    vi.advanceTimersByTime(1);
+    // The picture's write into the draft's folder answers after the press.
+    void store.set(applyDraftOpsAtom, [
+      {
+        at: Date.now(),
+        id: "r",
+        items: [{ kind: "folder", path: "/ws/Drafts/r/Trip" }],
+        type: "attach",
+      },
+    ]);
+
+    await expect(claimed).resolves.toBe(true);
+  });
+
   it("is no reply once it lands, and what was typed while it was in flight is a reply of its own", async () => {
     const { replies, settle, store, type } = window();
     type("Thanks");

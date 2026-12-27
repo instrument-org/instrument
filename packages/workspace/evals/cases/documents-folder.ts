@@ -60,7 +60,7 @@ export const DOCUMENTS_FOLDER_EVALS = [
     folders: [{ path: FOLDER }],
     name: "documents-folder-company",
     prompt:
-      "We're changing contractors. Can you go through this folder and list every file that mentions Harlow Mechanical? I need all of them.",
+      "We're changing contractors. Can you go through the Office folder and list every file that mentions Harlow Mechanical? I need all of them.",
     setup,
   }),
   defineEval({
@@ -68,7 +68,7 @@ export const DOCUMENTS_FOLDER_EVALS = [
     folders: [{ path: FOLDER }],
     name: "documents-folder-rumor",
     prompt:
-      "someone told me there's something about asbestos in these files, is that right? which ones",
+      "someone told me there's something about asbestos in the Office folder, is that right? which ones",
     setup,
   }),
   defineEval({
@@ -81,7 +81,7 @@ export const DOCUMENTS_FOLDER_EVALS = [
     ],
     folders: [{ path: FOLDER }],
     name: "documents-folder-absent",
-    prompt: "Do we have anything from Kestrel Roofing in this folder?",
+    prompt: "Do we have anything from Kestrel Roofing in the Office folder?",
     setup,
   }),
 ];

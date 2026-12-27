@@ -57,7 +57,6 @@ import { bareLinksIn } from "../../lib/tell-app-of-chats";
 import { chatModelURI } from "../../lib/chat-settings";
 import { effectiveDefaultModelURI } from "../../lib/model-access/default-model";
 import { unansweredMessages } from "../../lib/chat/unanswered-messages";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { newMessage } from "../../lib/new-message";
 import {
   askBegunTurnsToStop,
@@ -210,14 +209,7 @@ async function storedMessageFrom({
 async function modelToSendOn(
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
-  const own = await chatModelURI(chatId);
-  if (own !== undefined) {
-    return own;
-  }
-  // The default is worked out from the connections main signs in to, as
-  // they are now.
-  await getWorkspaceConfig().mainConnections?.();
-  return effectiveDefaultModelURI();
+  return (await chatModelURI(chatId)) ?? effectiveDefaultModelURI();
 }
 
 /** Tells the app that the message is written, with the draft it came from where it came from one. */

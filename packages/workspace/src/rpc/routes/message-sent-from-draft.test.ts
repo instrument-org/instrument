@@ -38,14 +38,11 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   },
 }));
 
-/** Whether main's connections were asked for, which the default is worked out from. */
-const connections = vi.hoisted(() => ({ read: false }));
 vi.mock(
   import("../../lib/model-access/default-model"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    effectiveDefaultModelURI: () =>
-      Promise.resolve(connections.read ? HAIKU : undefined),
+    effectiveDefaultModelURI: () => Promise.resolve(HAIKU),
   }),
 );
 
@@ -251,19 +248,8 @@ it("sends a draft whose words changed since, though its first message stands", a
   expect(await messagesOf(id, sessionId)).toEqual(["user", "user"]);
 });
 
-it("sends on the chat's own model where none is named, and else on the default as main's connections stand", async () => {
+it("sends on the chat's own model where none is named, and else on the default", async () => {
   const id = await chatFor();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    mainConnections: () => {
-      connections.read = true;
-      return Promise.resolve({
-        claudeAccountsRead: true,
-        providerConfigs: [],
-        unavailableProviders: [],
-      });
-    },
-  });
   await sender(id).send({ modelURI: undefined });
   forgetDraft("draft-1");
   expect(asked.at(-1)).toBe(HAIKU);

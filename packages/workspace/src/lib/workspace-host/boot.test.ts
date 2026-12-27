@@ -103,7 +103,6 @@ vi.mock(import("./main-contract"), async (importOriginal) => {
         hold: () => undefined,
         start,
         state,
-        takeIn: () => undefined,
       }),
       webSearch: unavailableWebSearchClient,
     }),
@@ -221,6 +220,7 @@ function makeMain() {
         return Promise.resolve({
           loginShellAnswered: true,
           programSearchPath: process.env.PATH ?? "",
+          setupAsks: false,
           values,
         });
       },

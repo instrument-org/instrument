@@ -11,7 +11,7 @@ type Features = Partial<Record<HostedFeature, FeatureAvailability>> & {
 };
 
 /** The account as the billing status gives it, as far as this reads it. */
-type Account = { state: string };
+type Account = { state: string; tier: string };
 
 /** How long `readAccountState` waits on the platform's answer. */
 const STATUS_DEADLINE_MS = 5000;
@@ -106,11 +106,12 @@ export async function readAccountState(): Promise<string | undefined> {
 }
 
 /**
- * The account's `state` as the last status read for this sign-in gave it,
- * undefined before one.
+ * The account's state and its plan's tier as the last status read for this
+ * sign-in gave them, undefined before one.
  */
-export function lastReadAccountState(): string | undefined {
-  return last?.token === getToken() ? last?.account?.state : undefined;
+export function lastReadAccount(): Account | undefined {
+  const account = last?.token === getToken() ? last?.account : undefined;
+  return account && { state: account.state, tier: account.tier };
 }
 
 /**

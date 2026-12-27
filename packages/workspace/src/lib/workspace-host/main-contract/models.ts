@@ -41,7 +41,6 @@ export function modelsFromMain(
   | "getUser"
   | "imageModelURI"
   | "keyFiles"
-  | "mainConnections"
   | "modelRoutes"
   | "noteConnections"
   | "noteDefaultModel"
@@ -56,7 +55,7 @@ export function modelsFromMain(
   const rows = main.client.models;
   return {
     accountState: {
-      lastRead: () => main.state.current().hosted.accountState,
+      lastRead: () => main.state.current().hosted.account,
       read: rows.accountState.read,
     },
     claudeAccount: {
@@ -83,11 +82,6 @@ export function modelsFromMain(
     getUser: rows.getUser,
     imageModelURI: () => mediaModelURIForUse("image-model"),
     keyFiles: rows.keyFiles,
-    mainConnections: async () => {
-      const now = await rows.mainConnections();
-      main.takeIn(now);
-      return now;
-    },
     modelRoutes: {
       ...modelRoutes,
       unavailable: () =>

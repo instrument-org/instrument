@@ -189,6 +189,17 @@ export function getSessionToken(origin: string): string | undefined {
   return getSessionStore().get("apiBearerTokens")?.[origin];
 }
 
+/** The last sign-in or sign-out this launch, and when, in ms. */
+let signInChange: { at: number; to: "signed-in" | "signed-out" } | undefined;
+
+/**
+ * The last sign-in kept or forgotten since the app launched. A token that
+ * isn't in the file, or can't be read from it, is no sign-out.
+ */
+export function lastSignInChange() {
+  return signInChange;
+}
+
 /** Keep `token` as the sign-in to the server at `origin`. */
 export function setSessionToken(origin: string, token: string) {
   const store = getSessionStore();
@@ -196,6 +207,7 @@ export function setSessionToken(origin: string, token: string) {
     ...store.get("apiBearerTokens"),
     [origin]: token,
   });
+  signInChange = { at: Date.now(), to: "signed-in" };
 }
 
 /**
@@ -212,4 +224,5 @@ export function forgetSessionToken(origin: string) {
     ),
   );
   store.set("apiBearerTokens", others);
+  signInChange = { at: Date.now(), to: "signed-out" };
 }

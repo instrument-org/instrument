@@ -35,8 +35,8 @@ const state = vi.hoisted(() => ({
   connected: [] as string[],
   disabled: [] as string[],
   failing: [] as string[],
-  /** The account's state as the last billing status read gave it. */
-  lastRead: undefined as string | undefined,
+  /** The account as the last billing status read gave it. */
+  lastRead: undefined as { state: string; tier: string } | undefined,
   log: [] as object[],
   /** What a billing status read answers now: "offline" for no answer. */
   reads: undefined as string | undefined,
@@ -111,7 +111,7 @@ function signIn(accountState: string | undefined) {
 
 /** A billing status read for this sign-in that found the account in `accountState`. */
 function recordHostedFeatures(_features: object, account: { state: string }) {
-  state.lastRead = account.state;
+  state.lastRead = { tier: "free", ...account };
 }
 
 /** A default as it stands, chosen by the app or the person. */

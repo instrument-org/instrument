@@ -87,7 +87,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 32;
+export const HOST_PROTOCOL_VERSION = 33;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -532,16 +532,13 @@ const hostedRows = {
  * The models: the routes kept in main's workspace state, the account and
  * its state, the key files main seals, what the sign-ins need of main, and
  * what a web search is sent with. The connections main signs in to the host
- * reads from its copy of main's state (`ModelsState`), asking for them
- * afresh where it must have what main changed just before
- * (`mainConnections`), and the account's last-read state from the hosted
- * features (`HostedState`).
+ * reads from its copy of main's state (`ModelsState`), and the account's
+ * last-read state from the hosted features (`HostedState`).
  */
 export type ModelsService = Pick<
   WorkspaceConfig,
   | "getUser"
   | "keyFiles"
-  | "mainConnections"
   | "noteConnections"
   | "noteDefaultModel"
   | "noteSignedOut"
@@ -558,7 +555,6 @@ const modelsRows = {
   claudeAccount: { status: "call", statusKnown: "call", usage: "call" },
   getUser: "call",
   keyFiles: { canSave: "call", read: "call", write: "call" },
-  mainConnections: "call",
   noteConnections: "notice",
   noteDefaultModel: "notice",
   noteSignedOut: "notice",
@@ -744,6 +740,8 @@ export interface HostSetupService {
   startValues(): Promise<{
     loginShellAnswered: boolean;
     programSearchPath: string;
+    /** Whether setup can still ask which AI to use (`startMovingDefaultModel`). */
+    setupAsks: boolean;
     values: StartValues;
   }>;
 }
@@ -976,7 +974,6 @@ export const WHY_IN_MAIN = {
   "services.models.keyFiles.canSave": "electron",
   "services.models.keyFiles.read": "electron",
   "services.models.keyFiles.write": "electron",
-  "services.models.mainConnections": "secret",
   "services.models.noteConnections": "main-store",
   "services.models.noteDefaultModel": "main-store",
   "services.models.noteSignedOut": "main-store",

@@ -1,12 +1,10 @@
 import { type AnyRouter, os, type } from "@orpc/server";
-import { isEqual } from "radashi";
 
 import { tellApp } from "../../agent-news";
 import { type ModelCaches } from "../../model-access/model-caches";
 import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
 import { type Snapshot } from "../../snapshot";
-import { applyMainStateChange } from "../main-state";
 import { appListsReads } from "../main-state/app-lists";
 import { browserReads } from "../main-state/browser";
 import { appCredentialsFromMain } from "./app-credentials";
@@ -138,17 +136,6 @@ export function configFromMain({
     hold: held.hold,
     start,
     state: held.state,
-    takeIn: (fields) => {
-      const sent = state.current();
-      const changed = Object.fromEntries(
-        Object.entries(fields).filter(
-          ([field, value]) => !isEqual(value, Reflect.get(sent, field)),
-        ),
-      );
-      if (Object.keys(changed).length > 0) {
-        applyMainStateChange(state, changed);
-      }
-    },
   };
   const hosted = hostedFromMain(parts);
   const models = modelsFromMain(parts);

@@ -140,6 +140,23 @@ describe("session store", () => {
     });
   });
 
+  it("names the last sign-in or sign-out since the launch, which a sign-in read from the file is not", async () => {
+    writeEncrypted({ apiBearerTokens: { "https://api.example": "kept" } });
+    const {
+      forgetSessionToken,
+      getSessionToken,
+      lastSignInChange,
+      setSessionToken,
+    } = await load();
+
+    expect(getSessionToken("https://api.example")).toBe("kept");
+    expect(lastSignInChange()).toBeUndefined();
+    forgetSessionToken("https://api.example");
+    expect(lastSignInChange()?.to).toBe("signed-out");
+    setSessionToken("https://api.example", "next");
+    expect(lastSignInChange()?.to).toBe("signed-in");
+  });
+
   it("copies a sign-in on the earlier domain to the same server's origin now", async () => {
     writeEncrypted({
       apiBearerTokens: {

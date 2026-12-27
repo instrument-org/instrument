@@ -1,12 +1,13 @@
 import {
   isHostedFeatureAvailable,
   isPlatformSearchForEveryModel,
-  lastReadAccountState,
+  lastReadAccount,
   nextHostedFeatureReset,
   onHostedFeaturesRecorded,
   readAccountState,
 } from "@/electron-main/lib/hosted-features";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { lastSignInChange } from "@/electron-main/stores/workspace/session";
 import { hostedStateOf } from "@instrument-org/workspace/electron";
 import { type HostedState } from "@instrument-org/workspace/workspace-host-protocol";
 
@@ -17,17 +18,19 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
 function hostedNow(): HostedState {
   return hostedStateOf({
-    accountState: { lastRead: lastReadAccountState, read: readAccountState },
+    accountState: { lastRead: lastReadAccount, read: readAccountState },
     isHostedFeatureAvailable,
     isPlatformSearchForEveryModel,
+    signInChange: lastSignInChange,
   });
 }
 
 /**
- * Main's state of the platform's hosted features, as the host reads it:
- * read again after each billing status read, each Instrument sign-in or
- * sign-out, and when a usage window the platform named comes back, and
- * after each call to main that may change it with no event (`check`).
+ * Main's state of the platform's hosted features and the account, as the
+ * host reads it: read again after each billing status read, each Instrument
+ * sign-in or sign-out, and when a usage window the platform named comes
+ * back, and after each call to main that may change it with no event
+ * (`check`).
  */
 export const hostedState = readOnChange<HostedState>({
   onChange: (readSoon) => {

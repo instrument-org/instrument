@@ -1,6 +1,5 @@
 import { pick } from "radashi";
 
-import { modelsStateOf } from "../../lib/workspace-host/main-state/models";
 import { notServedYetGroup } from "../../lib/workspace-host/not-served-yet";
 import {
   type MainServices,
@@ -24,8 +23,6 @@ export type MainAsConfig = Omit<
  * services beyond the config from `services`. A function `config` leaves
  * out answers that main has none, and a service beyond the config that
  * `services` leaves out answers that it is not served (`notServedYetGroup`).
- * Main's connections are read from `config`'s where it gives no
- * `mainConnections`.
  */
 export function servicesOfConfig(
   config: Omit<MainAsConfig, "apps"> & Partial<Pick<MainAsConfig, "apps">>,
@@ -44,15 +41,11 @@ export function servicesOfConfig(
     layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
     models: {
-      // Read from the config's own connections where it gives none, as
-      // main reads its own.
-      mainConnections: () => Promise.resolve(modelsStateOf(config)),
       ...pick(config, [
         "accountState",
         "claudeAccount",
         "getUser",
         "keyFiles",
-        "mainConnections",
         "noteConnections",
         "noteDefaultModel",
         "noteSignedOut",

@@ -87,6 +87,10 @@ describe("the host in a worker thread", () => {
     } satisfies StartValues;
     const errors: unknown[] = [];
     const config = {
+      accountState: {
+        lastRead: () => undefined,
+        read: () => Promise.resolve("signed-out"),
+      },
       apps: createMemoryAppsConfig(),
       browser: createStubBrowserConfig(),
       captureException: (error: unknown) => {
@@ -138,6 +142,7 @@ describe("the host in a worker thread", () => {
             Promise.resolve({
               loginShellAnswered: true,
               programSearchPath: process.env.PATH ?? "",
+              setupAsks: false,
               values,
             }),
         },

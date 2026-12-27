@@ -605,19 +605,6 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
-   * The connections main signs in to (Instrument's, with the sign-in's
-   * token, and Claude Code's accounts) and the accounts signed out without
-   * the person asking, read now. The host keeps them in its copy of main's
-   * state; it asks for them where it must have what main changed just
-   * before, as the default model calls main makes after a sign-in, and
-   * takes the answer into that copy.
-   */
-  mainConnections?: () => Promise<{
-    claudeAccountsRead: boolean;
-    providerConfigs: AIGatewayProviderConfig.Type[];
-    unavailableProviders: string[];
-  }>;
-  /**
    * Every connection there is, the ones turned off in Settings too, for
    * what turns one off or on. Absent, `getAIProviderConfigs` stands in.
    */
@@ -632,11 +619,11 @@ export interface WorkspaceConfig {
    * The Instrument account's `state`, as the platform's billing status gives
    * it: `read` asks the platform now (`signed-out` with no account, undefined
    * with no answer in time), and `lastRead` answers what the last status
-   * read for this sign-in said, undefined before one. Absent, the account's
-   * state is never known.
+   * read for this sign-in said, with the plan's tier, undefined before one.
+   * Absent, the account's state is never known.
    */
   accountState?: {
-    lastRead(): string | undefined;
+    lastRead(): { state: string; tier: string } | undefined;
     read(): Promise<string | undefined>;
   };
   /**

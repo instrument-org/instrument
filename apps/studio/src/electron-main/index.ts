@@ -11,11 +11,6 @@ import { captureServerException } from "@/electron-main/lib/capture-server-excep
 import { drawCornerDot } from "@/electron-main/lib/dev-dock-icon";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { startVideoProviderWatch } from "@/electron-main/lib/video-provider-watch";
-import {
-  isDefaultModelChosen,
-  setClaudeAccountDefaultModel,
-  setDefaultModel,
-} from "@/electron-main/lib/set-default-model";
 import { createFilesTogether } from "@/electron-main/lib/files-together";
 import {
   inArrivalOrder,
@@ -25,7 +20,6 @@ import {
   isSetupSettled,
   readSetupState,
   setupStateKnown,
-  setupStillAsks,
 } from "@/electron-main/lib/setup-state";
 import { startIdleRestart } from "@/electron-main/lib/idle-restart";
 import {
@@ -668,25 +662,7 @@ async function bootstrapPrimaryInstance() {
 
     // The Claude account is whatever the CLI says: someone installs it or signs
     // in from a terminal, then comes back to the app.
-    // A workspace with no model chosen yet runs on the subscription it found,
-    // else on what its sign-ins list, picked as signing in picks. Setup
-    // chooses as each account connects, so with none set this waits until it
-    // can no longer ask. One set that doesn't count as chosen gives way
-    // either way.
-    void (async () => {
-      const found = await refreshClaudeAccountStatus();
-      if (
-        found.kind === "signed-in" &&
-        !(await isDefaultModelChosen("launch"))
-      ) {
-        await setClaudeAccountDefaultModel();
-      }
-      await setDefaultModel({
-        atLaunch: true,
-        leavesUnset: setupStillAsks(),
-        replacing: "nothing",
-      });
-    })().catch(captureServerException);
+    void refreshClaudeAccountStatus();
     startVideoProviderWatch();
     void keepClaudeCodeCurrent();
     app.on("browser-window-focus", () => {

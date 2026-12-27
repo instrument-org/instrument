@@ -43,6 +43,7 @@ vi.mock("../tell-host", () => ({
     posted.push(message);
   },
 }));
+vi.mock("../setup-state", () => ({ setupStillAsks: () => true }));
 vi.mock("../file-open-target", () => ({
   findInstalledMacApps: (bundleIds: string[]) =>
     Promise.resolve(new Set(bundleIds.filter((id) => id.startsWith("on.")))),
@@ -65,6 +66,7 @@ describe("main's side of the host's setup", () => {
     expect(await service.startValues()).toEqual({
       loginShellAnswered: false,
       programSearchPath: "/saved/bin",
+      setupAsks: true,
       values,
     });
     await Promise.resolve();

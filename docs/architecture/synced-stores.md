@@ -94,7 +94,19 @@ A pick is written to the store and then to `agent-state.json`, and fails, with n
 
 Builds before this kept the default model in the machine folder's `preferences.json` (`defaultModelURI`, `defaultModelChoice`, `defaultModelStandsInFor`), and the image and video models in `image-model.json` (`imageModelURI`) and `video-model.json` (`videoModelURI`) beside it. Each kind is taken from there once, while `agent-state.json` has no field for it, and the old files stay as they were for an older build, whose later changes to them are not seen. The action log's newest line for that kind says whose it was: the person's, as of that line, or the app's, a sign-in's among them, since the log does not tell those apart. With no line for that model it is `unknown`, dated at the epoch. While the log can't be read, the old file's model is used and whose it was is asked again, with nothing written. While a file can't be read, what it has is unknown and not none: the app then stores no model of its own choosing, the model the store has for this computer is used, and the file is reported, tried again each minute and at each start, and never written over.
 
-Main asks the workspace's process to move the default as the Instrument account changes and at launch (`internal.models`), and is told the model kept, for the notice of a signed-out account (`noteDefaultModel`).
+The app moves the chat model on its own only as below. "Chosen" is what `isDefaultModelChosen` says: every model but one of Instrument's the app chose, while the account is in a state that gives way.
+
+| What changed | What becomes the default |
+| --- | --- |
+| Signed in to Instrument | One the connections list, only where nothing counts as chosen |
+| A plan or trial that runs Instrument's models | One the connections list, only where nothing is stored |
+| Signed out of Instrument, or the platform refused the sign-in | Another connection's, in place of one of Instrument's and of no other |
+| A plan that runs it | The one a stand-in with `until: "plan"` took the place of |
+| ChatGPT, Claude or Grok connected, and worth running on | The account's, only where nothing counts as chosen |
+| The workspace started, with Claude Code signed in | Claude's, only where nothing counts as chosen, while setup asks too |
+| The workspace started | One the connections list, only where nothing counts as chosen, and not while setup still asks with none stored |
+
+The workspace's process makes all of these itself: a connected account's as it connects (`connectAccount`), and the rest from what main's state says of the Instrument account and once Claude Code's status is known (`startMovingDefaultModel` in `lib/model-access/move-default-model.ts`). It follows how the account stands and not a message about it, so a change that came while the process was down is still followed; one that couldn't be saved is reported and tried again each minute. A sign-in or sign-out is followed once: `agent-state.json` has when the last one followed was (`defaultModelSignInChange`), so a process started again doesn't move a model picked since. Main is told the model kept, for the notice of a signed-out account (`noteDefaultModel`).
 
 ## Guides
 

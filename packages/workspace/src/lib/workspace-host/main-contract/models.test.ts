@@ -8,7 +8,6 @@ import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
-import { publisher } from "../../../rpc/publisher";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
@@ -52,7 +51,7 @@ function makeConfig() {
   const told: unknown[] = [];
   const config: Partial<WorkspaceConfig> = {
     accountState: {
-      lastRead: () => "trial-ended",
+      lastRead: () => ({ state: "trial-ended", tier: "free" }),
       read: () => Promise.resolve("active"),
     },
     apps: createMemoryAppsConfig(),
@@ -138,7 +137,10 @@ describe("the models service over a port", () => {
     );
     expect(host).not.toHaveProperty("modelCache");
 
-    expect(host.accountState?.lastRead()).toBe("trial-ended");
+    expect(host.accountState?.lastRead()).toEqual({
+      state: "trial-ended",
+      tier: "free",
+    });
     expect(await host.accountState?.read()).toBe("active");
     expect(await host.getUser?.()).toEqual({
       email: "sam@example.com",
@@ -170,30 +172,6 @@ describe("the models service over a port", () => {
     );
     expect(told).toEqual([{ searchRequestAsked: true }]);
     fetched.mockRestore();
-  });
-
-  it("asks main for its connections now, taking any it changed into the host's copy", async () => {
-    const { config } = makeConfig();
-    const { host, state } = linked(config);
-    // The copy before main's push of a sign-in has reached it.
-    state.update({ providerConfigs: [] });
-    const changed = vi.fn();
-    const stop = publisher.subscribe("models.changed", changed);
-
-    expect(await host.mainConnections?.()).toEqual({
-      claudeAccountsRead: true,
-      providerConfigs: [providerConfig("expired-key")],
-      unavailableProviders: ["chatgpt-signed-out"],
-    });
-
-    expect(host.getAIProviderConfigs()).toEqual([
-      providerConfig("expired-key"),
-    ]);
-    expect(changed).toHaveBeenCalledOnce();
-    // Nothing changed this time, so no list reads again.
-    await host.mainConnections?.();
-    expect(changed).toHaveBeenCalledOnce();
-    stop();
   });
 
   it("reads the routes from main once a run, and remembers one in the host at once, telling main to keep it", async () => {

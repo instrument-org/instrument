@@ -122,7 +122,8 @@ export function DeveloperErrors() {
   );
 }
 
-function ErrorsPanel({
+/** The errors as a list beside the whole of the one picked. */
+export function ErrorsPanel({
   label,
   onViewLog,
   version,

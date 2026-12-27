@@ -110,10 +110,6 @@ import { useRestartToUpdate } from "@/client/components/update-status-indicator"
 import { ProjectMark } from "@/client/components/window/project-mark";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
-import {
-  developerStripHiddenAtom,
-  toggleDeveloperStrip,
-} from "@/client/atoms/developer-strip";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   locateTypedPath,
@@ -462,7 +458,6 @@ export function useCommandMenuRows({
   const toggleDevTools = useMutation(
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
-  const isStripHidden = useAtomValue(developerStripHiddenAtom);
   const pageBehind = useAtomValue(commandMenuPageAtom);
   const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
@@ -611,14 +606,6 @@ export function useCommandMenuRows({
               setDeveloperMode.mutate({ enabled: false });
               toast("Developer mode off");
             },
-          },
-          {
-            icon: <WrenchIcon />,
-            id: "toggle-developer-strip",
-            label: isStripHidden
-              ? "Show Developer Strip"
-              : "Hide Developer Strip",
-            run: toggleDeveloperStrip,
           },
           {
             icon: <WrenchIcon />,

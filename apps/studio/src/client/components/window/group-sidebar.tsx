@@ -1,4 +1,7 @@
+import { HAS_DEVELOPER_STRIP } from "@/client/atoms/developer-strip";
 import { featuresAtom } from "@/client/atoms/features";
+import { DeveloperVersion } from "@/client/components/developer-strip/developer-version";
+import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import {
@@ -1685,12 +1688,13 @@ const FOOT_DROPS = ["[data-foot-feedback]"];
  * The sidebar's foot: the person signed in, or Settings when nobody is,
  * either opening Settings and each a link to it as well (`useScreenLink`),
  * though on a Mac a press on it that moves drags the window, not the link;
+ * with a released build's version under it in developer mode (`DeveloperVersion`);
  * then an update that needs seeing to, Feedback, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
  * row's does.
  */
 function SidebarFoot() {
   const rowRef = useRef<HTMLDivElement>(null);
-  const accountRef = useRef<HTMLButtonElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
   const accountNeedRef = useRef<HTMLSpanElement>(null);
   useDropToFit({
     content: accountNeedRef,
@@ -1706,60 +1710,70 @@ function SidebarFoot() {
     title: SCREENS.settings.title,
   });
   const windowDrag = useWindowDragPress();
+  const isDeveloperMode = useDeveloperMode();
+  const showsVersion = isDeveloperMode && !HAS_DEVELOPER_STRIP;
+  // The name makes room under it for the version.
+  const nameClass = cn(
+    "min-w-0 truncate text-[13px] font-medium",
+    showsVersion && "-translate-y-[7px]",
+  );
   return (
     <div
       className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
       ref={rowRef}
     >
-      <button
-        className="relative flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
-        {...settings}
-        {...(windowDrag.isOn
-          ? {
-              onClick: (event: React.MouseEvent<HTMLElement>) => {
-                if (!windowDrag.endedInDrag(event)) {
-                  settings.onClick(event);
-                }
-              },
-              onPointerDown: windowDrag.onPointerDown,
-              onPointerMove: windowDrag.onPointerMove,
-            }
-          : {})}
-        ref={accountRef}
-        type="button"
-      >
-        {/* The room the account keeps: its picture and the start of a name,
+      <div className="relative min-w-0 flex-1" ref={accountRef}>
+        <button
+          className="relative flex h-9 w-full items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
+          {...settings}
+          {...(windowDrag.isOn
+            ? {
+                onClick: (event: React.MouseEvent<HTMLElement>) => {
+                  if (!windowDrag.endedInDrag(event)) {
+                    settings.onClick(event);
+                  }
+                },
+                onPointerDown: windowDrag.onPointerDown,
+                onPointerMove: windowDrag.onPointerMove,
+              }
+            : {})}
+          type="button"
+        >
+          {/* The room the account keeps: its picture and the start of a name,
             so a long name is cut short before Feedback goes. */}
-        <span
-          aria-hidden
-          className="pointer-events-none invisible absolute left-0 h-0 w-28"
-          ref={accountNeedRef}
-        />
-        {user ? (
-          <>
-            <Avatar className="size-6 rounded-md">
-              <AvatarImage alt="" src={user.image ?? undefined} />
-              <AvatarFallback className="rounded-md text-[10px]">
-                {getInitials(user.name)}
-              </AvatarFallback>
-            </Avatar>
-            <span className="min-w-0 truncate text-[13px] font-medium">
-              {user.name}
-            </span>
-          </>
-        ) : (
-          !isPending && (
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none invisible absolute left-0 h-0",
+              showsVersion ? "w-34" : "w-28",
+            )}
+            ref={accountNeedRef}
+          />
+          {user ? (
             <>
-              <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
-                <GearSixIcon className="size-4" />
-              </span>
-              <span className="min-w-0 truncate text-[13px] font-medium">
-                Settings
-              </span>
+              <Avatar className="size-6 rounded-md">
+                <AvatarImage alt="" src={user.image ?? undefined} />
+                <AvatarFallback className="rounded-md text-[10px]">
+                  {getInitials(user.name)}
+                </AvatarFallback>
+              </Avatar>
+              <span className={nameClass}>{user.name}</span>
             </>
-          )
+          ) : (
+            !isPending && (
+              <>
+                <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
+                  <GearSixIcon className="size-4" />
+                </span>
+                <span className={nameClass}>Settings</span>
+              </>
+            )
+          )}
+        </button>
+        {showsVersion && (
+          <DeveloperVersion className="absolute bottom-0.5 left-8 max-w-[calc(100%-2rem)]" />
         )}
-      </button>
+      </div>
       <UpdateStatusIndicator />
       <FeedbackButton />
       <HistoryButton />

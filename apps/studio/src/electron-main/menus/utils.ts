@@ -240,11 +240,6 @@ export function createDevToolsMenu({
                 ...menuSymbol("ladybug"),
               },
               { ...shortcutMenuItem("captureWindow"), ...menuSymbol("camera") },
-              {
-                click: commandsFocusedWindow("toggleDeveloperStrip"),
-                label: "Toggle Developer Strip",
-                ...menuSymbol("rectangle.bottomhalf.filled"),
-              },
             ]
           : []),
         { type: "separator" as const },

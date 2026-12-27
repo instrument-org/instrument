@@ -32,14 +32,6 @@ vi.mock("@/client/rpc/client", async () => ({
   ),
 }));
 
-vi.mock("@/client/components/theme-provider", () => ({
-  useTheme: () => ({
-    resolvedTheme: "dark",
-    setTheme: () => {},
-    theme: "dark",
-  }),
-}));
-
 vi.mock("@/client/components/setup/use-setup-state", () => ({
   useFinishSetup: () => () => {},
   useIsSetupUp: () => false,

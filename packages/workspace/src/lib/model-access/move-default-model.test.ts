@@ -703,11 +703,14 @@ describe("what moves the default model", () => {
     hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
     readClaude();
     start();
-    await new Promise(setImmediate);
+    await vi.waitFor(() => {
+      expect(state.isClaudeRead).toBe(true);
+    });
     expect(defaultURI()).toBe(auto.uri);
 
-    await vi.advanceTimersByTimeAsync(60_000);
-    await vi.waitFor(() => {
+    // Advanced at each look, since the next try is set only once this one ends.
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
       expect(defaultURI()).toBe(sonnet.uri);
     });
   });

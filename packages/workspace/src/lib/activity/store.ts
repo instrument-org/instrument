@@ -424,6 +424,20 @@ async function takeInOwnFiles(): Promise<void> {
   }
 }
 
+/**
+ * What each of this device's files says, all read before the first is
+ * written, so one that can't be read stops the change with nothing cleared.
+ * On the calling thread, with the writes that follow, so no request appended
+ * meanwhile is lost.
+ */
+function textsOf(files: readonly { file: string }[]) {
+  return files.map(({ file }) => ({
+    file,
+    // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy, on this computer's own disk
+    text: fs.readFileSync(file, "utf8"),
+  }));
+}
+
 /** When a line says its request started, or nothing for one that will not parse. */
 function startOf(line: string): number | undefined {
   try {
@@ -455,14 +469,7 @@ export async function clearOwnActivity(
   const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device, file }) => device === deviceId && monthEndOf(file) > from,
   );
-  for (const { file } of own) {
-    let text: string;
-    try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy; synchronous so no request appended meanwhile is lost
-      text = fs.readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
+  for (const { file, text } of textsOf(own)) {
     const kept = text
       .split("\n")
       .filter((line) => (startOf(line) ?? Number.POSITIVE_INFINITY) < from);
@@ -517,14 +524,7 @@ export async function removeOwnActivity(
     ({ device }) => device === deviceId,
   );
   const db = openStore();
-  for (const { file } of own) {
-    let text: string;
-    try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy; synchronous so no request appended meanwhile is lost
-      text = fs.readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
+  for (const { file, text } of textsOf(own)) {
     const lines = text.split("\n").filter((line) => line.trim() !== "");
     const kept = lines.filter((line) => {
       const id = idOf(line);

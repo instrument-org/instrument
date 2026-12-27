@@ -575,6 +575,42 @@ describe("the log in the workspace", () => {
     await fs.appendFile(file, contents);
   }
 
+  it.each([
+    ["clear", () => clearOwnActivity()],
+    [
+      "removal",
+      async () => {
+        const mine = (await ids()).map((id) => id.split(":").at(-1) ?? "");
+        return removeOwnActivity(mine);
+      },
+    ],
+  ])(
+    "changes nothing in a %s when a month of this device's can't be read",
+    async (_what, change) => {
+      insertActivity(entry({ startedAt: Date.UTC(2026, 8, 10) }));
+      insertActivity(entry({ startedAt: Date.UTC(2026, 9, 10) }));
+      await settleRecordsCopies();
+      const before = await ids();
+      const september = fileOf(DEVICE, "2026-09");
+      const read = fsSync.readFileSync;
+      // `as`: a wrapper has one signature, and a read an overload for each
+      // shape it answers.
+      const refused = ((file: string, options: "utf8") => {
+        if (file === september) {
+          throw Object.assign(new Error("refused"), { code: "EACCES" });
+        }
+        return read(file, options);
+      }) as typeof fsSync.readFileSync;
+      vi.spyOn(fsSync, "readFileSync").mockImplementation(refused);
+
+      await expect(change()).rejects.toThrow("refused");
+
+      vi.restoreAllMocks();
+      expect(await ids()).toEqual(before);
+      expect(fsSync.existsSync(fileOf(DEVICE, "2026-10"))).toBe(true);
+    },
+  );
+
   it("clears a month of this device's that only the workspace folder has, and it stays cleared", async () => {
     await writeMineInFolder("2026-09", theirs("01MINE00000000000000000SEP"));
     insertActivity(entry({ startedAt: Date.UTC(2026, 9, 10) }));

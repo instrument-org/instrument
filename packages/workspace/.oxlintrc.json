@@ -210,7 +210,6 @@
             // default for ENOENT alone, or mark a best-effort read with a
             // disable comment and its reason, then lower the file's count.
             "src/lib/actions/log.ts": 2,
-            "src/lib/activity/store.ts": 2,
             "src/lib/agent-browser-cleanup.ts": 1,
             "src/lib/apps/directory-icon.ts": 1,
             "src/lib/apps/mcp/local-server.ts": 1,

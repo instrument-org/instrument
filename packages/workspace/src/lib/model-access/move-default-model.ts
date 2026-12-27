@@ -17,7 +17,7 @@ import {
   setAccountDefaultModel,
   setDefaultModel,
 } from "./default-model";
-import { followedModel } from "./followed-model";
+import { ownOrFollowedModel } from "./followed-model";
 import { claudeStatusKnown } from "./model-list";
 
 /**
@@ -42,9 +42,8 @@ const RETRY_MS = ms("1 minute");
  *   chosen, it is Claude's model where Claude Code is signed in, and else one
  *   the connections list, though none is stored while setup still asks
  *   (`setupAsks`), which chooses as each account connects;
- * - where nothing is stored and new chats no longer start on a model picked
- *   on another computer (`followedModel`), as one that can't run here is
- *   picked there, it is one the connections list.
+ * - where this computer has none of its own, it follows each later pick made
+ *   on another that can run here (`followedModel`).
  *
  * It works from the account as `state` has it and not from what happened, so
  * a change that came while this process was down or as the app quit, or whose
@@ -71,8 +70,6 @@ export function startMovingDefaultModel({
   let followed: number | undefined;
   let isClaudeKnown = false;
   let isDue = false;
-  /** Whether new chats started on a model picked on another computer (`followedModel`) as the last move was made. */
-  let isOnPickElsewhere = false;
   let isStartFilled = false;
   let isStopped = false;
   let moving: Promise<void> | undefined;
@@ -124,19 +121,6 @@ export function startMovingDefaultModel({
     });
   };
 
-  /** Fills the default once new chats no longer start on a model picked on another computer, answering whether none is left to try again. */
-  const fillAfterPickElsewhere = async (): Promise<boolean> => {
-    if (modelPicks().inUse("chat-model")) {
-      isOnPickElsewhere = false;
-    } else if (await followedModel("chat-model")) {
-      isOnPickElsewhere = true;
-    } else if (isOnPickElsewhere) {
-      isOnPickElsewhere = !(await setDefaultModel({ replacing: "unset" }));
-      return !isOnPickElsewhere;
-    }
-    return true;
-  };
-
   /** Makes each move the account and the start call for, answering whether none is left to try again. */
   const makeMoves = async (): Promise<boolean> => {
     if (!modelPicks().isRead("chat-model")) {
@@ -159,8 +143,9 @@ export function startMovingDefaultModel({
       await fillAtStart();
       isStartFilled = true;
     }
-    const isFilledAfterPickElsewhere = await fillAfterPickElsewhere();
-    return isFollowed && isFilled && isFilledAfterPickElsewhere;
+    // Kept as soon as it can be followed, before something it needs is gone.
+    await ownOrFollowedModel("chat-model");
+    return isFollowed && isFilled;
   };
 
   const moveWhileDue = async () => {

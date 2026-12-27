@@ -25,9 +25,11 @@ import {
 import { closeHeldStores, heldStore } from "../synced-store/held-stores";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { connectionFacts } from "./connection-facts";
 import {
   defaultModelChoice,
   effectiveDefaultModelURI,
+  endDefaultModelStandIn,
   isDefaultModelChosen,
   saveDefaultModelAsPerson,
   setAccountDefaultModel,
@@ -256,17 +258,89 @@ describe("a new computer, with a ChatGPT model picked on another", () => {
     await pickedOn(DEVICE_B, { choice: CHOICE, model: ASTRA_THERE });
   });
 
-  it("starts on it once ChatGPT connects, named to the sign-in and stored nowhere, and stays as Claude connects", async () => {
+  it("starts on it once ChatGPT connects, named to the sign-in and not made its own, and stays as Claude connects", async () => {
     expect(await connect("chatgpt-account", "chatgpt-here")).toBe(
       "gpt-6-astra",
     );
-    expect(kept()).toBeUndefined();
+    expect(kept()?.from).toBe("followed");
     expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
     expect(await storedDefaultModelURI()).toBe(ASTRA_HERE);
     expect(await defaultModelChoice()).toEqual(CHOICE);
 
     expect(await connect("claude-account")).toBeUndefined();
     expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
+  });
+
+  it("stays on it, with its effort, as a second ChatGPT account connects", async () => {
+    await connect("chatgpt-account", "chatgpt-here");
+    here.plans["chatgpt-two"] = "plus";
+    expect(await connect("chatgpt-account", "chatgpt-two")).toBeUndefined();
+    expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
+    expect(await defaultModelChoice()).toEqual(CHOICE);
+  });
+
+  it("stays on it, and says new chats run there, once its account is signed out", async () => {
+    await connect("chatgpt-account", "chatgpt-here");
+    here.idle = here.connected.splice(0);
+    here.unavailable = ["chatgpt-here"];
+    expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
+    expect(connectionFacts().newChatsRunOn).toMatchObject({
+      id: "chatgpt-here",
+    });
+  });
+
+  it("starts on the model of an account connected once the plan it follows on has ended", async () => {
+    here.accountState = "active";
+    here.connected = [{ id: "instrument", type: "instrument" }];
+    const auto = uri("instrument", "auto", "instrument");
+    await pickedOn(DEVICE_B, { model: auto });
+    await setDefaultModel({ replacing: "unset" });
+    expect(await effectiveDefaultModelURI()).toBe(auto);
+
+    here.accountState = "trial-ended";
+    here.plans["chatgpt-free"] = "free";
+    expect(await connect("chatgpt-account", "chatgpt-free")).toBe("gpt-6-sol");
+    expect(kept()?.from).toBe("standIn");
+
+    here.accountState = "active";
+    await endDefaultModelStandIn({ state: "active", tier: "paid" });
+    expect(await effectiveDefaultModelURI()).toBe(auto);
+  });
+
+  it("goes back to following there once a plan ends the model picked from the note over an ended trial", async () => {
+    here.accountState = "active";
+    here.connected = [
+      { id: "instrument", type: "instrument" },
+      { id: "key-here", type: "openrouter" },
+    ];
+    const auto = uri("instrument", "auto", "instrument");
+    await pickedOn(DEVICE_B, { model: auto });
+    await setDefaultModel({ replacing: "unset" });
+
+    // A window saves the pick, and then the note says what it stands in for.
+    here.accountState = "trial-ended";
+    const sol = uri("openrouter", "gpt-6-sol", "key-here");
+    await saveDefaultModelAsPerson(sol);
+    await saveDefaultModelAsPerson(sol, { standsInFor: auto });
+    expect(kept()).toMatchObject({ from: "standIn", model: sol });
+
+    await endDefaultModelStandIn({ state: "active", tier: "paid" });
+    expect(kept()).toMatchObject({ from: "followed", model: auto });
+  });
+
+  it("becomes the model of an account connected once the account it follows on has no plan", async () => {
+    here.accountState = "active";
+    here.connected = [{ id: "instrument", type: "instrument" }];
+    await pickedOn(DEVICE_B, {
+      model: uri("instrument", "auto", "instrument"),
+    });
+    await setDefaultModel({ replacing: "unset" });
+    expect(kept()?.from).toBe("followed");
+
+    here.accountState = "plan-required";
+    here.plans["chatgpt-free"] = "free";
+    expect(await connect("chatgpt-account", "chatgpt-free")).toBe("gpt-6-sol");
+    expect(kept()?.from).toBe("own");
   });
 
   it("starts on Claude's where Claude connects first, and stays as ChatGPT connects", async () => {
@@ -284,7 +358,7 @@ describe("a new computer, with a ChatGPT model picked on another", () => {
     expect(await connect("chatgpt-account", "chatgpt-here")).toBe(
       "gpt-6-astra",
     );
-    expect(kept()).toBeUndefined();
+    expect(kept()?.from).toBe("followed");
     expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
   });
 
@@ -314,7 +388,7 @@ describe("a new computer, with a ChatGPT model picked on another", () => {
     const astra = uri("instrument", "gpt-6-astra", "instrument");
     await pickedOn(DEVICE_B, { model: astra });
     await setDefaultModel({ replacing: "unset" });
-    expect(kept()).toBeUndefined();
+    expect(kept()?.from).toBe("followed");
     expect(await saveDefaultModelAsPerson(astra)).toBe(true);
     expect(kept()).toMatchObject({ from: "own", model: astra });
   });
@@ -515,18 +589,20 @@ describe("which picks made elsewhere are followed", () => {
   );
 
   it("is the newest that can run here", async () => {
-    here.connected = [
-      { id: "chatgpt-here", type: "chatgpt-account" },
-      { id: "key-here", type: "openrouter" },
-    ];
+    here.connected = [{ id: "chatgpt-here", type: "chatgpt-account" }];
     await pickedOn(DEVICE_B, { model: ASTRA_THERE }, { at: EARLIER });
     await pickedOn(DEVICE_C, { model: openRouterThere }, { at: LATER });
     await modelPicks().readElsewhere();
+    expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
+    here.connected.push({ id: "key-here", type: "openrouter" });
     expect(await effectiveDefaultModelURI()).toBe(
       uri("openrouter", "gpt-6-astra", "key-here"),
     );
-    here.connected.pop();
-    expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
+    // It is kept, so an earlier one doesn't take its place as a second key makes it unclear.
+    here.connected.push({ id: "key-two", type: "openrouter" });
+    expect(await effectiveDefaultModelURI()).toBe(
+      uri("openrouter", "gpt-6-astra", "key-here"),
+    );
   });
 
   it("is none of a computer not used for a month", async () => {
@@ -543,10 +619,10 @@ describe("which picks made elsewhere are followed", () => {
         now: new Date(at),
       });
     };
-    await seen(Date.now() - DEVICE_IN_USE_MS / 2);
-    expect(await storedDefaultModelURI()).toBe(ASTRA_HERE);
     await seen(Date.now() - DEVICE_IN_USE_MS - 60_000);
     expect(await storedDefaultModelURI()).toBeUndefined();
+    await seen(Date.now() - DEVICE_IN_USE_MS / 2);
+    expect(await storedDefaultModelURI()).toBe(ASTRA_HERE);
   });
 });
 
@@ -569,7 +645,7 @@ describe("a fill of the default while another computer's picks are on their way"
       await store.look();
     });
     await setDefaultModel({ replacing: "unset" });
-    expect(kept()).toBeUndefined();
+    expect(kept()?.from).toBe("followed");
     expect(await effectiveDefaultModelURI()).toBe(ASTRA_HERE);
   });
 });
@@ -594,7 +670,14 @@ describe("the image model of a new computer", () => {
   it("is the one picked on another, on this one's key, and is not set as it is used", async () => {
     expect(await mediaModelURIForUse(KIND)).toBe(SUNBURST_HERE);
     expect(await effectiveMediaModelURI(KIND)).toBe(SUNBURST_HERE);
-    expect(kept(KIND)).toBeUndefined();
+    expect(kept(KIND)?.from).toBe("followed");
+  });
+
+  it("stays the one picked on another as a second key of its kind is added", async () => {
+    await mediaModelURIForUse(KIND);
+    here.connected.push({ id: "key-two", type: "openai" });
+    expect(await mediaModelURIForUse(KIND)).toBe(SUNBURST_HERE);
+    expect(await effectiveMediaModelURI(KIND)).toBe(SUNBURST_HERE);
   });
 
   it("is the app's own pick where that one is no longer listed", async () => {

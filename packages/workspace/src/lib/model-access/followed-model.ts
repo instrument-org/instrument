@@ -3,7 +3,6 @@ import {
   AIGatewayModelURI,
   type AIGatewayProviderConfig,
   findReplacement,
-  type ModelChoice,
 } from "@instrument-org/ai-gateway/electron";
 import {
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
@@ -13,36 +12,30 @@ import {
 
 import { localRecordsLayout } from "../local-records/local-layout";
 import { mayDeviceBeInUse } from "../records/device-file";
-import { modelPicks } from "../settings/model-picks";
+import { type FollowedModel, modelPicks } from "../settings/model-picks";
 import { type ModelKind } from "../settings/settings-store";
 import { getWorkspaceConfig } from "../workspace-config";
 import { chatGPTAccountPlan, chatGPTAccountsStatus } from "./chatgpt-account";
 import { grokAccountsStatus } from "./grok-account";
 import { fetchModels, imageModels, videoModels } from "./model-list";
 
-/** A model another computer picked, as this one runs it. */
-export interface FollowedModel {
-  /** Its effort and Fast, for a chat model. */
-  choice: ModelChoice | undefined;
-  /** The connection of this computer it runs on. */
-  connectionId: string;
-  model: AIGatewayModelURI.Type;
-  name: string;
-}
-
-/** A model one connection lists. */
-interface ListedModel {
-  name: string;
-  uri: AIGatewayModelURI.Type;
+/** The model of a kind this computer uses: its own, whoever chose it, or with none, the one it follows (`followedModel`). */
+export async function ownOrFollowedModel(kind: ModelKind) {
+  const inUse = modelPicks().inUse(kind);
+  return inUse && inUse.from !== "followed" ? inUse : followedModel(kind);
 }
 
 /**
  * The model a computer with none of its own starts on: the newest one picked
  * by a person, or by a sign-in they made, on another of the workspace's
- * computers used within a month, that can run here. It is never stored for
- * being used, so it is asked for only where nothing is set here or what the
- * app set gives way, and it follows each pick made there until this computer
- * has its own.
+ * computers used within a month, that can run here. It is asked for only
+ * where nothing is set here or what the app set gives way.
+ *
+ * It is kept here once followed (`ModelPicks.follow`), never in the store,
+ * and stays until a later pick can run here or this computer has a model of
+ * its own. So a plan that ended or can't be asked about, a list that failed,
+ * or a second account of the kind leaves new chats on it, as on a model
+ * chosen here.
  *
  * Running it spends what the connection here has, so one that can't be told
  * to run here is passed over for the next newest: `connectionHereFor` says
@@ -63,24 +56,30 @@ export async function followedModel(
   if (waits) {
     await picks.readElsewhere();
   }
+  const last = picks.followed(kind);
   const { workspaceMachineDir } = getWorkspaceConfig();
   const { devicesDir } = localRecordsLayout(workspaceMachineDir);
-  for (const { device, pick } of picks.pickedElsewhere(kind)) {
+  for (const { at, device, pick } of picks.pickedElsewhere(kind)) {
+    if (last && at.getTime() <= last.at) {
+      break;
+    }
     if (await mayDeviceBeInUse({ device, devicesDir })) {
-      const here = await modelHere(kind, pick.model);
-      if (here) {
-        return { ...here, choice: pick.choice };
+      const model = await modelHere(kind, pick.model);
+      if (model) {
+        const followed = { at: at.getTime(), choice: pick.choice, model };
+        await picks.follow(kind, followed);
+        return followed;
       }
     }
   }
-  return undefined;
+  return last;
 }
 
 /** A model another computer's URI names, as a connection of this one lists it. */
 async function modelHere(
   kind: ModelKind,
   uri: string,
-): Promise<Omit<FollowedModel, "choice"> | undefined> {
+): Promise<AIGatewayModelURI.Type | undefined> {
   const parsed = AIGatewayModelURI.parse(uri);
   const connection = parsed.ok
     ? connectionHereFor(parsed.value.params)
@@ -89,24 +88,16 @@ async function modelHere(
     return undefined;
   }
   const { author, canonicalId } = parsed.value;
-  const model =
-    kind === "chat-model"
-      ? chatModelIn(await chatModelsOf(connection), canonicalId)
-      : (await mediaModelsOf(kind, connection)).find((each) => {
-          const listed = AIGatewayModelURI.parse(each.uri);
-          return (
-            listed.ok &&
-            listed.value.author === author &&
-            listed.value.canonicalId === canonicalId
-          );
-        });
-  return (
-    model && {
-      connectionId: connection.id,
-      model: model.uri,
-      name: model.name.trim(),
-    }
-  );
+  return kind === "chat-model"
+    ? chatModelIn(await chatModelsOf(connection), canonicalId)?.uri
+    : (await mediaModelsOf(kind, connection)).find((each) => {
+        const listed = AIGatewayModelURI.parse(each);
+        return (
+          listed.ok &&
+          listed.value.author === author &&
+          listed.value.canonicalId === canonicalId
+        );
+      });
 }
 
 /**
@@ -220,12 +211,13 @@ function chatModelIn(
 async function mediaModelsOf(
   kind: Exclude<ModelKind, "chat-model">,
   connection: AIGatewayProviderConfig.Type,
-): Promise<ListedModel[]> {
+): Promise<AIGatewayModelURI.Type[]> {
   const config = {
     ...getWorkspaceConfig(),
     getAIProviderConfigs: () => [connection],
   };
   const listed =
     kind === "image-model" ? imageModels(config) : videoModels(config);
-  return ((await listed.known()) ?? (await listed.list())).models;
+  const { models } = (await listed.known()) ?? (await listed.list());
+  return models.map(({ uri }) => uri);
 }

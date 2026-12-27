@@ -33,7 +33,7 @@ export interface ConnectionFacts {
   keys: KeylessConnection[];
   /**
    * The connection new chats run on, by id, whoever signs in to it, and the
-   * name of the model. Absent with no default stored.
+   * name of the model. Absent with no default stored or followed.
    */
   newChatsRunOn?: { id: string; model?: string };
   /** In the order the accounts were first signed in to, ChatGPT's first. */

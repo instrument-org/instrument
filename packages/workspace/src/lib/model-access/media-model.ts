@@ -18,7 +18,7 @@ import { modelWords } from "../actions/model-words";
 import { report } from "../reporter";
 import { modelPicks } from "../settings/model-picks";
 import { getWorkspaceConfig } from "../workspace-config";
-import { followedModel } from "./followed-model";
+import { followedModel, ownOrFollowedModel } from "./followed-model";
 
 /** The kinds of media a chat makes with a model of their own. */
 export type MediaModelKind = "image-model" | "video-model";
@@ -66,15 +66,14 @@ export async function effectiveMediaModelURI(
   kind: MediaModelKind,
 ): Promise<AIGatewayModelURI.Type | undefined> {
   return (
-    modelPicks().inUse(kind)?.model ??
-    (await followedModel(kind))?.model ??
+    (await ownOrFollowedModel(kind))?.model ??
     MEDIA[kind].firstURI(connections())
   );
 }
 
 /**
  * The model a chat makes its next one with: the one set, the one another
- * computer picked where it can run here, which is not set, or the app's first
+ * computer picked where it can run here (`followedModel`), or the app's first
  * pick from what is connected, set now, at launch or as one is first needed.
  * Once one is set, only the person moves it. The action log keeps the app's
  * pick as its change. While what this computer keeps can't be read, the pick
@@ -85,8 +84,9 @@ export async function mediaModelURIForUse(
 ): Promise<AIGatewayModelURI.Type | undefined> {
   const picks = modelPicks();
   const picked = MEDIA[kind].firstURI(connections());
-  if (picks.inUse(kind) || !picked) {
-    return picks.inUse(kind)?.model;
+  const inUse = picks.inUse(kind);
+  if ((inUse && inUse.from !== "followed") || !picked) {
+    return inUse?.model;
   }
   const followed = await followedModel(kind, { waits: true });
   if (followed || !picks.isRead(kind)) {

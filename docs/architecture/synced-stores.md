@@ -82,13 +82,14 @@ Builds before this kept it per computer, in the machine folder's `preferences.js
 
 ### The models a computer uses
 
-Which model a new chat starts on, and which ones every chat makes images and videos with, are each computer's own, kept and answered by the workspace's process (`ModelPicks` in `lib/settings/model-picks.ts`). For each of the three kinds the machine folder's `agent-state.json` has up to three models, and the first there is the one in use:
+Which model a new chat starts on, and which ones every chat makes images and videos with, are each computer's own, kept and answered by the workspace's process (`ModelPicks` in `lib/settings/model-picks.ts`). For each of the three kinds the machine folder's `agent-state.json` has up to four models, and the first there is the one in use:
 
-1. `standIn`, for a chat model alone, one used in place of the two below, which are left as they are. It lasts until the person picks one, or, with `until: "plan"`, until the account has a plan that runs Instrument's. The app makes one when it moves new chats off a model somebody chose: at a sign-out, or as another account connects after a trial ended. The person makes one with a model picked from the note over an ended trial.
-2. `own`, the one somebody chose here, with when. This is the one the store has under this computer's device id. The person's pick takes away the other two.
+1. `standIn`, for a chat model alone, one used in place of those below, which are left as they are. It lasts until the person picks one, or, with `until: "plan"`, until the account has a plan that runs Instrument's. The app makes one when it moves new chats off a model somebody chose: at a sign-out, or as another account connects after a trial ended. The person makes one with a model picked from the note over an ended trial.
+2. `own`, the one somebody chose here, with when. This is the one the store has under this computer's device id. The person's pick takes away the others.
 3. `app`, the one the app chose here, which is never in the store. A chat model of Instrument's chosen this way gives way to another connection while the account has no plan (`isDefaultModelChosen`); any other model stays until somebody picks one.
+4. `followed`, the one picked on another computer that this one follows ([below](#following-another-computers-model)), with when it was picked there, which is never in the store either.
 
-With none of them, a computer follows a model picked on another one where it can run it ([below](#following-another-computers-model)), and else `effectiveDefaultModelURI` works out what a new chat starts on each time; neither stores anything. The first image or video model the app picks from what is connected is stored as `app`, at launch or as one is first needed (`mediaModelURIForUse` in `lib/model-access/media-model.ts`), and stays until somebody picks one. Removing the connection a computer's image or video model is on clears it there, and a toast names the one the next use takes (`forgetMediaModelsOf`). Going along with the model in use is no pick: it stays whoever's it was, with the effort and Fast chosen for it.
+With none of them, `effectiveDefaultModelURI` works out what a new chat starts on each time, and stores nothing. The first image or video model the app picks from what is connected is stored as `app`, at launch or as one is first needed (`mediaModelURIForUse` in `lib/model-access/media-model.ts`), and stays until somebody picks one. Removing the connection a computer's image or video model is on clears it there, and a toast names the one the next use takes (`forgetMediaModelsOf`). Going along with the model in use is no pick, unless it is a followed one: it stays whoever's it was, with the effort and Fast chosen for it.
 
 A pick is written to the store and then to `agent-state.json`, and fails, with nothing changed, where the store can't be written. The newer of the two stands at the next start, so a crash between them is put right then, and a failed write of `agent-state.json` is tried again each minute too. Picking the model a stand-in took the place of gives the store nothing newer, so there it is that file that has to be written. A computer whose device id changed writes its pick again under the new one, as of when it was chosen, and a process that writes the workspace as a device of one launch only (`chooseLaunchDeviceId`) puts none in the store until a launch with the kept id.
 
@@ -96,9 +97,11 @@ Builds before this kept the default model in the machine folder's `preferences.j
 
 #### Following another computer's model
 
-A computer with no model of its own starts on the newest one picked on another, by a person or by a sign-in they made to use its plan, for each of the three kinds (`followedModel` in `lib/model-access/followed-model.ts`). A computer that has one, whoever chose it, is never moved by another's pick, and neither is one whose own files can't be read. Following stores nothing, so a later pick there is followed too, until this computer has its own: the first new chat sent on the default stores it as the person's pick here, and an image or video model stays followed until one is picked.
+A computer with no model of its own starts on the newest one picked on another, by a person or by a sign-in they made to use its plan, for each of the three kinds (`followedModel` in `lib/model-access/followed-model.ts`). A computer that has one, whoever chose it, is never moved by another's pick, and neither is one whose own files can't be read. A later pick there is followed too, until this computer has its own: the first new chat sent on the default stores it as the person's pick here, and an image or video model stays followed until one is picked.
 
-Running a model spends what the connection here has, so a pick is passed over for the next newest unless it is known to run here:
+The model followed is kept here with the connection it runs on, and only a later pick that can run here takes its place. So it stays, as one the app chose would, while the platform can't be reached or a connection's list fails, after a trial ends or its account is signed out, as a second account or key of its kind is added, and where the next pick there can't run here. While its connection is turned off, new chats start on what the app would pick, and turning it on brings it back. One of Instrument's gives way as one the app chose does, and stays under a stand-in after a trial.
+
+Running a model spends what the connection here has, so a pick not followed yet is passed over for the next newest unless it is known to run here:
 
 - The computer it was picked on was used within a month, by its `device.json`, or that file is not here yet.
 - The person or a sign-in chose it. One the app chose is never in the store, and `unknown` is not followed.
@@ -106,11 +109,11 @@ Running a model spends what the connection here has, so a pick is passed over fo
 - The account has a plan that runs its models: the platform says so of Instrument's, xAI names Grok's, and ChatGPT's token names one that isn't free.
 - The connection lists the model, or a newer release of it, and the plan doesn't leave it out.
 
-Each time the app is about to fill a model on its own where none is chosen, it asks this first and, where one is followed, stores none (`leaveToFollowed`, `mediaModelURIForUse`). So on a new computer ChatGPT connected first starts new chats on the ChatGPT model picked elsewhere, which the sign-in names, and Claude connected first makes Claude's model this computer's own, which ChatGPT connected later leaves. One of Instrument's the app set for an account that never had a plan is taken away as it gives way to a followed one. After a trial it stays under the account's own model instead, for the plan that brings it back. Before it fills one, the app waits for the other computers' files (`readElsewhere`) for as long as `caughtUp` does; meanwhile new chats start on what it would pick.
+Each time the app is about to fill a model on its own where none is chosen, it asks this first and, where one is followed, picks none (`leaveToFollowed`, `mediaModelURIForUse`). So on a new computer ChatGPT connected first starts new chats on the ChatGPT model picked elsewhere, which the sign-in names, and Claude connected first makes Claude's model this computer's own, which ChatGPT connected later leaves. One of Instrument's the app set for an account that never had a plan is taken away as it gives way to a followed one. After a trial it stays under the account's own model instead, for the plan that brings it back. Before it fills one, the app waits for the other computers' files (`readElsewhere`) for as long as `caughtUp` does; meanwhile new chats start on what it would pick.
 
 #### What moves the chat model
 
-The app moves the chat model on its own only as below. "Chosen" is what `isDefaultModelChosen` says: every model but one of Instrument's the app chose, while the account is in a state that gives way. Where nothing is chosen, a followed model comes before the one named here.
+The app moves the chat model on its own only as below. "Chosen" is what `isDefaultModelChosen` says: every model but one of Instrument's the app chose, while the account is in a state that gives way, and a followed one, except as an account or key connects, when what connects may run a later pick. Where nothing is chosen, a followed model comes before the one named here.
 
 | What changed | What becomes the default |
 | --- | --- |
@@ -119,7 +122,6 @@ The app moves the chat model on its own only as below. "Chosen" is what `isDefau
 | Signed out of Instrument, or the platform refused the sign-in | Another connection's, in place of one of Instrument's and of no other |
 | A plan that runs it | The one a stand-in with `until: "plan"` took the place of |
 | ChatGPT, Claude or Grok connected, and worth running on | The account's, only where nothing counts as chosen |
-| No model picked on another computer can run here any longer | One the connections list, only where nothing is stored |
 | The workspace started, with Claude Code signed in | Claude's, only where nothing counts as chosen, while setup asks too |
 | The workspace started | One the connections list, only where nothing counts as chosen, and not while setup still asks with none stored |
 

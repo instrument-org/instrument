@@ -82,8 +82,8 @@ const STARTUP = {
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
   // window, and none of the agent. Code there imports the workspace from
-  // `@instrument-org/workspace/launch` and reaches the rest through
-  // `index.ts`, which loads once the window is up.
+  // `@instrument-org/workspace/launch` and entries that are one module, and
+  // reaches the rest through `index.ts`, which loads once the window is up.
   "main before-window": {
     banned: ["@modelcontextprotocol/sdk", "ai", "just-bash"],
     budgetBytes: 0.95 * MB,

@@ -3,7 +3,13 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DocumentChangedError } from "../document-changed-error";
-import { applyNotices, noticeLane, rowsFromMain, serveRows } from "./crossing";
+import {
+  applyNotices,
+  noticeLane,
+  rowBeingAnswered,
+  rowsFromMain,
+  serveRows,
+} from "./crossing";
 import { overPort, serveOnPort } from "./link";
 import { type Notice, type RowTable } from "./protocol";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
@@ -105,6 +111,69 @@ function overAPort(toy: Toy) {
   });
   return { rows, said };
 }
+
+describe("the row being answered", () => {
+  it("is each call's own through all it waits on, and none once it has answered", async () => {
+    const { toy } = makeToy();
+    const seen: (string | undefined)[] = [];
+    let leftRunning: Promise<string | undefined> = Promise.resolve("not run");
+    const { rows } = overAPort({
+      ...toy,
+      add: async (a, b) => {
+        await rows.group.echo("called meanwhile");
+        await new Promise<void>((resolve) => {
+          setTimeout(() => {
+            seen.push(rowBeingAnswered());
+            resolve();
+          }, 0);
+        });
+        leftRunning = (async () => {
+          seen.push(rowBeingAnswered());
+          await afterwards;
+          return rowBeingAnswered();
+        })();
+        return a + b;
+      },
+      group: {
+        echo: (value) => {
+          seen.push(rowBeingAnswered());
+          return Promise.resolve(value);
+        },
+      },
+    });
+    let answered: () => void = () => undefined;
+    const afterwards = new Promise<void>((resolve) => {
+      answered = resolve;
+    });
+
+    await rows.add(2, 3);
+    answered();
+
+    expect(seen).toEqual(["group.echo", "add", "add"]);
+    expect(await leftRunning).toBeUndefined();
+    expect(rowBeingAnswered()).toBeUndefined();
+  });
+
+  it("is none once the host has given up on the call", async () => {
+    const { signals, toy } = makeToy();
+    const abort = new AbortController();
+    const seen: (string | undefined)[] = [];
+    const { rows } = overAPort({
+      ...toy,
+      wait: async (options) => {
+        seen.push(rowBeingAnswered());
+        await toy.wait(options).catch(() => undefined);
+        seen.push(rowBeingAnswered());
+      },
+    });
+
+    const waiting = rows.wait({ signal: abort.signal });
+    await expect.poll(() => signals.length).toBe(1);
+    abort.abort(new Error("gave up"));
+    await expect(waiting).rejects.toThrow("gave up");
+    await expect.poll(() => seen).toEqual(["wait", undefined]);
+  });
+});
 
 describe("rows main serves the host", () => {
   it("answers each call over a port as the function does in process", async () => {

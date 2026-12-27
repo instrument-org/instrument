@@ -264,6 +264,7 @@ export { type WorkspaceInput } from "./lib/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
+export { rowBeingAnswered } from "./lib/workspace-host/crossing";
 export { serveMain } from "./lib/workspace-host/main-contract";
 export { copierServiceOf } from "./lib/workspace-host/main-contract/copier";
 export { loginShellAnswered, shellPathReady } from "./lib/login-shell-path";

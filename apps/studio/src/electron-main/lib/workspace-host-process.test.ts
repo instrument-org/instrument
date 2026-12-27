@@ -15,6 +15,9 @@ import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { captureServerException } from "./capture-server-exception";
+import { hostLoopsSeen } from "./host-loops-seen";
+
 /**
  * All of main's state as main hands it to each run's link. The host here
  * only keeps it, so the tabs alone stand for all of it.
@@ -35,6 +38,10 @@ vi.mock(
     ...(await original()),
   }),
 );
+
+vi.mock("./capture-server-exception", () => ({
+  captureServerException: vi.fn(),
+}));
 
 /** The calls main's stall log was told of, by path. */
 const tracked = vi.hoisted((): string[] => []);
@@ -137,6 +144,11 @@ function hostRun(run: number) {
     serveOnPort(
       {
         internal: {
+          activity: {
+            recordAction: os.handler(() => {
+              told.push("action");
+            }),
+          },
           control: {
             bootMigrations: {
               withholdChats: os
@@ -195,7 +207,13 @@ function hostRun(run: number) {
  */
 function serveRuns(
   main: Awaited<ReturnType<typeof freshMain>>,
-  { changedOnAnswer }: { changedOnAnswer?: Partial<MainState> } = {},
+  {
+    changedOnAnswer,
+    startValues = () => Promise.resolve("start values"),
+  }: {
+    changedOnAnswer?: Partial<MainState>;
+    startValues?: () => Promise<unknown>;
+  } = {},
 ) {
   const captured: unknown[] = [];
   const gaveUp: string[] = [];
@@ -224,7 +242,7 @@ function serveRuns(
             if (changedOnAnswer) {
               push?.(changedOnAnswer);
             }
-            return Promise.resolve("start values");
+            return startValues();
           },
         },
         telemetry: { captureException: () => undefined },
@@ -491,5 +509,88 @@ describe("main's side of each run of the host process", () => {
       main.files.FileNotAtHand,
     );
     expect(requestDownload).toHaveBeenCalledWith(draft);
+  });
+});
+
+describe("main asking the host while it answers it", () => {
+  const LOOP =
+    "Main asked the host for internal.control.bootMigrations.withholdChats while answering its services.hostSetup.startValues";
+
+  /** A run linked to main, whose one call here is answered by `startValues`. */
+  async function asked(
+    startValues: (
+      main: Awaited<ReturnType<typeof freshMain>>,
+    ) => Promise<unknown>,
+  ) {
+    const main = await freshMain();
+    const { runs } = serveRuns(main, { startValues: () => startValues(main) });
+    const host = hostRun(1);
+    void runs.linked(host.served);
+    await settle();
+    return {
+      answer: () =>
+        host.main()?.services.hostSetup.startValues({ args: [], signals: [] }),
+      told: host.told,
+    };
+  }
+
+  const ask = (main: Awaited<ReturnType<typeof freshMain>>) =>
+    main.hostControl().bootMigrations.withholdChats({ folders: [] });
+
+  it("throws where main waits on it, and is seen where a caller catches that", async () => {
+    const waits = await asked(ask);
+    await expect(waits.answer()).rejects.toThrow(LOOP);
+    expect(hostLoopsSeen.splice(0)).toEqual([LOOP]);
+
+    const catches = await asked((main) => ask(main).catch(() => "caught"));
+    expect(await catches.answer()).toMatchObject({ answer: "caught" });
+    expect(hostLoopsSeen.splice(0)).toEqual([LOOP]);
+    expect(catches.told).toEqual([firstBatch]);
+  });
+
+  it("throws where main would wait for the start of the run it is answering", async () => {
+    const { answer } = await asked((main) => main.whenHostReady());
+    await expect(answer()).rejects.toThrow("for its start");
+    expect(hostLoopsSeen.splice(0)).toHaveLength(1);
+  });
+
+  it("is free once main has answered", async () => {
+    let answered: () => void = () => undefined;
+    const afterwards = new Promise<void>((resolve) => {
+      answered = resolve;
+    });
+    const { answer, told } = await asked((main) => {
+      void afterwards.then(() => ask(main));
+      return Promise.resolve("start values");
+    });
+    await answer();
+    answered();
+    await settle();
+    expect(told).toEqual([firstBatch, { withhold: [] }]);
+  });
+
+  it("is let through for what an exception asks", async () => {
+    const { answer, told } = await asked((main) => {
+      main.noteHostStarted(1);
+      return main.hostClientNow().internal.activity.recordAction({
+        action: { did: "removed", kind: "app", name: "Tide" },
+      });
+    });
+    await answer();
+    expect(told).toEqual([firstBatch, "action"]);
+  });
+
+  it("goes on in a release, reported once for each row and procedure", async () => {
+    const { answer, told } = await asked(async (main) => {
+      const { app } = await import("electron");
+      Reflect.set(app, "isPackaged", true);
+      return ask(main);
+    });
+    await answer();
+    await answer();
+    expect(told).toEqual([firstBatch, { withhold: [] }, { withhold: [] }]);
+    expect(vi.mocked(captureServerException).mock.calls).toEqual([
+      [expect.objectContaining({ message: LOOP })],
+    ]);
   });
 });

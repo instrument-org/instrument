@@ -26,11 +26,11 @@ const fullState = {
 
 // Only what the client reads of the package, loaded once, here, where no
 // test's time counts it: a mocked module is kept across `vi.resetModules`.
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  WorkspaceNotStartedError: (
-    await original<typeof import("@instrument-org/workspace/electron")>()
-  ).WorkspaceNotStartedError,
-}));
+vi.mock("@instrument-org/workspace/electron", async (original) => {
+  const { rowBeingAnswered, WorkspaceNotStartedError } =
+    await original<typeof import("@instrument-org/workspace/electron")>();
+  return { rowBeingAnswered, WorkspaceNotStartedError };
+});
 // By name, so knip still reads which of the package's names this file uses.
 const { WorkspaceNotStartedError: _loaded } =
   await import("@instrument-org/workspace/electron");

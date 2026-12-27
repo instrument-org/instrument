@@ -215,10 +215,36 @@ function functionOf(
     : undefined;
 }
 
+/** One call of a row while main works out its answer. */
+interface RowCall {
+  /** Whether the host waits no more: main gave its answer, or the host gave up on it. */
+  isOver: () => boolean;
+  row: string;
+}
+
+/**
+ * The call of a row the code running now was started by, through the
+ * promises and timers that call made. An event's listener runs in the
+ * context of what emitted it, so one of Electron's own events has none.
+ */
+const rowCall = new AsyncLocalStorage<RowCall>();
+
+/**
+ * The row the host is waiting on main for, where the code running now is
+ * part of answering it. Nothing once the call is over, so what it started
+ * and left running is free, a stream's items among it.
+ */
+export function rowBeingAnswered(): string | undefined {
+  const call = rowCall.getStore();
+  return call === undefined || call.isOver() ? undefined : call.row;
+}
+
 /**
  * The router main serves the host for the rows of `table`, each calling
- * the function of `implementation` it names (one of main's services). A row whose function `implementation` does not have throws,
- * naming it. Notices are served by the notice lane (`noticeHandlers`).
+ * the function of `implementation` it names (one of main's services), as
+ * `rowBeingAnswered` then says. A row whose function `implementation` does
+ * not have throws, naming it. Notices are served by the notice lane
+ * (`noticeHandlers`), and the host waits on none of what they start.
  */
 export function serveRows(
   table: AnyRowTable,
@@ -246,7 +272,18 @@ export function serveRows(
         if (!call) {
           throw new Error(`Main has no ${where.join(".")}`);
         }
-        const answer = await call(...fromRowInput(input, signal));
+        let isAnswered = false;
+        const answer = await rowCall
+          .run(
+            {
+              isOver: () => isAnswered || signal?.aborted === true,
+              row: where.join("."),
+            },
+            async () => call(...fromRowInput(input, signal)),
+          )
+          .finally(() => {
+            isAnswered = true;
+          });
         if (row === "json") {
           return toJsonText(answer);
         }

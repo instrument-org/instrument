@@ -7,6 +7,7 @@ import {
 import { createORPCClient } from "@orpc/client";
 import ms from "ms";
 
+import { refuseHostLoop } from "./host-loops";
 import {
   currentRun,
   forgetRuns,
@@ -141,6 +142,7 @@ function clientOfRun(
 ): HostClient {
   return createORPCClient<HostClient>({
     call: async (path, input, options) => {
+      refuseHostLoop(path.join("."));
       const run = await reach(options.signal);
       // oRPC's client is a proxy that answers every name along a path, and
       // a procedure at its end.
@@ -167,6 +169,17 @@ const startedRunClient = clientOfRun((signal) =>
     waitMs: hostStartedOnce ? HOST_RUN_WAIT_MS : undefined,
   }),
 );
+
+/** Each run's own client (`clientOfOneRun`), one for the run's life. */
+const oneRunClients = new WeakMap<LinkedRun, HostClient>();
+
+/** The workspace in `run` alone: a call made once it has ended fails. */
+function clientOfOneRun(run: LinkedRun): HostClient {
+  const client =
+    oneRunClients.get(run) ?? clientOfRun(() => Promise.resolve(run));
+  oneRunClients.set(run, client);
+  return client;
+}
 
 /** The linked run's control group, a call made before a run links waiting for one. */
 const linkedRunControl = clientOfRun((signal) => whenRun("linked", { signal }))
@@ -260,7 +273,7 @@ export function hostClientNow(): HostClient {
   if (!started) {
     throw new WorkspaceNotStartedError();
   }
-  return started.client;
+  return clientOfOneRun(started);
 }
 
 /**
@@ -348,10 +361,11 @@ export function stopHost(): void {
  */
 export async function whenHostReady(): Promise<HostClient> {
   for (;;) {
-    const ready = currentRun("started")?.client;
-    if (ready) {
-      return ready;
+    const started = currentRun("started");
+    if (started) {
+      return clientOfOneRun(started);
     }
+    refuseHostLoop("its start");
     await new Promise<void>((resolve) => {
       startWaiters.add(resolve);
     });

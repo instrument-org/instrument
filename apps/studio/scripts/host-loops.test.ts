@@ -2,6 +2,7 @@
 // related` cannot trace.
 // turn end: apps/studio/src/electron-main/**/*.ts
 
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -37,5 +38,16 @@ describe("the code main serves the host with", () => {
 
   it("reaches every exception, each asking the host", () => {
     expect(excepted.filter((file) => !asking.includes(file))).toEqual([]);
+  });
+
+  it("finds in each exception what it may ask while main answers the host", () => {
+    const gone = HOST_LOOP_EXCEPTIONS.filter(
+      ({ asks, file }) =>
+        asks !== undefined &&
+        !readFileSync(path.join(MAIN, file), "utf8").includes(
+          `${asks.split(".").at(-1) ?? asks}(`,
+        ),
+    );
+    expect(gone).toEqual([]);
   });
 });

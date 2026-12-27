@@ -1,4 +1,4 @@
-import { zoomAtom, takeZoomPickedInSetupAtom } from "@/client/atoms/zoom";
+import { zoomAtom, takeZoomPickedAsTextSizeAtom } from "@/client/atoms/zoom";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
@@ -389,7 +389,7 @@ export function ZoomStepperControl({
 /**
  * Transient readout of the window UI zoom ({@link zoomAtom}): a pill at the
  * top center, just under the window's bar, that appears on any zoom change (keyboard, wheel/pinch, or the settings
- * stepper) but one picked in setup ({@link takeZoomPickedInSetupAtom}) and fades out shortly after the last change, so the user gets
+ * stepper) but one picked as a text size ({@link takeZoomPickedAsTextSizeAtom}) and fades out shortly after the last change, so the user gets
  * feedback that something changed without persistent chrome. Includes a reset
  * button; hovering the pill keeps it up so the button stays reachable. Meant to
  * mount once per window.
@@ -400,7 +400,7 @@ export function ZoomStepperControl({
  */
 export function ZoomToast() {
   const [zoom, setZoom] = useAtom(zoomAtom);
-  const takePickedInSetup = useSetAtom(takeZoomPickedInSetupAtom);
+  const takePickedAsTextSize = useSetAtom(takeZoomPickedAsTextSizeAtom);
   const [visible, setVisible] = useState(false);
   // Track the last-seen value so the toast fires only on an actual change, not
   // on mount (including the persisted non-1x value applied before first paint).
@@ -408,7 +408,7 @@ export function ZoomToast() {
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    if (takePickedInSetup(zoom)) {
+    if (takePickedAsTextSize(zoom)) {
       previousZoom.current = zoom;
     }
     if (zoom === previousZoom.current) {
@@ -422,7 +422,7 @@ export function ZoomToast() {
     hideTimer.current = setTimeout(() => {
       setVisible(false);
     }, ZOOM_TOAST_MS);
-  }, [takePickedInSetup, zoom]);
+  }, [takePickedAsTextSize, zoom]);
   // Apart from the effect above, so a zoom it passes over leaves a pill
   // already up its timer.
   useEffect(

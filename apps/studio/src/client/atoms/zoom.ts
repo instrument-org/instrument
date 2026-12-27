@@ -27,17 +27,18 @@ export const zoomAtom = keptAtom<number>(
 );
 
 /**
- * The zoom setup's text size step last set, which `ZoomToast` doesn't read
- * out: the person just picked it, by another name.
+ * The zoom last picked as a text size, in setup or the dialog that offers
+ * one, which `ZoomToast` doesn't read out: the person just picked it, by
+ * another name.
  */
-export const zoomPickedInSetupAtom = atom<null | number>(null);
+export const zoomPickedAsTextSizeAtom = atom<null | number>(null);
 
-/** Whether `zoom` is the one setup just set, which is asked once. */
-export const takeZoomPickedInSetupAtom = atom(
+/** Whether `zoom` is the text size just picked, which is asked once. */
+export const takeZoomPickedAsTextSizeAtom = atom(
   null,
   (get, set, zoom: number) => {
-    const isPicked = get(zoomPickedInSetupAtom) === zoom;
-    set(zoomPickedInSetupAtom, null);
+    const isPicked = get(zoomPickedAsTextSizeAtom) === zoom;
+    set(zoomPickedAsTextSizeAtom, null);
     return isPicked;
   },
 );

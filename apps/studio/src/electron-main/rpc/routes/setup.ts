@@ -7,6 +7,7 @@ import {
   resetSetup,
   setupStateKnown,
 } from "@/electron-main/lib/setup-state";
+import { finishUpgradeIntro } from "@/electron-main/lib/upgrade-intros";
 import { startSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   gettingStartedAfterSetup,
@@ -25,6 +26,9 @@ const answer = base
   .input(z.object({ step: SetupStepSchema }))
   .handler(({ input }) => {
     answerSetupStep(input.step);
+    if (input.step === "text-size") {
+      finishUpgradeIntro("text-size");
+    }
     gettingStartedAfterSetup();
   });
 

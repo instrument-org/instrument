@@ -366,10 +366,10 @@ describe("a row of Settings", () => {
   it("is found from three letters that start a word of it, and opens Settings at it", async () => {
     const { rerender } = renderWithDefaultStore(<MenuRows words="zo" />);
     await screen.findByRole("button", { name: "Start a chat" });
-    expect(screen.queryByRole("button", { name: "Zoom" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Text size" })).toBeNull();
 
     rerender(<MenuRows words="zoo" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Zoom" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Text size" }));
 
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({
       settings: { setting: "zoom", tab: "General" },

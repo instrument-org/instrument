@@ -16,6 +16,7 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { newestActionIn } from "../actions/log";
+import { type LoggedAction } from "../actions/schema";
 import { modelWords } from "../actions/model-words";
 import {
   type JsonRecord,
@@ -124,13 +125,14 @@ interface Place {
  * builds before it kept the model in (`takenFrom`), which stays as it is.
  * While a file here cannot be read, what it has is unknown (`isRead`) rather
  * than none, and it is reported, tried again and never written over. Until it
- * is read, or a model is picked, the one the store has is used.
+ * is read, or a model is picked, the one the store has is used, or the old
+ * file's where only the action log cannot be read.
  *
  * Changes run one at a time, in the order they were asked for.
  */
 class ModelPicks {
   #isStopped = false;
-  /** Each kind as it is used, one of `#unread` with what the store has alone. */
+  /** Each kind as it is used, one of `#unread` with what the store or the old file has alone. */
   readonly #kept = new Map<ModelKind, KeptModel>();
   readonly #place: Place;
   #queue: Promise<unknown> = Promise.resolve();
@@ -485,8 +487,9 @@ class ModelPicks {
    * The model of a kind as builds before `agent-state.json` had it kept it,
    * told apart by the action log's newest change of it: the app's, the
    * person's as of then, or, where the log has no such line, nobody can say
-   * whose, dated at the epoch. A chat model that stood in for another stands
-   * in for it still.
+   * whose, dated at the epoch. Fails where the log cannot be read, with the
+   * model used and the kind not read. A chat model that stood in for another
+   * stands in for it still.
    */
   async #takenFrom(kind: ModelKind): Promise<KeptModel> {
     const { name, old: from } = KINDS[kind];
@@ -503,12 +506,22 @@ class ModelPicks {
         standIn: { choice, insteadOf, until: "plan", use: model },
       };
     }
-    const change = await newestActionIn(
-      this.#place.workspaceMachineDir,
-      (action) => action.kind === "setting" && action.name === name,
-    ).catch(() => undefined);
+    const nobodys: KeptModel = { own: { at: 0, by: "unknown", choice, model } };
+    let change: LoggedAction | undefined;
+    try {
+      change = await newestActionIn(
+        this.#place.workspaceMachineDir,
+        (action) => action.kind === "setting" && action.name === name,
+      );
+    } catch (error) {
+      // Whose it is waits for the log, and which one it is does not.
+      if (!this.#kept.has(kind)) {
+        this.#use(kind, nobodys);
+      }
+      throw error;
+    }
     if (change?.kind !== "setting" || change.value !== modelWords(model)) {
-      return { own: { at: 0, by: "unknown", choice, model } };
+      return nobodys;
     }
     return change.by === "app"
       ? { app: { choice, model } }

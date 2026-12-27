@@ -208,6 +208,36 @@ describe("the default model as an earlier build kept it", () => {
     vi.useRealTimers();
     await vi.waitFor(() => expect(inUse()?.model).toBe(GPT));
   });
+
+  it("is used, and kept as nobody's yet, while the log can't say whose it is", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const reports = spyOnReports();
+    write("preferences", { defaultModelURI: AUTO });
+    logged(AUTO, "app");
+    // A folder in the place of the log's day, which no read of it gets past.
+    const [day = ""] = fs.readdirSync(actionsDir(machineDir()));
+    const file = path.join(actionsDir(machineDir()), day);
+    const away = path.join(dir.path, "day");
+    fs.renameSync(file, away);
+    fs.mkdirSync(file);
+
+    const picks = await launch();
+    await picks.settle();
+    expect(inUse()?.model).toBe(AUTO);
+    expect(picks.isRead(KIND)).toBe(false);
+    expect(reports).toHaveBeenCalledTimes(1);
+    expect(kept()).not.toHaveProperty("chatModel");
+
+    fs.rmdirSync(file);
+    fs.renameSync(away, file);
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    await vi.waitFor(() =>
+      expect(kept()).toMatchObject({ chatModel: { app: { model: AUTO } } }),
+    );
+    expect(inUse()?.from).toBe("app");
+    expect(stored(await openStore()).pick).toBe("unset");
+  });
 });
 
 describe("the image and video models as an earlier build kept them", () => {

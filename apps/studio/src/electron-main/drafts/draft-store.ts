@@ -154,6 +154,11 @@ export function createDraftStore({
   const onDisk = new Map<string, OnDisk>();
   /** The drafts finished while the store runs, by id: each stays gone. */
   const finished = new Set<string>();
+  /**
+   * The drafts thrown away while the workspace was away, by id: their files
+   * are taken away once it is back.
+   */
+  const thrownAway = new Set<string>();
   /** What each draft taken away said, by id, which tells a copy of it that says something else. */
   const lastWords = new Map<string, string>();
   /** The copies of drafts on their way to the Trash, by file, which a look passes over. */
@@ -442,6 +447,13 @@ export function createDraftStore({
     const id = draft.id;
     const known = onDisk.get(id);
     lastWords.set(id, draft.words);
+    if (
+      known !== undefined &&
+      isGone(known.file) &&
+      !isWorkspaceThereSync(rootDir)
+    ) {
+      thrownAway.add(id);
+    }
     onDisk.delete(id);
     sending.delete(id);
     const sent = finished.has(id) ? carried.get(id) : undefined;
@@ -532,12 +544,13 @@ export function createDraftStore({
     const found = await look();
     const before = drafts;
     for (const [id, entries] of found) {
-      if (finished.has(id)) {
+      if (finished.has(id) || thrownAway.has(id)) {
         for (const entry of entries) {
           try {
             throwAway(entry);
+            thrownAway.delete(id);
           } catch (error) {
-            logger.error(`Could not take away finished draft ${id}`, error);
+            logger.error(`Could not take away draft ${id}`, error);
           }
         }
         continue;
@@ -670,8 +683,11 @@ export function createDraftStore({
             carried.delete(op.id);
             break;
           }
+          case "create": {
+            thrownAway.delete(op.draft.id);
+            break;
+          }
           case "attach":
-          case "create":
           case "detach":
           case "keep":
           case "update": {

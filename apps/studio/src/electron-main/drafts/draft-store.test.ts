@@ -841,6 +841,19 @@ describe("the workspace's folder going away", () => {
     apply({ at: DAY, id: "b", set: { words: "" }, type: "update" });
     expect(store.hasUnsaved()).toBe(false);
   });
+
+  it("takes a draft thrown away meanwhile out of the folder once it is back", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+    fs.renameSync(root, `${root} away`);
+    apply({ id: "a", type: "remove" });
+    fs.renameSync(`${root} away`, root);
+
+    await store.reconcile();
+
+    expect(store.snapshot().drafts).toEqual([]);
+    expect(tree()).toEqual([]);
+  });
 });
 
 describe("a draft whose file is gone", () => {

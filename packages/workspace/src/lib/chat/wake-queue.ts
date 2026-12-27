@@ -10,10 +10,12 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
+import { changesSinceTold } from "../changes-since-told";
 import { readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
 import { describeErrorCause } from "../describe-error-cause";
 import { recordChanged } from "../record-changes";
+import { ownHistory } from "../records/fold";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { ChatReads } from "../chat-reads";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -422,7 +424,8 @@ export const WAKE_LAYOUT_TIMEOUT_MS = 1000;
  * starts a turn: asked of the chat's window then, and left out when there
  * is none or it does not answer within `WAKE_LAYOUT_TIMEOUT_MS`, so the log
  * keeps the last layout it had and the next send carries the group as it
- * stands.
+ * stands. A run of the chat's schedule that starts a turn also carries what
+ * changed since the session was last told, as a message the person sends does.
  */
 export async function saveNote(
   chatId: ChatId,
@@ -432,21 +435,26 @@ export async function saveNote(
 ): Promise<SessionMessage.UserWithParts> {
   const createdAt = new Date();
   const messageId = StoreId.newMessageId();
+  const history = withLayout
+    ? await ChatReads.history({ chatId, sessionId }).match(
+        (stored) => stored,
+        (error) => {
+          report(error);
+          return ownHistory([]);
+        },
+      )
+    : undefined;
+  const startsRun =
+    part.type === "data-scheduledRun" && part.data.nudge === undefined;
   const message: SessionMessage.UserWithParts = {
     id: messageId,
     metadata: { createdAt, sessionId },
     parts: [
-      ...(withLayout
+      ...(history
         ? layoutParts({
             chatId,
             createdAt,
-            history: await ChatReads.history({ chatId, sessionId }).match(
-              ({ messages }) => messages,
-              (error) => {
-                report(error);
-                return [];
-              },
-            ),
+            history: history.messages,
             messageId,
             read: await layoutNow(chatId, WAKE_LAYOUT_TIMEOUT_MS),
             sessionId,
@@ -463,6 +471,19 @@ export async function saveNote(
           },
         }),
       ),
+      // Best-effort: a run starts whether or not these can be read.
+      ...(history && startsRun
+        ? await changesSinceTold({
+            chatId,
+            createdAt,
+            history,
+            messageId,
+            sessionId,
+          }).catch((error: unknown) => {
+            report(error);
+            return [];
+          })
+        : []),
     ],
     role: "user",
   };

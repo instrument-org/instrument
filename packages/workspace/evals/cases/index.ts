@@ -114,6 +114,7 @@ import { SHEET_ROLLOVER_EVALS } from "./sheet-rollover";
 import { REPEAT_WORK_EVALS } from "./repeat-work";
 import { SKILL_SAVING_EVALS } from "./skill-saving";
 import { SCENARIO_EVALS } from "./scenarios";
+import { SCHEDULED_RUN_EVALS } from "./scheduled-runs";
 import { SKILLS_IN_PLACE_EVALS } from "./skills-in-place";
 import { TEXT_TOOLS_EVALS } from "./text-tools";
 import { THINKING_OUT_LOUD_EVALS } from "./thinking-out-loud";
@@ -267,6 +268,7 @@ export const EVALS = [
   ...REPEAT_WORK_EVALS,
   ...SKILL_SAVING_EVALS,
   ...SCENARIO_EVALS,
+  ...SCHEDULED_RUN_EVALS,
   ...SKILLS_IN_PLACE_EVALS,
   ...TEXT_TOOLS_EVALS,
   ...THINKING_OUT_LOUD_EVALS,

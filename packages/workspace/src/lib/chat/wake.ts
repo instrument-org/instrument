@@ -301,8 +301,8 @@ export function startChatWake(
  * a sign-in finished, a key saved, a decline, a failure. Only that chat, and
  * only while it is still there: a change nobody in a conversation asked
  * for (a disconnect or a removal on the app's page) wakes nothing, and
- * reaches each chat on the next message the user writes there
- * (`detectChatAppChanges`). The note also tells every change since the
+ * reaches each chat on the next message the user writes there, or its next
+ * scheduled run (`detectChatAppChanges`). The note also tells every change since the
  * chat was last told of its apps, and carries the apps as they now stand,
  * so that chat's next message does not say the same thing again.
  */

@@ -124,15 +124,16 @@ export function lastToldApps(history: SessionHistory): ToldApps | undefined {
 
 /**
  * Diffs the workspace's apps against what the chat's agent last heard
- * (`lastToldApps`). Returns a `data-appEvent` part, marked as carried on the
- * user's message, for the apps connected, disconnected, or removed since,
+ * (`lastToldApps`). Returns a `data-appEvent` part, marked as carried on a
+ * message about something else, for the apps connected, disconnected, or removed since,
  * holding the apps as they now stand; undefined where there is no baseline
  * yet or nothing changed.
  *
  * The standing list is in the session context, written once. A change the
  * user makes outside the conversation (a disconnect or a removal on the
  * app's page) must not wake the chat and start work nobody asked for, so it
- * waits here for the next thing the user writes.
+ * waits here for the next thing the user writes, or the chat's next
+ * scheduled run.
  */
 export async function detectChatAppChanges({
   history,

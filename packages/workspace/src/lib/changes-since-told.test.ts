@@ -1,0 +1,102 @@
+import { afterEach, expect, it } from "vitest";
+
+import { ChatIdSchema } from "../schemas/chat-id";
+import { SessionMessage } from "../schemas/session/message";
+import { StoreId } from "../schemas/store-id";
+import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { writeBaseline, writeMessage } from "../test/helpers/told-history";
+import { saveNote, type WakePart } from "./chat/wake-queue";
+import { ensureChatSession } from "./create-session";
+import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
+
+afterEach(async () => {
+  await forgetMemory(memoryDir(), "home-town");
+});
+
+const RUN: WakePart = {
+  data: { by: "schedule", due: 0, name: "Weather", timeZone: "UTC" },
+  type: "data-scheduledRun",
+};
+
+/** A chat told of its computer and an empty memory, and the message a wake of it starts a turn with. */
+async function told(name: string) {
+  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+  const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
+  await writeBaseline(chatId, sessionId, {
+    apps: {
+      notes: {
+        connected: true,
+        fingerprint: "one",
+        name: "Notes",
+      },
+    },
+  });
+  const wake = async (part: WakePart) => {
+    const message = await saveNote(chatId, sessionId, part, {
+      withLayout: true,
+    });
+    return { message, types: message.parts.map(({ type }) => type) };
+  };
+  return { chatId, sessionId, wake };
+}
+
+it("starts a scheduled run with what changed since the session was last told, once", async () => {
+  const { chatId, sessionId, wake } = await told("run-notes-changed");
+  await writeMessage(chatId, sessionId, "user", [
+    { data: { date: "2020-01-02" }, type: "data-dateChange" },
+    { data: { computer: "Another computer" }, type: "data-environmentChange" },
+  ]);
+  await saveMemory(memoryDir(), {
+    name: "home-town",
+    text: "The user lives in Oakridge.",
+  });
+
+  const { message, types } = await wake(RUN);
+
+  // The run first: its bubble opens the turn, over any note that draws a row.
+  expect(types).toEqual([
+    "data-scheduledRun",
+    "data-dateChange",
+    "data-environmentChange",
+    "data-memory",
+    "data-appEvent",
+  ]);
+  const read = SessionMessage.toUIMessages([message])
+    .flatMap(({ parts }) => parts)
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n");
+  expect(read).toContain("home-town: The user lives in Oakridge.");
+  // Nobody wrote anything for the agent to answer.
+  expect(read).toContain("It is only so you know: carry on with the run.");
+  expect(read).not.toContain("answer what the user wrote");
+
+  expect((await wake(RUN)).types).toEqual(["data-scheduledRun"]);
+});
+
+it("leaves the notes off a nudge and off any other wake", async () => {
+  const { wake } = await told("run-notes-other-wakes");
+  await saveMemory(memoryDir(), {
+    name: "home-town",
+    text: "The user lives in Oakridge.",
+  });
+
+  expect(
+    (await wake({ ...RUN, data: { ...RUN.data, nudge: 1 } } as WakePart)).types,
+  ).toEqual(["data-scheduledRun"]);
+  expect(
+    (
+      await wake({
+        data: {
+          events: [
+            {
+              sessionId: StoreId.newSessionId(),
+              status: "done",
+              title: "Prices",
+            },
+          ],
+        },
+        type: "data-taskEvent",
+      })
+    ).types,
+  ).toEqual(["data-taskEvent"]);
+});

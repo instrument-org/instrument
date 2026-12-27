@@ -90,9 +90,10 @@ function isContextMessage(
  * its provider's cache went cold, read from the messages' own times.
  *
  * Only a message the person sent, since that one carries a note for each thing
- * that changed since the session was last told (`newMessage`). A wake carries
- * none, so a baseline written on it would sit in front of older notes with
- * nothing after them to say which is current.
+ * that changed since the session was last told (`newMessage`). A scheduled run
+ * carries some of those notes (`changesSinceTold`) and any other wake none, so
+ * a baseline written on a wake could sit in front of older notes with nothing
+ * after them to say which is current.
  */
 function cameBackCold(messages: SessionMessage.WithParts[]) {
   const said = alphabetical(

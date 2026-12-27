@@ -915,6 +915,8 @@ function noted<K extends SessionMessageDataPart.Name>(
   toText: (
     part: NamedDataPart<K>,
     context: NoteContext,
+    /** Every part of the message. */
+    parts: readonly SessionMessagePart.Type[],
   ) => null | string | undefined,
 ) {
   return (parts: readonly SessionMessagePart.Type[], context: NoteContext) => {
@@ -924,7 +926,7 @@ function noted<K extends SessionMessageDataPart.Name>(
     );
     return part === undefined
       ? undefined
-      : { part, text: toText(part, context) };
+      : { part, text: toText(part, context, parts) };
   };
 }
 
@@ -1035,7 +1037,11 @@ const USER_TURN_NOTES = [
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),
   noted("scheduledRun", ({ data }) => scheduledRunModelNote(data)),
-  noted("appEvent", ({ data }) => appEventModelNote(data)),
+  noted("appEvent", ({ data }, _context, parts) =>
+    appEventModelNote(data, {
+      inRun: parts.some((part) => part.type === "data-scheduledRun"),
+    }),
+  ),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),
   noted("printAnswer", ({ data }) => printAnswerModelNote(data)),

@@ -40,6 +40,6 @@ What providers document can be longer. Claude keeps a cache for five minutes or 
 - the stored system prompt is not the one this build writes;
 - the stored baseline is not marked with a newer `SESSION_CONTEXT_VERSION`.
 
-Only a message the person sent, since that one carries a note for each thing that changed since the session was last told. A wake (a scheduled run, a finished job) carries none, so an older note in the history could contradict the new baseline with nothing after it to settle which is current. A chat that only ever runs on a schedule therefore keeps its prompt until its window rolls over or the person writes in it.
+Only a message the person sent, since that one carries a note for each thing that changed since the session was last told. A scheduled run carries only some of those notes (the date, the computer, folders, memory, skills and apps), and any other wake (a finished job) none, so an older note in the history could contradict the new baseline with nothing after it to settle which is current. A chat that only ever runs on a schedule therefore keeps its prompt until its window rolls over or the person writes in it.
 
 Two computers on different builds each bring a chat to their own prompt, at most once per four hours away.

@@ -24,14 +24,17 @@ import { systemNote } from "./system-note";
 /**
  * The note about an app: on its own, it wakes the chat that asked, because
  * the user finished a sign-in, saved a key, or declined, and says what to do
- * next, since nobody typed anything; carried on a message the user wrote, it
- * says what changed outside the conversation, and only that. Where the
+ * next, since nobody typed anything; carried on a message the user wrote, or
+ * on a run of the chat's schedule (`inRun`), it says what changed outside the
+ * conversation, and only that. Where the
  * session was last told another computer's connections, it also tells which
  * apps are connected on this one, from the apps the note saved.
  */
 export function appEventModelNote(
   data: SessionMessageDataPart.AppEventDataPart,
+  { inRun = false }: { inRun?: boolean } = {},
 ) {
+  const onlySoYouKnow = `It is only so you know: ${inRun ? "carry on with the run" : "answer what the user wrote"}.`;
   const lines = data.events.map((each) => {
     const event = { ...each, name: connectionName(each) };
     // The detail is a sentence of the app's own where it has one, so the
@@ -96,8 +99,8 @@ export function appEventModelNote(
     ...(data.notOnCard === undefined ? [] : notOnCardLines(data.notOnCard)),
     data.carried
       ? lines.length === 0
-        ? "It is only so you know: answer what the user wrote."
-        : "This changed outside the conversation since your last turn. It is only so you know: answer what the user wrote."
+        ? onlySoYouKnow
+        : `This changed outside the conversation since your last turn. ${onlySoYouKnow}`
       : "Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.",
   ];
 

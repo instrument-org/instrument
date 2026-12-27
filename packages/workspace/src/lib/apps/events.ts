@@ -26,8 +26,8 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * longer waits; an answer on its row raises a card of that one app again
  * (`waitInChat`). Connecting an app from Settings, which no card asked for,
  * wakes nobody, and neither does a disconnect or a removal, which each
- * chat hears of on the next message the person writes there: those only take
- * the rows with nothing left to answer off the cards (`dropGoneRows`).
+ * chat hears of on the next message the person writes there, or its next
+ * scheduled run: those only take the rows with nothing left to answer off the cards (`dropGoneRows`).
  */
 export function startAppEvents(workspaceRef: Workspace): void {
   void (async () => {

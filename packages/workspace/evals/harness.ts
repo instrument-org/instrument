@@ -118,7 +118,7 @@ import { type ListedBookmark } from "../src/schemas/bookmark-change";
 import { createStandInWindow } from "./lib/stand-in-window";
 import { systemTmpdir } from "./lib/eval-tmpdir";
 import { EVAL_MACHINE_DIR_NAME, recordRun } from "./lib/run-record";
-import { grantCaseFolders, startRun } from "./lib/start-run";
+import { grantCaseFolders, startRun, type StartsOnRun } from "./lib/start-run";
 import { type StartsTask } from "./lib/start-task";
 import { timeOutTaskTurn } from "./lib/time-out-task";
 import { freshRuntimeDir, sharedRuntimeDir } from "./lib/workspace-cleanup";
@@ -749,6 +749,12 @@ export interface EvalCase {
    * each, in order, all at once.
    */
   startsTask?: StartsTask | readonly StartsTask[];
+  /**
+   * For a chat case scored on a run of a scheduled chat: the prompt is the
+   * earlier message that scheduled it, already answered, and the chat's first
+   * turn is the run (`startRun`). Read after `setup`.
+   */
+  startsOnRun?: () => StartsOnRun;
   /**
    * Where the prompt is answered. A chat forks tasks inside the same
    * workspace, so a run of that kind produces the chat's transcript plus one
@@ -1559,6 +1565,7 @@ export async function runEvals(
               modelURI: uri,
               name: evalCase.name,
               prompt: evalCase.prompt,
+              startsOnRun: evalCase.startsOnRun?.(),
               startsTask: evalCase.startsTask,
               viewing: evalCase.viewing,
             },

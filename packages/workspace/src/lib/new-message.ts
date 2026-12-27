@@ -14,19 +14,14 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
-import { detectFolderChanges } from "./folder-changes";
 import { createFolderSkillsPart } from "./folder-skills";
-import { detectChatAppChanges } from "./chat-app-changes";
 import { createBackgroundProcessesPart } from "./create-background-processes-part";
 import { createBrowserStatusPart } from "./create-browser-status-part";
-import { createMemoryPart } from "./create-memory-part";
-import { createSetupNewsPart } from "./setup-news";
 import { layoutParts } from "./group-layout-parts";
 import { goesUnsaid } from "./state-notes";
 import { readWorkspaceInstructions } from "./workspace-instructions";
-import { detectDateChange } from "./date-change";
+import { changesSinceTold } from "./changes-since-told";
 import { detectDiskSpaceChange } from "./chat-disk-space";
-import { detectEnvironmentChange } from "./environment";
 import { ChatReads } from "./chat-reads";
 import { mapHistory, ownHistory, type SessionHistory } from "./records/fold";
 import { detectMessageGap } from "./message-gap";
@@ -508,13 +503,6 @@ async function computerNoteParts({
     parts.push(browserStatusPart);
   }
 
-  // The session context states the date the session started and is never
-  // rewritten, so a session that ran overnight is corrected here instead.
-  const dateChange = detectDateChange({ history, messageId, sessionId });
-  if (dateChange) {
-    parts.push(dateChange);
-  }
-
   // A disk the chat writes to running low is something no command shows
   // until one fails, so it is said once it crosses the line, and once again
   // when it has room.
@@ -526,19 +514,6 @@ async function computerNoteParts({
   });
   if (diskSpace) {
     parts.push(diskSpace);
-  }
-
-  // The session context names the computer it started on and is never
-  // rewritten, so a chat that moved to another computer, or whose computer
-  // changed under it, is told here instead.
-  const environmentChange = await detectEnvironmentChange({
-    chatId,
-    history,
-    messageId,
-    sessionId,
-  });
-  if (environmentChange) {
-    parts.push(environmentChange);
   }
 
   // Nothing in the context says what time it is, so a message sent a day after
@@ -618,58 +593,18 @@ async function computerNoteParts({
       metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
       type: "data-projects",
     });
+  }
 
-    // What the agent remembers about the user, told once and again only when
-    // it changed since: another chat saved something, or the user forgot one.
-    const memoryPart = await createMemoryPart({
+  // Runs after the grants above, so a folder sent with this message is told.
+  parts.push(
+    ...(await changesSinceTold({
+      chatId,
       createdAt,
       history,
       messageId,
       sessionId,
-    });
-    if (memoryPart) {
-      parts.push(memoryPart);
-    }
-
-    // Skills and apps another chat, the person or a program changed since
-    // this session last heard: its catalog and app list were written when it
-    // began.
-    const setupNews = await createSetupNewsPart({
-      createdAt,
-      history,
-      messageId,
-      sessionId,
-    });
-    if (setupNews) {
-      parts.push(setupNews);
-    }
-  }
-
-  // A chat's apps are listed in its session context, written once; one
-  // connected, disconnected, or removed since arrives on this message.
-  if (isChat) {
-    const chatAppChanges = await detectChatAppChanges({
-      history,
-      messageId,
-      sessionId,
-    });
-    if (chatAppChanges) {
-      parts.push(chatAppChanges);
-    }
-  }
-
-  // Notify agent of folders added, removed, or renamed since last turn
-  // (per-session baseline diff). Runs after the grants above, so a folder
-  // sent with this message is told here, under the name it mounts at.
-  const folderChanges = await detectFolderChanges({
-    history,
-    messageId,
-    sessionId,
-    chatId,
-  });
-  if (folderChanges) {
-    parts.push(folderChanges);
-  }
+    })),
+  );
 
   // The skills in the chat's folders ride on every message, after the
   // grants above, so a folder sent with this message has its skills told

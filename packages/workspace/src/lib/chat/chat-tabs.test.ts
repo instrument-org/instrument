@@ -69,6 +69,6 @@ describe("a task at work in a tab on an HTML file whose page changed", () => {
     await tabHolders(CHAT);
 
     expect(chatWorkingIn(next)).toBe(CHAT);
-    expect(await isDrivenByWorkingAgent(next)).toBe(true);
+    expect(isDrivenByWorkingAgent(next)).toBe(true);
   });
 });

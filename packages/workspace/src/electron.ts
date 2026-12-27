@@ -216,7 +216,7 @@ export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";
 export { type WorkspaceInput } from "./lib/workspace";
-export { type MemoryLevel } from "./machines/page-lifetime";
+export { type MemoryLevel } from "./lib/page-lifetime";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";
 export { rowBeingAnswered } from "./lib/workspace-host/crossing";

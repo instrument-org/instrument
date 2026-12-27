@@ -18,10 +18,8 @@ import { isWorkingNow, workingIn } from "./chat-tabs";
  * every tab of it. Only tabs an agent sent commands are read, so it costs
  * nothing while none has.
  */
-export function isDrivenByWorkingAgent(
-  targetId: BrowserTargetId,
-): Promise<boolean> {
-  return Promise.resolve(workingIn(tabOfPage(targetId)).length > 0);
+export function isDrivenByWorkingAgent(targetId: BrowserTargetId): boolean {
+  return workingIn(tabOfPage(targetId)).length > 0;
 }
 
 /**

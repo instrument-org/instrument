@@ -33,7 +33,7 @@ import { type DeviceId } from "./lib/records/device-id";
 import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";
 import { type SkillFeature } from "./lib/skill-features";
-import { type MemoryLevel } from "./machines/page-lifetime";
+import { type MemoryLevel } from "./lib/page-lifetime";
 import { type BrowserSiteRead } from "./schemas/browser-site";
 import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";

@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-Whether the clocks that discard hidden page tabs fit how people and agents use them, and what a memory budget would need to replace them. A page tab off screen is discarded after 6 hours once the person has seen it and 4 hours when only an agent opened it, and after 1 hour and 15 minutes while the system's memory is low or critical ([`page-lifetime.ts`](../../packages/workspace/src/machines/page-lifetime.ts), [Lifetime](../architecture/in-app-browser.md#lifetime)). The commits that log every discard and return, and add page tabs to the load line, collect the evidence. The replacement in view is a budget sized from memory: about a quarter of RAM for sleeping pages, the least valuable going first, with no clock at normal memory.
+Whether the clocks that discard hidden page tabs fit how people and agents use them, and what a memory budget would need to replace them. A page tab off screen is discarded after 6 hours once the person has seen it and 4 hours when only an agent opened it, and after 1 hour and 15 minutes while the system's memory is low or critical ([`page-lifetime.ts`](../../packages/workspace/src/lib/page-lifetime.ts), [Lifetime](../architecture/in-app-browser.md#lifetime)). The commits that log every discard and return, and add page tabs to the load line, collect the evidence. The replacement in view is a budget sized from memory: about a quarter of RAM for sleeping pages, the least valuable going first, with no clock at normal memory.
 
 ## The signal
 

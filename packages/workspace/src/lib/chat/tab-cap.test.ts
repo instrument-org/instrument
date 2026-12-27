@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type TabLifetime } from "../../machines/window-browser";
+import { type TabLifetime } from "../page-clocks";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { CHAT_HIDDEN_TAB_CAP, type OpenedTab } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";

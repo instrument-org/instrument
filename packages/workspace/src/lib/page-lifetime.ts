@@ -1,8 +1,8 @@
 import ms from "ms";
 
 // The rules a browser tab's page lives by while its tab stays open, as pure
-// functions: no timers, no Electron. `windowBrowserLogic` owns the timers,
-// asks main for the facts, and carries out what these return.
+// functions: no timers, no Electron. `createPageClocks` owns the timers, reads
+// the facts, and has what these return carried out.
 
 /** How long a tab the person has looked at keeps its page once off screen, while memory is normal. */
 export const SEEN_TAB_DISCARD_MS = ms("6 hours");

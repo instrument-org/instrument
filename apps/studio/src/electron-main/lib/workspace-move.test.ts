@@ -834,6 +834,55 @@ describe("finishPendingMove", () => {
       expect(fs.existsSync(path.join(picked, "downloads", "a.zip"))).toBe(true);
       expect(pendingMove()).toBeUndefined();
     });
+
+    it("moves the rest to the folder picked next, when one is picked during the wait", () => {
+      const third = path.join(root, "Desktop", "Instrument");
+      fs.mkdirSync(third, { recursive: true });
+      launchLosingTheDisk();
+      launch();
+
+      requestMove(third);
+      expect(launch().workspace.path).toBe(third);
+      launch();
+      plugIn();
+      launch();
+
+      expect(fs.readdirSync(third).toSorted()).toEqual([
+        ".instrument",
+        "downloads",
+        "report.pdf",
+      ]);
+      expect(fs.existsSync(from)).toBe(false);
+      expect(pendingMove()).toBeUndefined();
+    });
+
+    it("moves on from the target when the disk drops before the entry names it", () => {
+      const third = path.join(root, "Desktop", "Instrument");
+      fs.mkdirSync(third, { recursive: true });
+      launchFailingAt((entry, to) => to === registryFile() && commits(entry));
+      expect(launch().workspace.path).toBe(picked);
+
+      requestMove(third);
+
+      expect(launch().workspace.path).toBe(third);
+      expect(
+        fs.existsSync(path.join(workspaceLayout(third).chatsDir, "c1")),
+      ).toBe(true);
+    });
+
+    it("has nothing left to wait for once the workspace moves back to the disk", () => {
+      launchLosingTheDisk();
+      launch();
+      plugIn();
+
+      requestMove(from);
+
+      expect(launch().workspace.path).toBe(from);
+      expect(pendingMove()).toBeUndefined();
+      expect(fs.readdirSync(from)).toEqual(
+        expect.arrayContaining([".instrument", "downloads", "report.pdf"]),
+      );
+    });
   });
 
   // The folder that holds a Windows drive is the drive itself.

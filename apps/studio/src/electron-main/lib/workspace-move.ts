@@ -429,7 +429,9 @@ export function checkPlace({
 
 /**
  * Record the move for the next launch to make, from the folder the
- * workspace is in now. The caller restarts the app.
+ * workspace is in now. The caller restarts the app. A move that brought the
+ * workspace here and still has files to bring from its own old folder (its
+ * disk is away, say) is kept behind this one (`earlier`).
  */
 export function requestWorkspaceMove({
   target,
@@ -442,18 +444,32 @@ export function requestWorkspaceMove({
 }): void {
   updateRegistry(userDataDir, (current) => ({
     ...current,
-    workspaces: current.workspaces.map((entry) =>
-      entry.id === workspace.id
-        ? {
-            ...entry,
-            pendingMove: {
-              from: entry.path,
-              to: path.resolve(target),
-            },
-          }
-        : entry,
-    ),
+    workspaces: current.workspaces.map((entry) => {
+      if (entry.id !== workspace.id) {
+        return entry;
+      }
+      const earlier = movesLeft(entry);
+      return {
+        ...entry,
+        pendingMove: {
+          ...(earlier.length > 0 && { earlier }),
+          from: entry.path,
+          to: path.resolve(target),
+        },
+      };
+    }),
   }));
+}
+
+/** The moves of an entry whose records have arrived and whose old folders still have files to bring. */
+function movesLeft({ path: at, pendingMove }: RegistryEntry) {
+  if (!pendingMove) {
+    return [];
+  }
+  const { earlier = [], from, leftAside, to, waitedForDisk } = pendingMove;
+  return path.resolve(at) === path.resolve(to)
+    ? [{ from, leftAside, waitedForDisk }, ...earlier]
+    : earlier;
 }
 
 /**
@@ -602,6 +618,16 @@ function makeMove({
   const pointed = path.resolve(entry.path) === path.resolve(to);
   let at = pointed ? moved : workspace;
   const failures = pending.failures ?? 0;
+  // 2. The entry names the target.
+  const pointAtTarget = () => {
+    updateRegistry(userDataDir, (current) => ({
+      ...current,
+      workspaces: current.workspaces.map((other) =>
+        other.id === workspace.id ? { ...other, path: to } : other,
+      ),
+    }));
+    fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+  };
   try {
     const placed =
       !pointed &&
@@ -621,6 +647,9 @@ function makeMove({
     // it is only unplugged.
     if ((pointed || placed) && isAway(from)) {
       at = moved;
+      if (!pointed) {
+        pointAtTarget();
+      }
       if (!pending.waitedForDisk) {
         updatePendingMove(userDataDir, workspace.id, { waitedForDisk: true });
       }
@@ -739,14 +768,7 @@ function makeMove({
           );
         }
         at = moved;
-        // 2. The entry names the target.
-        updateRegistry(userDataDir, (current) => ({
-          ...current,
-          workspaces: current.workspaces.map((other) =>
-            other.id === workspace.id ? { ...other, path: to } : other,
-          ),
-        }));
-        fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+        pointAtTarget();
       }
       if (failures >= MOVE_FAILURES) {
         // Cleared first, so no launch comes back here whatever fails next.
@@ -965,6 +987,11 @@ function updatePendingMove(
   }));
 }
 
+/**
+ * Drop the pending move of the entry `id`, for the first of the ones before it
+ * that still has files to bring. One whose old folder the workspace is in
+ * again has none.
+ */
 function clearPendingMove(userDataDir: string, id: string) {
   updateRegistry(userDataDir, (current) => ({
     ...current,
@@ -972,8 +999,20 @@ function clearPendingMove(userDataDir: string, id: string) {
       if (entry.id !== id) {
         return entry;
       }
-      const { pendingMove: _cleared, ...rest } = entry;
-      return rest;
+      const { pendingMove, ...rest } = entry;
+      const [next, ...earlier] = (pendingMove?.earlier ?? []).filter(
+        ({ from }) => !pathWithin(entry.path, from),
+      );
+      return next
+        ? {
+            ...rest,
+            pendingMove: {
+              ...next,
+              ...(earlier.length > 0 && { earlier }),
+              to: entry.path,
+            },
+          }
+        : rest;
     }),
   }));
 }

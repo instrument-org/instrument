@@ -152,6 +152,20 @@ export const WorkspaceIdentitySchema = z.looseObject({
   settingsVersion: z.number().int().nonnegative().catch(0),
 });
 
+/** What is left of a move in its old folder. */
+const MoveLeftFields = {
+  /**
+   * Set once the move is made but for deleting the original records it
+   * renamed aside in `from`, which each launch tries again.
+   */
+  leftAside: z.literal(true).optional().catch(undefined),
+  /**
+   * Set once a launch has found the disk `from` is on away: records still
+   * whole there may have been used on another computer since.
+   */
+  waitedForDisk: z.literal(true).optional().catch(undefined),
+};
+
 const RegistryEntrySchema = z.object({
   /** This machine's short id for it, which also names its machine folder. */
   id: FolderSafeIdSchema,
@@ -178,23 +192,23 @@ const RegistryEntrySchema = z.object({
        */
       copyAttempts: z.number().int().positive().optional().catch(undefined),
       /**
+       * The moves before this one whose old folders still have files to bring,
+       * each taken up in turn once this one is over, to wherever the workspace
+       * is then.
+       */
+      earlier: z
+        .array(z.object({ from: z.string().min(1), ...MoveLeftFields }))
+        .optional()
+        .catch(undefined),
+      /**
        * How many launches the move has stopped in on an error the launch
        * lived through (a locked file, a full disk), so one that fails the
        * same way every time is not taken up again forever.
        */
       failures: z.number().int().positive().optional().catch(undefined),
       from: z.string().min(1),
-      /**
-       * Set once the move is made but for deleting the original records it
-       * renamed aside in `from`, which each launch tries again.
-       */
-      leftAside: z.literal(true).optional().catch(undefined),
       to: z.string().min(1),
-      /**
-       * Set once a launch has found the disk `from` is on away: records still
-       * whole there may have been used on another computer since.
-       */
-      waitedForDisk: z.literal(true).optional().catch(undefined),
+      ...MoveLeftFields,
     })
     .optional()
     .catch(undefined),

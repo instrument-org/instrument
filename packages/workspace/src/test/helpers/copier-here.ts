@@ -19,6 +19,9 @@ export function copierHere(): () => void {
   const { deviceId, rootDir, workspaceMachineDir } = getWorkspaceConfig();
   const { dataDir } = workspaceLayout(rootDir);
   fs.mkdirSync(workspaceMachineDir, { recursive: true });
+  // The launch writes the workspace's record before the copier starts.
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, "workspace.json"), "{}");
   const client = new CopierClient({
     connect: () => {
       const pair = channelPair();

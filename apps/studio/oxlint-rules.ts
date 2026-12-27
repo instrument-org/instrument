@@ -1680,6 +1680,12 @@ const noJunctionFollowingFs = defineRule({
  */
 const CONTENT_READ = /^(?:readFile(?:Sync)?|read(?:Text|Json)\w*)$/;
 
+/** Calls that list a folder. */
+const FOLDER_LISTING = /^(?:opendir|readdir)(?:Sync)?$/;
+
+const isDiskRead = (name: string) =>
+  CONTENT_READ.test(name) || FOLDER_LISTING.test(name);
+
 const isFunctionNode = (node: ESTree.Node): node is FunctionNode =>
   node.type === "ArrowFunctionExpression" ||
   node.type === "FunctionDeclaration" ||
@@ -1690,7 +1696,9 @@ const isFunctionNode = (node: ESTree.Node): node is FunctionNode =>
  * looks at its error, or a `.catch` callback on the read that never does. A
  * file that is there and failed to read (busy, denied, a cloud copy still
  * downloading) then reads as missing, and a write after it puts a default
- * over what was there. The places from before the rule are a ratchet.
+ * over what was there. A folder's listing answered so reads as an empty
+ * folder, and what was in it as deleted. The places from before the rule, and
+ * from before it covered listings, are a ratchet.
  */
 const noReadErrorAsMissing = defineRule({
   create(context) {
@@ -1717,7 +1725,7 @@ const noReadErrorAsMissing = defineRule({
     return {
       CallExpression(node) {
         const name = names.nameOf(node);
-        if (name !== undefined && CONTENT_READ.test(name)) {
+        if (name !== undefined && isDiskRead(name)) {
           // The try whose block the read is in, inside the same function.
           let child: ESTree.Node = node;
           for (let at: ESTree.Node | null = node.parent; at; at = at.parent) {
@@ -1751,7 +1759,7 @@ const noReadErrorAsMissing = defineRule({
           isFunctionNode(callback)
         ) {
           const read = names.nameOf(callee.object);
-          if (read !== undefined && CONTENT_READ.test(read)) {
+          if (read !== undefined && isDiskRead(read)) {
             handlers.set(callback, {
               param: handlerParam(callback),
               read,
@@ -1777,7 +1785,11 @@ const noReadErrorAsMissing = defineRule({
       "Program:exit"(node) {
         for (const [handler, { read, seen }] of handlers) {
           if (!seen) {
-            found.add("asMissing", handler, { name: read });
+            found.add(
+              FOLDER_LISTING.test(read) ? "asEmpty" : "asMissing",
+              handler,
+              { name: read },
+            );
           }
         }
         found.report(node);
@@ -1798,10 +1810,12 @@ const noReadErrorAsMissing = defineRule({
   },
   meta: {
     messages: {
+      asEmpty:
+        "Every error of this {{name}} is answered as if the folder were empty ({{count}} here, {{allowed}} recorded). A folder that is there and failed to list (denied, a cloud service that doesn't answer) then reads as having nothing in it, and what it has as deleted. Answer empty only for ENOENT and rethrow the rest. Where what isn't found is then taken for deleted, ENOENT counts only with the workspace there (`isWorkspaceThere`): a disk unplugged gives the same error. A best-effort listing nothing is decided by (a cache, a cleanup) takes `// oxlint-disable-next-line studio/no-read-error-as-missing -- <why>`.",
       asMissing:
         "Every error of this {{name}} is answered as if the file were missing ({{count}} here, {{allowed}} recorded). A file that is there and failed to read (busy, denied, a cloud copy still downloading) then reads as empty, and a write after it puts the default over what was there. Answer the default only for ENOENT and rethrow the rest. A best-effort read nothing writes back (a cache, a preview) takes `// oxlint-disable-next-line studio/no-read-error-as-missing -- <why>`.",
       fewer:
-        "This file has {{count}} reads answered as missing on any error where {{allowed}} are recorded. Lower its count under studio/no-read-error-as-missing in the package's .oxlintrc.json, or drop the entry at none.",
+        "This file has {{count}} reads and listings answered as missing on any error where {{allowed}} are recorded. Lower its count under studio/no-read-error-as-missing in the package's .oxlintrc.json, or drop the entry at none.",
     },
     schema: RATCHET_SCHEMA,
     type: "problem",

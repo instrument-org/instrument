@@ -69,6 +69,7 @@ import { ChatIdSchema } from "../src/schemas/chat-id";
 import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
 import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
+import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { installReporter } from "../src/lib/reporter";
@@ -166,6 +167,7 @@ const runtimeDir = path.join(rootDir, "runtime");
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
 await fs.mkdir(chatsDir, { recursive: true });
+await writeWorkspaceRecord(rootDir);
 makeToolBinIn(runtimeDir);
 
 const SEATBELT_LAUNCHER = path.resolve(

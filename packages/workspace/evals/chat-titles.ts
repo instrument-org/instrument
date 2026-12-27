@@ -82,6 +82,7 @@ import { StoreId } from "../src/schemas/store-id";
 import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
 import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
+import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { type WorkspaceConfig } from "../src/types";
 import { removeClaudeAccountLeftovers } from "./lib/claude-account-leftovers";
 import { evalResultsDir } from "./lib/results-dir";
@@ -831,6 +832,7 @@ async function main() {
   for (const uri of models) {
     const rootDir = path.join(os.tmpdir(), `instrument-title-evals-${ulid()}`);
     await fs.mkdir(rootDir, { recursive: true });
+    await writeWorkspaceRecord(rootDir);
     const workspaceConfig = await bootWorkspace(rootDir);
     write(`${c.dim}Workspace :${c.reset} ${rootDir}\n`);
     for (const seed of SEEDS) {

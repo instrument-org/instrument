@@ -225,16 +225,7 @@ export function folderConcern(
   ) {
     return warned("system");
   }
-  if (
-    paths.dirname(target) === target ||
-    DISK_CONTAINERS[platform].some(([container, depth]) => {
-      if (!within(folder, container)) {
-        return false;
-      }
-      const relative = paths.relative(key(container), target);
-      return relative === "" || relative.split(paths.sep).length <= depth;
-    })
-  ) {
+  if (isDiskTop(folder, platform)) {
     return warned("drive");
   }
   if (
@@ -253,6 +244,27 @@ export function folderConcern(
     return warned("apps-data");
   }
   return undefined;
+}
+
+/** Whether `folder` is a disk's top, or a folder that holds only those. */
+function isDiskTop(folder: string, platform: FolderPlatform): boolean {
+  const { key, paths, within } = spelling(platform);
+  const target = key(folder);
+  return (
+    paths.dirname(target) === target ||
+    DISK_CONTAINERS[platform].some(([container, depth]) => {
+      if (!within(folder, container)) {
+        return false;
+      }
+      const relative = paths.relative(key(container), target);
+      return relative === "" || relative.split(paths.sep).length <= depth;
+    })
+  );
+}
+
+/** `isDiskTop` for this computer, told by the path alone, so for a disk that is away too. */
+export function isDiskTopHere(folder: string): boolean {
+  return isDiskTop(pathKey(folder), platformHere());
 }
 
 function isPersonalFolder(

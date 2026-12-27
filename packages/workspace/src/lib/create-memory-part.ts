@@ -89,14 +89,15 @@ export async function createMemoryPart({
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
-    const { memories, notAtHand } = await listMemoriesAtHand(memoryDir());
+    const { memories, notAtHand, unreadable } =
+      await listMemoriesAtHand(memoryDir());
     const state = lastToldMemory(history);
-    // A memory whose file is not on this computer to read yet is taken to
-    // hold what the session was last told of it, so it is neither forgotten
-    // now nor saved again once it reads.
+    // A memory whose file can't be read just now is taken to hold what the
+    // session was last told of it, so it is neither forgotten now nor saved
+    // again once it reads.
     const digests = {
       ...Object.fromEntries(
-        notAtHand.flatMap((name) =>
+        [...notAtHand, ...unreadable].flatMap((name) =>
           state[name] === undefined ? [] : [[name, state[name]]],
         ),
       ),
@@ -159,7 +160,8 @@ export async function createMemoryPart({
  * `data-setupChanges` part to carry, so the next note does not tell the agent
  * what it did itself: each memory's digest now, `null` for one forgotten.
  * Only those names: a change another chat or the person made meanwhile is
- * still news.
+ * still news. Nothing where memory can't be listed, so what the turn did is
+ * told again once it can.
  */
 export async function memoryToldByTurn(
   changes: SetupChange[],
@@ -168,12 +170,22 @@ export async function memoryToldByTurn(
   if (own.length === 0) {
     return undefined;
   }
-  const { memories, notAtHand } = await listMemoriesAtHand(memoryDir());
+  const listed = await listMemoriesAtHand(memoryDir()).catch(
+    (error: unknown) => {
+      report(error);
+      return undefined;
+    },
+  );
+  if (!listed) {
+    return undefined;
+  }
+  const { memories, notAtHand, unreadable } = listed;
   const digests = memoryDigests(memories);
-  // One not on this computer to read yet is left as the session knows it.
+  const unread = [...notAtHand, ...unreadable];
+  // One that can't be read just now is left as the session knows it.
   return Object.fromEntries(
     own.flatMap(({ name }) =>
-      notAtHand.includes(name) ? [] : [[name, digests[name] ?? null]],
+      unread.includes(name) ? [] : [[name, digests[name] ?? null]],
     ),
   );
 }

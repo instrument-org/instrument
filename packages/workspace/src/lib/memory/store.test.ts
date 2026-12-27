@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import { stuckFile } from "../../test/helpers/stuck-file";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import {
   forgetMemories,
   forgetMemory,
@@ -36,6 +37,7 @@ let dir: AbsolutePath;
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-store-test-"));
   dir = AbsolutePathSchema.parse(path.join(root, "Memory"));
+  await writeWorkspaceRecord(root);
   await fs.mkdir(dir);
 });
 
@@ -159,10 +161,9 @@ describe("saveMemory", () => {
 });
 
 describe("listMemories", () => {
-  it("is empty for a folder that does not exist yet", async () => {
-    expect(
-      await listMemories(AbsolutePathSchema.parse(path.join(dir, "missing"))),
-    ).toEqual([]);
+  it("is empty where the workspace has no memory folder yet", async () => {
+    await fs.rmdir(dir);
+    expect(await listMemories(dir)).toEqual([]);
   });
 
   it("reads a file the user wrote by hand, with no frontmatter", async () => {
@@ -499,6 +500,7 @@ describe("listMemoriesAtHand", () => {
         expect(await listMemoriesAtHand(dir)).toEqual({
           memories: [],
           notAtHand: ["pacific-time"],
+          unreadable: [],
         });
         expect(readFile).not.toHaveBeenCalled();
         expect(requestDownload).toHaveBeenCalledWith(file);
@@ -506,6 +508,48 @@ describe("listMemoriesAtHand", () => {
         vi.restoreAllMocks();
         setWorkspaceConfig(config);
       }
+    },
+  );
+});
+
+describe("memory that can't be looked at", () => {
+  beforeEach(async () => {
+    await saveMemory(dir, { name: "address", text: "Portland." });
+    await saveMemory(dir, { name: "roofer", text: "Dale." });
+  });
+
+  it("throws while the workspace is away, which says nothing of what it has", async () => {
+    await fs.rename(root, `${root}-away`);
+    try {
+      await expect(listMemories(dir)).rejects.toThrow("ENOENT");
+      await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
+    } finally {
+      await fs.rename(`${root}-away`, root);
+    }
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "throws where the folder can't be listed",
+    async () => {
+      await fs.chmod(dir, 0o000);
+      try {
+        await expect(listMemories(dir)).rejects.toThrow("EACCES");
+      } finally {
+        await fs.chmod(dir, 0o755);
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "names a memory whose file can't be read, and lists the others",
+    async () => {
+      await fs.chmod(path.join(dir, "roofer.md"), 0o000);
+
+      const listed = await listMemoriesAtHand(dir);
+
+      expect(listed.memories.map((memory) => memory.name)).toEqual(["address"]);
+      expect(listed).toMatchObject({ notAtHand: [], unreadable: ["roofer"] });
+      await expect(readMemory(dir, "roofer")).rejects.toThrow("EACCES");
     },
   );
 });

@@ -67,6 +67,11 @@ export {
   readJsonRecordSync,
   updateJsonRecordSync,
 } from "./lib/json-record-file";
+export {
+  copyUnreadable,
+  removeExtraCopies,
+  removeUnreadableCopies,
+} from "./lib/unreadable-copies";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { installAISDKWarningLogger } from "./lib/log-ai-sdk-warnings";
 export { startLoginShellPath } from "./lib/login-shell-path";

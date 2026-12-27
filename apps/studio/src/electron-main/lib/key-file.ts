@@ -4,6 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { hasKeyring } from "./keyring";
+import {
+  copyUnreadable,
+  removeUnreadableCopies,
+} from "@instrument-org/workspace/launch";
 
 /**
  * How every key store in a workspace's `keys/` folder is written: plain JSON
@@ -198,7 +202,6 @@ export function keyFileWriter({
     const json = JSON.stringify(value);
     const encoded = is.dev ? json : sealed.get(json);
     if (encoded !== undefined) {
-      setAsideUndecodable(path.join(dir(), keyFileName(name)), log);
       return encoded;
     }
     // A store opening its file writes its defaults before anything is set.
@@ -211,7 +214,7 @@ export function keyFileWriter({
     } catch (error) {
       // A file that is there but failed to read (busy, no permission) is
       // still the keys a launch with the keyring wrote, and answering empty
-      // would write over them. conf's own read throws the same way.
+      // would write over them.
       if (
         error instanceof Error &&
         "code" in error &&
@@ -229,62 +232,15 @@ export function keyFileWriter({
 const KEPT_VALUES = 8;
 
 /**
- * Copies `file` to `<file>.unreadable-<ms>` when it holds something this
- * launch can't decode, before a write replaces it. A file encrypted under a
- * keyring this launch doesn't reach (a Linux session that came up on another
- * secret store) decodes again on a later launch, and the copy is then the
- * only place its other keys and sign-ins are.
- */
-function setAsideUndecodable(
-  file: string,
-  log: { error: (...data: unknown[]) => void },
-): void {
-  let text: string;
-  try {
-    // oxlint-disable-next-line studio/no-sync-content-read -- a store's serialize is synchronous, and the keys folder is in this computer's machine folder, never a synced one
-    text = fs.readFileSync(file, "utf8");
-  } catch {
-    return;
-  }
-  if (text === "") {
-    return;
-  }
-  try {
-    JSON.parse(decodeKeyFile(text));
-    return;
-  } catch {
-    // Undecodable: kept below.
-  }
-  copyAside(file, log);
-}
-
-/** What a copy of a file that would not read is named by, before the time it was made. */
-const UNREADABLE_COPY = ".unreadable-";
-
-/** Copies `file` to `<file>.unreadable-<ms>`, logging a copy that fails. */
-export function copyAside(
-  file: string,
-  log: { error: (...data: unknown[]) => void },
-): void {
-  const aside = `${file}${UNREADABLE_COPY}${Date.now().toString()}`;
-  try {
-    // oxlint-disable-next-line studio/no-sync-write, studio/no-sync-content-read -- a store's serialize is synchronous, the file is in this computer's machine folder, never a synced one, and this runs only on a save over a file that can't be read
-    fs.copyFileSync(file, aside);
-    log.error(`Kept a key file that can't be decoded as ${aside}`);
-  } catch (error) {
-    log.error(`Could not keep the undecodable key file ${file}`, error);
-  }
-}
-
-/**
  * A key store's `deserialize`: `parse` reads the decoded JSON, and a file
- * that can't be decoded or parsed answers `fallback()`, empty. The store
- * answers from memory while its file is unchanged (`stores/store.ts`), and
- * a failed file is also remembered by its contents, for a read that memory
- * does not answer: the failure is logged once, with `lost` (what the person finds
- * missing) in the line, and the same contents answer `fallback()` without
- * being decrypted again until the file changes, which saving to the store
- * (signing in again, adding the key again) does.
+ * that can't be decoded or parsed throws, for the store (`stores/store.ts`) to
+ * answer its defaults and copy the file aside before a save replaces it. A
+ * file encrypted under a keyring this launch doesn't reach (a Linux session
+ * that came up on another secret store) decodes again on a later launch, and
+ * the copy is then the only place its other keys and sign-ins are. The failure
+ * is logged once for the same contents, with `lost` (what the person finds
+ * missing) in the line. An empty file, and any file until the keyring is open,
+ * answers `fallback()`: neither says the file is damaged.
  */
 export function keyFileDeserializer<T>({
   fallback,
@@ -304,22 +260,23 @@ export function keyFileDeserializer<T>({
   let unreadable: string | undefined;
   return (value) => {
     // An empty file is a store that has had nothing set.
-    if (value === unreadable || (value === "" && isKeyringOpen)) {
+    if (value === "" && isKeyringOpen) {
       return fallback();
     }
     try {
       return parse(JSON.parse(decodeKeyFile(value)));
     } catch (error) {
-      // Until the keyring is open no file can be decrypted, so only a failure
-      // with it open says the file itself is unreadable.
-      if (isKeyringOpen) {
-        unreadable = value;
+      if (value !== unreadable) {
+        log.error(
+          `Can't read ${name}, so ${lost} read as gone until they are saved again. A key file encrypted by another build of the app, or before this computer's keyring was reset, can't be decrypted here.`,
+          error,
+        );
       }
-      log.error(
-        `Can't read ${name}, so ${lost} read as gone until they are saved again. A key file encrypted by another build of the app, or before this computer's keyring was reset, can't be decrypted here.`,
-        error,
-      );
-      return fallback();
+      if (!isKeyringOpen) {
+        return fallback();
+      }
+      unreadable = value;
+      throw error;
     }
   };
 }
@@ -348,16 +305,9 @@ export function sealedFile(log: { error: (...data: unknown[]) => void }): {
     clear: (file) => {
       latest += 1;
       isUnread = false;
-      const folder = path.dirname(file);
       try {
         fs.rmSync(file, { force: true });
-        // oxlint-disable-next-line studio/no-sync-content-read -- the file is in this computer's machine folder, never a synced one, and this runs only as the person clears site data
-        const names = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
-        for (const name of names) {
-          if (name.startsWith(`${path.basename(file)}${UNREADABLE_COPY}`)) {
-            fs.rmSync(path.join(folder, name), { force: true });
-          }
-        }
+        removeUnreadableCopies(file);
       } catch (error) {
         log.error(`Could not clear ${file}`, error);
       }
@@ -382,12 +332,15 @@ export function sealedFile(log: { error: (...data: unknown[]) => void }): {
       const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
       await fs.promises.mkdir(path.dirname(file), { recursive: true });
       try {
-        await fs.promises.writeFile(temporary, text, { mode: 0o600 });
+        await fs.promises.writeFile(temporary, text, {
+          flush: true,
+          mode: 0o600,
+        });
         if (write !== latest) {
           return false;
         }
         if (isUnread) {
-          copyAside(file, log);
+          copyUnreadable(file);
           isUnread = false;
         }
         fs.renameSync(temporary, file);

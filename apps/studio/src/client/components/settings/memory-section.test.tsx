@@ -2,13 +2,14 @@ import { rightClickMenuAtom } from "@/client/components/window/right-click-menu"
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, type Memory } from "@instrument-org/workspace/client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deletedMemoriesLine, MemorySection } from "./memory-section";
 
-const { forgets, toastWithUndo } = vi.hoisted(() => ({
+const { forgets, list, toastWithUndo } = vi.hoisted(() => ({
   /** The memories the workspace finds to delete. */
   forgets: vi.fn<() => string[]>(),
+  list: vi.fn(),
   toastWithUndo: vi.fn(),
 }));
 
@@ -26,7 +27,7 @@ const memory = (name: string, minutes: number, chat?: Memory["chat"]) =>
     text: `Memory ${name}`,
   }) satisfies Memory;
 
-/** Every route a query answered with the memories below, and nothing else. */
+/** The list of memories answered with `list`, and nothing else. */
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
@@ -36,21 +37,24 @@ vi.mock("@/client/rpc/client", async () => ({
           ? { forgotten: forgets(), putBack: null }
           : null,
       query: (route) =>
-        route === "workspace.memory.live.list"
-          ? {
-              dir: "/m",
-              memories: [
-                memory("a", 1, IMPORT),
-                memory("b", 2, IMPORT),
-                memory("c", 3),
-                memory("d", 4),
-              ],
-              notAtHand: ["e"],
-            }
-          : null,
+        route === "workspace.memory.live.list" ? list() : null,
     },
   ),
 }));
+
+beforeEach(() => {
+  list.mockReturnValue({
+    dir: "/m",
+    memories: [
+      memory("a", 1, IMPORT),
+      memory("b", 2, IMPORT),
+      memory("c", 3),
+      memory("d", 4),
+    ],
+    notAtHand: ["e"],
+    unreadable: ["f"],
+  });
+});
 
 const boxes = () =>
   screen
@@ -109,6 +113,25 @@ describe("Memories", () => {
     renderWithProviders(<MemorySection />);
     const name = await screen.findByText("e");
     expect(name.nextElementSibling?.textContent).toBe("Downloading…");
+  });
+
+  it("lists a memory whose file can't be read by its name, and never as downloading", async () => {
+    renderWithProviders(<MemorySection />);
+    const name = await screen.findByText("f");
+    expect(name.nextElementSibling?.textContent).toBe("Couldn’t read the file");
+  });
+
+  it("says the memories couldn't be loaded, and loads them on Try again", async () => {
+    list.mockImplementationOnce(() => {
+      throw new Error("ENOENT");
+    });
+    renderWithProviders(<MemorySection />);
+    await screen.findByText("Couldn’t load your memories");
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await screen.findByText("Memory a");
+    expect(screen.queryByText("Couldn’t load your memories")).toBeNull();
   });
 
   it("deletes the picked memories without asking, and says which went", async () => {

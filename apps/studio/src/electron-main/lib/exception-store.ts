@@ -1,13 +1,11 @@
-import { storeJson } from "@/electron-main/stores/store-json";
 import { diagnosticsDirOf } from "@/electron-main/lib/diagnostics-dir";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type ExceptionEvent,
   ExceptionEventSchema,
 } from "@instrument-org/shared/exceptions";
 import { app } from "electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /** How many distinct problems are kept, the least recently seen dropped first. */
@@ -45,9 +43,6 @@ const StoredExceptionsSchema = z.object({
   events: z.array(z.unknown()).default([]),
 });
 
-type StoredExceptions = z.output<typeof StoredExceptionsSchema>;
-
-let STORE: null | Store<StoredExceptions> = null;
 let EVENTS: ExceptionEvent[] | null = null;
 let writeTimer: NodeJS.Timeout | undefined;
 
@@ -56,26 +51,16 @@ let writeTimer: NodeJS.Timeout | undefined;
  * workspace is open, so a report can carry what happened before it, even in
  * an earlier session.
  */
-function getStore(): Store<StoredExceptions> {
-  if (STORE === null) {
-    const defaults = StoredExceptionsSchema.parse({});
-    STORE = new Store<StoredExceptions>({
-      cwd: diagnosticsDirOf(app),
-      defaults,
-      deserialize: (value) => {
-        const parsed = StoredExceptionsSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse the recorded exceptions", parsed.error);
-        return defaults;
-      },
-      name: "exceptions",
-    });
+const getStore = defineStore(
+  () => ({
+    cwd: diagnosticsDirOf(app),
+    name: "exceptions",
+    schema: StoredExceptionsSchema,
+  }),
+  () => {
     process.on("exit", flushExceptionStore);
-  }
-  return STORE;
-}
+  },
+);
 
 /** Every recorded problem's last event, the most recently seen last. */
 export function listExceptionEvents(): readonly ExceptionEvent[] {

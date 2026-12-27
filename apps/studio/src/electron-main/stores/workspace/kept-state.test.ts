@@ -152,6 +152,20 @@ it.each([
   expect(read("layout.json")).toEqual({ "sidebar.v1": 240 });
 });
 
+it("keeps five of a file set aside at every launch, the first among them", () => {
+  vi.useFakeTimers();
+  for (const now of [1, 2, 3, 4, 5, 6, 7]) {
+    vi.setSystemTime(now);
+    fs.writeFileSync(path.join(dir, "layout.json"), "");
+    createKeptStateStore(() => dir).snapshot();
+  }
+  vi.useRealTimers();
+
+  expect(fs.readdirSync(dir).toSorted()).toEqual(
+    [1, 4, 5, 6, 7].map((time) => `layout.json.corrupt-${time.toString()}`),
+  );
+});
+
 it("writes nothing over a corrupt file it could not set aside", () => {
   fs.writeFileSync(path.join(dir, "layout.json"), "{ tabs");
   const renamed = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
@@ -344,6 +358,22 @@ it("moves the paths the windows keep while they are open, and tells each what is
   ]);
   // And one closed to come back comes back where the folder is.
   expect(getWindowKeptState("closed", APP_TABS_KEY)).toEqual(tabsAt(to));
+});
+
+it("writes what a window kept a moment before the process exits, however it ends", async () => {
+  const before = process.listeners("exit");
+  const { setKeptState, setWindowKeptState } = await launch();
+  setKeptState("view", "zoom.v1", 1.25);
+  setWindowKeptState("open", "sidebar.v1", 240);
+
+  for (const listener of process.listeners("exit")) {
+    if (!before.includes(listener)) {
+      listener(0);
+    }
+  }
+
+  expect(read("view.json")).toMatchObject({ "zoom.v1": 1.25 });
+  expect(read("windows/open.json")).toMatchObject({ "sidebar.v1": 240 });
 });
 
 it("moves no kept file's tabs when working out another's move fails", async () => {

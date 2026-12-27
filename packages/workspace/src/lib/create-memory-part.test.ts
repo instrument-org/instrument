@@ -14,7 +14,9 @@ import { createMemoryPart, memoryToldByTurn } from "./create-memory-part";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { chatFor } from "../test/helpers/chat-record";
 import { writeMessage } from "../test/helpers/told-history";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspaceLayout } from "./workspace-layout";
 
 const sessionId = StoreId.newSessionId();
 
@@ -29,6 +31,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-part-test-"));
   const dir = path.join(root, TASKS_DIR_NAME, `memory-part-${++chats}`);
   await fs.mkdir(dir, { recursive: true });
+  await writeWorkspaceRecord(root);
   chatId = createMockChatConfigForDir(dir);
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
@@ -202,6 +205,26 @@ describe("createMemoryPart", () => {
       expect(await build()).toBeUndefined();
     },
   );
+
+  it("stays quiet while the workspace is away, and once it is back", async () => {
+    await saveMemory(memoryDir(), { name: "roofer", text: "Dale." });
+    await build();
+    // All of it but the chat, whose records this test has in the same folder.
+    const { identityFile } = workspaceLayout(root);
+    await fs.rename(memoryDir(), `${memoryDir()} away`);
+    await fs.rename(identityFile, `${identityFile} away`);
+    expect(await build()).toBeUndefined();
+    // Nor is the chat's own change told, as one the chat forgot would be.
+    expect(
+      await memoryToldByTurn([
+        { change: "changed", kind: "memory", name: "roofer" },
+      ]),
+    ).toBeUndefined();
+
+    await fs.rename(`${memoryDir()} away`, memoryDir());
+    await fs.rename(`${identityFile} away`, identityFile);
+    expect(await build()).toBeUndefined();
+  });
 
   it("stays quiet about a change the chat was told of by its own command", async () => {
     const { memory } = await saveMemory(memoryDir(), {

@@ -139,7 +139,7 @@ export async function clearBrowsingData({
     await ses.cookies.flushStore();
     // The sites told they may always open another app's links are a site's
     // data too, kept by the app rather than the session.
-    getExternalAppLinksStore().set("allowed", []);
+    getExternalAppLinksStore().clear();
     forgetSiteCapture();
   }
   // The pictures kept of pages are what the sites showed, signed in or not.

@@ -5,7 +5,6 @@ import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
 import {
   canSaveKeys,
-  copyAside,
   KEY_STORE_NAMES,
   keyFileName,
   readKeyFileText,
@@ -16,6 +15,7 @@ import {
   type KeyFileRead,
   type ModelsService,
 } from "@instrument-org/workspace/workspace-host-protocol";
+import { copyUnreadable } from "@instrument-org/workspace/launch";
 
 /** The key files the host keeps, each by the name its store gives it in the keys folder. */
 const FILES = {
@@ -65,7 +65,7 @@ async function readKeyFile(name: KeyFileName): Promise<KeyFileRead> {
  * Seals `json` and writes it whole in place of the file. Without a
  * keyring the file is left as it is, so a file sealed on a launch that had
  * one is still whole on the next. A file this launch can't unseal is kept
- * beside it first (`copyAside`).
+ * beside it first (`copyUnreadable`), and stays where it can't be.
  */
 async function writeKeyFile(
   name: KeyFileName,
@@ -87,11 +87,13 @@ async function writeKeyFile(
       })
       .catch(() => false));
   if (!isReadable) {
-    copyAside(file, logger);
+    logger.error(
+      `Kept a key file that can't be unsealed as ${String(copyUnreadable(file))}`,
+    );
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid.toString()}.tmp`;
-  await fs.writeFile(temporary, sealed, { mode: 0o600 });
+  await fs.writeFile(temporary, sealed, { flush: true, mode: 0o600 });
   await fs.rename(temporary, file);
   return { saved: true };
 }

@@ -408,7 +408,11 @@ export async function removeUnusedSkillEnvironments(): Promise<void> {
   const dir = environmentsDir();
   await removeAbandoned(dir);
   const old: AbsolutePath[] = [];
-  for (const name of await fs.readdir(dir).catch(() => [])) {
+  const names = await fs
+    .readdir(dir)
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup, which then removes nothing
+    .catch(() => []);
+  for (const name of names) {
     const environment = AbsolutePathSchema.parse(path.join(dir, name));
     if (ENVIRONMENT_NAME.test(name) && (await isLongUnused(environment))) {
       old.push(environment);
@@ -622,7 +626,10 @@ async function removeEnvironment(environment: AbsolutePath) {
 
 /** What a build or a removal left behind when its process ended mid-way. */
 async function removeAbandoned(dir: string) {
-  const entries = await fs.readdir(dir).catch(() => []);
+  const entries = await fs
+    .readdir(dir)
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup, which then removes nothing
+    .catch(() => []);
   for (const entry of entries) {
     const pid = /^\..+\.(?:building|stale)-(\d+)-/.exec(entry)?.[1];
     if (pid !== undefined && !processAlive(Number(pid))) {

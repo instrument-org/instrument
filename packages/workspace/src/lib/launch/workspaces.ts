@@ -21,6 +21,7 @@ import { type LayoutMarkStore } from "../layout-marks";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { isDirectorySync } from "../move-entry";
 import { rewriteStoredPaths } from "../rewrite-stored-paths";
+import { copyUnreadable } from "../unreadable-copies";
 import { windowsSystemProgram } from "../windows-system-program";
 import { workspaceLayout } from "../workspace-layout";
 import { pathKey, pathWithin, samePath } from "./path-identity";
@@ -63,7 +64,6 @@ const WORKSPACES_DIR_NAME = "workspaces";
 const MACHINE_DIR_NAME = "machine";
 
 const REGISTRY_FILENAME = "workspaces.json";
-const IDENTITY_FILENAME = "workspace.json";
 
 /** How long a local id made from a name may be, since it names a folder. */
 export const LOCAL_ID_LENGTH = 32;
@@ -148,6 +148,20 @@ export const WorkspaceIdentitySchema = z.looseObject({
   settingsVersion: z.number().int().nonnegative().catch(0),
 });
 
+/** What is left of a move in its old folder. */
+const MoveLeftFields = {
+  /**
+   * Set once the move is made but for deleting the original records it
+   * renamed aside in `from`, which each launch tries again.
+   */
+  leftAside: z.literal(true).optional().catch(undefined),
+  /**
+   * Set once a launch has found the disk `from` is on away: records still
+   * whole there may have been used on another computer since.
+   */
+  waitedForDisk: z.literal(true).optional().catch(undefined),
+};
+
 const RegistryEntrySchema = z.object({
   /** This machine's short id for it, which also names its machine folder. */
   id: FolderSafeIdSchema,
@@ -174,18 +188,23 @@ const RegistryEntrySchema = z.object({
        */
       copyAttempts: z.number().int().positive().optional().catch(undefined),
       /**
+       * The moves before this one whose old folders still have files to bring,
+       * each taken up in turn once this one is over, to wherever the workspace
+       * is then.
+       */
+      earlier: z
+        .array(z.object({ from: z.string().min(1), ...MoveLeftFields }))
+        .optional()
+        .catch(undefined),
+      /**
        * How many launches the move has stopped in on an error the launch
        * lived through (a locked file, a full disk), so one that fails the
        * same way every time is not taken up again forever.
        */
       failures: z.number().int().positive().optional().catch(undefined),
       from: z.string().min(1),
-      /**
-       * Set once the move is made but for deleting the original records it
-       * renamed aside in `from`, which each launch tries again.
-       */
-      leftAside: z.literal(true).optional().catch(undefined),
       to: z.string().min(1),
+      ...MoveLeftFields,
     })
     .optional()
     .catch(undefined),
@@ -344,9 +363,7 @@ function workspaceHasChats(workspacePath: string): boolean {
 }
 
 export function hasWorkspaceIdentity(workspacePath: string): boolean {
-  return fs.existsSync(
-    path.join(workspaceLayout(workspacePath).dataDir, IDENTITY_FILENAME),
-  );
+  return fs.existsSync(identityPath(workspacePath));
 }
 
 export function readRegistry(userDataDir: string): WorkspaceRegistry {
@@ -354,7 +371,7 @@ export function readRegistry(userDataDir: string): WorkspaceRegistry {
 }
 
 function identityPath(workspacePath: string) {
-  return path.join(workspaceLayout(workspacePath).dataDir, IDENTITY_FILENAME);
+  return workspaceLayout(workspacePath).identityFile;
 }
 
 function identityFrom(raw: unknown): WorkspaceIdentity {
@@ -396,10 +413,7 @@ export function readWorkspaceIdentityToChange(
   } catch {
     // Damaged rather than unreadable: the registry still has the workspace's
     // id, and what is left of the file is kept beside the one written over it.
-    fs.copyFileSync(
-      identityPath(workspacePath),
-      `${identityPath(workspacePath)}.unreadable-${Date.now().toString()}`,
-    );
+    copyUnreadable(identityPath(workspacePath));
   }
   return identityFrom(raw);
 }
@@ -705,7 +719,9 @@ export function workspaceDbFileOf(machineDir: string): string {
 export function writeJsonAtomic(filePath: string, value: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const temporary = `${filePath}.tmp-${process.pid.toString()}`;
-  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, {
+    flush: true,
+  });
   fs.renameSync(temporary, filePath);
 }
 
@@ -713,10 +729,7 @@ export function writeWorkspaceIdentity(
   workspacePath: string,
   identity: WorkspaceIdentity,
 ): void {
-  writeJsonAtomic(
-    path.join(workspaceLayout(workspacePath).dataDir, IDENTITY_FILENAME),
-    identity,
-  );
+  writeJsonAtomic(identityPath(workspacePath), identity);
 }
 
 /**
@@ -910,10 +923,7 @@ function changeRegistry(
   if (unreadable) {
     // Kept rather than overwritten: it may list workspaces outside
     // `workspaces/`, which nothing else would find again.
-    fs.copyFileSync(
-      registryPath(userDataDir),
-      `${registryPath(userDataDir)}.unreadable-${Date.now().toString()}`,
-    );
+    copyUnreadable(registryPath(userDataDir));
   }
   const next = normalize(change(registry), userDataDir);
   writeJsonAtomic(registryPath(userDataDir), {

@@ -126,6 +126,7 @@ function readWork(host: Awaited<ReturnType<typeof freshQuit>>) {
       ...(await host.readWorkspaceWork(host.hostClientNow)),
       dictating: false,
       downloads: 0,
+      unsavedDrafts: false,
     }),
   });
   let read: string | undefined;

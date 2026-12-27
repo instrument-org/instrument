@@ -6,6 +6,7 @@ import { type WorkspaceConfig } from "../types";
 import { openOwnFileToRead } from "./own-file";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 import { report } from "./reporter";
+import { workspaceLayout } from "./workspace-layout";
 
 /**
  * The way to read the contents of a file under the workspace root.
@@ -295,6 +296,34 @@ export function isOnItsWay(
   presence: FilePresence,
 ): presence is Extract<FilePresence, { kind: "in-cloud" | "not-arrived" }> {
   return presence.kind === "in-cloud" || presence.kind === "not-arrived";
+}
+
+/**
+ * Whether the workspace is at `rootDir`, told by its `workspace.json`: a file
+ * missing from a folder of the workspace's was taken away only where this
+ * answers true. Where the whole workspace is away (a disk unplugged, its
+ * folder moved), everything in it is missing the same way, and what the app
+ * made again at its old path since has none of what was there. The file is
+ * never read, which would wait on a cloud service that keeps it by name only.
+ */
+export async function isWorkspaceThere(rootDir: string): Promise<boolean> {
+  return filePresence(workspaceLayout(rootDir).identityFile).then(
+    isAtItsPath,
+    () => false,
+  );
+}
+
+/** {@link isWorkspaceThere} on the calling thread. */
+export function isWorkspaceThereSync(rootDir: string): boolean {
+  try {
+    return isAtItsPath(filePresenceSync(workspaceLayout(rootDir).identityFile));
+  } catch {
+    return false;
+  }
+}
+
+function isAtItsPath({ kind }: FilePresence): boolean {
+  return kind === "here" || kind === "in-cloud";
 }
 
 function presenceFrom(

@@ -26,6 +26,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../lib/workspace-config";
+import { writeWorkspaceRecord } from "./helpers/workspace-record";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { unavailableWebSearchClient } from "../schemas/web-search";
@@ -48,6 +49,7 @@ refuseRealBrowsers();
 const rootDir = fs.mkdtempSync(
   path.join(os.tmpdir(), "instrument-workspace-test-"),
 );
+await writeWorkspaceRecord(rootDir);
 const tasksDir = path.join(rootDir, "tasks");
 const layout = workspaceLayout(rootDir);
 // Outside the workspace, as this computer's folder for it is.

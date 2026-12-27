@@ -46,6 +46,7 @@ import {
 import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
   folderConcernHere,
+  isDiskTopHere,
   systemTemporaryDirs,
 } from "./workspace-folder-check";
 
@@ -427,7 +428,9 @@ export function checkPlace({
 
 /**
  * Record the move for the next launch to make, from the folder the
- * workspace is in now. The caller restarts the app.
+ * workspace is in now. The caller restarts the app. A move that brought the
+ * workspace here and still has files to bring from its own old folder (its
+ * disk is away, say) is kept behind this one (`earlier`).
  */
 export function requestWorkspaceMove({
   target,
@@ -440,18 +443,32 @@ export function requestWorkspaceMove({
 }): void {
   updateRegistry(userDataDir, (current) => ({
     ...current,
-    workspaces: current.workspaces.map((entry) =>
-      entry.id === workspace.id
-        ? {
-            ...entry,
-            pendingMove: {
-              from: entry.path,
-              to: path.resolve(target),
-            },
-          }
-        : entry,
-    ),
+    workspaces: current.workspaces.map((entry) => {
+      if (entry.id !== workspace.id) {
+        return entry;
+      }
+      const earlier = movesLeft(entry);
+      return {
+        ...entry,
+        pendingMove: {
+          ...(earlier.length > 0 && { earlier }),
+          from: entry.path,
+          to: path.resolve(target),
+        },
+      };
+    }),
   }));
+}
+
+/** The moves of an entry whose records have arrived and whose old folders still have files to bring. */
+function movesLeft({ path: at, pendingMove }: RegistryEntry) {
+  if (!pendingMove) {
+    return [];
+  }
+  const { earlier = [], from, leftAside, to, waitedForDisk } = pendingMove;
+  return path.resolve(at) === path.resolve(to)
+    ? [{ from, leftAside, waitedForDisk }, ...earlier]
+    : earlier;
 }
 
 /**
@@ -518,7 +535,10 @@ const MOVE_FAILURES = 3;
  * three gives up what is left. Before step 1 has finished that leaves
  * everything where it was; after it, the records stay at the target, the
  * stored paths are written there, and whatever of the old folder had not
- * moved stays in it.
+ * moved stays in it. A launch that finds the records at the target and the
+ * old folder's disk away leaves the rest pending and counts no failure. Once
+ * a launch has, records still whole in the old folder are left there, by
+ * their own name: the disk may have been used on another computer meanwhile.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -597,6 +617,16 @@ function makeMove({
   const pointed = path.resolve(entry.path) === path.resolve(to);
   let at = pointed ? moved : workspace;
   const failures = pending.failures ?? 0;
+  // 2. The entry names the target.
+  const pointAtTarget = () => {
+    updateRegistry(userDataDir, (current) => ({
+      ...current,
+      workspaces: current.workspaces.map((other) =>
+        other.id === workspace.id ? { ...other, path: to } : other,
+      ),
+    }));
+    fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+  };
   try {
     const placed =
       !pointed &&
@@ -611,6 +641,26 @@ function makeMove({
         `left the move to ${to} for a launch that finds process ${holder.toString()} gone`,
       );
       return { done, workspace: pointed || placed ? moved : workspace };
+    }
+    // Not counted as a failure, which would give up what is on the disk while
+    // it is only unplugged.
+    if ((pointed || placed) && isAway(from)) {
+      at = moved;
+      if (!pointed) {
+        pointAtTarget();
+      }
+      if (!pending.waitedForDisk) {
+        updatePendingMove(userDataDir, workspace.id, { waitedForDisk: true });
+      }
+      done.push(
+        `left what is still in ${from}, whose disk is not here now; the next launch tries again`,
+        ...rewriteStoredPaths({
+          machineDir,
+          moves: [{ from, to }],
+          rootDir: to,
+        }),
+      );
+      return { done, workspace: moved };
     }
     if (!pending.leftAside) {
       if (!pointed) {
@@ -717,14 +767,7 @@ function makeMove({
           );
         }
         at = moved;
-        // 2. The entry names the target.
-        updateRegistry(userDataDir, (current) => ({
-          ...current,
-          workspaces: current.workspaces.map((other) =>
-            other.id === workspace.id ? { ...other, path: to } : other,
-          ),
-        }));
-        fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+        pointAtTarget();
       }
       if (failures >= MOVE_FAILURES) {
         // Cleared first, so no launch comes back here whatever fails next.
@@ -759,6 +802,10 @@ function makeMove({
       if (entryExists(fromData)) {
         if (isSameFolder(fromData, toData)) {
           done.push(`left ${fromData}, which is the target's own records`);
+        } else if (pending.waitedForDisk) {
+          done.push(
+            `left ${fromData}, which may have been used on another computer while its disk was away`,
+          );
         } else if (isRecordsOf(fromData, entry.workspaceId)) {
           setAsideSync(fromData);
         } else {
@@ -926,6 +973,7 @@ function updatePendingMove(
     copyMark?: string;
     failures?: number;
     leftAside?: true;
+    waitedForDisk?: true;
   },
 ) {
   updateRegistry(userDataDir, (current) => ({
@@ -938,6 +986,11 @@ function updatePendingMove(
   }));
 }
 
+/**
+ * Drop the pending move of the entry `id`, for the first of the ones before it
+ * that still has files to bring. One whose old folder the workspace is in
+ * again has none.
+ */
 function clearPendingMove(userDataDir: string, id: string) {
   updateRegistry(userDataDir, (current) => ({
     ...current,
@@ -945,8 +998,20 @@ function clearPendingMove(userDataDir: string, id: string) {
       if (entry.id !== id) {
         return entry;
       }
-      const { pendingMove: _cleared, ...rest } = entry;
-      return rest;
+      const { pendingMove, ...rest } = entry;
+      const [next, ...earlier] = (pendingMove?.earlier ?? []).filter(
+        ({ from }) => !pathWithin(entry.path, from),
+      );
+      return next
+        ? {
+            ...rest,
+            pendingMove: {
+              ...next,
+              ...(earlier.length > 0 && { earlier }),
+              to: entry.path,
+            },
+          }
+        : rest;
     }),
   }));
 }
@@ -972,6 +1037,17 @@ function isFolder(dir: string) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a folder is missing along with the one it was in, or is itself a
+ * disk's top, as with its disk unplugged, which says nothing of what is in it.
+ * One gone from any other folder that is there was removed.
+ */
+function isAway(dir: string) {
+  return (
+    !entryExists(dir) && (isDiskTopHere(dir) || !isFolder(path.dirname(dir)))
+  );
 }
 
 /** Whether two paths reach one folder, by its device and file id. */
@@ -1071,8 +1147,11 @@ function moveTheRest({
   let names: string[];
   try {
     names = fs.readdirSync(from);
-  } catch {
-    return;
+  } catch (error) {
+    if (isErrorCode(error, "ENOENT") && !isAway(from)) {
+      return;
+    }
+    throw error;
   }
   for (const name of names) {
     const entry = path.join(from, name);

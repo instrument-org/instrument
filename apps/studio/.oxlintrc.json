@@ -147,50 +147,65 @@
         "studio/no-read-error-as-missing": [
           "error",
           {
-            // Reads from before the rule whose every error reads as a
-            // missing file. A count only falls: fix one by answering the
-            // default for ENOENT alone, or mark a best-effort read with a
-            // disable comment and its reason, then lower the file's count.
+            // Reads from before the rule whose every error reads as a missing
+            // file, and listings from before it covered them whose every
+            // error reads as an empty folder. A count only falls: fix one by
+            // answering the default for ENOENT alone, or mark a best-effort
+            // one with a disable comment and its reason, then lower the
+            // file's count.
             "src/electron-main/bookmarks/bookmark-store.ts": 1,
             "src/electron-main/browser-import/chromium.ts": 1,
+            "src/electron-main/browser-import/discover.ts": 1,
+            "src/electron-main/browser-view/browser-sites.ts": 1,
             "src/electron-main/browser-view/extension-connection.ts": 1,
-            "src/electron-main/browser-view/extension-installs.ts": 1,
-            "src/electron-main/browser-view/leveldb-keys.ts": 1,
+            "src/electron-main/browser-view/extension-installs.ts": 4,
+            "src/electron-main/browser-view/leveldb-keys.ts": 2,
             "src/electron-main/browser-view/memory-level.ts": 1,
-            "src/electron-main/browser-view/page-guides.ts": 2,
+            "src/electron-main/browser-view/page-guides.ts": 4,
             "src/electron-main/drafts/draft-store.ts": 2,
-            "src/electron-main/drafts/new-tab-drafts.ts": 1,
+            "src/electron-main/getting-started/make-getting-started.ts": 1,
             "src/electron-main/lib/app-catalog.ts": 1,
             "src/electron-main/lib/app-protocol.ts": 5,
             "src/electron-main/lib/app-session.ts": 1,
+            "src/electron-main/lib/captures.ts": 2,
+            "src/electron-main/lib/claude-account.ts": 1,
+            "src/electron-main/lib/claude-code-download.ts": 2,
             "src/electron-main/lib/directory-icons.ts": 2,
             "src/electron-main/lib/download-mark.ts": 1,
             "src/electron-main/lib/drawing-pictures.ts": 1,
-            "src/electron-main/lib/file-journal.ts": 1,
+            "src/electron-main/lib/file-journal.ts": 3,
             "src/electron-main/lib/file-open-target/cache-store.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 2,
             "src/electron-main/lib/file-thumbnails.ts": 1,
-            "src/electron-main/lib/key-file.ts": 1,
+            "src/electron-main/lib/folder-size.ts": 2,
+            "src/electron-main/lib/folder-walk.ts": 1,
             "src/electron-main/lib/launch-overrides.ts": 1,
-            "src/electron-main/lib/machine-data-migration.ts": 1,
+            "src/electron-main/lib/machine-cleanups.ts": 2,
+            "src/electron-main/lib/machine-data-migration.ts": 2,
             "src/electron-main/lib/main-thread-freezes.ts": 1,
             "src/electron-main/lib/model-settings.ts": 1,
-            "src/electron-main/lib/problem-reports.ts": 1,
+            "src/electron-main/lib/problem-reports.ts": 2,
             "src/electron-main/lib/register-crash-diagnostics.ts": 1,
             "src/electron-main/lib/rendered-pictures.ts": 1,
-            "src/electron-main/lib/settings-migration.ts": 1,
+            "src/electron-main/lib/runtime-dir.ts": 1,
+            "src/electron-main/lib/settings-migration.ts": 2,
             "src/electron-main/lib/setup-bin-directory.ts": 1,
             "src/electron-main/lib/site-icons.ts": 2,
             "src/electron-main/lib/system-sidebar.ts": 1,
+            "src/electron-main/lib/tested-before.ts": 1,
             "src/electron-main/lib/update-bridge.ts": 2,
             "src/electron-main/lib/update.ts": 2,
             "src/electron-main/lib/updater-cache.ts": 1,
             "src/electron-main/lib/video-storyboard.ts": 2,
-            "src/electron-main/lib/workspace-move.ts": 3,
+            "src/electron-main/lib/workspace-management.ts": 2,
+            "src/electron-main/lib/workspace-move.ts": 4,
             "src/electron-main/rpc/routes/files.ts": 1,
+            "src/electron-main/rpc/routes/mac.ts": 1,
+            "src/electron-main/rpc/routes/workspaces.ts": 1,
+            "src/electron-main/stores/workspace/kept-state.ts": 1,
             "src/electron-main/stores/workspace/session.ts": 1,
-            "src/electron-main/windows/tab-pictures.ts": 1,
-            "src/electron-main/windows/tab-groups-file.ts": 1
+            "src/electron-main/windows/tab-groups-file.ts": 2,
+            "src/electron-main/windows/tab-pictures.ts": 2
           }
         ],
         "studio/no-os-words": "error",

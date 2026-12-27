@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
@@ -23,7 +21,7 @@ import {
   DEFAULT_SEARCH_ENGINE,
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
 import { omit } from "radashi";
 import { z } from "zod";
@@ -160,45 +158,26 @@ export const WorkspacePreferencesSchema = z.object({
   extensionsWithoutDesktopApp: z.array(z.string()).catch([]),
 });
 
-type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;
+const unread = createUnreadChoices<z.output<typeof WorkspacePreferencesSchema>>(
+  ["keepHistory", "shareActionsWithChats"],
+);
 
-let STORE: null | Store<WorkspacePreferences> = null;
-const unread = createUnreadChoices<WorkspacePreferences>([
-  "keepHistory",
-  "shareActionsWithChats",
-]);
-
-export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
-  if (STORE === null) {
-    const defaults = WorkspacePreferencesSchema.parse({});
-    STORE = new Store<WorkspacePreferences>({
-      cwd: workspaceMachineDir(),
-      defaults,
-      deserialize: (value) => {
-        const stored = storeJson(value);
-        unread.noteStored(stored);
-        const parsed = WorkspacePreferencesSchema.safeParse(stored);
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse workspace preferences", parsed.error);
-        unread.noteUnread();
-
-        return defaults;
-      },
-      name: "preferences",
-    });
-
-    STORE.onDidAnyChange((now, before) => {
+export const getWorkspacePreferences = defineStore(
+  () => ({
+    cwd: workspaceMachineDir(),
+    name: "preferences",
+    schema: z.preprocess((stored) => {
+      unread.noteStored(stored);
+      return stored;
+    }, WorkspacePreferencesSchema),
+  }),
+  (store) => {
+    store.onDidAnyChange((now, before) => {
       unread.noteChange(now, before);
       publisher.publish("preferences.updated", null);
     });
-  }
-
-  return STORE;
-};
+  },
+);
 
 export function getDefaultModelURI(): AIGatewayModelURI.Type | undefined {
   return getWorkspacePreferences().get("defaultModelURI");
@@ -225,7 +204,7 @@ export function workspaceChoice(
   key: "keepHistory" | "shareActionsWithChats",
 ): PersonChoice {
   try {
-    return unread.choice(key, getWorkspacePreferences().get(key));
+    return unread.choice(getWorkspacePreferences(), key);
   } catch {
     return "not read";
   }

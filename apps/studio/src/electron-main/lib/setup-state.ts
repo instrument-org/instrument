@@ -19,7 +19,7 @@ import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import { storeJson } from "@/electron-main/stores/store-json";
+import { copyUnreadable } from "@instrument-org/workspace/launch";
 import {
   readSetupRecord,
   writeSetupRecord,
@@ -215,6 +215,18 @@ export function answerSetupByPlacing(): void {
   writeRecord(answeredByPlacing(readRecord(), new Date()));
 }
 
+/** The object a file's JSON holds, or nothing for a file that is damaged. */
+function recordIn(text: string): object | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The same, for a workspace the folder step opens by restarting into it
  * under another local id: written into that workspace's own machine state,
@@ -229,9 +241,11 @@ export function answerSetupIn(machineDir: string): void {
   const file = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.state);
   let state: Record<string, unknown> = {};
   try {
-    const parsed = storeJson(fs.readFileSync(file, "utf8"));
-    if (parsed !== null && typeof parsed === "object") {
+    const parsed = recordIn(fs.readFileSync(file, "utf8"));
+    if (parsed) {
       state = { ...parsed };
+    } else {
+      copyUnreadable(file);
     }
   } catch (error) {
     // Left as it is: what is in it would be lost to the answer alone, and

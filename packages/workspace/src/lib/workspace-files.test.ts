@@ -13,6 +13,8 @@ import {
   filePresence,
   filePresenceSync,
   FileNotAtHand,
+  isWorkspaceThere,
+  isWorkspaceThereSync,
   keptByNameOnly,
   placeholderOf,
   placeholderFileSize,
@@ -257,6 +259,24 @@ describe("filePresence", () => {
     await expect(filePresence(file, checksOf("icloud-drive"))).rejects.toThrow(
       "denied",
     );
+  });
+});
+
+describe("isWorkspaceThere", () => {
+  it.each([
+    ["on this computer", "workspace.json", true],
+    ["in iCloud by name only", ".workspace.json.icloud", true],
+    ["nowhere", undefined, false],
+  ] as const)("with workspace.json %s: %s", async (_where, name, there) => {
+    // What the app makes again at the path of a workspace that is away.
+    await fs.mkdir(path.join(dir.path, ".instrument", "devices"), {
+      recursive: true,
+    });
+    if (name) {
+      await write(path.join(".instrument", name), "{}");
+    }
+    expect(await isWorkspaceThere(dir.path)).toBe(there);
+    expect(isWorkspaceThereSync(dir.path)).toBe(there);
   });
 });
 

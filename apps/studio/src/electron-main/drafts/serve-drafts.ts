@@ -91,6 +91,11 @@ function getStore() {
   return STORE;
 }
 
+/** Whether a draft could not be written yet, so that only the app's memory has it. */
+export function hasUnsavedDrafts(): boolean {
+  return STORE?.hasUnsaved() ?? false;
+}
+
 /** Writes the drafts that could not be written yet, as the app quits. */
 export function saveUnsavedDrafts() {
   STORE?.saveUnsaved();

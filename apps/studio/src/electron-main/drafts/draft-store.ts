@@ -34,6 +34,7 @@ import {
 } from "@instrument-org/workspace/drafts";
 import { isStorageFullError } from "@instrument-org/workspace/disk-space";
 import { watchFolder } from "@instrument-org/workspace/electron";
+import { isWorkspaceThereSync } from "@instrument-org/workspace/workspace-files";
 import ms from "ms";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -153,6 +154,11 @@ export function createDraftStore({
   const onDisk = new Map<string, OnDisk>();
   /** The drafts finished while the store runs, by id: each stays gone. */
   const finished = new Set<string>();
+  /**
+   * The drafts thrown away while the workspace was away, by id: their files
+   * are taken away once it is back.
+   */
+  const thrownAway = new Set<string>();
   /** What each draft taken away said, by id, which tells a copy of it that says something else. */
   const lastWords = new Map<string, string>();
   /** The copies of drafts on their way to the Trash, by file, which a look passes over. */
@@ -221,13 +227,26 @@ export function createDraftStore({
 
   /**
    * A draft taken in from its file and its folder, still on its way where a
-   * window here has it on its way. Where only the folder changed, the draft
-   * is the one this store has, with what the folder has now.
+   * window here has it on its way. Where only the folder changed, or this
+   * store has words that are not saved yet, the draft is the one this store
+   * has, with what the folder has now.
    */
   const takeIn = (entry: DraftOnDisk, read = draftOf(entry, rootDir)) => {
     const id = entry.draft.id;
     const text = textOf(entry.draft);
     const known = onDisk.get(id);
+    const unsavedDraft = unsaved.has(id)
+      ? drafts.find((draft) => draft.id === id)
+      : undefined;
+    if (
+      unsavedDraft !== undefined &&
+      (known?.file !== entry.file || known.text !== text)
+    ) {
+      writeOver(entry, withFolderOf(unsavedDraft, read, entry.dir), {
+        keepFile: known?.text !== text,
+      });
+      return;
+    }
     onDisk.set(id, {
       dir: entry.dir,
       file: entry.file,
@@ -248,6 +267,44 @@ export function createDraftStore({
         ? { ...taken, send: current.send }
         : taken;
     drafts = drafts.map((draft) => (draft.id === id ? next : draft));
+  };
+
+  /**
+   * A draft with words only this store has, written where its file is. With
+   * `keepFile`, for a file with words of its own, that one first gets a
+   * conflict copy's name beside it, as a sync engine would leave it, and its
+   * own name back where the draft could not be written.
+   */
+  const writeOver = (
+    { dir, file }: DraftOnDisk,
+    draft: Draft,
+    { keepFile }: { keepFile: boolean },
+  ) => {
+    const { id } = draft;
+    const known = onDisk.get(id);
+    const copy = path.join(dir, freeNameIn(dir, path.basename(file)));
+    try {
+      if (keepFile) {
+        fs.renameSync(file, copy);
+        changes += 1;
+      }
+      // No text, so the write is made whatever the file said.
+      onDisk.set(id, { dir, file, folder: folderKeyOf(draft), text: "" });
+      drafts = drafts.map((entry) => (entry.id === id ? draft : entry));
+      write(draft, { force: false });
+      if (unsaved.has(id)) {
+        if (known === undefined) {
+          onDisk.delete(id);
+        } else {
+          onDisk.set(id, known);
+        }
+        if (keepFile) {
+          fs.renameSync(copy, file);
+        }
+      }
+    } catch (error) {
+      logger.error(`Could not keep both copies of draft ${id}`, error);
+    }
   };
 
   /**
@@ -285,14 +342,22 @@ export function createDraftStore({
     }
   };
 
-  /** A draft's file brought up to date, made where there is something to keep or `force` asks for one. */
+  /**
+   * A draft's file brought up to date, made where there is something to keep
+   * or `force` asks for one. Nothing is written while the workspace is away
+   * (a disk unplugged, its folder moved): the file would be in a folder the
+   * app made at the old path, and the draft read as it was before once the
+   * workspace is back.
+   */
   const write = (draft: Draft, { force }: { force: boolean }) => {
     try {
       if (!onDisk.has(draft.id)) {
         const file = draftFileOf(draft, { dir: undefined, rootDir });
         if (!force && isEmptyDraft(file)) {
+          unsaved.delete(draft.id);
           return undefined;
         }
+        refuseWhileAway(draftsFolderDir(rootDir));
         // A draft no look or write of this store has put on disk is in no
         // folder yet.
         const made = makeDraftFolder({ draft: file, rootDir, timeZone });
@@ -323,6 +388,13 @@ export function createDraftStore({
     }
   };
 
+  /** Throws where writing in `dir` would make it in a workspace that is away. */
+  const refuseWhileAway = (dir: string) => {
+    if (!fs.existsSync(dir) && !isWorkspaceThereSync(rootDir)) {
+      throw new Error(`The workspace is not at ${rootDir}`);
+    }
+  };
+
   /** Writes each draft whose last write failed, and again later those that fail again. */
   const saveUnsaved = () => {
     clearTimeout(retry);
@@ -350,6 +422,7 @@ export function createDraftStore({
     const file = draftFileOf(draft, { dir: known.dir, rootDir });
     const text = textOf(file);
     if (known.text !== text) {
+      refuseWhileAway(known.dir);
       writeDraftFile(known.file, file);
       changes += 1;
     }
@@ -374,6 +447,13 @@ export function createDraftStore({
     const id = draft.id;
     const known = onDisk.get(id);
     lastWords.set(id, draft.words);
+    if (
+      known !== undefined &&
+      isGone(known.file) &&
+      !isWorkspaceThereSync(rootDir)
+    ) {
+      thrownAway.add(id);
+    }
     onDisk.delete(id);
     sending.delete(id);
     const sent = finished.has(id) ? carried.get(id) : undefined;
@@ -464,12 +544,13 @@ export function createDraftStore({
     const found = await look();
     const before = drafts;
     for (const [id, entries] of found) {
-      if (finished.has(id)) {
+      if (finished.has(id) || thrownAway.has(id)) {
         for (const entry of entries) {
           try {
             throwAway(entry);
+            thrownAway.delete(id);
           } catch (error) {
-            logger.error(`Could not take away finished draft ${id}`, error);
+            logger.error(`Could not take away draft ${id}`, error);
           }
         }
         continue;
@@ -478,7 +559,7 @@ export function createDraftStore({
       if (
         known !== undefined &&
         !entries.some((entry) => entry.file === known.file) &&
-        fs.existsSync(known.file)
+        !isGone(known.file)
       ) {
         continue;
       }
@@ -493,12 +574,19 @@ export function createDraftStore({
       }
       takeIn(entry, read);
     }
-    for (const [id, known] of onDisk) {
-      if (!found.has(id) && !fs.existsSync(known.file)) {
-        onDisk.delete(id);
-        sending.delete(id);
-        carried.delete(id);
-        drafts = drafts.filter((draft) => draft.id !== id);
+    const missing = [...onDisk].filter(
+      ([id]) => !found.has(id) && !unsaved.has(id),
+    );
+    // Asked before each file is, so a workspace back in between has its
+    // drafts found.
+    if (missing.length > 0 && isWorkspaceThereSync(rootDir)) {
+      for (const [id, known] of missing) {
+        if (isGone(known.file)) {
+          onDisk.delete(id);
+          sending.delete(id);
+          carried.delete(id);
+          drafts = drafts.filter((draft) => draft.id !== id);
+        }
       }
     }
     if (drafts !== before) {
@@ -512,7 +600,9 @@ export function createDraftStore({
    * whose file went is gone, and a file for a draft this store has not seen
    * is a draft of its own. A file still there that cannot be read for the
    * moment (an editor partway through a save, a placeholder a sync engine
-   * has yet to fill) leaves its draft as it was.
+   * has yet to fill) leaves its draft as it was. So does one missing with the
+   * whole workspace (`isWorkspaceThere`), and one whose draft has words that
+   * are not saved yet, which only this store has.
    *
    * One look at a time, and one more for every change heard while it ran, so
    * an older read is never taken in over a newer one.
@@ -593,8 +683,11 @@ export function createDraftStore({
             carried.delete(op.id);
             break;
           }
+          case "create": {
+            thrownAway.delete(op.draft.id);
+            break;
+          }
           case "attach":
-          case "create":
           case "detach":
           case "keep":
           case "update": {
@@ -652,6 +745,9 @@ export function createDraftStore({
       await removeUnfinished(rootDir);
       await reconcile();
     },
+
+    /** Whether a draft has words that are not in its file yet, which quitting now would lose. */
+    hasUnsaved: () => drafts.some((draft) => unsaved.has(draft.id)),
 
     reconcile,
 
@@ -896,6 +992,15 @@ function byDraft(entries: DraftOnDisk[]): Map<string, DraftOnDisk[]> {
 /** What a draft's folder has beside its file, as one string that changes when that does. */
 function folderKeyOf({ inFolder }: Pick<Draft, "inFolder">): string {
   return JSON.stringify(inFolder ?? []);
+}
+
+/** Whether nothing is at a path. One the system can't say of, for any other error, is not gone. */
+function isGone(file: string): boolean {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
 }
 
 /** A draft's file read on its own, or nothing where it is gone or names no draft. */

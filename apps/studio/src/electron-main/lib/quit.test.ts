@@ -7,7 +7,13 @@ const appQuit = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({ app: { quit: appQuit } }));
 
 const runningWork = () =>
-  Promise.resolve({ agents: 0, dictating: false, downloads: 0, jobs: 0 });
+  Promise.resolve({
+    agents: 0,
+    dictating: false,
+    downloads: 0,
+    jobs: 0,
+    unsavedDrafts: false,
+  });
 
 // The quit is module-level state, so each case gets a fresh copy.
 async function loadQuit() {
@@ -248,23 +254,68 @@ describe("a quit the app decides on alone", () => {
   it.each([
     [
       "nothing running",
-      { agents: 0, dictating: false, downloads: 0, jobs: 0 },
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
       "idle",
     ],
     [
       "an agent",
-      { agents: 1, dictating: false, downloads: 0, jobs: 0 },
+      {
+        agents: 1,
+        dictating: false,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
       "busy",
     ],
-    ["a job", { agents: 0, dictating: false, downloads: 0, jobs: 2 }, "busy"],
+    [
+      "a job",
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 0,
+        jobs: 2,
+        unsavedDrafts: false,
+      },
+      "busy",
+    ],
     [
       "dictation",
-      { agents: 0, dictating: true, downloads: 0, jobs: 0 },
+      {
+        agents: 0,
+        dictating: true,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
       "busy",
     ],
     [
       "a download",
-      { agents: 0, dictating: false, downloads: 1, jobs: 0 },
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 1,
+        jobs: 0,
+        unsavedDrafts: false,
+      },
+      "busy",
+    ],
+    [
+      "a draft that is not saved",
+      {
+        agents: 0,
+        dictating: false,
+        downloads: 0,
+        jobs: 0,
+        unsavedDrafts: true,
+      },
       "busy",
     ],
   ] as const)("reads %s as %s", async (_, work, expected) => {

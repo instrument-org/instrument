@@ -16,6 +16,7 @@ import {
   createMockChatConfig,
   knowChat,
 } from "../../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { ChatWrites } from "../chat-writes";
 import { listMemories, memoryDir } from "../memory/store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -29,6 +30,7 @@ let root: string;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-command-test-"));
+  await writeWorkspaceRecord(root);
   chatId = createMockChatConfig(id);
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
@@ -81,6 +83,28 @@ describe("memory", () => {
       "
     `);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "names the memories that can't be read",
+    async () => {
+      await run(["save", "pacific-time"], "You are on Pacific time.");
+      await run(["save", "no-stevia"], "No stevia.");
+      const close = (name: string) =>
+        fs.chmod(path.join(memoryDir(), `${name}.md`), 0o000);
+
+      await close("no-stevia");
+      const listed = await run(["list"]);
+      expect(listed.stdout).toMatch(/^1 memory, newest first/);
+      expect(listed.stdout).toMatch(
+        /\n1 more can't be read right now: no-stevia\n$/,
+      );
+
+      await close("pacific-time");
+      expect((await run(["list"])).stdout).toBe(
+        "2 memories can't be read right now: no-stevia, pacific-time\n",
+      );
+    },
+  );
 
   it("saves from a heredoc, naming the chat, and lists it", async () => {
     const saved = await run(

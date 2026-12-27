@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 const { decryptions, encryption } = vi.hoisted(() => ({
   decryptions: { count: 0 },
@@ -32,7 +33,8 @@ vi.mock("electron", () => ({
   },
 }));
 
-type Shape = { token?: string };
+const Shape = z.object({ token: z.string().optional() });
+type Shape = z.output<typeof Shape>;
 
 const log = { error: vi.fn() };
 let dir = "";
@@ -46,19 +48,19 @@ async function launch() {
   const stores = await import("@/electron-main/stores/store");
   await keys.openKeyring([file()]);
   stores.rememberStoreReads(() => keys.canSaveKeys());
-  const store = new stores.default<Shape>({
+  const store = stores.defineStore<Shape>(() => ({
     cwd: dir,
     deserialize: keys.keyFileDeserializer<Shape>({
       fallback: () => ({}),
       log,
       lost: "its sign-ins",
       name: "the test store",
-      parse: (json) => json as Shape,
+      parse: (json) => Shape.parse(json),
     }),
     fileExtension: "json.enc",
     name: "keys",
     ...keys.keyFileWriter({ dir: () => dir, log, name: "keys" }),
-  });
+  }))();
   /** Ends the launch as the process's exit does: what is waiting is written, synchronously. */
   const quit = async () => {
     await new Promise(setImmediate);
@@ -144,6 +146,33 @@ describe("a key file", () => {
     );
   });
 
+  it("that decrypts to another shape is kept beside what a save writes over it", async () => {
+    const other = encrypted('ours:{"token":{"value":"t0"}}');
+    fs.writeFileSync(file(), other);
+    const { quit, store } = await launch();
+    expect(store.get("token")).toBeUndefined();
+
+    store.set("token", "t1");
+    await quit();
+
+    expect(store.get("token")).toBe("t1");
+    expect(
+      asides().map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+    ).toEqual([other]);
+  });
+
+  it("that can't be decrypted or copied is not written over", async () => {
+    const theirs = encrypted('theirs:{"token":"t0"}');
+    fs.writeFileSync(file(), theirs);
+    const { quit, store } = await launch();
+    store.set("token", "t1");
+    vi.spyOn(fs, "writeFileSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("ENOSPC: no space"), { code: "ENOSPC" });
+    });
+    await quit();
+    expect(fs.readFileSync(file(), "utf8")).toBe(theirs);
+  });
+
   // A launch that cannot reach the keyring reads every sign-in as gone, and
   // the person signs in again or turns a provider off. That save has nothing
   // to encrypt with, and must not take the file a launch with the keyring
@@ -160,6 +189,7 @@ describe("a key file", () => {
     without.store.set("token", "typed without a keyring");
     await without.quit();
     expect(fs.readFileSync(file(), "utf8")).toBe(before);
+    expect(asides()).toEqual([]);
 
     encryption.available = true;
     expect((await launch()).store.get("token")).toBe("kept");

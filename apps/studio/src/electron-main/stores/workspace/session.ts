@@ -15,7 +15,7 @@ import {
   platformApiOriginFromLegacy,
   platformApiOriginOf,
 } from "@/shared/platform-api-server";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -78,8 +78,6 @@ function buildDefaultOrigin(): string {
   return platformApiOriginOf(buildDefaultPlatformApiBaseUrl());
 }
 
-let SESSION_STORE: null | Store<SessionState> = null;
-
 // Set while reading a file that carries keys the schema does not know, an
 // earlier build's one token, or a token on the earlier domain to copy, so the
 // store is rewritten once in today's shape.
@@ -91,11 +89,7 @@ let REWRITE_ON_OPEN = false;
  * and kept on every write.
  */
 function parseSessionState(raw: unknown): SessionState {
-  const parsed = SessionStateSchema.safeParse(raw);
-  if (!parsed.success) {
-    logger.error("Failed to parse session state", parsed.error);
-    return {};
-  }
+  const parsed = SessionStateSchema.parse(raw);
   if (
     typeof raw === "object" &&
     raw !== null &&
@@ -103,13 +97,10 @@ function parseSessionState(raw: unknown): SessionState {
   ) {
     REWRITE_ON_OPEN = true;
   }
-  if (
-    parsed.data.apiBearerToken != null ||
-    hasUncopiedLegacyToken(parsed.data)
-  ) {
+  if (parsed.apiBearerToken != null || hasUncopiedLegacyToken(parsed)) {
     REWRITE_ON_OPEN = true;
   }
-  return withTokensByOrigin(parsed.data, buildDefaultOrigin());
+  return withTokensByOrigin(parsed, buildDefaultOrigin());
 }
 
 /**
@@ -148,41 +139,38 @@ async function decodeSessionFile(value: string): Promise<unknown> {
   }
 }
 
-export const getSessionStore = (): Store<SessionState> => {
-  if (SESSION_STORE === null) {
-    SESSION_STORE = new Store<SessionState>({
-      cwd: workspaceKeysDir(),
-      deserialize: keyFileDeserializer({
-        fallback: () => ({}),
-        log: logger,
-        lost: "the Instrument sign-ins",
-        name: "the session store",
-        parse: parseSessionState,
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
+export const getSessionStore = defineStore<SessionState>(
+  () => ({
+    cwd: workspaceKeysDir(),
+    deserialize: keyFileDeserializer({
+      fallback: () => ({}),
+      log: logger,
+      lost: "the Instrument sign-ins",
+      name: "the session store",
+      parse: parseSessionState,
+    }),
+    fileExtension: KEY_FILE_EXTENSION,
+    name: KEY_STORE_NAMES.session,
+    ...keyFileWriter({
+      dir: workspaceKeysDir,
+      log: logger,
       name: KEY_STORE_NAMES.session,
-      ...keyFileWriter({
-        dir: workspaceKeysDir,
-        log: logger,
-        name: KEY_STORE_NAMES.session,
-      }),
-    });
-
+    }),
+  }),
+  (store) => {
     // Reading the store parses it; writing back what was read leaves the file
     // holding only the known keys, with every token under its origin.
-    const current = SESSION_STORE.store;
+    const current = store.store;
     if (REWRITE_ON_OPEN) {
-      SESSION_STORE.store = current;
+      store.store = current;
       REWRITE_ON_OPEN = false;
     }
 
-    SESSION_STORE.onDidChange("apiBearerTokens", () => {
+    store.onDidChange("apiBearerTokens", () => {
       publisher.publish("session.apiBearerToken.updated", null);
     });
-  }
-
-  return SESSION_STORE;
-};
+  },
+);
 
 /** The bearer token of the sign-in to the server at `origin`, if there is one. */
 export function getSessionToken(origin: string): string | undefined {

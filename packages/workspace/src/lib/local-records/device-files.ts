@@ -40,6 +40,7 @@ export const ACTIVITY_KIND: CopiedKind = {
   folder: ACTIVITY_FOLDER,
   id: "activity",
   isOwn: (name) => MONTH_FILE.test(name),
+  removedByItsDevice: true,
 };
 
 const SYNCED_KINDS = new Map(

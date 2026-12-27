@@ -61,8 +61,15 @@ export function waitingBatches<Op>(
       let names: string[];
       try {
         names = await fs.promises.readdir(folder);
-      } catch {
-        return { files: [], held: [] };
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        ) {
+          return { files: [], held: [] };
+        }
+        throw error;
       }
       const files = names
         .filter((name) => name.endsWith(".jsonl"))

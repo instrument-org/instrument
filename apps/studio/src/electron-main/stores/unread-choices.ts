@@ -1,6 +1,8 @@
 import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
 import { isEqual } from "radashi";
 
+import { type Store } from "./store";
+
 /**
  * Tells a store's `switches` the person set from the ones it can't know. A
  * store whose file can't be read answers its defaults, which nobody chose,
@@ -11,15 +13,10 @@ import { isEqual } from "radashi";
 export function createUnreadChoices<T extends object>(
   switches: readonly (keyof T & string)[],
 ) {
-  let isUnread = false;
   const misread = new Set<string>();
   const setSince = new Set<string>();
   return {
-    /** The store's `deserialize` could not read its file. */
-    noteUnread: () => {
-      isUnread = true;
-    },
-    /** The JSON the store's `deserialize` read, before its schema. */
+    /** The JSON the store read, before its schema. */
     noteStored: (stored: unknown) => {
       for (const key of switches) {
         const value: unknown =
@@ -39,8 +36,16 @@ export function createUnreadChoices<T extends object>(
         }
       }
     },
-    /** The switch `key`, which the store answers as `value`, as the person left it. */
-    choice: (key: keyof T & string, value: boolean): PersonChoice =>
-      (isUnread || misread.has(key)) && !setSince.has(key) ? "not read" : value,
+    /** The switch `key` of the store, as the person left it. */
+    choice: (
+      store: Store<T>,
+      key: { [K in keyof T]: T[K] extends boolean ? K : never }[keyof T] &
+        string,
+    ): PersonChoice => {
+      const value: unknown = store.get(key);
+      return (store.answersDefaults || misread.has(key)) && !setSince.has(key)
+        ? "not read"
+        : value === true;
+    },
   };
 }

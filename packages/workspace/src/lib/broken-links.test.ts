@@ -17,6 +17,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { forgetApps, seedApp } from "../test/helpers/seed-app";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { brokenLinksIn } from "./broken-links";
 import { projectsStore, writeProjectRecords } from "./chat/project-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
@@ -44,6 +45,7 @@ describe("brokenLinksIn", () => {
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "broken-links-"));
+    await writeWorkspaceRecord(root);
     chatRoot = path.join(root, "work", "links-chat");
     chatId = createMockChatConfigForDir(chatRoot);
     const systemSkills = path.join(root, "system-skills");

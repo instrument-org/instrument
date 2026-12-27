@@ -15,7 +15,11 @@ export async function appAccountsOfDevices(
 ): Promise<string[]> {
   const { devicesDir } = localRecordsLayout(machineDir);
   const accounts = new Set<string>();
-  for (const device of await fs.readdir(devicesDir).catch(() => [])) {
+  const devices = await fs
+    .readdir(devicesDir)
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- best effort for a report, and nothing writes it back
+    .catch(() => []);
+  for (const device of devices) {
     const text = await fs
       .readFile(path.join(devicesDir, device, "apps.jsonl"), "utf8")
       // oxlint-disable-next-line studio/no-read-error-as-missing -- best effort for a report, and nothing writes it back

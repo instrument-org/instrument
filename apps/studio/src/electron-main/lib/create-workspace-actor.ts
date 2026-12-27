@@ -4,7 +4,10 @@ import {
   leavePagesForQuit,
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
-import { saveUnsavedDrafts } from "@/electron-main/drafts/serve-drafts";
+import {
+  hasUnsavedDrafts,
+  saveUnsavedDrafts,
+} from "@/electron-main/drafts/serve-drafts";
 import { keepNotificationsForQuit } from "@/electron-main/lib/kept-notifications";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
@@ -42,7 +45,6 @@ import { CLOUD_FILE_CHECKS } from "./dataless";
 import { requestDownload } from "./mac-native";
 import { fullMainState, pushMainStateChanges } from "./main-state-sources";
 import { followPrivateChats } from "./private-chats-from-host";
-import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
 import { timeBootStep } from "./boot-timing";
@@ -418,10 +420,9 @@ function handleWorkspaceQuit(
           // thread stuck, the quit watchdog ends main and the host's own
           // watch on main ends it.
           workspaceHost.kill();
-          // app.exit skips everything after it, so what the windows wrote in
-          // the last moments goes to disk here: the tab groups and status
-          // too, where the teardown ran out before the copier's last send.
-          flushKeptState();
+          // app.exit skips everything after it, so what is still waiting goes
+          // to disk here: the tab groups and status too, where the teardown
+          // ran out before the copier's last send.
           saveUnsavedDrafts();
           writeTabGroupsFileNow();
           writeDeviceStatusClosed();
@@ -503,6 +504,7 @@ function handleWorkspaceQuit(
         ...(await readWorkspaceWork(hostClientNow)),
         dictating: isDictationInProgress(),
         downloads: runningDownloadNames().length,
+        unsavedDrafts: hasUnsavedDrafts(),
       }),
     },
   );

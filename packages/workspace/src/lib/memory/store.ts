@@ -13,6 +13,7 @@ import { ownFolder } from "../own-file";
 import { rewriteFileSync } from "../rewrite-file";
 import {
   FileNotAtHand,
+  isWorkspaceThere,
   nameBehindPlaceholder,
   readTextPromptly,
 } from "../workspace-files";
@@ -206,7 +207,8 @@ export async function forgetMemory(
 
 /**
  * Every memory, newest first, the order both the note and the list show them
- * in. Files that are not Markdown, and hidden ones, are not memories.
+ * in. Files that are not Markdown, and hidden ones, are not memories. Throws
+ * as {@link listMemoriesAtHand} does.
  */
 export async function listMemories(dir: AbsolutePath): Promise<Memory[]> {
   return (await listMemoriesAtHand(dir)).memories;
@@ -214,18 +216,28 @@ export async function listMemories(dir: AbsolutePath): Promise<Memory[]> {
 
 /**
  * Every memory whose file reads at once, newest first, and the names of the
- * rest: files a cloud service keeps by name only, whose download is asked
- * for and which no read waits on, and files not read within `withinMs`.
+ * rest. `notAtHand`: files a cloud service keeps by name only, whose download
+ * is asked for and which no read waits on, and files not read within
+ * `withinMs`. `unreadable`: files whose read failed. Throws where the folder
+ * can't be listed, or is missing with the whole workspace, which is not an
+ * empty memory.
  */
 export async function listMemoriesAtHand(
   dir: AbsolutePath,
   { withinMs = MEMORY_READ_MS }: { withinMs?: number } = {},
-): Promise<{ memories: Memory[]; notAtHand: string[] }> {
+): Promise<{
+  memories: Memory[];
+  notAtHand: string[];
+  unreadable: string[];
+}> {
   let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
-  } catch {
-    return { memories: [], notAtHand: [] };
+  } catch (error) {
+    if (await isGone(dir, error)) {
+      return { memories: [], notAtHand: [], unreadable: [] };
+    }
+    throw error;
   }
   const fileNames = new Set(
     entries.flatMap((entry) => {
@@ -239,14 +251,14 @@ export async function listMemoriesAtHand(
   );
   const records = await readMemoryRecords(dir);
   const notAtHand: string[] = [];
+  const unreadable: string[] = [];
   const memories = await Promise.all(
     [...fileNames].map((fileName) =>
       readMemoryFile(dir, fileName, records, withinMs).catch(
         (error: unknown) => {
-          if (!(error instanceof FileNotAtHand)) {
-            throw error;
-          }
-          notAtHand.push(fileName.slice(0, -FILE_EXTENSION.length));
+          (error instanceof FileNotAtHand ? notAtHand : unreadable).push(
+            fileName.slice(0, -FILE_EXTENSION.length),
+          );
           return undefined;
         },
       ),
@@ -257,6 +269,7 @@ export async function listMemoriesAtHand(
       .flatMap((memory) => (memory ? [memory] : []))
       .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)),
     notAtHand: notAtHand.toSorted(),
+    unreadable: unreadable.toSorted(),
   };
 }
 
@@ -292,7 +305,8 @@ export function memoryHeadline(text: string): string {
  * One memory by name, or nothing when there is no such file. A person names
  * the files they write as they like, so any name a file in the folder can
  * have is read, and one that would lead out of it is no memory. Throws
- * {@link MemoryNotAtHand} for a file not on this computer to read at once.
+ * {@link MemoryNotAtHand} for a file not on this computer to read at once,
+ * and the failure itself for one that can't be read.
  */
 export async function readMemory(
   dir: AbsolutePath,
@@ -405,6 +419,18 @@ function fileNamed(name: string): string | undefined {
     : undefined;
 }
 
+/**
+ * Whether a failure to read the memory folder `dir`, or a file in it, says
+ * that nothing is there, and not that the whole workspace is away.
+ */
+async function isGone(dir: AbsolutePath, error: unknown): Promise<boolean> {
+  return isCode(error, "ENOENT") && (await isWorkspaceThere(path.dirname(dir)));
+}
+
+function isCode(error: unknown, code: string): boolean {
+  return error instanceof Error && "code" in error && error.code === code;
+}
+
 /** Whether a name in the memory folder is a memory's: Markdown, and not hidden. */
 function isMemoryFileName(name: string): boolean {
   return name.endsWith(FILE_EXTENSION) && !name.startsWith(".");
@@ -414,8 +440,9 @@ function isMemoryFileName(name: string): boolean {
  * One memory: the file's text, with the chat and the moment its record
  * names. A file with no record (one the person wrote, or renamed) is dated
  * by the file, unless front matter an earlier build wrote says otherwise.
- * Throws {@link FileNotAtHand} for a file not read within `withinMs`, or
- * kept in the cloud only.
+ * Nothing where there is no such file, or a link at its name
+ * (`refuseLinked`). Throws {@link FileNotAtHand} for a file not read within
+ * `withinMs`, or kept in the cloud only, and any other failure as it is.
  */
 async function readMemoryFile(
   dir: AbsolutePath,
@@ -431,10 +458,10 @@ async function readMemoryFile(
     raw = await readTextPromptly(filePath, withinMs);
     modifiedAt = (await fs.stat(filePath)).mtimeMs;
   } catch (error) {
-    if (error instanceof FileNotAtHand) {
-      throw error;
+    if (isCode(error, "ELOOP") || (await isGone(dir, error))) {
+      return undefined;
     }
-    return undefined;
+    throw error;
   }
   const name = fileName.slice(0, -FILE_EXTENSION.length);
   // A file the user wrote by hand has no front matter, and it is a memory

@@ -84,7 +84,7 @@ export function startIdleRestart({
     return lockedAt ?? lockSeenAt;
   };
 
-  // Agents, jobs and dictation; a check that fails or takes longer than
+  // Agents, jobs, dictation and drafts not saved; a check that fails or takes longer than
   // `checkTimeoutMs` makes the answer unknown.
   const readWork = async (): Promise<IdleRestartFacts["work"]> => {
     const work = await withTimeout(

@@ -8,6 +8,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { memoryDir, readMemory, saveMemory } from "../memory/store";
 import { undoMemoryChanges } from "../memory/undo-memory-changes";
 import { createLocalBashEnv } from "../create-bash-env";
@@ -36,6 +37,7 @@ beforeEach(async () => {
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "memory-changes-"));
   roots.push(root);
+  await writeWorkspaceRecord(root);
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),

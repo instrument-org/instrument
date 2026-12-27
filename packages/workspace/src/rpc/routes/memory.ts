@@ -33,16 +33,17 @@ const MemoryFolderSchema = z.object({
   memories: MemorySchema.array(),
   /** Memories whose files are not on this computer to read yet, by name. */
   notAtHand: z.string().array(),
+  /** Memories whose files can't be read, by name. */
+  unreadable: z.string().array(),
 });
 
 /** What the conversation remembers about the user: the folder, and every memory in it newest first. */
 async function readMemoryFolder() {
   const dir = memoryDir();
-  const [{ memories, notAtHand }, cleanUpSince] = await Promise.all([
-    listMemoriesAtHand(dir),
-    readMemoryCleanUpSince(dir),
-  ]);
-  return { cleanUpSince, dir, memories, notAtHand };
+  const [{ memories, notAtHand, unreadable }, cleanUpSince] = await Promise.all(
+    [listMemoriesAtHand(dir), readMemoryCleanUpSince(dir)],
+  );
+  return { cleanUpSince, dir, memories, notAtHand, unreadable };
 }
 
 /** The memory folder, re-read whenever a memory is saved, corrected, or forgotten. */

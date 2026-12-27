@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import {
   addPick,
@@ -8,7 +6,7 @@ import {
 } from "@/shared/remembered-picks";
 import { type SetupRecord, SetupRecordSchema } from "@/shared/setup";
 import { type ModelRoutes } from "@instrument-org/ai-gateway/electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /** A chat's notification still up when the app quit (`kept-notifications.ts`). */
@@ -87,31 +85,11 @@ export const WorkspaceStateSchema = z.object({
 
 type WorkspaceState = z.output<typeof WorkspaceStateSchema>;
 
-let STORE: null | Store<WorkspaceState> = null;
-
-const getWorkspaceState = (): Store<WorkspaceState> => {
-  if (STORE === null) {
-    const defaults = WorkspaceStateSchema.parse({});
-    STORE = new Store<WorkspaceState>({
-      cwd: workspaceMachineDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = WorkspaceStateSchema.safeParse(storeJson(value));
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse workspace state", parsed.error);
-
-        return defaults;
-      },
-      name: "state",
-    });
-  }
-
-  return STORE;
-};
+const getWorkspaceState = defineStore(() => ({
+  cwd: workspaceMachineDir(),
+  name: "state",
+  schema: WorkspaceStateSchema,
+}));
 
 /**
  * This computer's model routes for the workspace, kept here for the host,

@@ -42,7 +42,10 @@ vi.mock("electron", () => ({
 }));
 vi.mock("./electron-logger", () => {
   const log = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
-  return { logger: { ...log, scope: () => log } };
+  return {
+    createScopedLogger: () => log,
+    logger: { ...log, scope: () => log },
+  };
 });
 vi.mock("./capture-server-exception", () => ({
   captureServerException: (error: unknown) => {

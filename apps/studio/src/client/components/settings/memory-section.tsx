@@ -135,11 +135,22 @@ function LocalSourceIcon({ name }: { name: string }) {
  * same offer in its place, since that is when it matters most.
  */
 export function MemorySection() {
-  const { data } = useQuery(
+  const { data, isError, refetch } = useQuery(
     rpcClient.workspace.memory.live.list.experimental_liveOptions(),
   );
   const memories = data?.memories ?? [];
-  const notAtHand = data?.notAtHand ?? [];
+  const unread = data
+    ? [
+        ...data.notAtHand.map((name) => ({
+          label: fileAbsenceLabel("downloading"),
+          name,
+        })),
+        ...data.unreadable.map((name) => ({
+          label: "Couldn’t read the file",
+          name,
+        })),
+      ]
+    : [];
   // A link to a memory opens its file, so one arrives here by name only
   // when no file has it any more, which is said once the list is known.
   const named = useSettingsAsk()?.memory;
@@ -156,7 +167,7 @@ export function MemorySection() {
     named !== undefined &&
     data !== undefined &&
     !memories.some((memory) => memory.name === named) &&
-    !notAtHand.includes(named);
+    !unread.some((memory) => memory.name === named);
   // Back from the import page returns to the list rather than leaving
   // Memory, since the page sits inside it.
   useModalBack(() => {
@@ -188,10 +199,17 @@ export function MemorySection() {
       dir={data?.dir}
       isLoading={data === undefined}
       memories={memories}
-      notAtHand={notAtHand}
       onImport={() => {
         setIsImporting(true);
       }}
+      onRetry={
+        isError && data === undefined
+          ? () => {
+              void refetch();
+            }
+          : undefined
+      }
+      unread={unread}
     />
   );
 }
@@ -625,8 +643,9 @@ function Memories({
   dir,
   isLoading,
   memories,
-  notAtHand,
   onImport,
+  onRetry,
+  unread,
 }: {
   /** When memories start counting toward the offer to clean them up. */
   cleanUpSince: number;
@@ -634,13 +653,14 @@ function Memories({
   dir: string | undefined;
   isLoading: boolean;
   memories: Memory[];
-  /** Memories whose files are not on this computer to read yet, by name. */
-  notAtHand: string[];
   onImport: () => void;
+  /** Reads the list again, where it could not be read. */
+  onRetry: (() => void) | undefined;
+  unread: UnreadMemory[];
 }) {
   const [query, setQuery] = useState("");
-  const isEmpty = memories.length === 0 && notAtHand.length === 0;
-  const notAtHandShown = notAtHand.filter((name) =>
+  const isEmpty = memories.length === 0 && unread.length === 0;
+  const unreadShown = unread.filter(({ name }) =>
     name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const groups = groupMemories(
@@ -740,7 +760,13 @@ function Memories({
         {APP_NAME} will consider these memories while working and chatting with
         you. Each memory is a Markdown file in your Memory folder.
       </SettingsPageHead>
-      {isEmpty ? (
+      {onRetry ? (
+        <SettingsEmpty title="Couldn’t load your memories">
+          <Button onClick={onRetry} size="sm">
+            Try again
+          </Button>
+        </SettingsEmpty>
+      ) : isEmpty ? (
         !isLoading && <EmptyMemories onImport={onImport} />
       ) : (
         // 28px from the head to the search, and 16px on to the list.
@@ -751,7 +777,7 @@ function Memories({
             placeholder="Search memories"
             value={query}
           />
-          {groups.length === 0 && notAtHandShown.length === 0 ? (
+          {groups.length === 0 && unreadShown.length === 0 ? (
             <NoSearchResults
               className="px-3 py-6"
               onClear={() => {
@@ -780,8 +806,8 @@ function Memories({
               ))}
             </SettingsCard>
           ) : null}
-          {notAtHandShown.length > 0 ? (
-            <MemoriesNotAtHand names={notAtHandShown} />
+          {unreadShown.length > 0 ? (
+            <UnreadMemories memories={unreadShown} />
           ) : null}
         </div>
       )}
@@ -888,23 +914,25 @@ function CleanUpOffer({
   );
 }
 
+/** A memory whose file can't be read, by name, and what its row says of why. */
+type UnreadMemory = { label: string; name: string };
+
 /**
- * The memories whose files are not on this computer to read yet, by name,
- * below the rest: they can't be read, opened or picked until they arrive,
- * and the list shows them as soon as they do.
+ * The memories whose files can't be read, below the rest: one still
+ * downloading shows with them as soon as it arrives.
  */
-function MemoriesNotAtHand({ names }: { names: string[] }) {
+function UnreadMemories({ memories }: { memories: UnreadMemory[] }) {
   return (
     <SettingsCard>
       <ul>
-        {names.map((name) => (
+        {memories.map(({ label, name }) => (
           <li key={name}>
             <SettingsListRow>
               <span className="block truncate text-sm leading-5 font-medium">
                 {name}
               </span>
               <span className="mt-0.5 block truncate text-caption text-muted-foreground">
-                {fileAbsenceLabel("downloading")}
+                {label}
               </span>
             </SettingsListRow>
           </li>

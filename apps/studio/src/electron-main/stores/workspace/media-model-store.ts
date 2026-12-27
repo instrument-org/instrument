@@ -1,15 +1,11 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /** Loose, so a key a later build adds survives this one's write. */
 const MediaModelStoreSchema = z.looseObject({});
-
-type MediaModelStore = z.output<typeof MediaModelStoreSchema>;
 
 /**
  * The model every chat in the workspace makes one kind of media with on this
@@ -27,29 +23,18 @@ export function mediaModelStore({
   /** The file, without its extension. */
   name: string;
 }) {
-  let store: null | Store<MediaModelStore> = null;
-
-  const opened = (): Store<MediaModelStore> => {
-    if (store === null) {
-      store = new Store<MediaModelStore>({
-        cwd: workspaceMachineDir(),
-        defaults: {},
-        deserialize: (value) => {
-          const parsed = MediaModelStoreSchema.safeParse(storeJson(value));
-          if (parsed.success) {
-            return parsed.data;
-          }
-          logger.error(`Failed to parse the store ${name}`, parsed.error);
-          return {};
-        },
-        name,
-      });
+  const opened = defineStore(
+    () => ({
+      cwd: workspaceMachineDir(),
+      name,
+      schema: MediaModelStoreSchema,
+    }),
+    (store) => {
       store.onDidAnyChange(() => {
         publisher.publish(changed, null);
       });
-    }
-    return store;
-  };
+    },
+  );
 
   return {
     clear: (): void => {

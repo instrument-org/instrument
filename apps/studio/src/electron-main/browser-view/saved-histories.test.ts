@@ -122,15 +122,18 @@ it("reads back what it wrote, leaving out what does not read", () => {
     [a, history],
     [b, history],
   ]);
-  expect(readSavedHistories("not json")).toEqual([]);
-  expect(readSavedHistories('{"tabs.v0":[]}')).toEqual([]);
+  expect(readSavedHistories("not json")).toBeUndefined();
+  expect(readSavedHistories('{"tabs.v0":[]}')).toBeUndefined();
 });
 
 it("writes once for a burst of pages, and at once for a quit", async () => {
   vi.useFakeTimers();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
   const file = path.join(dir, "browser", "tab-histories.json");
-  const saved = createSavedHistories(() => file);
+  const saved = createSavedHistories({
+    fileOf: () => file,
+    keepsHistory: () => true,
+  });
   const a = browserTargetOf(StoreId.newTabId());
   const history = historyToSave([page("https://a/")], 0);
   if (!history) {
@@ -167,7 +170,10 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     }
     fs.writeFileSync(file, savedHistoriesText([[a, history]]));
     fs.chmodSync(file, 0o000);
-    const saved = createSavedHistories(() => file);
+    const saved = createSavedHistories({
+      fileOf: () => file,
+      keepsHistory: () => true,
+    });
 
     expect(saved.read()).toEqual([]);
     saved.writeLater(() => []);
@@ -179,3 +185,52 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     fs.rmSync(dir, { force: true, recursive: true });
   },
 );
+
+it("copies a damaged file aside before the write a beat after a page settles", async () => {
+  vi.useFakeTimers();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
+  const file = path.join(dir, "tab-histories.json");
+  fs.writeFileSync(file, '{"tabs.v1":[{"entr');
+  const saved = createSavedHistories({
+    fileOf: () => file,
+    keepsHistory: () => true,
+  });
+  saved.read();
+
+  saved.writeLater(() => []);
+  await vi.advanceTimersByTimeAsync(1000);
+  await vi.waitFor(() => {
+    expect(fs.readFileSync(file, "utf8")).toBe(savedHistoriesText([]));
+  });
+
+  const copies = fs.readdirSync(dir).filter((name) => /-\d+$/.test(name));
+  expect(
+    copies.map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+  ).toEqual(['{"tabs.v1":[{"entr']);
+  fs.rmSync(dir, { force: true, recursive: true });
+});
+
+it("copies a damaged file aside before writing over it, and removes the copies once no history is kept", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
+  const file = path.join(dir, "tab-histories.json");
+  fs.writeFileSync(file, '{"tabs.v1":[{"entr');
+  let keepsHistory = true;
+  const saved = createSavedHistories({
+    fileOf: () => file,
+    keepsHistory: () => keepsHistory,
+  });
+
+  expect(saved.read()).toEqual([]);
+  saved.writeNow([]);
+  saved.writeNow([]);
+
+  const copies = fs.readdirSync(dir).filter((name) => /-\d+$/.test(name));
+  expect(
+    copies.map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+  ).toEqual(['{"tabs.v1":[{"entr']);
+
+  keepsHistory = false;
+  saved.writeNow([]);
+  expect(fs.readdirSync(dir)).toEqual(["tab-histories.json"]);
+  fs.rmSync(dir, { force: true, recursive: true });
+});

@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { PlatformApiServerSchema } from "@/shared/platform-api-server";
 import {
@@ -12,7 +10,7 @@ import {
   moveFavorites,
   withFavoriteChanges,
 } from "@/shared/favorite-places";
-import Store, { flushStoreWrites } from "@/electron-main/stores/store";
+import { defineStore, flushStoreWrites } from "@/electron-main/stores/store";
 import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
 import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
 import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
@@ -83,52 +81,32 @@ export const MachinePreferencesSchema = z.object({
   platformApiServer: PlatformApiServerSchema.optional().catch(undefined),
 });
 
-type MachinePreferences = z.output<typeof MachinePreferencesSchema>;
-
-let STORE: null | Store<MachinePreferences> = null;
-const unread = createUnreadChoices<MachinePreferences>([
+const unread = createUnreadChoices<z.output<typeof MachinePreferencesSchema>>([
   "offerFeedback",
   "runProgramsWithoutSandbox",
 ]);
 
-export const getMachinePreferences = (): Store<MachinePreferences> => {
-  if (STORE === null) {
-    const defaults = MachinePreferencesSchema.parse({});
-    STORE = new Store<MachinePreferences>({
-      defaults,
-      deserialize: (value) => {
-        const stored = storeJson(value);
-        unread.noteStored(stored);
-        const parsed = MachinePreferencesSchema.safeParse(
-          withFavoriteChanges(stored),
-        );
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse machine preferences", parsed.error);
-        unread.noteUnread();
-
-        return defaults;
-      },
-      name: MACHINE_PREFERENCES_NAME,
-    });
-
-    STORE.onDidAnyChange((now, before) => {
+export const getMachinePreferences = defineStore(
+  () => ({
+    name: MACHINE_PREFERENCES_NAME,
+    schema: z.preprocess((stored) => {
+      unread.noteStored(stored);
+      return withFavoriteChanges(stored);
+    }, MachinePreferencesSchema),
+  }),
+  (store) => {
+    store.onDidAnyChange((now, before) => {
       unread.noteChange(now, before);
       publisher.publish("preferences.updated", null);
     });
-  }
-
-  return STORE;
-};
+  },
+);
 
 /** A switch the host acts on, as the person left it, or that its file could not be read. */
 export function machineChoice(
   key: "offerFeedback" | "runProgramsWithoutSandbox",
 ): PersonChoice {
-  return unread.choice(key, getMachinePreferences().get(key));
+  return unread.choice(getMachinePreferences(), key);
 }
 
 /**

@@ -11,6 +11,12 @@ import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import {
+  reachOf,
+  readPermissionSettings,
+  rulesFor,
+  updatePermissionSettings,
+} from "../permissions/rules";
 import { PROJECT_ID_FILE_NAME } from "./project-file";
 import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
@@ -418,6 +424,35 @@ describe("updateProject", () => {
         name: "Travel",
       },
     ]);
+  });
+
+  it("keeps a folder closed inside a project whose folder is renamed with it", async () => {
+    const made = await createProject({ name: "Trips" });
+    const closed = path.join(projectsDir(), "Trips", "Private");
+    await fs.mkdir(closed);
+    await updatePermissionSettings((settings) => ({
+      ...settings,
+      folders: [
+        {
+          addedAt: new Date(0),
+          level: "never",
+          path: AbsolutePathSchema.parse(closed),
+        },
+      ],
+    }));
+
+    await updateProject(made.id, { name: "Travel" });
+
+    const folder = path.join(projectsDir(), "Travel");
+    const rules = rulesFor({
+      extraAllows: [folder],
+      settings: await readPermissionSettings(),
+    });
+    expect(
+      ["Private/a.txt", "plan.md"].map(
+        (name) => reachOf(rules, path.join(folder, name), "read").level,
+      ),
+    ).toEqual(["never", "allow"]);
   });
 
   it("tells the host where a folder renamed with its project went, and of no other change", async () => {

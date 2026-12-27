@@ -12,6 +12,7 @@ import {
   readInstructionsFile,
 } from "../instructions-file";
 import { pathIsWithin } from "../path-is-within";
+import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
 import { replaceTextFile } from "../rewrite-file";
 import { type SyncedStore } from "../synced-store/synced-store";
@@ -983,7 +984,11 @@ async function updateProjectNow(
       ? undefined
       : await moveDefaultFolder(madeIn, record.name, name);
   if (moved) {
-    getWorkspaceConfig().projectFolderMoved?.(moved);
+    const { captureException, projectFolderMoved } = getWorkspaceConfig();
+    // Before anything else can be asked of the folder: a rule closing one
+    // inside it holds only at the path it names.
+    await movePermissionPaths(moved).catch(captureException);
+    projectFolderMoved?.(moved);
     primary = moved.to;
     if (home === undefined) {
       hints = hintsOf(moved.to);

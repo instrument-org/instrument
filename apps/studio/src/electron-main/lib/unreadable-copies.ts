@@ -54,18 +54,30 @@ export function copyUnreadable(file: string): string | undefined {
     fs.rmSync(copy, { force: true });
     throw error;
   }
-  removeExtraCopies(file);
+  try {
+    removeExtraCopies(file);
+  } catch {
+    // The copy is made, and the next one made tries to remove them again.
+  }
   return copy;
 }
 
-/** Removes the copies of `file` past the most that are kept. */
+/** Removes the copies of `file` past the most that are kept. Throws once it has tried them all, where one would not go. */
 export function removeExtraCopies(
   file: string,
   /** What the copies are named by, before the time each was made. */
   mark = UNREADABLE,
 ): void {
+  const errors: unknown[] = [];
   for (const time of copyTimesOf(file, mark).slice(1, 1 - COPIES_MOST)) {
-    fs.rmSync(`${file}${mark}${time.toString()}`, { force: true });
+    try {
+      fs.rmSync(`${file}${mark}${time.toString()}`, { force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `Could not remove copies of ${file}`);
   }
 }
 

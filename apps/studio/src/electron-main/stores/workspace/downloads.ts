@@ -1,7 +1,5 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /** A download in the in-app browser, as its list keeps it. */
@@ -37,27 +35,9 @@ const DownloadsSchema = z.object({
   downloads: z.array(BrowserDownloadSchema).catch([]),
 });
 
-type Downloads = z.output<typeof DownloadsSchema>;
-
-let STORE: null | Store<Downloads> = null;
-
 /** The in-app browser's download list, newest first. */
-export const getDownloadsStore = (): Store<Downloads> => {
-  if (STORE === null) {
-    const defaults = DownloadsSchema.parse({});
-    STORE = new Store<Downloads>({
-      cwd: workspaceBrowserDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = DownloadsSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse browser downloads", parsed.error);
-        return defaults;
-      },
-      name: "downloads",
-    });
-  }
-  return STORE;
-};
+export const getDownloadsStore = defineStore(() => ({
+  cwd: workspaceBrowserDir(),
+  name: "downloads",
+  schema: DownloadsSchema,
+}));

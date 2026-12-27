@@ -52,13 +52,19 @@ it("answers in a workspace's state, the rest of it kept", () => {
 
 it.each([
   ["that has none yet", undefined],
-  ["whose state is cut short", "{"],
+  ["whose state is cut short, keeping a copy of it", '{"modelRoutes'],
 ])("answers in a workspace %s", (_case, contents) => {
   if (contents !== undefined) {
     fs.writeFileSync(file, contents);
   }
   answerSetupIn(dir);
   expect(read()).toMatchObject({ setup: {} });
+  expect(
+    fs
+      .readdirSync(dir)
+      .filter((name) => name !== path.basename(file))
+      .map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+  ).toEqual(contents === undefined ? [] : [contents]);
 });
 
 it("leaves a state it could not read as it was", () => {

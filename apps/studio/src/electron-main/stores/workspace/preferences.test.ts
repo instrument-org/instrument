@@ -12,12 +12,9 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceMachineDir: () => "/machine",
 }));
 vi.mock("@/electron-main/stores/store", () => ({
-  default: class {
-    private readonly stored = new Map<string, unknown>();
-    delete = (key: string) => this.stored.delete(key);
-    get = (key: string) => this.stored.get(key);
-    onDidAnyChange = () => undefined;
-    set = (key: string, value: unknown) => this.stored.set(key, value);
+  defineStore: () => {
+    const stored = new Map<string, unknown>();
+    return () => stored;
   },
 }));
 

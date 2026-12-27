@@ -13,7 +13,7 @@ import {
   type OAuthTokens,
   type OriginBound,
 } from "@instrument-org/workspace/electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 
 interface AppOAuthStoreShape {
   flows: Record<string, OAuthFlowRecord>;
@@ -34,8 +34,6 @@ interface OAuthFlowRecord {
 // app's folder or the model's context.
 const FILE = { dir: workspaceKeysDir, name: KEY_STORE_NAMES.appOAuth };
 
-let STORE: null | Store<AppOAuthStoreShape> = null;
-
 function getFlow(slug: string): OAuthFlowRecord {
   return getStore().get("flows")[slug] ?? {};
 }
@@ -53,31 +51,25 @@ function withOrigin<T>(
     : undefined;
 }
 
-function getStore(): Store<AppOAuthStoreShape> {
-  if (!STORE) {
-    const defaults: AppOAuthStoreShape = { flows: {} };
-    STORE = new Store<AppOAuthStoreShape>({
-      cwd: workspaceKeysDir(),
-      defaults,
-      deserialize: keyFileDeserializer({
-        fallback: () => ({ flows: {} }),
-        log: logger,
-        lost: "the apps' sign-ins",
-        name: "the app OAuth store",
-        // What this store wrote, so read back as its own shape.
-        parse: (json) => json as AppOAuthStoreShape,
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
-      name: KEY_STORE_NAMES.appOAuth,
-      ...keyFileWriter({
-        dir: workspaceKeysDir,
-        log: logger,
-        name: KEY_STORE_NAMES.appOAuth,
-      }),
-    });
-  }
-  return STORE;
-}
+const getStore = defineStore<AppOAuthStoreShape>(() => ({
+  cwd: workspaceKeysDir(),
+  defaults: { flows: {} },
+  deserialize: keyFileDeserializer({
+    fallback: () => ({ flows: {} }),
+    log: logger,
+    lost: "the apps' sign-ins",
+    name: "the app OAuth store",
+    // What this store wrote, so read back as its own shape.
+    parse: (json) => json as AppOAuthStoreShape,
+  }),
+  fileExtension: KEY_FILE_EXTENSION,
+  name: KEY_STORE_NAMES.appOAuth,
+  ...keyFileWriter({
+    dir: workspaceKeysDir,
+    log: logger,
+    name: KEY_STORE_NAMES.appOAuth,
+  }),
+}));
 
 // Rewrite a flow record with the given keys removed (an undefined spread would
 // leave them present with an undefined value in the persisted JSON).

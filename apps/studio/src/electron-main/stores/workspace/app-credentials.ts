@@ -8,7 +8,7 @@ import {
   requireSavableKeys,
 } from "@/electron-main/lib/key-file";
 import { type StoredAppKey } from "@instrument-org/workspace/electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 // An app's keys, each a record of its own with the origin it was saved for:
@@ -39,34 +39,24 @@ type AppCredentialsStore = z.output<typeof AppCredentialsStoreSchema>;
 
 const FILE = { dir: workspaceKeysDir, name: KEY_STORE_NAMES.appCredentials };
 
-let APP_CREDENTIALS_STORE: null | Store<AppCredentialsStore> = null;
-
-const getAppCredentialsStore = (): Store<AppCredentialsStore> => {
-  if (!APP_CREDENTIALS_STORE) {
-    const defaultStore: AppCredentialsStore = { credentials: {} };
-
-    APP_CREDENTIALS_STORE = new Store<AppCredentialsStore>({
-      cwd: workspaceKeysDir(),
-      defaults: defaultStore,
-      deserialize: keyFileDeserializer({
-        fallback: () => ({ credentials: {} }),
-        log: logger,
-        lost: "the keys saved for apps",
-        name: "the app credential store",
-        parse: (json) => AppCredentialsStoreSchema.parse(json),
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
-      name: KEY_STORE_NAMES.appCredentials,
-      ...keyFileWriter({
-        dir: workspaceKeysDir,
-        log: logger,
-        name: KEY_STORE_NAMES.appCredentials,
-      }),
-    });
-  }
-
-  return APP_CREDENTIALS_STORE;
-};
+const getAppCredentialsStore = defineStore<AppCredentialsStore>(() => ({
+  cwd: workspaceKeysDir(),
+  defaults: { credentials: {} },
+  deserialize: keyFileDeserializer({
+    fallback: () => ({ credentials: {} }),
+    log: logger,
+    lost: "the keys saved for apps",
+    name: "the app credential store",
+    parse: (json) => AppCredentialsStoreSchema.parse(json),
+  }),
+  fileExtension: KEY_FILE_EXTENSION,
+  name: KEY_STORE_NAMES.appCredentials,
+  ...keyFileWriter({
+    dir: workspaceKeysDir,
+    log: logger,
+    name: KEY_STORE_NAMES.appCredentials,
+  }),
+}));
 
 const recordOf = (slug: string, label: string | undefined) =>
   label === undefined ? slug : `${slug}/${label}`;

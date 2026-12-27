@@ -1,4 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
 import {
@@ -6,7 +5,7 @@ import {
   AppConnectionSchema,
   type AppConnectionStore,
 } from "@instrument-org/workspace/electron";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /**
@@ -39,29 +38,11 @@ const AppConnectionsStoreSchema = z
   })
   .default({ connections: {} });
 
-type AppConnectionsStoreShape = z.output<typeof AppConnectionsStoreSchema>;
-
-let STORE: null | Store<AppConnectionsStoreShape> = null;
-
-function getStore(): Store<AppConnectionsStoreShape> {
-  if (!STORE) {
-    const defaults: AppConnectionsStoreShape = { connections: {} };
-    STORE = new Store<AppConnectionsStoreShape>({
-      cwd: workspaceKeysDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = AppConnectionsStoreSchema.safeParse(storeJson(value));
-        if (parsed.success) {
-          return parsed.data;
-        }
-        logger.error("Failed to parse app connections", parsed.error);
-        return defaults;
-      },
-      name: "app-connections",
-    });
-  }
-  return STORE;
-}
+const getStore = defineStore(() => ({
+  cwd: workspaceKeysDir(),
+  name: "app-connections",
+  schema: AppConnectionsStoreSchema,
+}));
 
 export const appConnectionStore: AppConnectionStore = {
   get: (slug) => Promise.resolve(getStore().get("connections")[slug]),

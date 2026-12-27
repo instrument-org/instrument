@@ -11,14 +11,11 @@ vi.mock("@/electron-main/lib/electron-logger", () => ({
 }));
 // The store as the app makes it, in a folder of the test's own.
 vi.mock("@/electron-main/stores/store", async (original) => {
-  const { default: Store } =
+  const { defineStore } =
     await original<typeof import("@/electron-main/stores/store")>();
   return {
-    default: class extends Store<Record<string, unknown>> {
-      constructor(options: ConstructorParameters<typeof Store>[0]) {
-        super({ ...options, cwd: dir.path });
-      }
-    },
+    defineStore: (options: Parameters<typeof defineStore>[0]) =>
+      defineStore(() => ({ ...options(), cwd: dir.path })),
   };
 });
 

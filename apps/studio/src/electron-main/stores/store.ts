@@ -2,8 +2,13 @@
 import ElectronStore, { type Options } from "electron-store";
 import fs from "node:fs";
 import path from "node:path";
+import { type z } from "zod";
 
 import { logger } from "@/electron-main/lib/electron-logger";
+import {
+  copyUnreadable,
+  removeUnreadableCopies,
+} from "@/electron-main/lib/unreadable-copies";
 
 /** Whether a store's reads of its file may be remembered; none until the app is ready. */
 let remembers: (file: string) => boolean = () => false;
@@ -27,6 +32,8 @@ export const STORE_WRITE_DELAY_MS = 250;
 type Waiting = {
   /** Whether a write of it is on its way. */
   isWriting: boolean;
+  /** Copies aside a file that would not read, for the write replacing it. */
+  keepUnread: () => void;
   /** Settles once `serialize` can answer it. */
   prepared: Promise<void> | undefined;
   /** The file's text for it, through the store's serialize. */
@@ -38,6 +45,8 @@ type Waiting = {
 
 /** Each file's value waiting to be written, by its path. */
 const waiting = new Map<string, Waiting>();
+/** The files that would not read when last looked at, damaged or refused, and not copied since. */
+const unread = new Set<string>();
 /** Each file's latest write, so an earlier one still on its way never lands over it. */
 const latest = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -106,8 +115,9 @@ function flushLater() {
  * Writes `entry`'s value to a temporary file beside `file` and renames it
  * into place, in the same turn as `isLatest` says no later write has started,
  * so a later write, at once or not, is never overtaken. Says whether it
- * renamed. A failed write leaves the value waiting, so reads still answer it
- * and the next flush writes it again.
+ * renamed. A failed write, or one over a file that could not be copied aside,
+ * leaves the value waiting, so reads still answer it and the next flush
+ * writes it again.
  */
 async function writeLater(
   file: string,
@@ -124,6 +134,7 @@ async function writeLater(
     if (!isLatest()) {
       return false;
     }
+    entry.keepUnread();
     fs.renameSync(temporary, file);
     return true;
   } finally {
@@ -149,6 +160,34 @@ function stampOf(file: string): string | undefined {
 const confSerialize = (value: unknown) =>
   JSON.stringify(value, undefined, "\t");
 
+/** What every store is made from. */
+type StoreOptions<T extends Record<string, unknown>> = Pick<
+  Options<T>,
+  "cwd" | "name"
+> &
+  (KeyFileOptions<T> | SchemaOptions<T>);
+
+/** A store whose file is plain JSON. */
+interface SchemaOptions<T> {
+  /** What it holds is fetched again when it is missing, so a file that would not read is replaced with no copy kept. */
+  isCache?: true;
+  /** Reads the file's JSON. What it makes of an empty object is what the store holds before anything is set. */
+  schema: z.ZodType<T>;
+}
+
+/**
+ * A store of keys, whose file `lib/key-file.ts` encrypts and reads. A file it
+ * can't decrypt is copied by its own `serialize`.
+ */
+type KeyFileOptions<T extends Record<string, unknown>> = Pick<
+  Options<T>,
+  "defaults"
+> &
+  Required<Pick<Options<T>, "deserialize" | "fileExtension" | "serialize">> & {
+    /** What `serialize` needs done first and can't wait for, started as a value is set. */
+    prepare: (value: T) => Promise<void>;
+  };
+
 /**
  * electron-store, whose reads come from memory while the file is the one it
  * last read or wrote, and whose writes land on disk a beat later.
@@ -161,6 +200,11 @@ const confSerialize = (value: unknown) =>
  * change listeners compare old and new. A write moves the stamp, so the read
  * after it goes through the store's own deserialize, as a read of a value
  * written elsewhere does.
+ *
+ * A file that would not read, damaged or refused, answers the store's
+ * defaults, and stays as it is until something is set. It is copied aside
+ * (`copyUnreadable`) before that write replaces it, and one that can't be
+ * copied is not replaced.
  *
  * electron-store writes the whole file on every `set`, synchronously, which
  * has held the main thread for seconds. This one keeps the value set in
@@ -176,13 +220,16 @@ const confSerialize = (value: unknown) =>
  * while it opens the file: a key store's serialize then writes back what its
  * file holds, so a waiting value would answer reads with what never lands.
  */
-export default class Store<
+class Store<
   // electron-store's own constraint, which the stores' interfaces satisfy.
   // oxlint-disable-next-line typescript/no-explicit-any -- electron-store's own constraint
   T extends Record<string, any>,
 > extends ElectronStore<T> {
   // Declared without an initializer: electron-store reads and may write the
   // store while its constructor runs, before a field initializer would.
+  /** What a file that would not read answers, set as `serialize` is. */
+  declare private readonly defaults: Partial<T> | undefined;
+  declare private readonly isCache: boolean;
   declare private last: undefined | { stamp: string | undefined; value: T };
   /** The store's serialize, set once conf has opened the file. */
   declare private readonly serialize: ((value: T) => string) | undefined;
@@ -193,24 +240,26 @@ export default class Store<
    * schema and watch act inside its synchronous write, which a later write
    * does not go through.
    */
-  constructor(
-    options: Pick<
-      Options<T>,
-      | "cwd"
-      | "defaults"
-      | "deserialize"
-      | "fileExtension"
-      | "name"
-      | "serialize"
-    > & {
-      /** What `serialize` needs done first and can't wait for, started as a value is set. */
-      prepare?: (value: T) => Promise<void>;
-    },
-  ) {
-    const { prepare, ...stored } = options;
-    super(stored);
-    this.prepare = prepare;
-    this.serialize = options.serialize ?? confSerialize;
+  constructor(options: StoreOptions<T>) {
+    if ("schema" in options) {
+      const { isCache = false, schema, ...stored } = options;
+      const defaults = schema.parse({});
+      super({
+        ...stored,
+        defaults,
+        deserialize: (text) => schema.parse(JSON.parse(text)),
+      });
+      this.defaults = defaults;
+      this.isCache = isCache;
+      this.serialize = confSerialize;
+    } else {
+      const { prepare, ...stored } = options;
+      super(stored);
+      this.defaults = options.defaults ?? {};
+      this.isCache = false;
+      this.prepare = prepare;
+      this.serialize = options.serialize;
+    }
   }
 
   override get store(): T {
@@ -221,23 +270,29 @@ export default class Store<
     }
     if (!remembers(this.path)) {
       this.last = undefined;
-      return super.store;
+      return this.read().value;
     }
     // Stamped before reading, so a write landing in between is read again.
     const stamp = stampOf(this.path);
     if (this.last && this.last.stamp === stamp) {
       return structuredClone(this.last.value);
     }
-    const value = super.store;
-    this.last = { stamp, value: structuredClone(value) };
+    const { isSettled, value } = this.read();
+    this.last = isSettled
+      ? { stamp, value: structuredClone(value) }
+      : undefined;
     return value;
   }
 
   override set store(value: T) {
+    if (this.serialize === undefined && unread.has(this.path)) {
+      // conf, writing the defaults as it opens a file that would not read.
+      return;
+    }
     if (this.serialize === undefined || isExiting || !remembers(this.path)) {
       nextWrite(this.path);
       waiting.delete(this.path);
-      super.store = value;
+      this.writeNow(value);
       return;
     }
     // A copy, so a caller changing the object it set changes nothing waiting.
@@ -245,6 +300,9 @@ export default class Store<
     const { serialize } = this;
     waiting.set(this.path, {
       isWriting: false,
+      keepUnread: () => {
+        this.keepUnread();
+      },
       prepared: this.prepare?.(kept),
       serialize: () => serialize(kept),
       value: kept,
@@ -260,8 +318,83 @@ export default class Store<
     this.events.dispatchEvent(new Event("change"));
   }
 
+  /**
+   * Sets the store back to its defaults and removes every copy kept of its
+   * file, for what the person asked to be cleared.
+   */
+  override clear(): void {
+    unread.delete(this.path);
+    removeUnreadableCopies(this.path);
+    super.clear();
+  }
+
+  private keepUnread(): void {
+    if (!unread.has(this.path)) {
+      return;
+    }
+    const copy = this.isCache ? undefined : copyUnreadable(this.path);
+    unread.delete(this.path);
+    if (copy !== undefined) {
+      logger.info(
+        `Kept the store ${this.path}, which would not read, as ${copy}`,
+      );
+    }
+  }
+
+  /**
+   * The file's value, or the defaults for one that would not read, and whether
+   * the same file reads the same the next time: one that was refused (another
+   * program holding it) may not, nor may one conf is still opening, which has
+   * no defaults to answer yet.
+   */
+  private read(): { isSettled: boolean; value: T } {
+    try {
+      const value = super.store;
+      unread.delete(this.path);
+      return { isSettled: true, value };
+    } catch (error) {
+      if (!unread.has(this.path)) {
+        unread.add(this.path);
+        logger.error(`Could not read the store ${this.path}`, error);
+      }
+      const isRefused = error instanceof Error && "code" in error;
+      return {
+        isSettled: !isRefused && this.defaults !== undefined,
+        // Conf adds the defaults itself while it opens the file.
+        value: structuredClone(this.defaults ?? {}) as T,
+      };
+    }
+  }
+
   /** Writes `value` at once, through electron-store's own write. */
   private writeNow(value: T): void {
+    this.keepUnread();
     super.store = value;
   }
+}
+
+/** Opens each store there is afresh, for the test that holds every one to keeping a damaged file. */
+export const storeOpeners: (() => { path: string; store: object })[] = [];
+
+/**
+ * A store, opened the first time it is asked for, which `opened` then hears.
+ * The only way to make one, so every store is in {@link storeOpeners}.
+ */
+export function defineStore<
+  // oxlint-disable-next-line typescript/no-explicit-any -- electron-store's own constraint
+  T extends Record<string, any>,
+>(
+  options: () => StoreOptions<T>,
+  opened?: (store: Store<T>) => void,
+): () => Store<T> {
+  let store: Store<T> | undefined;
+  const open = () => new Store<T>(options());
+  storeOpeners.push(open);
+  return () => {
+    if (store === undefined) {
+      store = open();
+      opened?.(store);
+    }
+    return store;
+  };
 }

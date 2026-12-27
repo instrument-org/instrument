@@ -12,7 +12,7 @@ import {
   type AIProviderConfigId,
   AIProviderConfigIdSchema,
 } from "@instrument-org/shared";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 const ProviderConfigsStoreSchema = z
@@ -47,41 +47,31 @@ const ProviderConfigsStoreSchema = z
 
 type ProviderConfigsStore = z.output<typeof ProviderConfigsStoreSchema>;
 
-let PROVIDER_CONFIGS_STORE: null | Store<ProviderConfigsStore> = null;
-
-export const getProviderConfigsStore = (): Store<ProviderConfigsStore> => {
-  if (!PROVIDER_CONFIGS_STORE) {
-    const defaultStore: ProviderConfigsStore = {
-      disabled: [],
-      providers: [],
-    };
-
-    PROVIDER_CONFIGS_STORE = new Store<ProviderConfigsStore>({
-      cwd: workspaceKeysDir(),
-      defaults: defaultStore,
-      deserialize: keyFileDeserializer({
-        fallback: () => ({ disabled: [], providers: [] }),
-        log: logger,
-        lost: "its provider keys",
-        name: "the provider key store",
-        parse: (json) => ProviderConfigsStoreSchema.parse(json),
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
+export const getProviderConfigsStore = defineStore<ProviderConfigsStore>(
+  () => ({
+    cwd: workspaceKeysDir(),
+    defaults: { disabled: [], providers: [] },
+    deserialize: keyFileDeserializer({
+      fallback: () => ({ disabled: [], providers: [] }),
+      log: logger,
+      lost: "its provider keys",
+      name: "the provider key store",
+      parse: (json) => ProviderConfigsStoreSchema.parse(json),
+    }),
+    fileExtension: KEY_FILE_EXTENSION,
+    name: KEY_STORE_NAMES.providerConfigs,
+    ...keyFileWriter({
+      dir: workspaceKeysDir,
+      log: logger,
       name: KEY_STORE_NAMES.providerConfigs,
-      ...keyFileWriter({
-        dir: workspaceKeysDir,
-        log: logger,
-        name: KEY_STORE_NAMES.providerConfigs,
-      }),
-    });
-
-    PROVIDER_CONFIGS_STORE.onDidAnyChange(() => {
+    }),
+  }),
+  (store) => {
+    store.onDidAnyChange(() => {
       publisher.publish("provider-config.updated", null);
     });
-  }
-
-  return PROVIDER_CONFIGS_STORE;
-};
+  },
+);
 
 /** The connections turned off, which `getAIProviderConfigs` leaves out. */
 export function getDisabledProviderConfigIds(): ReadonlySet<AIProviderConfigId> {

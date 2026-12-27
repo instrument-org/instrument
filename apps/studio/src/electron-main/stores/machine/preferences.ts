@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { PlatformApiServerSchema } from "@/shared/platform-api-server";
 import {
@@ -11,7 +9,7 @@ import {
   FavoriteChangesSchema,
   withFavoriteChanges,
 } from "@/shared/favorite-places";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 import { MACHINE_PREFERENCES_NAME } from "./names";
@@ -73,35 +71,14 @@ export const MachinePreferencesSchema = z.object({
   platformApiServer: PlatformApiServerSchema.optional().catch(undefined),
 });
 
-type MachinePreferences = z.output<typeof MachinePreferencesSchema>;
-
-let STORE: null | Store<MachinePreferences> = null;
-
-export const getMachinePreferences = (): Store<MachinePreferences> => {
-  if (STORE === null) {
-    const defaults = MachinePreferencesSchema.parse({});
-    STORE = new Store<MachinePreferences>({
-      defaults,
-      deserialize: (value) => {
-        const parsed = MachinePreferencesSchema.safeParse(
-          withFavoriteChanges(storeJson(value)),
-        );
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse machine preferences", parsed.error);
-
-        return defaults;
-      },
-      name: MACHINE_PREFERENCES_NAME,
-    });
-
-    STORE.onDidAnyChange(() => {
+export const getMachinePreferences = defineStore(
+  () => ({
+    name: MACHINE_PREFERENCES_NAME,
+    schema: z.preprocess(withFavoriteChanges, MachinePreferencesSchema),
+  }),
+  (store) => {
+    store.onDidAnyChange(() => {
       publisher.publish("preferences.updated", null);
     });
-  }
-
-  return STORE;
-};
+  },
+);

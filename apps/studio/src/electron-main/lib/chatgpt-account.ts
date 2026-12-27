@@ -21,7 +21,7 @@ import {
   CHATGPT_ACCOUNT_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 import { type SignInOutcome } from "@/shared/sign-in-outcome";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import {
   createHash,
   createPublicKey,
@@ -109,8 +109,6 @@ const StoreSchema = z.object({
   signInSetup: SignInSetupSchema.optional().catch(undefined),
 });
 type StoreShape = z.output<typeof StoreSchema>;
-
-let STORE: null | Store<StoreShape> = null;
 
 const signIns = createLoopbackSignIn<ChatGPTSignInResult>({
   onSettled: () => {
@@ -359,36 +357,34 @@ function registrationById(id: string): Registration | undefined {
   return getStore().get("registrations")[id];
 }
 
-function getStore(): Store<StoreShape> {
-  if (!STORE) {
-    const defaults: StoreShape = { registrations: {} };
-    STORE = new Store<StoreShape>({
-      cwd: workspaceKeysDir(),
-      defaults,
-      deserialize: keyFileDeserializer({
-        fallback: () => ({ registrations: {} }),
-        log,
-        lost: "its ChatGPT sign-ins",
-        name: "the ChatGPT account store",
-        parse: (json) => StoreSchema.parse(json),
-      }),
-      fileExtension: KEY_FILE_EXTENSION,
+const getStore = defineStore<StoreShape>(
+  () => ({
+    cwd: workspaceKeysDir(),
+    defaults: { registrations: {} },
+    deserialize: keyFileDeserializer({
+      fallback: () => ({ registrations: {} }),
+      log,
+      lost: "its ChatGPT sign-ins",
+      name: "the ChatGPT account store",
+      parse: (json) => StoreSchema.parse(json),
+    }),
+    fileExtension: KEY_FILE_EXTENSION,
+    name: KEY_STORE_NAMES.chatgptAccount,
+    ...keyFileWriter({
+      dir: workspaceKeysDir,
+      log,
       name: KEY_STORE_NAMES.chatgptAccount,
-      ...keyFileWriter({
-        dir: workspaceKeysDir,
-        log,
-        name: KEY_STORE_NAMES.chatgptAccount,
-      }),
-    });
-    STORE.onDidAnyChange(() => {
+    }),
+  }),
+  (store) => {
+    store.onDidAnyChange(() => {
       publisher.publish("chatgpt-account.updated", null);
       publisher.publish("provider-config.updated", null);
       noteSignedOutAccounts();
     });
     noteSignedOutAccounts();
-  }
-  return STORE;
-}
+  },
+);
 
 /**
  * Tell the notices which accounts are signed out. Signing out forgets an

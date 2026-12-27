@@ -46,7 +46,7 @@ async function launch() {
   const stores = await import("@/electron-main/stores/store");
   await keys.openKeyring([file()]);
   stores.rememberStoreReads(() => keys.canSaveKeys());
-  const store = new stores.default<Shape>({
+  const store = stores.defineStore<Shape>(() => ({
     cwd: dir,
     deserialize: keys.keyFileDeserializer<Shape>({
       fallback: () => ({}),
@@ -58,7 +58,7 @@ async function launch() {
     fileExtension: "json.enc",
     name: "keys",
     ...keys.keyFileWriter({ dir: () => dir, log, name: "keys" }),
-  });
+  }))();
   /** Ends the launch as the process's exit does: what is waiting is written, synchronously. */
   const quit = async () => {
     await new Promise(setImmediate);

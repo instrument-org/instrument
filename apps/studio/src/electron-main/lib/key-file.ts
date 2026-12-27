@@ -230,7 +230,7 @@ export function keyFileWriter({
     } catch (error) {
       // A file that is there but failed to read (busy, no permission) is
       // still the keys a launch with the keyring wrote, and answering empty
-      // would write over them. conf's own read throws the same way.
+      // would write over them.
       if (
         error instanceof Error &&
         "code" in error &&

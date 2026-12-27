@@ -479,7 +479,7 @@ export function setSiteCapture(
 
 /** Forgets every site's answers, as clearing a browser's site data does. */
 export function forgetSiteCapture() {
-  getSiteCaptureStore().set("sites", {});
+  getSiteCaptureStore().clear();
   for (const state of pages.values()) {
     state.granted = "";
   }

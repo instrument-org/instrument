@@ -1,6 +1,6 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { type MediaModelCache } from "@instrument-org/ai-gateway";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 /**
@@ -21,32 +21,12 @@ export function mediaModelCache<Model>({
     // which read() treats as cold.
     models: z.record(z.string(), z.array(model).catch([])).default({}),
   });
-  type CacheStore = z.output<typeof StoreSchema>;
 
-  let store: null | Store<CacheStore> = null;
-  const opened = (): Store<CacheStore> => {
-    if (store === null) {
-      const defaults = StoreSchema.parse({});
-      store = new Store<CacheStore>({
-        defaults,
-        deserialize: (value) => {
-          // A disposable cache: anything unreadable is cold.
-          try {
-            const parsed = StoreSchema.safeParse(JSON.parse(value));
-            if (parsed.success) {
-              return parsed.data;
-            }
-            logger.error(`Failed to parse ${name}`, parsed.error);
-          } catch (error) {
-            logger.error(`Failed to read ${name}`, error);
-          }
-          return defaults;
-        },
-        name,
-      });
-    }
-    return store;
-  };
+  const opened = defineStore(() => ({
+    isCache: true,
+    name,
+    schema: StoreSchema,
+  }));
 
   // The list last written per connection in this process, so an unchanged
   // one is not written again on every listing.

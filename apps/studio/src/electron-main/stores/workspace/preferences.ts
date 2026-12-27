@@ -1,5 +1,3 @@
-import { storeJson } from "@/electron-main/stores/store-json";
-import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
@@ -17,7 +15,7 @@ import {
   DEFAULT_SEARCH_ENGINE,
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
-import Store from "@/electron-main/stores/store";
+import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
 // "unfocused" notifies only when Instrument is not the active window, and
@@ -135,37 +133,18 @@ export const WorkspacePreferencesSchema = z.object({
   extensionsWithoutDesktopApp: z.array(z.string()).catch([]),
 });
 
-type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;
-
-let STORE: null | Store<WorkspacePreferences> = null;
-
-export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
-  if (STORE === null) {
-    const defaults = WorkspacePreferencesSchema.parse({});
-    STORE = new Store<WorkspacePreferences>({
-      cwd: workspaceMachineDir(),
-      defaults,
-      deserialize: (value) => {
-        const parsed = WorkspacePreferencesSchema.safeParse(storeJson(value));
-
-        if (parsed.success) {
-          return parsed.data;
-        }
-
-        logger.error("Failed to parse workspace preferences", parsed.error);
-
-        return defaults;
-      },
-      name: "preferences",
-    });
-
-    STORE.onDidAnyChange(() => {
+export const getWorkspacePreferences = defineStore(
+  () => ({
+    cwd: workspaceMachineDir(),
+    name: "preferences",
+    schema: WorkspacePreferencesSchema,
+  }),
+  (store) => {
+    store.onDidAnyChange(() => {
       publisher.publish("preferences.updated", null);
     });
-  }
-
-  return STORE;
-};
+  },
+);
 
 export function getDefaultModelURI(): AIGatewayModelURI.Type | undefined {
   return getWorkspacePreferences().get("defaultModelURI");

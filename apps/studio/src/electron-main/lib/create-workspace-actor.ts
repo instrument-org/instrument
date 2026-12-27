@@ -127,6 +127,7 @@ import {
   workspaceMachine,
   workspaceRouter,
   registerInstalledApps,
+  removeUnusedSkillEnvironments,
 } from "@instrument-org/workspace/electron";
 import { call } from "@orpc/server";
 import { app, BrowserWindow, dialog, shell } from "electron";
@@ -465,7 +466,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // skills appear in the shell for the first command after this lands. What
   // the runtime folder replaced goes once its skills are in place, the `bin`
   // links having been made before the workspace started.
-  prepareBundledSkills(workspaceConfig)
+  const skillsPrepared = prepareBundledSkills(workspaceConfig);
+  skillsPrepared
     .catch((error: unknown) => {
       logger.warn("Could not prepare the bundled skills", error);
     })
@@ -473,6 +475,15 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     .catch((error: unknown) => {
       logger.warn("Could not remove the former runtime folders", error);
     });
+  // Only where they were prepared: a skill missing from the folder would
+  // read as one no longer installed.
+  skillsPrepared.then(
+    () =>
+      removeUnusedSkillEnvironments().catch((error: unknown) => {
+        logger.warn("Could not remove unused skill environments", error);
+      }),
+    () => undefined,
+  );
   // In the background too, so the first chart or spreadsheet a chat makes
   // finds its packages already there. Until it lands, `python` has what
   // `pip` installed; offline, the next chat's first Python use tries again.

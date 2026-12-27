@@ -1,7 +1,7 @@
 {
   "slug": "slack",
   "name": "Slack",
-  "tagline": "Read, search, and send messages where your team already works.",
+  "tagline": "Channels, threads, and direct messages.",
   "benefit": "search messages, summarize threads and reply",
   "examples": [
     "What did I miss today?",

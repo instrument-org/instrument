@@ -27,6 +27,7 @@ import {
   type FolderConcern,
   folderConcernHere,
 } from "./workspace-folder-check";
+import { copyUnreadable } from "./unreadable-copies";
 import { windowsSystemProgram } from "./windows-system-program";
 
 /**
@@ -400,10 +401,7 @@ export function readWorkspaceIdentityToChange(
   } catch {
     // Damaged rather than unreadable: the registry still has the workspace's
     // id, and what is left of the file is kept beside the one written over it.
-    fs.copyFileSync(
-      identityPath(workspacePath),
-      `${identityPath(workspacePath)}.unreadable-${Date.now().toString()}`,
-    );
+    copyUnreadable(identityPath(workspacePath));
   }
   return identityFrom(raw);
 }
@@ -939,10 +937,7 @@ function changeRegistry(
   if (unreadable) {
     // Kept rather than overwritten: it may list workspaces outside
     // `workspaces/`, which nothing else would find again.
-    fs.copyFileSync(
-      registryPath(userDataDir),
-      `${registryPath(userDataDir)}.unreadable-${Date.now().toString()}`,
-    );
+    copyUnreadable(registryPath(userDataDir));
   }
   const next = normalize(change(registry), userDataDir);
   writeJsonAtomic(registryPath(userDataDir), {

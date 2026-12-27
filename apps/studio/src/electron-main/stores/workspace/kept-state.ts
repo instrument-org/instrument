@@ -63,6 +63,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
+import { removeExtraCopies } from "../../lib/unreadable-copies";
 import { type ClosedEntry, closedListOf } from "./closed-list";
 import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
 
@@ -390,9 +391,12 @@ function readObject(file: string): Record<string, unknown> | undefined {
 /** The kept files set aside in this run, whichever read found them so (`peekWindowKeptState` is the launch's first). */
 const setAsideFiles = new Set<string>();
 
+/** What a kept file set aside is named by, before the time it was. */
+const SET_ASIDE = ".corrupt-";
+
 /** A kept file that is not an object of JSON, renamed beside itself; false when it could not be. */
 function setAside(file: string): boolean {
-  const aside = `${file}.corrupt-${Date.now().toString()}`;
+  const aside = `${file}${SET_ASIDE}${Date.now().toString()}`;
   try {
     fs.renameSync(file, aside);
   } catch (error) {
@@ -403,6 +407,11 @@ function setAside(file: string): boolean {
   logger.warn(
     `Set aside kept state in ${file}, not a JSON object, as ${aside}`,
   );
+  try {
+    removeExtraCopies(file, SET_ASIDE);
+  } catch (error) {
+    logger.warn(`Could not remove what was set aside before ${aside}`, error);
+  }
   return true;
 }
 

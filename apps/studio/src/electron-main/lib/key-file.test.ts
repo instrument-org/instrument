@@ -144,6 +144,18 @@ describe("a key file", () => {
     );
   });
 
+  it("that can't be decrypted or copied is not written over", async () => {
+    const theirs = encrypted('theirs:{"token":"t0"}');
+    fs.writeFileSync(file(), theirs);
+    const { quit, store } = await launch();
+    store.set("token", "t1");
+    vi.spyOn(fs, "writeFileSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("ENOSPC: no space"), { code: "ENOSPC" });
+    });
+    await quit();
+    expect(fs.readFileSync(file(), "utf8")).toBe(theirs);
+  });
+
   // A launch that cannot reach the keyring reads every sign-in as gone, and
   // the person signs in again or turns a provider off. That save has nothing
   // to encrypt with, and must not take the file a launch with the keyring

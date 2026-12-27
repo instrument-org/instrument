@@ -151,6 +151,20 @@ it.each([
   expect(read("layout.json")).toEqual({ "sidebar.v1": 240 });
 });
 
+it("keeps five of a file set aside at every launch, the first among them", () => {
+  vi.useFakeTimers();
+  for (const now of [1, 2, 3, 4, 5, 6, 7]) {
+    vi.setSystemTime(now);
+    fs.writeFileSync(path.join(dir, "layout.json"), "");
+    createKeptStateStore(() => dir).snapshot();
+  }
+  vi.useRealTimers();
+
+  expect(fs.readdirSync(dir).toSorted()).toEqual(
+    [1, 4, 5, 6, 7].map((time) => `layout.json.corrupt-${time.toString()}`),
+  );
+});
+
 it("writes nothing over a corrupt file it could not set aside", () => {
   fs.writeFileSync(path.join(dir, "layout.json"), "{ tabs");
   const renamed = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {

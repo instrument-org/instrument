@@ -639,9 +639,10 @@ function createBrowserViewManager(): BrowserViewManager {
   // The histories kept on this computer for the next launch: every live
   // guest's and every one kept above, read back into those as the first tab
   // comes back.
-  const savedHistories = createSavedHistories(() =>
-    path.join(workspaceBrowserDir(), SAVED_HISTORIES_FILE),
-  );
+  const savedHistories = createSavedHistories({
+    fileOf: () => path.join(workspaceBrowserDir(), SAVED_HISTORIES_FILE),
+    keepsHistory,
+  });
   // Each tab's `sessionStorage`, for the guest that next comes up on its
   // history: read from its live page, and kept beside the histories above.
   const keptSessionStorage = createKeptSessionStorage(() =>

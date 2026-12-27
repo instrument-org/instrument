@@ -1,9 +1,12 @@
 // land: every landing. It reads source as text to find the modules that make a
 // store, which `vitest related` cannot trace to a store just added.
 // turn end: apps/studio/src/electron-main/** with defineStore
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import type { Cookie, Session } from "electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { SHARED_KEPT_FILES, WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -57,6 +60,15 @@ vi.mock("@/electron-main/stores/store", async (original) => {
 
 const { flushStoreWrites, rememberStoreReads, storeOpeners } =
   await import("./store");
+const { createKeptStateStore } = await import("./workspace/kept-state");
+const { createKeptSessionStorage } =
+  await import("@/electron-main/browser-view/tab-session-storage");
+const { createSavedHistories } =
+  await import("@/electron-main/browser-view/saved-histories");
+const { createNewTabDrafts } =
+  await import("@/electron-main/drafts/new-tab-drafts");
+const { resolveWorkspace, workspaceLayoutMarks } =
+  await import("@/electron-main/lib/workspaces");
 
 const made: string[] = [];
 const freshFolder = () => {
@@ -76,12 +88,14 @@ const CACHES = [
   "video-model-cache.json",
 ];
 
+type Save = () => Promise<void> | void;
+
 /** A file the app keeps, and what a launch does with it. */
 interface KeptFile {
   /** Where it is, from the test's folder. */
   file: string;
   /** Reads the file as a launch does, and answers what saves to it. */
-  launch: () => (() => Promise<void> | void) | Promise<() => void>;
+  launch: () => Promise<Save> | Save;
 }
 
 const modules = Object.entries(
@@ -120,6 +134,119 @@ const stores = storeOpeners.map(
   }),
 );
 
+const keptFiles: KeptFile[] = [
+  ...([...SHARED_KEPT_FILES, WINDOW_KEPT_FILE] as const).map((name) => ({
+    file: `${name}.json`,
+    launch: () => {
+      const kept = createKeptStateStore(() => dir.path, { keptFiles: [name] });
+      kept.snapshot();
+      return () => {
+        kept.set(name, "a-key.v1", "a value");
+        kept.flush();
+      };
+    },
+  })),
+  {
+    file: "tab-histories.json",
+    launch: () => {
+      const saved = createSavedHistories({
+        fileOf: () => path.join(dir.path, "tab-histories.json"),
+        keepsHistory: () => true,
+      });
+      saved.read();
+      return () => {
+        saved.writeNow([]);
+      };
+    },
+  },
+  {
+    file: "tab-session-storage.json",
+    launch: () => {
+      const saved = createKeptSessionStorage(() =>
+        path.join(dir.path, "tab-session-storage.json"),
+      );
+      saved.readSaved();
+      return async () => {
+        const tab = browserTargetOf(StoreId.newTabId());
+        saved.keep(tab, [
+          { items: [["cart", "2"]], origin: "https://shop.example" },
+        ]);
+        await saved.writeNow([tab]);
+      };
+    },
+  },
+  {
+    file: "session-cookies.json",
+    launch: async () => {
+      vi.resetModules();
+      const cookies =
+        await import("@/electron-main/browser-view/session-cookies");
+      let change = (_: unknown, _cookie: Cookie) => {};
+      const session = {
+        cookies: {
+          get: () => Promise.resolve([]),
+          on: (_: string, listener: typeof change) => {
+            change = listener;
+          },
+          set: () => Promise.resolve(),
+        },
+      };
+      await cookies.keepSessionCookies(
+        // The three calls this makes of a browser session.
+        session as unknown as Session,
+        dir.path,
+      );
+      return async () => {
+        change(undefined, {
+          domain: "shop.example",
+          name: "sid",
+          sameSite: "lax",
+          session: true,
+          value: "abc",
+        });
+        await cookies.writeSessionCookies();
+      };
+    },
+  },
+  {
+    file: "new-tab-drafts.json",
+    launch: () => {
+      const drafts = createNewTabDrafts({ windowDir: dir.path });
+      return () => {
+        const draft = { createdAt: 1, id: "a-draft", updatedAt: 1, words: "a" };
+        drafts.applied(
+          { client: "a", ops: [{ draft, type: "create" }], seq: 1 },
+          [draft],
+        );
+      };
+    },
+  },
+  {
+    file: "workspaces.json",
+    launch: () => {
+      const open = () => {
+        resolveWorkspace({ pin: undefined, userDataDir: dir.path });
+      };
+      open();
+      return open;
+    },
+  },
+  {
+    file: path.join(".instrument", "workspace.json"),
+    launch: () => {
+      const marks = workspaceLayoutMarks(dir.path);
+      marks.read();
+      return () => {
+        try {
+          marks.write({});
+        } catch {
+          // Refused: a launch says the folder can't be opened.
+        }
+      };
+    },
+  },
+];
+
 /** Everything on disk in the test's folder. */
 const contentsKept = () =>
   fs
@@ -140,7 +267,7 @@ it("finds the stores the app has, the caches among them", () => {
   );
 });
 
-describe.each(stores)("$file", ({ file, launch }) => {
+describe.each([...stores, ...keptFiles])("$file", ({ file, launch }) => {
   /** The file as the app last saved it, found by saving one. */
   const savedText = async () => {
     const save = await launch();

@@ -6,6 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
+import {
+  copyUnreadable,
+  removeUnreadableCopies,
+} from "../lib/unreadable-copies";
 import { log } from "./log";
 
 /**
@@ -118,22 +122,22 @@ export function historyToSave(
   return { entries: pages, index: at, url: current.url };
 }
 
-/** The histories in a saved file's text, oldest first, each one that does not read left out. */
+/** The histories in a saved file's text, oldest first, each one that does not read left out; undefined for a text that is not a file of them. */
 export function readSavedHistories(
   text: string,
-): [BrowserTargetId, SavedHistory][] {
+): [BrowserTargetId, SavedHistory][] | undefined {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return [];
+    return undefined;
   }
   const list =
     typeof value === "object" && value !== null && HISTORIES_KEY in value
       ? value[HISTORIES_KEY]
       : undefined;
   if (!Array.isArray(list)) {
-    return [];
+    return undefined;
   }
   return list.flatMap((item: unknown) => {
     const parsed = SavedHistorySchema.safeParse(item);
@@ -179,16 +183,36 @@ const WRITE_DELAY_MS = 1000;
  * a crash mid-write leaves the last whole file. `writeNow` writes at once,
  * for a quit. A file there that the read could not open (another program
  * holding it, a folder that refuses) is never written over, since what this
- * launch would write lacks every history in it.
+ * launch would write lacks every history in it. A damaged one is copied aside
+ * (`copyUnreadable`) before the first write over it, but where the person
+ * keeps no history, which takes the copies made before too.
  */
-export function createSavedHistories(fileOf: () => string) {
+export function createSavedHistories({
+  fileOf,
+  keepsHistory,
+}: {
+  fileOf: () => string;
+  keepsHistory: () => boolean;
+}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isUnread = false;
+  let isDamaged = false;
   let writes = 0;
   let temporaries = 0;
   const temporaryOf = (file: string) => {
     temporaries += 1;
     return `${file}.${process.pid.toString()}.${temporaries.toString()}.tmp`;
+  };
+  /** Sees to the copies of `file`, before a write replaces it. */
+  const copyDamaged = (file: string) => {
+    if (!keepsHistory()) {
+      removeUnreadableCopies(file);
+    } else if (isDamaged) {
+      log.warn(
+        `Kept the tabs' histories that would not read as ${String(copyUnreadable(file))}`,
+      );
+    }
+    isDamaged = false;
   };
   return {
     read: (): [BrowserTargetId, SavedHistory][] => {
@@ -196,7 +220,9 @@ export function createSavedHistories(fileOf: () => string) {
         // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is local disk, and the first tab to come back waits on it
         const text = fs.readFileSync(fileOf(), "utf8");
         isUnread = false;
-        return readSavedHistories(text);
+        const saved = readSavedHistories(text);
+        isDamaged = saved === undefined;
+        return saved ?? [];
       } catch (error) {
         isUnread = !(
           error instanceof Error &&
@@ -222,6 +248,7 @@ export function createSavedHistories(fileOf: () => string) {
         const write = writes;
         void (async () => {
           const file = fileOf();
+          copyDamaged(file);
           const temporary = temporaryOf(file);
           await fs.promises.mkdir(path.dirname(file), { recursive: true });
           await fs.promises.writeFile(
@@ -247,6 +274,7 @@ export function createSavedHistories(fileOf: () => string) {
       }
       try {
         const file = fileOf();
+        copyDamaged(file);
         const temporary = temporaryOf(file);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         // oxlint-disable-next-line studio/no-sync-write -- the quit's last write, which has to land before the process exits

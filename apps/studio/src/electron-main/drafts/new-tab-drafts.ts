@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { logger } from "../lib/electron-logger";
+import { copyUnreadable } from "../lib/unreadable-copies";
 
 /** The file of {@link createNewTabDrafts}, in the workspace's window folder on this computer. */
 const FILE_NAME = "new-tab-drafts.json";
@@ -40,12 +41,16 @@ export function createNewTabDrafts({
   windowDir: string;
 }) {
   const file = path.join(windowDir, FILE_NAME);
-  let records = readRecords(file);
+  let { isUnread, records } = readRecords(file);
 
   const write = (next: Records) => {
     records = next;
     const temporary = `${file}.${process.pid.toString()}.tmp`;
     try {
+      if (isUnread) {
+        copyUnreadable(file);
+        isUnread = false;
+      }
       fs.mkdirSync(windowDir, { recursive: true });
       fs.writeFileSync(temporary, `${JSON.stringify(next)}\n`);
       fs.renameSync(temporary, file);
@@ -162,12 +167,25 @@ function isSameSecond(a: number, b: number): boolean {
   return Math.floor(a / 1000) === Math.floor(b / 1000);
 }
 
-function readRecords(file: string): Records {
+/** What the file has, and whether there is one that would not read, damaged or refused. */
+function readRecords(file: string): { isUnread: boolean; records: Records } {
   try {
-    // oxlint-disable-next-line studio/no-sync-content-read -- read once as the drafts open, before any window's op can be followed.
-    return RecordsSchema.parse(JSON.parse(fs.readFileSync(file, "utf8")));
-  } catch {
-    return {};
+    return {
+      isUnread: false,
+      records: RecordsSchema.parse(
+        // oxlint-disable-next-line studio/no-sync-content-read -- read once as the drafts open, before any window's op can be followed.
+        JSON.parse(fs.readFileSync(file, "utf8")),
+      ),
+    };
+  } catch (error) {
+    return {
+      isUnread: !(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ),
+      records: {},
+    };
   }
 }
 

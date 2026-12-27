@@ -32,11 +32,7 @@ function copyTimesOf(file: string, mark: string): number[] {
  * full disk, a file another program holds), and the caller then leaves the
  * file as it is.
  */
-export function copyUnreadable(
-  file: string,
-  /** What the copies are named by, for a reader that knows them by another name. */
-  mark = UNREADABLE,
-): string | undefined {
+export function copyUnreadable(file: string): string | undefined {
   let bytes: Buffer;
   let mode: number;
   try {
@@ -49,9 +45,8 @@ export function copyUnreadable(
     }
     throw error;
   }
-  const times = copyTimesOf(file, mark);
-  const time = Math.max(Date.now(), (times.at(-1) ?? 0) + 1);
-  const copy = `${file}${mark}${time.toString()}`;
+  const latest = copyTimesOf(file, UNREADABLE).at(-1) ?? 0;
+  const copy = `${file}${UNREADABLE}${Math.max(Date.now(), latest + 1).toString()}`;
   try {
     // oxlint-disable-next-line studio/no-sync-write -- as above
     fs.writeFileSync(copy, bytes, { flag: "wx", flush: true, mode });
@@ -59,10 +54,19 @@ export function copyUnreadable(
     fs.rmSync(copy, { force: true });
     throw error;
   }
-  for (const old of [...times, time].slice(1, 1 - COPIES_MOST)) {
-    fs.rmSync(`${file}${mark}${old.toString()}`, { force: true });
-  }
+  removeExtraCopies(file);
   return copy;
+}
+
+/** Removes the copies of `file` past the most that are kept. */
+export function removeExtraCopies(
+  file: string,
+  /** What the copies are named by, before the time each was made. */
+  mark = UNREADABLE,
+): void {
+  for (const time of copyTimesOf(file, mark).slice(1, 1 - COPIES_MOST)) {
+    fs.rmSync(`${file}${mark}${time.toString()}`, { force: true });
+  }
 }
 
 /** Removes every copy `copyUnreadable` made of a file, for what the person asked to be cleared. */

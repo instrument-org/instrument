@@ -163,7 +163,6 @@
             "src/electron-main/browser-view/memory-level.ts": 1,
             "src/electron-main/browser-view/page-guides.ts": 2,
             "src/electron-main/drafts/draft-store.ts": 2,
-            "src/electron-main/drafts/new-tab-drafts.ts": 1,
             "src/electron-main/lib/app-catalog.ts": 1,
             "src/electron-main/lib/app-protocol.ts": 5,
             "src/electron-main/lib/app-session.ts": 1,
@@ -174,7 +173,6 @@
             "src/electron-main/lib/file-open-target/cache-store.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 2,
             "src/electron-main/lib/file-thumbnails.ts": 1,
-            "src/electron-main/lib/key-file.ts": 1,
             "src/electron-main/lib/launch-overrides.ts": 1,
             "src/electron-main/lib/machine-data-migration.ts": 1,
             "src/electron-main/lib/main-thread-freezes.ts": 1,
@@ -423,7 +421,7 @@
             // mark, a few bytes at launch and when a workspace is added,
             // moved or picked, under a lock its synchronous callers hold; and
             // a damaged registry or workspace.json kept beside the new one.
-            "src/electron-main/lib/workspaces.ts": 8,
+            "src/electron-main/lib/workspaces.ts": 6,
             // The crash markers: at launch, as the system ends the session,
             // and on a throw in main, which may be the process's last.
             "src/electron-main/lib/register-crash-diagnostics.ts": 4,

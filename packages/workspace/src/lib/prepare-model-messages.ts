@@ -372,6 +372,10 @@ async function recordRollover({
     return undefined;
   }
 
+  // Before the boundary too, so a message sent as it is drawn reads a window
+  // that already has the note, and does not tell memory itself.
+  const toldMemory = await withMemoryToldWhole({ chatId, narrowed, sessionId });
+
   const saveResult = await ChatWrites.rollover({
     after: newest.id,
     chatId,
@@ -396,9 +400,7 @@ async function recordRollover({
   // Without a summary the mark is written here, behind the successful
   // save, so the mark in the transcript and the boundary assembly reads are
   // recorded together or not at all. A failed part leaves the rollover
-  // itself intact: the session is still correct, it is only undrawn, and
-  // memory told on a message the cut dropped is not told again
-  // (`lastToldMemory` reads the window from this mark).
+  // itself intact: the session is still correct, it is only undrawn.
   if (summary === undefined) {
     await mark();
   }
@@ -406,17 +408,18 @@ async function recordRollover({
   failedSummaryAt.delete(sessionId);
   return {
     boundary: newest.id,
-    narrowed: await withMemoryToldWhole({ chatId, narrowed, sessionId }),
+    narrowed: toldMemory,
   };
 }
 
 /**
  * The window with the whole of memory told on its newest user message, for
- * a chat whose rollover just cut the whole note it was told: the person's
+ * a chat whose rollover cuts the whole note it was told: the person's
  * older messages are carried without their notes (`typedOnly`), so what
  * memory holds would otherwise go unsaid until the next message, and a
  * note of changes on the newest one would be all the model heard. Saved,
- * so every request in the window sends it.
+ * so every request in the window sends it, and the next message's note is
+ * measured from it (`partsInWindow`).
  */
 async function withMemoryToldWhole({
   chatId,

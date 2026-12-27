@@ -6,7 +6,7 @@ import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { cutText } from "./cut-note";
-import { partsAfter, rolledOverAfter } from "./last-told";
+import { partsInWindow } from "./last-told";
 import { learnedIn } from "./memory/learned-in";
 import {
   listMemoriesAtHand,
@@ -26,15 +26,14 @@ const MEMORIES_IN_NOTE = 64;
  * Each memory the session's model was last told of, by name, with a digest of
  * what it held, from the notes in the window it is sent: a whole note says
  * all of memory, a note of changes the memories it names, and the session's
- * own turns what they changed. The window starts at the newest rollover, so
- * what a note the cut dropped told is told again.
+ * own turns what they changed. What only a note a rollover cut told is told
+ * again.
  */
 function lastToldMemory(history: SessionHistory): ToldDigests {
-  return partsAfter(
-    history.messages,
-    ["data-memory", "data-setupChanges"],
-    rolledOverAfter(history),
-  ).reduce<ToldDigests>((known, part) => {
+  return partsInWindow(history, [
+    "data-memory",
+    "data-setupChanges",
+  ]).reduce<ToldDigests>((known, part) => {
     if (part.type === "data-memory" && part.data.tells === "whole") {
       return part.data.told;
     }

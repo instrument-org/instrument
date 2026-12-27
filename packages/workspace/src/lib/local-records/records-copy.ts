@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ms from "ms";
 
+import { cloneOrCopyFile } from "../clone-or-copy-file";
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { tailHash } from "../records/record-writer";
 import {
@@ -239,7 +240,7 @@ export interface CopyWrite {
    * try, one that then fails included), or the whole file written again:
    * over a folder copy the service had evicted, for a file rewritten whole,
    * after lines were cleared, over a copy that diverged, or taken in from
-   * the folder.
+   * the folder. One macOS cloned counts, with no bytes.
    */
   why:
     | "added"
@@ -1872,8 +1873,8 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    await this.#cloneOver(from, to);
-    this.#wroteFile(file, "taken-in", stats.size);
+    const how = await this.#cloneOver(from, to);
+    this.#wroteFile(file, "taken-in", how === "cloned" ? 0 : stats.size);
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
     return "changed";
   }
@@ -1997,15 +1998,14 @@ export class RecordsCopy implements DevicesCopy {
     from: string,
     to: string,
     makeDir = this.#makeLocalDir,
-  ): Promise<void> {
+  ): Promise<"cloned" | "copied"> {
     await makeDir(path.dirname(to));
     const temp = tempBeside(to);
     try {
-      await this.#inFolder(from, () =>
-        fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-      );
+      const how = await this.#inFolder(from, () => cloneOrCopyFile(from, temp));
       await syncFile(temp);
       await fs.promises.rename(temp, to);
+      return how;
     } finally {
       await fs.promises.rm(temp, { force: true });
     }
@@ -2594,12 +2594,8 @@ export class RecordsCopy implements DevicesCopy {
         await this.#makeFolderDir(path.dirname(to));
         const temp = tempBeside(to);
         try {
-          await fs.promises.copyFile(
-            local,
-            temp,
-            fs.constants.COPYFILE_FICLONE,
-          );
-          this.#wroteFile(file, "copied", mine.size);
+          const how = await cloneOrCopyFile(local, temp);
+          this.#wroteFile(file, "copied", how === "cloned" ? 0 : mine.size);
           await syncFile(temp);
           await fs.promises.rename(temp, to);
         } finally {
@@ -2660,8 +2656,8 @@ export class RecordsCopy implements DevicesCopy {
   ): Promise<void> {
     const from = this.folderPath(file);
     await this.#inFolder(from, async () => {
-      await fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE);
-      this.#wroteFile(file, "copied", bytes);
+      const how = await cloneOrCopyFile(from, temp);
+      this.#wroteFile(file, "copied", how === "cloned" ? 0 : bytes);
     });
   }
 

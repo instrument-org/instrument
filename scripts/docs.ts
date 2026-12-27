@@ -88,7 +88,7 @@ function checkLinks(): void {
   for (const file of code) {
     const text = readFileSync(file, "utf8");
     for (const match of text.matchAll(
-      /\bdocs\/(?:architecture|principles|decisions|findings|follow-ups|plans|reviews|changes)\/[\w./-]+\.md\b/g,
+      /\bdocs\/(?:architecture|principles|decisions|case-studies|findings|follow-ups|plans|reviews|changes)\/[\w./-]+\.md\b/g,
     )) {
       if (!existsSync(match[0]))
         problems.push(`${file}: cites ${match[0]}, which does not exist`);
@@ -179,6 +179,20 @@ function decisionIndex(): string {
     .join("\n");
 }
 
+function caseStudyIndex(): string {
+  return docsIn("docs/case-studies")
+    .map((doc) => {
+      const lesson = doc.text.match(/^\*\*Lesson:\*\*\s*(.+)$/m)?.[1];
+      if (!lesson) {
+        problems.push(
+          `${doc.file}: needs a "**Lesson:** <one sentence>" line under its title`,
+        );
+      }
+      return `- [${doc.title}](${doc.name}): ${lesson ?? ""}`;
+    })
+    .join("\n");
+}
+
 const INDEXES: { readme: string; build: () => string }[] = [
   { readme: "docs/plans/README.md", build: planIndex },
   {
@@ -190,6 +204,7 @@ const INDEXES: { readme: string; build: () => string }[] = [
     build: () => statusIndex("docs/follow-ups"),
   },
   { readme: "docs/decisions/README.md", build: decisionIndex },
+  { readme: "docs/case-studies/README.md", build: caseStudyIndex },
 ];
 
 function checkIndexes(write: boolean): void {

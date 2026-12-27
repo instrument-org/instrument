@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { icloudPlaceholder } from "../../test/helpers/icloud-placeholder";
 import { stuckFile } from "../../test/helpers/stuck-file";
 import { withTempDir } from "../../test/helpers/temp-dir";
+import { LEAST_CLONED_BYTES } from "../clone-or-copy-file";
 import { type DeviceId } from "../records/device-id";
 import { DEVICE_A, DEVICE_B, DEVICE_C } from "../records/test-records";
 import { SyncedFold } from "../synced-store/synced-fold";
@@ -232,6 +233,32 @@ describe("sending", () => {
     const copied = { bytes: 7, kind: "chat-blobs", why: "copied" };
     expect(writes).toEqual([copied, copied]);
   });
+
+  it.skipIf(process.platform !== "darwin")(
+    "clones a large picture either way on macOS, saying it wrote no bytes",
+    async () => {
+      const writes: CopyWrite[] = [];
+      const { copy } = computer({
+        kinds: chatKinds(DEVICE_A),
+        onWrote: (each) => writes.push(each),
+        steadyMs: 0,
+      });
+      const picture = "x".repeat(LEAST_CLONED_BYTES);
+      const mine = `${DEVICE_A}/blobs/sha256-1.png`;
+      const theirs = `${DEVICE_B}/blobs/sha256-2.png`;
+      write(local(mine), picture);
+      fs.utimesSync(local(mine), new Date(T0), new Date(T0));
+      write(folder(theirs), picture);
+
+      await copy.sendChanged();
+      await copy.takeIn(chatKinds(DEVICE_A));
+
+      expect(read(folder(mine)) === picture).toBe(true);
+      expect(read(local(theirs)) === picture).toBe(true);
+      const cloned = { bytes: 0, kind: "chat-blobs", why: "copied" };
+      expect(writes).toEqual([cloned, cloned]);
+    },
+  );
 
   it("writes a copy evicted again within a minute whole only once, holding back the lines until later or a quit", async () => {
     let now = T0;

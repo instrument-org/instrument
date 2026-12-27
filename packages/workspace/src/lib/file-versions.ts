@@ -73,10 +73,10 @@ const PACKAGE_EXTENSIONS = new Set([
  * are that version, under its number and reusing its copy, so a file no turn
  * changed costs nothing; any other contents are the next number, contents an
  * older version had included, and so is every version kept `fresh` (a
- * restore). The copy is a clone where the disk makes one (APFS), so it takes
- * no room until one side changes. Numbers only go up, and one whose file is
- * already there (its copy edited since, or a keeper at once) is passed
- * over. The one exception is `round`: when a reply in the same round
+ * restore). The copy takes its full size on macOS and Windows, where Node
+ * clones no file. Numbers only go up, and one whose file is already there
+ * (its copy edited since, or a keeper at once) is passed over. The one
+ * exception is `round`: when a reply in the same round
  * handed over the newest version, new contents are still that version, and
  * replace its copy, so one message the person sent is one version however
  * many turns, tasks' included, it took. Undefined for anything that is not

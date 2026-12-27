@@ -247,8 +247,10 @@ describe("createMemoryPart", () => {
   it("tells the whole again once a rollover cut the note that told it", async () => {
     await saveMemory(memoryDir(), { name: "one", text: "One." });
     await build();
+    // The newest message keeps its notes, so the one before it loses its own.
+    expect(await build()).toBeUndefined();
 
-    await rollOver(0);
+    await rollOver(2);
 
     expect(await build()).toMatchObject({
       data: { memories: [{ name: "one" }], tells: "whole" },
@@ -271,22 +273,18 @@ describe("createMemoryPart", () => {
     expect(await build()).toBeUndefined();
   });
 
-  it("tells the whole again once a rollover cut the whole, though a change since is in the window", async () => {
+  it("tells what a rollover cut and not the change its newest message still carries", async () => {
     await saveMemory(memoryDir(), { name: "one", text: "One." });
     await build();
-    await rollOver(1);
     await saveMemory(memoryDir(), { name: "two", text: "Two." });
-    // Measured from a window holding no whole note, so it tells the whole.
-    expect(await build()).toMatchObject({
-      data: {
-        // Saved within one second of each other, so in either order.
-        memories: expect.arrayContaining([
-          expect.objectContaining({ name: "one" }),
-          expect.objectContaining({ name: "two" }),
-        ]),
-        tells: "whole",
-      },
-    });
+    await build();
+    await rollOver(2);
+
+    const again = await build();
+    expect(
+      again?.type === "data-memory" &&
+        again.data.memories.map(({ name }) => name),
+    ).toEqual(["one"]);
     expect(await build()).toBeUndefined();
   });
 });

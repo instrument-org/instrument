@@ -1,19 +1,24 @@
 // Checks electron-chrome-extensions (packages/) against what Chrome does,
 // in Electron itself, without the app: listeners, tabs.remove,
 // windows.remove, permissions.request's user gesture, when an action's popup
-// closes, an extension unloading with its page open, and native messaging. Each expectation is
+// closes, an offscreen document opening dialogs and asking for media
+// devices, an extension unloading with its page open, and native messaging. Each expectation is
 // Chromium's (docs/findings/password-manager-extensions.md says where to
-// read it). Run after changing the library:
+// read it), but for the offscreen document's, which the library refuses. Run
+// after changing the library:
 //
 //   pnpm --filter @instrument-org/studio check:extension-runtime
 //
 // macOS and Linux: the fixture's native host is a node script. Opens no
-// window; exits 0 when every check passes.
+// window; exits 0 when every check passes. Exit 133 partway through is main
+// crashing.
 
-import { app, BrowserWindow, screen, session } from "electron";
+import { app, BrowserWindow, screen, session, webContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
+import { type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { isEqual } from "radashi";
@@ -26,6 +31,9 @@ app.dock?.hide();
 const uncaught: string[] = [];
 process.on("uncaughtException", (error) => {
   uncaught.push(error.message);
+});
+process.on("unhandledRejection", (reason) => {
+  uncaught.push(String(reason));
 });
 setTimeout(() => {
   console.log("Gave up after 60 s");
@@ -465,6 +473,68 @@ async function main() {
   );
   window.setBounds(placed);
   const popupBeforeUnload = await openPopup();
+
+  // Offscreen documents (`offscreen-guard.ts`): Electron ends the main process
+  // when one, or a frame in it, opens a dialog or reaches its media check.
+  const site = http.createServer((request, response) => {
+    if (request.url === "/media.js") {
+      response.setHeader("Content-Type", "text/javascript");
+      response.end(fs.readFileSync(path.join(fixture, "media.js")));
+      return;
+    }
+    response.setHeader("Content-Type", "text/html");
+    response.end(`<!doctype html><script src="media.js"></script>`);
+  });
+  await new Promise<void>((resolve) => {
+    site.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = site.address() as AddressInfo;
+  const createOffscreen = `chrome.offscreen.createDocument({
+    justification: "check",
+    reasons: ["USER_MEDIA"],
+    url: "offscreen.html?site=" + encodeURIComponent("http://127.0.0.1:${port.toString()}/"),
+  })`;
+  await run(`${createOffscreen}.then(() => true)`);
+  const offscreen = webContents
+    .getAllWebContents()
+    .find((contents) => contents.getURL().includes("/offscreen.html"));
+  const refusedMedia = {
+    defaultSpeaker: "allowed",
+    devices: 0,
+    dialogs: "[null,false,null]",
+    microphone: "NotAllowedError",
+    namedSpeaker: "NotAllowedError",
+    namedSpeakerContext: "NotAllowedError",
+    screen: "NotAllowedError",
+    speech: "not-allowed",
+  };
+  const answersIn = (frame?: Electron.WebFrameMain) =>
+    Promise.race([
+      frame?.executeJavaScript("mediaAnswers").catch(String),
+      sleep(3000).then(() => "no answer in 3 s"),
+    ]);
+  check(
+    "an offscreen document's dialogs are dismissed, and it is told there are no media devices",
+    await answersIn(offscreen?.mainFrame),
+    refusedMedia,
+  );
+  check(
+    "a frame of another site in an offscreen document is told the same",
+    await answersIn(offscreen?.mainFrame.frames[0]),
+    refusedMedia,
+  );
+  await run(`chrome.offscreen.closeDocument()`);
+  for (const wait of [0, 5, 10, 20, 40, 80]) {
+    await run(
+      `${createOffscreen}.catch(() => {}); new Promise((resolve) => setTimeout(resolve, ${wait.toString()})).then(() => chrome.offscreen.closeDocument()).catch(() => {})`,
+    );
+  }
+  site.close();
+  check(
+    "an offscreen document closing as it loads throws nothing in main",
+    uncaught,
+    [],
+  );
 
   // Native messaging: a port to a host, a message with non-ASCII text, and
   // the host ending with the port or the extension.

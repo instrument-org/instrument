@@ -10,7 +10,7 @@ What was checked there:
 
 - **Not the logs written whole.** A file written whole is a new file with a new creation date. The folder's copies of the month's 17 MB activity log and of the five largest chat logs all kept the date they were first made, so lines were only added to them.
 - **Not lines added.** Adding a line and syncing it counts as about 25 KB, whatever the file's size, and there were under two hundred in ten minutes.
-- **Not one copy of each picture.** The pictures from most of a day came to 125 MB. Each is copied in full (`COPYFILE_FICLONE` does not clone on macOS) and counts as about one and a half times its size. The same picture copied over and over is not ruled out.
+- **Not one copy of each picture.** The pictures from most of a day came to 125 MB. Each was copied in full, which counts as about one and a half times its size. The same picture copied over and over is not ruled out. A picture of 1 MB or more is cloned on macOS where both sides are on one volume (`clone-or-copy-file.ts`), and macOS counts no writes for that.
 - **The reports count writes asked for, not writes to the disk.** Their figure is file memory dirtied (`ri_logical_writes`). In a later 13 hour run on that Mac the copier asked for 779 MB and 20 MB reached the disk (`ri_diskio_byteswritten`). That was a light run, a twelfth of the rate macOS reported for another night, so what reached the disk in a heavy one is not known.
 - **The stacks in macOS's reports do not say.** Nearly all are of a worker thread waking the main one after its work was done, which names no file.
 
@@ -22,7 +22,7 @@ On a second Mac, with about 650 chats and a phone on the workspace, `whole chat-
 
 ## The signal
 
-**`Records copier: wrote … in 10m: …`** in a main log, said only for ten minutes with 20 MB or more. It lists what was written, the most first, by why (`CopyWrite`) and kind of file: `evicted chat-records 9x 45.0 MB`. `copied` counts each try, so many more than there are new files is one copied again and again. Rows in `workspace.db` are not counted.
+**`Records copier: wrote … in 10m: …`** in a main log, said only for ten minutes with 20 MB or more. It lists what was written, the most first, by why (`CopyWrite`) and kind of file: `evicted chat-records 9x 45.0 MB`. `copied` counts each try, so many more than there are new files is one copied again and again. A clone counts as a try of 0 MB. Rows in `workspace.db` are not counted.
 
 ## Where to look
 

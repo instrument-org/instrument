@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { CHAT_FOLDER_NAMES } from "../../src/constants";
-import { filesFolderPath } from "../../src/lib/chat/output-folder";
+import { outputFolderPath } from "../../src/lib/chat/output-folder";
 import { pythonBaseDir } from "../../src/lib/python-base";
 import { chatDir } from "../../src/lib/record-folders";
 import { managedPythonInterpreter } from "../../src/lib/run-uv";
@@ -37,6 +37,7 @@ import {
   defineEval,
   pickChoice,
 } from "../harness";
+import { EVAL_MACHINE_DIR_NAME } from "../lib/run-record";
 import { sharedRuntimeDir } from "../lib/workspace-cleanup";
 import { replyText } from "./background-processes";
 
@@ -84,15 +85,21 @@ function filesIn(root: string, extension: string): string[] {
 }
 
 /**
- * The finished files of one kind: those where the person looks (the Files
- * folder, their home folder), else those left in the agent's work folder.
+ * The finished files of one kind: those where the person looks (anywhere in
+ * their Instrument folder, their home folder), else those left in the agent's
+ * work folder. A run keeps the app's own files, that work folder included,
+ * inside its Instrument folder.
  */
 export function finished(
   { chatId }: Context,
   extension: string,
 ): { files: string[]; inReach: boolean } {
   const reached = [
-    ...filesIn(filesFolderPath(), extension),
+    ...filesIn(outputFolderPath(), extension).filter(
+      (file) =>
+        path.relative(outputFolderPath(), file).split(path.sep)[0] !==
+        EVAL_MACHINE_DIR_NAME,
+    ),
     ...filesIn(os.homedir(), extension),
   ];
   return reached.length > 0

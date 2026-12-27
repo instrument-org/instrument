@@ -30,7 +30,12 @@ import { STAND_IN_KEY } from "./ways-stand-in";
  */
 export function cardOnlySignIns(): NonNullable<WorkspaceAppsConfig["oauth"]> {
   return {
-    redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
+    pages: {
+      end: () => Promise.resolve(),
+      expectPage: () => Promise.resolve(),
+      listen: () =>
+        Promise.reject(new Error("Nobody finishes a sign-in in this run")),
+    },
     relayRedirectUrl: (service) =>
       `https://api.example/oauth/${service}/callback`,
     relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,

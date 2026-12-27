@@ -49,16 +49,6 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
     why: "The action log is the host's, and nothing waits for a line to be written: recordPersonAction answers at once and only captures a failure.",
   },
   {
-    endsWithStep: 4,
-    file: "lib/app-connection.ts",
-    why: "Reached only from lib/apps.ts, for the sign-ins that come back to main.",
-  },
-  {
-    endsWithStep: 4,
-    file: "lib/apps.ts",
-    why: "The sign-in addresses in main's state share a file with the sign-ins that come back to main, which ask the host. No address asks it.",
-  },
-  {
     endsWithStep: "stays",
     file: "lib/notices.ts",
     why: "Noting a signed-out account shares a file with Help's list of notices, which asks the host whether a sandbox holds the agent's programs.",

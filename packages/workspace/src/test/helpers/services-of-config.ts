@@ -28,7 +28,7 @@ export type MainAsConfig = Omit<
  * `mainConnections`.
  */
 export function servicesOfConfig(
-  config: MainAsConfig,
+  config: Omit<MainAsConfig, "apps"> & Partial<Pick<MainAsConfig, "apps">>,
   services: Partial<MainServices> = {},
 ): MainServices {
   return {
@@ -76,6 +76,8 @@ export function servicesOfConfig(
     printing: config.printing ?? notServedYetGroup("services.printing"),
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),
+    signInPages:
+      config.apps?.oauth?.pages ?? notServedYetGroup("services.signInPages"),
     tabHost: pick(config, [
       "answerTabAsk",
       "guideStepOf",

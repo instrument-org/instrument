@@ -7,13 +7,13 @@ import type {
 import type { PagePicker } from "../chat/page-pickers";
 import type { notePageDownload } from "../chat/page-downloads";
 import type { MediaSession } from "../chat/sign-in-wake";
+import type { SignInPages } from "../apps/sign-in-pages";
 import type { LayoutMarks } from "../layout-marks";
 import type { CopyStatus } from "../local-records/copier-protocol";
 import type { TakenIn } from "../local-records/records-copy";
 import type { ViewRule } from "../refused-files";
 import type { ProxyRoute } from "../system-proxy";
 import type { BrowserReadName, BrowserState } from "./main-state/browser";
-import type { CredentialsState } from "./main-state/credentials";
 import type { FilesState } from "./main-state/files";
 import type { HostedState } from "./main-state/hosted";
 import type { ModelsState } from "./main-state/models";
@@ -68,7 +68,6 @@ export type { HostClient } from "./host-router";
 export type { MainStateSource } from "./main-state";
 export type {
   BrowserState,
-  CredentialsState,
   FilesState,
   HostedState,
   ModelsState,
@@ -78,7 +77,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 16;
+export const HOST_PROTOCOL_VERSION = 17;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -129,6 +128,12 @@ export const HostStartSchema = z.object({
    * answers, so main can tell a run that ended from the next.
    */
   run: z.number().int().positive(),
+  /**
+   * Our API, whose relay a vendor sends back a sign-in made with the app's
+   * own client to, and which redeems its code where it holds the client's
+   * secret. Absent where main shows no sign-in's pages.
+   */
+  signInRelay: z.string().optional(),
   /** Whether the development seams (holding and crashing the host) answer. */
   seams: z.boolean(),
   /**
@@ -373,7 +378,6 @@ export type HostResponse = z.output<typeof HostResponseSchema>;
 
 /** What main keeps that the workspace reads synchronously, pushed to the host as it changes. */
 export type MainState = BrowserState &
-  CredentialsState &
   FilesState &
   HostedState &
   ModelsState &
@@ -450,7 +454,7 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
 
 /*
  * Main's services: what the host asks of main, each with its rows. The
- * eleven the workspace config is built of take the config's own names for
+ * twelve the workspace config is built of take the config's own names for
  * their functions.
  */
 
@@ -622,6 +626,17 @@ const printingRows = {
   pdfOfPage: "call",
   printSilently: "call",
 } as const satisfies RowTable<PrintingService>;
+
+/**
+ * What a sign-in to an app needs of main: its callback server, and the
+ * window's own browser. The rest of it runs in the host, which keeps it in
+ * memory alone.
+ */
+const signInPagesRows = {
+  end: "call",
+  expectPage: "call",
+  listen: "stream",
+} as const satisfies RowTable<SignInPages>;
 
 /**
  * The windows and tabs main keeps. Which window and tab each chat works in,
@@ -837,6 +852,7 @@ export interface MainServices {
   printing: PrintingService;
   processes: ProcessesService;
   shell: ShellService;
+  signInPages: SignInPages;
   tabHost: TabHostService;
   telemetry: TelemetryService;
   trash: TrashService;
@@ -881,6 +897,7 @@ export const MAIN_ROWS = {
     printing: printingRows,
     processes: { treeSettled: "notice", treeStarted: "notice" },
     shell: { exited: "call", start: "call" },
+    signInPages: signInPagesRows,
     tabHost: tabHostRows,
     telemetry: telemetryRows,
     trash: trashRows,
@@ -1020,6 +1037,9 @@ export const WHY_IN_MAIN = {
   "services.processes.treeStarted": "shared-limit",
   "services.shell.exited": "electron",
   "services.shell.start": "electron",
+  "services.signInPages.end": "electron",
+  "services.signInPages.expectPage": "electron",
+  "services.signInPages.listen": "electron",
   "services.tabHost.answerTabAsk": "person",
   "services.tabHost.guideStepOf": "main-store",
   "services.tabHost.tablessPages.backToNoGroup": "main-store",
@@ -1043,7 +1063,7 @@ export const WHY_IN_MAIN = {
  */
 
 /**
- * Where the rows of the eleven services the workspace config is built of
+ * Where the rows of the twelve services the workspace config is built of
  * sit in that config, by the config's own names.
  */
 export const ROWS_IN_CONFIG = {
@@ -1056,6 +1076,7 @@ export const ROWS_IN_CONFIG = {
   ...tabHostRows,
   ...telemetryRows,
   ...trashRows,
+  apps: { oauth: { pages: signInPagesRows } },
   browser: browserRows,
   printing: printingRows,
 } as const satisfies RowTable<WorkspaceConfig>;
@@ -1077,20 +1098,15 @@ export const ANSWERED_IN_HOST = {
   "apps.connections.remove": "host",
   "apps.forget": "host",
   "apps.getCredentials": "host",
-  "apps.oauth.redirectUrl": "mirror",
-  "apps.oauth.relayRedirectUrl": "mirror",
-  "apps.oauth.relayTokenUrl": "mirror",
+  "apps.oauth.relayRedirectUrl": "host",
+  "apps.oauth.relayTokenUrl": "host",
   "apps.oauth.store.clearClientInformation": "host",
   "apps.oauth.store.clearTokens": "host",
-  "apps.oauth.store.clearTransient": "host",
   "apps.oauth.store.getClientInformation": "host",
-  "apps.oauth.store.getCodeVerifier": "host",
-  "apps.oauth.store.getState": "host",
   "apps.oauth.store.getTokens": "host",
+  "apps.oauth.store.requireSavable": "host",
   "apps.oauth.store.saveClientInformation": "host",
-  "apps.oauth.store.saveCodeVerifier": "host",
   "apps.oauth.store.saveRefreshedTokens": "host",
-  "apps.oauth.store.saveState": "host",
   "apps.oauth.store.saveTokens": "host",
   "apps.saveCredentials": "host",
   "apps.storedFor": "host",

@@ -8,10 +8,8 @@ import {
   type WorkspaceConfig,
 } from "../../../types";
 import { type AppConnection } from "../../apps/connection";
-import {
-  createMemoryAppsConfig,
-  createMemoryOAuthStore,
-} from "../../apps/memory-config";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
+import { memoryOAuth } from "../../../test/helpers/memory-sign-in-pages";
 import { storedConnections } from "../../apps/stored-connections";
 import { loadAppKeys } from "../../apps/stored-keys";
 import { loadAppSignIns } from "../../apps/stored-sign-ins";
@@ -45,18 +43,6 @@ const signedIn = {
     },
   },
 };
-
-/** Main's sign-ins with OAuth, whose addresses follow `port`. */
-function signInsAt(port: () => number): WorkspaceAppsConfig["oauth"] {
-  return {
-    redirectUrl: () => `http://127.0.0.1:${port()}/auth/callback/app`,
-    relayRedirectUrl: (service) =>
-      `https://api.example/oauth/${service}/callback`,
-    relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-    // Main's own is never reached: the host keeps the sign-ins.
-    store: createMemoryOAuthStore(),
-  };
-}
 
 /**
  * The apps as the host has them, over a node MessageChannel from a main that
@@ -115,6 +101,7 @@ async function launch({
       hasCamera: false,
       hasPersonHistory: false,
       hasWindow: false,
+      ...(main.oauth && { signInRelay: "https://api.example" }),
     },
     state,
   });
@@ -174,7 +161,7 @@ it("keeps a key and a sign-in it can't read until their app is disconnected", as
   };
   const apps = await launch({
     files,
-    main: { ...createMemoryAppsConfig(), oauth: signInsAt(() => 1) },
+    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   expect(await apps.getCredentials("notes")).toEqual([]);
   expect((await apps.storedFor()).toSorted()).toEqual([
@@ -184,14 +171,14 @@ it("keeps a key and a sign-in it can't read until their app is disconnected", as
   ]);
 
   await apps.saveCredentials("other", () => [{ origin: ORIGIN, value: "o" }]);
-  await apps.oauth?.store.saveState("tasks", "state");
+  await apps.oauth?.store.saveTokens("tasks", signedIn.tokens);
   expect(jsonOf(files["app-credentials"])).toMatchObject({
     credentials: { notes: { origins: [ORIGIN], value: "k" } },
   });
   expect(jsonOf(files["app-oauth"])).toEqual({
     flows: {
       mail: "sealed-elsewhere",
-      tasks: { ...signedIn, later: 1, state: "state" },
+      tasks: { ...signedIn, later: 1 },
     },
   });
 
@@ -210,7 +197,7 @@ it("has every app signed in at the launch after one that couldn't read the file"
     }),
   };
   const before = files["app-oauth"];
-  const main = { ...createMemoryAppsConfig(), oauth: signInsAt(() => 1) };
+  const main = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
   const busy = await launch({
     files,
     main,
@@ -242,7 +229,7 @@ it("leaves an app connected, and says so, where disconnecting it can't be saved"
       credentials: { notes: { origin: ORIGIN, value: "k" } },
     }),
   };
-  const main = { ...createMemoryAppsConfig(), oauth: signInsAt(() => 1) };
+  const main = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
   await storedConnections.change("notes", () => CONNECTED);
   const apps = await launch({ canSave: () => hasKeyring, files, main });
   hasKeyring = false;
@@ -268,7 +255,7 @@ it("keeps a refresh's tokens only over the ones it spent", async () => {
   };
   const apps = await launch({
     files,
-    main: { ...createMemoryAppsConfig(), oauth: signInsAt(() => 1) },
+    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   const store = apps.oauth?.store;
   const spent = signedIn.tokens.value;
@@ -297,6 +284,25 @@ it("keeps a refresh's tokens only over the ones it spent", async () => {
   expect(jsonOf(files["app-oauth"])).toEqual({ flows: {} });
 });
 
+it("keeps nothing of a sign-in that ended as it was about to be saved", async () => {
+  let isStill = true;
+  const files = { "app-oauth": JSON.stringify({ flows: {} }) };
+  const apps = await launch({
+    // Disconnected while main is asked whether it can be saved.
+    canSave: () => {
+      isStill = false;
+      return true;
+    },
+    files,
+    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+  });
+
+  await apps.oauth?.store.saveTokens("notes", signedIn.tokens, () => isStill);
+
+  expect(await apps.oauth?.store.getTokens("notes")).toBeUndefined();
+  expect(jsonOf(files["app-oauth"])).toEqual({ flows: {} });
+});
+
 it("uses a refresh's tokens where they couldn't be saved", async () => {
   vi.spyOn(console, "error").mockReturnValue();
   let hasKeyring = true;
@@ -306,7 +312,7 @@ it("uses a refresh's tokens where they couldn't be saved", async () => {
   const apps = await launch({
     canSave: () => hasKeyring,
     files,
-    main: { ...createMemoryAppsConfig(), oauth: signInsAt(() => 1) },
+    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   hasKeyring = false;
   const refreshed = {
@@ -322,20 +328,44 @@ it("uses a refresh's tokens where they couldn't be saved", async () => {
   expect(await apps.oauth?.store.getTokens("notes")).toEqual(refreshed);
 });
 
-it("reads a sign-in's addresses from its copy of main's state, and has no sign-in where main has none", async () => {
-  let port = 49200;
+it("reads a sign-in an earlier build had under way, and drops what it kept for it once its app is next written", async () => {
+  const underWay = { codeVerifier: "verifier", state: "state" };
+  const files = {
+    "app-oauth": JSON.stringify({
+      flows: {
+        notes: { ...signedIn, ...underWay },
+        tasks: { ...signedIn, ...underWay },
+      },
+    }),
+  };
+  const apps = await launch({
+    files,
+    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+  });
+  const store = apps.oauth?.store;
+  expect(await store?.getTokens("notes")).toEqual(signedIn.tokens);
+
+  await store?.saveTokens("notes", signedIn.tokens);
+
+  expect(jsonOf(files["app-oauth"])).toEqual({
+    flows: { notes: signedIn, tasks: { ...signedIn, ...underWay } },
+  });
+  await store?.clearTokens("tasks");
+  expect(jsonOf(files["app-oauth"])).toEqual({
+    flows: { notes: signedIn, tasks: {} },
+  });
+});
+
+it("sends a sign-in through the relay main names, and has none where main names none", async () => {
   const { oauth } = await launch({
     files: {},
-    main: { ...createMemoryAppsConfig(), oauth: signInsAt(() => port) },
+    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
-  // Main pushes a new port to the copy; the host never calls main for it.
-  port = 49201;
-  expect(oauth?.redirectUrl()).toBe("http://127.0.0.1:49200/auth/callback/app");
   expect(oauth?.relayRedirectUrl("outlook")).toBe(
     "https://api.example/oauth/outlook/callback",
   );
-  expect(oauth?.relayTokenUrl("$&outlook")).toBe(
-    "https://api.example/oauth/$&outlook/token",
+  expect(oauth?.relayTokenUrl("outlook")).toBe(
+    "https://api.example/oauth/outlook/token",
   );
 
   expect((await launch({ files: {} })).oauth).toBeUndefined();

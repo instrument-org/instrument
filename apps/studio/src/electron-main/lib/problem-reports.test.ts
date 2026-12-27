@@ -121,7 +121,7 @@ function stoppedHost(): unknown {
 vi.mock("./get-workspace-folder", () => ({
   workspaceMachineDir: () => userData.dir,
 }));
-vi.mock("@/electron-main/lib/apps", () => ({
+vi.mock("@/electron-main/lib/apps-ready", () => ({
   appsReady: () => appAccounts.length > 0,
 }));
 vi.mock("@/electron-main/lib/get-signed-in-user", () => ({

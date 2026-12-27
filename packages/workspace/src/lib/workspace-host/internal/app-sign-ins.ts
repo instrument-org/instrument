@@ -1,24 +1,25 @@
 import { type } from "@orpc/server";
 
-import {
-  cancelMcpOAuth,
-  cancelSignInOf,
-  pendingMcpOAuthSlug,
-} from "../../apps/mcp/oauth-flow";
-import { base } from "../../../rpc/base";
+import { startSignIn, stopSignIn } from "../../apps/mcp/oauth-flow";
+import { crossingConnectionError } from "./apps";
 import { keyBase } from "./key-base";
 
-/** The sign-ins to apps that are waiting on the person, by the state their address carries. */
+/** The sign-ins to apps with OAuth, from the press that starts one. */
 export const appSignIns = {
-  cancelMcpOAuth: base
-    .input(type<{ state: string }>())
-    .handler(({ input }) => cancelMcpOAuth(input.state)),
-  /** Abandons the sign-in waiting for an app, answering whether one was. */
-  cancelSignInOf: keyBase
+  /** Starts a sign-in to an app (`startSignIn`), or answers why it could not start. */
+  start: keyBase
+    .input(type<Omit<Parameters<typeof startSignIn>[0], "lapseMs">>())
+    .handler(async ({ input }) => {
+      const started = await startSignIn(input);
+      return started.isOk()
+        ? started.value
+        : {
+            error: crossingConnectionError(started.error),
+            kind: "failed" as const,
+          };
+    }),
+  /** Stops the sign-in an app has under way (`stopSignIn`). */
+  stop: keyBase
     .input(type<{ slug: string }>())
-    .handler(({ input }) => cancelSignInOf(input.slug)),
-  /** The app the parked sign-in with this state belongs to, if one waits. */
-  pendingSignIn: base
-    .input(type<{ state: string }>())
-    .handler(({ input }) => pendingMcpOAuthSlug(input.state)),
+    .handler(({ input }) => stopSignIn(input.slug)),
 };

@@ -1,7 +1,7 @@
 import { fromWireError } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 
-import { appsReady } from "./apps";
+import { appsReady } from "./apps-ready";
 import { createScopedLogger } from "./electron-logger";
 import { followHost } from "./follow-host";
 import { getNetworkStatus } from "./network-status";

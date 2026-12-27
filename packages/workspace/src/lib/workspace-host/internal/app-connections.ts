@@ -12,7 +12,6 @@ import {
 } from "../../apps/connection";
 import { namedAppAccounts } from "../../apps/elsewhere";
 import { type AppSlug } from "../../apps/manifest";
-import { completeMcpOAuth } from "../../apps/mcp/oauth-flow";
 import { checkAppSignIns } from "../../apps/sign-in-lost";
 import { toWireError, type WireError } from "../../bash-worker/protocol";
 import { base } from "../../../rpc/base";
@@ -22,27 +21,6 @@ import { keyBase } from "./key-base";
 export const appConnections = {
   /** Asks each connected app whether its sign-in still holds; answers the ones that lost it. */
   checkAppSignIns: base.handler(() => checkAppSignIns()),
-  /**
-   * Finishes the parked sign-in `state` names with the code the provider
-   * sent back: the app signed in, or why it could not be, or `expired` where
-   * no sign-in waits on `state` (an old tab, or a second callback for one
-   * another callback already took), or the app was disconnected or signed in
-   * again meanwhile.
-   */
-  completeMcpOAuth: base
-    .input(type<{ code: string; state: string }>())
-    .handler(async ({ input }) => {
-      const result = await completeMcpOAuth(input);
-      if (result.isOk()) {
-        return { connected: result.value };
-      }
-      if (result.error.reason === "expired") {
-        return { expired: true as const };
-      }
-      // What the connection threw stays here: main reads only the message.
-      const { message, reason } = result.error;
-      return { error: { message, reason } };
-    }),
   /** Disconnects an app, or one further way of it, on this computer (`disconnectApp`). */
   disconnectApp: keyBase
     .input(type<{ slug: string }>())

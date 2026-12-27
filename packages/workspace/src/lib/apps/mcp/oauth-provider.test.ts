@@ -177,21 +177,6 @@ describe("createMcpOAuthProvider", () => {
     });
   });
 
-  it("mints a fresh state each call (single-use CSRF token) and persists it", async () => {
-    const store = createMemoryOAuthStore();
-    const provider = createMcpOAuthProvider({
-      ...base,
-      openAuthorization: vi.fn(),
-      store,
-    });
-    const first = await provider.state?.();
-    const second = await provider.state?.();
-    expect(first).toBeTruthy();
-    expect(first).not.toBe(second);
-    // The store holds the most recent one (used to match the callback).
-    expect(await store.getState("linear")).toBe(second);
-  });
-
   it("invalidateCredentials clears tokens so a retry can re-authorize", async () => {
     const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
@@ -319,13 +304,13 @@ describe("createMcpOAuthProvider", () => {
     );
   });
 
-  it("throws a clear error when the code verifier is missing", async () => {
+  it("throws a clear error when the code verifier is missing", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
       store: createMemoryOAuthStore(),
     });
-    await expect(provider.codeVerifier()).rejects.toThrow(/verifier/i);
+    expect(() => provider.codeVerifier()).toThrow(/verifier/i);
   });
 
   it("opens the authorization URL via the injected browser action", async () => {
@@ -340,21 +325,16 @@ describe("createMcpOAuthProvider", () => {
     expect(openAuthorization).toHaveBeenCalledWith(url, "no-sign-in");
   });
 
-  it("uses a registered client as it stands and puts the prefix in front of the state", async () => {
-    const store = createMemoryOAuthStore();
+  it("uses a registered client as it stands", async () => {
     const provider = createMcpOAuthProvider({
       ...base,
       clientId: "registered-id",
       openAuthorization: vi.fn(),
-      statePrefix: "49200",
-      store,
+      store: createMemoryOAuthStore(),
     });
     expect(await provider.clientInformation()).toEqual({
       client_id: "registered-id",
     });
-    const state = await provider.state?.();
-    expect(state).toMatch(/^49200\.[0-9a-f-]{36}$/);
-    expect(await store.getState("linear")).toBe(state);
   });
 });
 
@@ -392,8 +372,8 @@ describe("mcpSignInClient", () => {
         {
           "clientId": "registered-slack-client",
           "redirectUrl": "https://api.example/oauth/slack/callback",
+          "relayedToPort": "49200",
           "scope": "canvases:read canvases:write channels:history channels:read channels:write chat:write emoji:read files:read files:write groups:history groups:read groups:write im:history im:read im:write lists:read lists:write mpim:history mpim:read mpim:write reactions:read reactions:write search:read.files search:read.im search:read.mpim search:read.private search:read.public search:read.users todos:read todos:write users:read users:read.email",
-          "statePrefix": "49200",
         }
       `);
       expect(tokenExchange).toEqual({
@@ -446,7 +426,7 @@ describe("mcpSignInClient", () => {
     ).toMatchInlineSnapshot(`
       {
         "redirectUrl": "https://api.example/oauth/linear/callback",
-        "statePrefix": "49200",
+        "relayedToPort": "49200",
       }
     `);
   });
@@ -574,8 +554,8 @@ describe("a registered client whose secret our API holds", () => {
         },
         "clientId": "422213182201-4uoijqq6ij3r6ad8rgio6bhj2jhirim7.apps.googleusercontent.com",
         "redirectUrl": "https://api.example/oauth/gmail/callback",
+        "relayedToPort": "49200",
         "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
-        "statePrefix": "49200",
         "tokenExchange": {
           "serverUrl": "https://gmailmcp.googleapis.com/mcp/v1",
           "tokenUrl": "https://api.example/oauth/gmail/token",

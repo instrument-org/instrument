@@ -7,7 +7,6 @@ import {
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openExternal } from "@/electron-main/lib/open-external";
-import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import {
   storeFileOpenIcon,
   storeFileOpenSvgIcon,
@@ -110,19 +109,10 @@ import { z } from "zod";
 import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
 import {
-  announceConnected,
-  appName,
-  appOAuthRedirectUrl,
-} from "../../lib/apps";
-import {
   AppStatusSchema,
   settleConnection,
   statusOf,
 } from "../../lib/app-connection";
-import {
-  expectSignIn,
-  settleSignIn,
-} from "@/electron-main/browser-view/history-intents";
 import { usedInBrowser } from "@/electron-main/browser-view/browser-sites";
 import { readSiteNames } from "@/electron-main/browser-view/site-names";
 import { siteAppName } from "@/electron-main/lib/site-app-name";
@@ -1343,6 +1333,12 @@ async function requireShownOrigin({
   }
 }
 
+/** The app's own name for a note, falling back to the slug when the app is gone. */
+async function appName(slug: string): Promise<string> {
+  const loaded = await hostClient().internal.appStore.loadApp({ slug });
+  return loaded.app?.name ?? slug;
+}
+
 /** An app answered on a card or a page: the chat, for a card, which hears the answer. */
 const AnsweredOnCardSchema = z.object({
   /** The chat whose card this was answered on, which hears the answer. */
@@ -1369,6 +1365,8 @@ const startOAuth = base
   )
   .output(
     z.discriminatedUnion("status", [
+      /** Stopped, or its app disconnected, before its page was ready. */
+      z.object({ status: z.literal("canceled") }),
       z.object({ status: z.literal("connected") }),
       z.object({ status: z.literal("refused") }),
       /** Set up again from the directory, on its site: the sign-in to start is the site's. */
@@ -1401,43 +1399,33 @@ const startOAuth = base
     ) {
       return { status: "set-up-again" as const };
     }
-    // The callback server is what the provider sends the browser back to, so
-    // it has to be up, on a port this redirect names, before the flow starts.
-    await startAuthCallbackServer();
-    const result = await host.apps.beginMcpOAuth({
+    const started = await host.appSignIns.start({
       opensIn: input.opensIn,
-      redirectUrl: appOAuthRedirectUrl(),
       slug: input.slug,
     });
-    if (result.error !== undefined) {
-      // A sign-in that cannot start is as much news as one that finished:
-      // the conversation asked for it, and is the one to say what now.
-      await settleConnection(input.slug, {
-        ...(result.error.reason === "client-refused" && { ended: "refused" }),
-        error: result.error.message,
-        status: "failed",
-      });
-      // The card says it, from the record just written.
-      if (result.error.reason === "client-refused") {
-        return { status: "refused" as const };
+    switch (started.kind) {
+      case "connected": {
+        return { status: "connected" as const };
       }
-      // Carried as the cause so a sign-in that could not start because the
-      // network is down is not captured as a fault.
-      throw errors.API_ERROR({
-        cause: result.error.cause && fromWireError(result.error.cause),
-        message: result.error.message,
-      });
+      case "ended": {
+        return { status: "canceled" as const };
+      }
+      case "failed": {
+        // The card says it, from the record the host just wrote.
+        if (started.error.reason === "client-refused") {
+          return { status: "refused" as const };
+        }
+        // Carried as the cause so a sign-in that could not start because the
+        // network is down is not captured as a fault.
+        throw errors.API_ERROR({
+          cause: started.error.cause && fromWireError(started.error.cause),
+          message: started.error.message,
+        });
+      }
+      case "started": {
+        return { status: "started" as const, url: started.authorizationUrl };
+      }
     }
-    if (result.begun.alreadyConnected) {
-      await announceConnected(input.slug);
-      return { status: "connected" as const };
-    }
-    if (input.opensIn === "app") {
-      // The window opens the page in its own browser; the pages the sign-in
-      // goes through there are kept out of history until it lands.
-      expectSignIn(input.slug, result.begun.authorizationUrl);
-    }
-    return { status: "started" as const, url: result.begun.authorizationUrl };
   });
 
 /**
@@ -1449,14 +1437,7 @@ const startOAuth = base
 const cancelOAuth = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
-    settleSignIn(input.slug);
-    const waiting = await hostClient().internal.appSignIns.cancelSignInOf({
-      slug: input.slug,
-    });
-    if (waiting) {
-      // The user changed their mind, which nobody needs to hear about.
-      await settleConnection(input.slug, { status: "needs-sign-in" });
-    }
+    await hostClient().internal.appSignIns.stop({ slug: input.slug });
   });
 
 /** A key as the user gives it, under its label where the app takes several. */

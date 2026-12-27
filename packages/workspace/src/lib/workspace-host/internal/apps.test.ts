@@ -1,3 +1,7 @@
+import {
+  memoryOAuth,
+  memorySignInPages,
+} from "../../../test/helpers/memory-sign-in-pages";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import http from "node:http";
@@ -22,11 +26,8 @@ import { resetServedAppCatalog } from "../../apps/catalog";
 import { appChanged } from "../../apps/changed";
 import { readConnection, recordConnection } from "../../apps/connection";
 import { AppSlugSchema } from "../../apps/manifest";
-import {
-  createMemoryAppsConfig,
-  createMemoryOAuthStore,
-} from "../../apps/memory-config";
-import { getWorkspaceConfig } from "../../workspace-config";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 /** The model connections each question to the decision model was asked with. */
@@ -331,7 +332,7 @@ it("searches the directory by meaning over the host's own model connections", as
   expect(decisions.configs).toEqual(decisions.configs.map(() => [connection]));
 });
 
-it("starts an app's sign-in back to the address main passes, whatever the host's copy of main's state says", async () => {
+it("starts an app's sign-in back to where main's callback server listens, and stops it once", async () => {
   // Outlook signs in through the relay, which reads the loopback port the
   // browser comes back to from the front of the state.
   serveRegisteredClient("outlook", "outlook-client");
@@ -345,43 +346,36 @@ it("starts an app's sign-in back to the address main passes, whatever the host's
       url: "https://graph.microsoft.com/v1.0",
     },
   });
-  const store = createMemoryOAuthStore();
-  const { apps, appSignIns } = hostClientInProcess({
-    workspaceConfig: {
-      ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: {
-          // The port a run's first sign-in found taken, before the copy
-          // heard which one the callback server bound.
-          redirectUrl: () => "http://127.0.0.1:48757/auth/callback/app",
-          relayRedirectUrl: (service) =>
-            `https://api.example/oauth/${service}/callback`,
-          relayTokenUrl: (service) =>
-            `https://api.example/oauth/${service}/token`,
-          store,
-        },
-      },
-    },
+  const browser = memorySignInPages("http://127.0.0.1:48758/auth/callback/app");
+  const before = getWorkspaceConfig();
+  const workspaceConfig = {
+    ...before,
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth(browser.pages) },
+  };
+  setWorkspaceConfig(workspaceConfig);
+  const { appSignIns } = hostClientInProcess({
+    workspaceConfig,
     // Nothing here reads the actor, as in `host`.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   }).internal;
 
   try {
-    const result = await apps.beginMcpOAuth({
-      opensIn: "app",
-      redirectUrl: "http://127.0.0.1:48758/auth/callback/app",
-      slug: "outlook",
-    });
+    const started = await appSignIns.start({ opensIn: "app", slug: "outlook" });
 
-    expect(
-      result.begun?.alreadyConnected === false && result.begun.state,
-    ).toMatch(/^48758\./);
+    const page = new URL(
+      started.kind === "started" ? started.authorizationUrl : "",
+    );
+    expect(page.searchParams.get("state")).toMatch(/^48758\./);
+    // The window's own browser is about to open it.
+    expect(browser.expected).toEqual([page.href]);
     // Stopped by the person, who has one to stop only the once.
-    expect(await appSignIns.cancelSignInOf({ slug: "outlook" })).toBe(true);
-    expect(await appSignIns.cancelSignInOf({ slug: "outlook" })).toBe(false);
-    expect(await store.getState("outlook")).toBeUndefined();
+    expect(await appSignIns.stop({ slug: "outlook" })).toBe(true);
+    expect(await appSignIns.stop({ slug: "outlook" })).toBe(false);
+    expect(
+      await getWorkspaceConfig().apps.connections.get("outlook"),
+    ).toMatchObject({ status: "needs-sign-in" });
   } finally {
+    setWorkspaceConfig(before);
     resetServedAppCatalog();
   }
 });

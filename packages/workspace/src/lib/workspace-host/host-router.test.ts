@@ -46,9 +46,7 @@ describe("the procedures main shares across the host's groups", () => {
     expect(await internal.appStore.readConnection({ slug: "notes" })).toBe(
       undefined,
     );
-    expect(await internal.appSignIns.pendingSignIn({ state: "unknown" })).toBe(
-      undefined,
-    );
+    expect(await internal.appSignIns.stop({ slug: "notes" })).toBe(false);
     expect(
       await internal.chatInfo.chatModelURI({
         chatId: ChatIdSchema.parse("never-started"),

@@ -45,6 +45,7 @@ export interface FromMain {
     | "hasPersonHistory"
     | "hasWindow"
     | "nativeModulePath"
+    | "signInRelay"
     | "viewRule"
   >;
   /**

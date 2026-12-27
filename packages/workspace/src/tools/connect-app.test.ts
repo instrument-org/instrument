@@ -37,6 +37,7 @@ import {
   consumeSetupChanges,
 } from "../lib/setup-changes";
 import { withTurnContext } from "../lib/turn-context";
+import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
 
 // The apps this computer has installed, in place of the ones really on it.
@@ -98,14 +99,7 @@ beforeEach(async () => {
     ...getWorkspaceConfig(),
     apps: {
       ...createMemoryAppsConfig(),
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-        relayRedirectUrl: (service) =>
-          `https://api.example/oauth/${service}/callback`,
-        relayTokenUrl: (service) =>
-          `https://api.example/oauth/${service}/token`,
-        store: {} as never,
-      },
+      oauth: memoryOAuth(),
     },
   });
   await writeApp({

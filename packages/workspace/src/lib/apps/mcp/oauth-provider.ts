@@ -52,27 +52,26 @@ export type AuthorizationWhy =
  *
  * Client info and tokens are kept with the origin of the MCP server they were
  * obtained for, and handed back only to a provider for that same origin.
- * - codeVerifier/state: transient PKCE material for one in-flight authorization.
+ *
+ * `isStill`, where given, is asked in the step that writes, and nothing is
+ * written once it says no: a sign-in that ended while it was being finished
+ * leaves the app's as they are.
  */
 export interface McpOAuthStore {
-  clearClientInformation(slug: string): Promise<void>;
+  clearClientInformation(slug: string, isStill?: () => boolean): Promise<void>;
   /** Clears the tokens, or with `refused`, only where those are still the ones kept. */
   clearTokens(slug: string, refused?: OAuthTokens): Promise<void>;
-  // Clears the transient PKCE material (codeVerifier + state) for one flow,
-  // leaving durable tokens/client info. Called after a flow finishes or is
-  // abandoned so a stale verifier/state never corrupts a later sign-in.
-  clearTransient(slug: string): Promise<void>;
   getClientInformation(
     slug: string,
   ): Promise<OriginBound<OAuthClientInformationFull> | undefined>;
-  getCodeVerifier(slug: string): Promise<string | undefined>;
-  getState(slug: string): Promise<string | undefined>;
   getTokens(slug: string): Promise<OriginBound<OAuthTokens> | undefined>;
+  /** Fails where a change made now couldn't be saved, as with no keyring to seal with. */
+  requireSavable(): Promise<void>;
   saveClientInformation(
     slug: string,
     info: OriginBound<OAuthClientInformationFull>,
+    isStill?: () => boolean,
   ): Promise<void>;
-  saveCodeVerifier(slug: string, verifier: string): Promise<void>;
   /**
    * Keeps the tokens a refresh got for `spent`, only where those are still
    * the ones kept: a disconnect, or a new sign-in, while the refresh was out
@@ -83,8 +82,34 @@ export interface McpOAuthStore {
     tokens: OriginBound<OAuthTokens>,
     spent: OAuthTokens,
   ): Promise<boolean>;
-  saveState(slug: string, state: string): Promise<void>;
-  saveTokens(slug: string, tokens: OriginBound<OAuthTokens>): Promise<void>;
+  saveTokens(
+    slug: string,
+    tokens: OriginBound<OAuthTokens>,
+    isStill?: () => boolean,
+  ): Promise<void>;
+}
+
+/**
+ * `store` as a provider that only refreshes has it: the tokens it saves are
+ * kept only over the ones it last read, so a disconnect, or a new sign-in,
+ * while the refresh was out stands.
+ */
+export function storeForRefresh(store: McpOAuthStore): McpOAuthStore {
+  let read: OAuthTokens | undefined;
+  return {
+    ...store,
+    getTokens: async (slug) => {
+      const stored = await store.getTokens(slug);
+      read = stored?.value;
+      return stored;
+    },
+    saveTokens: async (slug, tokens) => {
+      if (read !== undefined) {
+        await store.saveRefreshedTokens(slug, tokens, read);
+        read = tokens.value;
+      }
+    },
+  };
 }
 
 /**
@@ -98,9 +123,10 @@ export interface McpOAuthStore {
  *
  * `clientId` is a client Instrument registered with the vendor, for a server
  * that takes no dynamic registration: the SDK uses it as it stands and never
- * registers one. `statePrefix` goes in front of every state, as
- * `<prefix>.<uuid>`, for a relay that reads where to send the browser from it.
- * `authorizationParams` are added to the authorization page's address, and
+ * registers one. `pkce` has the state the authorization page's address
+ * carries and, from then on, the verifier its code is redeemed with: they
+ * live with the sign-in that made them, in memory alone, and a provider
+ * that finishes none has its own. `authorizationParams` are added to the authorization page's address, and
  * so is `scope` for such a client.
  *
  * `tokenExchange` names a token endpoint that stands in for the one the
@@ -125,10 +151,10 @@ export function createMcpOAuthProvider({
   clientId,
   openAuthorization,
   origin,
+  pkce = { state: crypto.randomUUID() },
   redirectUrl,
   scope,
   slug,
-  statePrefix,
   store,
   tokenExchange,
 }: {
@@ -136,10 +162,10 @@ export function createMcpOAuthProvider({
   clientId?: string;
   openAuthorization: (url: URL, why: AuthorizationWhy) => Promise<void> | void;
   origin: string;
+  pkce?: { codeVerifier?: string; state: string };
   redirectUrl: string;
   scope?: string;
   slug: string;
-  statePrefix?: string;
   store: McpOAuthStore;
   tokenExchange?: { serverUrl: string; tokenUrl: string };
 }): OAuthClientProvider {
@@ -186,14 +212,13 @@ export function createMcpOAuthProvider({
       return registers || !onLoopback ? undefined : CLIENT_METADATA_URL;
     },
     discoveryState,
-    codeVerifier: async () => {
-      const verifier = await store.getCodeVerifier(slug);
-      if (verifier === undefined) {
+    codeVerifier: () => {
+      if (pkce.codeVerifier === undefined) {
         throw new Error(
-          `No PKCE code verifier stored for app "${slug}"; start the OAuth flow again.`,
+          `The sign-in to "${slug}" has no PKCE code verifier; start it again.`,
         );
       }
-      return verifier;
+      return pkce.codeVerifier;
     },
     // The SDK calls this when a grant fails (e.g. a refresh token was revoked),
     // then retries -- so clearing the bad tokens lets the retry fall through to
@@ -212,7 +237,7 @@ export function createMcpOAuthProvider({
         refused = true;
       }
       if (invalidateScope === "all" || invalidateScope === "verifier") {
-        await store.clearTransient(slug);
+        delete pkce.codeVerifier;
       }
       if (invalidateScope === "all" || invalidateScope === "discovery") {
         discovered = undefined;
@@ -248,7 +273,9 @@ export function createMcpOAuthProvider({
         origin,
         value: info as OAuthClientInformationFull,
       }),
-    saveCodeVerifier: (verifier) => store.saveCodeVerifier(slug, verifier),
+    saveCodeVerifier: (verifier) => {
+      pkce.codeVerifier = verifier;
+    },
     // The SDK reads `clientMetadataUrl` only after this.
     saveDiscoveryState: ({ authorizationServerMetadata }) => {
       registers =
@@ -259,17 +286,7 @@ export function createMcpOAuthProvider({
       known = tokens;
       return store.saveTokens(slug, { origin, value: tokens });
     },
-    // Always mint a fresh state per authorization -- never reuse a stored one,
-    // so state stays single-use (its CSRF purpose) and a stale value can't make
-    // a later begin misfire.
-    state: async () => {
-      const state =
-        statePrefix === undefined
-          ? crypto.randomUUID()
-          : `${statePrefix}.${crypto.randomUUID()}`;
-      await store.saveState(slug, state);
-      return state;
-    },
+    state: () => pkce.state,
     tokens: async () => {
       known = boundTo(await store.getTokens(slug), origin);
       return known;
@@ -312,7 +329,7 @@ async function discoverWithTokenUrl({
  * Which client a sign-in to an MCP server uses and where the vendor sends the
  * browser back. A server Instrument holds a registered client for signs in
  * with it through our API's relay, the state naming the loopback port the
- * relay passes the browser on to, with the scopes and authorization page
+ * relay passes the browser on to (`relayedToPort`), with the scopes and authorization page
  * parameters the directory gives, and redeems its code at our API when the
  * directory says the API holds the client's secret. A server whose vendor
  * approves callbacks registers a client with the relay's address; any other
@@ -330,13 +347,8 @@ export function mcpSignInClient({
   serverUrl: string;
 }): Pick<
   Parameters<typeof createMcpOAuthProvider>[0],
-  | "authorizationParams"
-  | "clientId"
-  | "redirectUrl"
-  | "scope"
-  | "statePrefix"
-  | "tokenExchange"
-> {
+  "authorizationParams" | "clientId" | "redirectUrl" | "scope" | "tokenExchange"
+> & { relayedToPort?: string } {
   const relayed = catalogRelayedSignIn(serverUrl);
   if (relayed === undefined) {
     return { redirectUrl: loopbackRedirectUrl };
@@ -348,7 +360,7 @@ export function mcpSignInClient({
     ...(relayed.clientId !== undefined && { clientId: relayed.clientId }),
     redirectUrl: relayRedirectUrl(relayed.service),
     ...(relayed.scope && { scope: relayed.scope }),
-    statePrefix: new URL(loopbackRedirectUrl).port,
+    relayedToPort: new URL(loopbackRedirectUrl).port,
     ...(relayed.tokenExchange === "api" && {
       tokenExchange: {
         serverUrl,

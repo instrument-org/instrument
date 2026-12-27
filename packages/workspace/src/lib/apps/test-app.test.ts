@@ -15,9 +15,10 @@ import {
   createMemoryOAuthStore,
 } from "./memory-config";
 import { disconnectApp } from "./connection";
-import { beginMcpOAuth } from "./mcp/oauth-flow";
+import { startSignIn } from "./mcp/oauth-flow";
 import { withAppMcpClient } from "./mcp/run";
 import { loadApp, writeApp } from "./store";
+import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { runAppTest } from "./test-app";
 
 // Every server here is on loopback, which the request guard answers without a
@@ -354,14 +355,7 @@ describe("an MCP app's sign-in", () => {
     });
     useApps({
       ...createMemoryAppsConfig(),
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-        relayRedirectUrl: (service) =>
-          `https://api.example/oauth/${service}/callback`,
-        relayTokenUrl: (service) =>
-          `https://api.example/oauth/${service}/token`,
-        store,
-      },
+      oauth: memoryOAuth(undefined, store),
     });
   });
 
@@ -375,17 +369,10 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(approved.origin));
 
     const report = await testApp(slug);
-    const begun = await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-      slug,
-      store,
-    });
+    const begun = await startSignIn({ opensIn: "app", slug });
 
     expect(report.passed).toBe(true);
-    expect(begun._unsafeUnwrap()).toEqual({ alreadyConnected: true });
+    expect(begun._unsafeUnwrap()).toEqual({ kind: "connected" });
     expect(approved.authorizations).toContain(`Bearer ${ACCESS_TOKEN}`);
   });
 
@@ -393,21 +380,14 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(elsewhere.origin));
 
     const report = await testApp(slug);
-    const begun = await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-      slug,
-      store,
-    });
+    const begun = await startSignIn({ opensIn: "app", slug });
 
     expect(report.checks.find((check) => check.name === "credential")).toEqual({
       detail: `The stored sign-in was approved for ${approved.origin}, and this manifest would send it to ${elsewhere.origin}. A sign-in only goes where the user gave it: ask for it again with connect_app.`,
       name: "credential",
       status: "fail",
     });
-    expect(begun.isOk() && begun.value.alreadyConnected).toBe(false);
+    expect(begun.isOk() && begun.value.kind).not.toBe("connected");
     expect(elsewhere.authorizations).not.toContain(`Bearer ${ACCESS_TOKEN}`);
     expect(
       await getWorkspaceConfig().apps.connections.get(slug),

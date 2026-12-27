@@ -131,7 +131,6 @@
             "src/client/lib/connect-copy.ts": 1,
             "src/client/lib/release-notes.ts": 1,
             "src/client/lib/transfer-items.ts": 1,
-            "src/electron-main/lib/apps.ts": 2,
             "src/electron-main/lib/claude-account.ts": 1,
             "src/electron-main/lib/extract-archive.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 1,

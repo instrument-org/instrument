@@ -2,7 +2,6 @@ import { publisher } from "../../../rpc/publisher";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { type MainState } from "../protocol";
 import { browserStateOf } from "./browser";
-import { credentialsStateOf } from "./credentials";
 import { filesStateOf } from "./files";
 import { hostedStateOf } from "./hosted";
 import { modelsStateOf } from "./models";
@@ -46,7 +45,6 @@ export function applyMainStateChange(
 
 /** The members of a config `MainState` is read from. */
 type MainStateConfig = Parameters<typeof browserStateOf>[0] &
-  Parameters<typeof credentialsStateOf>[0] &
   Parameters<typeof filesStateOf>[0] &
   Parameters<typeof hostedStateOf>[0] &
   Parameters<typeof modelsStateOf>[0] &
@@ -60,7 +58,6 @@ type MainStateConfig = Parameters<typeof browserStateOf>[0] &
 export function mainStateOf(config: MainStateConfig): MainState {
   return {
     ...browserStateOf(config),
-    ...credentialsStateOf(config),
     ...filesStateOf(config),
     ...hostedStateOf(config),
     ...modelsStateOf(config),

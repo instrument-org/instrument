@@ -219,6 +219,7 @@ function hostConfigOverPort(reached: Set<string>) {
       hasCamera: true,
       hasPersonHistory: true,
       hasWindow: true,
+      signInRelay: "https://api.example",
       viewRule: { chatCopies: [], refused: [], viewable: [], work: [] },
     },
     state,

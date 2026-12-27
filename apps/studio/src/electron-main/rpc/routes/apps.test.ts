@@ -45,7 +45,8 @@ const mocks = vi.hoisted(() => ({
   appChanged: vi.fn((_slug: string, _happened?: object) => Promise.resolve()),
   /** The apps store, by slug: what each app's setup says and what it is called. */
   apps: new Map<string, { manifest: Record<string, unknown>; name: string }>(),
-  beginMcpOAuth: vi.fn(),
+  startSignIn: vi.fn(),
+  stopSignIn: vi.fn(),
   /** The hash of an app whose setup was rewritten, by slug. */
   manifestHash: new Map<string, string>(),
   /** The further addresses a card names beside a key's field. */
@@ -64,10 +65,7 @@ const mocks = vi.hoisted(() => ({
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
   /** What the host answers the inspector's look at an MCP app. */
   inspectorAnswer: vi.fn(),
-  pending: new Map<string, string>(),
   forgetAccount: vi.fn(),
-  /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
-  whileAnswering: undefined as undefined | (() => Promise<void>),
   recordConnection: vi.fn(),
   recordHostsAnswered: vi.fn((..._said: unknown[]) => Promise.resolve()),
   recordSiteSeen: vi.fn(),
@@ -106,20 +104,11 @@ vi.mock("@/electron-main/lib/key-file", () => ({
   canSaveKeys: mocks.canSaveKeys,
   KEYS_NOT_SAVABLE: "no keyring",
 }));
-vi.mock("@/electron-main/auth/server", () => ({
-  startAuthCallbackServer: () => Promise.resolve(),
-}));
 // The in-app browser's cookies, which this test has no browser for.
 vi.mock("@/electron-main/browser-view/sign-in-cookies", () => ({
   dropSignInCookies: vi.fn(),
   finishSignInCookies: mocks.finishSignInCookies,
   startSignInCookies: mocks.startSignInCookies,
-}));
-vi.mock("../../lib/apps", () => ({
-  announceConnected: vi.fn(),
-  appName: (slug: string) =>
-    Promise.resolve(mocks.apps.get(slug)?.name ?? slug),
-  appOAuthRedirectUrl: () => "http://127.0.0.1:49200/auth/callback/app",
 }));
 // The browser's profile, which opens Electron's session.
 vi.mock("@/electron-main/lib/app-use", () => ({ appUse: () => mocks.use }));
@@ -185,12 +174,6 @@ vi.mock("@/electron-main/lib/follow-host", () => ({
 // sign-ins waiting on the person, and what it does to the apps, as main
 // asks for them.
 vi.mock("@/electron-main/lib/workspace-host-client", () => {
-  async function answer<T>(value: T): Promise<T> {
-    const meanwhile = mocks.whileAnswering;
-    mocks.whileAnswering = undefined;
-    await meanwhile?.();
-    return value;
-  }
   const internal = {
     appConnections: {
       disconnectApp: ({ slug }: { slug: string }) => mocks.disconnectApp(slug),
@@ -213,13 +196,8 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         mocks.recordHostsAnswered(slug, hosts, said),
     },
     appSignIns: {
-      cancelSignInOf: ({ slug }: { slug: string }) => {
-        const waiting = [...mocks.pending].find(([, of]) => of === slug);
-        mocks.pending.delete(waiting?.[0] ?? "");
-        return Promise.resolve(waiting !== undefined);
-      },
-      pendingSignIn: ({ state }: { state: string }) =>
-        answer(mocks.pending.get(state)),
+      start: mocks.startSignIn,
+      stop: mocks.stopSignIn,
     },
     appStore: {
       appChanged: ({ happened, slug }: { happened?: object; slug: string }) =>
@@ -273,7 +251,6 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         return Promise.resolve(mocks.sendsKey);
       },
       askMacosForBundledApp: () => Promise.resolve(undefined),
-      beginMcpOAuth: mocks.beginMcpOAuth,
       callMcpTool: mocks.inspectorAnswer,
       computersConnectedOn: () =>
         Promise.resolve(
@@ -350,14 +327,14 @@ const options = { context: {} as unknown as InitialRPCContext };
 
 beforeEach(() => {
   mocks.runAppTest.mockResolvedValue({ checks: [], passed: true, slug: "" });
-  mocks.beginMcpOAuth.mockResolvedValue({
-    begun: { alreadyConnected: true },
+  mocks.startSignIn.mockResolvedValue({
+    authorizationUrl: "https://mcp.example.com/authorize",
+    kind: "started",
   });
 });
 
 afterEach(() => {
   vi.clearAllMocks();
-  mocks.pending.clear();
   mocks.apps.clear();
   mocks.standing.clear();
   mocks.connectedOn.clear();
@@ -369,7 +346,6 @@ afterEach(() => {
   mocks.otherKeyHosts.mockResolvedValue([]);
   mocks.cardThrows.clear();
   mocks.started = true;
-  mocks.whileAnswering = undefined;
 });
 
 /** Every app and further connection written, as the store reads them. */
@@ -806,19 +782,21 @@ describe("startOAuth", () => {
     });
   });
 
-  it("starts the sign-in at the origin the card showed, back to the port the callback server bound", async () => {
+  it("starts the sign-in at the origin the card showed, and answers the page to open", async () => {
     await expect(
       call(
         apps.startOAuth,
         { origin: "https://mcp.example.com", slug: "signed-in" },
         options,
       ),
-    ).resolves.toEqual({ status: "connected" });
-    expect(mocks.beginMcpOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({
-        redirectUrl: "http://127.0.0.1:49200/auth/callback/app",
-      }),
-    );
+    ).resolves.toEqual({
+      status: "started",
+      url: "https://mcp.example.com/authorize",
+    });
+    expect(mocks.startSignIn).toHaveBeenCalledWith({
+      opensIn: "app",
+      slug: "signed-in",
+    });
   });
 
   it("refuses to start when the manifest points elsewhere than the card showed", async () => {
@@ -829,12 +807,13 @@ describe("startOAuth", () => {
         options,
       ),
     ).rejects.toMatchObject({ code: "API_ERROR" });
-    expect(mocks.beginMcpOAuth).not.toHaveBeenCalled();
+    expect(mocks.startSignIn).not.toHaveBeenCalled();
   });
 
-  it("records a sign-in that could not start", async () => {
-    mocks.beginMcpOAuth.mockResolvedValue({
+  it("fails where a sign-in could not start", async () => {
+    mocks.startSignIn.mockResolvedValue({
       error: { message: "no", reason: "connect" },
+      kind: "failed",
     });
 
     await expect(
@@ -843,10 +822,7 @@ describe("startOAuth", () => {
         { origin: "https://mcp.example.com", slug: "signed-in" },
         options,
       ),
-    ).rejects.toMatchObject({ code: "API_ERROR" });
-    expect(mocks.recordConnection.mock.calls).toEqual([
-      ["signed-in", { error: "no", status: "failed" }],
-    ]);
+    ).rejects.toMatchObject({ code: "API_ERROR", message: "no" });
   });
 
   it("sends an app already set up on its site to the site's sign-in, without an error", async () => {
@@ -864,13 +840,14 @@ describe("startOAuth", () => {
         options,
       ),
     ).resolves.toEqual({ status: "set-up-again" });
-    expect(mocks.beginMcpOAuth).not.toHaveBeenCalled();
+    expect(mocks.startSignIn).not.toHaveBeenCalled();
     expect(mocks.recordConnection).not.toHaveBeenCalled();
   });
 
   it("answers a service that will not take Instrument as refused, without an error", async () => {
-    mocks.beginMcpOAuth.mockResolvedValue({
+    mocks.startSignIn.mockResolvedValue({
       error: { message: "no", reason: "client-refused" },
+      kind: "failed",
     });
 
     await expect(
@@ -880,9 +857,6 @@ describe("startOAuth", () => {
         options,
       ),
     ).resolves.toEqual({ status: "refused" });
-    expect(mocks.recordConnection.mock.calls).toEqual([
-      ["signed-in", { ended: "refused", error: "no", status: "failed" }],
-    ]);
   });
 });
 
@@ -1003,29 +977,6 @@ describe("inspect", () => {
     expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith({
       slug: "signed-in",
     });
-  });
-});
-
-describe("cancelOAuth", () => {
-  it("wakes the chat with the way on when a waiting sign-in is stopped", async () => {
-    mocks.pending.set("open", "signed-in");
-
-    await call(apps.cancelOAuth, { slug: "signed-in" }, options);
-
-    expect(mocks.pending.size).toBe(0);
-    // Nothing went wrong, so the app goes back to needing its sign-in and the
-    // chat is not woken.
-    expect(mocks.recordConnection.mock.calls).toEqual([
-      ["signed-in", { status: "needs-sign-in" }],
-    ]);
-    expect(mocks.appChanged).not.toHaveBeenCalled();
-  });
-
-  it("says nothing when no sign-in was waiting", async () => {
-    await call(apps.cancelOAuth, { slug: "signed-in" }, options);
-
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
-    expect(mocks.appChanged).not.toHaveBeenCalled();
   });
 });
 

@@ -132,13 +132,13 @@ Letters go to the finding; a `plus N similar` names siblings with the same root 
 ### U. The OAuth callback's default port is derived twice
 
 - Status: open
-- Where: [server.ts:34](/apps/studio/src/electron-main/auth/server.ts#L34), [apps.ts:44](/apps/studio/src/electron-main/lib/apps.ts#L44)
+- Where: [server.ts:34](/apps/studio/src/electron-main/auth/server.ts#L34), `apps.ts:44`
 - What: the server picks `PORTS.authCallback.dev` or `.prod` by `NODE_ENV`; `apps.ts` repeats the pick as the fallback for a redirect URL registered before the server has bound. Move the server to picking by `APP_FLAVOR` and a vendor's consent screen lands on a port nobody listens on.
 
 ### V. Shared constants that one side retypes
 
 - Status: open
-- Where: [apps.ts:100](/apps/studio/src/electron-main/lib/apps.ts#L100), [platform-api-server.ts:8](/apps/studio/src/shared/platform-api-server.ts#L8), [electron.vite.config.ts:40](/apps/studio/electron.vite.config.ts#L40), [billing.ts:177](/apps/studio/src/electron-main/rpc/routes/billing.ts#L177), [debug.ts:143](/apps/studio/src/electron-main/rpc/routes/debug.ts#L143)
+- Where: `apps.ts:100`, [platform-api-server.ts:8](/apps/studio/src/shared/platform-api-server.ts#L8), [electron.vite.config.ts:40](/apps/studio/electron.vite.config.ts#L40), [billing.ts:177](/apps/studio/src/electron-main/rpc/routes/billing.ts#L177), [debug.ts:143](/apps/studio/src/electron-main/rpc/routes/debug.ts#L143)
 - What: the staging API host is in `PLATFORM_API_SERVERS` (unexported) and again as `STAGING_API_BASE_URL`, the OAuth relay base for a local API, so moving staging leaves every app sign-in from a dev build dying at the redirect. The debug port is `PORTS.electronDebug` and `"48160"` in the Vite config, which the developer strip compares. `"instrument/auto"` and `"https://tryinstrument.com/download"` are retyped where `OUR_MODELS.text.id` and `MANUAL_DOWNLOAD_URL` exist. Plus 2 similar in `entitlements.mac.plist:40,45` (the bundle id, which a plist cannot import).
 
 ### W. Route inputs re-declare the preference store's enums

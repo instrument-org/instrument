@@ -12,15 +12,19 @@ import { type OriginBound } from "./origin-bound";
 
 /**
  * What is kept of one app's sign-in with OAuth: the client registration and
- * the tokens, each with the origin of the server it was obtained for, and
- * what the callback of a sign-in under way is checked and redeemed with.
+ * the tokens, each with the origin of the server it was obtained for.
  */
 interface StoredSignIn {
   clientInformation?: OriginBound<OAuthClientInformationFull>;
-  codeVerifier?: string;
-  state?: string;
   tokens?: OriginBound<OAuthTokens>;
 }
+
+/**
+ * What an earlier build also kept here for a sign-in under way. They are
+ * worth nothing once that build has quit, and go as the app's entry is next
+ * written.
+ */
+const FIELDS_OF_A_SIGN_IN_UNDER_WAY = ["codeVerifier", "state"];
 
 // Read by its shape alone: the values in it are the SDK's, and are kept as
 // they were written.
@@ -85,19 +89,31 @@ function hasTokens(slug: string, tokens: OAuthTokens): boolean {
 
 function change(slug: string, patch: StoredSignIn): Promise<void> {
   const flows = STORE.get("flows");
-  return STORE.set("flows", { ...flows, [slug]: { ...flows[slug], ...patch } });
+  return STORE.set("flows", {
+    ...flows,
+    [slug]: {
+      ...omit(flows[slug] ?? {}, FIELDS_OF_A_SIGN_IN_UNDER_WAY),
+      ...patch,
+    },
+  });
 }
 
-/** Keeps `patch` in an app's sign-in, refused before it is made where it couldn't be saved. */
-async function save(slug: string, patch: StoredSignIn): Promise<void> {
+/** Keeps `patch` in an app's sign-in, where `isStill` as it is made, refused before it is made where it couldn't be saved. */
+async function save(
+  slug: string,
+  patch: StoredSignIn,
+  isStill: () => boolean = () => true,
+): Promise<void> {
   await STORE.requireSavable();
-  await change(slug, patch);
+  if (isStill()) {
+    await change(slug, patch);
+  }
 }
 
-/** Takes `fields` out of an app's sign-in, where `isStill` once the file is read. */
+/** Takes `field` out of an app's sign-in, where `isStill` once the file is read. */
 async function clear(
   slug: string,
-  fields: (keyof StoredSignIn)[],
+  field: keyof StoredSignIn,
   isStill: () => boolean = () => true,
 ): Promise<void> {
   await STORE.read("flows");
@@ -106,30 +122,31 @@ async function clear(
   }
   const flows = STORE.get("flows");
   const signIn = flows[slug];
-  if (signIn === undefined || !fields.some((field) => field in signIn)) {
+  if (signIn === undefined || !(field in signIn)) {
     return;
   }
-  await STORE.set("flows", { ...flows, [slug]: omit(signIn, fields) });
+  await STORE.set("flows", {
+    ...flows,
+    [slug]: omit(signIn, [field, ...FIELDS_OF_A_SIGN_IN_UNDER_WAY]),
+  });
 }
 
 /** The apps' sign-ins, as the sign-in flow and each request read and write them. */
 export const storedSignIns: McpOAuthStore = {
-  clearClientInformation: (slug) => clear(slug, ["clientInformation"]),
+  clearClientInformation: (slug, isStill) =>
+    clear(slug, "clientInformation", isStill),
   clearTokens: (slug, refused) =>
     clear(
       slug,
-      ["tokens"],
+      "tokens",
       () => refused === undefined || hasTokens(slug, refused),
     ),
-  clearTransient: (slug) => clear(slug, ["codeVerifier", "state"]),
   getClientInformation: async (slug) =>
     withOrigin((await readSignIn(slug)).clientInformation),
-  getCodeVerifier: async (slug) => (await readSignIn(slug)).codeVerifier,
-  getState: async (slug) => (await readSignIn(slug)).state,
   getTokens: async (slug) => withOrigin((await readSignIn(slug)).tokens),
-  saveClientInformation: (slug, clientInformation) =>
-    save(slug, { clientInformation }),
-  saveCodeVerifier: (slug, codeVerifier) => save(slug, { codeVerifier }),
+  requireSavable: () => STORE.requireSavable(),
+  saveClientInformation: (slug, clientInformation, isStill) =>
+    save(slug, { clientInformation }, isStill),
   saveRefreshedTokens: async (slug, tokens, spent) => {
     await STORE.read("flows");
     if (!hasTokens(slug, spent)) {
@@ -140,8 +157,7 @@ export const storedSignIns: McpOAuthStore = {
     await change(slug, { tokens }).catch(() => undefined);
     return true;
   },
-  saveState: (slug, state) => save(slug, { state }),
-  saveTokens: (slug, tokens) => save(slug, { tokens }),
+  saveTokens: (slug, tokens, isStill) => save(slug, { tokens }, isStill),
 };
 
 /** The slug of every app with a sign-in kept here; fails where the file can't be read. */

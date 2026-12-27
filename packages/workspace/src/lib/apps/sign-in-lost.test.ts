@@ -14,14 +14,12 @@ import { type WorkspaceAppsConfig } from "../../types";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { recordConnection } from "./connection";
 import { type AppManifest, AppSlugSchema } from "./manifest";
-import {
-  createMemoryAppsConfig,
-  createMemoryOAuthStore,
-} from "./memory-config";
+import { createMemoryAppsConfig } from "./memory-config";
 import { withAppMcpClient } from "./mcp/run";
 import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { checkAppSignIns, noteSignInLost, signInLost } from "./sign-in-lost";
 import { noteSignInReplaced, watchSignIn } from "./sign-in-watch";
+import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { appsStore, loadApp, writeApp } from "./store";
 
 vi.mock("./mcp/run", () => ({ withAppMcpClient: vi.fn() }));
@@ -62,13 +60,7 @@ async function writeConnectedApp(slug: string, manifest: AppManifest) {
 beforeEach(() => {
   useApps({
     ...createMemoryAppsConfig(),
-    oauth: {
-      redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-      store: createMemoryOAuthStore(),
-    },
+    oauth: memoryOAuth(),
   });
 });
 

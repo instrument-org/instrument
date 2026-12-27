@@ -14,23 +14,21 @@ import {
   createMemoryOAuthStore,
 } from "./memory-config";
 import { publisher } from "../../rpc/publisher";
-import {
-  beginMcpOAuth,
-  cancelMcpOAuth,
-  completeMcpOAuth,
-} from "./mcp/oauth-flow";
+import { stopSignIn } from "./mcp/oauth-flow";
 import { addWay, setUpFromDirectory } from "./set-up";
 import { disconnectApp, recordConnection } from "./connection";
 import { type ApiAppManifest, AppSlugSchema } from "./manifest";
+import { KeyFileError } from "../model-access/key-store";
 import { noteSignInReplaced, watchSignIn } from "./sign-in-watch";
+import {
+  memoryOAuth,
+  memorySignInPages,
+  startedSignIn,
+} from "../../test/helpers/memory-sign-in-pages";
 import { loadApp, readAppGuide, writeApp } from "./store";
 
 const MICROSOFT_CLIENT_ID = "eb827d4c-f05a-4857-be47-496124fa5c50";
 const LOOPBACK = "http://127.0.0.1:49200/auth/callback/app";
-const relayRedirectUrl = (service: string) =>
-  `https://api.example/oauth/${service}/callback`;
-const relayTokenUrl = (service: string) =>
-  `https://api.example/oauth/${service}/token`;
 
 /**
  * Our API's token route for Outlook, which answers as Microsoft would once
@@ -119,22 +117,19 @@ function serveMicrosoft() {
 
 describe("an API app signed in with Instrument's Microsoft client", () => {
   const originalApps = getWorkspaceConfig().apps;
+  let browser: ReturnType<typeof memorySignInPages>;
   let store: McpOAuthStore;
 
   beforeEach(() => {
     // Only admins are served the client for now; the seed carries the rest.
     serveRegisteredClient("outlook", MICROSOFT_CLIENT_ID);
+    browser = memorySignInPages(LOOPBACK);
     store = createMemoryOAuthStore();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       apps: {
         ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => LOOPBACK,
-          relayRedirectUrl,
-          relayTokenUrl,
-          store,
-        },
+        oauth: memoryOAuth(browser.pages, store),
       },
     });
   });
@@ -169,18 +164,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       { status: "needs-sign-in" },
     );
 
-    const begun = (
-      await beginMcpOAuth({
-        redirectUrl: LOOPBACK,
-        relayRedirectUrl,
-        relayTokenUrl,
-        slug,
-        store,
-      })
-    )._unsafeUnwrap();
-    if (begun.alreadyConnected) {
-      throw new Error("Expected a sign-in to start");
-    }
+    const begun = await startedSignIn({ slug });
     const page = new URL(begun.authorizationUrl);
     expect(`${page.origin}${page.pathname}`).toBe(
       "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
@@ -205,17 +189,20 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     `);
 
     const isStill = watchSignIn(slug);
-    const completed = await completeMcpOAuth({
+    const completed = await browser.comeBack({
       code: "the-code",
       state: begun.state,
     });
-    expect(completed._unsafeUnwrap()).toEqual({ opensIn: "app", slug });
+    expect(completed).toEqual({
+      kind: "connected",
+      opensIn: "app",
+      service: { directory: "outlook", name: "Outlook" },
+    });
     // What a call made before it finds says nothing of the new sign-in.
     expect(isStill()).toBe(false);
     expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
       { signedInFrom: "app", status: "connected" },
     );
-    expect(await store.getCodeVerifier(slug)).toBeUndefined();
 
     // An hour on, Graph refuses the first access token: the request refreshes
     // once and goes again.
@@ -271,18 +258,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       throw new Error("Expected Outlook to be set up from the directory");
     }
     const { slug } = setUp;
-    const begun = (
-      await beginMcpOAuth({
-        redirectUrl: LOOPBACK,
-        relayRedirectUrl,
-        relayTokenUrl,
-        slug,
-        store,
-      })
-    )._unsafeUnwrap();
-    if (begun.alreadyConnected) {
-      throw new Error("Expected a sign-in to start");
-    }
+    const begun = await startedSignIn({ slug });
     const serve = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (String(input) === "https://graph.microsoft.com/v1.0/me") {
@@ -291,13 +267,52 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       return serve?.(input, init) ?? new Response(null, { status: 404 });
     });
 
-    const completed = await completeMcpOAuth({
+    const completed = await browser.comeBack({
       code: "the-code",
       state: begun.state,
     });
 
-    expect(completed._unsafeUnwrapErr().reason).toBe("expired");
+    expect(completed).toEqual({ kind: "expired" });
     expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
+  it("keeps no tokens where the app is disconnected while its code is being exchanged", async () => {
+    const microsoft = serveMicrosoft();
+    // The exchange names no refresh token.
+    const held = microsoft.hold("");
+    const saveTokens = vi.spyOn(store, "saveTokens");
+    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    if (setUp.kind !== "set-up") {
+      throw new Error("Expected Outlook to be set up from the directory");
+    }
+    const { slug } = setUp;
+    const { state } = await startedSignIn({ slug });
+    const page = browser.comeBack({ code: "the-code", state });
+    await held.reached;
+
+    await disconnectApp(slug);
+    held.release();
+
+    expect(await page).toEqual({ kind: "expired" });
+    await vi.waitFor(() => {
+      expect(saveTokens).toHaveBeenCalled();
+    });
+    await saveTokens.mock.results[0]?.value;
+    expect(await store.getTokens(slug)).toBeUndefined();
+    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
+  it("opens no page where the sign-in couldn't be saved", async () => {
+    vi.spyOn(store, "requireSavable").mockRejectedValue(
+      new KeyFileError("no keyring"),
+    );
+    await setUpFromDirectory({ slug: "outlook" });
+
+    await expect(startedSignIn({ slug: "outlook" })).rejects.toThrow(
+      "no keyring",
+    );
+
+    expect(browser.expected).toEqual([]);
   });
 
   it("asks for a new sign-in once Microsoft refuses the refresh token", async () => {
@@ -509,16 +524,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       },
       captureException,
     });
-    (
-      await beginMcpOAuth({
-        lapseMs: 0,
-        redirectUrl: LOOPBACK,
-        relayRedirectUrl,
-        relayTokenUrl,
-        slug: setUp.slug,
-        store,
-      })
-    )._unsafeUnwrap();
+    await startedSignIn({ lapseMs: 0, slug: setUp.slug });
     await vi.waitFor(() => {
       expect(captureException).toHaveBeenCalledWith(refused);
     });
@@ -539,19 +545,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       // lapse: a fake clock reaches the workspace's local records copy too,
       // where moving it ends the time limit of a folder operation under way
       // at once, and the folder reads as held up for the tests after.
-      const begun = (
-        await beginMcpOAuth({
-          lapseMs: 0,
-          redirectUrl: LOOPBACK,
-          relayRedirectUrl,
-          relayTokenUrl,
-          slug: setUp.slug,
-          store,
-        })
-      )._unsafeUnwrap();
-      if (begun.alreadyConnected) {
-        throw new Error("Expected a sign-in to start");
-      }
+      const begun = await startedSignIn({ lapseMs: 0, slug: setUp.slug });
       await vi.waitFor(async () => {
         expect(
           await getWorkspaceConfig().apps.connections.get(setUp.slug),
@@ -566,10 +560,8 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       ).toMatchObject({ ended: "expired", status: "needs-sign-in" });
       // The page coming back after the lapse finds nothing waiting.
       expect(
-        (
-          await completeMcpOAuth({ code: "the-code", state: begun.state })
-        )._unsafeUnwrapErr().message,
-      ).toMatch(/No pending sign-in/);
+        await browser.comeBack({ code: "the-code", state: begun.state }),
+      ).toEqual({ kind: "expired" });
     } finally {
       stop();
     }
@@ -604,19 +596,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         kind: "ready",
         slug: added,
       });
-      const begun = (
-        await beginMcpOAuth({
-          lapseMs,
-          redirectUrl: LOOPBACK,
-          relayRedirectUrl,
-          relayTokenUrl,
-          slug: added,
-          store,
-        })
-      )._unsafeUnwrap();
-      if (begun.alreadyConnected) {
-        throw new Error("Expected a sign-in to start");
-      }
+      const begun = await startedSignIn({ lapseMs, slug: added });
       return begun;
     }
 
@@ -636,16 +616,16 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       serveMicrosoft();
       const before = await site();
       const { state } = await begin();
-      (await completeMcpOAuth({ code: "the-code", state }))._unsafeUnwrap();
+      await browser.comeBack({ code: "the-code", state });
       expect(await statusOf(added)).toBe("connected");
       expect(await site()).toEqual(before);
     });
 
     it.each([
-      ["stopped", (state: string) => cancelMcpOAuth(state)],
+      ["stopped", () => stopSignIn(added)],
       [
         "refused",
-        (state: string) => completeMcpOAuth({ code: "a-wrong-code", state }),
+        (state: string) => browser.comeBack({ code: "a-wrong-code", state }),
       ],
     ])("leaves the site connected when it is %s", async (_, end) => {
       serveMicrosoft();

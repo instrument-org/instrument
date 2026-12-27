@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
-import { type McpAppManifest } from "../manifest";
 import {
   createMemoryAppsConfig,
   createMemoryOAuthStore,
 } from "../memory-config";
-import { type McpOAuthStore } from "./oauth-provider";
 import { SignInAgainError } from "./sign-in-again-error";
+import { memoryOAuth } from "../../../test/helpers/memory-sign-in-pages";
 import { mcpAuthProviderForCommand } from "./tool-auth";
 
 const originalApps = getWorkspaceConfig().apps;
@@ -16,60 +15,14 @@ afterEach(() => {
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
 });
 
-/** A store with one sign-in open: its state and verifier in the app's slot. */
-async function storeWithSignInOpen(): Promise<McpOAuthStore> {
-  const store = createMemoryOAuthStore();
-  await store.saveState("linear", "open-state");
-  await store.saveCodeVerifier("linear", "open-verifier");
-  return store;
-}
-
 describe("mcpAuthProviderForCommand", () => {
-  it("keeps its own PKCE material out of a sign-in the user has open", async () => {
-    const store = await storeWithSignInOpen();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-          relayRedirectUrl: (service) =>
-            `https://api.example/oauth/${service}/callback`,
-          relayTokenUrl: (service) =>
-            `https://api.example/oauth/${service}/token`,
-          store,
-        },
-      },
-    });
-    const manifest = {
-      auth: { kind: "oauth" },
-      type: "mcp",
-      url: "https://mcp.linear.app/mcp",
-    } satisfies McpAppManifest;
-    const provider = mcpAuthProviderForCommand("linear", manifest);
-
-    // What the SDK does on its way to an authorization a command cannot open.
-    await provider?.state?.();
-    await provider?.saveCodeVerifier("command-verifier");
-    await provider?.invalidateCredentials?.("verifier");
-
-    expect(await store.getState("linear")).toBe("open-state");
-    expect(await store.getCodeVerifier("linear")).toBe("open-verifier");
-  });
-
   it("drops the tokens of a refresh the app was disconnected during", async () => {
     const store = createMemoryOAuthStore();
-    const relay = (service: string) => `https://api.example/${service}`;
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       apps: {
         ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-          relayRedirectUrl: relay,
-          relayTokenUrl: relay,
-          store,
-        },
+        oauth: memoryOAuth(undefined, store),
       },
     });
     const origin = "https://mcp.linear.app";
@@ -100,14 +53,7 @@ describe("mcpAuthProviderForCommand", () => {
       ...getWorkspaceConfig(),
       apps: {
         ...createMemoryAppsConfig(),
-        oauth: {
-          redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-          relayRedirectUrl: (service) =>
-            `https://api.example/oauth/${service}/callback`,
-          relayTokenUrl: (service) =>
-            `https://api.example/oauth/${service}/token`,
-          store: createMemoryOAuthStore(),
-        },
+        oauth: memoryOAuth(),
       },
     });
     const provider = mcpAuthProviderForCommand("linear", {

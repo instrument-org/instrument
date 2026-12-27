@@ -64,34 +64,42 @@ export function createMemoryOAuthStore(): McpOAuthStore {
   >;
   const clients = new Map<string, Stored<"getClientInformation">>();
   const tokens = new Map<string, Stored<"getTokens">>();
-  const states = new Map<string, string>();
-  const verifiers = new Map<string, string>();
   const isKept = (slug: string, { access_token, refresh_token }: OAuthTokens) =>
     tokens.get(slug)?.value.access_token === access_token &&
     tokens.get(slug)?.value.refresh_token === refresh_token;
-  const deleteFrom = (slug: string, ...from: Map<string, unknown>[]) => {
-    for (const kept of from) {
-      kept.delete(slug);
+  const deleteFrom = (
+    slug: string,
+    from: Map<string, unknown>,
+    isStill: () => boolean = () => true,
+  ) => {
+    if (isStill()) {
+      from.delete(slug);
     }
     return Promise.resolve();
   };
-  const setIn = <T>(into: Map<string, T>, slug: string, value: T) => {
-    into.set(slug, value);
+  const setIn = <T>(
+    into: Map<string, T>,
+    slug: string,
+    value: T,
+    isStill: () => boolean = () => true,
+  ) => {
+    if (isStill()) {
+      into.set(slug, value);
+    }
     return Promise.resolve();
   };
   return {
-    clearClientInformation: (slug) => deleteFrom(slug, clients),
+    clearClientInformation: (slug, isStill) =>
+      deleteFrom(slug, clients, isStill),
     clearTokens: (slug, refused) =>
       refused === undefined || isKept(slug, refused)
         ? deleteFrom(slug, tokens)
         : Promise.resolve(),
-    clearTransient: (slug) => deleteFrom(slug, states, verifiers),
     getClientInformation: (slug) => Promise.resolve(clients.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
     getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => setIn(clients, slug, info),
-    saveCodeVerifier: (slug, verifier) => setIn(verifiers, slug, verifier),
+    requireSavable: () => Promise.resolve(),
+    saveClientInformation: (slug, info, isStill) =>
+      setIn(clients, slug, info, isStill),
     saveRefreshedTokens: (slug, refreshed, spent) => {
       if (!isKept(slug, spent)) {
         return Promise.resolve(false);
@@ -99,7 +107,6 @@ export function createMemoryOAuthStore(): McpOAuthStore {
       tokens.set(slug, refreshed);
       return Promise.resolve(true);
     },
-    saveState: (slug, state) => setIn(states, slug, state),
-    saveTokens: (slug, saved) => setIn(tokens, slug, saved),
+    saveTokens: (slug, saved, isStill) => setIn(tokens, slug, saved, isStill),
   };
 }

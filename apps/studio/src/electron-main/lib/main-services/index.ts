@@ -17,6 +17,7 @@ import { preferencesService } from "./preferences";
 import { printingService } from "./printing";
 import { processesService } from "./processes";
 import { shellService } from "./shell";
+import { signInPagesService } from "./sign-in-pages";
 import { tabHostService } from "./tab-host";
 import { telemetryService } from "./telemetry";
 import { trashService } from "./trash";
@@ -49,6 +50,7 @@ export function mainServices({
     printing: printingService(),
     processes: processesService(),
     shell: shellService(),
+    signInPages: signInPagesService(),
     tabHost: tabHostService(),
     telemetry: telemetryService(),
     trash: trashService(),

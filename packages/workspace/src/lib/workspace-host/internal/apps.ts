@@ -38,7 +38,6 @@ import { isMcpManifest } from "../../apps/manifest";
 import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
 import { toWireError } from "../../bash-worker/protocol";
 import { removeLocalServer } from "../../apps/mcp/local-server";
-import { beginMcpOAuth } from "../../apps/mcp/oauth-flow";
 import { withAppMcpClient } from "../../apps/mcp/run";
 import {
   addWay,
@@ -81,7 +80,7 @@ function isInspectorRead(tool: {
  * Why an app's connection failed, with what the connection threw as it
  * crosses (`toWireError`), for main to carry as an error's cause.
  */
-function crossingConnectionError({
+export function crossingConnectionError({
   cause,
   message,
   reason,
@@ -233,37 +232,6 @@ export const apps = {
   askMacosForBundledApp: base
     .input(type<{ manifest: Parameters<typeof askMacosForBundledApp>[0] }>())
     .handler(({ input }) => askMacosForBundledApp(input.manifest)),
-  /**
-   * Starts a sign-in to an app with the workspace's OAuth store and relay
-   * addresses, handing back the authorization page's address, or why it
-   * could not start. `redirectUrl` is the address main's callback server
-   * bound just before the call, which the host's copy of main's state may
-   * not have yet.
-   */
-  beginMcpOAuth: keyBase
-    .input(
-      type<
-        Pick<
-          Parameters<typeof beginMcpOAuth>[0],
-          "opensIn" | "redirectUrl" | "slug"
-        >
-      >(),
-    )
-    .handler(async ({ context, input }) => {
-      const { oauth } = context.workspaceConfig.apps;
-      if (oauth === undefined) {
-        throw new Error("This workspace has no store for app sign-ins.");
-      }
-      const result = await beginMcpOAuth({
-        ...input,
-        relayRedirectUrl: oauth.relayRedirectUrl,
-        relayTokenUrl: oauth.relayTokenUrl,
-        store: oauth.store,
-      });
-      return result.isOk()
-        ? { begun: result.value }
-        : { error: crossingConnectionError(result.error) };
-    }),
   /**
    * Runs one of an MCP app's tools for the inspector, refused unless the
    * server marks it as a read, checked against a fresh listing on the same

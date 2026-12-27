@@ -89,7 +89,7 @@ export interface RecorderDeps {
   /** The slug of a pending app sign-in whose authorization page is at this address. */
   signInAt: (url: string) => string | undefined;
   /** Whether that sign-in is still waiting for its callback. */
-  signInPending: (slug: string) => boolean;
+  signInPending: (id: string) => boolean;
   sink: Pick<
     HistoryStore,
     "addVisit" | "hideVisit" | "setFavicon" | "setTitle"
@@ -338,10 +338,7 @@ export function createTabRecorder(deps: RecorderDeps) {
 
     /** A cross-document main-frame navigation started. */
     start(url: string) {
-      const slug = deps.signInAt(url);
-      if (slug !== undefined) {
-        signIn = slug;
-      }
+      signIn = deps.signInAt(url) ?? signIn;
       starts = [
         ...starts.slice(-4),
         { at: deps.now(), chain: [url], isSignIn: inSignIn() },

@@ -13,9 +13,6 @@ function source(_name: string) {
 }
 
 vi.mock("./main-state/browser", () => ({ browserState: source("browser") }));
-vi.mock("./main-state/credentials", () => ({
-  credentialsState: source("credentials"),
-}));
 vi.mock("./main-state/files", () => ({ filesState: source("files") }));
 vi.mock("./main-state/hosted", () => ({ hostedState: source("hosted") }));
 vi.mock("./main-state/models", () => ({ modelsState: source("models") }));

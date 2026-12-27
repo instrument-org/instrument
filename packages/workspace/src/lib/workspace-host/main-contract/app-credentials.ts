@@ -14,19 +14,18 @@ import {
   forgetAppSignIn,
   storedSignIns,
 } from "../../apps/stored-sign-ins";
-import { credentialsReads } from "../main-state/credentials";
 import { type FromMain } from "./from-main";
 
 /**
  * What the host keeps about the apps: their keys and sign-ins, in key files
- * main seals, their connections, in a file of its own beside them, and the
- * sign-in addresses from the host's copy of main's state. Where main has no
- * addresses for a sign-in with OAuth, `oauth` is left out.
+ * main seals, and their connections, in a file of its own beside them. A
+ * sign-in with OAuth has its pages shown by main and goes through our API's
+ * relay (`HostStart.signInRelay`); where main has none, `oauth` is left out.
  */
 export function appCredentialsFromMain(
   main: FromMain,
 ): Pick<WorkspaceInput, "apps"> {
-  const hasOAuth = main.state.current().credentials.oauth !== undefined;
+  const { signInRelay } = main.start;
   return {
     apps: {
       connections: storedConnections,
@@ -38,8 +37,15 @@ export function appCredentialsFromMain(
         await storedConnections.remove(slug);
       },
       getCredentials: readAppKeys,
-      ...(hasOAuth && {
-        oauth: { ...credentialsReads(main.state), store: storedSignIns },
+      ...(signInRelay !== undefined && {
+        oauth: {
+          pages: main.client.signInPages,
+          relayRedirectUrl: (service: string) =>
+            `${signInRelay}/oauth/${service}/callback`,
+          relayTokenUrl: (service: string) =>
+            `${signInRelay}/oauth/${service}/token`,
+          store: storedSignIns,
+        },
       }),
       saveCredentials: saveAppKeys,
       storedFor: async () => [

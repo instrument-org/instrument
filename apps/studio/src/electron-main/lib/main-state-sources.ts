@@ -4,7 +4,6 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { browserState } from "./main-state/browser";
-import { credentialsState } from "./main-state/credentials";
 import { filesState } from "./main-state/files";
 import { hostedState } from "./main-state/hosted";
 import { modelsState } from "./main-state/models";
@@ -15,7 +14,6 @@ import { timeZoneState } from "./main-state/time-zone";
 /** Where main reads each service's part of the state the host reads synchronously. */
 const sources: MainStateSource<Partial<MainState>>[] = [
   browserState,
-  credentialsState,
   filesState,
   hostedState,
   modelsState,
@@ -28,7 +26,6 @@ const sources: MainStateSource<Partial<MainState>>[] = [
 export function fullMainState(): MainState {
   return {
     ...browserState.full(),
-    ...credentialsState.full(),
     ...filesState.full(),
     ...hostedState.full(),
     ...modelsState.full(),

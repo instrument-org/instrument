@@ -25,13 +25,16 @@ import { forgetAccount, nameAppAccount, recordSiteSeen } from "./connection";
 import { buildAppsContextText } from "./context";
 import { namedAppAccounts } from "./elsewhere";
 import { AppSlugSchema } from "./manifest";
-import { beginMcpOAuth, completeMcpOAuth } from "./mcp/oauth-flow";
-import { type McpOAuthStore } from "./mcp/oauth-provider";
 import {
   createMemoryAppsConfig,
   createMemoryOAuthStore,
 } from "./memory-config";
 import { appsStore, loadApp } from "./store";
+import {
+  memoryOAuth,
+  memorySignInPages,
+  startedSignIn,
+} from "../../test/helpers/memory-sign-in-pages";
 import { newDeviceId } from "../records/device-id";
 
 const slug = AppSlugSchema.parse("teamchat");
@@ -123,6 +126,8 @@ afterAll(() => {
   server.close();
 });
 
+const browser = memorySignInPages();
+
 /** Goes on as the computer `config` is of, once it has what the last one wrote. */
 async function goOnAs(config: WorkspaceConfig) {
   await settleRecordsCopies();
@@ -140,41 +145,23 @@ async function onComputer() {
   const machineDir = join(previous.workspaceMachineDir, "computers", deviceId);
   await fs.mkdir(machineDir, { recursive: true });
   const store = createMemoryOAuthStore();
-  const relay = (service: string) => `https://api.example/${service}`;
   await goOnAs({
     ...previous,
     deviceId,
     workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     apps: {
       ...createMemoryAppsConfig(),
-      oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/cb",
-        relayRedirectUrl: relay,
-        relayTokenUrl: relay,
-        store,
-      },
+      oauth: memoryOAuth(browser.pages, store),
     },
   });
   return store;
 }
 
-async function signIn(store: McpOAuthStore, account: string) {
-  const relay = (service: string) => `https://api.example/${service}`;
-  const begun = (
-    await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/cb",
-      relayRedirectUrl: relay,
-      relayTokenUrl: relay,
-      slug,
-      store,
-    })
-  )._unsafeUnwrap();
-  if (begun.alreadyConnected) {
-    throw new Error("already connected");
-  }
-  (
-    await completeMcpOAuth({ code: account, state: begun.state })
-  )._unsafeUnwrap();
+async function signIn(account: string) {
+  const { state } = await startedSignIn({ slug });
+  expect(await browser.comeBack({ code: account, state })).toMatchObject({
+    kind: "connected",
+  });
 }
 
 /** The app's row in what a chat starts with, as the agent reads it. */
@@ -205,7 +192,7 @@ afterEach(async () => {
 describe("the account an app is signed in as", () => {
   it("is not the last one's after signing in again, until it is named", async () => {
     const store = await onComputer();
-    await signIn(store, "work");
+    await signIn("work");
     await nameAppAccount(slug, "Acme workspace");
     expect(await toldOnConnect()).toBe("Acme workspace");
     expect(await row()).toMatchInlineSnapshot(
@@ -214,7 +201,7 @@ describe("the account an app is signed in as", () => {
 
     // The sign-in is refused one day, and the person signs in as someone else.
     await store.clearTokens(slug);
-    await signIn(store, "club");
+    await signIn("club");
 
     expect(await toldOnConnect()).toBeUndefined();
     expect(await row()).toMatchInlineSnapshot(
@@ -223,12 +210,13 @@ describe("the account an app is signed in as", () => {
   });
 
   it("is each computer's own", async () => {
-    await signIn(await onComputer(), "work");
+    await onComputer();
+    await signIn("work");
     const first = getWorkspaceConfig();
     await nameAppAccount(slug, "Acme workspace");
 
-    const second = await onComputer();
-    await signIn(second, "club");
+    await onComputer();
+    await signIn("club");
     expect(await toldOnConnect()).toBeUndefined();
     await nameAppAccount(slug, "Book club");
     expect(await toldOnConnect()).toBe("Book club");
@@ -243,7 +231,8 @@ describe("the account an app is signed in as", () => {
   });
 
   it("is not known after a new key", async () => {
-    await signIn(await onComputer(), "work");
+    await onComputer();
+    await signIn("work");
     await nameAppAccount(slug, "Acme workspace");
     await forgetAccount(slug);
     expect(await toldOnConnect()).toBeUndefined();

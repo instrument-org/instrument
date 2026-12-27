@@ -13,6 +13,7 @@ import { commandSignInFor } from "./command-sign-ins";
 import { type AppEvent, appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
 import { splitWay } from "./app-ways";
+import { endPendingSignIn } from "./pending-sign-ins";
 import { noteSignInReplaced } from "./sign-in-watch";
 import {
   type AppConnection,
@@ -482,11 +483,12 @@ async function givenBefore(name: string, at: Date): Promise<boolean> {
 
 /**
  * Takes away what this computer stores under a name, and what it published of
- * it. A test or a call under way, begun before or meanwhile, says nothing of
- * the app once it ends.
+ * it. A sign-in under way ends with nothing kept, and a test or a call, begun
+ * before or meanwhile, says nothing of the app once it ends.
  */
 async function clearStored(name: string): Promise<void> {
   const { apps, deviceId } = getWorkspaceConfig();
+  endPendingSignIn(name);
   noteSignInReplaced(name);
   try {
     await apps.forget(name);

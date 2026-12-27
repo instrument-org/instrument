@@ -265,7 +265,7 @@ export async function seedConnectedApps(
         origin,
         value: {
           client_id: "stand-in-client",
-          redirect_uris: [apps.oauth?.redirectUrl() ?? ""],
+          redirect_uris: ["http://127.0.0.1:1/auth/callback/app"],
         },
       });
       await store.saveTokens(fixture.slug, {

@@ -1,6 +1,5 @@
 import { TOOL_NAMES } from "../../../tools/name";
 import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
-import { type OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 
 import { getWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
@@ -11,6 +10,7 @@ import {
   createMcpOAuthProvider,
   mcpSignInClient,
   type McpOAuthStore,
+  storeForRefresh,
 } from "./oauth-provider";
 import { SignInAgainError } from "./sign-in-again-error";
 
@@ -21,6 +21,9 @@ import { SignInAgainError } from "./sign-in-again-error";
  */
 class RefreshFailedError extends Error {}
 
+/** The loopback address a command's provider gives, which no browser is ever sent to. */
+const NOWHERE = "http://127.0.0.1/";
+
 /**
  * The OAuth provider an `app` command uses to reach an OAuth MCP app. It reads
  * (and lets the SDK refresh) tokens the interactive sign-in obtained; it
@@ -28,11 +31,9 @@ class RefreshFailedError extends Error {}
  * `redirectToAuthorization` throws, which surfaces as an unauthorized error
  * that tells the agent to ask the user to sign in again.
  *
- * It never finishes an authorization either, so the PKCE state and verifier
- * the SDK writes on the way to that throw stay with this provider rather than
- * in the store's slot for the app, where a sign-in the user has open keeps
- * the verifier its callback needs. The tokens it saves are a refresh's, kept
- * only over the ones the refresh spent.
+ * It never finishes an authorization either, so nowhere has to be listening
+ * at the address it gives (`NOWHERE`). The tokens it saves are a refresh's,
+ * kept only over the ones the refresh spent.
  *
  * Undefined for non-OAuth apps and when no OAuth store is configured
  * (headless and test contexts); callers treat the latter as "sign-in is not
@@ -49,8 +50,8 @@ export function mcpAuthProviderForCommand(
   if (!oauth) {
     return undefined;
   }
-  const signIn = mcpSignInClient({
-    loopbackRedirectUrl: oauth.redirectUrl(),
+  const { relayedToPort: _port, ...signIn } = mcpSignInClient({
+    loopbackRedirectUrl: NOWHERE,
     relayRedirectUrl: oauth.relayRedirectUrl,
     relayTokenUrl: oauth.relayTokenUrl,
     serverUrl: manifest.url,
@@ -76,38 +77,13 @@ export function mcpAuthProviderForCommand(
 }
 
 /**
- * The store as one command's provider has it: PKCE material in memory for
- * it alone, and tokens saved only over the ones it last read.
+ * The store as one command's provider has it: tokens saved only over the
+ * ones it last read (`storeForRefresh`), and a client the SDK registers on
+ * its way to `openAuthorization` dropped, since no sign-in finishes with it.
  */
 function forCommand(store: McpOAuthStore): McpOAuthStore {
-  const own: { state?: string; tokens?: OAuthTokens; verifier?: string } = {};
   return {
-    ...store,
-    clearTransient: () => {
-      delete own.state;
-      delete own.verifier;
-      return Promise.resolve();
-    },
-    getCodeVerifier: () => Promise.resolve(own.verifier),
-    getState: () => Promise.resolve(own.state),
-    getTokens: async (slug) => {
-      const stored = await store.getTokens(slug);
-      own.tokens = stored?.value;
-      return stored;
-    },
-    saveCodeVerifier: (_slug, verifier) => {
-      own.verifier = verifier;
-      return Promise.resolve();
-    },
-    saveState: (_slug, state) => {
-      own.state = state;
-      return Promise.resolve();
-    },
-    saveTokens: async (slug, tokens) => {
-      if (own.tokens !== undefined) {
-        await store.saveRefreshedTokens(slug, tokens, own.tokens);
-        own.tokens = tokens.value;
-      }
-    },
+    ...storeForRefresh(store),
+    saveClientInformation: () => Promise.resolve(),
   };
 }

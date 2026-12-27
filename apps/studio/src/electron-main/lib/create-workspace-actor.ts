@@ -45,7 +45,7 @@ import { followPrivateChats } from "./private-chats-from-host";
 import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
-import { rememberAppsReady } from "./apps";
+import { rememberAppsReady } from "./apps-ready";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { followHost } from "./follow-host";

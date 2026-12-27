@@ -42,17 +42,6 @@ describe("the app connections main records through the host", () => {
       await internal.appStore.readConnection({ slug: "notes" }),
     ).toMatchObject({ error: "refused", status: "needs-sign-in" });
   });
-
-  it("answers that a sign-in nobody waits on expired", async () => {
-    const { internal } = hostClientInProcess(context());
-
-    expect(
-      await internal.appConnections.completeMcpOAuth({
-        code: "code",
-        state: "unknown",
-      }),
-    ).toEqual({ expired: true });
-  });
 });
 
 describe("the removed apps the host forgets", () => {

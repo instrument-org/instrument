@@ -31,6 +31,7 @@ function startOf(config: MainAsConfig): FromMain["start"] {
     hasCamera: config.windowCamera !== undefined,
     hasPersonHistory: config.readPersonHistory !== undefined,
     hasWindow: !config.browser.hasNoWindow,
+    ...(config.apps.oauth && { signInRelay: "https://api.example" }),
   };
 }
 
@@ -83,8 +84,7 @@ type HostCaches = Pick<
 /**
  * `host` with what the host keeps of its own taken from `config` in
  * process: the model caches, its files, the apps' keys, connections and
- * sign-ins, whose addresses are still read as the host reads them, and the routes, which it reads
- * from main once a run (`loadModelRoutes`), with the accounts unavailable
+ * sign-ins, whose pages are still shown by main, and the routes, which it reads from main once a run (`loadModelRoutes`), with the accounts unavailable
  * still read as the host reads them.
  */
 function ownOf<
@@ -92,7 +92,7 @@ function ownOf<
 >(host: T, config: MainAsConfig): T & HostCaches {
   const routes = config.modelRoutes;
   const hostRoutes = host.modelRoutes;
-  const { oauth: addresses, ...hostApps } = host.apps ?? {};
+  const { oauth: hostOauth, ...hostApps } = host.apps ?? {};
   const { oauth } = config.apps;
   return {
     ...host,
@@ -105,8 +105,8 @@ function ownOf<
         "saveCredentials",
         "storedFor",
       ]),
-      ...(addresses &&
-        oauth && { oauth: { ...addresses, store: oauth.store } }),
+      ...(hostOauth &&
+        oauth && { oauth: { ...oauth, pages: hostOauth.pages } }),
     },
     ...pick(config, ["imageModelCache", "modelCache", "videoModelCache"]),
     ...(routes &&

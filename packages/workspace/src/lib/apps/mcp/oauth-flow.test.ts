@@ -10,17 +10,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import { disconnectApp } from "../connection";
 import { AppSlugSchema } from "../manifest";
-import {
-  createMemoryAppsConfig,
-  createMemoryOAuthStore,
-} from "../memory-config";
+import { createMemoryAppsConfig } from "../memory-config";
 import { watchSignIn } from "../sign-in-watch";
 import { writeApp } from "../store";
 import {
-  beginMcpOAuth,
-  completeMcpOAuth,
   describeSignInFailure,
+  signInRefusalOf,
+  startSignIn,
+  stopSignIn,
 } from "./oauth-flow";
+import { publisher } from "../../../rpc/publisher";
+import {
+  memoryOAuth,
+  memorySignInPages,
+  startedSignIn,
+} from "../../../test/helpers/memory-sign-in-pages";
+import { KeyFileError } from "../../model-access/key-store";
 
 describe("describeSignInFailure", () => {
   it("says a refused registration cannot start, with what the server said", () => {
@@ -53,7 +58,7 @@ describe("describeSignInFailure", () => {
   });
 });
 
-describe("beginMcpOAuth", () => {
+describe("startSignIn", () => {
   const originalApps = getWorkspaceConfig().apps;
   afterEach(() => {
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
@@ -64,7 +69,7 @@ describe("beginMcpOAuth", () => {
   it("refuses a server the directory knows needs a registered client, without trying it", async () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
+      apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
     });
     await writeApp({
       guide: "",
@@ -77,25 +82,21 @@ describe("beginMcpOAuth", () => {
       slug: AppSlugSchema.parse("instacart"),
     });
 
-    const begun = await beginMcpOAuth({
-      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-      relayRedirectUrl: (service) =>
-        `https://api.example/oauth/${service}/callback`,
-      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-      slug: "instacart",
-      store: createMemoryOAuthStore(),
-    });
+    const started = await startSignIn({ opensIn: "app", slug: "instacart" });
 
-    expect(begun._unsafeUnwrapErr()).toMatchInlineSnapshot(`
+    expect(started._unsafeUnwrapErr()).toMatchInlineSnapshot(`
       {
         "message": "Could not start sign-in for "instacart": https://fig-mcp.instacart.com/mcp signs in only with a client registered with its vendor ahead of time, which Instrument does not have, so this sign-in cannot start. Set the app up the way \`instrument app catalog\` says for the service.",
         "reason": "client-refused",
       }
     `);
+    expect(
+      await getWorkspaceConfig().apps.connections.get("instacart"),
+    ).toMatchObject({ ended: "refused", status: "failed" });
   });
 });
 
-describe("trying a sign-in again", () => {
+describe("a sign-in to an MCP server", () => {
   const originalApps = getWorkspaceConfig().apps;
   const slug = "refuses-after";
   let server: http.Server | undefined;
@@ -107,41 +108,80 @@ describe("trying a sign-in again", () => {
     server?.close();
   });
 
-  const setUp = async (refusal?: number) => {
+  const setUp = async (serving: Parameters<typeof serveRefusing>[1] = {}) => {
     const origin = await serveRefusing((started) => {
       server = started;
-    }, refusal);
-    const store = createMemoryOAuthStore();
+    }, serving);
+    const browser = memorySignInPages();
+    const oauth = memoryOAuth(browser.pages);
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
+      apps: { ...createMemoryAppsConfig(), oauth },
     });
-    await writeApp({
-      guide: "",
-      manifest: { auth: { kind: "oauth" }, type: "mcp", url: `${origin}/mcp` },
-      name: "Refuses",
-      slug: AppSlugSchema.parse(slug),
-    });
+    const { apps } = getWorkspaceConfig();
+    const setUpApp = (name: string) =>
+      writeApp({
+        guide: "",
+        manifest: {
+          auth: { kind: "oauth" },
+          type: "mcp",
+          url: `${origin}/mcp`,
+        },
+        name: "Refuses",
+        slug: AppSlugSchema.parse(name),
+      });
+    await setUpApp(slug);
     return {
-      begin: async () => {
-        const begun = (
-          await beginMcpOAuth({
-            redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-            relayRedirectUrl: (service) =>
-              `https://api.example/oauth/${service}/callback`,
-            relayTokenUrl: (service) =>
-              `https://api.example/oauth/${service}/token`,
-            slug,
-            store,
-          })
-        )._unsafeUnwrap();
-        if (begun.alreadyConnected) {
-          throw new Error("Expected a sign-in to start");
-        }
-        return begun;
+      apps: {
+        ...apps,
+        // As the host's own does: what is kept of the sign-in goes too.
+        forget: async (name: string) => {
+          await apps.forget(name);
+          await oauth.store.clearTokens(name);
+        },
       },
-      store,
+      browser,
+      setUpApp,
+      store: oauth.store,
     };
+  };
+  /** As `setUp`, the server taking the sign-ins and the token requests that `hold` is told of waiting for it. */
+  const setUpHeld = async () => {
+    const waiting = new Map<string, () => void>();
+    const arrived = new Map<string, () => void>();
+    const signIns = await setUp({
+      beforeToken: (code) =>
+        new Promise((resolve) => {
+          waiting.set(code, resolve);
+          arrived.get(code)?.();
+        }),
+    });
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: signIns.apps });
+    const saveTokens = vi.spyOn(signIns.store, "saveTokens");
+    return {
+      ...signIns,
+      /** Settles once the store was asked to save tokens `times` times, each kept or not. */
+      tokensOffered: async (times: number) => {
+        await vi.waitFor(() => {
+          expect(saveTokens).toHaveBeenCalledTimes(times);
+        });
+        await Promise.all(saveTokens.mock.results.map(({ value }) => value));
+      },
+      /** The browser comes back with `code`: settles once the server has been asked for its tokens, with the page to come and what lets the server answer. */
+      redeem: async (state: string, code: string) => {
+        const asked = new Promise<void>((resolve) => {
+          arrived.set(code, resolve);
+        });
+        const page = signIns.browser.comeBack({ code, state });
+        await asked;
+        return { answer: () => waiting.get(code)?.(), page };
+      },
+    };
+  };
+  /** Has the server take every sign-in from here on. */
+  const takeSignIns = () => {
+    vi.spyOn(Client.prototype, "connect").mockResolvedValue();
+    vi.spyOn(Client.prototype, "listTools").mockResolvedValue({ tools: [] });
   };
 
   it.each([
@@ -155,25 +195,25 @@ describe("trying a sign-in again", () => {
   ])(
     "connects nothing, and records no failure, when the app is disconnected as its new sign-in %s",
     async (_, answer) => {
-      const { begin } = await setUp();
-      const { state } = await begin();
+      const { browser } = await setUp();
+      const { state } = await startedSignIn({ slug });
       vi.spyOn(Client.prototype, "connect").mockResolvedValue();
       vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
         await disconnectApp(slug);
         return answer();
       });
 
-      const completed = await completeMcpOAuth({ code: "the-code", state });
-
-      expect(completed._unsafeUnwrapErr().reason).toBe("expired");
+      expect(await browser.comeBack({ code: "the-code", state })).toEqual({
+        kind: "expired",
+      });
       expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
     },
   );
 
-  it("asks for a new sign-in when the app is disconnected as the one it has is tried", async () => {
-    const { begin, store } = await setUp();
-    const { state } = await begin();
-    await completeMcpOAuth({ code: "the-code", state });
+  it("connects nothing when the app is disconnected as the sign-in it has is tried", async () => {
+    const { browser, store } = await setUp();
+    const { state } = await startedSignIn({ slug });
+    await browser.comeBack({ code: "the-code", state });
     vi.spyOn(Client.prototype, "connect").mockResolvedValue();
     vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
       await disconnectApp(slug);
@@ -181,56 +221,347 @@ describe("trying a sign-in again", () => {
       return { tools: [] };
     });
 
-    const { authorizationUrl } = await begin();
+    const again = await startSignIn({ opensIn: "app", slug });
 
-    expect(new URL(authorizationUrl).pathname).toBe("/authorize");
+    expect(again._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
   });
 
   it("says the sign-in worked, and asks for a new one on the next try", async () => {
-    const { begin } = await setUp();
-    const { state } = await begin();
+    const { browser } = await setUp();
+    const { state } = await startedSignIn({ slug });
     const isStill = watchSignIn(slug);
-    const completed = await completeMcpOAuth({ code: "the-code", state });
+    const page = await browser.comeBack({ code: "the-code", state });
     // What a call made before it finds says nothing of the new sign-in.
     expect(isStill()).toBe(false);
-    expect(completed._unsafeUnwrapErr().message).toMatchInlineSnapshot(
+    expect(page.kind === "failed" && page.error).toMatchInlineSnapshot(
       `"Signed in, but using the app then failed: HTTP 401: Streamable HTTP error: Server returned 401 after successful authentication"`,
     );
 
-    const again = await begin();
+    const again = await startedSignIn({ slug });
     expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
   });
 
   // An account whose plan leaves the server out signs in and is refused.
   it("asks for a new sign-in after one the server forbids", async () => {
-    const { begin } = await setUp(403);
-    const { state } = await begin();
-    const completed = await completeMcpOAuth({ code: "the-code", state });
-    expect(completed._unsafeUnwrapErr().message).toContain("HTTP 403");
+    const { browser } = await setUp({ refusal: 403 });
+    const { state } = await startedSignIn({ slug });
+    const page = await browser.comeBack({ code: "the-code", state });
+    expect(page.kind === "failed" && page.error).toContain("HTTP 403");
 
-    const again = await begin();
+    const again = await startedSignIn({ slug });
     expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
   });
 
   // A service may drop a client nobody finished a sign-in with, and only its
   // own page says so.
   it("registers again when the last sign-in was never finished", async () => {
-    const { begin } = await setUp();
+    await setUp();
     const clientOf = ({ authorizationUrl }: { authorizationUrl: string }) =>
       new URL(authorizationUrl).searchParams.get("client_id");
 
-    const unfinished = clientOf(await begin());
-    const next = clientOf(await begin());
+    const unfinished = clientOf(await startedSignIn({ slug }));
+    const next = clientOf(await startedSignIn({ slug }));
 
     expect([unfinished, next]).toEqual(["client-1", "client-2"]);
+  });
+
+  it("keeps no tokens where the app is disconnected while its code is being exchanged", async () => {
+    const { redeem, store, tokensOffered } = await setUpHeld();
+    const { state } = await startedSignIn({ slug });
+    takeSignIns();
+    const { answer, page } = await redeem(state, "the-code");
+
+    await disconnectApp(slug);
+    answer();
+
+    expect(await page).toEqual({ kind: "expired" });
+    await tokensOffered(1);
+    expect(await store.getTokens(slug)).toBeUndefined();
+    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
+  it("keeps a second sign-in's tokens where it starts while the first one's code is being exchanged", async () => {
+    const { redeem, store, tokensOffered } = await setUpHeld();
+    const first = await startedSignIn({ slug });
+    const exchange = await redeem(first.state, "first");
+    const second = await startedSignIn({ slug });
+    takeSignIns();
+    const again = await redeem(second.state, "second");
+    again.answer();
+    expect(await again.page).toMatchObject({ kind: "connected" });
+
+    exchange.answer();
+
+    expect(await exchange.page).toEqual({ kind: "expired" });
+    await tokensOffered(2);
+    expect((await store.getTokens(slug))?.value.access_token).toBe(
+      "access-second",
+    );
+    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
+      { status: "connected" },
+    );
+  });
+
+  it("finishes sign-ins to two apps at once", async () => {
+    const { redeem, setUpApp, store } = await setUpHeld();
+    await setUpApp("other");
+    const one = await startedSignIn({ slug });
+    const other = await startedSignIn({ slug: "other" });
+    takeSignIns();
+    const both = [
+      await redeem(other.state, "other-code"),
+      await redeem(one.state, "one-code"),
+    ];
+    for (const { answer } of both) {
+      answer();
+    }
+
+    expect(await Promise.all(both.map(({ page }) => page))).toEqual([
+      expect.objectContaining({ kind: "connected" }),
+      expect.objectContaining({ kind: "connected" }),
+    ]);
+    expect((await store.getTokens("other"))?.value.access_token).toBe(
+      "access-other-code",
+    );
+    expect((await store.getTokens(slug))?.value.access_token).toBe(
+      "access-one-code",
+    );
+  });
+
+  it("never lapses into needing a sign-in once the app is disconnected", async () => {
+    const { apps, setUpApp } = await setUp();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+    await setUpApp("other");
+    await startedSignIn({ lapseMs: 50, slug });
+    await disconnectApp(slug);
+
+    // One started after it, which lapses after it would have.
+    await startedSignIn({ lapseMs: 50, slug: "other" });
+    await vi.waitFor(async () => {
+      expect(
+        await getWorkspaceConfig().apps.connections.get("other"),
+      ).toMatchObject({ ended: "expired" });
+    });
+
+    expect(
+      await getWorkspaceConfig().apps.connections.get(slug),
+    ).toBeUndefined();
+  });
+
+  it("opens no page, and records nothing, where the sign-in couldn't be saved", async () => {
+    const { browser, store } = await setUp();
+    const noKeyring = new KeyFileError("no keyring");
+    vi.spyOn(store, "requireSavable").mockRejectedValue(noKeyring);
+    vi.spyOn(store, "saveClientInformation").mockRejectedValue(noKeyring);
+
+    await expect(startSignIn({ opensIn: "app", slug })).rejects.toThrow(
+      "no keyring",
+    );
+
+    expect(browser.expected).toEqual([]);
+    expect(await stopSignIn(slug)).toBe(false);
+    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
+  it("says a sign-in stopped before its page was ready has ended", async () => {
+    const { browser, store } = await setUp();
+    const clear = store.clearClientInformation;
+    vi.spyOn(store, "clearClientInformation").mockImplementation(
+      async (...args) => {
+        await stopSignIn(slug);
+        await clear(...args);
+      },
+    );
+
+    const started = await startSignIn({ opensIn: "app", slug });
+
+    expect(started._unsafeUnwrap()).toEqual({ kind: "ended" });
+    expect(browser.expected).toEqual([]);
+  });
+
+  it("settles each way the browser can come back without a code", async () => {
+    const { browser } = await setUp();
+    const heard: unknown[] = [];
+    const stop = publisher.subscribe("app.event", ({ detail, event }) =>
+      heard.push({ detail, event }),
+    );
+    const settled: Record<string, unknown> = {};
+    try {
+      for (const [name, returned] of [
+        ["a denial", { error: "access_denied" }],
+        [
+          "a vendor's refusal",
+          {
+            error: "access_denied",
+            error_description:
+              "AADSTS65001: The user or administrator has not consented to use the application",
+          },
+        ],
+        ["an outage", { error: "temporarily_unavailable" }],
+        ["neither a code nor an error", {}],
+      ] as const) {
+        heard.length = 0;
+        const { state } = await startedSignIn({ slug });
+        const page = await browser.comeBack({ ...returned, state });
+        const { updatedAt: _, ...connection } =
+          (await getWorkspaceConfig().apps.connections.get(slug)) ?? {};
+        settled[name] = { connection, heard: [...heard], page };
+        // The browser coming back to it again finds nothing waiting.
+        expect(await browser.comeBack({ ...returned, state })).toEqual({
+          kind: "expired",
+        });
+      }
+    } finally {
+      stop();
+    }
+    expect(settled).toMatchInlineSnapshot(`
+      {
+        "a denial": {
+          "connection": {
+            "ended": undefined,
+            "error": undefined,
+            "keyRefused": undefined,
+            "manifestHash": undefined,
+            "seenSignedIn": undefined,
+            "signInCookieSites": undefined,
+            "status": "declined",
+          },
+          "heard": [
+            {
+              "detail": undefined,
+              "event": "declined",
+            },
+          ],
+          "page": {
+            "kind": "declined",
+            "service": {
+              "name": "Refuses",
+            },
+          },
+        },
+        "a vendor's refusal": {
+          "connection": {
+            "ended": "refused",
+            "error": "access_denied: AADSTS65001: The user or administrator has not consented to use the application",
+            "keyRefused": undefined,
+            "manifestHash": undefined,
+            "seenSignedIn": undefined,
+            "signInCookieSites": undefined,
+            "status": "failed",
+          },
+          "heard": [
+            {
+              "detail": "access_denied: AADSTS65001: The user or administrator has not consented to use the application",
+              "event": "failed",
+            },
+          ],
+          "page": {
+            "kind": "refused",
+            "service": {
+              "name": "Refuses",
+            },
+          },
+        },
+        "an outage": {
+          "connection": {
+            "ended": undefined,
+            "error": "temporarily_unavailable",
+            "keyRefused": undefined,
+            "manifestHash": undefined,
+            "seenSignedIn": undefined,
+            "signInCookieSites": undefined,
+            "status": "failed",
+          },
+          "heard": [
+            {
+              "detail": "temporarily_unavailable",
+              "event": "failed",
+            },
+          ],
+          "page": {
+            "error": "temporarily_unavailable",
+            "kind": "failed",
+            "service": {
+              "name": "Refuses",
+            },
+          },
+        },
+        "neither a code nor an error": {
+          "connection": {
+            "ended": undefined,
+            "error": "The service sent the sign-in back without finishing it.",
+            "keyRefused": undefined,
+            "manifestHash": undefined,
+            "seenSignedIn": undefined,
+            "signInCookieSites": undefined,
+            "status": "failed",
+          },
+          "heard": [
+            {
+              "detail": "The service sent the sign-in back without finishing it.",
+              "event": "failed",
+            },
+          ],
+          "page": {
+            "error": "The service sent the sign-in back without finishing it.",
+            "kind": "failed",
+            "service": {
+              "name": "Refuses",
+            },
+          },
+        },
+      }
+    `);
+  });
+});
+
+describe("signInRefusalOf", () => {
+  it.each([
+    ["access_denied", undefined, "declined"],
+    ["access_denied", "The user denied access", "declined"],
+    [
+      "access_denied",
+      "AADSTS65004: User declined to consent to access the app.",
+      "declined",
+    ],
+    [
+      "access_denied",
+      "The resource owner or authorization server denied the request.",
+      "declined",
+    ],
+    [
+      "access_denied",
+      "AADSTS65001: The user or administrator has not consented to use the application.",
+      "refused",
+    ],
+    [
+      "access_denied",
+      "AADSTS90094: Admin approval required for this app.",
+      "refused",
+    ],
+    ["access_denied", "Blocked by your organization's policy.", "refused"],
+    ["unauthorized_client", undefined, "refused"],
+    ["invalid_client", "Client authentication failed", "refused"],
+    ["consent_required", undefined, "refused"],
+    ["server_error", undefined, "failed"],
+    ["temporarily_unavailable", "Down for maintenance", "failed"],
+  ] as const)("%s (%s) is %s", (error, description, expected) => {
+    expect(signInRefusalOf({ description, error })).toBe(expected);
   });
 });
 
 /** An MCP server that registers anyone, issues and refreshes tokens, and then takes none of them, answering `refusal` to one. */
 async function serveRefusing(
   onServer: (server: http.Server) => void,
-  refusal = 401,
+  {
+    beforeToken,
+    refusal = 401,
+  }: {
+    /** Waited for before a code's tokens are answered. */
+    beforeToken?: (code: string) => Promise<void>;
+    refusal?: number;
+  } = {},
 ) {
   let registered = 0;
   const server = http.createServer((req, res) => {
@@ -263,10 +594,19 @@ async function serveRefusing(
         redirect_uris: ["http://127.0.0.1:1/auth/callback/app"],
       });
     } else if (path === "/token") {
-      json(200, {
-        access_token: "access",
-        refresh_token: "refresh",
-        token_type: "Bearer",
+      let body = "";
+      req.on("data", (chunk: Buffer) => {
+        body += chunk.toString();
+      });
+      req.on("end", () => {
+        const code = new URLSearchParams(body).get("code") ?? "";
+        void (beforeToken?.(code) ?? Promise.resolve()).then(() => {
+          json(200, {
+            access_token: `access-${code}`,
+            refresh_token: `refresh-${code}`,
+            token_type: "Bearer",
+          });
+        });
       });
     } else {
       json(404, {});

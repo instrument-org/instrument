@@ -17,6 +17,7 @@ import { describeMcpFailure } from "./mcp/client";
 import { fetchForMcp } from "./mcp/fetch";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { boundTo, credentialOrigin } from "./origin-bound";
+import { signInState } from "./sign-in-pages";
 import {
   type AppRequestError,
   type AppResponse,
@@ -70,28 +71,28 @@ function signInMetadata(
 }
 
 /**
- * The authorization page for a sign-in, with its PKCE verifier and state
- * saved for the callback. The vendor sends the browser back through our
+ * The authorization page for the sign-in `id`, with the PKCE verifier its
+ * code is redeemed with. The vendor sends the browser back through our
  * API's relay, which reads the loopback port from the front of the state.
  */
 export async function startApiSignIn({
   client,
+  id,
   loopbackRedirectUrl,
   relayRedirectUrl,
   relayTokenUrl,
-  slug,
-  store,
 }: {
   client: ApiSignInClient;
+  id: string;
   loopbackRedirectUrl: string;
   relayRedirectUrl: (service: string) => string;
   relayTokenUrl: (service: string) => string;
-  slug: string;
-  store: McpOAuthStore;
-}): Promise<{ authorizationUrl: string; redirectUrl: string; state: string }> {
+}): Promise<{
+  authorizationUrl: string;
+  codeVerifier: string;
+  redirectUrl: string;
+}> {
   const redirectUrl = relayRedirectUrl(client.service);
-  const state = `${new URL(loopbackRedirectUrl).port}.${crypto.randomUUID()}`;
-  await store.saveState(slug, state);
   const { authorizationUrl, codeVerifier } = await startAuthorization(
     client.authorizationEndpoint,
     {
@@ -99,22 +100,27 @@ export async function startApiSignIn({
       metadata: signInMetadata(client, relayTokenUrl),
       redirectUrl,
       scope: client.scope,
-      state,
+      state: signInState(id, new URL(loopbackRedirectUrl).port),
     },
   );
-  await store.saveCodeVerifier(slug, codeVerifier);
   for (const [name, value] of Object.entries(
     client.authorizationParams ?? {},
   )) {
     authorizationUrl.searchParams.set(name, value);
   }
-  return { authorizationUrl: authorizationUrl.toString(), redirectUrl, state };
+  return {
+    authorizationUrl: authorizationUrl.toString(),
+    codeVerifier,
+    redirectUrl,
+  };
 }
 
 /** Redeem the code a sign-in came back with, and keep the tokens for `origin`. */
 export async function redeemApiSignIn({
   client,
   code,
+  codeVerifier,
+  isStill,
   origin,
   redirectUrl,
   relayTokenUrl,
@@ -123,18 +129,15 @@ export async function redeemApiSignIn({
 }: {
   client: ApiSignInClient;
   code: string;
+  codeVerifier: string;
+  /** Whether the sign-in still stands, asked as its tokens are saved. */
+  isStill: () => boolean;
   origin: string;
   redirectUrl: string;
   relayTokenUrl: (service: string) => string;
   slug: string;
   store: McpOAuthStore;
 }): Promise<void> {
-  const codeVerifier = await store.getCodeVerifier(slug);
-  if (codeVerifier === undefined) {
-    throw new Error(
-      `No PKCE code verifier stored for app "${slug}"; start the sign-in again.`,
-    );
-  }
   const tokens = await exchangeAuthorization(client.authorizationEndpoint, {
     authorizationCode: code,
     clientInformation: { client_id: client.clientId },
@@ -143,7 +146,7 @@ export async function redeemApiSignIn({
     metadata: signInMetadata(client, relayTokenUrl),
     redirectUri: redirectUrl,
   });
-  await store.saveTokens(slug, { origin, value: tokens });
+  await store.saveTokens(slug, { origin, value: tokens }, isStill);
 }
 
 // One refresh per sign-in at a time: the vendor rotates refresh tokens, so

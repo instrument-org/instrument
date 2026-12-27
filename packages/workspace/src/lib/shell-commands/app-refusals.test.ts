@@ -31,6 +31,7 @@ import { credentialOrigin } from "../apps/origin-bound";
 import { appKey, appsStore, loadApp, localAppsStore } from "../apps/store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatReads } from "../chat-reads";
+import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { createAppCommand } from "./app";
 
 /**
@@ -150,9 +151,7 @@ async function setUp({ further, own, slug }: Setting) {
         { origin: await atItsAddress(name), value: "k3y" },
       ],
       oauth: {
-        redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
-        relayRedirectUrl: () => "https://relay.example/callback",
-        relayTokenUrl: () => "https://relay.example/token",
+        ...memoryOAuth(),
         store: {
           getClientInformation: () => Promise.resolve(undefined),
           getTokens: async (name: string) => ({

@@ -265,7 +265,7 @@ export { loginShellAnswered, shellPathReady } from "./lib/login-shell-path";
 export { programSearchPath } from "./lib/program-search-path";
 export { installedRouteAnswer } from "./lib/system-proxy";
 export { browserStateOf } from "./lib/workspace-host/main-state/browser";
-export { credentialsStateOf } from "./lib/workspace-host/main-state/credentials";
+export { type SignInPage, signInOfState } from "./lib/apps/sign-in-pages";
 export { filesStateOf } from "./lib/workspace-host/main-state/files";
 export { hostedStateOf } from "./lib/workspace-host/main-state/hosted";
 export { modelsStateOf } from "./lib/workspace-host/main-state/models";

@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-99 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+102 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -105,6 +105,9 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.processes.treeStarted` | notice | shared-limit |
 | `services.shell.exited` | call | electron |
 | `services.shell.start` | call | electron |
+| `services.signInPages.end` | call | electron |
+| `services.signInPages.expectPage` | call | electron |
+| `services.signInPages.listen` | stream | electron |
 | `services.tabHost.answerTabAsk` | call | person |
 | `services.tabHost.guideStepOf` | call | main-store |
 | `services.tabHost.tablessPages.backToNoGroup` | notice | main-store |
@@ -133,20 +136,15 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `apps.connections.remove` | host |
 | `apps.forget` | host |
 | `apps.getCredentials` | host |
-| `apps.oauth.redirectUrl` | mirror |
-| `apps.oauth.relayRedirectUrl` | mirror |
-| `apps.oauth.relayTokenUrl` | mirror |
+| `apps.oauth.relayRedirectUrl` | host |
+| `apps.oauth.relayTokenUrl` | host |
 | `apps.oauth.store.clearClientInformation` | host |
 | `apps.oauth.store.clearTokens` | host |
-| `apps.oauth.store.clearTransient` | host |
 | `apps.oauth.store.getClientInformation` | host |
-| `apps.oauth.store.getCodeVerifier` | host |
-| `apps.oauth.store.getState` | host |
 | `apps.oauth.store.getTokens` | host |
+| `apps.oauth.store.requireSavable` | host |
 | `apps.oauth.store.saveClientInformation` | host |
-| `apps.oauth.store.saveCodeVerifier` | host |
 | `apps.oauth.store.saveRefreshedTokens` | host |
-| `apps.oauth.store.saveState` | host |
 | `apps.oauth.store.saveTokens` | host |
 | `apps.saveCredentials` | host |
 | `apps.storedFor` | host |
@@ -196,7 +194,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-141 procedures only main may call, and the 205 of the window port below.
+138 procedures only main may call, and the 205 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -219,7 +217,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeActions` | call |
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.checkAppSignIns` | call |
-| `internal.appConnections.completeMcpOAuth` | call |
 | `internal.appConnections.disconnectApp` | call |
 | `internal.appConnections.disconnectWholeApp` | call |
 | `internal.appConnections.forgetAccount` | call |
@@ -227,9 +224,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.appConnections.namedAppAccounts` | call |
 | `internal.appConnections.recordConnection` | call |
 | `internal.appConnections.recordHostsAnswered` | call |
-| `internal.appSignIns.cancelMcpOAuth` | call |
-| `internal.appSignIns.cancelSignInOf` | call |
-| `internal.appSignIns.pendingSignIn` | call |
+| `internal.appSignIns.start` | call |
+| `internal.appSignIns.stop` | call |
 | `internal.appStore.appChanged` | call |
 | `internal.appStore.findAppIcon` | call |
 | `internal.appStore.listApps` | call |
@@ -245,7 +241,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
 | `internal.apps.askMacosForBundledApp` | call |
-| `internal.apps.beginMcpOAuth` | call |
 | `internal.apps.callMcpTool` | call |
 | `internal.apps.computersConnectedOn` | call |
 | `internal.apps.connections` | call |

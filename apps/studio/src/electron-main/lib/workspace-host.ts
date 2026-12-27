@@ -1,3 +1,4 @@
+import { signInRelay } from "@/electron-main/platform-api/sign-in-relay";
 import {
   bundledBuild,
   type HostPortGrant,
@@ -218,6 +219,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           parentPid: process.pid,
           run,
           seams: hostSeamsOn(),
+          signInRelay: signInRelay(),
           viewRule: appViewRule(),
           workspaceMachineDir: machineDir,
         },

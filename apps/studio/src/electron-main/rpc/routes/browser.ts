@@ -35,6 +35,7 @@ import {
   stopScreenShare,
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
+import { holdPageDrawn } from "@/electron-main/browser-view/page-clocks";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
 import {
@@ -317,6 +318,28 @@ function readAdBlocking(): AdBlockingReport {
 }
 
 const live = {
+  /**
+   * A hold, not a query: a window subscribes for as long as it draws a
+   * tab's page, and ends the subscription as the page leaves the screen,
+   * which starts its clocks (`page-clocks.ts`). What it yields says nothing.
+   */
+  presence: base
+    .input(z.object({ targetId: BrowserTargetIdSchema }))
+    .handler(async function* ({ input, signal }) {
+      const release = holdPageDrawn(input.targetId);
+      try {
+        yield { active: true as const };
+        await new Promise<void>((resolve) => {
+          if (!signal || signal.aborted) {
+            resolve();
+            return;
+          }
+          signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+      } finally {
+        release();
+      }
+    }),
   // What ad blocking did on each tab's page, sent again as that changes.
   adBlocking: base.handler(async function* ({ signal }) {
     yield* liveRead({

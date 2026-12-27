@@ -158,7 +158,11 @@ import {
 } from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
 import { followHost } from "./lib/follow-host";
-import { hostClient, isWorkspaceNotStarted } from "./lib/workspace-host-client";
+import {
+  hostClient,
+  hostClientNow,
+  isWorkspaceNotStarted,
+} from "./lib/workspace-host-client";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
   serveResolvedTheme,
@@ -179,6 +183,7 @@ import {
 } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
 import { noteBusyPages } from "./browser-view/busy-pages";
+import { comparePageClocks } from "./browser-view/compare-page-clocks";
 import path from "node:path";
 import {
   workspaceBrowserDir,
@@ -427,6 +432,9 @@ async function bootstrapPrimaryInstance() {
   serveTabAsks();
   followTabsWithGuests();
   registerGuestsWithEachRun();
+  comparePageClocks({
+    ask: () => hostClientNow().internal.browser.pageReading(),
+  });
   servePageHost();
   serveDrafts();
   serveBookmarks();

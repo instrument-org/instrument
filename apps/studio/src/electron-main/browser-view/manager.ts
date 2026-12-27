@@ -362,6 +362,9 @@ export interface BrowserViewManager {
   // Every target a guest is kept for, a spare's included: each one
   // `browser.getTargetMeta` answers for.
   targetIds: () => BrowserTargetId[];
+  // Every target whose guest is up, its first load settled: what a
+  // `browser.createTarget` of it has resolved for. A spare is none yet.
+  guestsUp: () => BrowserTargetId[];
   // Has `changed` called as what `browser`'s synchronous reads answer may
   // have changed: a guest made, gone, put to sleep or woken; a page
   // committing, moving within itself or failing to load; its sound starting
@@ -3206,6 +3209,10 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     browserOverLink,
     targetIds: () => [...entries.keys()],
+    guestsUp: () =>
+      [...entries.values()].flatMap((entry) =>
+        entry.phase === "live" && !entry.spare ? [entry.targetId] : [],
+      ),
     onGuestsChanged: (changed) => {
       guestsChanged.add(changed);
       return () => {

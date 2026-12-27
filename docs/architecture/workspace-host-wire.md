@@ -189,7 +189,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-86 procedures only main may call, and the 230 of the window port below.
+87 procedures only main may call, and the 230 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -221,6 +221,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.markSignedOutOfSite` | call |
 | `internal.apps.signedInOnSite` | call |
 | `internal.browser.live.agentDownloadsFolders` | stream |
+| `internal.browser.pageReading` | call |
 | `internal.chatInfo.chatModelURI` | call |
 | `internal.chatInfo.chatStartedWithApp` | call |
 | `internal.chats.appUse` | call |

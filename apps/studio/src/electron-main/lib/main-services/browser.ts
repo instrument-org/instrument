@@ -1,5 +1,6 @@
 import { type BrowserService } from "@instrument-org/workspace/workspace-host-protocol";
 
+import { withHostClocksCompared } from "@/electron-main/browser-view/compare-page-clocks";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 
 /**
@@ -8,5 +9,7 @@ import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
  * once `closed` aborts (`browserOverLink`).
  */
 export function browserService(closed: AbortSignal): BrowserService {
-  return getBrowserViewManager().browserOverLink(closed);
+  return withHostClocksCompared(
+    getBrowserViewManager().browserOverLink(closed),
+  );
 }

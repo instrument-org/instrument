@@ -60,6 +60,8 @@ Main keeps the facts ([`agent-facts.ts`](../../apps/studio/src/electron-main/lib
 
 When an agent last worked in each page is main's own (`noteAgentWork` in [`agent-work.ts`](../../apps/studio/src/electron-main/browser-view/agent-work.ts)): each command an agent sends goes through main, which notes it before the page has it. It stands whatever becomes of the host, and each run hears it with the pages that are up (`registerTabGuests`), so a page an agent left a moment before its run ended keeps its minutes awake.
 
+When a page sleeps or is closed out of sight is the host's to decide, from its copy of what main reads of each page and the windows' stream of the pages they draw. Main runs the same clocks and compares the two without acting ([in-app browser](in-app-browser.md#lifetime)).
+
 ## Who may wait on whom
 
 The host may ask main at any time. Main never waits on the host while it answers it: the host is waiting on that answer, so a slow host would hold up both. What the host asks for is answered from what main has, and a value main needs from the host is told to it, or goes with the call. So main's side of the host is two files: [`tell-host.ts`](../../apps/studio/src/electron-main/lib/tell-host.ts) waits for nothing, and [`workspace-host-client.ts`](../../apps/studio/src/electron-main/lib/workspace-host-client.ts) asks.

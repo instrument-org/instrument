@@ -6,6 +6,18 @@ const KEPT = 256;
 /** When an agent last worked in each page, longest ago first. */
 const workedAt = new Map<BrowserTargetId, number>();
 
+const listeners = new Set<(targetId: BrowserTargetId) => void>();
+
+/** Calls `listener` with a page each time an agent works in it (`noteAgentWork`); answers what stops it. */
+export function onAgentWork(
+  listener: (targetId: BrowserTargetId) => void,
+): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /**
  * Notes that an agent works in a page now: a command it sends the page
  * (`isPageWork`), before the page has it, or a page it opens. Main's own,
@@ -20,6 +32,9 @@ export function noteAgentWork(targetId: BrowserTargetId): void {
       break;
     }
     workedAt.delete(oldest);
+  }
+  for (const listener of listeners) {
+    listener(targetId);
   }
 }
 

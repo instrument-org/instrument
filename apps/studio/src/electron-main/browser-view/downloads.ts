@@ -16,7 +16,7 @@ import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
 import { log } from "./log";
-import { openingOfPage } from "./page-sessions";
+import { notePageShown, openingOfPage } from "./page-sessions";
 import { agentDownloadsFolder, notePageDownload } from "./workspace-browser";
 
 /**
@@ -442,6 +442,10 @@ export function routeGuestDownloads(
     const agentFolder = agentStartedIt
       ? agentFolderOf(entry.targetId)
       : undefined;
+    // Its tab shows what it did before, whose next download is its own.
+    if (keptTab !== undefined) {
+      notePageShown(entry.targetId);
+    }
     const owner =
       asked === "saveAs"
         ? "asked"

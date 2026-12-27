@@ -1595,6 +1595,12 @@ describe("a page an agent asked for at an address", () => {
     trigger(item, entry);
     return {
       agentTabBecameDownload,
+      /** Another download the same page starts. */
+      downloadAgain: () => {
+        const next = makeFakeItem();
+        trigger(next, entry);
+        return next;
+      },
       item,
       noted,
       savedAt: path.join(folder, "report.pdf"),
@@ -1645,6 +1651,19 @@ describe("a page an agent asked for at an address", () => {
     expect(noted).toEqual([
       { keptTab: "tab-1", opening: ADDRESS, path: savedAt, state: "running" },
     ]);
+  });
+
+  it("downloads as a page like any once its tab went back to what it showed before", () => {
+    const goBack = vi.fn(() => "tab-1");
+    const { downloadAgain, item, noted } = opened({ goBack });
+    item.emit("done", {}, "completed");
+    const notedOfFile = noted.length;
+
+    const next = downloadAgain();
+
+    expect(next.savePath).toBe(path.join(home.downloads, "report.pdf"));
+    expect(noted).toHaveLength(notedOfFile);
+    expect(goBack).toHaveBeenCalledOnce();
   });
 
   it("closes a tab that had nothing to go back to", () => {

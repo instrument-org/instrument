@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   log: [] as object[],
   /** What a billing status read answers now: "offline" for no answer. */
   reads: undefined as string | undefined,
+  /** How a save of the default ends. */
+  saves: () => Promise.resolve(),
   standsInFor: undefined as string | undefined,
   token: undefined as string | undefined,
 }));
@@ -155,7 +157,7 @@ beforeEach(() => {
       save: (uri, { standsInFor }) => {
         state.defaultURI = uri;
         state.standsInFor = standsInFor;
-        return Promise.resolve();
+        return state.saves();
       },
     },
   });
@@ -166,8 +168,44 @@ beforeEach(() => {
   state.lastRead = undefined;
   state.log = [];
   state.reads = undefined;
+  state.saves = () => Promise.resolve();
   state.standsInFor = undefined;
   state.token = undefined;
+});
+
+describe("a default the app sets that isn't saved", () => {
+  beforeEach(() => {
+    state.connected = ["chatgpt-account"];
+    state.saves = () => Promise.reject(new Error("disk full"));
+  });
+
+  it("is neither named to the sign-in nor put in the history", async () => {
+    await expect(
+      setAccountDefaultModel({ provider: "chatgpt" }),
+    ).resolves.toBeUndefined();
+    expect(state.log).toEqual([]);
+  });
+
+  it("is not over before its save is", async () => {
+    let failSave = () => {};
+    state.saves = () =>
+      new Promise((_resolve, reject) => {
+        failSave = () => {
+          reject(new Error("disk full"));
+        };
+      });
+    let isOver = false;
+    const set = setDefaultModel({ replacing: "nothing" }).then(() => {
+      isOver = true;
+    });
+    await vi.waitFor(() => {
+      expect(state.defaultURI).toBe(gpt.uri);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(isOver).toBe(false);
+    failSave();
+    await set;
+  });
 });
 
 describe("setDefaultModel after an Instrument sign-in", () => {
@@ -364,13 +402,13 @@ describe("a default that took Auto's place, when a plan starts", () => {
   it("goes back to Auto, as the app's change, where the trial had ended", async () => {
     await connectedIn("trial-ended");
 
-    endDefaultModelStandIn(PAID);
+    await endDefaultModelStandIn(PAID);
     expect(state.defaultURI).toBe(auto.uri);
     expect(state.log.at(-1)).toMatchObject({ by: "app", value: auto.uri });
 
     // Put back once: ChatGPT picked on the plan is the person's.
     await saveDefaultModelAsPerson(gpt.uri);
-    endDefaultModelStandIn(PAID);
+    await endDefaultModelStandIn(PAID);
     expect(state.defaultURI).toBe(gpt.uri);
   });
 
@@ -380,13 +418,13 @@ describe("a default that took Auto's place, when a plan starts", () => {
     { state: "payment-failed", tier: "paid" },
   ])("stays while the account is $tier and $state", async (account) => {
     await connectedIn("trial-ended");
-    endDefaultModelStandIn(account);
+    await endDefaultModelStandIn(account);
     expect(state.defaultURI).toBe(gpt.uri);
   });
 
   it("stays where the account never had a trial", async () => {
     await connectedIn("plan-required");
-    endDefaultModelStandIn(PAID);
+    await endDefaultModelStandIn(PAID);
     expect(state.defaultURI).toBe(gpt.uri);
   });
 
@@ -394,7 +432,7 @@ describe("a default that took Auto's place, when a plan starts", () => {
     defaultSetBy("person");
     await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri });
     await saveDefaultModelAsPerson(gpt.uri);
-    endDefaultModelStandIn(PAID);
+    await endDefaultModelStandIn(PAID);
     expect(state.defaultURI).toBe(auto.uri);
   });
 
@@ -402,14 +440,14 @@ describe("a default that took Auto's place, when a plan starts", () => {
     defaultSetBy("person");
     await saveDefaultModelAsPerson(gpt.uri);
     await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri });
-    endDefaultModelStandIn(PAID);
+    await endDefaultModelStandIn(PAID);
     expect(state.defaultURI).toBe(auto.uri);
   });
 
   it("stays on a model the person chose since", async () => {
     await connectedIn("trial-ended");
     await saveDefaultModelAsPerson(keyModel.uri);
-    endDefaultModelStandIn(PAID);
+    await endDefaultModelStandIn(PAID);
     expect(state.defaultURI).toBe(keyModel.uri);
   });
 });

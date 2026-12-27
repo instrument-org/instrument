@@ -33,28 +33,41 @@ function stored() {
  * a sign-out, a key added): the action log keeps it as the app's change, and
  * only a choice that changed the default. A model that takes the place of one
  * of Instrument's once the trial has ended stands in for it until a plan
- * starts (`endDefaultModelStandIn`).
+ * starts (`endDefaultModelStandIn`). Settles once it is saved, answering
+ * whether the model is the default; a save that failed is reported.
  */
-function setDefaultModelAsApp(modelURI: AIGatewayModelURI.Type) {
+async function setDefaultModelAsApp(
+  modelURI: AIGatewayModelURI.Type,
+): Promise<boolean> {
   const config = getWorkspaceConfig();
   const existingDefault = stored().modelURI;
-  if (existingDefault === modelURI || !config.storedDefaultModel) {
-    return;
+  if (existingDefault === modelURI) {
+    return true;
+  }
+  if (!config.storedDefaultModel) {
+    return false;
   }
   const standsIn =
     existingDefault !== undefined &&
     isInstrumentModel(existingDefault) &&
     !isInstrumentModel(modelURI) &&
     config.accountState?.lastRead() === "trial-ended";
-  void config.storedDefaultModel
-    .save(modelURI, standsIn ? { standsInFor: existingDefault } : {})
-    .catch(config.captureException);
+  try {
+    await config.storedDefaultModel.save(
+      modelURI,
+      standsIn ? { standsInFor: existingDefault } : {},
+    );
+  } catch (error) {
+    config.captureException(error);
+    return false;
+  }
   recordAction({
     by: "app",
     kind: "setting",
     name: DEFAULT_MODEL_SETTING,
     value: modelWords(modelURI),
   });
+  return true;
 }
 
 /**
@@ -62,13 +75,13 @@ function setDefaultModelAsApp(modelURI: AIGatewayModelURI.Type) {
  * account has a plan that runs it. Only where the default stands in for it:
  * one the person chose in the meantime stays.
  */
-export function endDefaultModelStandIn(account: {
+export async function endDefaultModelStandIn(account: {
   state: string;
   tier: string;
-}) {
+}): Promise<void> {
   const original = stored().standsInFor;
   if (original && account.tier === "paid" && !holdsBackModels(account)) {
-    setDefaultModelAsApp(original);
+    await setDefaultModelAsApp(original);
   }
 }
 
@@ -182,7 +195,8 @@ const ACCOUNT_DEFAULTS: Record<
  * Signing in to an account is asked for to use its plan, so it makes the
  * account's model the default (`ACCOUNT_DEFAULTS`). `accountId` picks the
  * account, the first of its kind when left out. Answers with the model's
- * name, so the sign-in can say what changed.
+ * name, so the sign-in can say what changed, or with nothing where it isn't
+ * the default.
  */
 export async function setAccountDefaultModel({
   accountId,
@@ -213,8 +227,9 @@ export async function setAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelAsApp(chosen.uri);
-  return chosen.name.trim();
+  return (await setDefaultModelAsApp(chosen.uri))
+    ? chosen.name.trim()
+    : undefined;
 }
 
 /** Which chosen default `setDefaultModel` may replace: any, only one of ours, or none. */
@@ -270,7 +285,7 @@ export async function setDefaultModel({
   }
 
   if (selectedModel) {
-    setDefaultModelAsApp(selectedModel.uri);
+    await setDefaultModelAsApp(selectedModel.uri);
   }
 }
 

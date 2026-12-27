@@ -48,7 +48,7 @@ export const models = {
     .input(type<{ account: { state: string; tier: string } }>())
     .handler(async ({ input }) => {
       await readMainConnections();
-      endDefaultModelStandIn(input.account);
+      await endDefaultModelStandIn(input.account);
     }),
   /** Whether the default counts as chosen (`isDefaultModelChosen`). */
   isDefaultChosen: base

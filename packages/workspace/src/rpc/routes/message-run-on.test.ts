@@ -1,5 +1,6 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
+import { errAsync } from "neverthrow";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,7 +9,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { onAgentNews } from "../../lib/agent-news";
 import { ChatReads } from "../../lib/chat-reads";
 import { getChatInfo } from "../../lib/chat-info";
+import { ChatWrites } from "../../lib/chat-writes";
 import { makeDraftFolder } from "../../lib/drafts/draft-folder";
+import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
 import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
 import {
@@ -17,6 +20,7 @@ import {
 } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { TypedError } from "../../lib/errors";
 import { chatFor } from "../../test/helpers/chat-record";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { type WorkspaceRPCContext } from "../base";
@@ -197,6 +201,62 @@ it("sends to the computer the chat's turn is on, and refuses one for a third", a
     DEVICE_B,
     DEVICE_B,
   ]);
+});
+
+it.each([
+  [
+    "asks the other computer for a message stored by a send that failed to ask it",
+    async (send: () => Promise<unknown>) => {
+      const asking = vi
+        .spyOn(ChatWrites, "deviceAsk")
+        .mockReturnValueOnce(
+          errAsync(new TypedError.Storage("The disk is full")),
+        );
+      await expect(send()).rejects.toThrow();
+      asking.mockRestore();
+    },
+  ],
+  [
+    "asks the other computer once for a message whose send a run ended under after asking",
+    async (send: () => Promise<unknown>) => {
+      await send();
+      // What is under way goes with the run.
+      forgetDraft("draft-1");
+    },
+  ],
+])("%s, sent again from its draft", async (_name, sendFirst) => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const send = () =>
+    call(
+      message.create,
+      {
+        fromDraft: "draft-1",
+        id: chatId,
+        modelURI,
+        prompt: "Sort the receipts.",
+        runOn: { device: DEVICE_B, model: SONNET },
+      },
+      { context: context() },
+    );
+  await sendFirst(send);
+
+  expect(await send()).toEqual({ sessionId });
+
+  const { messages } = (
+    await ChatReads.history({ chatId, sessionId })
+  )._unsafeUnwrap();
+  expect(messages).toHaveLength(1);
+  const asks = (
+    await ChatReads.deviceAsks({ chatId, sessionId })
+  )._unsafeUnwrap();
+  expect(asks.map(({ ask }) => [ask.device, ask.turn])).toEqual([
+    [DEVICE_B, { message: messages[0]?.id, model: SONNET }],
+  ]);
+  // Its draft is kept until the turn there ends, for Undo send to give back.
+  expect(draftsUnderWayIn(chatId)).toEqual(["draft-1"]);
+  expect(sent).toEqual([]);
+  forgetDraft("draft-1");
 });
 
 it("carries folders in the Instrument folder and in the draft's folder, and refuses one outside", async () => {

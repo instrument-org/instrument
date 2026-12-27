@@ -51,6 +51,7 @@ import {
   noteDraftWaits,
   noteDraftWritten,
   sendingDraft,
+  type WrittenDraft,
 } from "../../lib/drafts/under-way";
 import { tellApp } from "../../lib/agent-news";
 import { bareLinksIn } from "../../lib/tell-app-of-chats";
@@ -63,6 +64,7 @@ import {
   askBegunTurnsToStop,
   askTurnElsewhere,
   computerOnTurn,
+  isTurnAskedFor,
 } from "../../lib/chat/turns-elsewhere";
 import { listedOn } from "../../lib/chat/listed-on";
 import { cutOffElsewhereNote } from "../../model-text/notes/cut-off-elsewhere-model-text";
@@ -250,8 +252,9 @@ function noteWritten({
 /**
  * Sends a message, and safe to repeat for one draft (`fromDraft`): a send of
  * a draft whose message is written, or waits for a turn to end, answers as
- * the first did. A message an ended run of this process stored and nothing
- * answered has its turn started here.
+ * the first did. A message an ended run of this process stored, or a send
+ * that failed after storing it, and nothing answered has its turn started
+ * here, or asked of the computer it goes to.
  */
 const create = base
   .input(
@@ -384,6 +387,18 @@ const create = base
             });
           }
 
+          /** Notes that the draft's message is one an earlier send of it stored. */
+          const noteStored = (
+            draftId: string,
+            message: Pick<WrittenDraft, "messageId" | "sessionId">,
+          ) => {
+            noteDraftWritten(draftId, chatId, {
+              links: bareLinksIn(prompt),
+              messageId: message.messageId,
+              sessionId: message.sessionId,
+            });
+          };
+
           /**
            * The send for another computer: the chat and the message written
            * here, with nothing of this computer's, and that computer asked to
@@ -402,6 +417,14 @@ const create = base
             },
             modelURI: AIGatewayModelURI.Type,
           ) => {
+            const askFor = (messageId: StoreId.Message) =>
+              askTurnElsewhere({
+                chatId,
+                ...(choice ? { choice } : {}),
+                device,
+                message: messageId,
+                ...(listed ? { model: listed } : {}),
+              });
             // What goes there is named by its place in the Instrument folder,
             // or copied along; a place outside it means nothing there.
             const outside = (at: string) =>
@@ -439,6 +462,15 @@ const create = base
             const kept = await setChatComputer(chatId, device);
             if (kept.isErr()) {
               throw toORPCError(kept.error, errors);
+            }
+            // Stored by a send that ended, or failed, before it asked that
+            // computer or before its answer was heard.
+            if (fromDraft !== undefined && stored !== undefined) {
+              noteStored(fromDraft, stored);
+              if (!(await isTurnAskedFor(chatId, stored.messageId))) {
+                await askFor(stored.messageId);
+              }
+              return { sessionId: stored.sessionId };
             }
             const sending = await withDraftFolder({
               files,
@@ -479,13 +511,7 @@ const create = base
               message,
               words: prompt,
             });
-            await askTurnElsewhere({
-              chatId,
-              ...(choice ? { choice } : {}),
-              device,
-              message: message.id,
-              ...(listed ? { model: listed } : {}),
-            });
+            await askFor(message.id);
             return { sessionId: chatSession.value.id };
           };
 
@@ -498,11 +524,10 @@ const create = base
                   prompt,
                   sessionId: sessionId ?? sessionOfChat(chatId),
                 });
-          const goesElsewhere = runOn !== undefined || onTurn !== undefined;
           if (
             fromDraft !== undefined &&
             stored !== undefined &&
-            (goesElsewhere || !stored.isUnanswered)
+            !stored.isUnanswered
           ) {
             draftAnswered(fromDraft, chatId);
             return { answered: true as const, sessionId: stored.sessionId };
@@ -543,11 +568,7 @@ const create = base
           // Stored by a send its process ended under, before the turn it was to
           // start, or before that turn answered it.
           if (fromDraft !== undefined && stored !== undefined) {
-            noteDraftWritten(fromDraft, chatId, {
-              links: bareLinksIn(prompt),
-              messageId: stored.messageId,
-              sessionId: stored.sessionId,
-            });
+            noteStored(fromDraft, stored);
             context.workspaceRef.runTurn({
               id,
               ifIdle: true,

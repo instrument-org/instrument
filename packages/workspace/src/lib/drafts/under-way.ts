@@ -22,7 +22,7 @@ interface DraftUnderWay {
 }
 
 /** A draft's message, once it is in its chat. */
-interface WrittenDraft {
+export interface WrittenDraft {
   /** What of its folder the message took, where this process wrote it. */
   carried?: SentFromDraft;
   /** The addresses in its words with no words of their own. */

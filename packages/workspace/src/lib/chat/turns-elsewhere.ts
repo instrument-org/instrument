@@ -150,6 +150,16 @@ async function turnAskStates(
   });
 }
 
+/** Whether any computer was asked to run the chat's turn for the message, however that ask stands. */
+export async function isTurnAskedFor(
+  chatId: ChatId,
+  message: StoreId.Message,
+): Promise<boolean> {
+  return (await turnAskStates(chatId)).some(
+    ({ ask }) => ask.turn.message === message,
+  );
+}
+
 /** Takes a turn ask back, so the computer it named no longer runs it. */
 export async function withdrawTurnAsk(
   chatId: ChatId,

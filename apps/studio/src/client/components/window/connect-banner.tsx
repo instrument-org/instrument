@@ -290,7 +290,7 @@ export function useAddOnSite(
   // it is set up.
   const onSite = offer.signInKind !== undefined;
   const setUp = useMutation(
-    rpcClient.apps.setUp.mutationOptions({
+    rpcClient.workspace.apps.setUp.mutationOptions({
       onError: (error) => {
         onFailed?.();
         toast.error(`Couldn’t add ${offer.name}`, { cause: error });

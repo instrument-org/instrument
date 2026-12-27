@@ -7,7 +7,6 @@ import {
   type ConnectionPatch,
   nameAppAccount,
   recordConnection,
-  recordSiteSeen,
 } from "../../apps/connection";
 import { noteSignInReplaced, watchSignIn } from "../../apps/sign-in-watch";
 import { getWorkspaceConfig } from "../../workspace-config";
@@ -28,22 +27,19 @@ import {
 import { credentialOrigin } from "../../apps/origin-bound";
 import { type GivenKey } from "../../apps/keys";
 import { KeyFileError } from "../../model-access/key-store";
-import { keyBase } from "./key-base";
+import { keyBase } from "../../../rpc/key-base";
 import { computersConnectedOn, signInsOn } from "../../apps/elsewhere";
-import {
-  askMacosForBundledApp,
-  connectionsAsMacosSays,
-} from "../../apps/mac-app";
+import { connectionsAsMacosSays } from "../../apps/mac-app";
 import { isMcpManifest } from "../../apps/manifest";
 import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
 import { toWireError } from "../../bash-worker/protocol";
+import { signedInOnSite } from "../../apps/settle-connection";
 import { markSignedOutOfSite } from "../../apps/signed-out-of-site";
 import { removeLocalServer } from "../../apps/mcp/local-server";
 import { withAppMcpClient } from "../../apps/mcp/run";
 import {
   addWay,
   setUpAgainIfUnreachable,
-  setUpFromDirectory,
   setUpSite,
   switchWayIn,
 } from "../../apps/set-up";
@@ -230,9 +226,6 @@ export const apps = {
         new Set(input.taken),
       ),
     ),
-  askMacosForBundledApp: base
-    .input(type<{ manifest: Parameters<typeof askMacosForBundledApp>[0] }>())
-    .handler(({ input }) => askMacosForBundledApp(input.manifest)),
   /**
    * Runs one of an MCP app's tools for the inspector, refused unless the
    * server marks it as a read, checked against a fresh listing on the same
@@ -365,14 +358,6 @@ export const apps = {
         },
       );
     }),
-  recordSiteSeen: base
-    .input(
-      type<{
-        seen: Parameters<typeof recordSiteSeen>[1];
-        slug: string;
-      }>(),
-    )
-    .handler(({ input }) => recordSiteSeen(input.slug, input.seen)),
   removeApp: base
     .input(type<{ slug: Parameters<typeof removeApp>[0] }>())
     .handler(({ input }) => removeApp(input.slug)),
@@ -459,16 +444,6 @@ export const apps = {
     .handler(({ input, signal }) =>
       setUpAgainIfUnreachable(input.slug, signal),
     ),
-  setUpFromDirectory: base
-    .input(
-      type<
-        Pick<
-          Parameters<typeof setUpFromDirectory>[0],
-          "address" | "slug" | "way"
-        >
-      >(),
-    )
-    .handler(({ input, signal }) => setUpFromDirectory({ ...input, signal })),
   setUpSite: base
     .input(type<Parameters<typeof setUpSite>[0]>())
     .handler(({ input }) => setUpSite(input)),
@@ -486,6 +461,16 @@ export const apps = {
           ),
         ),
     ),
+  /** The person said they signed in on the app's site, whose sign-in left cookies on `cookieSites` (`signedInOnSite`). */
+  signedInOnSite: base
+    .input(type<Parameters<typeof signedInOnSite>[1] & { slug: string }>())
+    .handler(async ({ errors, input: { slug, ...signedIn } }) => {
+      const loaded = await loadApp(slug);
+      if (loaded.isErr()) {
+        throw errors.NOT_FOUND({ message: loaded.error.message });
+      }
+      await signedInOnSite(loaded.value, signedIn);
+    }),
   signInsOn: base
     .input(type<{ device: Parameters<typeof signInsOn>[0] }>())
     .handler(({ input }) => signInsOn(input.device)),

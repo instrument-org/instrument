@@ -75,12 +75,9 @@ import {
   catalogOtherWays,
   directoryKeyWay,
   wayOfApp,
-  bundledMacApp,
-  macosRefusalError,
   type AppInfo,
   type AppOffer,
   type AppSlug,
-  type AppTestReport,
   shownAppName,
   DeviceIdSchema,
   splitWay,
@@ -108,15 +105,12 @@ import { z } from "zod";
 
 import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
-import {
-  AppStatusSchema,
-  settleConnection,
-  statusOf,
-} from "../../lib/app-connection";
+import { AppStatusSchema, statusOf } from "../../lib/app-connection";
 import { usedInBrowser } from "@/electron-main/browser-view/browser-sites";
 import { readSiteNames } from "@/electron-main/browser-view/site-names";
 import { siteAppName } from "@/electron-main/lib/site-app-name";
 import {
+  dropSignInCookies,
   finishSignInCookies,
   startSignInCookies,
 } from "@/electron-main/browser-view/sign-in-cookies";
@@ -1339,13 +1333,6 @@ async function appName(slug: string): Promise<string> {
   return loaded.app?.name ?? slug;
 }
 
-/** An app answered on a card or a page: the chat, for a card, which hears the answer. */
-const AnsweredOnCardSchema = z.object({
-  /** The chat whose card this was answered on, which hears the answer. */
-  chatId: ChatIdSchema.optional(),
-  slug: AppSlugSchema,
-});
-
 /**
  * Start a sign-in. Hands the authorization page's address back rather than
  * opening it: the window opens it in its own browser, where the callback
@@ -1750,100 +1737,6 @@ const replaceCredential = base
   });
 
 /**
- * The user lets a local app's server run on this machine, from the card or
- * its page. The approval is pinned to the manifest they saw, so one that has
- * come to run something else since the words were shown is refused, and the
- * card shows what it runs now. The test that follows installs the package and
- * starts the server for the first time.
- */
-const allow = base
-  .input(
-    AnsweredOnCardSchema.extend({
-      /** What the card said would run (the list's `runs`), for a server it named. */
-      allowedToRun: z.string().optional(),
-    }),
-  )
-  .handler(async ({ errors, input, signal }) => {
-    const host = hostClient().internal;
-    const loaded = await host.appStore.loadApp({ slug: input.slug });
-    if (loaded.app === undefined) {
-      throw errors.NOT_FOUND({ message: loaded.error.message });
-    }
-    const { manifest, name } = loaded.app;
-    if (
-      manifest.type === "mcp-local" &&
-      manifest.runtime !== "bundled" &&
-      input.allowedToRun !== describeLocalLaunch(manifest, name)
-    ) {
-      await host.appStore.appChanged({ slug: input.slug });
-      throw errors.API_ERROR({
-        message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
-      });
-    }
-    if (input.chatId !== undefined) {
-      await host.chatInfo.waitInChat({
-        chatId: input.chatId,
-        slug: input.slug,
-      });
-    }
-    return allowApp(input.slug, loaded.app, signal);
-  });
-
-/**
- * Lets the app's server run and tests it. One of the Mac's own apps asks
- * macOS first, raising its prompt while the person is here pressing
- * Connect, and stays unconnected when macOS keeps the app out.
- */
-async function allowApp(
-  slug: AppSlug,
-  { manifest, manifestHash }: { manifest: AppManifest; manifestHash: string },
-  signal: AbortSignal | undefined,
-): Promise<AppTestReport> {
-  const host = hostClient().internal;
-  const macApp = bundledMacApp(manifest);
-  if (
-    macApp !== undefined &&
-    (await host.apps.askMacosForBundledApp({ manifest })) === "denied"
-  ) {
-    const detail = macosRefusalError(macApp);
-    await settleConnection(slug, { error: detail, status: "failed" });
-    return {
-      checks: [{ detail, name: "macos", status: "fail" }],
-      passed: false,
-      slug,
-    };
-  }
-  await settleConnection(slug, {
-    approvedManifestHash: manifestHash,
-    status: "needs-approval",
-  });
-  const report = await host.apps.runAppTest(
-    // An install from a registry runs the first time, so this waits on the
-    // network rather than on a request to a service that is already up.
-    { slug, timeoutMs: 180_000 },
-    { signal },
-  );
-  const failure = report.checks.find((check) => check.status === "fail");
-  // Allowed, and the server reads a key the user has yet to give: the same
-  // card asks for it, so there is nothing to tell the chat yet.
-  if (failure?.name === "credential") {
-    return report;
-  }
-  await host.appStore.appChanged({
-    happened: {
-      detail: report.passed
-        ? manifest.type === "cli"
-          ? undefined
-          : "its server was installed and started"
-        : failure?.detail.split("\n")[0],
-      event: report.passed ? "connected" : "failed",
-    },
-    slug,
-  });
-  return report;
-}
-
-/**
  * A web app's site opened in a tab of the window's browser for its sign-in,
  * or that tab shown again: the browser's cookies are read now, unless the
  * sign-in in that tab already read them, so the sign-in's end can name the
@@ -1865,142 +1758,48 @@ const startWebSignIn = base
   });
 
 /**
- * "Done signing in" on an app's site: the user's word is all there is, since
- * nothing here can see a session in the browser. For a web app it is the
- * whole of the connection, pinned to the manifest as it stands, so a site the
- * agent moves the app to later asks again; the chat is woken the way a
- * finished sign-in wakes it, with the other sites the sign-in left cookies
- * on. For an app that connects directly it is only its site, seen signed in
- * by the person on this computer, and its connection stays as it is.
+ * A web app's sign-in in the window's browser ended without connecting, as
+ * by Not now on its card, so what was read as it started is let go.
  */
-const markWebSignedIn = base
-  .input(AnsweredOnCardSchema)
-  .handler(async ({ errors, input }) => {
-    const host = hostClient().internal;
-    const loaded = await host.appStore.loadApp({ slug: input.slug });
-    if (loaded.app === undefined) {
-      throw errors.NOT_FOUND({ message: loaded.error.message });
-    }
-    const { manifest, manifestHash } = loaded.app;
-    if (manifest.type !== "web") {
-      await host.apps.recordSiteSeen({
-        seen: { by: "person", manifest, manifestHash, state: "signed-in" },
-        slug: input.slug,
-      });
-      return;
-    }
-    if (input.chatId !== undefined) {
-      await host.chatInfo.waitInChat({
-        chatId: input.chatId,
-        slug: input.slug,
-      });
-    }
-    // The directory's addresses too, for an app set up before it named a
-    // sign-in page.
-    const entry = catalogEntryForApp(input.slug, manifest);
-    const cookieSites = await finishSignInCookies(
-      input.slug,
-      [manifest.url, manifest.signIn, entry?.home, entry?.signIn].filter(
-        (address) => address !== undefined,
-      ),
-    );
-    await settleConnection(input.slug, {
-      manifestHash: loaded.app.manifestHash,
-      ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
-      status: "connected",
-    });
+const stopWebSignIn = base
+  .input(z.object({ slug: AppSlugSchema }))
+  .handler(({ input }) => {
+    dropSignInCookies(input.slug);
   });
 
 /**
- * Connect on a service the directory lists, with no conversation: the
- * directory's own way in, written as an app that waits on the user's
- * sign-in, key, or go-ahead, or connected outright when it wants none.
- * `signsIn` when it waits on a sign-in, which the press that set it up
- * starts. Answers `agent` when the directory cannot finish it alone, for the
- * caller to ask the agent instead. `way` names the one of the service's
- * ways to set it up on, where it is not the first: `site`, from a press on
- * the service's own page, sets a service that signs in directly up on its
- * site, and `token`, from "Use a key instead" on the service's page, sets
- * it up on the key the directory lists beside its sign-in. `add`,
- * from Add on that page, puts the app in the workspace's apps at once,
- * waiting on nothing: a chat that uses it looks at the site and asks for a
- * sign-in only if it loads signed out. `allowedToRun`, from Connect on a
- * card that said what the service's server would run on this computer, is
- * the go-ahead to run it: the app connects once whatever else it waits on
- * is done, with no card asking to allow it.
+ * "Done signing in" on an app's site (`signedInOnSite`), told to the
+ * workspace with the other sites a web app's sign-in left cookies on, which
+ * only the browser here says.
  */
-const setUp = base
+const markWebSignedIn = base
   .input(
     z.object({
-      add: z.boolean().optional(),
-      /** The page Add was pressed on (`setUpFromDirectory`). */
-      address: z.string().optional(),
-      /**
-       * The person's go-ahead to run the service's server on this computer:
-       * what the card they pressed Connect on said would run (the entry's
-       * `localServer.runs`).
-       */
-      allowedToRun: z.string().optional(),
-      slug: z.string(),
-      way: z.string().optional(),
+      /** The chat whose card this was answered on, which hears the answer. */
+      chatId: ChatIdSchema.optional(),
+      slug: AppSlugSchema,
     }),
   )
-  .output(
-    z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("agent") }),
-      z.object({
-        kind: z.literal("set-up"),
-        signsIn: z.boolean(),
-        slug: z.string(),
-      }),
-    ]),
-  )
-  .handler(async ({ input, signal }) => {
-    const host = hostClient().internal;
-    const result = await host.apps.setUpFromDirectory(
-      { address: input.address, slug: input.slug, way: input.way },
-      { signal },
-    );
-    if (result.kind === "agent") {
-      return result;
+  .handler(async ({ errors, input }) => {
+    const { apps: hostApps, appStore } = hostClient().internal;
+    const loaded = await appStore.loadApp({ slug: input.slug });
+    if (loaded.app === undefined) {
+      throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    if (input.add === true) {
-      await host.apps.addAppToWorkspace({ slug: result.slug });
-      await host.apps.dropServiceToSetUp({ service: input.slug });
-      await host.appStore.appChanged({ slug: result.slug });
-    }
-    const loaded = await host.appStore.loadApp({ slug: result.slug });
-    const standing = (await host.appStore.readConnection({ slug: result.slug }))
-      ?.status;
-    if (loaded.app !== undefined && standing !== "connected") {
-      const { manifest, manifestHash, name } = loaded.app;
-      // A server that runs here is allowed by a Connect pressed on a card
-      // that said what runs, and only for the setup those words describe:
-      // any other press leaves the go-ahead to the app's own card.
-      const isAllowedToRun =
-        manifest.type === "mcp-local" &&
-        manifest.runtime !== "bundled" &&
-        input.allowedToRun === describeLocalLaunch(manifest, name);
-      if (standing === "needs-steps") {
-        // Nothing runs until the steps are done, when the test that follows
-        // the last one finds the go-ahead on record.
-        if (isAllowedToRun) {
-          await settleConnection(result.slug, {
-            approvedManifestHash: manifestHash,
-            status: "needs-steps",
-          });
-        }
-      } else if (isAllowedToRun || bundledMacApp(manifest) !== undefined) {
-        // One of the Mac's own apps has nothing to give but the go-ahead,
-        // and pressing Connect is that: macOS is asked and the app connected
-        // now. One that waits on steps (a Mac app to install first) is asked
-        // for on its card once they are done.
-        await allowApp(result.slug, loaded.app, signal);
-      }
-    }
-    const status = (await host.appStore.readConnection({ slug: result.slug }))
-      ?.status;
-    return { ...result, signsIn: status === "needs-sign-in" };
+    const { manifest } = loaded.app;
+    // The directory's addresses too, for an app set up before it named a
+    // sign-in page.
+    const entry = catalogEntryForApp(input.slug, manifest);
+    const cookieSites =
+      manifest.type === "web"
+        ? await finishSignInCookies(
+            input.slug,
+            [manifest.url, manifest.signIn, entry?.home, entry?.signIn].filter(
+              (address) => address !== undefined,
+            ),
+          )
+        : [];
+    await hostApps.signedInOnSite({ ...input, cookieSites });
   });
 
 /**
@@ -2113,46 +1912,6 @@ const rename = base
     const host = hostClient().internal;
     await host.apps.renameApp({ name: input.name, slug: input.slug });
     await host.appStore.appChanged({ slug: input.slug });
-  });
-
-/**
- * "Not now" on the card. A row asking for X's Grok plan turns the plan down
- * on the cards waiting on it, and leaves the app's own connection, which
- * is its site's. So does one asking for its saved key to go to further
- * addresses, which stays going where it went.
- */
-const dismiss = base
-  .input(
-    z.object({
-      /** For a row asking for the app's saved key to go to further addresses. */
-      hosts: z.array(z.string()).min(1).optional(),
-      /** For a row asking for the Grok plan the app's search runs on. */
-      plan: z.literal("grok").optional(),
-      slug: AppSlugSchema,
-    }),
-  )
-  .handler(async ({ input }) => {
-    if (input.plan !== undefined) {
-      await hostClient().internal.appStore.appChanged({
-        happened: { event: "declined", plan: input.plan },
-        slug: input.slug,
-      });
-      return;
-    }
-    if (input.hosts !== undefined) {
-      const { appConnections, appStore } = hostClient().internal;
-      await appConnections.recordHostsAnswered({
-        answer: "declined",
-        hosts: input.hosts,
-        slug: input.slug,
-      });
-      await appStore.appChanged({
-        happened: { event: "declined", hosts: input.hosts },
-        slug: input.slug,
-      });
-      return;
-    }
-    await settleConnection(input.slug, { status: "declined" });
   });
 
 /**
@@ -2474,7 +2233,6 @@ export const apps = {
   addConnection,
   addSite,
   addToSetUp,
-  allow,
   allowKeyHosts,
   cancelOAuth,
   catalogByMeaning,
@@ -2483,7 +2241,6 @@ export const apps = {
   connectBannerShown,
   serviceAt,
   disconnect,
-  dismiss,
   dropToSetUp,
   closeReadyToSetUp,
   closeStepsCard,
@@ -2504,11 +2261,11 @@ export const apps = {
   setLook,
   replaceCredential,
   setCredential,
-  setUp,
   siteNameAt,
   startOAuth,
   startWebSignIn,
   steps,
+  stopWebSignIn,
   switchWay,
   takeStep,
   test,

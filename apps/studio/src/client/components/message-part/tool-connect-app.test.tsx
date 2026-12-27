@@ -60,12 +60,6 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      allow: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.allow,
-        }),
-      },
       allowKeyHosts: {
         mutationOptions: (options: object) => ({
           ...options,
@@ -73,12 +67,6 @@ vi.mock("@/client/rpc/client", async () => ({
         }),
       },
       cancelOAuth: mutation(),
-      dismiss: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.dismiss,
-        }),
-      },
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
         list: query("apps", async () => {
@@ -119,6 +107,21 @@ vi.mock("@/client/rpc/client", async () => ({
       startWebSignIn: mutation(),
     },
     workspace: {
+      apps: {
+        allow: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.allow,
+          }),
+        },
+        dismiss: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.dismiss,
+          }),
+        },
+      },
+
       grokAccount: { live: { status: query("grok", mocks.grok) } },
       providerConfig: {
         live: { disabled: query("disabled", mocks.disabled) },

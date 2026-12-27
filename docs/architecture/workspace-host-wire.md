@@ -194,7 +194,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-137 procedures only main may call, and the 205 of the window port below.
+134 procedures only main may call, and the 208 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -220,7 +220,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.appConnections.disconnectWholeApp` | call |
 | `internal.appConnections.forgetAccount` | call |
 | `internal.appConnections.namedAppAccounts` | call |
-| `internal.appConnections.recordConnection` | call |
 | `internal.appConnections.recordHostsAnswered` | call |
 | `internal.appSignIns.start` | call |
 | `internal.appSignIns.stop` | call |
@@ -238,7 +237,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.allowKeyHosts` | call |
 | `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
-| `internal.apps.askMacosForBundledApp` | call |
 | `internal.apps.callMcpTool` | call |
 | `internal.apps.computersConnectedOn` | call |
 | `internal.apps.connections` | call |
@@ -248,7 +246,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.listMcpTools` | call |
 | `internal.apps.markSignedOutOfSite` | call |
 | `internal.apps.nameAppAccount` | call |
-| `internal.apps.recordSiteSeen` | call |
 | `internal.apps.removeApp` | call |
 | `internal.apps.removeLocalServer` | call |
 | `internal.apps.renameApp` | call |
@@ -257,10 +254,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.searchAppCatalogByMeaning` | call |
 | `internal.apps.setAccountLook` | call |
 | `internal.apps.setUpAgainIfUnreachable` | call |
-| `internal.apps.setUpFromDirectory` | call |
 | `internal.apps.setUpSite` | call |
 | `internal.apps.shownKeys` | call |
 | `internal.apps.signInsOn` | call |
+| `internal.apps.signedInOnSite` | call |
 | `internal.apps.stepUndoneAfterFailedCall` | call |
 | `internal.apps.switchWayIn` | call |
 | `internal.browser.isDrivenByWorkingAgent` | call |
@@ -362,12 +359,15 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-205 procedures, served to each window on a port of its own and to main on the host port.
+208 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
 | `workspace.activity.byId` | call |
 | `workspace.activity.list` | call |
+| `workspace.apps.allow` | call |
+| `workspace.apps.dismiss` | call |
+| `workspace.apps.setUp` | call |
 | `workspace.bookmarks.markUndone` | call |
 | `workspace.browser.close` | call |
 | `workspace.browser.live.agentActivity` | stream |

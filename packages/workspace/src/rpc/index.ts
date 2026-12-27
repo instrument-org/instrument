@@ -1,4 +1,5 @@
 import { activity } from "./routes/activity";
+import { apps } from "./routes/apps";
 import { browser } from "./routes/browser";
 import { chats } from "./routes/chats";
 import { computer } from "./routes/computer";
@@ -25,6 +26,7 @@ import { window } from "./routes/window";
 
 export const router = {
   activity,
+  apps,
   browser,
   chatgptAccount,
   chats,

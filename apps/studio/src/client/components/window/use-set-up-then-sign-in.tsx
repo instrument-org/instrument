@@ -58,7 +58,7 @@ export function useSetUpThenSignIn({
     setStartsIn(undefined);
   };
   const setUp = useMutation(
-    rpcClient.apps.setUp.mutationOptions({
+    rpcClient.workspace.apps.setUp.mutationOptions({
       onError: (error) => {
         stop();
         toast.error(`Couldn’t set up ${name}`, { cause: error });

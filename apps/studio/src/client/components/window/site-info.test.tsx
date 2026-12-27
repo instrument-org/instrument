@@ -44,7 +44,6 @@ vi.mock("@/client/rpc/client", async () => {
             queryKey: ["serviceAt"],
           }),
         },
-        setUp: { mutationOptions: mutation(mocks.setUp) },
         siteNameAt: {
           queryOptions: () => ({
             queryFn: mocks.siteName,
@@ -74,6 +73,10 @@ vi.mock("@/client/rpc/client", async () => {
         },
       },
       workspace: {
+        apps: {
+          setUp: { mutationOptions: mutation(mocks.setUp) },
+        },
+
         skill: {
           list: {
             queryOptions: (options: object) => ({

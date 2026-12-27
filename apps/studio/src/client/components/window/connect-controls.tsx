@@ -260,7 +260,7 @@ export function ConnectControls({
   };
   const cancelOAuth = useMutation(rpcClient.apps.cancelOAuth.mutationOptions());
   const allow = useMutation(
-    rpcClient.apps.allow.mutationOptions({
+    rpcClient.workspace.apps.allow.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t start ${name}`, { cause: error });
       },

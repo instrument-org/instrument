@@ -47,7 +47,11 @@ vi.mock("@/client/rpc/client", async () => {
           },
         },
         remove: { mutationOptions: mutation() },
-        setUp: { mutationOptions: mutation() },
+      },
+      workspace: {
+        apps: {
+          setUp: { mutationOptions: mutation() },
+        },
       },
       preferences: {
         live: {

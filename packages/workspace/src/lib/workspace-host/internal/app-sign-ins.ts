@@ -2,7 +2,7 @@ import { type } from "@orpc/server";
 
 import { startSignIn, stopSignIn } from "../../apps/mcp/oauth-flow";
 import { crossingConnectionError } from "./apps";
-import { keyBase } from "./key-base";
+import { keyBase } from "../../../rpc/key-base";
 
 /** The sign-ins to apps with OAuth, from the press that starts one. */
 export const appSignIns = {

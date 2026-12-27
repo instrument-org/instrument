@@ -1334,7 +1334,7 @@ function AppSetUp({
     }),
   );
   const setUpOnWay = useMutation(
-    rpcClient.apps.setUp.mutationOptions({
+    rpcClient.workspace.apps.setUp.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t set up ${name}`, { cause: error });
       },
@@ -1354,7 +1354,7 @@ function AppSetUp({
   const allowFolder = useMutation({
     mutationFn: async (service: string) => {
       await allow(cloudFolders);
-      return rpcClient.apps.setUp.call({
+      return rpcClient.workspace.apps.setUp.call({
         add: true,
         slug: service,
         way: "site",

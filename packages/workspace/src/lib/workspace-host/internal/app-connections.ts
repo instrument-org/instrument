@@ -4,14 +4,12 @@ import {
   disconnectApp,
   disconnectWholeApp,
   forgetAccount,
-  type ConnectionPatch,
-  recordConnection,
   recordHostsAnswered,
 } from "../../apps/connection";
 import { namedAppAccounts } from "../../apps/elsewhere";
 import { type AppSlug } from "../../apps/manifest";
 import { base } from "../../../rpc/base";
-import { keyBase } from "./key-base";
+import { keyBase } from "../../../rpc/key-base";
 
 /** How main records an app's sign-ins and connections. */
 export const appConnections = {
@@ -36,15 +34,6 @@ export const appConnections = {
     .handler(({ input }) => forgetAccount(input.slug, input.answered)),
   /** Every account the workspace's apps are named with, on this computer and the others. */
   namedAppAccounts: base.handler(() => namedAppAccounts()),
-  /** Records where an app's connection moved, keeping what the patch does not name. */
-  recordConnection: base
-    .input(
-      type<{
-        patch: ConnectionPatch;
-        slug: string;
-      }>(),
-    )
-    .handler(({ input }) => recordConnection(input.slug, input.patch)),
   /** Keeps what the user said of an app's key going to further addresses. */
   recordHostsAnswered: base
     .input(

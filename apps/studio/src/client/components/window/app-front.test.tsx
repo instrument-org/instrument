@@ -511,7 +511,9 @@ describe("a service with a folder on this computer", () => {
   };
   const changes = () =>
     served.calls.filter(([route]) =>
-      ["apps.setUp", "workspace.permissions.setFolder"].includes(route),
+      ["workspace.apps.setUp", "workspace.permissions.setFolder"].includes(
+        route,
+      ),
     );
 
   it("offers the folder first, and Allow adds the app with no sign-in", async () => {
@@ -532,7 +534,7 @@ describe("a service with a folder on this computer", () => {
           "workspace.permissions.setFolder",
           { level: "allow", path: folder.path },
         ],
-        ["apps.setUp", { add: true, slug: "gmail", way: "site" }],
+        ["workspace.apps.setUp", { add: true, slug: "gmail", way: "site" }],
       ]);
     });
   });
@@ -625,9 +627,9 @@ describe("a service not yet connected", () => {
       store.set(connectsDueAtom, new Map([["gmail", { another: false }]]));
     });
     await waitFor(() => {
-      expect(served.calls.filter(([path]) => path === "apps.setUp")).toEqual([
-        ["apps.setUp", { slug: "gmail" }],
-      ]);
+      expect(
+        served.calls.filter(([path]) => path === "workspace.apps.setUp"),
+      ).toEqual([["workspace.apps.setUp", { slug: "gmail" }]]);
     });
     expect(store.get(connectsDueAtom).size).toBe(0);
   });
@@ -646,7 +648,8 @@ describe("a service reached by a server on this computer, not yet connected", ()
     tagline: "",
     tier: "listed",
   };
-  const setUps = () => served.calls.filter(([path]) => path === "apps.setUp");
+  const setUps = () =>
+    served.calls.filter(([path]) => path === "workspace.apps.setUp");
 
   function render(entry: object) {
     const { onToApps, wrap } = setUp([]);
@@ -679,7 +682,10 @@ describe("a service reached by a server on this computer, not yet connected", ()
       fireEvent.click(screen.getByRole("button", { name: "Connect" }));
       await waitFor(() => {
         expect(setUps()).toEqual([
-          ["apps.setUp", { allowedToRun: localServer.runs, slug: "stopwatch" }],
+          [
+            "workspace.apps.setUp",
+            { allowedToRun: localServer.runs, slug: "stopwatch" },
+          ],
         ]);
       });
     },
@@ -698,7 +704,9 @@ describe("a service reached by a server on this computer, not yet connected", ()
       store.set(connectsDueAtom, new Map([["stopwatch", { another: false }]]));
     });
     await waitFor(() => {
-      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+      expect(setUps()).toEqual([
+        ["workspace.apps.setUp", { slug: "stopwatch" }],
+      ]);
     });
   });
 
@@ -722,7 +730,9 @@ describe("a service reached by a server on this computer, not yet connected", ()
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => {
-      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+      expect(setUps()).toEqual([
+        ["workspace.apps.setUp", { slug: "stopwatch" }],
+      ]);
     });
   });
 });
@@ -1231,7 +1241,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(await screen.findByRole("button", { name: link }));
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
-        "apps.setUp",
+        "workspace.apps.setUp",
         { way: "token", slug: "github" },
       ]);
     });
@@ -1247,7 +1257,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: /Use the website/ }));
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
-        "apps.setUp",
+        "workspace.apps.setUp",
         { slug: "github", way: "site" },
       ]);
     });

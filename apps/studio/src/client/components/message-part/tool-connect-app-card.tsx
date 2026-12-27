@@ -130,7 +130,18 @@ export function ConnectAppCard({
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   const siteSignIns = useSiteSignIns();
   const plan = useGrokPlanRow(rows.some((row) => row.plan !== undefined));
-  const dismiss = useMutation(rpcClient.apps.dismiss.mutationOptions());
+  const stopWebSignIn = useMutation(
+    rpcClient.apps.stopWebSignIn.mutationOptions(),
+  );
+  const dismiss = useMutation(
+    rpcClient.workspace.apps.dismiss.mutationOptions({
+      onSuccess: (_said, turnedDown) => {
+        if (turnedDown.hosts === undefined && turnedDown.plan === undefined) {
+          stopWebSignIn.mutate({ slug: turnedDown.slug });
+        }
+      },
+    }),
+  );
   const appWindow = useContext(WindowContext);
 
   const appOf = (slug: string) => findApp(apps.data, slug);

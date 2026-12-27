@@ -14,7 +14,6 @@ import {
   applyServedAppCatalog,
   AppSlugSchema,
   ChatIdSchema,
-  describeLocalLaunch,
   getAppCatalog,
   newDeviceId,
 } from "@instrument-org/workspace/electron";
@@ -68,9 +67,9 @@ const mocks = vi.hoisted(() => ({
   forgetAccount: vi.fn(),
   recordConnection: vi.fn(),
   recordHostsAnswered: vi.fn((..._said: unknown[]) => Promise.resolve()),
-  recordSiteSeen: vi.fn(),
   runAppTest: vi.fn(),
   searchAppCatalogByMeaning: vi.fn((_asked: object) => Promise.resolve([])),
+  signedInOnSite: vi.fn(() => Promise.resolve()),
   startSignInCookies: vi.fn(),
   /** Whether the app's keys are saved for where its setup sends them. */
   isKeySaved: false,
@@ -78,7 +77,6 @@ const mocks = vi.hoisted(() => ({
   sendsKey: true,
   allowKeyHosts: vi.fn(),
   saveKeys: vi.fn((_saved: object) => Promise.resolve()),
-  setUpFromDirectory: vi.fn(),
   /** How an app stands on this computer, by slug, where a test says. */
   standing: new Map<
     string,
@@ -250,7 +248,6 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         mocks.allowKeyHosts(allowed);
         return Promise.resolve(mocks.sendsKey);
       },
-      askMacosForBundledApp: () => Promise.resolve(undefined),
       callMcpTool: mocks.inspectorAnswer,
       computersConnectedOn: () =>
         Promise.resolve(
@@ -277,8 +274,6 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         );
       },
       listMcpTools: mocks.inspectorAnswer,
-      recordSiteSeen: ({ seen, slug }: { seen: object; slug: string }) =>
-        mocks.recordSiteSeen(slug, seen),
       shownKeys: ({ apps: asked }: { apps: { slug: string }[] }) =>
         Promise.resolve(
           new Map(
@@ -291,6 +286,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
             ]),
           ),
         ),
+      signedInOnSite: mocks.signedInOnSite,
       signInsOn: () => Promise.resolve(mocks.signInsOn),
       runAppTest: (test: object) => mocks.runAppTest(test),
       saveKeys: mocks.saveKeys,
@@ -299,8 +295,6 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       // Its own tests are the workspace's; no app here was set up from an
       // older directory.
       setUpAgainIfUnreachable: () => Promise.resolve(false),
-      // The directory's set-up, whose own tests are the workspace's.
-      setUpFromDirectory: mocks.setUpFromDirectory,
       // The look at an app's steps, whose own tests are the workspace's.
       stepUndoneAfterFailedCall: (input: { reason?: string; slug: string }) =>
         mocks.stepUndoneAfterFailedCall(input),
@@ -685,21 +679,6 @@ describe("allowKeyHosts", () => {
     expect(mocks.recordHostsAnswered).not.toHaveBeenCalled();
     expect(mocks.appChanged.mock.calls).toEqual([["keyed"]]);
   });
-
-  it("turned down, leaves the app connected and its key where it goes", async () => {
-    await call(apps.dismiss, { hosts: [UPLOADS], slug: "keyed" }, options);
-
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
-    expect(mocks.allowKeyHosts).not.toHaveBeenCalled();
-    expect(mocks.recordHostsAnswered).toHaveBeenCalledWith(
-      "keyed",
-      [UPLOADS],
-      "declined",
-    );
-    expect(mocks.appChanged.mock.calls).toEqual([
-      ["keyed", { event: "declined", hosts: [UPLOADS] }],
-    ]);
-  });
 });
 
 describe("replaceCredential", () => {
@@ -1024,59 +1003,28 @@ describe("takeStep", () => {
 });
 
 describe("markWebSignedIn", () => {
-  it("records a web app as connected on its manifest and wakes the chat", async () => {
-    await writeApp("Google Drive", "drive", {
-      type: "web",
-      url: "https://drive.google.com",
-    });
-
-    await call(apps.markWebSignedIn, { slug: "drive" }, options);
-
-    expect(mocks.recordConnection).toHaveBeenCalledWith(
-      "drive",
-      expect.objectContaining({
-        manifestHash: expect.any(String),
-        status: "connected",
-      }),
-    );
-    expect(mocks.appChanged).toHaveBeenCalledWith("drive", {
-      event: "connected",
-    });
-  });
-
-  it("writes the other sites the sign-in left cookies on, the app's own left out", async () => {
+  it("tells the workspace the other sites a web app's sign-in left cookies on, the app's own left out", async () => {
     // Set up before the directory named Grok's sign-in page.
     await writeApp("Grok", "grok", { type: "web", url: "https://grok.com" });
     mocks.finishSignInCookies.mockResolvedValueOnce([
       { cookies: 7, site: "x.com" },
     ]);
 
-    await call(
-      apps.startWebSignIn,
-      { loadsSignIn: true, slug: "grok", tab: "tab-1" },
-      options,
-    );
     await call(apps.markWebSignedIn, { slug: "grok" }, options);
 
-    expect(mocks.startSignInCookies).toHaveBeenCalledWith("grok", "tab-1", {
-      loadsSignIn: true,
-    });
     // The directory's home and sign-in page with the app's own site.
     expect(mocks.finishSignInCookies).toHaveBeenCalledWith("grok", [
       "https://grok.com",
       "https://grok.com",
       "https://grok.com/sign-in",
     ]);
-    expect(mocks.recordConnection).toHaveBeenCalledWith(
-      "grok",
-      expect.objectContaining({
-        signInCookieSites: [{ cookies: 7, site: "x.com" }],
-        status: "connected",
-      }),
-    );
+    expect(mocks.signedInOnSite).toHaveBeenCalledWith({
+      cookieSites: [{ cookies: 7, site: "x.com" }],
+      slug: "grok",
+    });
   });
 
-  it("records only the site of an app that connects directly, signed in by the person", async () => {
+  it("reads no cookies for an app that connects directly", async () => {
     await writeApp("Slack", "slack", {
       auth: { kind: "oauth" },
       type: "mcp",
@@ -1085,13 +1033,10 @@ describe("markWebSignedIn", () => {
 
     await call(apps.markWebSignedIn, { slug: "slack" }, options);
 
-    expect(mocks.recordSiteSeen).toHaveBeenCalledWith("slack", {
-      by: "person",
-      manifest: expect.objectContaining({ type: "mcp" }),
-      manifestHash: "hash-of-slack",
-      state: "signed-in",
+    expect(mocks.signedInOnSite).toHaveBeenCalledWith({
+      cookieSites: [],
+      slug: "slack",
     });
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
     expect(mocks.finishSignInCookies).not.toHaveBeenCalled();
   });
 
@@ -1099,120 +1044,7 @@ describe("markWebSignedIn", () => {
     await expect(
       call(apps.markWebSignedIn, { slug: "gone" }, options),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(mocks.recordSiteSeen).not.toHaveBeenCalled();
-  });
-});
-
-describe("setUp", () => {
-  const RUNS = "the server that comes with Stopwatch";
-
-  const STOPWATCH = {
-    auth: { kind: "none" },
-    macApp: "com.example.stopwatch",
-    package: "Contents/MacOS/stopwatch-mcp",
-    runtime: "app",
-    type: "mcp-local",
-  } as const;
-
-  /** Stopwatch as Connect has just set it up, standing where the test says. */
-  async function setUpStopwatch(
-    standing: "needs-approval" | "needs-steps",
-    runtime: "app" | "bundled" = "app",
-  ) {
-    await writeApp("Stopwatch", "stopwatch", { ...STOPWATCH, runtime });
-    mocks.standing.set("stopwatch", standing);
-    mocks.setUpFromDirectory.mockResolvedValue({
-      kind: "set-up",
-      slug: "stopwatch",
-    });
-  }
-
-  it("keeps the go-ahead a card's Connect gave for a server while its app waits on steps, running nothing", async () => {
-    await setUpStopwatch("needs-steps");
-
-    await call(apps.setUp, { allowedToRun: RUNS, slug: "stopwatch" }, options);
-
-    expect(mocks.recordConnection.mock.calls).toEqual([
-      [
-        "stopwatch",
-        { approvedManifestHash: "hash-of-stopwatch", status: "needs-steps" },
-      ],
-    ]);
-    expect(mocks.runAppTest).not.toHaveBeenCalled();
-  });
-
-  it("runs the server at once on that go-ahead when no step is left", async () => {
-    await setUpStopwatch("needs-approval");
-
-    await call(apps.setUp, { allowedToRun: RUNS, slug: "stopwatch" }, options);
-
-    expect(mocks.recordConnection.mock.calls).toEqual([
-      [
-        "stopwatch",
-        { approvedManifestHash: "hash-of-stopwatch", status: "needs-approval" },
-      ],
-    ]);
-    expect(mocks.runAppTest).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["a Connect that said nothing of what runs", undefined, "app"],
-    ["words for another server", "the npm package stopwatch-mcp", "app"],
-    [
-      "words for one of the Mac's own apps, which macOS is asked about",
-      describeLocalLaunch({ ...STOPWATCH, runtime: "bundled" }),
-      "bundled",
-    ],
-  ] as const)(
-    "takes no go-ahead from %s",
-    async (_from, allowedToRun, runtime) => {
-      await setUpStopwatch("needs-steps", runtime);
-
-      await call(
-        apps.setUp,
-        { ...(allowedToRun && { allowedToRun }), slug: "stopwatch" },
-        options,
-      );
-
-      expect(mocks.recordConnection).not.toHaveBeenCalled();
-      expect(mocks.runAppTest).not.toHaveBeenCalled();
-    },
-  );
-});
-
-describe("allow", () => {
-  const SERVER = {
-    auth: { kind: "none" },
-    package: "timer-mcp",
-    runtime: "node",
-    type: "mcp-local",
-  } as const;
-  const RUNS = describeLocalLaunch(SERVER, "Timer");
-
-  it("runs the server the card named", async () => {
-    await writeApp("Timer", "timer", SERVER);
-    await call(apps.allow, { allowedToRun: RUNS, slug: "timer" }, options);
-    expect(mocks.recordConnection.mock.calls[0]).toEqual([
-      "timer",
-      expect.objectContaining({ approvedManifestHash: "hash-of-timer" }),
-    ]);
-    expect(mocks.runAppTest).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["the card named another server", RUNS],
-    ["the card named none", undefined],
-  ])("approves and runs nothing when %s", async (_what, allowedToRun) => {
-    await writeApp("Timer", "timer", { ...SERVER, package: "clock-mcp" });
-    await expect(
-      call(
-        apps.allow,
-        { ...(allowedToRun && { allowedToRun }), slug: "timer" },
-        options,
-      ),
-    ).rejects.toThrow(/clock-mcp/);
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
-    expect(mocks.runAppTest).not.toHaveBeenCalled();
+    expect(mocks.signedInOnSite).not.toHaveBeenCalled();
   });
 });
 

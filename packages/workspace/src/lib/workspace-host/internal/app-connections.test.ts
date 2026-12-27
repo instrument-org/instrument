@@ -1,7 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
-import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { getAppCatalog, resetServedAppCatalog } from "../../apps/catalog";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
@@ -15,33 +14,6 @@ function context(): WorkspaceRPCContext {
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
-
-beforeEach(async () => {
-  await forgetApps();
-});
-
-describe("the app connections main records through the host", () => {
-  it("records a connection the store then reads", async () => {
-    await seedApp("notes", {
-      name: "Notes",
-      setup: {
-        auth: { kind: "none" },
-        type: "mcp",
-        url: "https://mcp.example.com",
-      },
-    });
-    const { internal } = hostClientInProcess(context());
-
-    await internal.appConnections.recordConnection({
-      patch: { error: "refused", status: "needs-sign-in" },
-      slug: "notes",
-    });
-
-    expect(
-      await internal.appStore.readConnection({ slug: "notes" }),
-    ).toMatchObject({ error: "refused", status: "needs-sign-in" });
-  });
-});
 
 describe("the served app catalog main tells the host", () => {
   it("is used in the host's copy of the directory", async () => {

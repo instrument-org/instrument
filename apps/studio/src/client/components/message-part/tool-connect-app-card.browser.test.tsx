@@ -40,9 +40,7 @@ const APPS = [
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      allow: mutation(() => Promise.resolve()),
       cancelOAuth: mutation(() => Promise.resolve()),
-      dismiss: mutation(() => Promise.resolve()),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
         list: query("apps", () =>
@@ -74,6 +72,11 @@ vi.mock("@/client/rpc/client", async () => ({
       startWebSignIn: mutation(() => Promise.resolve()),
     },
     workspace: {
+      apps: {
+        allow: mutation(() => Promise.resolve()),
+        dismiss: mutation(() => Promise.resolve()),
+      },
+
       grokAccount: {
         live: {
           status: query("grok", () => Promise.resolve({ accounts: [] })),

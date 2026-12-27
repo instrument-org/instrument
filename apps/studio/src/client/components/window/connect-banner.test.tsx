@@ -79,8 +79,12 @@ vi.mock("@/client/rpc/client", async () => {
             queryKey: ["serviceAt", options.input],
           }),
         },
-        setUp: { mutationOptions: mutation(mocks.setUp) },
         startOAuth: { mutationOptions: mutation(mocks.startOAuth) },
+      },
+      workspace: {
+        apps: {
+          setUp: { mutationOptions: mutation(mocks.setUp) },
+        },
       },
       preferences: {
         live: {

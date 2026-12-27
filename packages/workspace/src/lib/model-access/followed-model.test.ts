@@ -53,6 +53,8 @@ const here = vi.hoisted(() => ({
   /** The Instrument account's state, as the platform says it. */
   accountState: "signed-out",
   connected: [] as { id: string; type: string }[],
+  /** The connections kept here that can't run anything now: accounts signed out, connections turned off. */
+  idle: [] as { id: string; type: string }[],
   /** What the ChatGPT account's token names, and what xAI says of Grok's. */
   plans: {} as Record<string, string | undefined>,
   /** The connections turned off or signed out here. */
@@ -62,17 +64,31 @@ const here = vi.hoisted(() => ({
 vi.mock(import("./chatgpt-account"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatGPTAccountPlan: (id) => here.plans[id],
+  chatGPTAccountsStatus: () => ({
+    accounts: here.idle
+      .filter(({ type }) => type === "chatgpt-account")
+      .map(({ id }) => ({ id, label: id, state: "signed-out" as const })),
+    signingIn: false,
+  }),
 }));
 vi.mock(import("./grok-account"), async (importOriginal) => ({
   ...(await importOriginal()),
   grokAccountsStatus: () => ({
-    accounts: here.connected.map(({ id }) => ({
-      email: undefined,
-      id,
-      label: id,
-      plan: here.plans[id],
-      state: "signed-in" as const,
-    })),
+    accounts: [
+      ...here.connected.map((each) => ({
+        ...each,
+        state: "signed-in" as const,
+      })),
+      ...here.idle.map((each) => ({ ...each, state: "signed-out" as const })),
+    ]
+      .filter(({ type }) => type === "grok-account")
+      .map(({ id, state }) => ({
+        email: undefined,
+        id,
+        label: id,
+        plan: here.plans[id],
+        state,
+      })),
   }),
 }));
 vi.mock(
@@ -190,6 +206,7 @@ const kept = (kind: ModelKind = "chat-model") => modelPicks().inUse(kind);
 beforeEach(async () => {
   here.accountState = "signed-out";
   here.connected = [];
+  here.idle = [];
   here.unavailable = [];
   here.plans = { "chatgpt-here": "plus", "grok-here": "SuperGrok" };
   setWorkspaceConfig({
@@ -198,6 +215,16 @@ beforeEach(async () => {
       lastRead: () => ({ state: here.accountState, tier: "free" }),
       read: () => Promise.resolve(here.accountState),
     },
+    // As the config through main has them: an account signed out is in neither.
+    allAIProviderConfigs: () =>
+      [
+        ...here.connected,
+        ...here.idle.filter(({ type }) => !type.endsWith("-account")),
+      ].map((each) => ({
+        ...each,
+        apiKey: "key",
+        cacheIdentifier: each.id,
+      })) as AIGatewayProviderConfig.Type[],
     deviceId: DEVICE_A,
     getAIProviderConfigs: () =>
       here.connected.map((each) => ({
@@ -399,6 +426,27 @@ describe("which picks made elsewhere are followed", () => {
       unavailable: ["key-there"],
     },
     {
+      because: "another key of its kind here is turned off",
+      connected: { "key-a": "openrouter" },
+      follows: undefined,
+      idle: { "key-b": "openrouter" },
+      pick: { model: openRouterThere },
+    },
+    {
+      because: "another ChatGPT account here is signed out",
+      connected: { "chatgpt-here": "chatgpt-account" },
+      follows: undefined,
+      idle: { "chatgpt-work": "chatgpt-account" },
+      pick: { model: ASTRA_THERE },
+    },
+    {
+      because: "another Grok account here is signed out",
+      connected: { "grok-here": "grok-account" },
+      follows: undefined,
+      idle: { "grok-work": "grok-account" },
+      pick: { model: uri("grok-account", "grok-5", "grok-there") },
+    },
+    {
       because: "the Claude account here has the same id, whoever it is",
       connected: { "claude-account": "claude-account" },
       follows: undefined,
@@ -438,18 +486,27 @@ describe("which picks made elsewhere are followed", () => {
     because: string;
     connected: Record<string, Provider>;
     follows: string | undefined;
+    idle?: Record<string, Provider>;
     pick: Pick<ModelPick, "model">;
     plan?: string;
     unavailable?: string[];
   }[])(
     "$follows, where $because",
-    async ({ accountState, connected, follows, pick, plan, unavailable }) => {
+    async ({
+      accountState,
+      connected,
+      follows,
+      idle,
+      pick,
+      plan,
+      unavailable,
+    }) => {
       here.unavailable = unavailable ?? [];
       here.accountState = accountState ?? "signed-out";
-      here.connected = Object.entries(connected).map(([id, type]) => ({
-        id,
-        type,
-      }));
+      const connections = (of: Record<string, Provider>) =>
+        Object.entries(of).map(([id, type]) => ({ id, type }));
+      here.connected = connections(connected);
+      here.idle = connections(idle ?? {});
       here.plans["chatgpt-free"] = plan;
       await pickedOn(DEVICE_B, pick);
       await modelPicks().readElsewhere();

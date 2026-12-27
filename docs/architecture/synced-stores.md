@@ -102,7 +102,7 @@ Running a model spends what the connection here has, so a pick is passed over fo
 
 - The computer it was picked on was used within a month, by its `device.json`, or that file is not here yet.
 - The person or a sign-in chose it. One the app chose is never in the store, and `unknown` is not followed.
-- This computer has the very connection it names, or exactly one of its kind. With two ChatGPT accounts or two keys of a kind there is no telling which was meant. A Claude account is never followed, since the first one has the same id on every computer whoever is signed in to it, and a server that speaks OpenAI's API only by its id.
+- This computer has the very connection it names, or exactly one of its kind, counting one that is turned off or signed out. With two ChatGPT accounts or two keys of a kind there is no telling which was meant. A Claude account is never followed, since the first one has the same id on every computer whoever is signed in to it, and a server that speaks OpenAI's API only by its id.
 - The account has a plan that runs its models: the platform says so of Instrument's, xAI names Grok's, and ChatGPT's token names one that isn't free.
 - The connection lists the model, or a newer release of it, and the plan doesn't leave it out.
 

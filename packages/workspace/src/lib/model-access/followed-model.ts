@@ -16,7 +16,7 @@ import { mayDeviceBeInUse } from "../records/device-file";
 import { modelPicks } from "../settings/model-picks";
 import { type ModelKind } from "../settings/settings-store";
 import { getWorkspaceConfig } from "../workspace-config";
-import { chatGPTAccountPlan } from "./chatgpt-account";
+import { chatGPTAccountPlan, chatGPTAccountsStatus } from "./chatgpt-account";
 import { grokAccountsStatus } from "./grok-account";
 import { fetchModels, imageModels, videoModels } from "./model-list";
 
@@ -113,9 +113,10 @@ async function modelHere(
  * The connection of this computer that is the one a pick made on another
  * names: the same one, or the only one here of its kind, as an id is a
  * computer's own. With several of the kind there is no telling which was
- * meant, and the same one signed out or turned off here is not another's to
- * replace, as in `routeModel`. Never a Claude account, since the first one has the same id on
- * every computer whoever is signed in to it, and only by its id a server
+ * meant, one signed out or turned off here counted among them, and the same
+ * one signed out or turned off is not another's to replace, as in
+ * `routeModel`. Never a Claude account, since the first one has the same id
+ * on every computer whoever is signed in to it, and only by its id a server
  * that speaks OpenAI's API, since the kind says nothing of which it is.
  */
 function connectionHereFor({
@@ -132,10 +133,25 @@ function connectionHereFor({
   const ofKind = getAIProviderConfigs().filter(({ type }) => type === provider);
   return (
     ofKind.find(({ id }) => id === providerConfigId) ??
-    (ofKind.length === 1 && provider !== "openai-compatible"
+    (idsOfKind(provider).size === 1 && provider !== "openai-compatible"
       ? ofKind[0]
       : undefined)
   );
+}
+
+/** Every connection of a kind this computer has, by id: on, turned off, or an account that is signed out or can't use its plan. */
+function idsOfKind(kind: AIGatewayProviderConfig.Type["type"]): Set<string> {
+  const { allAIProviderConfigs, getAIProviderConfigs } = getWorkspaceConfig();
+  const connections = (allAIProviderConfigs ?? getAIProviderConfigs)().filter(
+    ({ type }) => type === kind,
+  );
+  const accounts =
+    kind === "chatgpt-account"
+      ? chatGPTAccountsStatus().accounts
+      : kind === "grok-account"
+        ? grokAccountsStatus().accounts
+        : [];
+  return new Set([...connections, ...accounts].map(({ id }) => id));
 }
 
 /**

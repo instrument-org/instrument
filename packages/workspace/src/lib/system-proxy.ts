@@ -147,6 +147,13 @@ export function routeLookupFromPac(
 
 export interface ProxyRoutes {
   /**
+   * The route for `origin` as the lookup answers it, for another process or
+   * thread that keeps routes of its own: it fails where the lookup fails or
+   * there is no one to ask, so what was never answered is not kept there as
+   * DIRECT, and it has no timeout, since the one asking has its own.
+   */
+  answer(origin: string): Promise<ProxyRoute>;
+  /**
    * The last route known for `origin`, fresh or not, without waiting; a
    * stale or missing one is looked up again for next time.
    */
@@ -181,7 +188,7 @@ export function createProxyRoutes({
   const kept = new Map<string, { route: ProxyRoute; until: number }>();
   const lookups = new Map<string, Promise<ProxyRoute>>();
   const logOnce = onceLogger(log);
-  const failed = (error: unknown) => {
+  const failed = (error: unknown): ProxyRoute => {
     logOnce(
       "failed",
       `System proxy: lookup failed, going direct: ${String(error)}`,
@@ -189,7 +196,8 @@ export function createProxyRoutes({
     return DIRECT;
   };
 
-  function lookUpOnce(origin: string): Promise<ProxyRoute> {
+  /** The lookup for `origin`, one at a time, or `undefined` while there is no one to ask. */
+  function lookUpOnce(origin: string): Promise<ProxyRoute> | undefined {
     const inFlight = lookups.get(origin);
     if (inFlight) {
       return inFlight;
@@ -198,17 +206,19 @@ export function createProxyRoutes({
     try {
       answer = lookUp(origin);
     } catch (error) {
-      return Promise.resolve(failed(error));
+      return Promise.reject(
+        error instanceof Error ? error : new Error(String(error)),
+      );
     }
-    if (answer === undefined) {
-      return Promise.resolve(DIRECT);
+    const lookup = answer
+      ?.then((route) => {
+        kept.set(origin, { route, until: now() + ROUTE_TTL_MS });
+        return route;
+      })
+      .finally(() => lookups.delete(origin));
+    if (lookup) {
+      lookups.set(origin, lookup);
     }
-    const lookup = answer.then((route) => {
-      kept.set(origin, { route, until: now() + ROUTE_TTL_MS });
-      return route;
-    }, failed);
-    lookups.set(origin, lookup);
-    void lookup.finally(() => lookups.delete(origin));
     return lookup;
   }
 
@@ -218,10 +228,17 @@ export function createProxyRoutes({
   }
 
   return {
+    async answer(origin) {
+      const route = fresh(origin) ?? (await lookUpOnce(origin));
+      if (route === undefined) {
+        throw new Error("There is no one to ask for the system's proxy yet");
+      }
+      return route;
+    },
     kept: fresh,
     lastKnown(origin) {
       if (fresh(origin) === undefined) {
-        void lookUpOnce(origin);
+        void lookUpOnce(origin)?.catch(failed);
       }
       return kept.get(origin)?.route;
     },
@@ -230,7 +247,10 @@ export function createProxyRoutes({
       if (known) {
         return Promise.resolve(known);
       }
-      const lookup = lookUpOnce(origin);
+      const lookup = lookUpOnce(origin)?.catch(failed);
+      if (lookup === undefined) {
+        return Promise.resolve(DIRECT);
+      }
       return new Promise((resolve) => {
         const timer = setTimeout(() => {
           logOnce(
@@ -468,12 +488,18 @@ export function installProxyDispatcher({
   installedRoutes = routes;
 }
 
-/**
- * The route this thread's `fetch` takes to `origin`, which the bash worker
- * asks main for. DIRECT where no routes were installed.
- */
+/** The route this thread's `fetch` takes to `origin`. DIRECT where no routes were installed. */
 export function installedRoute(origin: string): Promise<ProxyRoute> {
   return installedRoutes?.route(origin) ?? Promise.resolve(DIRECT);
+}
+
+/**
+ * The same as the lookup answers it, failing where it fails
+ * (`ProxyRoutes.answer`), which the host's process asks main for and the bash
+ * worker the host.
+ */
+export function installedRouteAnswer(origin: string): Promise<ProxyRoute> {
+  return installedRoutes?.answer(origin) ?? Promise.resolve(DIRECT);
 }
 
 /**

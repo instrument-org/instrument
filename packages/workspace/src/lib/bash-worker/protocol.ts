@@ -207,7 +207,8 @@ export type ToWorker =
       type: "venv-result";
     }
   | { gate?: AppCommandGate; requestId: number; type: "app-command-result" }
-  | { requestId: number; route: ProxyRoute; type: "proxy-route-result" }
+  /** No route where the lookup failed. */
+  | { requestId: number; route?: ProxyRoute; type: "proxy-route-result" }
   | {
       requestId: number;
       result: { error: VenvError } | { venv: AbsolutePath };

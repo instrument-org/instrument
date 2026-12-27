@@ -780,7 +780,7 @@ export interface HostSetupService {
    * the workspace's finder of installed apps answers (`registerInstalledApps`).
    */
   installedApps(bundleIds: string[]): Promise<string[]>;
-  /** How a request to `origin` goes, by the system's proxy settings as main reads them. */
+  /** How a request to `origin` goes, by the system's proxy settings as main reads them. Fails where main could not read them. */
   proxyRoute(origin: string): Promise<ProxyRoute>;
   /**
    * The workspace's start values, with the PATH programs run with as main

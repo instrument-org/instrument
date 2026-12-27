@@ -22,7 +22,8 @@ import {
 
 // The shell's `curl` runs in the bash worker, which asks main for each
 // origin's route. Main's routes here name a local proxy for every origin but
-// `direct.test`, as a PAC file might.
+// `direct.test`, as a PAC file might, and the first lookup for `busy.test`
+// fails.
 
 // The worker compiles from source under tsx, which takes seconds the first time.
 const WORKER_TIMEOUT_MS = 60_000;
@@ -50,10 +51,15 @@ beforeAll(async () => {
     kind: "proxy",
     uri: `http://127.0.0.1:${address.port}`,
   };
+  let failures = 1;
   installProxyDispatcher({
     routes: createProxyRoutes({
-      lookUp: async (origin) =>
-        origin === "http://direct.test" ? DIRECT : route,
+      lookUp: async (origin) => {
+        if (origin === "http://busy.test" && failures-- > 0) {
+          throw new Error("no PAC");
+        }
+        return origin === "http://direct.test" ? DIRECT : route;
+      },
     }),
   });
 
@@ -99,6 +105,17 @@ describe("curl under a system proxy", { timeout: WORKER_TIMEOUT_MS }, () => {
 
     expect(result.exitCode).not.toBe(0);
     expect(proxied.join("\n")).not.toContain("direct.test");
+  });
+
+  it("asks main again after a lookup that failed", async () => {
+    const result = await runInWorker(
+      "curl -s http://busy.test/a; curl -s http://busy.test/b",
+    );
+
+    expect(result.stdout).toBe("via proxy");
+    expect(proxied.filter((line) => line.includes("busy.test"))).toEqual([
+      "GET http://busy.test/b",
+    ]);
   });
 
   // The sandbox allows private ranges, so guarded-fetch hands the request to

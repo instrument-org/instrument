@@ -268,7 +268,7 @@ export { serveMain } from "./lib/workspace-host/main-contract";
 export { copierServiceOf } from "./lib/workspace-host/main-contract/copier";
 export { loginShellAnswered, shellPathReady } from "./lib/login-shell-path";
 export { programSearchPath } from "./lib/program-search-path";
-export { installedRoute } from "./lib/system-proxy";
+export { installedRouteAnswer } from "./lib/system-proxy";
 export { browserStateOf } from "./lib/workspace-host/main-state/browser";
 export { credentialsStateOf } from "./lib/workspace-host/main-state/credentials";
 export { filesStateOf } from "./lib/workspace-host/main-state/files";

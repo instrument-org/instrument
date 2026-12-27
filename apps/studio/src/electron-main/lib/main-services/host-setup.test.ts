@@ -1,3 +1,8 @@
+import {
+  createProxyRoutes,
+  installProxyDispatcher,
+  type ProxyRoute,
+} from "@instrument-org/workspace/system-proxy";
 import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +88,25 @@ describe("main's side of the host's setup", () => {
     });
     await new Promise((resolve) => setImmediate(resolve));
     expect(posted).toEqual([]);
+  });
+
+  it("fails a proxy route whose lookup failed, and answers the next that works", async () => {
+    const lookUp = vi
+      .fn<() => Promise<ProxyRoute>>()
+      .mockRejectedValueOnce(new Error("no PAC"))
+      .mockResolvedValue({ kind: "proxy", uri: "http://corp:8080" });
+    installProxyDispatcher({
+      routes: createProxyRoutes({ log: () => {}, lookUp }),
+    });
+    const service = hostSetupService({ startValues: () => values });
+
+    await expect(service.proxyRoute("https://a.example")).rejects.toThrow(
+      "no PAC",
+    );
+    expect(await service.proxyRoute("https://a.example")).toEqual({
+      kind: "proxy",
+      uri: "http://corp:8080",
+    });
   });
 
   it("answers installed apps as the system names them", async () => {

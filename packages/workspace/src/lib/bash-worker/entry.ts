@@ -257,14 +257,23 @@ setPythonBaseRefresher(() => {
 // private ranges are allowed), so it follows the system proxy as main's
 // `fetch` does, and the computer's `curl` asks these routes for its own. The worker cannot call
 // Electron, so each origin's route is asked of main, which keeps them.
-const proxyRouteRequests = new Map<number, (route: ProxyRoute) => void>();
+const proxyRouteRequests = new Map<
+  number,
+  (route: ProxyRoute | undefined) => void
+>();
 let nextProxyRouteRequestId = 0;
 installProxyDispatcher({
   routes: createProxyRoutes({
     lookUp: (origin) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         const requestId = nextProxyRouteRequestId++;
-        proxyRouteRequests.set(requestId, resolve);
+        proxyRouteRequests.set(requestId, (route) => {
+          if (route === undefined) {
+            reject(new Error("The system's proxy could not be read"));
+          } else {
+            resolve(route);
+          }
+        });
         post({ origin, requestId, type: "proxy-route" });
       }),
   }),

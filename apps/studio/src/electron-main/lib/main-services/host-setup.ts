@@ -1,5 +1,5 @@
 import {
-  installedRoute,
+  installedRouteAnswer,
   loginShellAnswered,
   programSearchPath,
   shellPathReady,
@@ -28,7 +28,7 @@ export function hostSetupService({
     installedApps: async (bundleIds) => [
       ...(await findInstalledMacApps(bundleIds)),
     ],
-    proxyRoute: (origin) => installedRoute(origin),
+    proxyRoute: (origin) => installedRouteAnswer(origin),
     startValues: () => {
       const answered = loginShellAnswered();
       // The login shell runs once per launch, here: a host started before

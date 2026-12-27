@@ -38,7 +38,7 @@ import {
 } from "../permissions/macos";
 import { raiseProtectionCard } from "../permissions/windows-protection";
 import { recordSetupTouch } from "../setup-changes";
-import { installedRoute } from "../system-proxy";
+import { installedRouteAnswer } from "../system-proxy";
 import { timeZoneStateOf } from "../workspace-host/main-state/time-zone";
 import {
   fromWireError,
@@ -557,9 +557,12 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "proxy-route": {
+      const route = await installedRouteAnswer(message.origin).catch(
+        () => undefined,
+      );
       instance.post({
+        ...(route !== undefined && { route }),
         requestId: message.requestId,
-        route: await installedRoute(message.origin),
         type: "proxy-route-result",
       });
       return;

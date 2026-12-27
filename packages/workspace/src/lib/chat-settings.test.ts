@@ -23,6 +23,9 @@ const GLM = AIGatewayModelURI.Schema.parse(
 const OPUS = AIGatewayModelURI.Schema.parse(
   "anthropic/claude-opus-5.5?provider=openrouter&providerConfigId=mock-provider-config-id",
 );
+const CLAUDE = AIGatewayModelURI.Schema.parse(
+  "anthropic/claude-opus-5.5?provider=claude-account&providerConfigId=claude-account",
+);
 
 /** Every line of the chat's settings files. */
 async function settingsLines(chatId: Parameters<typeof chatDir>[0]) {
@@ -70,7 +73,7 @@ describe("the chat's model", () => {
 
   describe("chosen on another computer", () => {
     /** The chat's model, chosen for a connection of another computer's. */
-    async function chosenThere() {
+    async function chosenThere(value = OPUS) {
       const chatId = await chatFor();
       const sessionId = sessionOfChat(chatId);
       if (!sessionId) {
@@ -84,7 +87,7 @@ describe("the chat's model", () => {
         seq: 0,
         session: sessionId,
         t: "set",
-        value: OPUS,
+        value,
       };
       await fs.writeFile(
         path.join(chatDir(chatId), `settings.${device}.jsonl`),
@@ -128,6 +131,21 @@ describe("the chat's model", () => {
         );
       },
     );
+
+    it("stays the model chosen there while Claude Code can't be read", async () => {
+      setWorkspaceConfig({
+        ...config,
+        claudeAccount: {
+          isRead: () => false,
+          status: () => Promise.reject(new Error("timed out")),
+          statusKnown: () => Promise.resolve(),
+          usage: () => Promise.resolve(null),
+        },
+        defaultModelURI: () => Promise.resolve(GLM),
+      });
+
+      expect(await chatModelURI(await chosenThere(CLAUDE))).toBe(CLAUDE);
+    });
   });
 });
 

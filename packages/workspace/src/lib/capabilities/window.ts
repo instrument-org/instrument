@@ -59,7 +59,7 @@ import {
 import { splitWay } from "../apps/app-ways";
 import { listApps, listWays } from "../apps/store";
 import { cutNote } from "../cut-note";
-import { ACTIONS_NOT_SHARED, mayShareActions } from "../actions/sharing";
+import { whyActionsNotShared } from "../actions/sharing";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { recordVisitedHosts } from "../browser-state";
 import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
@@ -2258,9 +2258,10 @@ export const windowHistory = defineCapability({
   async run({ closed, limit, site }, ctx) {
     // The places visited are the person's history, which "Chats can see
     // this" keeps from every chat; what was closed is the window's own.
-    if (!closed && !mayShareActions()) {
+    const notShared = closed ? undefined : whyActionsNotShared();
+    if (notShared !== undefined) {
       throw new Error(
-        `${ACTIONS_NOT_SHARED} \`${NAME} history --closed\` still lists what was closed.`,
+        `${notShared} \`${NAME} history --closed\` still lists what was closed.`,
       );
     }
     if (site !== undefined) {
@@ -2401,8 +2402,9 @@ export const windowSites = defineCapability({
   async run({ all }) {
     // Each site's visits and when it was last used are the person's history,
     // which "Share recent activity with chats" keeps from every chat.
-    if (!mayShareActions()) {
-      throw new Error(ACTIONS_NOT_SHARED);
+    const notShared = whyActionsNotShared();
+    if (notShared !== undefined) {
+      throw new Error(notShared);
     }
     const read = getWorkspaceConfig().readBrowserSites;
     if (!read) {

@@ -65,6 +65,7 @@ export type {
   PageFiles,
   PageLayout,
   PageToOpen,
+  PersonChoice,
   TablessPage,
   TabSound,
   TabSoundNews,
@@ -540,7 +541,6 @@ const hostedRows = {
  */
 export type ModelsService = Pick<
   WorkspaceConfig,
-  | "claudeAccount"
   | "getUser"
   | "imageModelURI"
   | "keyFiles"
@@ -553,6 +553,7 @@ export type ModelsService = Pick<
   | "videoModelURI"
 > & {
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
+  claudeAccount?: Omit<NonNullable<WorkspaceConfig["claudeAccount"]>, "isRead">;
   forgetMediaModelsOf?: WorkspaceConfig["forgetMediaModelsOf"];
   storedDefaultModel?: Pick<
     NonNullable<WorkspaceConfig["storedDefaultModel"]>,
@@ -1096,6 +1097,7 @@ export const ANSWERED_IN_HOST = {
   "browser.pageTabCount": "mirror",
   "browser.personInputAt": "mirror",
   "browser.tabsWithSoundNews": "mirror",
+  "claudeAccount.isRead": "mirror",
   cloudServiceOf: "host",
   defaultModelURI: "host",
   disabledProviderConfigIds: "host",

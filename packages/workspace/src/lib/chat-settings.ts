@@ -3,6 +3,7 @@ import {
   type ModelChoice,
 } from "@instrument-org/ai-gateway/schemas";
 import { readModelURI, routeModel } from "@instrument-org/ai-gateway/client";
+import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { errAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
@@ -11,6 +12,7 @@ import { type DeviceId } from "../schemas/device-id";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
+import { claudeAccountsRead } from "./model-access/model-list";
 import { sessionOfChat } from "./record-folders";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -51,11 +53,11 @@ export function readChatModelURI(
     const parsed = AIGatewayModelURI.Schema.safeParse(model?.value);
     const uri = parsed.success ? parsed.data : undefined;
     return ResultAsync.fromSafePromise(
-      uri === undefined ||
-        model?.device === getWorkspaceConfig().deviceId ||
-        isReachableHere(uri)
+      uri === undefined || model?.device === getWorkspaceConfig().deviceId
         ? Promise.resolve(uri)
-        : defaultModelOr(uri),
+        : isReachableHere(uri).then((isReachable) =>
+            isReachable ? uri : defaultModelOr(uri),
+          ),
     );
   });
 }
@@ -89,13 +91,20 @@ async function defaultModelOr(
 
 /**
  * Whether a connection of this computer runs the model, by the lists it has
- * cached. One of the model's kind with no list yet may turn out to.
+ * cached. One of the model's kind with no list yet may turn out to, as may a
+ * Claude account while main can't read Claude Code.
  */
-function isReachableHere(uri: AIGatewayModelURI.Type): boolean {
-  const { getAIProviderConfigs, modelCache, modelRoutes } =
-    getWorkspaceConfig();
-  const connections = getAIProviderConfigs();
+async function isReachableHere(uri: AIGatewayModelURI.Type): Promise<boolean> {
+  const config = getWorkspaceConfig();
+  const { getAIProviderConfigs, modelCache, modelRoutes } = config;
   const provider = readModelURI(uri)?.provider;
+  if (
+    provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type &&
+    !(await claudeAccountsRead(config))
+  ) {
+    return true;
+  }
+  const connections = getAIProviderConfigs();
   const lists = connections
     .filter(({ type }) => type === provider)
     .map(({ cacheIdentifier }) => modelCache.read(cacheIdentifier));

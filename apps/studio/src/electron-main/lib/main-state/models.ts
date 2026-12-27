@@ -1,3 +1,4 @@
+import { claudeAccountsRead } from "@/electron-main/lib/claude-account";
 import {
   mainProviderConfigs,
   signedOutProviderConfigIds,
@@ -26,6 +27,7 @@ const CHANGE_EVENTS = [
 /** The connections main signs in to and the accounts signed out, as main reads them now. */
 export function mainConnectionsNow(): ModelsState {
   return modelsStateOf({
+    claudeAccount: { isRead: claudeAccountsRead },
     getAIProviderConfigs: mainProviderConfigs,
     modelRoutes: { unavailable: signedOutProviderConfigIds },
   });

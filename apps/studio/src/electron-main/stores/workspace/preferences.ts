@@ -15,12 +15,16 @@ import {
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway/schemas";
 import { APP_FLAVOR } from "@instrument-org/shared";
-import { type WorkspaceConfig } from "@instrument-org/workspace/workspace-host-protocol";
+import {
+  type PersonChoice,
+  type WorkspaceConfig,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import {
   DEFAULT_SEARCH_ENGINE,
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
 import Store from "@/electron-main/stores/store";
+import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
 import { omit } from "radashi";
 import { z } from "zod";
 
@@ -158,6 +162,7 @@ export const WorkspacePreferencesSchema = z.object({
 type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;
 
 let STORE: null | Store<WorkspacePreferences> = null;
+const unread = createUnreadChoices<WorkspacePreferences>();
 
 export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
   if (STORE === null) {
@@ -173,13 +178,15 @@ export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
         }
 
         logger.error("Failed to parse workspace preferences", parsed.error);
+        unread.noteUnread();
 
         return defaults;
       },
       name: "preferences",
     });
 
-    STORE.onDidAnyChange(() => {
+    STORE.onDidAnyChange((now, before) => {
+      unread.noteChange(now, before);
       publisher.publish("preferences.updated", null);
     });
   }
@@ -200,6 +207,17 @@ export function keepsHistory(): boolean {
     return getWorkspacePreferences().get("keepHistory");
   } catch {
     return true;
+  }
+}
+
+/** A switch the host acts on, as the person left it, or that it was not read: its file can't be, or no workspace is open. */
+export function workspaceChoice(
+  key: "keepHistory" | "shareActionsWithChats",
+): PersonChoice {
+  try {
+    return unread.choice(key, getWorkspacePreferences().get(key));
+  } catch {
+    return "not read";
   }
 }
 

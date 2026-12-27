@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   checkAccountInHost: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
   chatGPTAccounts: [] as { id: string; state: string }[],
+  claudeRead: true,
   claudeStatus: vi.fn(),
   claudeUsage: vi.fn(),
   defaultModel: undefined as string | undefined,
@@ -19,7 +20,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../workspace-config", () => ({
   getWorkspaceConfig: () => ({
     captureException: vi.fn(),
-    claudeAccount: { status: mocks.claudeStatus, usage: mocks.claudeUsage },
+    claudeAccount: {
+      isRead: () => mocks.claudeRead,
+      status: mocks.claudeStatus,
+      usage: mocks.claudeUsage,
+    },
     getAIProviderConfigs: () => [
       { id: "gpt-1", type: "chatgpt-account" },
       { id: "claude", type: "claude-account" },
@@ -62,6 +67,7 @@ const never = () => new Promise<never>(() => {});
 beforeEach(() => {
   mocks.chatGPTAccounts = [{ id: "gpt-1", state: "signed-in" }];
   mocks.grokAccounts = [];
+  mocks.claudeRead = true;
   mocks.defaultModel = undefined;
   mocks.models.mockResolvedValue([
     { ok: true, value: [{ tags: ["default"], uri: "gpt/model" }] },
@@ -182,6 +188,15 @@ describe("checkAccount", () => {
     await expect(
       checkAccount({ accountId: "claude-gone", provider: "claude" }),
     ).resolves.toEqual({ kind: "signed-out" });
+  });
+
+  it("answers a Claude account Claude Code gave no status for as a failed check", async () => {
+    mocks.claudeRead = false;
+    mocks.claudeStatus.mockResolvedValue({ accounts: [], kind: "signed-out" });
+    await expect(checkAccount({ provider: "claude" })).resolves.toEqual({
+      kind: "failed",
+      message: "Claude Code didn’t say whether the account is signed in",
+    });
   });
 
   it.each([

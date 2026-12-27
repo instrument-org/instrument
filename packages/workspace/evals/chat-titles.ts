@@ -81,6 +81,7 @@ import { type SessionMessage } from "../src/schemas/session/message";
 import { StoreId } from "../src/schemas/store-id";
 import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { type WorkspaceConfig } from "../src/types";
 import { removeClaudeAccountLeftovers } from "./lib/claude-account-leftovers";
 import { evalResultsDir } from "./lib/results-dir";
@@ -771,6 +772,7 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
     getAIProviderConfigs: () => providerConfigs,
     modelCache: noopModelCache,
     nodeExecEnv: {},
+    ...PERSON_ALLOWS,
     outputDir: rootDir,
     pnpmBinPath: "/usr/bin/false",
     registryDir: resolveRegistryDir(),

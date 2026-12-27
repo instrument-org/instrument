@@ -7,7 +7,7 @@
 export { CLIENT_SESSION_ID_HEADER } from "./constants";
 export { providerOptionsForModel } from "./lib/ai-sdk-provider-options";
 export * from "./lib/decision-model";
-export type { TypedError as AIGatewayTypedError } from "./lib/errors";
+export { TypedError as AIGatewayTypedError } from "./lib/errors";
 export * from "./lib/fetch-model";
 export * from "./lib/fetch-model-results";
 export { chatGPTAccountDefaultModel } from "./lib/fetch-models/chatgpt";

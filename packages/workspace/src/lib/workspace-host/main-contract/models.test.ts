@@ -226,6 +226,7 @@ describe("the models service over a port", () => {
     const stop = publisher.subscribe("models.changed", changed);
 
     expect(await host.mainConnections?.()).toEqual({
+      claudeAccountsRead: true,
       providerConfigs: [providerConfig("expired-key")],
       unavailableProviders: ["chatgpt-signed-out"],
     });

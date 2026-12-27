@@ -83,6 +83,22 @@ export function claudeStatusKnown(
 }
 
 /**
+ * Whether main has read every Claude account's sign-in, asking it to read
+ * them once more where it has not. Until it has, a Claude account with no
+ * connection is not known to be signed out.
+ */
+export async function claudeAccountsRead(
+  config: Pick<ModelListConfig, "claudeAccount">,
+): Promise<boolean> {
+  const account = config.claudeAccount;
+  if (!account || account.isRead()) {
+    return true;
+  }
+  await account.status({}).catch(() => undefined);
+  return account.isRead();
+}
+
+/**
  * Every model the connections that are on list, fetched or cached, and
  * whether any list failed: what the default model is picked from.
  */

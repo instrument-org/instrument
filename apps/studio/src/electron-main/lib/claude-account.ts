@@ -140,6 +140,8 @@ let readings = new Map<string, SignInReading>();
 let unreadable = new Set<string>();
 let install: ClaudeCodeInstall | undefined;
 let lastRefresh = 0;
+/** Whether every account folder has been read, at the last read or one before it (`claudeAccountsRead`). */
+let accountsRead = false;
 let refreshing: Promise<ClaudeAccountStatus> | undefined;
 let finishing = false;
 /** The account the person is signing out of, so signed out is what they asked for. */
@@ -203,7 +205,7 @@ const signIn = createActor(
 );
 signIn.start();
 /** The status as last announced, to announce only a change. */
-let announced = JSON.stringify(claudeAccountStatus());
+let announced = statusToAnnounce();
 signIn.subscribe({
   error: (error: unknown) => {
     log.warn("Claude sign-in stopped", error);
@@ -419,6 +421,9 @@ export function refreshClaudeAccountStatus({
       // No copy installed (one being replaced after an update) says nothing
       // about the sign-ins, so the last readings stand.
       if (next.readings) {
+        accountsRead = [...next.unreadable].every(
+          (id) => accountsRead && readings.has(id),
+        );
         readings = next.readings;
         unreadable = next.unreadable;
         noteSignedOut(
@@ -429,6 +434,8 @@ export function refreshClaudeAccountStatus({
               : [],
           ),
         );
+      } else {
+        accountsRead ||= !next.hasAccounts;
       }
     })
     .catch((error: unknown) => {
@@ -456,9 +463,24 @@ export function claudeAccountStatusKnown(): Promise<unknown> {
   return lastRefresh > 0 ? Promise.resolve() : refreshClaudeAccountStatus();
 }
 
-/** Tell the windows and the model list the status changed, if it did. */
+/**
+ * Whether every account folder's sign-in has been read: false before the
+ * first read, and while Claude Code is not installed or could not answer for
+ * one never read, whose account then has no provider config though it may be
+ * signed in.
+ */
+export function claudeAccountsRead(): boolean {
+  return accountsRead;
+}
+
+/** The status and whether it was read, as compared to say it changed. */
+function statusToAnnounce() {
+  return JSON.stringify({ ...claudeAccountStatus(), accountsRead });
+}
+
+/** Tell the windows, the host and the model list the status changed, if it did. */
 function announce() {
-  const next = JSON.stringify(claudeAccountStatus());
+  const next = statusToAnnounce();
   if (next !== announced) {
     announced = next;
     publisher.publish("claude-account.updated", null);
@@ -492,13 +514,16 @@ export async function claudeAccountUsage(accountId?: string) {
 async function readStatus(): Promise<{
   canInstall: boolean;
   executablePath: string | undefined;
+  /** Whether there is an account folder, whatever its sign-in. */
+  hasAccounts: boolean;
   readings: Map<string, SignInReading> | undefined;
   unreadable: Set<string>;
 }> {
   const installed = await installedCopy();
+  const ids = await accountFolderIds();
   const read = installed
     ? await Promise.all(
-        (await accountFolderIds()).map(async (id) => ({
+        ids.map(async (id) => ({
           id,
           ...(await readAccount(installed, id)),
         })),
@@ -507,6 +532,7 @@ async function readStatus(): Promise<{
   return {
     canInstall: wantedRelease() !== undefined,
     executablePath: installed,
+    hasAccounts: ids.length > 0,
     readings: read && new Map(read.map(({ id, reading }) => [id, reading])),
     unreadable: new Set(
       read?.filter(({ readable }) => !readable).map(({ id }) => id),

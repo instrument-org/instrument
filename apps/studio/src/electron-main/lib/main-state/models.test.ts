@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   apiKey: "key-a",
+  claudeRead: true,
   events: new Map<string, Set<() => void>>(),
   unavailable: [] as string[],
+}));
+vi.mock("@/electron-main/lib/claude-account", () => ({
+  claudeAccountsRead: () => state.claudeRead,
 }));
 vi.mock("@/electron-main/lib/get-ai-provider-configs", () => {
   const configs = () => [

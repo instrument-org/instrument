@@ -187,7 +187,7 @@ export async function recordAnswer(
  * reset), so its past stays in History.
  */
 export async function keepAnswersOf(chats: readonly string[]): Promise<void> {
-  if (getWorkspaceConfig().mayKeepHistory?.() === false) {
+  if (getWorkspaceConfig().mayKeepHistory?.() !== true) {
     return;
   }
   const wanted = new Set(chats);

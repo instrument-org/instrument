@@ -107,12 +107,16 @@ export function nativeCommandsSandboxed(): boolean {
 /**
  * Thrown in place of running a command with no sandbox, where none holds
  * native commands here and the person has not chosen to run them without
- * one.
+ * one, or whether they have was not read.
  */
 export class NativeSandboxUnavailableError extends Error {
   constructor(file: string) {
     super(
-      `${path.basename(file)} did not run: no sandbox holds programs to the permission settings on this computer, and Instrument runs none without one unless the person allows it. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
+      `${path.basename(file)} did not run: no sandbox holds programs to the permission settings on this computer, and ${
+        getWorkspaceConfig().programsWithoutSandbox?.() === false
+          ? "Instrument runs none without one unless the person allows it"
+          : "Instrument could not read whether the person allows them without one, so it runs none"
+      }. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
     );
     this.name = "NativeSandboxUnavailableError";
   }

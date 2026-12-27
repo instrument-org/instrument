@@ -574,13 +574,13 @@ export function actionLog(): ActionLog {
 /**
  * Records what the person did, for a capture point in the app. Answers
  * whether a workspace was running to take it: before one runs nothing is
- * recorded, and while the person keeps no history nothing is written either,
- * by their choice.
+ * recorded, and while the person keeps no history, or whether they do was
+ * not read, nothing is written either.
  */
 export function recordAction(input: ActionInput): boolean {
   let log: ActionLog;
   try {
-    if (getWorkspaceConfig().mayKeepHistory?.() === false) {
+    if (getWorkspaceConfig().mayKeepHistory?.() !== true) {
       return true;
     }
     log = actionLog();

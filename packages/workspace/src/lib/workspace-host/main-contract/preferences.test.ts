@@ -94,15 +94,15 @@ describe("the person's settings and flags the host reaches through main", () => 
     expect(host.programsWithoutSandbox?.()).toBe(true);
   });
 
-  it("answers what main's config leaves out as the workspace reads it absent", () => {
+  it("answers a choice main's config leaves out as not read", () => {
     const { host } = hostConfigOf(mainConfig({}));
 
     expect(host.isFeatureOn?.("guides")).toBe(false);
-    expect(host.mayOfferFeedback?.()).toBe(true);
-    expect(host.mayShareActions?.()).toBe(true);
+    expect(host.mayOfferFeedback?.()).toBe("not read");
+    expect(host.mayShareActions?.()).toBe("not read");
     expect(host.maySuggestNextMessage?.()).toBe(true);
-    expect(host.mayKeepHistory?.()).toBe(true);
-    expect(host.programsWithoutSandbox?.()).toBe(false);
+    expect(host.mayKeepHistory?.()).toBe("not read");
+    expect(host.programsWithoutSandbox?.()).toBe("not read");
     expect(host.appSettings).toBeUndefined();
   });
 

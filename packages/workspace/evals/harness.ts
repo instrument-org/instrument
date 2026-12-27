@@ -73,6 +73,7 @@ import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { type ChatId } from "../src/schemas/chat-id";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { platformSearchClient } from "./lib/platform-search";
 import {
   capSpendOf,
@@ -1265,6 +1266,7 @@ export async function buildEvalWorkspace(
         ? { nativeSandbox: true }
         : {}),
       nodeExecEnv: {},
+      ...PERSON_ALLOWS,
       ...(reasoningEffort ? { reasoningEffort } : {}),
       // A workspace the person picked, which is what makes its top level
       // theirs: its Files folder is then where finished work goes, as it

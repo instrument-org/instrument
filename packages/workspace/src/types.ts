@@ -502,6 +502,12 @@ export interface AccountPerson {
   type: "chatgpt-account" | "grok-account";
 }
 
+/**
+ * What the person chose for something they turn on or off, or that main
+ * could not read it. Only `true` is a yes, and only `false` is their no.
+ */
+export type PersonChoice = "not read" | boolean;
+
 /** Claude Code's sign-ins as main read them, as far as an account check reads them. */
 interface ClaudeAccountsRead {
   accounts: { id: string; kind: string; plan?: string }[];
@@ -607,6 +613,7 @@ export interface WorkspaceConfig {
    * takes the answer into that copy.
    */
   mainConnections?: () => Promise<{
+    claudeAccountsRead: boolean;
     providerConfigs: AIGatewayProviderConfig.Type[];
     unavailableProviders: string[];
   }>;
@@ -711,10 +718,13 @@ export interface WorkspaceConfig {
   /**
    * Claude Code's sign-ins, which main reads by running it: `status` reads
    * them again (`force` even when read moments ago), `statusKnown` settles
-   * once main's first read of them this launch has, whatever it found, and
-   * `usage` reads an account's usage windows, null when it can't.
+   * once main's first read of them this launch has, whatever it found,
+   * `isRead` says whether every sign-in has been read, before which an
+   * account with no connection may be signed in all the same, and `usage`
+   * reads an account's usage windows, null when it can't.
    */
   claudeAccount?: {
+    isRead(): boolean;
     status(options: { force?: boolean }): Promise<ClaudeAccountsRead>;
     statusKnown(): Promise<void>;
     usage(accountId: string): Promise<ClaudeAccountUsage | null>;
@@ -773,9 +783,9 @@ export interface WorkspaceConfig {
   appSettings?: AppSettings;
   /**
    * Whether the person lets the agent offer to send the team a problem it
-   * found in the app (`offer_feedback`). Absent means it may.
+   * found in the app (`offer_feedback`). Absent, it may not.
    */
-  mayOfferFeedback?: () => boolean;
+  mayOfferFeedback?: () => PersonChoice;
   /**
    * Whether the person lets a chat that settles ask its model for their
    * likely next message (`next-message.ts`). Absent means it may.
@@ -784,16 +794,16 @@ export interface WorkspaceConfig {
   /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and
-   * `instrument activity`. Absent means it may.
+   * `instrument activity`. Absent, it was not read.
    */
-  mayShareActions?: () => boolean;
+  mayShareActions?: () => PersonChoice;
   /**
    * Whether the person keeps a history in the app: off, nothing they do
    * goes into the action log and no AI request into the activity log, as
-   * the app's own history stops taking their pages and files. Absent means
-   * it does.
+   * the app's own history stops taking their pages and files. Absent, none
+   * is kept.
    */
-  mayKeepHistory?: () => boolean;
+  mayKeepHistory?: () => PersonChoice;
   /**
    * What the person did that the app's history and download list keep
    * rather than the action log (`lib/actions/`): the pages they visited in
@@ -960,7 +970,7 @@ export interface WorkspaceConfig {
    * command does not run. Asked for each command, since they may change it at
    * any time; the bash worker is sent the answer with the command.
    */
-  programsWithoutSandbox?: () => boolean;
+  programsWithoutSandbox?: () => PersonChoice;
   pnpmBinPath: AbsolutePath;
   /**
    * The guide step a draft's request was written by, read as a message

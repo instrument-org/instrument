@@ -18,6 +18,7 @@ import {
   mxcTestDataDir,
   mxcTestWorkFoldersDir,
 } from "./helpers/mxc-test-config";
+import { PERSON_ALLOWS } from "./helpers/person-allows";
 import { MOCK_WORKSPACE_ROOT } from "./helpers/mock-workspace-root";
 import { refuseRealBrowsers } from "./helpers/refuse-real-browsers";
 import { refuseOverOpenDatabasesLikeWindows } from "./helpers/windows-file-locks";
@@ -103,6 +104,7 @@ setWorkspaceConfig({
   getAIProviderConfigs: () => [],
   modelCache: noopModelCache,
   nodeExecEnv: {},
+  ...PERSON_ALLOWS,
   pnpmBinPath: AbsolutePathSchema.parse("/usr/bin/pnpm"),
   registryDir: AbsolutePathSchema.parse(path.join(rootDir, "registry")),
   rootDir: WorkspaceDirSchema.parse(rootDir),

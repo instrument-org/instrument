@@ -107,7 +107,7 @@ export async function maySuggestApp(
   const site = suggestableSite(app);
   return (
     site !== undefined &&
-    (getWorkspaceConfig().mayOfferFeedback?.() ?? true) &&
+    getWorkspaceConfig().mayOfferFeedback?.() === true &&
     !(await siteSuggested(site))
   );
 }

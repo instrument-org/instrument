@@ -37,6 +37,7 @@ import { createMockAIGatewayModel } from "./mock-ai-gateway-model";
 import { mxcTestConfig } from "./mxc-test-config";
 import { createStubBrowserConfig } from "./stub-browser-config";
 import { MOCK_WORKSPACE_ROOT } from "./mock-workspace-root";
+import { PERSON_ALLOWS } from "./person-allows";
 import { forgetChat, placeChat } from "../../lib/record-folders";
 import { StoreId } from "../../schemas/store-id";
 import { newDeviceId } from "../../lib/records/device-id";
@@ -143,6 +144,7 @@ export function createMockChatConfig(
       ? { ...noopModelCache, read: () => options.catalog }
       : noopModelCache,
     nodeExecEnv: {},
+    ...PERSON_ALLOWS,
     pnpmBinPath: AbsolutePathSchema.parse(path.resolve("/tmp/pnpm")),
     registryDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.registry),
     chatsDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.chats),

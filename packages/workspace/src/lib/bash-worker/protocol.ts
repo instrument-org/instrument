@@ -8,7 +8,7 @@ import { type MessagePort } from "node:worker_threads";
 
 import { type AbsolutePath, type ChatDir } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
-import { type WorkspaceConfig } from "../../types";
+import { type PersonChoice, type WorkspaceConfig } from "../../types";
 import {
   type ChannelReply,
   type ChannelRequest,
@@ -263,7 +263,7 @@ export type WorkerConfig = Pick<
   (typeof WORKER_CONFIG_KEYS)[number]
 > & {
   /** Whether the person lets programs run where no sandbox holds them, as the command was sent. */
-  programsWithoutSandbox: boolean;
+  programsWithoutSandbox: PersonChoice;
 };
 
 /** The error a `WireError` was made from, as near as one can be rebuilt. */

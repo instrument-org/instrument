@@ -3,7 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ActionLog, actionsDir, newestActionIn } from "./log";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import {
+  ActionLog,
+  actionLog,
+  actionsDir,
+  newestActionIn,
+  recordAction,
+} from "./log";
 
 let dir: string;
 let now: number;
@@ -301,6 +308,25 @@ describe("ActionLog", () => {
     ]);
     log.clear(undefined, (action) => action.kind === "folder");
     expect(await left()).toEqual(["/4-9.md", "/5-9.md", "/5-13.md"]);
+  });
+});
+
+describe("recordAction", () => {
+  it("writes nothing until the person is known to keep a history", async () => {
+    const config = getWorkspaceConfig();
+    const theme = { kind: "setting", name: "Theme" } as const;
+    try {
+      setWorkspaceConfig({ ...config, mayKeepHistory: () => "not read" });
+      recordAction({ ...theme, value: "Dark" });
+      setWorkspaceConfig({ ...config, mayKeepHistory: () => true });
+      recordAction({ ...theme, value: "Light" });
+    } finally {
+      setWorkspaceConfig(config);
+    }
+
+    expect(await actionLog().read({ since: 0 })).toMatchObject([
+      { value: "Light" },
+    ]);
   });
 });
 

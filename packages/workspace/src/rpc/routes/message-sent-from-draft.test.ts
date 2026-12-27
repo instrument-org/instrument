@@ -257,7 +257,11 @@ it("sends on the chat's own model where none is named, and else on the default a
     ...getWorkspaceConfig(),
     mainConnections: () => {
       connections.read = true;
-      return Promise.resolve({ providerConfigs: [], unavailableProviders: [] });
+      return Promise.resolve({
+        claudeAccountsRead: true,
+        providerConfigs: [],
+        unavailableProviders: [],
+      });
     },
   });
   await sender(id).send({ modelURI: undefined });

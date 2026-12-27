@@ -36,7 +36,7 @@ const NOW = new Date("2026-10-27T15:00:00Z");
 
 beforeEach(async () => {
   role.current = "chat";
-  setWorkspaceConfig({ ...getWorkspaceConfig(), mayOfferFeedback: undefined });
+  setWorkspaceConfig({ ...getWorkspaceConfig(), mayOfferFeedback: () => true });
   // The last offer is kept for the workspace on this computer, across tests.
   await recordFeedbackOffer(new Date(0));
 });

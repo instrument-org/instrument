@@ -7,7 +7,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { readActions } from "../actions/read";
 import { ActionSchema } from "../actions/schema";
 import { actionSentence } from "../actions/sentence";
-import { ACTIONS_NOT_SHARED, mayShareActions } from "../actions/sharing";
+import { whyActionsNotShared } from "../actions/sharing";
 import { type ActivityRow } from "../activity/schema";
 import { listActivity } from "../activity/store";
 import { gatherTurns } from "../activity/turns";
@@ -223,12 +223,14 @@ function listed(rows: readonly Row[]): string[] {
 }
 
 export const activityList = defineCapability({
-  gate: () =>
-    Promise.resolve(
-      mayShareActions()
+  gate: () => {
+    const refusal = whyActionsNotShared();
+    return Promise.resolve(
+      refusal === undefined
         ? { kind: "allowed" }
-        : { kind: "refused", message: ACTIONS_NOT_SHARED },
-    ),
+        : { kind: "refused", message: refusal },
+    );
+  },
   input: z.object({
     since: z
       .string()

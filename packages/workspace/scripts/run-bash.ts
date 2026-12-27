@@ -68,6 +68,7 @@ import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { installReporter } from "../src/lib/reporter";
@@ -189,6 +190,7 @@ setWorkspaceConfig({
   getAIProviderConfigs: () => [],
   modelCache: noopModelCache,
   nodeExecEnv: {},
+  ...PERSON_ALLOWS,
   nativeSandbox: true,
   // The pnpm the app ships, as its JS entry, which the workspace runs with
   // node: a shell shim from PATH is neither JS nor readable in the sandbox.

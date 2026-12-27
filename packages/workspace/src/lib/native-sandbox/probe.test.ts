@@ -33,7 +33,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
 // no Seatbelt launcher keeps every wrapped command on sandbox-exec. Before the
 // workspace starts there is none, and reading it throws.
 const config = vi.hoisted(() => ({
-  isAllowed: false,
+  isAllowed: false as "not read" | boolean,
   programsWithoutSandbox: () => config.isAllowed,
   started: true,
 }));
@@ -189,6 +189,18 @@ describe("the sandbox probe on Linux", () => {
       NativeSandboxUnavailableError,
     );
     expect(nativeSandboxOff()).toBe("no-bubblewrap");
+  });
+
+  it("runs nothing while whether the person allows it was not read, and says that", async () => {
+    const { wrapNativeCommand } = await import("./index");
+    files.bwrap = false;
+    execFileSync.mockImplementation(() => failure({ code: "ENOENT" }));
+    config.isAllowed = "not read";
+    expect(() =>
+      wrapNativeCommand("cat", ["x"], reach),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[NativeSandboxUnavailableError: cat did not run: no sandbox holds programs to the permission settings on this computer, and Instrument could not read whether the person allows them without one, so it runs none. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.]`,
+    );
   });
 
   // Help lists its notices from the moment the window opens, before the

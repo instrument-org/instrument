@@ -4,6 +4,7 @@ import {
   fetchModel,
   type ModelChoice,
 } from "@instrument-org/ai-gateway";
+import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import path from "node:path";
 import { ulid } from "ulid";
 
@@ -42,6 +43,8 @@ import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
+import { findModel } from "../model-access/find-model";
+import { claudeAccountsRead } from "../model-access/model-list";
 import { report } from "../reporter";
 import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
@@ -734,6 +737,10 @@ export async function modelForListed(
   listed: ListedModelRef,
 ): Promise<AIGatewayModel.Type | undefined> {
   const config = getWorkspaceConfig();
+  if (listed.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type) {
+    // Its connections are main's to tell, once it has read Claude Code.
+    await claudeAccountsRead(config);
+  }
   for (const each of config.getAIProviderConfigs()) {
     if (each.type !== listed.provider) {
       continue;
@@ -1048,13 +1055,7 @@ async function modelHere(
     return undefined;
   }
   const config = getWorkspaceConfig();
-  const found = await fetchModel({
-    captureException: report,
-    configs: config.getAIProviderConfigs(),
-    modelCache: config.modelCache,
-    modelRoutes: config.modelRoutes,
-    modelURI: uri,
-  });
+  const found = await findModel(config, uri);
   return found.ok ? found.value : undefined;
 }
 

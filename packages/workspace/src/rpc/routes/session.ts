@@ -3,7 +3,6 @@ import {
   AIGatewayModelURI,
   type AIGatewayTypedError,
   ModelChoiceSchema,
-  fetchModel,
   modelDisplayName,
   withClaudeAutoCompactLimit,
 } from "@instrument-org/ai-gateway";
@@ -44,6 +43,7 @@ import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
 import { type WorkspaceConfig } from "../../types";
 import { distinct, liveRead } from "../live-read";
+import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
 
 // Run the agent over the session as it stands, with nothing added to it. What
@@ -74,13 +74,7 @@ const run = base
       return;
     }
 
-    const modelResult = await fetchModel({
-      captureException: report,
-      configs: context.workspaceConfig.getAIProviderConfigs(),
-      modelCache: context.workspaceConfig.modelCache,
-      modelRoutes: context.workspaceConfig.modelRoutes,
-      modelURI,
-    });
+    const modelResult = await findModel(context.workspaceConfig, modelURI);
 
     if (!modelResult.ok) {
       throw toORPCError(modelResult.error, errors);
@@ -420,7 +414,7 @@ const contextTokens = base
  * model that answered last, since its tokenizer made the count and its
  * request is the one the history builds; and, where the next message goes
  * to another, that one with its own limit. The model that answered last is
- * resolved as the agent resolves a model (`fetchModel`); where its provider
+ * resolved as the agent resolves a model (`findModel`); where its provider
  * isn't set up here, its stored copy stands in, with the working limit
  * resolving would have given it. With no reply yet, the asked model.
  */
@@ -464,13 +458,7 @@ function modelOf(
   context: { workspaceConfig: WorkspaceConfig },
   modelURI: AIGatewayModelURI.Type,
 ) {
-  return fetchModel({
-    captureException: report,
-    configs: context.workspaceConfig.getAIProviderConfigs(),
-    modelCache: context.workspaceConfig.modelCache,
-    modelRoutes: context.workspaceConfig.modelRoutes,
-    modelURI,
-  });
+  return findModel(context.workspaceConfig, modelURI);
 }
 
 /** The model that served the session's last reply, for a request a switch would hold back. */

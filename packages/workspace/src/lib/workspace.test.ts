@@ -13,6 +13,7 @@ import {
   createStubBrowserConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "./apps/memory-config";
 import { newDeviceId } from "./records/device-id";
 import { Workspace, workspaceConfigOf } from "./workspace";
@@ -96,6 +97,7 @@ function startedWorkspace(deviceId = newDeviceId()) {
     getAIProviderConfigs: () => [],
     modelCache: noopModelCache,
     nodeExecEnv: {},
+    ...PERSON_ALLOWS,
     pnpmBinPath: "/tmp/pnpm",
     registryDir: MOCK_WORKSPACE_DIRS.registry,
     rootDir: "/tmp/workspace",

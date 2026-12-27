@@ -152,6 +152,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `browser.pageTabCount` | mirror |
 | `browser.personInputAt` | mirror |
 | `browser.tabsWithSoundNews` | mirror |
+| `claudeAccount.isRead` | mirror |
 | `cloudServiceOf` | host |
 | `defaultModelURI` | host |
 | `disabledProviderConfigIds` | host |

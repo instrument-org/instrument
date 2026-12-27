@@ -92,6 +92,7 @@ function contextWith({
     ...getWorkspaceConfig(),
     ...(claudeStatusKnown && {
       claudeAccount: {
+        isRead: () => false,
         status: vi.fn(),
         statusKnown: claudeStatusKnown,
         usage: vi.fn(),

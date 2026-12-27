@@ -56,11 +56,11 @@ Background, not something they sent: what the user did in this app before this m
 
 The command also lists the AI requests chats made among what the person did, a chat turn to a row: the chat by its title and records folder, the purpose, the models, how many requests, how long from the first to the end of the last, and each error a request failed with. Requests gather into turns by `gatherTurns` ([turns.ts](../../packages/workspace/src/lib/activity/turns.ts)), the rule Activity uses too: one chat and session while each request follows the next within five minutes with nothing the person did in between, a chat's own request with no session (naming it) joining the turn it came in.
 
-The person's `shareActionsWithChats` preference, through `mayShareActions` on the workspace config, turns both the note and the command off. The record is kept either way, for the person and for reports.
+The person's `shareActionsWithChats` preference, through `mayShareActions` on the workspace config, turns both the note and the command off, as does a preference that could not be read, which the command says in words of its own (`whyActionsNotShared`). The record is kept either way, for the person and for reports.
 
 ## Keeping a history
 
-The person's `keepHistory` preference ("Save history" in Settings › Activity) stops every writer at once, through `mayKeepHistory` on the workspace config and `keepsHistory()` in Studio: the action log (`recordAction`), the history's visits (the tab recorder's `keeping`), its file opens (`recordFileOpen`), and the AI request log (`insertActivity`). What is already kept stays unless the person ticks the stop dialog's box, which clears it all. The address field's suggestions and Files › Recents stop moving with it, since they read the same history. The download list keeps working, as the browser's own list of files saved, so a download made while the history is off still shows in Activity.
+The person's `keepHistory` preference ("Save history" in Settings › Activity) stops every writer at once, through `mayKeepHistory` on the workspace config and `keepsHistory()` in Studio: the action log (`recordAction`), the history's visits (the tab recorder's `keeping`), its file opens (`recordFileOpen`), and the AI request log (`insertActivity`). The host's two writers also stop while the preference could not be read. What is already kept stays unless the person ticks the stop dialog's box, which clears it all. The address field's suggestions and Files › Recents stop moving with it, since they read the same history. The download list keeps working, as the browser's own list of files saved, so a download made while the history is off still shows in Activity.
 
 ## Activity
 

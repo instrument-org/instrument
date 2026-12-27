@@ -1,4 +1,4 @@
-import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -17,6 +17,7 @@ import { recordChanged } from "../record-changes";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { ChatReads } from "../chat-reads";
 import { getWorkspaceConfig } from "../workspace-config";
+import { findModel } from "../model-access/find-model";
 import { report } from "../reporter";
 import { layoutParts } from "../group-layout-parts";
 import { layoutNow } from "./window-tab";
@@ -627,14 +628,7 @@ async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
   }
   const { modelURI } = settled;
   const workspaceConfig = getWorkspaceConfig();
-  const lookUp = () =>
-    fetchModel({
-      captureException: report,
-      configs: workspaceConfig.getAIProviderConfigs(),
-      modelCache: workspaceConfig.modelCache,
-      modelRoutes: workspaceConfig.modelRoutes,
-      modelURI,
-    });
+  const lookUp = () => findModel(workspaceConfig, modelURI);
   let result = await lookUp();
   for (const delayMs of WAKE_MODEL_RETRY_DELAYS_MS) {
     if (result.ok) {

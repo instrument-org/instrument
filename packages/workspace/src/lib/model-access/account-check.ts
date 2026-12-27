@@ -181,6 +181,12 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
       ? (status.accounts.find((candidate) => candidate.kind === "signed-in") ??
         status.accounts[0])
       : status.accounts.find((candidate) => candidate.id === accountId);
+  if ((!account || account.kind === "signed-out") && !claudeAccount.isRead()) {
+    return {
+      kind: "failed",
+      message: "Claude Code didn’t say whether the account is signed in",
+    } as const;
+  }
   if (
     status.kind === "not-installed" ||
     !account ||

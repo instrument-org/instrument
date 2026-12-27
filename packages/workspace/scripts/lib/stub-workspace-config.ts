@@ -12,6 +12,7 @@ import {
 } from "../../src/schemas/paths";
 import { unavailableWebSearchClient } from "../../src/schemas/web-search";
 import { createStubBrowserConfig } from "../../src/test/helpers/stub-browser-config";
+import { PERSON_ALLOWS } from "../../src/test/helpers/person-allows";
 import { type WorkspaceConfig } from "../../src/types";
 import { newDeviceId } from "../../src/lib/records/device-id";
 
@@ -43,6 +44,7 @@ export function createStubWorkspaceConfig({
     // app ships with it off until the macOS permission prompt is handled.
     modelCache: noopModelCache,
     nodeExecEnv: {},
+    ...PERSON_ALLOWS,
     pnpmBinPath: AbsolutePathSchema.parse("/usr/bin/pnpm"),
     registryDir: WorkspaceDirSchema.parse(
       path.join(absoluteRootDir, "registry"),

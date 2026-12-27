@@ -26,6 +26,7 @@ import { type UsageSummary } from "../src/lib/usage-summary-compute";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../src/schemas/paths";
 import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { type WorkspaceConfig } from "../src/types";
 import { EVAL_MACHINE_DIR_NAME } from "./lib/run-record";
 import { freshRuntimeDir, sharedRuntimeDir } from "./lib/workspace-cleanup";
@@ -69,6 +70,7 @@ export function buildReportWorkspaceConfig(
     getAIProviderConfigs: () => [],
     modelCache: noopModelCache,
     nodeExecEnv: {},
+    ...PERSON_ALLOWS,
     // A workspace the person picked, which is what makes its top level
     // theirs: its Files folder is then where finished work goes, as it is
     // for anyone who picked where their Instrument folder is kept. Without this a run measures the fallback,

@@ -12,6 +12,8 @@ import {
   withFavoriteChanges,
 } from "@/shared/favorite-places";
 import Store from "@/electron-main/stores/store";
+import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
+import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
 import { z } from "zod";
 
 import { MACHINE_PREFERENCES_NAME } from "./names";
@@ -80,6 +82,7 @@ export const MachinePreferencesSchema = z.object({
 type MachinePreferences = z.output<typeof MachinePreferencesSchema>;
 
 let STORE: null | Store<MachinePreferences> = null;
+const unread = createUnreadChoices<MachinePreferences>();
 
 export const getMachinePreferences = (): Store<MachinePreferences> => {
   if (STORE === null) {
@@ -96,16 +99,25 @@ export const getMachinePreferences = (): Store<MachinePreferences> => {
         }
 
         logger.error("Failed to parse machine preferences", parsed.error);
+        unread.noteUnread();
 
         return defaults;
       },
       name: MACHINE_PREFERENCES_NAME,
     });
 
-    STORE.onDidAnyChange(() => {
+    STORE.onDidAnyChange((now, before) => {
+      unread.noteChange(now, before);
       publisher.publish("preferences.updated", null);
     });
   }
 
   return STORE;
 };
+
+/** A switch the host acts on, as the person left it, or that its file could not be read. */
+export function machineChoice(
+  key: "offerFeedback" | "runProgramsWithoutSandbox",
+): PersonChoice {
+  return unread.choice(key, getMachinePreferences().get(key));
+}

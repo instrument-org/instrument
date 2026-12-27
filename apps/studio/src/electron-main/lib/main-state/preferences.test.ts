@@ -20,22 +20,18 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
 vi.mock("@/electron-main/lib/agent-settings", () => ({
   agentSettings: { list: vi.fn(), set: vi.fn() },
 }));
-// The computer's preferences in memory, announcing each change as the store
-// in the app's data folder does; the workspace's are that store itself.
-vi.mock("@/electron-main/stores/machine/preferences", async () => {
-  const { publisher } = await import("@/electron-main/rpc/publisher");
-  const kept = new Map<string, unknown>([
-    ["offerFeedback", true],
-    ["runProgramsWithoutSandbox", false],
-  ]);
-  const store = {
-    get: (key: string) => kept.get(key),
-    set: (key: string, value: unknown) => {
-      kept.set(key, value);
-      publisher.publish("preferences.updated", null);
+// The computer's preferences in a folder here, in place of the app's data
+// folder.
+vi.mock("electron-store", async (importOriginal) => {
+  const { default: ElectronStore } =
+    await importOriginal<typeof import("electron-store")>();
+  return {
+    default: class extends ElectronStore {
+      constructor(options: { cwd?: string }) {
+        super({ cwd: path.join(dir, "app-data"), ...options });
+      }
     },
   };
-  return { getMachinePreferences: () => store };
 });
 afterAll(() => {
   flushStoreWrites();
@@ -73,5 +69,35 @@ describe("main's state of the settings and flags, as the host reads it", () => {
         },
       },
     ]);
+  });
+
+  it("tells the switches of a file it can't read as not read, until each is set", async () => {
+    flushStoreWrites();
+    const appData = path.join(dir, "app-data");
+    for (const file of [
+      path.join(dir, "preferences.json"),
+      ...fs.readdirSync(appData).map((name) => path.join(appData, name)),
+    ]) {
+      fs.writeFileSync(file, '{"keepHistory": fal');
+    }
+    vi.resetModules();
+    const { preferencesState: relaunched } = await import("./preferences");
+    const stores = await import("@/electron-main/stores/workspace/preferences");
+    const now = () => relaunched.full().preferences;
+    expect(now()).toMatchObject({
+      mayKeepHistory: "not read",
+      mayOfferFeedback: "not read",
+      mayShareActions: "not read",
+      programsWithoutSandbox: "not read",
+    });
+
+    // A change of another setting writes the defaults over the file.
+    stores.getWorkspacePreferences().set("theme", "dark");
+    stores.getWorkspacePreferences().set("keepHistory", false);
+
+    expect(now()).toMatchObject({
+      mayKeepHistory: false,
+      mayShareActions: "not read",
+    });
   });
 });

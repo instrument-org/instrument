@@ -403,4 +403,22 @@ describe("instrument activity", () => {
       setWorkspaceConfig(config);
     }
   });
+
+  it("refuses while whether the user shares it was not read, without saying they turned it off", async () => {
+    logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({ ...config, mayShareActions: () => "not read" });
+    try {
+      const result = await activity();
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toMatchInlineSnapshot(`
+        "instrument activity: Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it, and say so only if they ask.
+        "
+      `);
+    } finally {
+      setWorkspaceConfig(config);
+    }
+  });
 });

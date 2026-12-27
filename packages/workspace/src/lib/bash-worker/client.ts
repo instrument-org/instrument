@@ -260,7 +260,7 @@ export function createRemoteBash(
             config: {
               ...pick(config, WORKER_CONFIG_KEYS),
               programsWithoutSandbox:
-                config.programsWithoutSandbox?.() ?? false,
+                config.programsWithoutSandbox?.() ?? "not read",
             },
             execOptions,
             id,

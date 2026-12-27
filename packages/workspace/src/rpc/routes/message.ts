@@ -2,7 +2,6 @@ import {
   AIGatewayModelURI,
   type ModelChoice,
   ModelChoiceSchema,
-  fetchModel,
 } from "@instrument-org/ai-gateway";
 import { eventIterator, type } from "@orpc/server";
 import { isEqual } from "radashi";
@@ -86,6 +85,7 @@ import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
+import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
 
 /** How often a session's notes are worked out again while it moves. */
@@ -529,13 +529,10 @@ const create = base
             );
           }
 
-          const modelResult = await fetchModel({
-            captureException: report,
-            configs: context.workspaceConfig.getAIProviderConfigs(),
-            modelCache: context.workspaceConfig.modelCache,
-            modelRoutes: context.workspaceConfig.modelRoutes,
+          const modelResult = await findModel(
+            context.workspaceConfig,
             modelURI,
-          });
+          );
 
           if (!modelResult.ok) {
             throw toORPCError(modelResult.error, errors);

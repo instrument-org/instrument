@@ -25,6 +25,7 @@ import { message as messageRoute } from "../src/rpc/routes/message";
 import { type StoreId } from "../src/schemas/store-id";
 import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { startRun } from "../evals/lib/start-run";
 import { env } from "./lib/env";
 import { newDeviceId } from "../src/lib/records/device-id";
@@ -124,6 +125,7 @@ const config = workspaceConfigOf({
   getAIProviderConfigs: () => PROVIDER_CONFIGS,
   modelCache: noopModelCache,
   nodeExecEnv: {},
+  ...PERSON_ALLOWS,
   nativeSandbox: true,
   pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
     (result) => result.stdout.trim() || "pnpm",

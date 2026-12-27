@@ -348,7 +348,7 @@ function totalOf(entry: ActivityEntry): null | number {
  */
 export function insertActivity(entry: ActivityEntry): void {
   const { deviceId, mayKeepHistory } = getWorkspaceConfig();
-  if (mayKeepHistory?.() === false) {
+  if (mayKeepHistory?.() !== true) {
     return;
   }
   const db = openStore();

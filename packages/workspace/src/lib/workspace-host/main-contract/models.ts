@@ -61,7 +61,10 @@ export function modelsFromMain(
       lastRead: () => main.state.current().hosted.accountState,
       read: rows.accountState.read,
     },
-    claudeAccount: rows.claudeAccount,
+    claudeAccount: {
+      ...rows.claudeAccount,
+      isRead: () => main.state.current().claudeAccountsRead,
+    },
     defaultModelURI: effectiveDefaultModelURI,
     disabledProviderConfigIds: disabledConnectionIds,
     forgetMediaModelsOf: (removed) => {

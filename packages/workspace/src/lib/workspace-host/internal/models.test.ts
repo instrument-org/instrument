@@ -52,7 +52,11 @@ it.each([
       mainConnections: async () => {
         await Promise.resolve();
         isAsked = true;
-        return { providerConfigs: [], unavailableProviders: [] };
+        return {
+          claudeAccountsRead: true,
+          providerConfigs: [],
+          unavailableProviders: [],
+        };
       },
       storedDefaultModel: {
         read: () => {

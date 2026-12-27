@@ -1197,8 +1197,22 @@ new RuleTester({
     "const line = <Button>Put Back</Button>;",
     "toast.error('Couldn’t put the chat back');",
     "toast.error('Couldn’t put the working files back');",
-  ].map((code) => ({ code, errors: [{ messageId: "term" }] })),
+  ]
+    .map((code) => ({ code, errors: [{ messageId: "term" }] }))
+    .concat(
+      [
+        "const line = <p>Your history is kept on this computer.</p>;",
+        "const line = <p>Open Settings and turn it off from there.</p>;",
+        "const row = { description: 'We don’t keep your key.' };",
+        "const line = <p>Your chats live in your Instrument folder.</p>;",
+        "toast.error('Nothing talks to Slack yet');",
+        "const line = <p>These are the ones it already knows.</p>;",
+      ].map((code) => ({ code, errors: [{ messageId: "phrase" }] })),
+    ),
   valid: [
+    "const line = <Button>Keep editing</Button>;",
+    "toast('That folder is already added');",
+    "log.info('kept on disk');",
     "const line = <p>Open Instrument when you log in to this computer.</p>;",
     "const line = <DropdownMenuItem>Copy for an Agent</DropdownMenuItem>;",
     "const note = `Tell the agent about ${file}`;",

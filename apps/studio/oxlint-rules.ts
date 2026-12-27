@@ -3291,6 +3291,37 @@ const SETTLED_TERMS: readonly { say: string; wrong: RegExp }[] = [
   },
 ];
 
+/**
+ * Phrases the copy rules say to avoid (What to avoid, AGENTS.md), each with
+ * what to write. Narrow on purpose: "keep editing" and "keep both" pass, and
+ * so does "already", which app copy often needs.
+ */
+const AVOIDED_PHRASES: readonly { say: string; wrong: RegExp }[] = [
+  { say: "the place, or cut it", wrong: /\bfrom there\b/iu },
+  {
+    say: "“stays on”, “stored” or “saved”",
+    wrong: /\b(?:kept|held) (?:on|in|inside|at|locally)\b/iu,
+  },
+  {
+    say: "“store”, “save” or “have”",
+    wrong:
+      /\b(?:do not|don[’']t|does not|doesn[’']t|never) (?:keep|hold)\b(?! (?:a record|track|up|going|running|working|you)\b)/iu,
+  },
+  {
+    say: "“is in”, “is on” or “saved in”",
+    wrong:
+      /(?<!\b(?:you|who|people|where) )\b(?:lives?|sits?) (?:in|on|inside) (?:your|the|a|our|its)\b/iu,
+  },
+  {
+    say: "“connects to” or “sends”",
+    wrong: /\b(?:talks|speaks) (?:directly |straight )?to\b/iu,
+  },
+  {
+    say: "“has”, “lists” or “shows”",
+    wrong: /\b(?:Instrument|the app|it) (?:already )?knows\b/iu,
+  },
+];
+
 /** Names of the props and fields that hold words a person reads. */
 const READ_KEYS =
   /^(?:alt|aria-label|body|caption|cause|confirmLabel|description|detail|heading|label|line|message|placeholder|sub|subtitle|text|title|tooltip)$/;
@@ -3342,6 +3373,12 @@ const settledTerms = defineRule({
           context.report({ data: { say, word }, messageId: "term", node });
         }
       }
+      for (const { say, wrong } of AVOIDED_PHRASES) {
+        const word = wrong.exec(line)?.[0];
+        if (word !== undefined) {
+          context.report({ data: { say, word }, messageId: "phrase", node });
+        }
+      }
     };
     return {
       JSXText(node) {
@@ -3363,6 +3400,8 @@ const settledTerms = defineRule({
   },
   meta: {
     messages: {
+      phrase:
+        "App copy avoids “{{word}}”: write {{say}} (What to avoid, AGENTS.md). A line a person chose, or another product's own words, takes `// oxlint-disable-next-line studio/settled-terms -- <whose words>`.",
       term: "The app doesn't say “{{word}}”: write {{say}} (Terms, AGENTS.md). Another product's own words, or text the agent reads, take `// oxlint-disable-next-line studio/settled-terms -- <whose words>`.",
     },
     schema: [],

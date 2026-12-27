@@ -770,7 +770,7 @@ async function showWrite(
 /** What a version's row says under its number. */
 function lineOf(version: Version): string {
   if (version.away) {
-    return "Kept on your other computer";
+    return "Stored on your other computer";
   }
   if (version.kind === "before-restore") {
     return "Before you restored a version";

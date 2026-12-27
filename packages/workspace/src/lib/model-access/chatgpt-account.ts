@@ -101,7 +101,7 @@ const StoreSchema = z.object({
   hostId: z.string().optional(),
   // Keyed by `id`. A registration whose session ended elsewhere stays, without
   // tokens, so signing in to it again reuses its client id; signing out
-  // removes it.
+  // removes it. One this build can't read is kept in the file as it is.
   registrations: z.record(z.string(), RegistrationSchema).default({}),
   // The last setup our API served, kept so refreshes and checks follow it
   // after a restart. One that no longer validates is dropped rather than
@@ -111,6 +111,7 @@ const StoreSchema = z.object({
 type StoreShape = z.output<typeof StoreSchema>;
 
 const STORE = keyStore<StoreShape>({
+  entries: { registrations: RegistrationSchema },
   fallback: () => ({ registrations: {} }),
   file: "chatgpt-account",
   log,
@@ -930,6 +931,8 @@ export async function signOutOfChatGPT({
   // An account whose removal isn't saved would be back at the next launch.
   await getStore().requireSavable();
   if (!registrationById(accountId)) {
+    // One this build can't read has no token here to revoke.
+    await getStore().remove("registrations", (id) => id === accountId);
     return { revoked: true };
   }
   const grant = grantOf(accountId);

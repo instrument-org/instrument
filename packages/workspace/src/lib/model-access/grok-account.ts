@@ -102,20 +102,9 @@ type Registration = z.output<typeof RegistrationSchema>;
 
 const StoreSchema = z.object({
   // Keyed by `id`. One whose session ended elsewhere stays, without tokens,
-  // so the card can say so; signing out removes it.
-  // Read one at a time, so a record that no longer validates is dropped
-  // alone rather than taking every account with it.
-  registrations: z
-    .record(z.string(), z.unknown())
-    .default({})
-    .transform((records) =>
-      Object.fromEntries(
-        Object.entries(records).flatMap(([id, record]) => {
-          const parsed = RegistrationSchema.safeParse(record);
-          return parsed.success ? [[id, parsed.data] as const] : [];
-        }),
-      ),
-    ),
+  // so the card can say so; signing out removes it. One this build can't read
+  // is kept in the file as it is.
+  registrations: z.record(z.string(), RegistrationSchema).default({}),
   // The last setup our API served, kept so refreshes follow it after a
   // restart. One that no longer validates is dropped rather than failing the
   // whole store.
@@ -124,6 +113,7 @@ const StoreSchema = z.object({
 type StoreShape = z.output<typeof StoreSchema>;
 
 const STORE = keyStore<StoreShape>({
+  entries: { registrations: RegistrationSchema },
   fallback: () => ({ registrations: {} }),
   file: "grok-account",
   log,
@@ -1027,6 +1017,7 @@ export async function signOutOfGrok({
   // An account whose removal isn't saved would be back at the next launch.
   await getStore().requireSavable();
   if (!registrationById(accountId)) {
+    await getStore().remove("registrations", (id) => id === accountId);
     return;
   }
   const grant = grantOf(accountId);

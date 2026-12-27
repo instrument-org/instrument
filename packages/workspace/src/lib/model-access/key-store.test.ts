@@ -1,5 +1,6 @@
 import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
 import { keyStore } from "./key-store";
@@ -8,11 +9,23 @@ type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
 
 /** A store over a file main reads and writes as `files` says. */
 function storeOver(files: Partial<KeyFiles>) {
-  const store = keyStore<{ tokens: string[] }>({
-    fallback: () => ({ tokens: [] }),
+  const store = keyStore<{
+    accounts: Record<string, { name: string }>;
+    tokens: string[];
+  }>({
+    entries: { accounts: z.object({ name: z.string() }) },
+    fallback: () => ({ accounts: {}, tokens: [] }),
     file: "grok-account",
     log: { error: vi.fn() },
-    parse: (json) => json as { tokens: string[] },
+    parse: (json) =>
+      z
+        .object({
+          accounts: z
+            .record(z.string(), z.object({ name: z.string() }))
+            .default({}),
+          tokens: z.array(z.string()).default([]),
+        })
+        .parse(json),
   });
   const written: string[] = [];
   const keyFiles: KeyFiles = {
@@ -54,7 +67,7 @@ it("reads a file that couldn't be read again at its next use, and never writes o
   expect(heard).toHaveBeenCalledTimes(1);
   await store.set("tokens", ["one", "two"]);
   expect(written).toEqual([
-    JSON.stringify({ later: 1, tokens: ["one", "two"] }),
+    JSON.stringify({ later: 1, tokens: ["one", "two"], accounts: {} }),
   ]);
 });
 
@@ -75,7 +88,7 @@ it("says a change wasn't saved, and saves the next", async () => {
   expect(store.get("tokens")).toEqual(["three"]);
   expect(write).toHaveBeenLastCalledWith(
     "grok-account",
-    JSON.stringify({ tokens: ["three"] }),
+    JSON.stringify({ accounts: {}, tokens: ["three"] }),
   );
 });
 
@@ -88,7 +101,7 @@ it("saves over a file that can't be unsealed", async () => {
   await store.requireSavable();
   await store.set("tokens", ["one"]);
 
-  expect(written).toEqual([JSON.stringify({ tokens: ["one"] })]);
+  expect(written).toEqual([JSON.stringify({ accounts: {}, tokens: ["one"] })]);
 });
 
 it("refuses a sign-in before it starts where what it brings couldn't be saved", async () => {
@@ -108,4 +121,82 @@ it("refuses a sign-in before it starts where what it brings couldn't be saved", 
   await expect(busy.store.requireSavable()).rejects.toThrow("Couldn’t read");
   await busy.store.requireSavable();
   expect(busy.store.get("tokens")).toEqual(["one"]);
+});
+
+const twoAccounts: KeyFileRead = {
+  json: JSON.stringify({
+    accounts: { newer: { title: "Newer" }, one: { name: "One" } },
+  }),
+  kind: "read",
+};
+
+it("keeps an entry it can't read when another changes, until it is set or removed itself", async () => {
+  const { load, store, written } = storeOver({
+    read: () => Promise.resolve(twoAccounts),
+  });
+  const accounts = () =>
+    (JSON.parse(written.at(-1) ?? "{}") as { accounts: object }).accounts;
+  await load();
+  expect(store.get("accounts")).toEqual({ one: { name: "One" } });
+
+  await store.set("accounts", { two: { name: "Two" } });
+  expect(accounts()).toEqual({
+    newer: { title: "Newer" },
+    two: { name: "Two" },
+  });
+
+  await store.remove("accounts", (name) => name === "newer");
+  expect(accounts()).toEqual({ two: { name: "Two" } });
+
+  await load();
+  await store.set("accounts", { newer: { name: "Ours" } });
+  await store.set("accounts", {});
+  expect(accounts()).toEqual({});
+});
+
+it("has an entry back when its removal wasn't saved, and writes nothing where there is none", async () => {
+  const write = vi
+    .fn<KeyFiles["write"]>()
+    .mockResolvedValueOnce({ saved: false })
+    .mockResolvedValue({ saved: true });
+  const { load, store } = storeOver({
+    read: () => Promise.resolve(twoAccounts),
+    write,
+  });
+  await load();
+  await store.remove("accounts", (name) => name === "other");
+  expect(write).not.toHaveBeenCalled();
+
+  await expect(store.remove("accounts", () => true)).rejects.toThrow(
+    KEYS_NOT_SAVABLE,
+  );
+  expect(store.get("accounts")).toEqual({ one: { name: "One" } });
+  await store.set("tokens", ["one"]);
+  expect(JSON.parse(write.mock.lastCall?.[1] ?? "{}")).toEqual({
+    accounts: { newer: { title: "Newer" }, one: { name: "One" } },
+    tokens: ["one"],
+  });
+});
+
+it("doesn't call an entry removed from a file sealed with a keyring that isn't there now", async () => {
+  const { load, store } = storeOver({
+    canSave: () => Promise.resolve(false),
+    read: () => Promise.resolve({ kind: "unreadable" }),
+  });
+  await load();
+  await expect(store.remove("accounts", () => true)).rejects.toThrow(
+    KEYS_NOT_SAVABLE,
+  );
+});
+
+it("fails a read of a file that still can't be read, and answers it once it can", async () => {
+  const read = vi
+    .fn<KeyFiles["read"]>()
+    .mockRejectedValueOnce(new Error("EBUSY"))
+    .mockRejectedValueOnce(new Error("EBUSY"))
+    .mockResolvedValue(readable);
+  const { load, store } = storeOver({ read });
+  await load();
+  await expect(store.read("tokens")).rejects.toThrow("Couldn’t read");
+  await expect(store.read("tokens")).resolves.toEqual(["one"]);
 });

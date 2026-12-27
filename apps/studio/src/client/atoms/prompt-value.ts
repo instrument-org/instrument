@@ -285,8 +285,9 @@ export const spokenIntoAtom = atom(
  * Where a take's words go as they land: its composer, while that writes into
  * the draft it did as the take began, or one it has made since; else that
  * draft, wherever it is. With that draft gone, or none there yet, and the
- * composer writing into another by now, nowhere there is: they need a draft
- * of their own. A new chat sent since has them in its chat's box.
+ * composer writing into another by now or its tab closed, nowhere there is:
+ * they need a draft of their own. A new chat sent since has them in its
+ * chat's box.
  */
 function placeOfTake(
   get: Getter,
@@ -308,11 +309,14 @@ function placeOfTake(
       ? key
       : undefined;
   }
-  const screen = key.scope === "newChat" ? screenOfTab(key.tabId) : undefined;
+  if (key.scope === "chat") {
+    return key;
+  }
+  const screen = screenOfTab(key.tabId);
   if (screen?.kind === "chat") {
     return { chatId: screen.chat, scope: "chat" };
   }
-  return screen === undefined || screen.kind === "inbox" ? key : undefined;
+  return screen?.kind === "inbox" ? key : undefined;
 }
 
 /** Whether a take's words would land in the composer it was spoken into, as it is now. */

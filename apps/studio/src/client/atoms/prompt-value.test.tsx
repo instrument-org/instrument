@@ -13,7 +13,7 @@ import {
 import { bindNewChatBoxAtom } from "@/client/drafts/new-chat-box";
 import { flushWords } from "@/client/drafts/settle-words";
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
-import { type Draft } from "@/shared/drafts";
+import { type Draft, type DraftOp } from "@/shared/drafts";
 import { chatHref } from "@/shared/window/window-href";
 
 import {
@@ -43,6 +43,17 @@ function editor() {
   return { appended, ref };
 }
 
+const applied = vi.hoisted(() => [] as { type: string }[]);
+vi.mock("@/shared/drafts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/drafts")>();
+  return {
+    ...actual,
+    applyDraftOps: (drafts: Draft[], ops: DraftOp[]) => {
+      applied.push(...ops);
+      return actual.applyDraftOps(drafts, ops);
+    },
+  };
+});
 const tab = vi.hoisted(() => ({
   href: undefined as string | undefined,
   replace: vi.fn(),
@@ -111,6 +122,7 @@ describe("where a take's words go", () => {
     vi.useRealTimers();
     resetDrafts();
     tab.href = undefined;
+    applied.length = 0;
   });
 
   it("is the draft a new chat's box had, once the box has moved on to another", () => {
@@ -136,16 +148,23 @@ describe("where a take's words go", () => {
   it.each([
     ["the box of the chat its new chat became", chatHref(CHAT), "reply"],
     ["a draft of its own once its tab is another page", "/files", "new chat"],
+    ["a draft of its own once its tab is closed", undefined, "new chat"],
   ])("is %s, the tab left where it is", (_case, href, kind) => {
     const { isInBox, words } = landed(
       [],
       TAB,
-      () => undefined,
+      () => {
+        tab.href = "/chats";
+      },
       () => {
         tab.href = href;
       },
     );
     expect(isInBox).toBe(false);
+    // No tab names a draft of its own, which a launch throws away unless kept.
+    expect(applied.some(({ type }) => type === "keep")).toBe(
+      kind === "new chat",
+    );
     expect(words).toEqual([[kind, "buy oat milk"]]);
     expect(tab.replace).not.toHaveBeenCalled();
   });

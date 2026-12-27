@@ -4,7 +4,10 @@ import {
   splitSkillMention,
 } from "@instrument-org/shared/skill-mention";
 
-import { type LinkTextSegment, splitLinks } from "@/shared/link-text";
+import {
+  type LinkTextSegment,
+  splitLinks,
+} from "@instrument-org/shared/link-text";
 
 import { type PathTextSegment, splitPaths } from "./path-text";
 

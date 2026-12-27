@@ -9,7 +9,7 @@ import {
   electronDefaultUserAgent,
   normalizeUserAgent,
 } from "@/electron-main/lib/user-agent";
-import { splitLinks } from "@/shared/link-text";
+import { splitLinks } from "@instrument-org/shared/link-text";
 import { type ChatId, type StoreId } from "@instrument-org/workspace/electron";
 import { unique } from "radashi";
 

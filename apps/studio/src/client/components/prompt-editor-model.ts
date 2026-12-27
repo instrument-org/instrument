@@ -14,7 +14,10 @@ import {
   splitQuotes,
 } from "@/shared/message-quotes";
 import { isWebPage } from "@/shared/open-target";
-import { markdownLinkText, splitMarkdownLinks } from "@/shared/link-text";
+import {
+  markdownLinkText,
+  splitMarkdownLinks,
+} from "@instrument-org/shared/link-text";
 import {
   skillMentionLabel,
   type SkillMentionSegment,

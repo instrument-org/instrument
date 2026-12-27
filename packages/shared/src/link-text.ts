@@ -1,4 +1,4 @@
-import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { APP_NAME_SLUG } from "./constants";
 
 /** One link found in a line of text somebody typed, and the text around it. */
 export type LinkTextSegment =

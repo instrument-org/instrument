@@ -3,7 +3,7 @@ import { isWebPage } from "@/shared/open-target";
 import { findPaths } from "@/client/lib/path-text";
 import { tidyLink } from "@/client/lib/tidy-link";
 import { typedFileName } from "@/shared/typed-path";
-import { splitLinks } from "@/shared/link-text";
+import { splitLinks } from "@instrument-org/shared/link-text";
 
 import { TOKEN_MIN_LENGTH } from "./prompt-editor-addresses";
 import { siteIcon } from "./prompt-editor-links";

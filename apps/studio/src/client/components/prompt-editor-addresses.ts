@@ -1,7 +1,7 @@
 import { isWebPage } from "@/shared/open-target";
 import { findPaths } from "@/client/lib/path-text";
 import { tidyLink } from "@/client/lib/tidy-link";
-import { splitLinks } from "@/shared/link-text";
+import { splitLinks } from "@instrument-org/shared/link-text";
 import {
   type Node as ProseMirrorNode,
   Fragment,

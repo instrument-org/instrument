@@ -115,7 +115,7 @@ An end-to-end pass of the packaged app rather than a read of the code: a fresh-i
 ### O. A link followed by inline code's closing backtick keeps the backtick
 
 - Status: fixed
-- Where: [link-text.ts:28](/apps/studio/src/shared/link-text.ts#L28)
+- Where: [link-text.ts:28](/packages/shared/src/link-text.ts#L28)
 - What: a message with `` `agent-browser open https://example.com` `` made a link to ``example.com` `` and its title lookup failed (`host: 'example.com`'`).
 
 ### P. Opening a page in the Browser rail throws an uncaught undici assertion

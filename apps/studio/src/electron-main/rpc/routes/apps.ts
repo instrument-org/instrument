@@ -27,11 +27,6 @@ import { hostChanges } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
-import {
-  getAppCredentials,
-  setAppCredentials,
-} from "@/electron-main/stores/workspace/app-credentials";
-import { appOAuthStore } from "@/electron-main/stores/workspace/app-oauth";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import {
   forgetConnectBannerHosts,
@@ -53,7 +48,6 @@ import {
   appSiteFor,
   appOffers,
   AppSlugSchema,
-  boundTo,
   describeLocalLaunch,
   isPackageInDirectory,
   packageFirstPublished,
@@ -148,38 +142,6 @@ const AppKeySchema = z.object({
   label: z.string().optional(),
   savedAt: z.number().optional(),
 });
-
-const SHOWN_OF_KEY = 4;
-const SHORTEST_KEY_SHOWN = 16;
-
-/** An app's keys as they may be shown; one saved for another address counts as none. */
-function shownKeys(
-  slug: string,
-  manifest: AppManifest,
-): z.output<typeof AppKeySchema>[] {
-  const slots = appKeySlots(manifest);
-  if (slots.length === 0) {
-    return [];
-  }
-  const stored = getAppCredentials(slug);
-  const origin = credentialOrigin(manifest);
-  return slots.map(({ label }) => {
-    const named = label === undefined ? {} : { label };
-    const key = stored.find((entry) => entry.label === label);
-    const value = boundTo(key, origin);
-    if (key === undefined || value === undefined) {
-      return { ...named, isSaved: false };
-    }
-    return {
-      ...named,
-      ...(value.length < SHORTEST_KEY_SHOWN
-        ? {}
-        : { endsIn: value.slice(-SHOWN_OF_KEY) }),
-      isSaved: true,
-      ...(key.savedAt === undefined ? {} : { savedAt: key.savedAt }),
-    };
-  });
-}
 
 /**
  * How an account is told from the service's others: the name the person gave
@@ -552,6 +514,7 @@ const list = base.output(AppListSchema).handler(async () => {
   const elsewhere = connectedElsewhereClauses(computers);
   const looks = await host.apps.accountLooks({ apps });
   const keyHosts = await host.apps.keyHosts({ apps: [...apps, ...ways] });
+  const shownKeys = await host.apps.shownKeys({ apps: [...apps, ...ways] });
   const nextColor = nextIconColor(looks.values());
   const items = await Promise.all(
     [...apps, ...ways].map(async (app) => {
@@ -582,8 +545,8 @@ const list = base.output(AppListSchema).handler(async () => {
               ),
               elsewhere: elsewhereClause,
             }),
-        hasCredential: getAppCredentials(app.slug).length > 0,
-        keys: shownKeys(app.slug, app.manifest),
+        hasCredential: shownKeys.get(app.slug)?.hasKey === true,
+        keys: shownKeys.get(app.slug)?.keys ?? [],
         ...(app.neverConnected && { neverConnected: true }),
         ...(app.neverConnected &&
           splitWay(app.slug).way === undefined &&
@@ -1503,16 +1466,9 @@ const cancelOAuth = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
     settleSignIn(input.slug);
-    const host = hostClient().internal;
-    const state = await appOAuthStore.getState(input.slug);
-    // Read before the flow is torn down, which forgets it.
-    const waiting =
-      state !== undefined &&
-      (await host.appSignIns.pendingSignIn({ state })) === input.slug;
-    if (state !== undefined) {
-      await host.appSignIns.cancelMcpOAuth({ state });
-    }
-    await appOAuthStore.clearTransient(input.slug);
+    const waiting = await hostClient().internal.appSignIns.cancelSignInOf({
+      slug: input.slug,
+    });
     if (waiting) {
       // The user changed their mind, which nobody needs to hear about.
       await settleConnection(input.slug, { status: "needs-sign-in" });
@@ -1547,20 +1503,6 @@ function requireKeepable(
   if (!canSaveKeys()) {
     throw new ORPCError("BAD_REQUEST", { message: KEYS_NOT_SAVABLE });
   }
-}
-
-function keptKeys(
-  given: z.output<typeof GivenKeySchema>[],
-  origin: string,
-  hosts: string[],
-): Parameters<typeof setAppCredentials>[1] {
-  const savedAt = Date.now();
-  return given.map((key) => ({
-    ...key,
-    ...(hosts.length > 0 && { hosts }),
-    origin,
-    savedAt,
-  }));
 }
 
 /**
@@ -1646,11 +1588,16 @@ const setCredential = base
       slug: input.slug,
     });
     // One saved for another address goes nowhere from here, so there is none to keep.
-    const replaces = getAppCredentials(input.slug).some(
-      (saved) =>
-        saved.origin === input.origin &&
-        input.keys.some(({ label }) => label === saved.label),
-    );
+    const shown = await host.apps.shownKeys({
+      apps: [{ manifest, slug: input.slug }],
+    });
+    const replaces = shown
+      .get(input.slug)
+      ?.keys.some(
+        (saved) =>
+          saved.isSaved &&
+          input.keys.some(({ label }) => label === saved.label),
+      );
     const tried = replaces
       ? await host.apps.runAppTest(
           { slug: input.slug, timeoutMs: 60_000, trying: input.keys },
@@ -1681,7 +1628,12 @@ const setCredential = base
         slug: input.slug,
       });
     }
-    setAppCredentials(input.slug, keptKeys(input.keys, input.origin, hosts));
+    await host.apps.saveKeys({
+      hosts,
+      keys: input.keys,
+      origin: input.origin,
+      slug: input.slug,
+    });
     await host.appConnections.forgetAccount({
       answered: tried?.account,
       slug: input.slug,
@@ -1740,39 +1692,32 @@ const allowKeyHosts = base
       });
     }
     await requireShownOrigin({ errors, origin, slug });
-    const { appConnections, appStore, chatInfo } = hostClient().internal;
+    const {
+      appConnections,
+      apps: hostApps,
+      appStore,
+      chatInfo,
+    } = hostClient().internal;
     if (chatId !== undefined) {
       await chatInfo.waitInChat({ chatId, hosts, slug });
     }
-    // Read once nothing is left to wait for, so a key saved meanwhile is not
-    // written over.
     const loaded = await appStore.loadApp({ slug });
     if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    const { manifest } = loaded.app;
-    const labels = appKeySlots(manifest).map(({ label }) => label);
-    const sent = getAppCredentials(slug).filter(
-      (key) => key.origin === origin && labels.includes(key.label),
-    );
     if (
-      manifest.type !== "api" ||
-      credentialOrigin(manifest) !== origin ||
-      sent.length === 0 ||
-      sent.length < labels.length
+      !(await hostApps.allowKeyHosts({
+        hosts,
+        manifest: loaded.app.manifest,
+        origin,
+        slug,
+      }))
     ) {
       await appStore.appChanged({ slug });
       throw errors.API_ERROR({
         message: `${loaded.app.name} has no saved key to send there.`,
       });
     }
-    setAppCredentials(
-      slug,
-      sent.map((key) => ({
-        ...key,
-        hosts: [...new Set([...(key.hosts ?? []), ...hosts])],
-      })),
-    );
     await appConnections.recordHostsAnswered({
       answer: "allowed",
       hosts,
@@ -1833,7 +1778,7 @@ const replaceCredential = base
     if (now.app === undefined || now.app.manifestHash !== manifestHash) {
       return { outcome: "failed" } as const;
     }
-    setAppCredentials(slug, keptKeys([key], origin, hosts));
+    await host.apps.saveKeys({ hosts, keys: [key], origin, slug });
     await host.appConnections.forgetAccount({ answered: report.account, slug });
     await host.appStore.appChanged({ slug });
     return { outcome: "replaced" } as const;

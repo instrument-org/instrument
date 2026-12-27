@@ -18,6 +18,7 @@ import {
 import { checkAppSignIns } from "../../apps/sign-in-lost";
 import { toWireError, type WireError } from "../../bash-worker/protocol";
 import { base } from "../../../rpc/base";
+import { keyBase } from "./key-base";
 
 /** How main records an app's sign-ins and connections. */
 export const appConnections = {
@@ -46,11 +47,11 @@ export const appConnections = {
       return { error: { message, reason } };
     }),
   /** Disconnects an app, or one further way of it, on this computer (`disconnectApp`). */
-  disconnectApp: base
+  disconnectApp: keyBase
     .input(type<{ slug: string }>())
     .handler(({ input }) => disconnectApp(input.slug)),
   /** Disconnects an app with every further way of it (`disconnectWholeApp`). */
-  disconnectWholeApp: base
+  disconnectWholeApp: keyBase
     .input(
       type<{
         event?: "disconnected" | "removed";

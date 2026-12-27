@@ -27,8 +27,6 @@ vi.mock("@/electron-main/lib/icon-looks", () => ({
 vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
   appConnectionStore: { get: () => Promise.resolve(undefined) },
 }));
-vi.mock("@/electron-main/stores/workspace/app-credentials", () => ({}));
-vi.mock("@/electron-main/stores/workspace/app-oauth", () => ({}));
 vi.mock("@/electron-main/browser-view/history-intents", () => ({
   settleSignIn: (slug: string) => mocks.calls.push(["settleSignIn", slug]),
 }));

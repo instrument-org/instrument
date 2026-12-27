@@ -27,7 +27,10 @@ import { namedAppAccounts } from "./elsewhere";
 import { AppSlugSchema } from "./manifest";
 import { beginMcpOAuth, completeMcpOAuth } from "./mcp/oauth-flow";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
-import { createMemoryAppsConfig } from "./memory-config";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
 import { appsStore, loadApp } from "./store";
 import { newDeviceId } from "../records/device-id";
 
@@ -120,36 +123,6 @@ afterAll(() => {
   server.close();
 });
 
-function memoryStore(): McpOAuthStore {
-  const kept: Record<string, unknown> = {};
-  const get = (key: string) => () => Promise.resolve(kept[key] as never);
-  const save = (key: string) => (_: string, value: unknown) => {
-    kept[key] = value;
-    return Promise.resolve();
-  };
-  const drop =
-    (...keys: string[]) =>
-    () => {
-      for (const key of keys) {
-        delete kept[key];
-      }
-      return Promise.resolve();
-    };
-  return {
-    clearClientInformation: drop("client"),
-    clearTokens: drop("tokens"),
-    clearTransient: drop("state", "verifier"),
-    getClientInformation: get("client"),
-    getCodeVerifier: get("verifier"),
-    getState: get("state"),
-    getTokens: get("tokens"),
-    saveClientInformation: save("client"),
-    saveCodeVerifier: save("verifier"),
-    saveState: save("state"),
-    saveTokens: save("tokens"),
-  };
-}
-
 /** Goes on as the computer `config` is of, once it has what the last one wrote. */
 async function goOnAs(config: WorkspaceConfig) {
   await settleRecordsCopies();
@@ -166,7 +139,7 @@ async function onComputer() {
   const deviceId = newDeviceId();
   const machineDir = join(previous.workspaceMachineDir, "computers", deviceId);
   await fs.mkdir(machineDir, { recursive: true });
-  const store = memoryStore();
+  const store = createMemoryOAuthStore();
   const relay = (service: string) => `https://api.example/${service}`;
   await goOnAs({
     ...previous,

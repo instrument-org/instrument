@@ -79,7 +79,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 14;
+export const HOST_PROTOCOL_VERSION = 15;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -455,39 +455,11 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
  * their functions.
  */
 
-/**
- * The apps' connections, keys and sign-ins, which main keeps encrypted.
- * The addresses a sign-in with OAuth comes back to the host reads from its
- * copy of main's state (`CredentialsState`).
- */
-export type AppCredentialsService = Pick<
-  WorkspaceAppsConfig,
-  "connections" | "forget" | "getCredentials" | "storedFor"
-> & {
-  /** Where main keeps the apps' sign-ins with OAuth; absent where it keeps none. */
-  oauth?: Pick<NonNullable<WorkspaceAppsConfig["oauth"]>, "store">;
-};
+/** Where each app stands on this computer. */
+export type AppCredentialsService = Pick<WorkspaceAppsConfig, "connections">;
 
 const appCredentialsRows = {
   connections: { get: "call", list: "call", remove: "call", set: "call" },
-  forget: "call",
-  getCredentials: "call",
-  oauth: {
-    store: {
-      clearClientInformation: "call",
-      clearTokens: "call",
-      clearTransient: "call",
-      getClientInformation: "call",
-      getCodeVerifier: "call",
-      getState: "call",
-      getTokens: "call",
-      saveClientInformation: "call",
-      saveCodeVerifier: "call",
-      saveState: "call",
-      saveTokens: "call",
-    },
-  },
-  storedFor: "call",
 } as const satisfies RowTable<AppCredentialsService>;
 
 /**
@@ -937,9 +909,9 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   key files the host keeps (`keyFiles`).
  * - `secret`: it reads or writes a credential main keeps encrypted, or
  *   sends a request signed with one: only main opens the stores those
- *   credentials are kept in. The saved keys and the ChatGPT and Grok
- *   accounts are not among them: the host keeps them, in key files main
- *   seals for it.
+ *   credentials are kept in. The saved keys, the ChatGPT and Grok accounts
+ *   and the apps' keys and sign-ins are not among them: the host keeps
+ *   them, in key files main seals for it.
  * - `person`: it waits on, or is attributed to, the person at the app:
  *   an ask in a window, or a permission the system asks on the app's
  *   behalf.
@@ -976,20 +948,6 @@ export const WHY_IN_MAIN = {
   "services.appCredentials.connections.list": "main-store",
   "services.appCredentials.connections.remove": "main-store",
   "services.appCredentials.connections.set": "main-store",
-  "services.appCredentials.forget": "secret",
-  "services.appCredentials.getCredentials": "secret",
-  "services.appCredentials.oauth.store.clearClientInformation": "secret",
-  "services.appCredentials.oauth.store.clearTokens": "secret",
-  "services.appCredentials.oauth.store.clearTransient": "secret",
-  "services.appCredentials.oauth.store.getClientInformation": "secret",
-  "services.appCredentials.oauth.store.getCodeVerifier": "secret",
-  "services.appCredentials.oauth.store.getState": "secret",
-  "services.appCredentials.oauth.store.getTokens": "secret",
-  "services.appCredentials.oauth.store.saveClientInformation": "secret",
-  "services.appCredentials.oauth.store.saveCodeVerifier": "secret",
-  "services.appCredentials.oauth.store.saveState": "secret",
-  "services.appCredentials.oauth.store.saveTokens": "secret",
-  "services.appCredentials.storedFor": "secret",
   "services.browser.capture.frame": "electron",
   "services.browser.capture.hold": "electron",
   "services.browser.capture.printToPDF": "electron",
@@ -1128,9 +1086,25 @@ export const ROWS_IN_CONFIG = {
 export const ANSWERED_IN_HOST = {
   "accountState.lastRead": "mirror",
   allAIProviderConfigs: "mirror",
+  "apps.forget": "host",
+  "apps.getCredentials": "host",
   "apps.oauth.redirectUrl": "mirror",
   "apps.oauth.relayRedirectUrl": "mirror",
   "apps.oauth.relayTokenUrl": "mirror",
+  "apps.oauth.store.clearClientInformation": "host",
+  "apps.oauth.store.clearTokens": "host",
+  "apps.oauth.store.clearTransient": "host",
+  "apps.oauth.store.getClientInformation": "host",
+  "apps.oauth.store.getCodeVerifier": "host",
+  "apps.oauth.store.getState": "host",
+  "apps.oauth.store.getTokens": "host",
+  "apps.oauth.store.saveClientInformation": "host",
+  "apps.oauth.store.saveCodeVerifier": "host",
+  "apps.oauth.store.saveRefreshedTokens": "host",
+  "apps.oauth.store.saveState": "host",
+  "apps.oauth.store.saveTokens": "host",
+  "apps.saveCredentials": "host",
+  "apps.storedFor": "host",
   "browser.getTargetAddress": "mirror",
   "browser.getTargetMeta": "mirror",
   "browser.guestCost": "mirror",

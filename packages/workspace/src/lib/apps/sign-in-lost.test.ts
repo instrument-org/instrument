@@ -14,8 +14,10 @@ import { type WorkspaceAppsConfig } from "../../types";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { recordConnection } from "./connection";
 import { type AppManifest, AppSlugSchema } from "./manifest";
-import { createMemoryAppsConfig } from "./memory-config";
-import { type McpOAuthStore } from "./mcp/oauth-provider";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
 import { withAppMcpClient } from "./mcp/run";
 import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { checkAppSignIns, noteSignInLost, signInLost } from "./sign-in-lost";
@@ -36,22 +38,6 @@ const keyedMcp: AppManifest = {
   type: "mcp",
   url: "https://mcp.example.com/mcp",
 };
-
-function emptyOAuthStore(): McpOAuthStore {
-  return {
-    clearClientInformation: () => Promise.resolve(),
-    clearTokens: () => Promise.resolve(),
-    clearTransient: () => Promise.resolve(),
-    getClientInformation: () => Promise.resolve(undefined),
-    getCodeVerifier: () => Promise.resolve(undefined),
-    getState: () => Promise.resolve(undefined),
-    getTokens: () => Promise.resolve(undefined),
-    saveClientInformation: () => Promise.resolve(),
-    saveCodeVerifier: () => Promise.resolve(),
-    saveState: () => Promise.resolve(),
-    saveTokens: () => Promise.resolve(),
-  };
-}
 
 function useApps(apps: WorkspaceAppsConfig) {
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
@@ -80,7 +66,7 @@ beforeEach(() => {
       relayRedirectUrl: (service) =>
         `https://api.example/oauth/${service}/callback`,
       relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-      store: emptyOAuthStore(),
+      store: createMemoryOAuthStore(),
     },
   });
 });

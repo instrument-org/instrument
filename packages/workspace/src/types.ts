@@ -398,9 +398,11 @@ export {
 } from "./schemas/browser-target-id";
 
 /**
- * What the host app keeps about apps, outside every mount: the credentials,
- * the OAuth tokens, and the connection records. The workspace reads and
- * writes them through this, never through a file the agent can reach.
+ * What is kept about apps on this computer, outside every mount: the
+ * credentials, the OAuth tokens, and the connection records. The workspace
+ * reads and writes them through this, never through a file the agent can
+ * reach. A write settles once it is on disk, and fails where it isn't; a
+ * read fails where the file can't be read.
  */
 export interface WorkspaceAppsConfig {
   connections: AppConnectionStore;
@@ -411,11 +413,16 @@ export interface WorkspaceAppsConfig {
    * workspace sends a key only to the addresses `keyOrigins` gives for it.
    */
   getCredentials: (slug: string) => Promise<StoredAppKey[]>;
+  /** Keeps the keys `change` makes of the app's stored ones as it saves, beside the others the app has. */
+  saveCredentials: (
+    slug: string,
+    change: (stored: StoredAppKey[]) => StoredAppKey[],
+  ) => Promise<void>;
   /** The slug of every app a key, tokens or a connection is stored for on this computer. */
   storedFor: () => Promise<string[]>;
   /**
-   * Present in the desktop app: backs OAuth MCP apps with the app's encrypted
-   * store. Optional so headless and test contexts run without sign-in. The
+   * Present in the desktop app: backs OAuth MCP apps with the sealed key file
+   * of their sign-ins. Optional so headless and test contexts run without sign-in. The
    * redirect URL is read per sign-in, from the port the callback server bound.
    * The relay redirect is where a vendor sends back a sign-in made with
    * Instrument's own client for `service`, on its way to that same port. The
@@ -508,7 +515,12 @@ export interface PageFiles {
 }
 
 /** A key file main seals, by its name in the machine folder's `keys/`. */
-export type KeyFileName = "chatgpt-account" | "grok-account" | "providers";
+export type KeyFileName =
+  | "app-credentials"
+  | "app-oauth"
+  | "chatgpt-account"
+  | "grok-account"
+  | "providers";
 
 /** A key file as main read it: its JSON text, no file, or one it couldn't read or unseal. */
 export type KeyFileRead =

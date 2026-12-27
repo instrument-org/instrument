@@ -1,9 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
 import { err } from "neverthrow";
 import http from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,11 +9,13 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import seed from "@instrument-org/directory/catalog-seed.json";
 import { applyServedAppCatalog, resetServedAppCatalog } from "./catalog";
 import { type AppManifest, AppSlugSchema } from "./manifest";
-import { createMemoryAppsConfig } from "./memory-config";
+import { type McpOAuthStore } from "./mcp/oauth-provider";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
 import { beginMcpOAuth } from "./mcp/oauth-flow";
 import { withAppMcpClient } from "./mcp/run";
-import { type McpOAuthStore } from "./mcp/oauth-provider";
-import { type OriginBound } from "./origin-bound";
 import { loadApp, writeApp } from "./store";
 import { runAppTest } from "./test-app";
 
@@ -117,46 +115,6 @@ async function serve(kind: "api" | "mcp"): Promise<Recorder> {
   };
   servers.push(recorder);
   return recorder;
-}
-
-function inMemoryOAuthStore(): McpOAuthStore {
-  const clientInfo = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const transient = new Map<string, { state?: string; verifier?: string }>();
-  return {
-    clearClientInformation: (slug) => {
-      clientInfo.delete(slug);
-      return Promise.resolve();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return Promise.resolve();
-    },
-    clearTransient: (slug) => {
-      transient.delete(slug);
-      return Promise.resolve();
-    },
-    getClientInformation: (slug) => Promise.resolve(clientInfo.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(transient.get(slug)?.verifier),
-    getState: (slug) => Promise.resolve(transient.get(slug)?.state),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clientInfo.set(slug, info);
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (slug, verifier) => {
-      transient.set(slug, { ...transient.get(slug), verifier });
-      return Promise.resolve();
-    },
-    saveState: (slug, state) => {
-      transient.set(slug, { ...transient.get(slug), state });
-      return Promise.resolve();
-    },
-    saveTokens: (slug, saved) => {
-      tokens.set(slug, saved);
-      return Promise.resolve();
-    },
-  };
 }
 
 function useApps(apps: WorkspaceAppsConfig) {
@@ -370,7 +328,7 @@ describe("an MCP app's sign-in", () => {
   beforeEach(async () => {
     approved = await serve("mcp");
     elsewhere = await serve("mcp");
-    store = inMemoryOAuthStore();
+    store = createMemoryOAuthStore();
     await store.saveTokens(slug, {
       origin: approved.origin,
       value: { access_token: ACCESS_TOKEN, token_type: "Bearer" },

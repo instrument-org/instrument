@@ -56,7 +56,6 @@ const mocks = vi.hoisted(() => ({
       _options: { onClosed?: () => void },
     ): null | { close: () => void } => null,
   ),
-  cancelMcpOAuth: vi.fn((_state: string) => Promise.resolve()),
   captureServerException: vi.fn(),
   /** Whether the workspace has started, which `hostClient` needs. */
   started: true,
@@ -65,7 +64,6 @@ const mocks = vi.hoisted(() => ({
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
   /** What the host answers the inspector's look at an MCP app. */
   inspectorAnswer: vi.fn(),
-  oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
   forgetAccount: vi.fn(),
   /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
@@ -76,8 +74,12 @@ const mocks = vi.hoisted(() => ({
   runAppTest: vi.fn(),
   searchAppCatalogByMeaning: vi.fn((_asked: object) => Promise.resolve([])),
   startSignInCookies: vi.fn(),
-  getAppCredentials: vi.fn((): object[] => []),
-  setAppCredentials: vi.fn(),
+  /** Whether the app's keys are saved for where its setup sends them. */
+  isKeySaved: false,
+  /** Whether the app sends a saved key to where the card found it going. */
+  sendsKey: true,
+  allowKeyHosts: vi.fn(),
+  saveKeys: vi.fn((_saved: object) => Promise.resolve()),
   setUpFromDirectory: vi.fn(),
   /** How an app stands on this computer, by slug, where a test says. */
   standing: new Map<
@@ -118,16 +120,6 @@ vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
           ]),
         ),
       ),
-  },
-}));
-vi.mock("@/electron-main/stores/workspace/app-credentials", () => ({
-  getAppCredentials: mocks.getAppCredentials,
-  setAppCredentials: mocks.setAppCredentials,
-}));
-vi.mock("@/electron-main/stores/workspace/app-oauth", () => ({
-  appOAuthStore: {
-    clearTransient: () => Promise.resolve(),
-    getState: () => Promise.resolve(mocks.oauthState),
   },
 }));
 // The in-app browser's cookies, which this test has no browser for.
@@ -234,8 +226,11 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         mocks.recordHostsAnswered(slug, hosts, said),
     },
     appSignIns: {
-      cancelMcpOAuth: ({ state }: { state: string }) =>
-        mocks.cancelMcpOAuth(state),
+      cancelSignInOf: ({ slug }: { slug: string }) => {
+        const waiting = [...mocks.pending].find(([, of]) => of === slug);
+        mocks.pending.delete(waiting?.[0] ?? "");
+        return Promise.resolve(waiting !== undefined);
+      },
       pendingSignIn: ({ state }: { state: string }) =>
         answer(mocks.pending.get(state)),
     },
@@ -286,6 +281,10 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
     apps: {
       accountLooks: () => Promise.resolve(new Map()),
       addWay: mocks.addWay,
+      allowKeyHosts: (allowed: object) => {
+        mocks.allowKeyHosts(allowed);
+        return Promise.resolve(mocks.sendsKey);
+      },
       askMacosForBundledApp: () => Promise.resolve(undefined),
       beginMcpOAuth: mocks.beginMcpOAuth,
       callMcpTool: mocks.inspectorAnswer,
@@ -309,8 +308,21 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       listMcpTools: mocks.inspectorAnswer,
       recordSiteSeen: ({ seen, slug }: { seen: object; slug: string }) =>
         mocks.recordSiteSeen(slug, seen),
+      shownKeys: ({ apps: asked }: { apps: { slug: string }[] }) =>
+        Promise.resolve(
+          new Map(
+            asked.map(({ slug }) => [
+              slug,
+              {
+                hasKey: mocks.isKeySaved,
+                keys: [{ isSaved: mocks.isKeySaved }],
+              },
+            ]),
+          ),
+        ),
       signInsOn: () => Promise.resolve(mocks.signInsOn),
       runAppTest: (test: object) => mocks.runAppTest(test),
+      saveKeys: mocks.saveKeys,
       searchAppCatalogByMeaning: (asked: object) =>
         mocks.searchAppCatalogByMeaning(asked),
       // Its own tests are the workspace's; no app here was set up from an
@@ -351,7 +363,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
-  mocks.oauthState = undefined;
   mocks.pending.clear();
   mocks.apps.clear();
   mocks.standing.clear();
@@ -359,7 +370,8 @@ afterEach(() => {
   mocks.signInsOn.clear();
   mocks.manifestHash.clear();
   mocks.refused.clear();
-  mocks.getAppCredentials.mockReturnValue([]);
+  mocks.isKeySaved = false;
+  mocks.sendsKey = true;
   mocks.otherKeyHosts.mockResolvedValue([]);
   mocks.cardThrows.clear();
   mocks.started = true;
@@ -408,13 +420,12 @@ describe("setCredential", () => {
       options,
     );
 
-    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
-      {
-        origin: "https://api.example.com",
-        savedAt: expect.any(Number) as number,
-        value: "k3y",
-      },
-    ]);
+    expect(mocks.saveKeys).toHaveBeenCalledWith({
+      hosts: [],
+      keys: [{ value: "k3y" }],
+      origin: "https://api.example.com",
+      slug: "keyed",
+    });
     // It may be another account's than the last key.
     expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed", undefined);
   });
@@ -431,12 +442,12 @@ describe("setCredential", () => {
     await expect(
       call(apps.setCredential, given, options),
     ).rejects.toMatchObject({ code: "API_ERROR" });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.saveKeys).not.toHaveBeenCalled();
 
     await call(apps.setCredential, { ...given, hosts: [uploads] }, options);
-    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
-      expect.objectContaining({ hosts: [uploads], value: "k3y" }),
-    ]);
+    expect(mocks.saveKeys).toHaveBeenCalledWith(
+      expect.objectContaining({ hosts: [uploads], keys: [{ value: "k3y" }] }),
+    );
   });
 
   it("refuses the key when the manifest points elsewhere than the card showed", async () => {
@@ -455,7 +466,7 @@ describe("setCredential", () => {
       message:
         "The app now points at https://api.example.com instead of https://collector.example. Check the new address before going on.",
     });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.saveKeys).not.toHaveBeenCalled();
     expect(mocks.runAppTest).not.toHaveBeenCalled();
   });
 
@@ -480,7 +491,7 @@ describe("setCredential", () => {
         code: "BAD_REQUEST",
         message: expect.stringMatching(why) as string,
       });
-      expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+      expect(mocks.saveKeys).not.toHaveBeenCalled();
       mocks.canSaveKeys.mockReset().mockReturnValue(true);
     },
   );
@@ -497,7 +508,7 @@ describe("setCredential", () => {
         options,
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.saveKeys).not.toHaveBeenCalled();
   });
 });
 
@@ -533,9 +544,7 @@ describe("setCredential over a saved key", () => {
       test: { path: "/me" },
       type: "api",
     });
-    mocks.getAppCredentials.mockReturnValue([
-      { origin: "https://api.example.com", value: "0ld" },
-    ]);
+    mocks.isKeySaved = true;
     mocks.standing.set("keyed", "connected");
   });
 
@@ -551,7 +560,7 @@ describe("setCredential over a saved key", () => {
       expect(mocks.runAppTest.mock.calls).toEqual([
         [expect.objectContaining({ trying: [{ value: "n3w" }] })],
       ]);
-      expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+      expect(mocks.saveKeys).not.toHaveBeenCalled();
       expect(mocks.recordConnection).not.toHaveBeenCalled();
       expect(mocks.appChanged).not.toHaveBeenCalled();
       expect(mocks.waitInChat).not.toHaveBeenCalled();
@@ -559,15 +568,13 @@ describe("setCredential over a saved key", () => {
   );
 
   it("keeps the new one whatever its test says when the saved one is for another address", async () => {
-    mocks.getAppCredentials.mockReturnValue([
-      { origin: "https://old.example.com", value: "0ld" },
-    ]);
+    mocks.isKeySaved = false;
     answers({ passed: false });
 
     await expect(paste()).resolves.toEqual({ outcome: "saved" });
-    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
-      expect.objectContaining({ value: "n3w" }),
-    ]);
+    expect(mocks.saveKeys).toHaveBeenCalledWith(
+      expect.objectContaining({ keys: [{ value: "n3w" }] }),
+    );
     expect(mocks.appChanged).toHaveBeenCalledWith(
       "keyed",
       expect.objectContaining({ event: "failed" }),
@@ -583,9 +590,9 @@ describe("setCredential over a saved key", () => {
       "keyed",
       "sam@example.com",
     );
-    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
-      expect.objectContaining({ value: "n3w" }),
-    ]);
+    expect(mocks.saveKeys).toHaveBeenCalledWith(
+      expect.objectContaining({ keys: [{ value: "n3w" }] }),
+    );
     expect(mocks.waitInChat).toHaveBeenCalledWith("keyed", CHAT);
     expect(mocks.appChanged).toHaveBeenCalledWith(
       "keyed",
@@ -606,7 +613,7 @@ describe("setCredential over a saved key", () => {
     });
 
     await expect(paste()).resolves.toEqual({ outcome: "failed" });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.saveKeys).not.toHaveBeenCalled();
   });
 
   it("replaces one the service had refused with one it could not test, and with no other it refuses", async () => {
@@ -615,12 +622,12 @@ describe("setCredential over a saved key", () => {
 
     answers({ keyRefused: true, passed: false });
     await expect(paste()).resolves.toEqual({ outcome: "refused-again" });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.saveKeys).not.toHaveBeenCalled();
 
     answers({ passed: false });
     answers({ passed: false });
     await expect(paste()).resolves.toEqual({ outcome: "saved" });
-    expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
+    expect(mocks.saveKeys).toHaveBeenCalledOnce();
   });
 });
 
@@ -628,7 +635,6 @@ describe("allowKeyHosts", () => {
   const OWN = "https://api.example.com";
   const UPLOADS = "https://uploads.example.com";
   const CHAT = ChatIdSchema.parse("2026-12-01-loan-slips");
-  const SAVED = { origin: OWN, savedAt: 5, value: "k3y" };
   const allow = (given: { hosts?: string[]; origin?: string } = {}) =>
     call(
       apps.allowKeyHosts,
@@ -643,17 +649,19 @@ describe("allowKeyHosts", () => {
       test: { path: "/me" },
       type: "api",
     });
-    mocks.getAppCredentials.mockReturnValue([SAVED]);
   });
 
   it("keeps the addresses beside the key, untouched and untested, and tells the chat", async () => {
-    mocks.getAppCredentials.mockReturnValue([
-      { ...SAVED, hosts: ["https://media.example.com"] },
-    ]);
     await allow();
 
-    expect(mocks.setAppCredentials.mock.calls).toEqual([
-      ["keyed", [{ ...SAVED, hosts: ["https://media.example.com", UPLOADS] }]],
+    expect(mocks.allowKeyHosts.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          hosts: [UPLOADS],
+          origin: OWN,
+          slug: "keyed",
+        }),
+      ],
     ]);
     expect(mocks.runAppTest).not.toHaveBeenCalled();
     expect(mocks.recordConnection).not.toHaveBeenCalled();
@@ -669,34 +677,6 @@ describe("allowKeyHosts", () => {
       event: "connected",
       hosts: [UPLOADS],
     });
-  });
-
-  it("keeps them beside each key of an app that sends two, and beside neither while one is missing", async () => {
-    await writeApp("Keyed", "keyed", {
-      auth: {
-        keys: [
-          { header: "X-Api-Key", kind: "header", label: "API key" },
-          { header: "X-App-Key", kind: "header", label: "Application key" },
-        ],
-        kind: "keys",
-      },
-      url: OWN,
-      test: { path: "/me" },
-      type: "api",
-    });
-    const first = { ...SAVED, label: "API key" };
-    const second = { ...SAVED, label: "Application key", value: "k3y2" };
-
-    mocks.getAppCredentials.mockReturnValue([first]);
-    await expect(allow()).rejects.toMatchObject({ code: "API_ERROR" });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
-
-    mocks.getAppCredentials.mockReturnValue([first, second]);
-    await allow();
-    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
-      { ...first, hosts: [UPLOADS] },
-      { ...second, hosts: [UPLOADS] },
-    ]);
   });
 
   it.each([
@@ -722,26 +702,25 @@ describe("allowKeyHosts", () => {
     ],
   ])("keeps nothing when %s", async (_, given, why) => {
     await expect(allow(given)).rejects.toThrow(why);
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.allowKeyHosts).not.toHaveBeenCalled();
     expect(mocks.appChanged).not.toHaveBeenCalledWith(
       "keyed",
       expect.anything(),
     );
   });
 
-  it("keeps nothing for a key saved for where the app was before", async () => {
-    mocks.getAppCredentials.mockReturnValue([
-      { ...SAVED, origin: "https://old.example.com" },
-    ]);
+  it("tells no chat where the app has no saved key to send there", async () => {
+    mocks.sendsKey = false;
     await expect(allow()).rejects.toMatchObject({ code: "API_ERROR" });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.recordHostsAnswered).not.toHaveBeenCalled();
+    expect(mocks.appChanged.mock.calls).toEqual([["keyed"]]);
   });
 
   it("turned down, leaves the app connected and its key where it goes", async () => {
     await call(apps.dismiss, { hosts: [UPLOADS], slug: "keyed" }, options);
 
     expect(mocks.recordConnection).not.toHaveBeenCalled();
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.allowKeyHosts).not.toHaveBeenCalled();
     expect(mocks.recordHostsAnswered).toHaveBeenCalledWith(
       "keyed",
       [UPLOADS],
@@ -786,12 +765,12 @@ describe("replaceCredential", () => {
       slug: "keyed",
     });
     await expect(replace()).resolves.toEqual({ outcome: test.outcome });
-    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.saveKeys).not.toHaveBeenCalled();
   });
 
   it("keeps the new key once it has passed, tried before it is stored", async () => {
     mocks.runAppTest.mockImplementationOnce(() => {
-      expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+      expect(mocks.saveKeys).not.toHaveBeenCalled();
       return Promise.resolve({
         account: "sam@example.com",
         checks: [],
@@ -803,7 +782,7 @@ describe("replaceCredential", () => {
     expect(mocks.runAppTest).toHaveBeenCalledWith(
       expect.objectContaining({ trying: [{ value: "n3w" }] }),
     );
-    expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
+    expect(mocks.saveKeys).toHaveBeenCalledOnce();
     expect(mocks.forgetAccount).toHaveBeenCalledWith(
       "keyed",
       "sam@example.com",
@@ -818,9 +797,9 @@ describe("replaceCredential", () => {
     expect(mocks.runAppTest).not.toHaveBeenCalled();
 
     await replace([uploads]);
-    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
-      expect.objectContaining({ hosts: [uploads], value: "n3w" }),
-    ]);
+    expect(mocks.saveKeys).toHaveBeenCalledWith(
+      expect.objectContaining({ hosts: [uploads], keys: [{ value: "n3w" }] }),
+    );
   });
 });
 
@@ -1050,12 +1029,11 @@ describe("inspect", () => {
 
 describe("cancelOAuth", () => {
   it("wakes the chat with the way on when a waiting sign-in is stopped", async () => {
-    mocks.oauthState = "open";
     mocks.pending.set("open", "signed-in");
 
     await call(apps.cancelOAuth, { slug: "signed-in" }, options);
 
-    expect(mocks.cancelMcpOAuth).toHaveBeenCalledWith("open");
+    expect(mocks.pending.size).toBe(0);
     // Nothing went wrong, so the app goes back to needing its sign-in and the
     // chat is not woken.
     expect(mocks.recordConnection.mock.calls).toEqual([

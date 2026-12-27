@@ -43,9 +43,9 @@ export type AuthorizationWhy =
 
 /**
  * Everything the OAuth flow must persist for one app, keyed by slug. The
- * host app backs this with its encrypted store (tokens, client secret) so
- * secrets never touch the apps store or the model. All methods are async
- * to allow a keychain/IPC-backed implementation.
+ * desktop app backs this with a sealed key file (`storedSignIns`) so secrets
+ * never touch the apps store or the model. Each write settles once it is on
+ * disk, and fails where it isn't.
  *
  * - client info: the result of dynamic client registration (RFC 7591).
  * - tokens: access/refresh tokens; the SDK reads them on connect and refreshes.
@@ -56,7 +56,8 @@ export type AuthorizationWhy =
  */
 export interface McpOAuthStore {
   clearClientInformation(slug: string): Promise<void>;
-  clearTokens(slug: string): Promise<void>;
+  /** Clears the tokens, or with `refused`, only where those are still the ones kept. */
+  clearTokens(slug: string, refused?: OAuthTokens): Promise<void>;
   // Clears the transient PKCE material (codeVerifier + state) for one flow,
   // leaving durable tokens/client info. Called after a flow finishes or is
   // abandoned so a stale verifier/state never corrupts a later sign-in.
@@ -72,6 +73,16 @@ export interface McpOAuthStore {
     info: OriginBound<OAuthClientInformationFull>,
   ): Promise<void>;
   saveCodeVerifier(slug: string, verifier: string): Promise<void>;
+  /**
+   * Keeps the tokens a refresh got for `spent`, only where those are still
+   * the ones kept: a disconnect, or a new sign-in, while the refresh was out
+   * stands. Answers whether they were kept.
+   */
+  saveRefreshedTokens(
+    slug: string,
+    tokens: OriginBound<OAuthTokens>,
+    spent: OAuthTokens,
+  ): Promise<boolean>;
   saveState(slug: string, state: string): Promise<void>;
   saveTokens(slug: string, tokens: OriginBound<OAuthTokens>): Promise<void>;
 }
@@ -194,13 +205,8 @@ export function createMcpOAuthProvider({
         await store.clearClientInformation(slug);
       }
       if (invalidateScope === "all" || invalidateScope === "tokens") {
-        const stored = (await store.getTokens(slug))?.value;
-        if (
-          stored === undefined ||
-          (stored.access_token === known?.access_token &&
-            stored.refresh_token === known.refresh_token)
-        ) {
-          await store.clearTokens(slug);
+        if (known !== undefined) {
+          await store.clearTokens(slug, known);
         }
         known = undefined;
         refused = true;

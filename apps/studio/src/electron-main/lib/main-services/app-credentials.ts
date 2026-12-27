@@ -1,8 +1,8 @@
 import { type AppCredentialsService } from "@instrument-org/workspace/workspace-host-protocol";
 
-import { createAppsConfig } from "@/electron-main/lib/apps";
+import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 
-/** The apps' connections, credentials and sign-in storage. */
+/** Where each app stands on this computer. */
 export function appCredentialsService(): AppCredentialsService {
-  return createAppsConfig();
+  return { connections: appConnectionStore };
 }

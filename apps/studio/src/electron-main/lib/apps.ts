@@ -9,22 +9,11 @@ import {
 } from "@/electron-main/lib/directory-icons";
 import { lookOfIcon, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
-import {
-  appsWithCredentials,
-  getAppCredentials,
-  removeAppCredentials,
-} from "@/electron-main/stores/workspace/app-credentials";
-import {
-  appOAuthStore,
-  appsWithOAuth,
-  clearAppOAuth,
-} from "@/electron-main/stores/workspace/app-oauth";
 import { settleSignIn } from "@/electron-main/browser-view/history-intents";
 import { settleConnection } from "@/electron-main/lib/app-connection";
 import { APP_DOMAIN, PORTS } from "@instrument-org/shared";
 import { platformApiOriginFromLegacy } from "@/shared/platform-api-server";
 import { catalogEntryForApp } from "@instrument-org/workspace/electron";
-import { type WorkspaceConfig } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   hostClient,
   isWorkspaceNotStarted,
@@ -145,35 +134,6 @@ function relayApiBase(): string {
     return STAGING_API_BASE_URL;
   }
   return platformApiOriginFromLegacy(api.origin) ?? api.origin;
-}
-
-/**
- * What the workspace gets to keep about apps: the encrypted credential and
- * token stores, and the connection records.
- */
-export function createAppsConfig(): WorkspaceConfig["apps"] {
-  return {
-    connections: appConnectionStore,
-    forget: async (slug) => {
-      removeAppCredentials(slug);
-      clearAppOAuth(slug);
-      await appConnectionStore.remove(slug);
-    },
-    getCredentials: (slug) => Promise.resolve(getAppCredentials(slug)),
-    oauth: {
-      redirectUrl: appOAuthRedirectUrl,
-      relayRedirectUrl: appOAuthRelayUrl,
-      relayTokenUrl: appOAuthTokenUrl,
-      store: appOAuthStore,
-    },
-    storedFor: async () => [
-      ...new Set([
-        ...appsWithCredentials(),
-        ...appsWithOAuth(),
-        ...Object.keys(await appConnectionStore.list()),
-      ]),
-    ],
-  };
 }
 
 /** How a sign-in that came back to the app callback ended, for its page. */

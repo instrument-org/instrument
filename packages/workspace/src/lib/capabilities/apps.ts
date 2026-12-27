@@ -27,6 +27,7 @@ import {
   redactorFor,
   requireAppKeys,
 } from "../apps/credential-origin";
+import { KeyFileError } from "../model-access/key-store";
 import {
   anyAppGuideHandedOver,
   appGuideHandedOver,
@@ -503,7 +504,7 @@ async function keysFor(
   try {
     return await requireAppKeys(slug, manifest);
   } catch (error) {
-    if (role === "chat") {
+    if (role === "chat" || error instanceof KeyFileError) {
       throw error;
     }
     throw new CapabilityFailure(

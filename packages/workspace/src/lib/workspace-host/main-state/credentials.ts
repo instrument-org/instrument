@@ -1,4 +1,4 @@
-import { type WorkspaceAppsConfig, type WorkspaceConfig } from "../../../types";
+import { type WorkspaceAppsConfig } from "../../../types";
 
 /**
  * What a relay address is built for in `CredentialsState`, which the host
@@ -25,10 +25,15 @@ export interface CredentialsState {
   };
 }
 
+type SignInAddresses = Pick<
+  NonNullable<WorkspaceAppsConfig["oauth"]>,
+  "redirectUrl" | "relayRedirectUrl" | "relayTokenUrl"
+>;
+
 /** `CredentialsState` read from a config's own functions, as main or a test has it. */
-export function credentialsStateOf(
-  config: Pick<WorkspaceConfig, "apps">,
-): CredentialsState {
+export function credentialsStateOf(config: {
+  apps: { oauth?: SignInAddresses };
+}): CredentialsState {
   const { oauth } = config.apps;
   return {
     credentials: oauth
@@ -46,10 +51,7 @@ export function credentialsStateOf(
 /** The OAuth addresses, answered from `state`. */
 export function credentialsReads(state: {
   current(): CredentialsState;
-}): Pick<
-  NonNullable<WorkspaceAppsConfig["oauth"]>,
-  "redirectUrl" | "relayRedirectUrl" | "relayTokenUrl"
-> {
+}): SignInAddresses {
   const oauth = () => {
     const now = state.current().credentials.oauth;
     if (!now) {

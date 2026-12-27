@@ -7,13 +7,16 @@ import {
   resetServedAppCatalog,
 } from "./catalog";
 import {
+  allowKeyHosts,
   keyAddress,
   keyOrigins,
   otherKeyHosts,
   requireAppKeys,
+  shownAppKeys,
 } from "./credential-origin";
 import { type ApiAppManifest } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
+import { type StoredAppKey } from "./origin-bound";
 
 // The key every request and tool call sends: only where the user approved it,
 // and otherwise the words that send the agent back to connect_app.
@@ -275,5 +278,85 @@ describe("where an app's key may go", () => {
   it("is never one kept beside the key that no key goes to", async () => {
     keep({ hosts: ["http://uploads.example.com", "https://127.0.0.1"] });
     expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
+  });
+});
+
+describe("an app's saved keys", () => {
+  const OWN = "https://api.example.com";
+  const UPLOADS = "https://uploads.example.com";
+  const twoKeys: ApiAppManifest = {
+    ...api(OWN),
+    auth: {
+      keys: [
+        { header: "X-Api-Key", kind: "header", label: "API key" },
+        { header: "X-App-Key", kind: "header", label: "Application key" },
+      ],
+      kind: "keys",
+    },
+  };
+  const first = { label: "API key", origin: OWN, savedAt: 5, value: "short" };
+  const second = {
+    label: "Application key",
+    origin: OWN,
+    savedAt: 6,
+    value: "0123456789abcdef",
+  };
+  const use = (...keys: object[]) => {
+    const apps = createMemoryAppsConfig({
+      // Each test gives whole keys.
+      credentials: { notes: keys as StoredAppKey[] },
+    });
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+    return apps;
+  };
+
+  it("are shown by the day saved and a long one's last four characters", async () => {
+    use(first, second);
+    expect(await shownAppKeys("notes", twoKeys)).toEqual({
+      hasKey: true,
+      keys: [
+        { isSaved: true, label: "API key", savedAt: 5 },
+        {
+          endsIn: "cdef",
+          isSaved: true,
+          label: "Application key",
+          savedAt: 6,
+        },
+      ],
+    });
+    // Pointed elsewhere since, so there is none for where it would send them.
+    expect(
+      await shownAppKeys("notes", { ...twoKeys, url: "https://other.example" }),
+    ).toEqual({
+      hasKey: true,
+      keys: [
+        { isSaved: false, label: "API key" },
+        { isSaved: false, label: "Application key" },
+      ],
+    });
+  });
+
+  it("go to a further address together, each otherwise as it was, or not at all", async () => {
+    const media = { ...second, hosts: ["https://media.example.com"] };
+    const apps = use(first, media);
+    const to = { hosts: [UPLOADS], origin: OWN };
+
+    expect(
+      await allowKeyHosts("notes", twoKeys, { ...to, origin: UPLOADS }),
+    ).toBe(false);
+    expect(await apps.getCredentials("notes")).toEqual([first, media]);
+
+    expect(await allowKeyHosts("notes", twoKeys, to)).toBe(true);
+    expect(await apps.getCredentials("notes")).toEqual([
+      { ...first, hosts: [UPLOADS] },
+      { ...second, hosts: ["https://media.example.com", UPLOADS] },
+    ]);
+
+    // One of the two missing, or saved for where the app was before.
+    for (const others of [[], [{ ...second, origin: UPLOADS }]]) {
+      const missing = use(first, ...others);
+      expect(await allowKeyHosts("notes", twoKeys, to)).toBe(false);
+      expect(await missing.getCredentials("notes")).toEqual([first, ...others]);
+    }
   });
 });

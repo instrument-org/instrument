@@ -1,63 +1,14 @@
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
+import { type OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createMemoryOAuthStore } from "../memory-config";
 import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
 import { applyServedAppCatalog, resetServedAppCatalog } from "../catalog";
 import seed from "@instrument-org/directory/catalog-seed.json";
 
-import { type OriginBound } from "../origin-bound";
-import {
-  createMcpOAuthProvider,
-  mcpSignInClient,
-  type McpOAuthStore,
-} from "./oauth-provider";
+import { createMcpOAuthProvider, mcpSignInClient } from "./oauth-provider";
 import { fetchForMcp } from "./fetch";
-
-function inMemoryStore(): McpOAuthStore {
-  const clientInfo = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const verifiers = new Map<string, string>();
-  const states = new Map<string, string>();
-  return {
-    clearClientInformation: (slug) => {
-      clientInfo.delete(slug);
-      return Promise.resolve();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return Promise.resolve();
-    },
-    clearTransient: (slug) => {
-      verifiers.delete(slug);
-      states.delete(slug);
-      return Promise.resolve();
-    },
-    getClientInformation: (slug) => Promise.resolve(clientInfo.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clientInfo.set(slug, info);
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (slug, v) => {
-      verifiers.set(slug, v);
-      return Promise.resolve();
-    },
-    saveState: (slug, s) => {
-      states.set(slug, s);
-      return Promise.resolve();
-    },
-    saveTokens: (slug, t) => {
-      tokens.set(slug, t);
-      return Promise.resolve();
-    },
-  };
-}
 
 describe("createMcpOAuthProvider", () => {
   const base = {
@@ -70,7 +21,7 @@ describe("createMcpOAuthProvider", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
     expect(provider.redirectUrl).toBe(base.redirectUrl);
     expect(provider.clientMetadata.redirect_uris).toEqual([base.redirectUrl]);
@@ -135,7 +86,7 @@ describe("createMcpOAuthProvider", () => {
           ...base,
           openAuthorization,
           redirectUrl,
-          store: inMemoryStore(),
+          store: createMemoryOAuthStore(),
         });
         const started = auth(provider, {
           fetchFn: fetchForMcp,
@@ -165,7 +116,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("round-trips client info, tokens, and the code verifier through the store", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -193,7 +144,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("hands tokens and client info only to a provider for the origin they were saved for", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const signedIn = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -227,7 +178,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("mints a fresh state each call (single-use CSRF token) and persists it", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -242,7 +193,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("invalidateCredentials clears tokens so a retry can re-authorize", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -262,7 +213,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("leaves tokens another caller saved after this one read its own", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const first = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
@@ -338,7 +289,7 @@ describe("createMcpOAuthProvider", () => {
           }
           return Promise.resolve(new Response(null, { status: 404 }));
         });
-        const store = inMemoryStore();
+        const store = createMemoryOAuthStore();
         const openAuthorization = vi.fn<(url: URL, why: string) => void>();
         const provider = createMcpOAuthProvider({
           ...base,
@@ -372,7 +323,7 @@ describe("createMcpOAuthProvider", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization: vi.fn(),
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
     await expect(provider.codeVerifier()).rejects.toThrow(/verifier/i);
   });
@@ -382,7 +333,7 @@ describe("createMcpOAuthProvider", () => {
     const provider = createMcpOAuthProvider({
       ...base,
       openAuthorization,
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
     const url = new URL("https://mcp.linear.app/authorize?x=1");
     await provider.redirectToAuthorization(url);
@@ -390,7 +341,7 @@ describe("createMcpOAuthProvider", () => {
   });
 
   it("uses a registered client as it stands and puts the prefix in front of the state", async () => {
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const provider = createMcpOAuthProvider({
       ...base,
       clientId: "registered-id",
@@ -635,7 +586,7 @@ describe("a registered client whose secret our API holds", () => {
 
   it("asks for the directory's scopes and redeems and refreshes at our API", async () => {
     const tokenRequests = serveGoogle();
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     const openAuthorization = vi.fn<(url: URL) => void>();
     const provider = createMcpOAuthProvider({
       ...signIn(),
@@ -839,7 +790,7 @@ describe("HubSpot's and Asana's registered clients", () => {
         openAuthorization,
         origin: new URL(serverUrl).origin,
         slug,
-        store: inMemoryStore(),
+        store: createMemoryOAuthStore(),
       });
 
       expect(await auth(provider, { fetchFn: fetchForMcp, serverUrl })).toBe(
@@ -924,7 +875,7 @@ describe("Slack's sign-in, refreshed at our API", () => {
       { error: "invalid_refresh_token", ok: false },
     ]);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     await store.saveTokens("slack", {
       origin,
       value: { access_token: "at", refresh_token: "rt", token_type: "Bearer" },

@@ -325,11 +325,7 @@ async function bootstrapPrimaryInstance() {
   // the host keeps are decrypted as it asks for them (`key-files.ts`).
   await timeBootStep("openKeyring", () =>
     openKeyring([
-      ...[
-        KEY_STORE_NAMES.appCredentials,
-        KEY_STORE_NAMES.appOAuth,
-        KEY_STORE_NAMES.session,
-      ].map((name) => path.join(workspaceKeysDir(), keyFileName(name))),
+      path.join(workspaceKeysDir(), keyFileName(KEY_STORE_NAMES.session)),
       path.join(workspaceBrowserDir(), TAB_SESSION_STORAGE_FILE),
     ]),
   );

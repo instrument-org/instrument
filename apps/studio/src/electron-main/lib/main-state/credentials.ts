@@ -1,5 +1,9 @@
 import { onAuthServerPort } from "@/electron-main/auth/state";
-import { createAppsConfig } from "@/electron-main/lib/apps";
+import {
+  appOAuthRedirectUrl,
+  appOAuthRelayUrl,
+  appOAuthTokenUrl,
+} from "@/electron-main/lib/apps";
 import { credentialsStateOf } from "@instrument-org/workspace/electron";
 import {
   type CredentialsState,
@@ -9,7 +13,15 @@ import { isEqual } from "radashi";
 
 /** The apps' sign-in addresses as main builds them now. */
 function credentialsNow(): CredentialsState["credentials"] {
-  return credentialsStateOf({ apps: createAppsConfig() }).credentials;
+  return credentialsStateOf({
+    apps: {
+      oauth: {
+        redirectUrl: appOAuthRedirectUrl,
+        relayRedirectUrl: appOAuthRelayUrl,
+        relayTokenUrl: appOAuthTokenUrl,
+      },
+    },
+  }).credentials;
 }
 
 /**

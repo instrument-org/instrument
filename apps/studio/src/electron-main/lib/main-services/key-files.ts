@@ -19,6 +19,8 @@ import {
 
 /** The key files the host keeps, each by the name its store gives it in the keys folder. */
 const FILES = {
+  "app-credentials": KEY_STORE_NAMES.appCredentials,
+  "app-oauth": KEY_STORE_NAMES.appOAuth,
   "chatgpt-account": KEY_STORE_NAMES.chatgptAccount,
   "grok-account": KEY_STORE_NAMES.grokAccount,
   providers: KEY_STORE_NAMES.providerConfigs,

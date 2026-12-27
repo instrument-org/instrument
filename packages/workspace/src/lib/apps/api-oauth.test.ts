@@ -1,7 +1,3 @@
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -12,15 +8,17 @@ import { capabilityContexts } from "../capabilities/context";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { performSignedInRequest } from "./api-oauth";
 import { resetServedAppCatalog } from "./catalog";
-import { createMemoryAppsConfig } from "./memory-config";
+import { type McpOAuthStore } from "./mcp/oauth-provider";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "./memory-config";
 import { publisher } from "../../rpc/publisher";
 import {
   beginMcpOAuth,
   cancelMcpOAuth,
   completeMcpOAuth,
 } from "./mcp/oauth-flow";
-import { type McpOAuthStore } from "./mcp/oauth-provider";
-import { type OriginBound } from "./origin-bound";
 import { addWay, setUpFromDirectory } from "./set-up";
 import { recordConnection } from "./connection";
 import { type ApiAppManifest, AppSlugSchema } from "./manifest";
@@ -32,48 +30,6 @@ const relayRedirectUrl = (service: string) =>
   `https://api.example/oauth/${service}/callback`;
 const relayTokenUrl = (service: string) =>
   `https://api.example/oauth/${service}/token`;
-
-function inMemoryStore(): McpOAuthStore {
-  const clientInfo = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const verifiers = new Map<string, string>();
-  const states = new Map<string, string>();
-  return {
-    clearClientInformation: (slug) => {
-      clientInfo.delete(slug);
-      return Promise.resolve();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return Promise.resolve();
-    },
-    clearTransient: (slug) => {
-      verifiers.delete(slug);
-      states.delete(slug);
-      return Promise.resolve();
-    },
-    getClientInformation: (slug) => Promise.resolve(clientInfo.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clientInfo.set(slug, info);
-      return Promise.resolve();
-    },
-    saveCodeVerifier: (slug, verifier) => {
-      verifiers.set(slug, verifier);
-      return Promise.resolve();
-    },
-    saveState: (slug, state) => {
-      states.set(slug, state);
-      return Promise.resolve();
-    },
-    saveTokens: (slug, saved) => {
-      tokens.set(slug, saved);
-      return Promise.resolve();
-    },
-  };
-}
 
 /**
  * Our API's token route for Outlook, which answers as Microsoft would once
@@ -167,7 +123,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   beforeEach(() => {
     // Only admins are served the client for now; the seed carries the rest.
     serveRegisteredClient("outlook", MICROSOFT_CLIENT_ID);
-    store = inMemoryStore();
+    store = createMemoryOAuthStore();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       apps: {

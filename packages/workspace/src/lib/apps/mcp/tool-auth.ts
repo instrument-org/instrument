@@ -1,5 +1,6 @@
 import { TOOL_NAMES } from "../../../tools/name";
 import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import { type OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 
 import { getWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
@@ -30,7 +31,8 @@ class RefreshFailedError extends Error {}
  * It never finishes an authorization either, so the PKCE state and verifier
  * the SDK writes on the way to that throw stay with this provider rather than
  * in the store's slot for the app, where a sign-in the user has open keeps
- * the verifier its callback needs.
+ * the verifier its callback needs. The tokens it saves are a refresh's, kept
+ * only over the ones the refresh spent.
  *
  * Undefined for non-OAuth apps and when no OAuth store is configured
  * (headless and test contexts); callers treat the latter as "sign-in is not
@@ -69,13 +71,16 @@ export function mcpAuthProviderForCommand(
     origin: credentialOrigin(manifest),
     scope: manifest.auth.scope ?? signIn.scope,
     slug,
-    store: withOwnTransient(oauth.store),
+    store: forCommand(oauth.store),
   });
 }
 
-/** The store, with PKCE material kept in memory for one provider alone. */
-function withOwnTransient(store: McpOAuthStore): McpOAuthStore {
-  const own: { state?: string; verifier?: string } = {};
+/**
+ * The store as one command's provider has it: PKCE material in memory for
+ * it alone, and tokens saved only over the ones it last read.
+ */
+function forCommand(store: McpOAuthStore): McpOAuthStore {
+  const own: { state?: string; tokens?: OAuthTokens; verifier?: string } = {};
   return {
     ...store,
     clearTransient: () => {
@@ -85,6 +90,11 @@ function withOwnTransient(store: McpOAuthStore): McpOAuthStore {
     },
     getCodeVerifier: () => Promise.resolve(own.verifier),
     getState: () => Promise.resolve(own.state),
+    getTokens: async (slug) => {
+      const stored = await store.getTokens(slug);
+      own.tokens = stored?.value;
+      return stored;
+    },
     saveCodeVerifier: (_slug, verifier) => {
       own.verifier = verifier;
       return Promise.resolve();
@@ -92,6 +102,12 @@ function withOwnTransient(store: McpOAuthStore): McpOAuthStore {
     saveState: (_slug, state) => {
       own.state = state;
       return Promise.resolve();
+    },
+    saveTokens: async (slug, tokens) => {
+      if (own.tokens !== undefined) {
+        await store.saveRefreshedTokens(slug, tokens, own.tokens);
+        own.tokens = tokens.value;
+      }
     },
   };
 }

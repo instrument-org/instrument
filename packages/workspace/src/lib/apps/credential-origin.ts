@@ -5,7 +5,7 @@ import { isLoopbackHost } from "./app-address";
 import { catalogApiHosts, catalogEntryForApp } from "./catalog";
 import { type ApiAppManifest, type AppManifest } from "./manifest";
 import { appKeySlots, type GivenKey, type PlacedKey } from "./keys";
-import { credentialOrigin, type StoredAppKey } from "./origin-bound";
+import { boundTo, credentialOrigin, type StoredAppKey } from "./origin-bound";
 import { redactCredential, redactKeys } from "./request";
 import { onSameSite } from "./same-site";
 
@@ -90,7 +90,11 @@ export async function sentAppKeys(
   slug: string,
   manifest: AppManifest,
 ): Promise<StoredAppKey[]> {
-  const stored = await getWorkspaceConfig().apps.getCredentials(slug);
+  return sentOf(await getWorkspaceConfig().apps.getCredentials(slug), manifest);
+}
+
+/** The keys among an app's `stored` ones its requests send (`sentAppKeys`). */
+function sentOf(stored: StoredAppKey[], manifest: AppManifest) {
   const origin = credentialOrigin(manifest);
   const slots = appKeySlots(manifest);
   const sent = slots.flatMap(
@@ -98,6 +102,77 @@ export async function sentAppKeys(
       stored.find((key) => key.label === label && key.origin === origin) ?? [],
   );
   return sent.length === slots.length ? sent : [];
+}
+
+/**
+ * An app's key as a window may show it: the day it was saved, and its last
+ * four characters where it is long enough that four give little of it away.
+ */
+export interface ShownAppKey {
+  endsIn?: string;
+  isSaved: boolean;
+  label?: string;
+  savedAt?: number;
+}
+
+const SHOWN_OF_KEY = 4;
+const SHORTEST_KEY_SHOWN = 16;
+
+/**
+ * The keys an app's setup asks for, in its order, as they may be shown; one
+ * saved for another address counts as none. `hasKey` is whether any is kept,
+ * for whatever address.
+ */
+export async function shownAppKeys(
+  slug: string,
+  manifest: AppManifest,
+): Promise<{ hasKey: boolean; keys: ShownAppKey[] }> {
+  const stored = await getWorkspaceConfig().apps.getCredentials(slug);
+  const origin = credentialOrigin(manifest);
+  return {
+    hasKey: stored.length > 0,
+    keys: appKeySlots(manifest).map(({ label }) => {
+      const named = label === undefined ? {} : { label };
+      const key = stored.find((entry) => entry.label === label);
+      const value = boundTo(key, origin);
+      if (key === undefined || value === undefined) {
+        return { ...named, isSaved: false };
+      }
+      return {
+        ...named,
+        ...(value.length < SHORTEST_KEY_SHOWN
+          ? {}
+          : { endsIn: value.slice(-SHOWN_OF_KEY) }),
+        isSaved: true,
+        ...(key.savedAt === undefined ? {} : { savedAt: key.savedAt }),
+      };
+    }),
+  };
+}
+
+/**
+ * Lets the keys an app sends go to `hosts` too, each kept beside every one
+ * of them for `origin`, the address its card or page showed. Answers false,
+ * changing nothing, where the app sends none there.
+ */
+export async function allowKeyHosts(
+  slug: string,
+  manifest: AppManifest,
+  { hosts, origin }: { hosts: string[]; origin: string },
+): Promise<boolean> {
+  if (manifest.type !== "api" || credentialOrigin(manifest) !== origin) {
+    return false;
+  }
+  if ((await sentAppKeys(slug, manifest)).length === 0) {
+    return false;
+  }
+  await getWorkspaceConfig().apps.saveCredentials(slug, (stored) =>
+    sentOf(stored, manifest).map((key) => ({
+      ...key,
+      hosts: [...new Set([...(key.hosts ?? []), ...hosts])],
+    })),
+  );
+  return true;
 }
 
 /**

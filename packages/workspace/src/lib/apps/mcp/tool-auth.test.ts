@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
-import { createMemoryAppsConfig } from "../memory-config";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "../memory-config";
 import { type McpOAuthStore } from "./oauth-provider";
 import { SignInAgainError } from "./sign-in-again-error";
 import { mcpAuthProviderForCommand } from "./tool-auth";
@@ -14,38 +17,16 @@ afterEach(() => {
 });
 
 /** A store with one sign-in open: its state and verifier in the app's slot. */
-function storeWithSignInOpen(): McpOAuthStore {
-  const transient = new Map<string, { state?: string; verifier?: string }>();
-  transient.set("linear", { state: "open-state", verifier: "open-verifier" });
-  const nothing = () => Promise.resolve(undefined);
-  const done = () => Promise.resolve();
-  return {
-    clearClientInformation: done,
-    clearTokens: done,
-    clearTransient: (slug) => {
-      transient.delete(slug);
-      return done();
-    },
-    getClientInformation: nothing,
-    getCodeVerifier: (slug) => Promise.resolve(transient.get(slug)?.verifier),
-    getState: (slug) => Promise.resolve(transient.get(slug)?.state),
-    getTokens: nothing,
-    saveClientInformation: done,
-    saveCodeVerifier: (slug, verifier) => {
-      transient.set(slug, { ...transient.get(slug), verifier });
-      return done();
-    },
-    saveState: (slug, state) => {
-      transient.set(slug, { ...transient.get(slug), state });
-      return done();
-    },
-    saveTokens: done,
-  };
+async function storeWithSignInOpen(): Promise<McpOAuthStore> {
+  const store = createMemoryOAuthStore();
+  await store.saveState("linear", "open-state");
+  await store.saveCodeVerifier("linear", "open-verifier");
+  return store;
 }
 
 describe("mcpAuthProviderForCommand", () => {
   it("keeps its own PKCE material out of a sign-in the user has open", async () => {
-    const store = storeWithSignInOpen();
+    const store = await storeWithSignInOpen();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       apps: {
@@ -76,6 +57,44 @@ describe("mcpAuthProviderForCommand", () => {
     expect(await store.getCodeVerifier("linear")).toBe("open-verifier");
   });
 
+  it("drops the tokens of a refresh the app was disconnected during", async () => {
+    const store = createMemoryOAuthStore();
+    const relay = (service: string) => `https://api.example/${service}`;
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: {
+        ...createMemoryAppsConfig(),
+        oauth: {
+          redirectUrl: () => "http://127.0.0.1:1/auth/callback/app",
+          relayRedirectUrl: relay,
+          relayTokenUrl: relay,
+          store,
+        },
+      },
+    });
+    const origin = "https://mcp.linear.app";
+    const tokens = (name: string) => ({
+      access_token: `at-${name}`,
+      refresh_token: `rt-${name}`,
+      token_type: "Bearer",
+    });
+    await store.saveTokens("linear", { origin, value: tokens("1") });
+    const provider = mcpAuthProviderForCommand("linear", {
+      auth: { kind: "oauth" },
+      type: "mcp",
+      url: `${origin}/mcp`,
+    });
+
+    await provider?.tokens();
+    await provider?.saveTokens(tokens("2"));
+    await provider?.saveTokens(tokens("3"));
+    expect((await store.getTokens("linear"))?.value).toEqual(tokens("3"));
+
+    await store.clearTokens("linear");
+    await provider?.saveTokens(tokens("4"));
+    expect(await store.getTokens("linear")).toBeUndefined();
+  });
+
   it("names the web for when signing in again will not take", () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
@@ -87,7 +106,7 @@ describe("mcpAuthProviderForCommand", () => {
             `https://api.example/oauth/${service}/callback`,
           relayTokenUrl: (service) =>
             `https://api.example/oauth/${service}/token`,
-          store: storeWithSignInOpen(),
+          store: createMemoryOAuthStore(),
         },
       },
     });

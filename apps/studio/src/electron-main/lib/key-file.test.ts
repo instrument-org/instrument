@@ -165,25 +165,6 @@ describe("a key file", () => {
     expect((await launch()).store.get("token")).toBe("kept");
   });
 
-  it("refuses a save with no keyring, and a removal only where there is something to remove", async () => {
-    const at = { dir: () => dir, name: "keys" };
-    encryption.available = false;
-    const without = await launch();
-    expect(() => without.requireSavableKeys(at)).toThrow(/keyring/);
-    fs.rmSync(file(), { force: true });
-    expect(() =>
-      without.requireSavableKeys({ ...at, removes: true }),
-    ).not.toThrow();
-    fs.writeFileSync(file(), encrypted("ours:{}"));
-    expect(() => without.requireSavableKeys({ ...at, removes: true })).toThrow(
-      /keyring/,
-    );
-
-    encryption.available = true;
-    const { requireSavableKeys } = await launch();
-    expect(() => requireSavableKeys(at)).not.toThrow();
-  });
-
   it("throws rather than answer empty when a save with no keyring can't read it", async () => {
     encryption.available = false;
     const { keyFileWriter } = await launch();

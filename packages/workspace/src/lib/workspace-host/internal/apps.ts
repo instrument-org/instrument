@@ -11,12 +11,17 @@ import {
   setAccountLook,
 } from "../../apps/account-look";
 import {
+  allowKeyHosts,
   keyOrigins,
   otherKeyHosts,
   requireAppKeys,
   sentAppKeys,
+  shownAppKeys,
 } from "../../apps/credential-origin";
 import { credentialOrigin } from "../../apps/origin-bound";
+import { type GivenKey } from "../../apps/keys";
+import { KeyFileError } from "../../model-access/key-store";
+import { keyBase } from "./key-base";
 import { computersConnectedOn, signInsOn } from "../../apps/elsewhere";
 import {
   askMacosForBundledApp,
@@ -111,6 +116,9 @@ async function withInspectorClient<T>({
   try {
     keys = await requireAppKeys(slug, manifest);
   } catch (error) {
+    if (error instanceof KeyFileError) {
+      throw error;
+    }
     // A key that is gone from the store, or held for another address than
     // the manifest names now, leaves the app needing a key.
     const message = error instanceof Error ? error.message : String(error);
@@ -164,6 +172,22 @@ export const apps = {
     .input(type<{ id: string; slug: string }>())
     .handler(({ input, signal }) => addWay(input.slug, input.id, { signal })),
   /**
+   * Lets an app's saved keys go to further addresses (`allowKeyHosts`),
+   * answering false where it sends none to `origin`.
+   */
+  allowKeyHosts: keyBase
+    .input(
+      type<{
+        hosts: string[];
+        manifest: AppInfo["manifest"];
+        origin: string;
+        slug: string;
+      }>(),
+    )
+    .handler(({ input: { manifest, slug, ...allowed } }) =>
+      allowKeyHosts(slug, manifest, allowed),
+    ),
+  /**
    * Fires each time the workspace's apps change, until the call's signal
    * aborts. Subscribed as it is called, so a read made after the call
    * resolves misses no change.
@@ -192,7 +216,7 @@ export const apps = {
    * bound just before the call, which the host's copy of main's state may
    * not have yet.
    */
-  beginMcpOAuth: base
+  beginMcpOAuth: keyBase
     .input(
       type<
         Pick<
@@ -221,7 +245,7 @@ export const apps = {
    * server marks it as a read, checked against a fresh listing on the same
    * connection rather than trusted from the page.
    */
-  callMcpTool: base
+  callMcpTool: keyBase
     .input(
       type<{ args: Record<string, unknown>; slug: string; tool: string }>(),
     )
@@ -315,7 +339,7 @@ export const apps = {
         ),
     ),
   /** An MCP app's tools as the inspector reads them, each with whether it may be pressed there. */
-  listMcpTools: base
+  listMcpTools: keyBase
     .input(type<{ slug: string }>())
     .handler(({ input, signal }) =>
       withInspectorClient({
@@ -381,6 +405,27 @@ export const apps = {
     .handler(({ input: { timeoutMs, ...test }, signal }) =>
       runAppTest({ ...test, signal: untilSignalOrTimeout(signal, timeoutMs) }),
     ),
+  /** Keeps the keys a person gave an app, for `origin` and the further `hosts` they were shown. */
+  saveKeys: keyBase
+    .input(
+      type<{
+        hosts: string[];
+        keys: GivenKey[];
+        origin: string;
+        slug: string;
+      }>(),
+    )
+    .handler(async ({ context, input: { hosts, keys, origin, slug } }) => {
+      const savedAt = Date.now();
+      await context.workspaceConfig.apps.saveCredentials(slug, () =>
+        keys.map((key) => ({
+          ...key,
+          ...(hosts.length > 0 && { hosts }),
+          origin,
+          savedAt,
+        })),
+      );
+    }),
   searchAppCatalogByMeaning: base
     .input(
       type<
@@ -430,6 +475,20 @@ export const apps = {
   setUpSite: base
     .input(type<Parameters<typeof setUpSite>[0]>())
     .handler(({ input }) => setUpSite(input)),
+  /** Each app's keys as a window may show them (`shownAppKeys`), by slug. */
+  shownKeys: keyBase
+    .input(type<{ apps: Pick<AppInfo, "manifest" | "slug">[] }>())
+    .handler(
+      async ({ input }) =>
+        new Map(
+          await Promise.all(
+            input.apps.map(
+              async ({ manifest, slug }) =>
+                [slug, await shownAppKeys(slug, manifest)] as const,
+            ),
+          ),
+        ),
+    ),
   signInsOn: base
     .input(type<{ device: Parameters<typeof signInsOn>[0] }>())
     .handler(({ input }) => signInsOn(input.device)),

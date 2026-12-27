@@ -82,18 +82,31 @@ type HostCaches = Pick<
 
 /**
  * `host` with what the host keeps of its own taken from `config` in
- * process: the model caches, its files, and the routes, which it reads
+ * process: the model caches, its files, the apps' keys and sign-ins, whose
+ * addresses are still read as the host reads them, and the routes, which it reads
  * from main once a run (`loadModelRoutes`), with the accounts unavailable
  * still read as the host reads them.
  */
-function ownOf<T extends Pick<Partial<WorkspaceConfig>, "modelRoutes">>(
-  host: T,
-  config: MainAsConfig,
-): T & HostCaches {
+function ownOf<
+  T extends Pick<Partial<WorkspaceConfig>, "apps" | "modelRoutes">,
+>(host: T, config: MainAsConfig): T & HostCaches {
   const routes = config.modelRoutes;
   const hostRoutes = host.modelRoutes;
+  const { oauth: addresses, ...hostApps } = host.apps ?? {};
+  const { oauth } = config.apps;
   return {
     ...host,
+    apps: {
+      ...hostApps,
+      ...pick(config.apps, [
+        "forget",
+        "getCredentials",
+        "saveCredentials",
+        "storedFor",
+      ]),
+      ...(addresses &&
+        oauth && { oauth: { ...addresses, store: oauth.store } }),
+    },
     ...pick(config, ["imageModelCache", "modelCache", "videoModelCache"]),
     ...(routes &&
       hostRoutes && {

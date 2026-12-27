@@ -411,6 +411,15 @@ export async function cancelMcpOAuth(state: string): Promise<void> {
   await flow.store.clearTransient(flow.slug).catch(noop);
 }
 
+/** Abandons the sign-in waiting for an app, and answers whether one was. */
+export async function cancelSignInOf(slug: string): Promise<boolean> {
+  const waiting = [...pendingFlows].filter(([, flow]) => flow.slug === slug);
+  for (const [state] of waiting) {
+    await cancelMcpOAuth(state);
+  }
+  return waiting.length > 0;
+}
+
 export async function completeMcpOAuth({
   code,
   state,

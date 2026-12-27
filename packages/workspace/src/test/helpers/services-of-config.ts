@@ -32,7 +32,7 @@ export function servicesOfConfig(
   services: Partial<MainServices> = {},
 ): MainServices {
   return {
-    appCredentials: config.apps,
+    appCredentials: pick(config.apps, ["connections"]),
     browser: config.browser,
     copier: notServedYetGroup("services.copier"),
     drafts: pick(config, ["draftReleased", "draftSent"]),

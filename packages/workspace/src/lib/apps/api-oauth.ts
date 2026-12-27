@@ -212,13 +212,8 @@ async function apiAccessToken(
   }
   // The sign-in in the store now, where it is no longer the one this refresh
   // started from: a disconnect, or a new sign-in made while it was out.
-  const replaced = async () => {
-    const stored = boundTo(await oauth.store.getTokens(slug), origin);
-    return stored?.access_token === tokens.access_token &&
-      stored.refresh_token === refreshToken
-      ? undefined
-      : { stored };
-  };
+  const nowStored = async () =>
+    boundTo(await oauth.store.getTokens(slug), origin);
   const refresh = (async () => {
     const deadline = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
     try {
@@ -234,16 +229,20 @@ async function apiAccessToken(
         metadata: signInMetadata(client, oauth.relayTokenUrl),
         refreshToken,
       });
-      const newer = await replaced();
-      if (newer) {
-        // What the store holds now wins over this refresh's answer.
-        if (newer.stored === undefined) {
-          throw signInNeeded(slug, manifest);
-        }
-        return newer.stored.access_token;
+      const isKept = await oauth.store.saveRefreshedTokens(
+        slug,
+        { origin, value: next },
+        tokens,
+      );
+      if (isKept) {
+        return next.access_token;
       }
-      await oauth.store.saveTokens(slug, { origin, value: next });
-      return next.access_token;
+      // What the store holds now wins over this refresh's answer.
+      const newer = await nowStored();
+      if (newer === undefined) {
+        throw signInNeeded(slug, manifest);
+      }
+      return newer.access_token;
     } catch (error) {
       if (error instanceof SignInNeededError) {
         throw error;
@@ -253,12 +252,10 @@ async function apiAccessToken(
       // being unreachable, leaves the sign-in for the next try. A newer
       // sign-in saved meanwhile is left alone and used.
       if (error instanceof InvalidGrantError) {
-        const newer = await replaced();
-        if (newer?.stored) {
-          return newer.stored.access_token;
-        }
-        if (!newer) {
-          await oauth.store.clearTokens(slug);
+        await oauth.store.clearTokens(slug, tokens);
+        const newer = await nowStored();
+        if (newer !== undefined) {
+          return newer.access_token;
         }
         throw signInNeeded(slug, manifest, { cause: error });
       }

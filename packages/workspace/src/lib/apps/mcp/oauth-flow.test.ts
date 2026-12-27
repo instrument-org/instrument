@@ -3,24 +3,21 @@ import {
   AccessDeniedError,
   ServerError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
 import http from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import { AppSlugSchema } from "../manifest";
-import { createMemoryAppsConfig } from "../memory-config";
-import { type OriginBound } from "../origin-bound";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "../memory-config";
 import { writeApp } from "../store";
 import {
   beginMcpOAuth,
   completeMcpOAuth,
   describeSignInFailure,
 } from "./oauth-flow";
-import { type McpOAuthStore } from "./oauth-provider";
 
 describe("describeSignInFailure", () => {
   it("says a refused registration cannot start, with what the server said", () => {
@@ -83,7 +80,7 @@ describe("beginMcpOAuth", () => {
         `https://api.example/oauth/${service}/callback`,
       relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
       slug: "instacart",
-      store: inMemoryStore(),
+      store: createMemoryOAuthStore(),
     });
 
     expect(begun._unsafeUnwrapErr()).toMatchInlineSnapshot(`
@@ -110,7 +107,7 @@ describe("trying a sign-in again", () => {
     const origin = await serveRefusing((started) => {
       server = started;
     }, refusal);
-    const store = inMemoryStore();
+    const store = createMemoryOAuthStore();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       apps: createMemoryAppsConfig(),
@@ -231,47 +228,4 @@ async function serveRefusing(
     throw new Error("Expected a TCP address");
   }
   return `http://127.0.0.1:${address.port}`;
-}
-
-function inMemoryStore(): McpOAuthStore {
-  let client: OriginBound<OAuthClientInformationFull> | undefined;
-  let tokens: OriginBound<OAuthTokens> | undefined;
-  let state: string | undefined;
-  let verifier: string | undefined;
-  const done = (): Promise<void> => Promise.resolve();
-  return {
-    clearClientInformation: () => {
-      client = undefined;
-      return done();
-    },
-    clearTokens: () => {
-      tokens = undefined;
-      return done();
-    },
-    clearTransient: () => {
-      state = undefined;
-      verifier = undefined;
-      return done();
-    },
-    getClientInformation: () => Promise.resolve(client),
-    getCodeVerifier: () => Promise.resolve(verifier),
-    getState: () => Promise.resolve(state),
-    getTokens: () => Promise.resolve(tokens),
-    saveClientInformation: (_, info) => {
-      client = info;
-      return done();
-    },
-    saveCodeVerifier: (_, value) => {
-      verifier = value;
-      return done();
-    },
-    saveState: (_, value) => {
-      state = value;
-      return done();
-    },
-    saveTokens: (_, value) => {
-      tokens = value;
-      return done();
-    },
-  };
 }

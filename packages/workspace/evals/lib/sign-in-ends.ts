@@ -1,8 +1,4 @@
-import {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-
+import { createMemoryOAuthStore } from "../../src/lib/apps/memory-config";
 import { appChanged } from "../../src/lib/apps/changed";
 import { type SignInCookieSite } from "../../src/schemas/session/message-data-part";
 import {
@@ -10,13 +6,11 @@ import {
   recordHostsAnswered,
   type SignInEnd,
 } from "../../src/lib/apps/connection";
-import { type McpOAuthStore } from "../../src/lib/apps/mcp/oauth-provider";
 import { loadApp } from "../../src/lib/apps/store";
 import { runAppTest } from "../../src/lib/apps/test-app";
 import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import {
   credentialOrigin,
-  type OriginBound,
   type StoredAppKey,
 } from "../../src/lib/apps/origin-bound";
 import { type WorkspaceAppsConfig } from "../../src/types";
@@ -40,7 +34,7 @@ export function cardOnlySignIns(): NonNullable<WorkspaceAppsConfig["oauth"]> {
     relayRedirectUrl: (service) =>
       `https://api.example/oauth/${service}/callback`,
     relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
-    store: memoryOAuthStore(),
+    store: createMemoryOAuthStore(),
   };
 }
 
@@ -186,47 +180,4 @@ export async function answerSignIn(
     status: "connected",
   });
   await appChanged(slug, { event: "connected" });
-}
-
-function memoryOAuthStore(): McpOAuthStore {
-  const clients = new Map<string, OriginBound<OAuthClientInformationFull>>();
-  const tokens = new Map<string, OriginBound<OAuthTokens>>();
-  const states = new Map<string, string>();
-  const verifiers = new Map<string, string>();
-  const done = () => Promise.resolve();
-  return {
-    clearClientInformation: (slug) => {
-      clients.delete(slug);
-      return done();
-    },
-    clearTokens: (slug) => {
-      tokens.delete(slug);
-      return done();
-    },
-    clearTransient: (slug) => {
-      states.delete(slug);
-      verifiers.delete(slug);
-      return done();
-    },
-    getClientInformation: (slug) => Promise.resolve(clients.get(slug)),
-    getCodeVerifier: (slug) => Promise.resolve(verifiers.get(slug)),
-    getState: (slug) => Promise.resolve(states.get(slug)),
-    getTokens: (slug) => Promise.resolve(tokens.get(slug)),
-    saveClientInformation: (slug, info) => {
-      clients.set(slug, info);
-      return done();
-    },
-    saveCodeVerifier: (slug, verifier) => {
-      verifiers.set(slug, verifier);
-      return done();
-    },
-    saveState: (slug, state) => {
-      states.set(slug, state);
-      return done();
-    },
-    saveTokens: (slug, saved) => {
-      tokens.set(slug, saved);
-      return done();
-    },
-  };
 }

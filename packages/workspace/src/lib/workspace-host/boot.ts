@@ -34,6 +34,8 @@ import { acceptShellPort, setShellsFromMain } from "./shell-from-main";
 import { startWorkspace } from "./start-workspace";
 import { thisDevice } from "../chat/asks";
 import { runningDevicesFolder } from "../local-records/held-copies";
+import { loadAppKeys } from "../apps/stored-keys";
+import { loadAppSignIns } from "../apps/stored-sign-ins";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
@@ -173,6 +175,8 @@ export async function startInHost(): Promise<void> {
     loadProviderConnections(fromMain.keyFiles),
     loadChatGPTAccounts(fromMain),
     loadGrokAccounts(fromMain),
+    loadAppKeys(fromMain.keyFiles),
+    loadAppSignIns(fromMain.keyFiles),
     loadModelRoutes(fromMain.storedModelRoutes, console),
   ]);
   tellMainConnections(fromMain.noteConnections);

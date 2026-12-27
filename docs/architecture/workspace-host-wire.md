@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-117 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+103 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -23,20 +23,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.appCredentials.connections.list` | call | main-store |
 | `services.appCredentials.connections.remove` | call | main-store |
 | `services.appCredentials.connections.set` | call | main-store |
-| `services.appCredentials.forget` | call | secret |
-| `services.appCredentials.getCredentials` | call | secret |
-| `services.appCredentials.oauth.store.clearClientInformation` | call | secret |
-| `services.appCredentials.oauth.store.clearTokens` | call | secret |
-| `services.appCredentials.oauth.store.clearTransient` | call | secret |
-| `services.appCredentials.oauth.store.getClientInformation` | call | secret |
-| `services.appCredentials.oauth.store.getCodeVerifier` | call | secret |
-| `services.appCredentials.oauth.store.getState` | call | secret |
-| `services.appCredentials.oauth.store.getTokens` | call | secret |
-| `services.appCredentials.oauth.store.saveClientInformation` | call | secret |
-| `services.appCredentials.oauth.store.saveCodeVerifier` | call | secret |
-| `services.appCredentials.oauth.store.saveState` | call | secret |
-| `services.appCredentials.oauth.store.saveTokens` | call | secret |
-| `services.appCredentials.storedFor` | call | secret |
 | `services.browser.capture.frame` | call | electron |
 | `services.browser.capture.hold` | call | electron |
 | `services.browser.capture.printToPDF` | call | electron |
@@ -145,9 +131,25 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | --- | --- |
 | `accountState.lastRead` | mirror |
 | `allAIProviderConfigs` | mirror |
+| `apps.forget` | host |
+| `apps.getCredentials` | host |
 | `apps.oauth.redirectUrl` | mirror |
 | `apps.oauth.relayRedirectUrl` | mirror |
 | `apps.oauth.relayTokenUrl` | mirror |
+| `apps.oauth.store.clearClientInformation` | host |
+| `apps.oauth.store.clearTokens` | host |
+| `apps.oauth.store.clearTransient` | host |
+| `apps.oauth.store.getClientInformation` | host |
+| `apps.oauth.store.getCodeVerifier` | host |
+| `apps.oauth.store.getState` | host |
+| `apps.oauth.store.getTokens` | host |
+| `apps.oauth.store.saveClientInformation` | host |
+| `apps.oauth.store.saveCodeVerifier` | host |
+| `apps.oauth.store.saveRefreshedTokens` | host |
+| `apps.oauth.store.saveState` | host |
+| `apps.oauth.store.saveTokens` | host |
+| `apps.saveCredentials` | host |
+| `apps.storedFor` | host |
 | `browser.getTargetAddress` | mirror |
 | `browser.getTargetMeta` | mirror |
 | `browser.guestCost` | mirror |
@@ -194,7 +196,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-137 procedures only main may call, and the 205 of the window port below.
+141 procedures only main may call, and the 205 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -226,6 +228,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.appConnections.recordConnection` | call |
 | `internal.appConnections.recordHostsAnswered` | call |
 | `internal.appSignIns.cancelMcpOAuth` | call |
+| `internal.appSignIns.cancelSignInOf` | call |
 | `internal.appSignIns.pendingSignIn` | call |
 | `internal.appStore.appChanged` | call |
 | `internal.appStore.findAppIcon` | call |
@@ -238,6 +241,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.addAppToWorkspace` | call |
 | `internal.apps.addServicesToSetUp` | call |
 | `internal.apps.addWay` | call |
+| `internal.apps.allowKeyHosts` | call |
 | `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
 | `internal.apps.askMacosForBundledApp` | call |
@@ -255,11 +259,13 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.removeLocalServer` | call |
 | `internal.apps.renameApp` | call |
 | `internal.apps.runAppTest` | call |
+| `internal.apps.saveKeys` | call |
 | `internal.apps.searchAppCatalogByMeaning` | call |
 | `internal.apps.setAccountLook` | call |
 | `internal.apps.setUpAgainIfUnreachable` | call |
 | `internal.apps.setUpFromDirectory` | call |
 | `internal.apps.setUpSite` | call |
+| `internal.apps.shownKeys` | call |
 | `internal.apps.signInsOn` | call |
 | `internal.apps.stepUndoneAfterFailedCall` | call |
 | `internal.apps.switchWayIn` | call |

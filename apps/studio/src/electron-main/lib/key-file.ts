@@ -2,7 +2,6 @@ import { is } from "@electron-toolkit/utils";
 import { safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 
 import { hasKeyring } from "./keyring";
 
@@ -134,34 +133,6 @@ export { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 /** Whether there is a keyring to encrypt a key file with. */
 export function canSaveKeys(): boolean {
   return isKeyringOpen;
-}
-
-/**
- * Throws when a change to the key store `name` in `dir` would be lost, for a
- * store that says so rather than keep the change until the app quits. A
- * removal (`removes`) is lost only where a file holds something to remove.
- */
-export function requireSavableKeys({
-  dir,
-  name,
-  removes = false,
-}: {
-  dir: () => string;
-  name: string;
-  removes?: boolean;
-}): void {
-  if (canSaveKeys()) {
-    return;
-  }
-  if (removes) {
-    const file = fs.statSync(path.join(dir(), keyFileName(name)), {
-      throwIfNoEntry: false,
-    });
-    if (file === undefined || file.size === 0) {
-      return;
-    }
-  }
-  throw new Error(KEYS_NOT_SAVABLE);
 }
 
 /**

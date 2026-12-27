@@ -86,13 +86,7 @@ export { keyAddress } from "./lib/apps/credential-origin";
 export { appKeySlots } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";
 export { describeLocalLaunch } from "./lib/apps/mcp/local-server";
-export { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
-export {
-  credentialOrigin,
-  type OriginBound,
-  boundTo,
-  type StoredAppKey,
-} from "./lib/apps/origin-bound";
+export { credentialOrigin } from "./lib/apps/origin-bound";
 export { connectedElsewhereClauses } from "./lib/apps/elsewhere";
 export { type AppOffer, appOffers } from "./lib/apps/offers";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
@@ -323,10 +317,6 @@ export {
   VisitIdSchema,
   parseBrowserTargetId,
 } from "./types";
-export {
-  type OAuthClientInformationFull,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
 export { type SandboxOff } from "./lib/native-sandbox";
 export {
   BOOKMARKS_NOT_READ,

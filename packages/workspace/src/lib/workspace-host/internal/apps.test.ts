@@ -20,8 +20,10 @@ import { serveRegisteredClient } from "../../../test/helpers/serve-registered-cl
 import { resetServedAppCatalog } from "../../apps/catalog";
 import { appChanged } from "../../apps/changed";
 import { AppSlugSchema } from "../../apps/manifest";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
-import { cancelMcpOAuth } from "../../apps/mcp/oauth-flow";
+import {
+  createMemoryAppsConfig,
+  createMemoryOAuthStore,
+} from "../../apps/memory-config";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
@@ -266,12 +268,8 @@ it("starts an app's sign-in back to the address main passes, whatever the host's
       url: "https://graph.microsoft.com/v1.0",
     },
   });
-  const saved = new Map<string, string>();
-  const save = (key: string, value: string) => {
-    saved.set(key, value);
-    return Promise.resolve();
-  };
-  const { apps } = hostClientInProcess({
+  const store = createMemoryOAuthStore();
+  const { apps, appSignIns } = hostClientInProcess({
     workspaceConfig: {
       ...getWorkspaceConfig(),
       apps: {
@@ -284,19 +282,7 @@ it("starts an app's sign-in back to the address main passes, whatever the host's
             `https://api.example/oauth/${service}/callback`,
           relayTokenUrl: (service) =>
             `https://api.example/oauth/${service}/token`,
-          store: {
-            clearClientInformation: () => Promise.resolve(),
-            clearTokens: () => Promise.resolve(),
-            clearTransient: () => Promise.resolve(),
-            getClientInformation: () => Promise.resolve(undefined),
-            getCodeVerifier: (slug) => Promise.resolve(saved.get(`v.${slug}`)),
-            getState: (slug) => Promise.resolve(saved.get(`s.${slug}`)),
-            getTokens: () => Promise.resolve(undefined),
-            saveClientInformation: () => Promise.resolve(),
-            saveCodeVerifier: (slug, verifier) => save(`v.${slug}`, verifier),
-            saveState: (slug, state) => save(`s.${slug}`, state),
-            saveTokens: () => Promise.resolve(),
-          },
+          store,
         },
       },
     },
@@ -314,9 +300,10 @@ it("starts an app's sign-in back to the address main passes, whatever the host's
     expect(
       result.begun?.alreadyConnected === false && result.begun.state,
     ).toMatch(/^48758\./);
-    if (result.begun?.alreadyConnected === false) {
-      await cancelMcpOAuth(result.begun.state);
-    }
+    // Stopped by the person, who has one to stop only the once.
+    expect(await appSignIns.cancelSignInOf({ slug: "outlook" })).toBe(true);
+    expect(await appSignIns.cancelSignInOf({ slug: "outlook" })).toBe(false);
+    expect(await store.getState("outlook")).toBeUndefined();
   } finally {
     resetServedAppCatalog();
   }

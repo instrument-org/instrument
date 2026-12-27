@@ -13,6 +13,9 @@ export const KEYS_NOT_READ =
 export const KEYS_NOT_WRITTEN =
   "Couldn’t save this on your computer. Try again.";
 
+/** Why a key file wasn't read or saved, in words a person can read. */
+export class KeyFileError extends Error {}
+
 /**
  * A key file the host keeps in memory and main seals (`keyFiles`): read
  * once at launch, then answered from memory, each change written whole in
@@ -24,6 +27,8 @@ export interface KeyStore<Shape extends object> {
   get<Key extends keyof Shape>(key: Key): Shape[Key];
   /** Reads the file through main, in place of what the store had. */
   load(keyFiles: KeyFiles | undefined): Promise<void>;
+  /** The name of every entry of `key`, those this build can't read included; fails as `read` does. */
+  names(key: EntriesKey<Shape>): Promise<string[]>;
   /** Called after every change, and after each read. */
   onDidAnyChange(listener: () => void): void;
   /** As `get`, but fails where the file couldn't be read, once it is tried again. */
@@ -183,15 +188,15 @@ export function keyStore<Shape extends object>({
       ({ saved } = await written);
     } catch (error) {
       log.error(`Couldn't save the key file ${file}`, error);
-      throw new Error(KEYS_NOT_WRITTEN, { cause: error });
+      throw new KeyFileError(KEYS_NOT_WRITTEN, { cause: error });
     }
     if (!saved) {
-      throw new Error(KEYS_NOT_SAVABLE);
+      throw new KeyFileError(KEYS_NOT_SAVABLE);
     }
   };
   const requireRead = async () => {
     if (readFailed && !(await readAgain())) {
-      throw new Error(KEYS_NOT_READ);
+      throw new KeyFileError(KEYS_NOT_READ);
     }
   };
   /** A field's entries, as records the names of which are all that is known. */
@@ -220,6 +225,13 @@ export function keyStore<Shape extends object>({
         changed();
       }
     },
+    names: async (key) => {
+      await requireRead();
+      return [
+        ...Object.keys(entriesOf(value[key])),
+        ...Object.keys(unread[key] ?? {}),
+      ];
+    },
     onDidAnyChange: (listener) => {
       listeners.push(listener);
     },
@@ -231,7 +243,7 @@ export function keyStore<Shape extends object>({
       await requireRead();
       if (isSealedAway && files && !(await files.canSave())) {
         // Sealed on a launch that had the keyring: what it holds is there again on the next.
-        throw new Error(KEYS_NOT_SAVABLE);
+        throw new KeyFileError(KEYS_NOT_SAVABLE);
       }
       const taken = (from: Record<string, unknown>, isTaken: boolean) =>
         Object.fromEntries(
@@ -263,13 +275,13 @@ export function keyStore<Shape extends object>({
     requireSavable: async () => {
       await requireRead();
       if (files && !(await files.canSave())) {
-        throw new Error(KEYS_NOT_SAVABLE);
+        throw new KeyFileError(KEYS_NOT_SAVABLE);
       }
     },
     set: async (key, next) => {
       if (readFailed) {
         void readAgain();
-        throw new Error(KEYS_NOT_READ);
+        throw new KeyFileError(KEYS_NOT_READ);
       }
       value = { ...value, [key]: next };
       const refused = unread[String(key)];

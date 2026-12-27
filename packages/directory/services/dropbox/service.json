@@ -1,7 +1,7 @@
 {
   "slug": "dropbox",
   "name": "Dropbox",
-  "tagline": "Files and folders, searched and read.",
+  "tagline": "Files and folders.",
   "benefit": "search your files and read what's in them",
   "examples": [
     "What files did I change this week?",

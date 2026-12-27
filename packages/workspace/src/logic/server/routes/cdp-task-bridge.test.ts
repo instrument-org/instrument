@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   eventsOf,
   judgingBy,
@@ -11,6 +11,7 @@ import {
   announceChatTab,
   closeChatTab,
   forgetSessions,
+  noteSessionTab,
   noteTabCommand,
   tabsActedInBy,
   takeTabNews,
@@ -528,6 +529,53 @@ describe("a session's browser", () => {
       "Runtime.evaluate",
       expect.anything(),
     );
+  });
+
+  it("logs a second session at a page another is at, and when it goes to work there", async () => {
+    const info = vi.spyOn(console, "info").mockReturnValue();
+    onTestFinished(() => {
+      info.mockRestore();
+    });
+    const said = () => info.mock.calls.splice(0).map(([line]) => String(line));
+    const shared = tab({ opened: true });
+    const alone = tab({ opened: true });
+    const first = connect();
+    const second = connect(OTHER_SESSION);
+    const attachTo = async (
+      { command }: ReturnType<typeof connect>,
+      { tabId }: { tabId: string },
+    ) => {
+      const { result } = await command("Target.attachToTarget", {
+        targetId: tabId,
+      });
+      return result?.sessionId as string;
+    };
+
+    await attachTo(first, alone);
+    const own = await attachTo(first, shared);
+    noteSessionTab(SESSION_ID, shared.tabId);
+    await first.command("DOM.getDocument", {}, own);
+    expect(said()).toEqual([]);
+
+    const theirs = await attachTo(second, shared);
+    expect(said()).toEqual([
+      `[cdp] 2 sessions at tab ${shared.tabId}: ${SESSION_ID} (working), ${OTHER_SESSION}`,
+    ]);
+
+    noteSessionTab(OTHER_SESSION, shared.tabId);
+    await second.command("DOM.getDocument", {}, theirs);
+    await second.command("DOM.getDocument", {}, theirs);
+    expect(said()).toEqual([
+      `[cdp] 2 sessions at tab ${shared.tabId}: ${SESSION_ID} (working), ${OTHER_SESSION} (working)`,
+    ]);
+
+    // One that left is at the page no more.
+    await first.disconnects();
+    await attachTo(connect(), alone);
+    await attachTo(connect(), shared);
+    expect(said()).toEqual([
+      `[cdp] 2 sessions at tab ${shared.tabId}: ${OTHER_SESSION} (working), ${SESSION_ID}`,
+    ]);
   });
 
   it("reaches a tab's cross-site frame through the tab's session, and only once its page asked for frames", async () => {

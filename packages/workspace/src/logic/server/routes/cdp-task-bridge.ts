@@ -71,10 +71,52 @@ interface Tab {
  * connects) brings back no page nobody drives.
  */
 interface Attached {
+  /** Whether the agent has worked in the page, not only attached to it. */
+  isWorkedIn?: true;
+  /** Takes the session off the page's list (`joinPage`). */
+  leavePage?: () => void;
   opening?: Promise<TargetSession | undefined>;
   session?: TargetSession;
   sessionId: string;
   tab: Tab;
+}
+
+/** The sessions at each page now, by the page: every connection with a session open on it. */
+const sessionsAt = new Map<
+  BrowserTargetId,
+  Set<{ entry: Attached; sessionId: StoreId.Session }>
+>();
+
+/** Puts a session on a page's list; answers the way to take it off. */
+function joinPage(entry: Attached, sessionId: StoreId.Session): () => void {
+  const { targetId } = entry.tab;
+  const here = { entry, sessionId };
+  const sessions = sessionsAt.get(targetId) ?? new Set();
+  sessionsAt.set(targetId, sessions.add(here));
+  logSharedPage(entry.tab);
+  return () => {
+    sessions.delete(here);
+    if (sessions.size === 0 && sessionsAt.get(targetId) === sessions) {
+      sessionsAt.delete(targetId);
+    }
+  };
+}
+
+/**
+ * Says in the log which sessions are at a page more than one is at, and
+ * which of them have worked in it.
+ */
+function logSharedPage({ tabId, targetId }: Tab): void {
+  const sessions = sessionsAt.get(targetId);
+  if (sessions === undefined || sessions.size < 2) {
+    return;
+  }
+  const named = [...sessions].map(({ entry, sessionId }) =>
+    entry.isWorkedIn ? `${sessionId} (working)` : sessionId,
+  );
+  console.info(
+    `[cdp] ${sessions.size.toString()} sessions at tab ${tabId}: ${named.join(", ")}`,
+  );
 }
 
 /**
@@ -247,6 +289,7 @@ export function handleTaskCdpClient(
     if (entry) {
       attached.delete(tabId);
       entry.session?.end();
+      entry.leavePage?.();
       event("Target.detachedFromTarget", {
         sessionId: entry.sessionId,
         targetId: tabId,
@@ -516,6 +559,7 @@ export function handleTaskCdpClient(
       workspaceRef,
     });
     entry.session = session;
+    entry.leavePage = joinPage(entry, sessionId);
     watch(tab);
     if (downloadBehavior !== undefined) {
       void browser
@@ -845,6 +889,10 @@ export function handleTaskCdpClient(
         }
         noteSessionTab(sessionId, entry.tab.tabId);
         noteTabCommand(entry.tab, actor);
+        if (!entry.isWorkedIn) {
+          entry.isWorkedIn = true;
+          logSharedPage(entry.tab);
+        }
         // Work in another tab is the session having switched to it.
         if (startTab && entry.tab.tabId !== startTab.tabId) {
           queue = queue.then(closeStartTab).catch(report);
@@ -947,6 +995,7 @@ export function handleTaskCdpClient(
     watches.clear();
     for (const entry of attached.values()) {
       entry.session?.end();
+      entry.leavePage?.();
     }
     attached.clear();
     // A page that never went anywhere never had a tab, and nothing else

@@ -130,7 +130,7 @@ export type ClaudeAccountStatus = ClaudeCodeReading & {
 };
 
 let executablePath: string | undefined;
-let canInstall = false;
+let isBuiltForHere: boolean | undefined;
 /** Each account folder's last reading, in the order they were first signed in to. */
 let readings = new Map<string, SignInReading>();
 /**
@@ -204,8 +204,8 @@ const signIn = createActor(
   }),
 );
 signIn.start();
-/** The status as last announced, to announce only a change. */
-let announced = statusToAnnounce();
+/** The status as last announced, to announce only a change; none before the first. */
+let announced: string | undefined;
 signIn.subscribe({
   error: (error: unknown) => {
     log.warn("Claude sign-in stopped", error);
@@ -333,8 +333,15 @@ export function firstClaudeAccount(): ClaudeAccount | undefined {
   return all.find((account) => account.kind === "signed-in") ?? all[0];
 }
 
+/** `ClaudeCodeReading.canInstall`, which takes no run of Claude Code to know, read from the SDK's files once. */
+function canInstallHere() {
+  isBuiltForHere ??= wantedRelease() !== undefined;
+  return isBuiltForHere;
+}
+
 /** The status as one account, for callers that ask only whether Claude is connected. */
 function summaryReading(): ClaudeCodeReading {
+  const canInstall = canInstallHere();
   if (!executablePath) {
     return { canInstall, kind: "not-installed" };
   }
@@ -416,7 +423,6 @@ export function refreshClaudeAccountStatus({
   refreshing = readStatus()
     .then((next) => {
       lastRefresh = Date.now();
-      canInstall = next.canInstall;
       executablePath = next.executablePath;
       // No copy installed (one being replaced after an update) says nothing
       // about the sign-ins, so the last readings stand.
@@ -512,7 +518,6 @@ export async function claudeAccountUsage(accountId?: string) {
  * left out when no copy is installed, since that says nothing about them.
  */
 async function readStatus(): Promise<{
-  canInstall: boolean;
   executablePath: string | undefined;
   /** Whether there is an account folder, whatever its sign-in. */
   hasAccounts: boolean;
@@ -530,7 +535,6 @@ async function readStatus(): Promise<{
       )
     : undefined;
   return {
-    canInstall: wantedRelease() !== undefined,
     executablePath: installed,
     hasAccounts: ids.length > 0,
     readings: read && new Map(read.map(({ id, reading }) => [id, reading])),

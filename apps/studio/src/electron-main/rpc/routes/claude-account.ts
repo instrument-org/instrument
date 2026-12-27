@@ -2,6 +2,7 @@ import { liveRead } from "@instrument-org/workspace/electron";
 import {
   cancelClaudeSignIn,
   claudeAccountStatus,
+  claudeAccountStatusKnown,
   claudeAccountUsage,
   firstClaudeAccount,
   signInToClaude,
@@ -12,15 +13,35 @@ import {
 import { PlanSignInOpensInSchema } from "@instrument-org/shared";
 import { base } from "@/electron-main/rpc/base";
 import { forgetTurnedOff } from "@/electron-main/lib/turned-off-connections";
+import ms from "ms";
+import { sleep } from "radashi";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
+
+/**
+ * The longest a window waits for Claude Code's first answer since the launch,
+ * as long as setup does (`SETTLE_DEADLINE_MS`). One that fails settles by
+ * itself; one still running past this leaves the window with no account
+ * listed, and its answer reaches the window when it comes.
+ */
+const FIRST_READ_WAIT_MS = ms("3 seconds");
 
 const live = {
   status: base.handler(async function* ({ signal }) {
     const changes = publisher.subscribe("claude-account.updated", { signal });
     void refreshClaudeAccountStatus({ force: true });
-    yield* liveRead({ changes: [changes], read: claudeAccountStatus });
+    const known = Promise.race([
+      claudeAccountStatusKnown(),
+      sleep(FIRST_READ_WAIT_MS),
+    ]);
+    yield* liveRead({
+      changes: [changes],
+      read: async () => {
+        await known;
+        return claudeAccountStatus();
+      },
+    });
   }),
 };
 

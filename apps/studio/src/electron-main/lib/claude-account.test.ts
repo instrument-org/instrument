@@ -108,9 +108,11 @@ vi.mock("@instrument-org/ai-gateway/electron", () => ({
 const {
   claudeAccountProviderConfigs,
   claudeAccountsRead,
+  claudeAccountStatus,
   refreshClaudeAccountStatus,
   signOutOfClaude,
 } = await import("./claude-account");
+const beforeAnyRead = claudeAccountStatus();
 
 const first = "claude-account";
 const second = "claude-account-a";
@@ -149,6 +151,14 @@ afterEach(async () => {
 });
 
 describe("Claude accounts", () => {
+  it("never says Claude Code can't run on this computer for not having read it", () => {
+    expect(beforeAnyRead).toMatchObject({
+      accounts: [],
+      canInstall: true,
+      kind: "not-installed",
+    });
+  });
+
   it("lists each signed-in folder, the first account's first, with a provider config each", async () => {
     await addFolders(first, second);
     signIn(first, "sam@example.com");

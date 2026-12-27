@@ -12,6 +12,7 @@ import {
   type DraftStageRequest,
   type DraftUnstageRequest,
   draftUpdateOf,
+  isOnItsWay,
 } from "@/shared/drafts";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import {
@@ -24,6 +25,7 @@ import {
   waitingBatches,
 } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
+import { isInside } from "@/shared/window/host-path";
 import { BrowserWindow, ipcMain } from "electron";
 import path from "node:path";
 
@@ -51,7 +53,10 @@ function shown(snapshot: DraftsSnapshot): DraftsSnapshot {
 /** Main's own readers of the drafts, told of each change as the windows are. */
 const listeners = new Set<(snapshot: DraftsSnapshot) => void>();
 
-/** The windows' batches sent before the drafts were open, kept until applied. */
+/**
+ * The windows' batches sent before the drafts were open, and the drafts a
+ * quit could not save (`saveUnsavedDrafts`), kept until applied.
+ */
 const WAITING = waitingBatches<DraftOp>(() =>
   path.join(
     workspaceMachineDir(),
@@ -96,9 +101,92 @@ export function hasUnsavedDrafts(): boolean {
   return STORE?.hasUnsaved() ?? false;
 }
 
-/** Writes the drafts that could not be written yet, as the app quits. */
+/** The writer named on the batch of drafts a quit could not save. */
+const QUIT_CLIENT = "quit";
+/** The drafts kept for the next launch by this quit, by id, each as new as it was then. */
+const keptAtQuit = new Map<string, number>();
+
+/**
+ * Writes the drafts that could not be written yet, as the app quits. One
+ * that still can't be (its disk unplugged, or full) is kept whole in the
+ * machine folder for the next launch to put back (`opsOfLeftDraft`), but for
+ * one whose message is in its chat. Asked again as the quit goes on, it
+ * keeps only what changed since.
+ */
 export function saveUnsavedDrafts() {
-  STORE?.saveUnsaved();
+  if (!STORE) {
+    return;
+  }
+  STORE.saveUnsaved();
+  const left = STORE.unsaved().filter(
+    ({ id, send, updatedAt }) =>
+      send?.stage !== "sent" && keptAtQuit.get(id) !== updatedAt,
+  );
+  if (left.length === 0) {
+    return;
+  }
+  const isKept = WAITING.hold({
+    client: QUIT_CLIENT,
+    ops: left.map((draft) => ({ draft: leftDraftOf(draft), type: "create" })),
+    seq: 1,
+  });
+  if (!isKept) {
+    logger.error(
+      `Could not keep ${left.length.toString()} unsaved draft(s) for the next launch`,
+    );
+    return;
+  }
+  for (const { id, updatedAt } of left) {
+    keptAtQuit.set(id, updatedAt);
+  }
+}
+
+/**
+ * A draft as the next launch gets it: the person's again, as a send the quit
+ * cut short wrote no message it can count on, and without what is in its
+ * folder, which the folder itself says.
+ */
+function leftDraftOf({
+  attached = [],
+  folder,
+  inFolder: _inFolder,
+  send: _send,
+  ...draft
+}: Draft): Draft {
+  const elsewhere = attached.filter(
+    (item) => folder === undefined || !isInside(item.path, folder),
+  );
+  return {
+    ...draft,
+    ...(elsewhere.length > 0 && { attached: elsewhere }),
+  };
+}
+
+/**
+ * What puts back a draft an earlier launch's quit could not save (`left`),
+ * where its folder still has it (`found`). One that changed since, on
+ * another computer or here in a build that keeps none, stays as it is, as
+ * does one being sent, and the words left become a draft beside it, under an
+ * id that is the same however often they are put back.
+ */
+function opsOfLeftDraft(left: Draft, found: Draft): DraftOp[] {
+  if (found.updatedAt > left.updatedAt || isOnItsWay(found)) {
+    return found.words === left.words
+      ? []
+      : [
+          {
+            draft: { ...left, id: `${left.id}-${left.updatedAt.toString()}` },
+            type: "create",
+          },
+        ];
+  }
+  const attached = [...(found.inFolder ?? []), ...(left.attached ?? [])];
+  const update = draftUpdateOf(
+    found,
+    { ...left, ...(attached.length > 0 && { attached }) },
+    left.updatedAt,
+  );
+  return update ? [update] : [];
 }
 
 /**
@@ -168,8 +256,9 @@ export function openDrafts(
 
 /**
  * Applies the batches windows sent before the drafts were open, this
- * launch's and those an earlier launch quit before applying, in the order
- * they came, then deletes them. Each is applied as the window sent it, so
+ * launch's and those an earlier launch quit before applying, and puts back
+ * the drafts an earlier launch's quit could not save, in the order they
+ * came, then deletes them. Each is applied as the window sent it, so
  * its acks reach a window of this launch that is waiting on one. An op on a
  * draft changed since the batch came (on another device, or by a build that
  * reads no such file) is passed over, as the newer change wins, which also makes a
@@ -186,25 +275,37 @@ async function applyWaiting(
   for (const each of held) {
     const batch = {
       ...each.batch,
-      ops: each.batch.ops.filter((op) => isStillToApply(op, each, found)),
+      ops: each.batch.ops.flatMap((op) => opsStillToApply(op, each, found)),
     };
     store.apply(batch);
-    newTabDrafts.applied(batch, store.snapshot().drafts);
+    newTabDrafts.applied(
+      // A draft put back was started before, which was followed then.
+      each.batch.client === QUIT_CLIENT
+        ? { ...batch, ops: batch.ops.filter((op) => op.type !== "create") }
+        : batch,
+      store.snapshot().drafts,
+    );
   }
   WAITING.remove(files);
 }
 
-function isStillToApply(
+function opsStillToApply(
   op: DraftOp,
-  { at, isEarlier }: HeldBatch<DraftOp>,
+  { at, batch, isEarlier }: HeldBatch<DraftOp>,
   found: readonly Draft[],
-): boolean {
+): DraftOp[] {
   if (isEarlier && op.type === "claim") {
-    return false;
+    return [];
   }
   const id = op.type === "create" ? op.draft.id : op.id;
   const draft = found.find((each) => each.id === id);
-  return draft === undefined || draft.updatedAt <= at;
+  if (draft === undefined) {
+    return [op];
+  }
+  if (batch.client === QUIT_CLIENT && op.type === "create") {
+    return opsOfLeftDraft(op.draft, draft);
+  }
+  return draft.updatedAt <= at ? [op] : [];
 }
 
 function couldNotRead(error: unknown) {

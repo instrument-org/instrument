@@ -12,7 +12,8 @@ import path from "node:path";
  * launch appends to a file of its own, a line per batch with when main
  * received it, so a line cut off by the process ending loses that batch
  * alone; the next launch to open the store applies every launch's file in
- * order, after its own upgrades, and deletes each once it is applied.
+ * order, after its own upgrades, and deletes each once it is applied. A quit
+ * keeps the drafts it could not save the same way (`saveUnsavedDrafts`).
  */
 
 /** A batch kept for its store, with when main received it, in ms. */

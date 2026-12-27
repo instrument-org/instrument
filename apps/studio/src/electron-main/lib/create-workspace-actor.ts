@@ -444,6 +444,7 @@ function handleWorkspaceQuit(
           );
         },
         reveal: ensureForegroundWindowVisible,
+        saveDrafts: saveUnsavedDrafts,
         stopHostRestarts: () => {
           workspaceHost.quitting();
         },

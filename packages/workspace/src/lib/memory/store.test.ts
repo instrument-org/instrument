@@ -22,6 +22,7 @@ import {
   saveMemory,
 } from "./store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspaceLayout } from "../workspace-layout";
 import { heldStore } from "../synced-store/held-stores";
 import {
   readMemoryCleanUpSince,
@@ -519,13 +520,13 @@ describe("memory that can't be looked at", () => {
   });
 
   it("throws while the workspace is away, which says nothing of what it has", async () => {
-    await fs.rename(root, `${root}-away`);
-    try {
-      await expect(listMemories(dir)).rejects.toThrow("ENOENT");
-      await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
-    } finally {
-      await fs.rename(`${root}-away`, root);
-    }
+    // Its record and `Memory/`, as neither is there on a disk unplugged: Windows
+    // renames no folder with a file open in it.
+    await fs.rm(workspaceLayout(root).identityFile);
+    await fs.rm(dir, { recursive: true });
+
+    await expect(listMemories(dir)).rejects.toThrow("ENOENT");
+    await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
   });
 
   it.skipIf(process.platform === "win32")(

@@ -261,6 +261,7 @@ Durable, versioned docs are the system of record; prefer them over chat/history.
 - `docs/principles/`: the standing rules behind many decisions. Before raising a product or design question, check here; if one answers it, cite it and go.
 - `docs/decisions/` — why we chose one approach over another, dated. One file per decision.
 - `docs/reviews/`: code reviews, the range each read and what came of each finding. Read before reviewing; a fix for a finding carries a `Review:` trailer.
+- `docs/case-studies/`: beliefs we acted on that turned out wrong, one file per case. Read the index before designing an eval, adding a note or tool field for the agent, or building a diagnostic; add one when work reverses an earlier choice because of what real use or a measurement showed.
 
 ## Additional guidance
 

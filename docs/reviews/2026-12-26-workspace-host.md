@@ -79,11 +79,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### H. `mainStateInbox.mainState` never applies `followTimeZone` on the initial snapshot
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [main-state.ts:8](/packages/workspace/src/lib/workspace-host/internal/inbox/main-state.ts#L8)
 - What: `mainStateInbox.mainStateChanged` calls `followTimeZone(message.changed.timeZone)`, but `mainStateInbox.mainState` only calls `mainState.set(message.state)`. If the system time zone changed before a host starts or restarts and main already holds the new zone, main never sends a `mainStateChanged` for it, leaving the host process stuck on V8/ICU's cached zone for its entire lifetime (affecting scheduled chats and date formatting).
 - Fix: Call `followTimeZone(message.state.timeZone)` inside `mainStateInbox.mainState`.
+- Note: the host has to have read its zone before the change and main to have sent its state after it, so the window is the seconds a host takes to start, as on a computer that changes zone on waking. Such a run kept the old zone until it ended: scheduled chats at the old hours, and dates and the shell's `TZ` in it.
 
 ### I. `heardUntil` in `main-contract/copier.ts` leaks a listener and unbounded publisher when `signal` is already aborted, and drops abort cleanup on `.return()`
 

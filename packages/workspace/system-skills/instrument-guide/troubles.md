@@ -93,6 +93,7 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 - Instrument quit or crashed mid-reply: “Instrument closed before this reply finished.” [Continue]
 - The process that runs chats crashed and restarted mid-reply, the window open throughout: “Instrument ran into a problem before this reply finished.” [Continue]
 - Instrument quit or crashed while a task was running: “Interrupted when the app closed: <task>” [Continue]
+- Instrument quit or crashed just as a task finished, before the chat answered: “Finished: <task>” [Continue]
 - The process that runs chats crashed and restarted while a task was running, the window open throughout: “Interrupted when Instrument ran into a problem: <task>” [Continue]
 
 ## Offline

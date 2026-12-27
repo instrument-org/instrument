@@ -195,7 +195,7 @@ export interface Told {
 }
 
 /** What the chat's own messages have told it of one task. */
-function toldOf(
+export function toldOf(
   chatMessages: readonly SessionMessage.WithParts[],
   sessionId: StoreId.Session,
 ): Told {

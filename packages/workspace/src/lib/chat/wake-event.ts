@@ -53,14 +53,47 @@ export function isStopNote(message: NoteLike): boolean {
 
 /**
  * Whether a message is a note of tasks that finished while others in their
- * box work on, or of one that ended on a folder card. It starts no turn, and
- * nothing in the chat shows it.
+ * box work on, of one that ended on a folder card, or of ones a launch found
+ * (`isFoundAtLaunchNote`). It starts no turn, and nothing in the chat shows
+ * it but the last.
  */
 export function isQuietTaskNote(message: NoteLike): boolean {
   return (
     isTaskNote(message) &&
     message.parts.every(
       (part) => part.type === "data-taskEvent" && part.data.quiet === true,
+    )
+  );
+}
+
+/**
+ * Whether a message is the note a launch writes of tasks that ended just
+ * before the app closed. It starts no turn, and the chat shows it, with the
+ * offer to go on from it.
+ */
+export function isFoundAtLaunchNote(message: NoteLike): boolean {
+  return (
+    isTaskNote(message) &&
+    message.parts.every(
+      (part) =>
+        part.type === "data-taskEvent" && part.data.foundAtLaunch === true,
+    )
+  );
+}
+
+/**
+ * Whether the chat shows a note about its tasks. One that woke the chat is
+ * followed by the reply, which says it. One of a stop or found at launch
+ * wakes nothing, so it is the only word in the chat that the task ended.
+ */
+export function isTaskNoteShown({
+  events,
+  foundAtLaunch,
+}: SessionMessageDataPart.TaskEventDataPart): boolean {
+  return (
+    foundAtLaunch === true ||
+    events.some(
+      ({ stoppedBy }) => stoppedBy === "app" || stoppedBy === "person",
     )
   );
 }

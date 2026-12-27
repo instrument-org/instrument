@@ -1346,10 +1346,17 @@ export namespace SessionMessageDataPart {
      */
     earlier: z.array(z.string()).optional(),
     /**
+     * Written as the app launched, for tasks that ended just before it
+     * closed, which kept the chat from being told. Such a note is `quiet`
+     * too, which is all an earlier build reads of it: it starts no turn. The
+     * transcript shows it, since no reply says what it does.
+     */
+    foundAtLaunch: z.literal(true).optional(),
+    /**
      * Written without waking the chat: others in the task's box are still
-     * working (`stillWorking`), or the task ended on a folder card, which
-     * tells the person itself. It starts no turn; any turn begun meanwhile
-     * reads it.
+     * working (`stillWorking`), the task ended on a folder card, which
+     * tells the person itself, or a launch found it (`foundAtLaunch`). It
+     * starts no turn; any turn begun meanwhile reads it.
      */
     quiet: z.literal(true).optional(),
     /** The handles of the tasks in the same box still working as it was written. */

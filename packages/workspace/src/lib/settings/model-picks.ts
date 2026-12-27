@@ -209,10 +209,11 @@ class ModelPicks {
   /**
    * Makes a model the one somebody chose here, in the store and then in
    * `agent-state.json`, failing with nothing changed where the store does
-   * not have it. It takes the place of a stand-in and of what the app chose.
-   * The model already in use stays whoever's it is, with the choice made for
-   * it. With `instead`, only while the model in use is still that one.
-   * Answers whether another model is in use.
+   * not have it, or where it had it already and the file can't be written.
+   * It takes the place of a stand-in and of what the app chose. The model
+   * already in use stays whoever's it is, with the choice made for it. With
+   * `instead`, only while the model in use is still that one. Answers whether
+   * another model is in use.
    */
   async pick(
     kind: ModelKind,
@@ -249,9 +250,7 @@ class ModelPicks {
       });
     } catch (error) {
       this.#report(error);
-      if (!this.#isStopped) {
-        this.#timer = setTimeout(() => void this.settle(), RETRY_MS).unref();
-      }
+      this.#settleLater();
     }
   }
 
@@ -370,6 +369,7 @@ class ModelPicks {
     }
     const store = await settingsStore();
     const key = modelPickKey(kind, this.#place.deviceId);
+    const before = store.changedAt(key)?.getTime();
     if (pick) {
       await saveModelPick(store, key, pickOf(pick));
     } else {
@@ -380,12 +380,20 @@ class ModelPicks {
       ...rest,
       ...(pick && at !== undefined && { own: { ...pickOf(pick), at } }),
     };
+    if (at === before) {
+      // The store had it so already, so only the file can say that what was
+      // in its place is gone.
+      await this.#write(kind, next);
+      this.#set(kind, next);
+      return;
+    }
     this.#unwritten.add(kind);
     this.#set(kind, next);
-    // It is saved, since the store has it: a file here that can't be written
-    // gets it from `settle`.
+    // It is saved, since the store has it as the newer: a file here that
+    // can't be written gets it from `settle`.
     await this.#write(kind, next).catch((error: unknown) => {
       this.#report(error);
+      this.#settleLater();
     });
   }
 
@@ -464,6 +472,13 @@ class ModelPicks {
     if (said !== this.#reported) {
       this.#reported = said;
       report(error, { area: "settings" });
+    }
+  }
+
+  #settleLater(): void {
+    clearTimeout(this.#timer);
+    if (!this.#isStopped) {
+      this.#timer = setTimeout(() => void this.settle(), RETRY_MS).unref();
     }
   }
 

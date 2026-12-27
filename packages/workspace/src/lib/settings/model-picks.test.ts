@@ -378,6 +378,37 @@ describe("a model somebody chose", () => {
     });
   });
 
+  it("is not made under a stand-in where `agent-state.json` can't say the stand-in is gone", async () => {
+    // The store has the pick as it is, so it has nothing new to say.
+    const own = { at: PICKED_AT, by: "person", model: AUTO };
+    write("agentState", {
+      chatModel: { own, standIn: { insteadOf: AUTO, use: GPT } },
+    });
+    const picks = await launch();
+    await picks.settle();
+    write("agentState", '{"chatModel":');
+    await expect(
+      picks.pick(KIND, { by: "person", model: AUTO }),
+    ).rejects.toThrow("unreadable");
+    expect(inUse()).toMatchObject({ from: "standIn", model: GPT });
+  });
+
+  it("is written to `agent-state.json` a minute after a write there failed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    spyOnReports();
+    const picks = await launch();
+    await picks.settle();
+    write("agentState", '{"chatModel":');
+    await picks.pick(KIND, { by: "person", model: GPT });
+
+    write("agentState", {});
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    await vi.waitFor(() =>
+      expect(kept()).toMatchObject({ chatModel: { own: { model: GPT } } }),
+    );
+  });
+
   it("goes to the store only as the device this computer keeps", async () => {
     fs.writeFileSync(
       path.join(dir.path, MACHINE_STATE_FILE_NAME),

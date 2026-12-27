@@ -149,6 +149,50 @@ export function filePathOfInstrumentLink(url: string): string | undefined {
 }
 
 /**
+ * A `~` alone or a `~/` at the start of a link's path, which is how a link
+ * read on two computers names a folder under home on both, whatever the
+ * person's name on each.
+ */
+const LINK_HOME = /^\/?~(?=\/|$)/;
+
+/**
+ * A link's path with a leading `~` read as the person's home folder, in the
+ * link's own spelling (forward slashes, a `file/` link's leading slash taken
+ * off as it is off a drive letter), so what follows is judged as a link
+ * written absolute is. `~user` is nobody's home here and stays as written.
+ * `hostPaths` is the computer's `node:path`, read for its separator.
+ */
+export function fromHome(
+  linkPath: string,
+  home: string,
+  hostPaths: { sep: string },
+): string {
+  const tilde = LINK_HOME.exec(linkPath);
+  if (tilde === null) {
+    return linkPath;
+  }
+  const linkHome = (
+    hostPaths.sep === "\\" ? home.replaceAll("\\", "/") : home
+  ).replace(/\/+$/, "");
+  return linkHome + linkPath.slice(tilde[0].length);
+}
+
+/**
+ * The path an `instrument://file/` link's path (`filePathOfInstrumentLink`)
+ * leads to on this computer, with forward slashes: `~` read as home
+ * (`fromHome`) and the leading slash the link form puts in front of a drive
+ * letter taken off (`/C:/a.md` is `C:/a.md`).
+ */
+export function pathOfFileLink(
+  linkPath: string,
+  home: string,
+  hostPaths: { sep: string },
+): string {
+  const spelled = fromHome(linkPath, home, hostPaths);
+  return /^\/[A-Z]:\//i.test(spelled) ? spelled.slice(1) : spelled;
+}
+
+/**
  * The one file or folder an `instrument://files?path=<path>` address names,
  * with `~` read from `home` and a folder's trailing slash kept, and the
  * place in its page where the value was an `instrument://file/` address

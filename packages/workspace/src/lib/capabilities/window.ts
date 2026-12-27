@@ -7,8 +7,11 @@ import {
   groupAddressOf,
   instrumentLinkOf,
   isInstrumentAddress,
+  pathOfFileLink,
   plainGroupName,
 } from "@instrument-org/shared";
+import os from "node:os";
+import nodePath from "node:path";
 import { z } from "zod";
 
 import {
@@ -93,6 +96,7 @@ import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import { windowJustSentFrom } from "../chat/window-sends";
 import { takeWindowPicture } from "../window-picture";
+import { shellPath } from "../shell-path";
 import {
   LOOKING_IS_THE_CHATS,
   NEW_WINDOW_IS_THE_USERS,
@@ -359,10 +363,14 @@ async function targetOf(
     return { kind: "page", url: arg };
   }
   if (isInstrumentAddress(arg)) {
-    // A file's app address names its path, which opens as the path does.
+    // A file's app address names its path, which opens as the path does,
+    // in the shell's spelling of where it leads.
     const path = filePathOfInstrumentLink(arg);
     if (path !== undefined) {
-      return targetOf(path, ctx);
+      return targetOf(
+        shellPath(pathOfFileLink(path, os.homedir(), nodePath)),
+        ctx,
+      );
     }
     return instrumentLinkOf(arg) === undefined
       ? { error: `"${arg}" names nothing the window shows.` }

@@ -10,6 +10,7 @@ import {
   instrumentUrlOf,
   isOutsideLinkHost,
   OUTSIDE_FILES_MAX,
+  pathOfFileLink,
   GROUP_NAME_MAX,
   OUTSIDE_WORDS_MAX,
   onlyFileOfFilesLink,
@@ -206,6 +207,17 @@ describe("filePathOfInstrumentLink", () => {
     ["https://file/Users/sam/a.md", undefined],
   ])("%s", (url, path) => {
     expect(filePathOfInstrumentLink(url)).toBe(path);
+  });
+});
+
+describe("pathOfFileLink", () => {
+  it.each([
+    ["~ on macOS", "/~/a.md", "/Users/sam", "/", "/Users/sam/a.md"],
+    ["~ on Windows", "/~/a.md", "C:\\Users\\sam", "\\", "C:/Users/sam/a.md"],
+    ["a drive letter", "/C:/a.md", "C:\\Users\\sam", "\\", "C:/a.md"],
+    ["someone else's home", "/~sam/a.md", "/Users/me", "/", "/~sam/a.md"],
+  ])("reads %s", (_case, linkPath, home, sep, expected) => {
+    expect(pathOfFileLink(linkPath, home, { sep })).toBe(expected);
   });
 });
 

@@ -1,4 +1,7 @@
-import { filePathOfInstrumentLink } from "@instrument-org/shared";
+import {
+  filePathOfInstrumentLink,
+  pathOfFileLink,
+} from "@instrument-org/shared";
 import {
   type BrowserWindowConstructorOptions,
   type HandlerDetails,
@@ -7,8 +10,6 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-
-import { fromHome } from "@/electron-main/lib/link-home";
 
 // window.open shape policy for the browser guests. Sign-in popups ("Continue
 // with Google" and friends) call window.open(url, name, "width=...,height=...")
@@ -78,9 +79,7 @@ export function pageAddressOfLink(
   if (linkPath === undefined) {
     return url;
   }
-  const spelled = fromHome(linkPath, home, hostPaths);
-  // The leading slash the link form puts in front of a drive letter.
-  const hostPath = /^\/[A-Z]:\//i.test(spelled) ? spelled.slice(1) : spelled;
+  const hostPath = pathOfFileLink(linkPath, home, hostPaths);
   return hostPaths.isAbsolute(hostPath)
     ? pathToFileURL(hostPaths.resolve(hostPath), {
         windows: hostPaths.sep === "\\",

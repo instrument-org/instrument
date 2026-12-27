@@ -1,5 +1,6 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
+import { errAsync } from "neverthrow";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -30,6 +31,8 @@ import { taskStop } from "../capabilities/task/stop";
 import { setChatModel } from "../chat-settings";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { draftsUnderWayIn, forgetDraft } from "../drafts/under-way";
+import { TypedError } from "../errors";
 import { prepareModelMessages } from "../prepare-model-messages";
 import { forgetChatFolders } from "../record-folders";
 import { type ChatRecords, chatRecords } from "../records/chat-records";
@@ -100,7 +103,7 @@ afterEach(async () => {
   await removeChatsDir(root);
 });
 
-const sends = (input: { edits?: StoreId.Message } = {}) =>
+const sends = (input: { edits?: StoreId.Message; fromDraft?: string } = {}) =>
   call(
     message.create,
     { id: chatId, modelURI, prompt: "Is it ordered yet?", ...input },
@@ -258,6 +261,68 @@ describe("a message sent here", () => {
 
     expect(startedHere()).toHaveLength(1);
     expect(await asksMade()).toEqual([]);
+  });
+});
+
+describe("a draft's message the computer was never asked to answer, sent again after it wrote on for the one before", () => {
+  /** The draft's message stored with no computer asked, then words of that computer's. */
+  async function storedThenWordsThere(finishReason: "stop" | "tool-calls") {
+    await studioIs("awake");
+    await studioBegins(chatId, sessionId, "order-shelves");
+    const asking = vi
+      .spyOn(ChatWrites, "deviceAsk")
+      .mockReturnValueOnce(
+        errAsync(new TypedError.Storage("The disk is full")),
+      );
+    await expect(sends({ fromDraft: "draft-1" })).rejects.toThrow();
+    asking.mockRestore();
+    const stored = (await messagesHere()).at(-1);
+    await asStudio(chatId, async (records) => {
+      const at = { createdAt: new Date(), sessionId };
+      const step = StoreId.newMessageId();
+      await records.appendMessage(chatId, {
+        id: step,
+        metadata: {
+          ...at,
+          finishReason,
+          finishedAt: at.createdAt,
+          modelId: "m",
+          providerId: "p",
+        },
+        role: "assistant",
+      });
+      await records.appendPart(chatId, {
+        metadata: { ...at, id: StoreId.newPartId(), messageId: step },
+        text: "The shelves are in the basket.",
+        type: "text",
+      });
+    });
+    return stored?.id;
+  }
+
+  afterEach(() => {
+    forgetDraft("draft-1");
+  });
+
+  it("is asked of the computer while it is on that turn", async () => {
+    const stored = await storedThenWordsThere("tool-calls");
+
+    expect(await sends({ fromDraft: "draft-1" })).toEqual({ sessionId });
+
+    expect(await asksMade()).toEqual([
+      { device: DEVICE_B, kind: "turn", turn: { message: stored } },
+    ]);
+    expect(draftsUnderWayIn(chatId)).toEqual(["draft-1"]);
+  });
+
+  it("starts a turn here once that turn ended", async () => {
+    await storedThenWordsThere("stop");
+
+    expect(await sends({ fromDraft: "draft-1" })).toEqual({ sessionId });
+
+    expect(sent.map(({ type }) => type)).toEqual(["runTurn"]);
+    expect(await asksMade()).toEqual([]);
+    expect(draftsUnderWayIn(chatId)).toEqual(["draft-1"]);
   });
 });
 

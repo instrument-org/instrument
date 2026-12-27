@@ -65,6 +65,7 @@ import {
   askTurnElsewhere,
   computerOnTurn,
   isTurnAskedFor,
+  onlyEarlierTurnsElsewhereRepliedSince,
 } from "../../lib/chat/turns-elsewhere";
 import { listedOn } from "../../lib/chat/listed-on";
 import { cutOffElsewhereNote } from "../../model-text/notes/cut-off-elsewhere-model-text";
@@ -174,7 +175,10 @@ async function storedMessageFrom({
 }): Promise<
   | undefined
   | {
-      /** Nothing has answered it (`unansweredMessages`). */
+      /**
+       * Nothing has answered it (`unansweredMessages`), or only another
+       * computer went on with a turn from before it, never asked for this one.
+       */
       isUnanswered: boolean;
       messageId: StoreId.Message;
       sessionId: StoreId.Session;
@@ -202,7 +206,13 @@ async function storedMessageFrom({
     isUnanswered:
       unansweredMessages(messages, sessionId)?.messages.some(
         ({ id }) => id === found.id,
-      ) === true,
+      ) === true ||
+      (await onlyEarlierTurnsElsewhereRepliedSince({
+        chatId,
+        message: found.id,
+        messages,
+        sessionId,
+      })),
     messageId: found.id,
     sessionId,
   };

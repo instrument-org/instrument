@@ -44,11 +44,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### D. `untilAborted` hangs if `signal` is already aborted on entry
 
-- Status: open
+- Status: fixed
 - Severity: Nit
 - Where: [keep-listening.ts:55](/apps/studio/src/client/lib/keep-listening.ts#L55)
 - What: `untilAborted` attaches an `"abort"` listener without checking `signal.aborted`. If `signal` aborts on the same tick `WorkspaceStoppedError` is caught, `"abort"` never fires and the promise waits for `portArrives`.
 - Fix: Return `Promise.resolve()` immediately when `signal.aborted` is true.
+- Note: nothing a person would see: a page whose signal has aborted gets the abort from `HostLink` before it could reach this wait, and what was left was one promise. The other waits on a signal that nothing else ends already look at it first.
 
 ### E. `HostSupervisor` still completes `hello`, links, and starts a workspace run after `quitting()` is called
 

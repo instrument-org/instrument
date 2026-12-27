@@ -54,6 +54,10 @@ export async function keepListening<T>({
 /** Settles once `promise` does or `signal` aborts, whichever is first. */
 export function untilAborted(promise: Promise<void>, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
     const settle = () => {
       signal.removeEventListener("abort", settle);
       resolve();

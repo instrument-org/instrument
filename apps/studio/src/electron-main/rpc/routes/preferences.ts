@@ -65,10 +65,16 @@ import { call, eventIterator } from "@orpc/server";
 import { app } from "electron";
 import { z } from "zod";
 
-/** Both halves, as one settings screen reads them. */
-const PreferencesSchema = WorkspacePreferencesSchema.extend(
-  MachinePreferencesSchema.shape,
-).extend({ lastUpdateCheck: z.number().optional() });
+/**
+ * Both halves, as one settings screen reads them, but for
+ * `suggestNextMessage`, whose value the workspace has
+ * (`workspace.settings.live.suggestNextMessage`).
+ */
+const PreferencesSchema = WorkspacePreferencesSchema.omit({
+  suggestNextMessage: true,
+})
+  .extend(MachinePreferencesSchema.shape)
+  .extend({ lastUpdateCheck: z.number().optional() });
 
 function getPreferencesData(): z.output<typeof PreferencesSchema> {
   return {

@@ -311,25 +311,26 @@ export class SimulatedComputer {
   }
 
   /**
-   * Begins a turn on the newest message the chat shows here. Answers which,
-   * and whether the app wrote so before it ended; nothing where no message
-   * has arrived here, or the app ended before it looked.
+   * Begins a turn on the newest message the chat shows here, unless no
+   * message has arrived here. `onBeginning` hears which as the turn starts,
+   * before it is written, since a delete can stop it from then on. Answers
+   * whether the app wrote that it began.
    */
   async beginTurn(
     chat: ChatId,
-  ): Promise<{ message: StoreId.Message; written: boolean } | undefined> {
-    let message: StoreId.Message | undefined;
-    const written = await this.#inApp(async (records) => {
+    onBeginning: (message: StoreId.Message) => void,
+  ): Promise<boolean> {
+    return this.#inApp(async (records) => {
       const read = await records.read(chat);
-      message = read.chat.sessions[0]?.messages.findLast(
+      const message = read.chat.sessions[0]?.messages.findLast(
         ({ role }) => role === "user",
       )?.id;
       if (message) {
         this.#running.add(chat);
+        onBeginning(message);
         await records.turnBegan(chat, SESSION, { after: message });
       }
     });
-    return message && { message, written };
   }
 
   /** Ends the turn under way in the chat with a reply; answers whether the app wrote all of it. */
@@ -373,9 +374,9 @@ export class SimulatedComputer {
     return shown;
   }
 
-  /** Archives the chat, or unarchives one shown as archived, and answers whether the app shows it so. */
+  /** Archives the chat, or unarchives one shown as archived, and answers whether the app shows it so, or shows no chat, as where another computer's delete just took it. */
   async archive(chat: ChatId, isArchived: boolean): Promise<boolean> {
-    let shown = isArchived;
+    let isAsAsked = true;
     await this.#inApp(async (records) => {
       if (isArchived && !this.usesTrash) {
         await putBackKeptByUnarchive(records, chat, SESSION, []);
@@ -388,11 +389,11 @@ export class SimulatedComputer {
         field: "archived",
         value: isArchived,
       });
-      shown =
-        (await records.read(chat)).chat.sessions[0]?.settings.archived?.value ??
-        false;
+      const [session] = (await records.read(chat)).chat.sessions;
+      isAsAsked =
+        !session || (session.settings.archived?.value ?? false) === isArchived;
     });
-    return this.usesTrash || shown === isArchived;
+    return this.usesTrash || isAsAsked;
   }
 
   /** The chat as the app shows it, which holds it open. */

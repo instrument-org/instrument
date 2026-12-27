@@ -4,6 +4,12 @@ import {
   workspaceMachineDir,
 } from "@/electron-main/lib/get-workspace-folder";
 import { movedAddress } from "@/shared/bookmark-address";
+import { hostPathOfFileUrl } from "@/shared/file-url";
+import {
+  isInside,
+  pathAfterMove,
+  relativeHostPath,
+} from "@/shared/window/host-path";
 import {
   BOOKMARKS_CHANNEL,
   type BookmarkOp,
@@ -25,6 +31,7 @@ import {
 import { movedTo, type PathMove } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { BrowserWindow, ipcMain } from "electron";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isEqual } from "radashi";
@@ -33,6 +40,7 @@ import { logger } from "../lib/electron-logger";
 import {
   forgetBookmarkMoves,
   notedBookmarkMoves,
+  type NotedMoves,
   noteBookmarkMoves,
 } from "./bookmark-moves";
 import { createBookmarkStore, importBookmarksFile } from "./bookmark-store";
@@ -58,12 +66,14 @@ let mainSeq = 0;
 /**
  * Where this computer and the workspace's others keep their home folder and
  * the workspace, which a bookmark to a file another computer kept is read
- * through.
+ * through. `areAllKnown` is false while another's `device.json` is not here yet
+ * or can't be read.
  */
-let places: { here: ComputerPlaces; others: ComputerPlaces[] } = {
-  here: {},
-  others: [],
-};
+let places: {
+  areAllKnown: boolean;
+  here: ComputerPlaces;
+  others: ComputerPlaces[];
+} = { areAllKnown: true, here: {}, others: [] };
 
 /**
  * The bookmarks as this computer opens them: one to a file another computer
@@ -84,11 +94,12 @@ function onThisComputer(snapshot: BookmarksSnapshot): BookmarksSnapshot {
 }
 
 /**
- * Reads the other computers' places again, and tells the windows again when
- * they changed, as when a computer new to the workspace kept bookmarks.
+ * Reads the other computers' places again. When they changed, as when a
+ * computer new to the workspace kept bookmarks, tells the windows again and
+ * follows what moved in a place not known before.
  */
 async function readPlaces(device: DeviceId, rootDir: string): Promise<void> {
-  const others = [
+  const known = [
     ...(
       await readOtherDevicePlaces({
         device,
@@ -96,11 +107,17 @@ async function readPlaces(device: DeviceId, rootDir: string): Promise<void> {
       })
     ).values(),
   ];
-  const read = { here: { home: os.homedir(), workspace: rootDir }, others };
+  const others = known.filter((each) => each !== undefined);
+  const read = {
+    areAllKnown: others.length === known.length,
+    here: { home: os.homedir(), workspace: rootDir },
+    others,
+  };
   if (!isEqual(read, places)) {
     places = read;
     if (store) {
       tellWindows(store.snapshot());
+      void followNotedMoves();
     }
   }
 }
@@ -231,7 +248,7 @@ let following: Promise<void> = Promise.resolve();
  * the other computers'. Answers once written, or put off to be tried again.
  */
 export function moveBookmarks(move: PathMove): Promise<void> {
-  noteBookmarkMoves(workspaceMachineDir(), [move]);
+  noteBookmarkMoves(workspaceMachineDir(), [move], { madeAt: Date.now() });
   return followNotedMoves();
 }
 
@@ -252,24 +269,77 @@ function followNotedMoves(): Promise<void> {
 
 async function followMovesNow(): Promise<void> {
   const machineDir = workspaceMachineDir();
-  const moves = notedBookmarkMoves(machineDir);
-  if (moves.length === 0 || !store || !syncedStore) {
+  const noted = notedBookmarkMoves(machineDir);
+  if (noted.length === 0 || !store || !syncedStore) {
     return;
   }
   // A bookmark is written whole, so over an older one than another computer
   // wrote it would take back what was changed there.
   await syncedStore.caughtUp();
-  const where = (hostPath: string) => movedTo(hostPath, moves);
-  const ops = store
-    .snapshot()
-    .bookmarks.flatMap(({ id, url }): BookmarkOp[] => {
-      const moved = addressAfterMove(url, where);
-      return moved === url ? [] : [{ id, type: "setUrl", url: moved }];
-    });
+  const { changedAt } = store;
+  const { bookmarks } = store.snapshot();
+  const ops = bookmarks.flatMap(({ id, url }): BookmarkOp[] => {
+    const moved = addressAfterMove(url, (hostPath) =>
+      pathAfterNoted(hostPath, noted, changedAt(id)),
+    );
+    return moved === url ? [] : [{ id, type: "setUrl", url: moved }];
+  });
+  // Asked of the places the addresses above were read through.
+  const waiting = noted.findIndex((each) =>
+    bookmarks.some(({ url }) => isPlaceUnknown(url, each)),
+  );
   if (ops.length > 0) {
     await applyInMain(store, ops);
   }
-  forgetBookmarkMoves(machineDir, moves.length);
+  forgetBookmarkMoves(machineDir, waiting === -1 ? noted.length : waiting);
+}
+
+/**
+ * Where a path in a bookmark last changed at `changedAt` is after the noted
+ * moves, each followed in turn, so a name given to something else since
+ * takes no bookmark with it. One kept after a rename, with something by the
+ * old name there, names that.
+ */
+function pathAfterNoted(
+  hostPath: string,
+  noted: readonly NotedMoves[],
+  changedAt = 0,
+): string {
+  let at = hostPath;
+  for (const { madeAt, moves } of noted) {
+    if (madeAt === undefined) {
+      at = movedTo(at, moves);
+    } else if (changedAt <= madeAt || !fs.existsSync(at)) {
+      at = moves.reduce(pathAfterMove, at);
+    }
+  }
+  return at;
+}
+
+/**
+ * Whether a bookmark may name something `noted` moved in the Instrument
+ * folder of a computer whose place for it is not known yet: a path to
+ * nothing on this computer, with what moved in it. The note waits for that computer's `device.json`.
+ */
+function isPlaceUnknown(url: string, { madeAt, moves }: NotedMoves): boolean {
+  const { workspace } = places.here;
+  const hostPath = hostPathOfFileUrl(url);
+  if (
+    places.areAllKnown ||
+    madeAt === undefined ||
+    workspace === undefined ||
+    hostPath === undefined ||
+    isInside(hostPath, workspace) ||
+    addressOnThisComputer(url, places) !== url ||
+    fs.existsSync(hostPath)
+  ) {
+    return false;
+  }
+  const spelled = `${hostPath.replaceAll("\\", "/")}/`;
+  return moves.some(({ from }) => {
+    const inWorkspace = relativeHostPath(workspace, from);
+    return inWorkspace !== null && spelled.includes(`/${inWorkspace}/`);
+  });
 }
 
 /**

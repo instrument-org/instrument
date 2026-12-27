@@ -12,6 +12,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { fileAddressOf } from "@/shared/bookmark-address";
 
+import { notedBookmarkMoves } from "./bookmark-moves";
 import { createBookmarkStore } from "./bookmark-store";
 import {
   applyBookmarkOpsFromMain,
@@ -154,4 +155,81 @@ it("follows a computer that says its folder moved after the bookmark it wrote th
   await vi.waitFor(() => {
     expect(bookmarkedUrls()).toContain(here);
   });
+});
+
+it("follows a rename once the computer that kept the bookmark says where its folder is", async () => {
+  const late = newDeviceId();
+  const lateFolder = "/Users/late-mac-user/Instrument";
+  const there = await storeOf(late);
+  await there.bookmarks.apply({
+    client: "late",
+    ops: [add("unplaced", fileAddressOf(`${lateFolder}/Projects/Pond/a.md`))],
+    seq: 1,
+  });
+  there.close();
+  const from = path.join(main.folder, "Projects", "Pond");
+  const to = path.join(main.folder, "Projects", "Lake");
+  fs.mkdirSync(from);
+  fs.writeFileSync(path.join(from, "a.md"), "a");
+  await vi.waitFor(() => {
+    expect(bookmarkedUrls()).toContain(
+      fileAddressOf(`${lateFolder}/Projects/Pond/a.md`),
+    );
+  });
+  fs.renameSync(from, to);
+  await moveBookmarks({ from, to });
+
+  say(late, lateFolder);
+
+  await vi.waitFor(() => {
+    expect(bookmarkedUrls()).toContain(fileAddressOf(path.join(to, "a.md")));
+    expect(notedBookmarkMoves(path.join(main.folder, "machine"))).toEqual([]);
+  });
+});
+
+it("leaves a bookmark on its own file when the old name goes to another before it is written", async () => {
+  const at = (name: string) => path.join(main.folder, name);
+  for (const name of ["plan.md", "new.md"]) {
+    fs.writeFileSync(at(name), name);
+  }
+  await applyBookmarkOpsFromMain([
+    add("plan", fileAddressOf(at("plan.md"))),
+    add("new", fileAddressOf(at("new.md"))),
+  ]);
+  const madeSince = Date.now() + 1000;
+
+  fs.renameSync(at("plan.md"), at("plan-old.md"));
+  const first = moveBookmarks({ from: at("plan.md"), to: at("plan-old.md") });
+  fs.renameSync(at("new.md"), at("plan.md"));
+  const second = moveBookmarks({ from: at("new.md"), to: at("plan.md") });
+  // One kept by the old name meanwhile, on what has it now.
+  vi.spyOn(Date, "now").mockReturnValue(madeSince);
+  await applyBookmarkOpsFromMain([add("since", fileAddressOf(at("plan.md")))]);
+  vi.restoreAllMocks();
+  await Promise.all([first, second]);
+
+  const { bookmarks, close } = await storeOf(THERE);
+  const stored = new Map(
+    bookmarks.snapshot().bookmarks.map(({ id, url }) => [id, url]),
+  );
+  close();
+  expect(["plan", "new", "since"].map((id) => stored.get(id))).toEqual(
+    ["plan-old.md", "plan.md", "plan.md"].map((name) =>
+      fileAddressOf(at(name)),
+    ),
+  );
+});
+
+it("gives a bookmark the new spelling of a name that changed only in case", async () => {
+  const from = path.join(main.folder, "Projects", "trips");
+  const to = path.join(main.folder, "Projects", "Trips");
+  fs.mkdirSync(from);
+  await applyBookmarkOpsFromMain([
+    add("case", fileAddressOf(from, { isFolder: true })),
+  ]);
+  fs.renameSync(from, to);
+
+  await moveBookmarks({ from, to });
+
+  expect(bookmarkedUrls()).toContain(fileAddressOf(to, { isFolder: true }));
 });

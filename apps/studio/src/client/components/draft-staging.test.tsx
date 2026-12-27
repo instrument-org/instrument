@@ -230,7 +230,7 @@ describe("an item taken out of the box", () => {
     });
   });
 
-  it("goes to the Trash once its paste lands, where it was taken out while being written", async () => {
+  it("goes to the Trash once its paste lands, where it was taken out while being written, and holds a send until then", async () => {
     let land = (_: { path: string; size: number }) => {};
     stage.mockReturnValue(
       new Promise((resolve) => {
@@ -243,10 +243,19 @@ describe("an item taken out of the box", () => {
       result.current.keepItems([item]);
     });
     result.current.removeItem(item);
+    let isReady = false;
+    void result.current.whenRemoved("d1").then(() => {
+      isReady = true;
+    });
+    await settle();
     expect(trash).not.toHaveBeenCalled();
+    expect(isReady).toBe(false);
 
     land({ path: "/ws/Drafts/d/image.png", size: 2 });
     await settle();
+    await vi.waitFor(() => {
+      expect(isReady).toBe(true);
+    });
 
     expect(trash).toHaveBeenCalledWith({
       draftId: "d1",

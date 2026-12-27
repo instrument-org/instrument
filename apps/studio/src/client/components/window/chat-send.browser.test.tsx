@@ -26,12 +26,17 @@ import { type Chat } from "./chats";
 // main: what the reply holds, waits for and gives up is worked out in
 // `chat-box.ts` and `draft-staging.ts`, and only the chat's screen joins them.
 
-const { create } = vi.hoisted(() => ({
+const { create, trash } = vi.hoisted(() => ({
   create: vi.fn<(message: unknown) => Promise<unknown>>(),
+  trash: vi.fn<() => Promise<void>>(),
 }));
 vi.mock("@/client/lib/message-sends", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   createMessageOptions: () => ({ mutationFn: create }),
+}));
+vi.mock("@/client/drafts/store", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  trashFromDraft: trash,
 }));
 
 const CHAT = ChatIdSchema.parse("harbor");
@@ -84,6 +89,7 @@ const REPLY: Draft = {
 
 beforeEach(() => {
   create.mockResolvedValue({});
+  trash.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -164,6 +170,31 @@ function press(name: string) {
   }
   button.click();
 }
+
+it("sends a reply with its comments once a file taken off it has left its folder", async () => {
+  let move = () => {};
+  trash.mockReturnValue(
+    new Promise((resolve) => {
+      move = resolve;
+    }),
+  );
+  await openChat();
+  press("Remove quote.pdf");
+  await settled();
+  press("Send");
+  await settled();
+  expect(create).not.toHaveBeenCalled();
+
+  move();
+  await vi.waitFor(() => {
+    expect(create).toHaveBeenCalledOnce();
+  });
+  expect(create.mock.lastCall?.[0]).toMatchObject({
+    asks: { asks: [{ instruction: "Shorten this" }] },
+    fromDraft: REPLY.id,
+    prompt: "Thanks",
+  });
+});
 
 it("writes no message for a reply another device is sending, and has back what that copy had not", async () => {
   await openChat();

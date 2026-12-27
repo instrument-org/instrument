@@ -159,7 +159,8 @@ export async function createMemoryPart({
  * `data-setupChanges` part to carry, so the next note does not tell the agent
  * what it did itself: each memory's digest now, `null` for one forgotten.
  * Only those names: a change another chat or the person made meanwhile is
- * still news.
+ * still news. Nothing where memory can't be listed, so what the turn did is
+ * told again once it can.
  */
 export async function memoryToldByTurn(
   changes: SetupChange[],
@@ -168,7 +169,16 @@ export async function memoryToldByTurn(
   if (own.length === 0) {
     return undefined;
   }
-  const { memories, notAtHand } = await listMemoriesAtHand(memoryDir());
+  const listed = await listMemoriesAtHand(memoryDir()).catch(
+    (error: unknown) => {
+      getWorkspaceConfig().captureException(error);
+      return undefined;
+    },
+  );
+  if (!listed) {
+    return undefined;
+  }
+  const { memories, notAtHand } = listed;
   const digests = memoryDigests(memories);
   // One not on this computer to read yet is left as the session knows it.
   return Object.fromEntries(

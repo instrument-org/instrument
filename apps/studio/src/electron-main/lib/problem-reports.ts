@@ -895,7 +895,8 @@ export async function describeFeedback(
 ): Promise<FeedbackDescription> {
   const [{ accounts, people }, memories, actions] = await Promise.all([
     reportAccounts(),
-    listMemories(memoryDir()),
+    // Feedback goes without them where they can't be listed.
+    listMemories(memoryDir()).catch(() => []),
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();

@@ -5,6 +5,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { MAC_APPS } from "./mac-apps/apps";
 import { createBashDescription, createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
@@ -243,6 +244,7 @@ describe("instrument", () => {
       "instrument memory: only the chat saves and forgets memories. Say in your report what the chat should remember or forget.
       "
     `);
+    await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
     expect((await bash.exec("instrument memory list")).exitCode).toBe(0);
     const started = await bash.exec("instrument task new --name x <<< 'y'");
     expect(started.exitCode).toBe(1);

@@ -73,6 +73,7 @@ import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { type ChatId } from "../src/schemas/chat-id";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { platformSearchClient } from "./lib/platform-search";
 import {
   capSpendOf,
@@ -1102,6 +1103,7 @@ export async function runEvals(
     ? path.join(os.homedir(), "Documents", APP_NAME)
     : workspaceRootDir;
   fs.mkdirSync(personFolder, { recursive: true });
+  await writeWorkspaceRecord(personFolder);
   const runtimeDir = freshRuntime
     ? freshRuntimeDir(workspaceRootDir)
     : sharedRuntimeDir();

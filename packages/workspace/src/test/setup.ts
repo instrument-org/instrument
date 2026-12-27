@@ -19,6 +19,7 @@ import {
 import { MOCK_WORKSPACE_ROOT } from "./helpers/mock-workspace-root";
 import { refuseRealBrowsers } from "./helpers/refuse-real-browsers";
 import { refuseOverOpenDatabasesLikeWindows } from "./helpers/windows-file-locks";
+import { writeWorkspaceRecord } from "./helpers/workspace-record";
 import { setWorkspaceConfig } from "../lib/workspace-config";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -41,6 +42,7 @@ refuseRealBrowsers();
 const rootDir = fs.mkdtempSync(
   path.join(os.tmpdir(), "instrument-workspace-test-"),
 );
+await writeWorkspaceRecord(rootDir);
 const tasksDir = path.join(rootDir, "tasks");
 const layout = workspaceLayout(rootDir);
 // Outside the workspace, as this computer's folder for it is.

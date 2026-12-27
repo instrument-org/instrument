@@ -16,6 +16,7 @@ import {
   createMockChatConfig,
   knowChat,
 } from "../../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { ChatWrites } from "../chat-writes";
 import { listMemories, memoryDir } from "../memory/store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -29,6 +30,7 @@ let root: string;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-command-test-"));
+  await writeWorkspaceRecord(root);
   chatId = createMockChatConfig(id);
   setWorkspaceConfig({
     ...getWorkspaceConfig(),

@@ -215,7 +215,7 @@ export function sessionRole(
 }
 
 /**
- * Writes who stopped a task's last turn, which the task list reads. A stop
+ * Writes who stopped a task's last turn and when, which the task list reads. A stop
  * is never taken off here: it is a record of something that happened, and
  * what retires it is a message starting a turn after it (`session-of.ts`).
  */
@@ -223,8 +223,9 @@ export async function markTaskStopped(
   chatId: ChatId,
   sessionId: StoreId.Session,
   by: Stopper,
+  at = new Date(),
 ): Promise<void> {
-  const written = await ChatWrites.stopped(chatId, sessionId, by, new Date());
+  const written = await ChatWrites.stopped(chatId, sessionId, by, at);
   if (written.isErr()) {
     throw written.error;
   }

@@ -16,6 +16,7 @@ import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { setChatModel } from "../chat-settings";
 import { recordAsk } from "./asks";
+import { processStopsSettled } from "../background-processes";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { dropTrailingFailedMessages } from "../drop-trailing-failed-messages";
@@ -67,6 +68,15 @@ vi.mock(import("./activity"), async (importOriginal) => {
         sessionId !== undefined && atWork.has(sessionId),
     ),
     leftRunning: vi.fn(original.leftRunning),
+  };
+});
+
+// How long a stopped task's processes take to go, which a case sets.
+vi.mock(import("../background-processes"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    processStopsSettled: vi.fn(original.processStopsSettled),
   };
 });
 
@@ -395,6 +405,37 @@ describe("a stopped task", () => {
     expect(
       await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
     ).toEqual({ kind: "done", line: "Stopped" });
+  });
+
+  it("is not stopped once it is sent more while its processes are going", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    let gone = () => {};
+    vi.mocked(processStopsSettled).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          gone = resolve;
+        }),
+    );
+    publisher.publish("session.done", {
+      id: chatId,
+      notice: { by: "person", wakesChat: true },
+      sessionId: taskSession,
+    });
+    const stoppedAt = Date.now();
+    await vi.waitFor(() => {
+      expect(processStopsSettled).toHaveBeenCalledWith(taskSession);
+      expect(Date.now()).toBeGreaterThan(stoppedAt);
+    });
+
+    await taskTurn(chatId, taskSession, "Carrying on.");
+    gone();
+
+    await vi.waitFor(async () => {
+      expect(await notesIn(chatId)).toHaveLength(1);
+    }, 5000);
+    expect(await childTask(chatId, taskSession)).not.toHaveProperty(
+      "stoppedBy",
+    );
   });
 
   it("wakes nothing when the chat stopped it, and hears its next turn's end as news", async () => {

@@ -199,8 +199,9 @@ export function startChatWake(
       endMayWake(payload.notice)
         ? holdWake(payload.id)
         : undefined;
+    const endedAt = getCurrentDate();
     previous = previous
-      .then(() => onSessionDone(payload, workspaceRef))
+      .then(() => onSessionDone({ ...payload, endedAt }, workspaceRef))
       .catch((error: unknown) => {
         report(error);
       })
@@ -726,10 +727,13 @@ async function checkStalls(
 
 async function onSessionDone(
   {
+    endedAt,
     id,
     notice: stop,
     sessionId,
   }: {
+    /** When its turn ended here, which this can come seconds after; none for one another computer ran. */
+    endedAt?: Date;
     id: ChatId;
     notice?: StopNotice;
     sessionId: StoreId.Session;
@@ -757,9 +761,10 @@ async function onSessionDone(
   // whatever it said; a stopped turn waits on none, since the person's Stop
   // takes it off its cards.
   const cards = stop ? [] : await openAsksOf(chatId, sessionId);
-  // The computer running it marks its own stop.
+  // The computer running it marks its own stop, as of the turn's end, so what
+  // the task was sent since is not stopped by it.
   if (stop && !(await runsElsewhere(chatId, sessionId))) {
-    await markTaskStopped(chatId, sessionId, stop.by);
+    await markTaskStopped(chatId, sessionId, stop.by, endedAt);
   }
   // The pages it leaves open, which the chat may show the user.
   const tabs = await openTabsOf(ref);

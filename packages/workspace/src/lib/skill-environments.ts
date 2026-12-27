@@ -421,8 +421,8 @@ export async function removeUnusedSkillEnvironments(): Promise<void> {
   for (const environment of old) {
     // Read again, since a chat may have used it while the skills were read.
     if (!inUse.has(environment) && (await isLongUnused(environment))) {
-      // Windows moves no folder a program runs from, so one still running
-      // is left for a later launch.
+      // Windows deletes no program that is running, so what is left of one
+      // still running goes at a later launch (`removeAbandoned`).
       await removeEnvironment(environment).catch(() => undefined);
     }
   }

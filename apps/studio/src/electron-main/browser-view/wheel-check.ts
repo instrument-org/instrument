@@ -15,7 +15,13 @@ const CHECK_GAP_MS = 2000;
 /** How long after the wheel the page is read again. */
 const SETTLE_MS = 250;
 
-const checkedAt = new WeakMap<BrowserEntry, number>();
+/** The fewest further wheels in that time that make a box which stayed put worth a line: the last of a flick move nothing. */
+const FEWEST_WHEELS = 3;
+
+/** The least the page's own wheels turn up or down, in px, for it to be more than a sideways swipe. */
+const LEAST_TURN = 10;
+
+const checks = new WeakMap<BrowserEntry, { at: number; wheels: number }>();
 
 /** How often a page no slot shows logs a wheel of the person's, at most. */
 const HIDDEN_WHEEL_GAP_MS = 30_000;
@@ -41,60 +47,107 @@ export function noteWheelOnHiddenPage(entry: BrowserEntry) {
 // Finds the box the wheel scrolls (the nearest scrollable one under the
 // pointer, else the document), reads its scroll, then reads it again and asks
 // for an animation frame once the wheel has had time to land. A page whose
-// renderer has stopped drawing runs no animation frame.
-const checkScript = (x: number, y: number) => `(() => {
-  let box = document.elementFromPoint(${x}, ${y});
-  while (box && box !== document.documentElement) {
-    const { overflowY } = getComputedStyle(box);
-    if (/auto|scroll/.test(overflowY) && box.scrollHeight > box.clientHeight) break;
-    box = box.parentElement;
+// renderer has stopped drawing runs no animation frame. `room` is null over
+// a frame, whose scroll is out of reach, and over a document that is not to
+// scroll. `turned` adds up the wheels the page hears meanwhile, and `taken`
+// says it kept one for itself, as a map does.
+const checkScript = (at: Point | null) => `(() => {
+  const x = ${at ? String(at.x) : "innerWidth / 2"};
+  const y = ${at ? String(at.y) : "innerHeight / 2"};
+  let box = document.elementFromPoint(x, y);
+  while (box?.shadowRoot) {
+    const inner = box.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === box) break;
+    box = inner;
   }
-  if (!box || box === document.documentElement) box = document.scrollingElement;
-  if (!box) return null;
-  const before = box.scrollTop;
-  const room = box.scrollHeight - box.clientHeight;
-  return new Promise((resolve) => {
-    let framed = false;
-    requestAnimationFrame(() => { framed = true; });
-    setTimeout(() => resolve({ after: box.scrollTop, before, framed, room, visibility: document.visibilityState }), ${SETTLE_MS});
-  });
+  const isFrame = /^(iframe|frame|object|embed)$/i.test(box?.tagName ?? "");
+  while (box && box !== document.documentElement) {
+    if (/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight) break;
+    box = box.assignedSlot ?? box.parentElement ?? box.getRootNode().host;
+  }
+  let isHeld = false;
+  if (!box || box === document.documentElement || box === document.scrollingElement) {
+    box = document.scrollingElement;
+    isHeld = [document.documentElement, document.body].some(
+      (each) => each && /hidden|clip/.test(getComputedStyle(each).overflowY),
+    );
+  }
+  const before = box?.scrollTop ?? 0;
+  const room = !box || isFrame || isHeld ? null : box.scrollHeight - box.clientHeight;
+  const heard = [];
+  const hear = (event) => heard.push(event);
+  addEventListener("wheel", hear, { capture: true, passive: true });
+  let framed = false;
+  requestAnimationFrame(() => { framed = true; });
+  return new Promise((resolve) => setTimeout(() => {
+    removeEventListener("wheel", hear, { capture: true });
+    resolve({
+      after: box?.scrollTop ?? 0,
+      before,
+      framed,
+      heard: heard.length,
+      room,
+      taken: heard.some((event) => event.defaultPrevented),
+      turned: heard.reduce((sum, event) => sum + Math.abs(event.deltaY), 0),
+      visibility: document.visibilityState,
+    });
+  }, ${SETTLE_MS}));
 })()`;
+
+type Point = { x: number; y: number };
 
 interface WheelReading {
   after: number;
   before: number;
   framed: boolean;
-  room: number;
+  heard: number;
+  room: null | number;
+  taken: boolean;
+  turned: number;
   visibility: string;
 }
 
 /**
- * Checks, at most every two seconds a page, that a wheel of the person's on
- * a page on screen moved what it was over and that the page still draws, and
- * logs one that did neither. A box already at either end is left out, since a
- * wheel there may rightly move nothing.
+ * Checks, at most every two seconds a page, that wheels of the person's on a
+ * page on screen moved what they were over and that the page still draws, and
+ * logs one that did neither. Told of every wheel, with where the pointer last
+ * was in the page (`at`), or null before it has moved there, when the page's
+ * middle stands in. A box at either end is left out, since a wheel there may
+ * rightly move nothing, and so is a page that took the wheel for itself.
  */
 export function checkWheel(
   entry: BrowserEntry,
   guest: WebContents,
-  at: { x: number; y: number },
+  at: Point | null,
 ) {
   const now = Date.now();
-  if (!entry.shown || now - (checkedAt.get(entry) ?? 0) < CHECK_GAP_MS) {
+  const last = checks.get(entry);
+  if (last && now - last.at < CHECK_GAP_MS) {
+    last.wheels += 1;
     return;
   }
-  checkedAt.set(entry, now);
+  if (!entry.shown) {
+    return;
+  }
+  const check = { at: now, wheels: 0 };
+  checks.set(entry, check);
+  const zoom = guest.getZoomFactor();
   void guest
-    .executeJavaScript(checkScript(Math.round(at.x), Math.round(at.y)))
-    .then((reading: WheelReading | null) => {
-      if (!reading) {
-        return;
-      }
-      const { after, before, framed, room, visibility } = reading;
-      const midway = before > 0 && before < room;
-      if ((midway && after === before) || !framed || visibility !== "visible") {
+    .executeJavaScript(checkScript(at && { x: at.x / zoom, y: at.y / zoom }))
+    .then((reading: WheelReading) => {
+      const { after, before, framed, heard, room, taken, turned, visibility } =
+        reading;
+      const isStuck =
+        room !== null &&
+        before > 0 &&
+        before < room &&
+        after === before &&
+        !taken &&
+        check.wheels >= FEWEST_WHEELS &&
+        (heard === 0 || turned >= LEAST_TURN);
+      if (entry.shown && (isStuck || !framed || visibility !== "visible")) {
         log.warn(
-          `wheel moved nothing targetId=${entry.targetId} scrollTop=${Math.round(before)}->${Math.round(after)} room=${Math.round(room)} framed=${String(framed)} visibility=${visibility} shown=${String(entry.shown)} asleep=${String(entry.asleep)}`,
+          `wheel moved nothing targetId=${entry.targetId} scrollTop=${Math.round(before)}->${Math.round(after)} room=${room === null ? "unknown" : Math.round(room)} wheels=${check.wheels} heard=${heard} framed=${String(framed)} visibility=${visibility} asleep=${String(entry.asleep)}`,
         );
       }
     })

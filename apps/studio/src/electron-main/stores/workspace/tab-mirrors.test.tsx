@@ -714,7 +714,7 @@ it.each([
     );
 
     // The tab main names with the asks a window answers, which a window's
-    // list reads the chat's group by (`agentChatTab`), is the chat's there.
+    // list reads the chat's group by (`agentChatTabs`), is the chat's there.
     expect(
       workingTabOf(
         tabs(),

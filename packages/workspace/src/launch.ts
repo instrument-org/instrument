@@ -11,30 +11,19 @@
 // (`apps/studio/scripts/check-startup-bundle.ts`) fails a build whose code
 // before the window grows past its budget or takes in `ai`, just-bash or the
 // MCP SDK.
-export {
-  CHAT_FOLDER_NAMES,
-  LEGACY_TASK_DB_FILE_NAME,
-  TASKS_DIR_NAME,
-} from "./constants";
+export { CHAT_FOLDER_NAMES, TASKS_DIR_NAME } from "./constants";
 export {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
 } from "./lib/chat/output-folder";
-export {
-  type LayoutMarkStore,
-  WORKSPACE_LAYOUT_VERSION,
-} from "./lib/layout-marks";
+export { WORKSPACE_LAYOUT_VERSION } from "./lib/layout-marks";
 export {
   chooseLaunchDeviceId,
-  deviceHeldIn,
   type HeldDevice,
   MACHINE_STATE_FILE_NAME,
 } from "./lib/launch/launch-device-id";
 export { pathKey, pathWithin, samePath } from "./lib/launch/path-identity";
-export {
-  type WorkspacePrograms,
-  workspaceStartValues,
-} from "./lib/launch/start-values";
+export { workspaceStartValues } from "./lib/launch/start-values";
 export {
   chatsOnThisComputer,
   claimUnplacedMachineDir,

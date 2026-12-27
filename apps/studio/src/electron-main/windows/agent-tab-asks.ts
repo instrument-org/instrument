@@ -54,7 +54,6 @@ import {
 } from "@/electron-main/windows/app-window";
 import { pageHostId } from "@/electron-main/windows/page-host";
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
-import { workingTabOf } from "@/shared/working-tab";
 import {
   BOOKMARKS_NOT_READ,
   browserTargetOrNull,
@@ -77,7 +76,7 @@ import { BrowserWindow, webContents } from "electron";
  * window it picks (`hostWindowForGroup`).
  *
  * Undefined for every other ask, which goes to the window main names for
- * the chat (`askWindow`), with the chat's tab main reads (`agentChatTab`):
+ * the chat (`askWindow`), with the chat's tab main reads (`agentChatTabs`):
  * what is drawn on screen or kept by one window (look, showing, placing or
  * making a group, moving tabs, a new window, a step, the closed list and
  * History, a screen opened, handed over or put in a tab's place, a file's
@@ -106,16 +105,9 @@ export async function answerAgentTabAsk(
 }
 
 /**
- * The tab a chat's agent works from, as main reads it (`groupsWorkedIn`),
- * which an ask a window answers carries (`WorkspaceConfig.chatTabOf`).
- */
-export function agentChatTab(chat: ChatId): string | undefined {
-  return workingTabOf(keptGroupsTabs(), chat, groupsWorkedInBy(chat))?.id;
-}
-
-/**
- * The tab each chat's agent works from (`agentChatTab`), by chat, for every
- * chat with one: what the host reads `chatTabOf` from.
+ * The tab each chat's agent works from, as main reads it (`workingTabsOf`),
+ * by chat, for every chat with one: what the host reads `chatTabOf` from,
+ * which an ask a window answers carries.
  */
 export function agentChatTabs(): Record<string, string> {
   const once = (read: (group: string) => boolean) => {

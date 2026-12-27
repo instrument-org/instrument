@@ -294,7 +294,7 @@ describe("a chat's group given with no window open", () => {
 describe("the tab each chat's agent works from, as the host reads it", () => {
   const other = "chat-b" as ChatId;
   const none = "chat-c" as ChatId;
-  /** Each chat's tab as main reads it for one chat at a time (`agentChatTab`). */
+  /** Each chat's tab as `workingTabOf` finds it, one chat at a time. */
   function oneByOne(
     kept: readonly WindowTab[],
     lists: Parameters<typeof workingTabsOf>[1],

@@ -585,7 +585,7 @@ function stripsOf(among: readonly BrowserWindow[]) {
  * with none hearing, or a spare, which hears everything named to no one, would
  * host it out of sight.
  */
-export function appWindowForChat(chatId: string | undefined) {
+function appWindowForChat(chatId: string | undefined) {
   return windowForChatAmong(
     chatId,
     windowsForChats(),

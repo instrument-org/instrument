@@ -1,7 +1,8 @@
 import type { Context, Env } from "hono";
 import type { ReadStream, Stats } from "node:fs";
 
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 
 import { getMimeType } from "../../lib/get-mime-type";
@@ -15,16 +16,6 @@ interface ServeStaticFileOptions {
 
 const createStreamBody = (stream: ReadStream) => {
   return Readable.toWeb(stream) as ReadableStream;
-};
-
-const getStats = (filePath: string): Stats | undefined => {
-  let stats: Stats | undefined;
-  try {
-    stats = statSync(filePath);
-  } catch {
-    /* empty */
-  }
-  return stats;
 };
 
 const parseRange = (
@@ -55,7 +46,7 @@ export async function serveStaticFile<E extends Env = Env>(
 ) {
   const { filePath } = options;
   // Exactly the file asked for: a folder is not resolved to an index page.
-  const stats = getStats(filePath);
+  const stats = await stat(filePath).catch(() => undefined);
   if (!stats?.isFile()) {
     return null;
   }

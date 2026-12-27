@@ -300,6 +300,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * moves to the workspace's store once it connects.
    */
   localApps: "local-apps",
+  /**
+   * Folders that moved on this computer whose bookmarks are not yet written
+   * where they went, taken off once they are.
+   */
+  bookmarkMoves: "bookmark-moves.json",
   /** The Chromium profiles of the app and its browser, history, page pictures, downloads. */
   browser: "browser",
   /**

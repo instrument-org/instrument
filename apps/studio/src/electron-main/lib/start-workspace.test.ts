@@ -162,6 +162,9 @@ vi.mock("./follow-agent", () => ({
     followed.push(readers.map(({ what }) => what));
   },
 }));
+vi.mock("./follow-move", () => ({
+  projectFolderReader: { what: "renamed projects" },
+}));
 vi.mock("./platform-refusals", () => ({
   platformRefusalsReader: { what: "refusals" },
 }));
@@ -288,6 +291,7 @@ describe("the workspace's start in main", () => {
         "awake",
         "link titles",
         "refusals",
+        "renamed projects",
       ],
     ]);
   });

@@ -2,15 +2,30 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { utcStamp } from "../utc-stamp";
+import { onAgentNews } from "../agent-news";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import {
+  reachOf,
+  readPermissionSettings,
+  rulesFor,
+  updatePermissionSettings,
+} from "../permissions/rules";
 import { PROJECT_ID_FILE_NAME } from "./project-file";
 import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
@@ -417,6 +432,55 @@ describe("updateProject", () => {
         instructions: "Aisle seats.",
         name: "Travel",
       },
+    ]);
+  });
+
+  it("keeps a folder closed inside a project whose folder is renamed with it", async () => {
+    const made = await createProject({ name: "Trips" });
+    const closed = path.join(projectsDir(), "Trips", "Private");
+    await fs.mkdir(closed);
+    await updatePermissionSettings((settings) => ({
+      ...settings,
+      folders: [
+        {
+          addedAt: new Date(0),
+          level: "never",
+          path: AbsolutePathSchema.parse(closed),
+        },
+      ],
+    }));
+
+    await updateProject(made.id, { name: "Travel" });
+
+    const folder = path.join(projectsDir(), "Travel");
+    const rules = rulesFor({
+      extraAllows: [folder],
+      settings: await readPermissionSettings(),
+    });
+    expect(
+      ["Private/a.txt", "plan.md"].map(
+        (name) => reachOf(rules, path.join(folder, name), "read").level,
+      ),
+    ).toEqual(["never", "allow"]);
+  });
+
+  it("tells the app where a folder renamed with its project went, and of no other change", async () => {
+    const told = vi.fn();
+    onTestFinished(onAgentNews(told));
+    const made = await createProject({ name: "Trips" });
+    await updateProject(made.id, { about: "Where to next." });
+    expect(told).not.toHaveBeenCalled();
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(told.mock.calls).toEqual([
+      [
+        {
+          from: path.join(projectsDir(), "Trips"),
+          to: path.join(projectsDir(), "Travel"),
+          type: "projectFolderMoved",
+        },
+      ],
     ]);
   });
 

@@ -51,8 +51,8 @@ vi.mock("electron", () => ({
 }));
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 // What the app keeps by path and carries along with a move: here nothing.
-vi.mock("@/electron-main/browser-view/history-store", () => ({
-  getHistoryStore: () => ({ moveFiles: () => undefined }),
+vi.mock("@/electron-main/lib/follow-move", () => ({
+  followMove: () => undefined,
 }));
 // The record of what placing leaves under its own names, kept in memory.
 vi.mock("@/electron-main/stores/machine/state", () => {
@@ -64,12 +64,6 @@ vi.mock("@/electron-main/stores/machine/state", () => {
     }),
   };
 });
-vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({
-    get: () => ({ added: [], removed: [], order: [] }),
-    set: () => undefined,
-  }),
-}));
 // A Finder alias resolves through the Mac module; here every alias leads to
 // whatever `aliasTargets` names for it.
 const aliasTargets = new Map<string, string>();
@@ -179,6 +173,15 @@ vi.mock(import("@/electron-main/lib/dataless"), async (importOriginal) => {
       }),
   };
 });
+
+// The wait for a file kept by name only, which a test stands in for once.
+const downloadToRead = vi.hoisted(() =>
+  vi.fn<(file: string) => Promise<boolean>>(() => Promise.resolve(false)),
+);
+vi.mock(import("@/electron-main/lib/cloud-download"), async (load) => ({
+  ...(await load()),
+  downloadToRead,
+}));
 
 // The folder the workspace is kept in, which a test sets.
 const workspace = vi.hoisted(() => ({ folder: "/nowhere/workspace" }));
@@ -487,6 +490,32 @@ it("writes a binary edit only over the version it read", async () => {
   );
   expect(written.ok).toBe(true);
   expect([...(await fs.readFile(file))]).toEqual([9]);
+});
+
+it("reads, versions and writes over a file only in iCloud once it has downloaded", async () => {
+  const file = path.join(dir, "plan.md");
+  const evict = async () => {
+    await fs.writeFile(file, "");
+    downloadToRead.mockImplementationOnce(async () => {
+      await fs.writeFile(file, "the plan");
+      return true;
+    });
+  };
+  await evict();
+  const read = await call(files.read, { path: file }, options);
+  expect(read.content).toBe("the plan");
+
+  const version = await call(files.bytesVersion, { path: file }, options);
+  await evict();
+  expect(await call(files.bytesVersion, { path: file }, options)).toBe(version);
+
+  await evict();
+  const written = await call(
+    files.write,
+    { baseVersion: read.version, content: "the new plan", path: file },
+    options,
+  );
+  expect(written.ok).toBe(true);
 });
 
 // "café" in Windows-1252: the é is one byte, 0xE9, which is not UTF-8.

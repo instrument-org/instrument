@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLOUD_DOWNLOAD_MAX_BYTES, downloadOpened } from "./cloud-download";
 import { filePresence } from "@instrument-org/workspace/workspace-files";
 
-import { isDataless, presenceOf } from "./dataless";
+import { isDataless, isDatalessAsync, presenceOf } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { requestDownload } from "./mac-native";
 import { getNetworkStatus } from "./network-status";
@@ -14,6 +14,7 @@ import { cloudServiceHere } from "./workspace-folder-check";
 
 vi.mock("./dataless", () => ({
   isDataless: vi.fn(() => false),
+  isDatalessAsync: vi.fn(),
   presenceOf: vi.fn(),
 }));
 vi.mock("./mac-native", () => ({
@@ -31,6 +32,9 @@ let folder: string;
 beforeEach(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "icloud-file-"));
   vi.mocked(isDataless).mockReset().mockReturnValue(false);
+  vi.mocked(isDatalessAsync).mockImplementation((file) =>
+    Promise.resolve(isDataless(file)),
+  );
   // The real presence, told by the mocked flag and service.
   vi.mocked(presenceOf).mockImplementation((file) =>
     filePresence(file, {

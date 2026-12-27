@@ -13,8 +13,8 @@ import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
-import { downloadFromCloud } from "./cloud-download";
-import { isDataless } from "./dataless";
+import { downloadFromCloud, downloadToRead } from "./cloud-download";
+import { isDatalessAsync } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { listedThumbnail } from "./listed-thumbnail";
 import { resolveAlias } from "./mac-native";
@@ -180,6 +180,13 @@ function thumbnailResponse(
   return c.body(new Uint8Array(drawn.bytes));
 }
 
+/**
+ * How long a HEAD keeps a file in line to download. Whoever still shows the
+ * file asks again sooner (`ICLOUD_RECHECK_MS`, every 3 seconds), so one
+ * scrolled past or closed gives up its place.
+ */
+const WANTED_AFTER_HEAD_MS = 7000;
+
 const app = new Hono();
 
 app.all("/*", async (c) => {
@@ -301,15 +308,35 @@ app.all("/*", async (c) => {
     c.header(ICLOUD_FILE_HEADER, cloud.state);
     c.header(CLOUD_SERVICE_HEADER, cloud.service);
     if (cloud.state === "downloading") {
-      void downloadFromCloud(hostPath);
+      void downloadFromCloud(
+        hostPath,
+        AbortSignal.timeout(WANTED_AFTER_HEAD_MS),
+      );
     }
-  } else if (c.req.method === "HEAD" && !isDataless(hostPath)) {
+  } else if (c.req.method === "HEAD" && !(await isDatalessAsync(hostPath))) {
     // A file kept by name only too large to download before it is opened
     // (`CLOUD_DOWNLOAD_MAX_BYTES`) has its head left unread, which would
     // wait on the download.
     const size = await pictureSize(hostPath);
     if (size) {
       c.header(PICTURE_SIZE_HEADER, `${size.width}x${size.height}`);
+    }
+  }
+  // A GET of a file kept by name only is answered once the file has had its
+  // turn to download, so whoever asked for it needs no asking again, and a
+  // page of them leaves the threads other files are read on free. One that
+  // can't be downloaded now is a 503 that says where it stands.
+  if (c.req.method === "GET") {
+    try {
+      await downloadToRead(hostPath, c.req.raw.signal);
+    } catch {
+      const state = await iCloudFileState(hostPath);
+      if (state !== undefined) {
+        c.header(ICLOUD_FILE_HEADER, state.state);
+        c.header(CLOUD_SERVICE_HEADER, state.service);
+      }
+      c.header("Cache-Control", "no-store");
+      return c.body(null, 503);
     }
   }
   const result = await serveStaticFile(c, {
@@ -341,6 +368,7 @@ app.all("/*", async (c) => {
   return c.body(null, 404);
 });
 
+/** Answers one request, whose signal says whoever asked has gone. */
 export function handleComputerFileRequest(request: Request) {
   return app.fetch(request);
 }

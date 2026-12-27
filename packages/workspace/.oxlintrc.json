@@ -308,6 +308,13 @@
       }
     },
     {
+      // Answers the channel a window reads a person's files through.
+      "files": ["src/logic/server/serve-static.ts"],
+      "rules": {
+        "studio/no-sync-file-check": "error"
+      }
+    },
+    {
       // Where a file's contents may be read synchronously. The rule cannot
       // tell a file in the synced workspace folder from one on local disk, so
       // this list carries that judgment, a file at a time. A file that reads

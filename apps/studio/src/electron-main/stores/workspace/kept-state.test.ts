@@ -11,6 +11,7 @@ import { reopenClosed } from "@/shared/tabs-model";
 import { folderHref } from "@/shared/computer-href";
 import {
   APP_TABS_KEY,
+  KEPT_STATE_CHANNEL,
   SIDEBAR_OPEN_KEY,
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
@@ -295,6 +296,54 @@ async function launch() {
 afterEach(() => {
   vi.doUnmock("@/electron-main/lib/get-workspace-folder");
   vi.doUnmock("electron");
+});
+
+it("moves the paths the windows keep while they are open, and tells each what is its own", async () => {
+  const from = path.join(dir, "Garden");
+  const to = path.join(dir, "Yard");
+  const tabsAt = (folder: string) => ({ tabs: [{ href: folderHref(folder) }] });
+  fs.mkdirSync(path.join(dir, "windows"));
+  for (const id of ["open", "closed"]) {
+    fs.writeFileSync(
+      path.join(dir, `windows/${id}.json`),
+      JSON.stringify({ [APP_TABS_KEY]: tabsAt(from) }),
+    );
+  }
+  const { getWindowKeptState, moveKeptPaths, setKeptState } = await launch();
+  setKeptState("groups", `${WINDOW_TABS_KEY}/group:a`, tabsAt(from));
+  setKeptState("view", "folders", { [from]: "list" });
+  const { BrowserWindow } = await import("electron");
+  const { nameAppWindow } = await import("../../windows/app-window-ids");
+  const pageOf = (id: number) => ({
+    id,
+    isDestroyed: () => false,
+    send: vi.fn(),
+  });
+  const [open, spare] = [pageOf(1), pageOf(2)];
+  nameAppWindow(open.id, "open");
+  vi.spyOn(BrowserWindow, "getAllWindows").mockReturnValue(
+    // Only the page of each is read.
+    [{ webContents: open }, { webContents: spare }] as never,
+  );
+
+  moveKeptPaths((hostPath) => hostPath.replace(from, to));
+
+  const shared = [
+    ["groups", `${WINDOW_TABS_KEY}/group:a`, tabsAt(to)],
+    ["view", "folders", { [to]: "list" }],
+  ];
+  expect(open.send.mock.calls).toEqual([
+    [
+      KEPT_STATE_CHANNEL.tabsChanged,
+      { changes: [...shared, ["window", APP_TABS_KEY, tabsAt(to)]] },
+    ],
+  ]);
+  // A window that names none of its own hears what every window shares.
+  expect(spare.send.mock.calls).toEqual([
+    [KEPT_STATE_CHANNEL.tabsChanged, { changes: shared }],
+  ]);
+  // And one closed to come back comes back where the folder is.
+  expect(getWindowKeptState("closed", APP_TABS_KEY)).toEqual(tabsAt(to));
 });
 
 it("moves no kept file's tabs when working out another's move fails", async () => {

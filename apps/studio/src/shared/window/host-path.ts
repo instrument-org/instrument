@@ -52,6 +52,16 @@ export function isInside(hostPath: string, folder: string) {
   return hostPath === base || hostPath.startsWith(base + separatorOf(hostPath));
 }
 
+/** Where a path is once the app renamed or moved `from` to `to`: at the same place in it. */
+export function pathAfterMove(
+  hostPath: string,
+  { from, to }: { from: string; to: string },
+) {
+  return isInside(hostPath, from)
+    ? `${to}${hostPath.slice(from.length)}`
+    : hostPath;
+}
+
 /**
  * A path on the computer, extended by names below it.
  *

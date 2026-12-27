@@ -8,6 +8,7 @@ import {
   openMarkdownEditor,
 } from "@/tests/markdown-editor";
 import { ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
+import { withResolvers } from "radashi";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 /** Each watch of a picture's file still open, by the function that tells it what the file is now. */
@@ -137,6 +138,53 @@ it("says which file an <img> in HTML is missing, and loads it once written", asy
   });
 });
 
+it("says a picture held until its file is downloaded is on its way, and draws it on arrival", async () => {
+  let isHere = false;
+  vi.spyOn(window, "fetch").mockImplementation(() =>
+    Promise.resolve(
+      new Response(null, {
+        headers: isHere ? {} : { [ICLOUD_FILE_HEADER]: "downloading" },
+      }),
+    ),
+  );
+  // Stands in for the app holding the load: the picture asks for nothing,
+  // and says it is loading, until the test lets it.
+  const loads: (() => void)[] = [];
+  const setSrc = vi
+    .spyOn(HTMLImageElement.prototype, "src", "set")
+    .mockImplementation(function (this: HTMLImageElement, src: string) {
+      loads.push(() => {
+        this.setAttribute("src", src);
+      });
+    });
+  const isComplete = vi
+    .spyOn(HTMLImageElement.prototype, "complete", "get")
+    .mockReturnValue(false);
+  const view = await openMarkdownEditor("![icon](icon.png)\n", {
+    resolveSrc: () => getComputerFileAddress(ICON),
+  });
+  const frame = () => view.dom.querySelector(".md-image");
+  await vi.waitFor(() => {
+    expect(frame()?.classList.contains("md-image-broken")).toBe(true);
+    expect(frame()?.querySelector(".md-image-missing")?.textContent).toBe(
+      "Downloading…",
+    );
+  });
+
+  isHere = true;
+  setSrc.mockRestore();
+  isComplete.mockRestore();
+  for (const start of loads) {
+    start();
+  }
+  await vi.waitFor(() => {
+    expect(
+      frame()?.querySelector<HTMLImageElement>("img")?.naturalWidth,
+    ).toBeGreaterThan(0);
+    expect(frame()?.classList.contains("md-image-broken")).toBe(false);
+  });
+});
+
 it("says a picture whose file iCloud Drive hasn't delivered is waiting for it", async () => {
   const fetch = window.fetch.bind(window);
   vi.spyOn(window, "fetch").mockImplementation((input, init) =>
@@ -157,4 +205,17 @@ it("says a picture whose file iCloud Drive hasn't delivered is waiting for it", 
       "Waiting for iCloud Drive",
     );
   });
+});
+
+it("never follows a picture whose address is found after its document closed", async () => {
+  const found = withResolvers<string>();
+  await openMarkdownEditor("![icon](icon.png)\n", {
+    findImageSrc: () => found.promise,
+  });
+  await closeMarkdownEditors();
+
+  found.resolve(getComputerFileAddress(ICON));
+  await found.promise;
+  await Promise.resolve();
+  expect(watches.size).toBe(0);
 });

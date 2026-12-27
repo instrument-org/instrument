@@ -10,6 +10,7 @@ import {
   removeFavorite,
   withFavoriteChanges,
 } from "./favorite-places";
+import { pathAfterMove } from "./window/host-path";
 
 const defaults = [
   { name: "casey", path: "/Users/casey" },
@@ -64,8 +65,12 @@ describe("sidebar places", () => {
     places = addFavorite(places, "/Users/casey/Work/Taxes");
     places = addFavorite(places, "/Users/casey/Workshop");
     expect(
-      moveFavorites(places, "/Users/casey/Work", "/Users/casey/Jobs", "/")
-        .added,
+      moveFavorites(places, (path) =>
+        pathAfterMove(path, {
+          from: "/Users/casey/Work",
+          to: "/Users/casey/Jobs",
+        }),
+      ).added,
     ).toEqual([
       "/Users/casey/Jobs",
       "/Users/casey/Jobs/Taxes",

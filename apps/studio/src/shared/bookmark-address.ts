@@ -1,6 +1,10 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { filesLocationOf } from "@/shared/window/file-tabs";
-import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
+import {
+  fileUrlOf,
+  hostPathOfFileUrl,
+  movedHostAddress,
+} from "@/shared/file-url";
 import { copyableOf } from "@/shared/open-target";
 import { matchScreen } from "@/shared/window/window-href";
 import { missingHref } from "@/shared/window/missing-page";
@@ -180,6 +184,26 @@ function pathTarget(path: string | undefined): AddressTarget | undefined {
     kind: "path",
     path: isFolder && !isDriveTop ? path.slice(0, -1) : path,
   };
+}
+
+/**
+ * A kept address with the file or folder it names put where `where` says
+ * that is now, however it names one (`targetOfAddress`), and any other
+ * address as it was.
+ */
+export function movedAddress(
+  address: string,
+  where: (hostPath: string) => string,
+): string {
+  if (/^file:/i.test(address)) {
+    return movedHostAddress(address, where);
+  }
+  const target = targetOfAddress(address);
+  if (target?.kind !== "path") {
+    return address;
+  }
+  const moved = where(target.path);
+  return moved === target.path ? address : fileAddressOf(moved, target);
 }
 
 /** Whether a `file://` address names a place in its page, by a query or a fragment. */

@@ -17,6 +17,7 @@ import {
   keepsHistory,
 } from "@/electron-main/stores/workspace/preferences";
 import { targetIdFromSidePanelPartition } from "@/shared/browser-extensions";
+import { movedHostAddress } from "@/shared/file-url";
 import {
   type BrowserGuestTarget,
   type GuestLastLoad,
@@ -53,10 +54,12 @@ import {
 import {
   BrowserWindow,
   type BrowserWindowConstructorOptions,
+  type Event as ElectronEvent,
   type InputEvent,
   type NavigationEntry,
   net,
   type WebContents,
+  type WebContentsDidStartNavigationEventParams,
   WebContentsView,
   type WindowOpenHandlerResponse,
 } from "electron";
@@ -76,6 +79,7 @@ import {
   releasePickersToPerson,
   takesRefusedPicker,
 } from "./agent-pickers";
+import { hasUnsavedInput } from "./extension-open-tabs";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
 import { readEveryFrame } from "./frame-reads";
 import {
@@ -242,7 +246,13 @@ import {
   zoomPageAlone,
   zoomPageForPerson,
 } from "./site-zoom";
-import { followGuestState, publishGuestState } from "./guest-state";
+import {
+  followGuestState,
+  forgetGuestMoved,
+  movedGuestUrl,
+  noteGuestMoved,
+  publishGuestState,
+} from "./guest-state";
 import { createPutAwaySound } from "./put-away-sound";
 import {
   agentArrives,
@@ -530,6 +540,11 @@ export interface BrowserViewManager {
   }) => Promise<void>;
   // Forget a guest's history but for the page it is on.
   clearHistoryOf: (targetId: BrowserTargetId) => void;
+  // Load each page on a file `where` puts somewhere else from there. Its
+  // earlier pages may name files that are gone, so its history goes. One
+  // with unsaved input stays as it is until it is next loaded, by a reload
+  // say, which goes to where the file is.
+  movePages: (where: (hostPath: string) => string) => void;
   // Zoom a guest for the agent's side, keeping its zoom to its own tab from
   // then on rather than to every page of its site, so it never reaches the
   // person's own tabs on the same site. One call, so the zoom is never set
@@ -2304,6 +2319,51 @@ function createBrowserViewManager(): BrowserViewManager {
       : null;
   }
 
+  /** Loads the page at `url` from where its file moved to, if it did. */
+  function loadWhereMoved(guest: WebContents, url: string) {
+    const moved = movedGuestUrl(guest, url);
+    if (guest.isDestroyed() || moved === url) {
+      return;
+    }
+    void guest
+      .loadURL(moved)
+      .catch(noop)
+      .then(() => {
+        if (!guest.isDestroyed()) {
+          guest.navigationHistory.clear();
+          publishGuestState(guest);
+        }
+      });
+  }
+
+  /**
+   * Sends each load a guest starts where its page's file was, a reload say, to
+   * where the file is, until it loads a page from anywhere else.
+   */
+  function sendLoadsWhereMoved(guest: WebContents) {
+    const onStart = ({
+      isMainFrame,
+      isSameDocument,
+      url,
+    }: ElectronEvent<WebContentsDidStartNavigationEventParams>) => {
+      if (isMainFrame && !isSameDocument) {
+        // Once the event is over: a load started in it is lost.
+        setImmediate(() => {
+          loadWhereMoved(guest, url);
+        });
+      }
+    };
+    const onNavigate = (_event: unknown, url: string) => {
+      if (movedGuestUrl(guest, url) === url) {
+        forgetGuestMoved(guest);
+        guest.off("did-start-navigation", onStart);
+        guest.off("did-navigate", onNavigate);
+      }
+    };
+    guest.on("did-start-navigation", onStart);
+    guest.on("did-navigate", onNavigate);
+  }
+
   /**
    * Keeps a guest's history, standing on its page at `url`, for the page that
    * comes back at that address as `as`: a guest about to close, or with
@@ -3375,6 +3435,25 @@ function createBrowserViewManager(): BrowserViewManager {
       if (guest) {
         guest.navigationHistory.clear();
         publishGuestState(guest);
+      }
+    },
+    movePages: (where) => {
+      for (const { targetId } of entries.values()) {
+        const guest = liveGuestOf(targetId);
+        const url = guest && movedGuestUrl(guest, guest.getURL());
+        if (!guest || !url || movedHostAddress(url, where) === url) {
+          continue;
+        }
+        if (
+          noteGuestMoved(guest, (address) => movedHostAddress(address, where))
+        ) {
+          sendLoadsWhereMoved(guest);
+        }
+        void hasUnsavedInput(guest).then((isUnsaved) => {
+          if (!isUnsaved && !guest.isDestroyed()) {
+            loadWhereMoved(guest, guest.getURL());
+          }
+        });
       }
     },
     bindHost,

@@ -8,6 +8,7 @@ import {
 import fs, { realpathSync } from "node:fs";
 import path from "node:path";
 
+import { downloadToRead } from "../lib/cloud-download";
 import { isRefusedByName, isRefusedFile } from "../lib/refused-files";
 import { type GuestRole, guests } from "./guest-registry";
 
@@ -53,6 +54,14 @@ export function confineLocalPagesToTheirFolder(
     details: OnBeforeRequestListenerDetails,
   ) => CallbackResponse | Promise<CallbackResponse>,
 ) {
+  // The requests waiting for an answer, to stop each whose page goes first.
+  const asked = new Map<number, AbortController>();
+  browserSession.webRequest.onErrorOccurred(
+    { urls: ["file:///*"] },
+    ({ id }) => {
+      asked.get(id)?.abort();
+    },
+  );
   browserSession.webRequest.onBeforeRequest(
     { urls: ["<all_urls>"] },
     (details, callback) => {
@@ -65,7 +74,12 @@ export function confineLocalPagesToTheirFolder(
         }
         return;
       }
-      void localFileResponse(details).then(callback);
+      const controller = new AbortController();
+      asked.set(details.id, controller);
+      void localFileResponse(details, controller.signal).then((response) => {
+        asked.delete(details.id);
+        callback(response);
+      });
     },
   );
 }
@@ -73,13 +87,15 @@ export function confineLocalPagesToTheirFolder(
 /**
  * The answer to one `file:` request from a contents the guest registry
  * knows: refused for a popup's page or anything outside the requesting
- * page's folder, by name and by where the name really leads.
+ * page's folder, by name and by where the name really leads, and otherwise
+ * given once the file is here to read, which `signal` stops waiting for.
  */
 export async function localFileResponse(
   details: Pick<
     OnBeforeRequestListenerDetails,
     "frame" | "resourceType" | "url" | "webContentsId"
   >,
+  signal?: AbortSignal,
 ): Promise<CallbackResponse> {
   const role =
     details.webContentsId === undefined
@@ -88,17 +104,25 @@ export async function localFileResponse(
   if (!isAllowedGuestRequest({ ...details, role })) {
     return { cancel: true };
   }
-  if (details.resourceType === "mainFrame") {
-    const requested = hostPathOf(details.url);
-    return requested !== undefined && (await isRefusedFile(requested))
-      ? { cancel: true }
-      : {};
+  const requested = hostPathOf(details.url);
+  const isAllowed = async () =>
+    details.resourceType === "mainFrame"
+      ? requested === undefined || !(await isRefusedFile(requested))
+      : leadsBesidePage(
+          details.url,
+          guests.documentOf(details.webContentsId, details.frame),
+        );
+  if (!(await isAllowed())) {
+    return { cancel: true };
   }
-  const allowed = await leadsBesidePage(
-    details.url,
-    guests.documentOf(details.webContentsId, details.frame),
-  );
-  return allowed ? {} : { cancel: true };
+  // A file kept by name only has its turn to download first, so a page of
+  // pictures still in iCloud asks for a few at a time and each shows as it
+  // arrives; one that can't be downloaded is left to fail in the page. Asked
+  // again after the wait, which leaves time to put a link in the name's place.
+  const hasWaited =
+    requested !== undefined &&
+    (await downloadToRead(requested, signal).catch(() => true));
+  return !hasWaited || (await isAllowed()) ? {} : { cancel: true };
 }
 
 /**

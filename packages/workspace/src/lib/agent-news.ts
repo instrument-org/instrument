@@ -48,6 +48,8 @@ export type AgentNews =
     }
   /** A draft claimed for a message that will not be sent, or whose message is no longer in its chat, is the person's again. */
   | { chatId: ChatId; draft: string; type: "messageTakenBack" }
+  /** A project's folder was renamed with the project, so what the app keeps by path follows it. */
+  | { from: string; to: string; type: "projectFolderMoved" }
   /** A scheduled run ended on the person: `stalled` after every nudge, or `waiting` on them. */
   | {
       chatId: ChatId;

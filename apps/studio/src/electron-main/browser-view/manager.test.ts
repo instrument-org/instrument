@@ -1,4 +1,6 @@
 import { browserPartition } from "@/shared/browser";
+import { fileUrlOf } from "@/shared/file-url";
+import { pathAfterMove } from "@/shared/window/host-path";
 import {
   type AbsolutePath,
   type BrowserTargetId,
@@ -337,6 +339,7 @@ describe("getBrowserViewManager", () => {
             entries[index]?.url ??
             "",
           getZoomFactor: () => 1,
+          loadURL: vi.fn((_url: string) => Promise.resolve()),
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
           debugger: debuggerOfGuest,
@@ -345,6 +348,7 @@ describe("getBrowserViewManager", () => {
           navigationHistory: {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
+            clear: vi.fn(),
             getActiveIndex: () => index,
             getAllEntries,
             getEntryAtIndex: (at: number) => entries[at] ?? null,
@@ -769,6 +773,69 @@ describe("getBrowserViewManager", () => {
       ]);
       // An address of the element's own would load over the history.
       expect(params).not.toHaveProperty("src");
+    });
+
+    it("loads a page on a moved file from where the file is, and no other page", async () => {
+      const host = hostWith(331);
+      const manager = getBrowserViewManager();
+      const from = path.resolve("Garden");
+      const to = path.resolve("Yard");
+      const pageAt = (guestId: number, url: string) => {
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: 331 })
+          .catch(() => undefined);
+        return attachGuest(host, targetId, guestId, {
+          entries: [{ title: "Map", url }],
+        }).guest;
+      };
+      const page = pageAt(3310, `${fileUrlOf(path.join(from, "map.html"))}#b`);
+      const other = pageAt(3311, "https://a.example/");
+      vi.mocked(page.loadURL).mockClear();
+      vi.mocked(other.loadURL).mockClear();
+
+      manager.movePages((file) => pathAfterMove(file, { from, to }));
+
+      await vi.waitFor(() => {
+        expect(page.navigationHistory.clear).toHaveBeenCalled();
+      });
+      expect(vi.mocked(page.loadURL).mock.calls).toEqual([
+        [`${fileUrlOf(path.join(to, "map.html"))}#b`],
+      ]);
+      expect(other.loadURL).not.toHaveBeenCalled();
+    });
+
+    it("leaves a page with unsaved input on a moved file, and sends its reload to where the file is", async () => {
+      const host = hostWith(332);
+      const manager = getBrowserViewManager();
+      const from = path.resolve("Garden");
+      const to = path.resolve("Yard");
+      const url = fileUrlOf(path.join(from, "form.html"));
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 332 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 3320, {
+        entries: [{ title: "Form", url }],
+      });
+      Object.assign(guest.mainFrame, {
+        framesInSubtree: [{ executeJavaScript: () => Promise.resolve(true) }],
+      });
+      vi.mocked(guest.loadURL).mockClear();
+
+      manager.movePages((file) => pathAfterMove(file, { from, to }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(guest.loadURL).not.toHaveBeenCalled();
+
+      guest.emit("did-start-navigation", {
+        isMainFrame: true,
+        isSameDocument: false,
+        url,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.mocked(guest.loadURL).mock.calls).toEqual([
+        [fileUrlOf(path.join(to, "form.html"))],
+      ]);
     });
 
     it("moves a parked guest to the window showing it, as a new guest", () => {

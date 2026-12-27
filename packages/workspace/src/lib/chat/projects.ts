@@ -12,11 +12,14 @@ import {
   readInstructionsFile,
 } from "../instructions-file";
 import { pathIsWithin } from "../path-is-within";
+import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
 import { replaceTextFile } from "../rewrite-file";
 import { type SyncedStore } from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
 import { getWorkspaceConfig } from "../workspace-config";
+import { tellApp } from "../agent-news";
+import { report } from "../reporter";
 import {
   parseProjectFile,
   PROJECT_FILE_NAME,
@@ -983,6 +986,10 @@ async function updateProjectNow(
       ? undefined
       : await moveDefaultFolder(madeIn, record.name, name);
   if (moved) {
+    // Before anything else can be asked of the folder: a rule closing one
+    // inside it holds only at the path it names.
+    await movePermissionPaths(moved).catch(report);
+    tellApp({ ...moved, type: "projectFolderMoved" });
     primary = moved.to;
     if (home === undefined) {
       hints = hintsOf(moved.to);

@@ -9,11 +9,15 @@ import {
 import {
   NO_FAVORITE_CHANGES,
   FavoriteChangesSchema,
+  moveFavorites,
   withFavoriteChanges,
 } from "@/shared/favorite-places";
-import Store from "@/electron-main/stores/store";
+import Store, { flushStoreWrites } from "@/electron-main/stores/store";
 import { createUnreadChoices } from "@/electron-main/stores/unread-choices";
+import { updateJsonRecordSync } from "@instrument-org/workspace/launch";
 import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
+import path from "node:path";
+import { isEqual } from "radashi";
 import { z } from "zod";
 
 import { MACHINE_PREFERENCES_NAME } from "./names";
@@ -125,4 +129,35 @@ export function machineChoice(
   key: "offerFeedback" | "runProgramsWithoutSandbox",
 ): PersonChoice {
   return unread.choice(key, getMachinePreferences().get(key));
+}
+
+/**
+ * Puts each of the person's Favorites where `where` says it is now, in the
+ * file itself: run by a move at launch, which comes before the settings of an
+ * earlier build are brought here and so before this store may be opened.
+ */
+export function rewriteFavorites(
+  userDataDir: string,
+  where: (hostPath: string) => string,
+): string[] {
+  flushStoreWrites();
+  const file = path.join(userDataDir, `${MACHINE_PREFERENCES_NAME}.json`);
+  const done: string[] = [];
+  // oxlint-disable-next-line studio/no-sync-content-read -- userData is on local disk, and a move at launch is synchronous
+  updateJsonRecordSync(file, (held) => {
+    const stored = z
+      .object({ favoriteChanges: FavoriteChangesSchema })
+      .safeParse(withFavoriteChanges(held));
+    if (!stored.success) {
+      return undefined;
+    }
+    const { favoriteChanges } = stored.data;
+    const moved = moveFavorites(favoriteChanges, where);
+    if (isEqual(moved, favoriteChanges)) {
+      return undefined;
+    }
+    done.push(`wrote Favorites where they went in ${file}`);
+    return { favoriteChanges: moved };
+  });
+  return done;
 }

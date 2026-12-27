@@ -27,6 +27,7 @@ import path from "node:path";
 
 import { handleLivePageRequest } from "./live-page-frame";
 import { keepPageIcon, recordedPageIcon } from "./page-icons";
+import { requestSignals } from "./request-signals";
 import { getResourcePath } from "./resource-path";
 import {
   type Deps as SiteIconDeps,
@@ -86,6 +87,7 @@ const IMMUTABLE_CACHE_SECONDS = 365 * 24 * 60 * 60;
  * then.
  */
 export function registerAppProtocol(ses: Session) {
+  const withSignal = requestSignals(ses, [`${APP_PROTOCOL}://*/*`]);
   ses.protocol.handle(APP_PROTOCOL, async (request) => {
     const url = new URL(request.url);
     switch (url.hostname) {
@@ -126,12 +128,13 @@ export function registerAppProtocol(ses: Session) {
       }
       default: {
         // The person's file channel, whose host carries a per-launch token.
-        const { handleComputerFileRequest, isComputerFileHost } =
-          await import("./computer-files");
-        if (isComputerFileHost(url.hostname)) {
-          return handleComputerFileRequest(request);
-        }
-        return new Response(null, { status: 404 });
+        return withSignal(request, async (signaled) => {
+          const { handleComputerFileRequest, isComputerFileHost } =
+            await import("./computer-files");
+          return isComputerFileHost(url.hostname)
+            ? handleComputerFileRequest(signaled)
+            : new Response(null, { status: 404 });
+        });
       }
     }
   });

@@ -60,6 +60,7 @@ import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { noteStarting, startRun } from "./workspace-run";
 import { platformRefusalsReader } from "./platform-refusals";
+import { projectFolderReader } from "./follow-move";
 import {
   againOnNextRun,
   hostClient,
@@ -288,6 +289,7 @@ export function startWorkspace(): Promise<void> {
         awakeHoldReader,
         linkTitlesReader,
         platformRefusalsReader,
+        projectFolderReader,
       ]);
     });
     startStepOnce("startAppUse", () => {

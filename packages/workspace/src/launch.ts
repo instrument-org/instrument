@@ -51,6 +51,7 @@ export {
   settleWorkspace,
   unchosenOutputFolder,
   updateRegistry,
+  userDataDirOf,
   WORKSPACE_FORMAT_VERSION,
   WorkspaceColorSchema,
   workspaceDbFileOf,
@@ -62,6 +63,10 @@ export {
   writeJsonAtomic,
   writeWorkspaceIdentity,
 } from "./lib/launch/workspaces";
+export {
+  readJsonRecordSync,
+  updateJsonRecordSync,
+} from "./lib/json-record-file";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { installAISDKWarningLogger } from "./lib/log-ai-sdk-warnings";
 export { startLoginShellPath } from "./lib/login-shell-path";
@@ -87,6 +92,7 @@ export {
 } from "./lib/move-entry";
 export { placePaths, startupPaths } from "./lib/permissions/places";
 export {
+  movedTo,
   type PathMove,
   registerStoredPaths,
   rewriteStores,

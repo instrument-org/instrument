@@ -4,17 +4,26 @@ import {
   registerStoredPaths,
   rewriteStores,
   type StoredPathRewrite,
+  userDataDirOf,
 } from "@instrument-org/workspace/launch";
 import path from "node:path";
 
+import { noteBookmarkMoves } from "../bookmarks/bookmark-moves";
 import { rewriteRecentFiles } from "../browser-view/history-store";
+import { rewriteSavedHistories } from "../browser-view/saved-histories";
+import { rewriteFavorites } from "../stores/machine/preferences";
+import { rewriteDownloads } from "../stores/workspace/downloads";
 import { rewriteFolderAddresses } from "../stores/workspace/kept-state";
 
 /**
- * The stores Studio keeps paths in: the Files tabs a window is left on, and
- * the files the person opened lately. Both live in the machine folder each
- * call names rather than the open workspace's, since a launch settles the
- * paths of a workspace it is not running.
+ * The stores Studio keeps paths in: the tabs a window is left on and their
+ * pages' histories, the files the person opened lately and downloaded,
+ * Favorites, and the bookmarks. All but Favorites, which are the computer's,
+ * live in the machine folder each call names rather than the open
+ * workspace's, since a launch settles the paths of a workspace it is not
+ * running, and all are rewritten before anything opens them, but for the
+ * bookmarks: a synced store, written once it is open (`noteBookmarkMoves`).
+ * What follows a move made while the stores are open is `followMove`.
  */
 const APP_STORES = new Map<string, StoredPathRewrite>([
   [
@@ -28,12 +37,32 @@ const APP_STORES = new Map<string, StoredPathRewrite>([
   [
     "browser",
     ({ machineDir, moves }) =>
-      rewriteRecentFiles(
-        path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.browser),
-        moves,
-      ),
+      rewriteRecentFiles(browserDirOf(machineDir), moves),
+  ],
+  [
+    "downloads",
+    ({ machineDir, where }) =>
+      rewriteDownloads(browserDirOf(machineDir), where),
+  ],
+  [
+    "tab histories",
+    ({ machineDir, where }) =>
+      rewriteSavedHistories(browserDirOf(machineDir), where),
+  ],
+  [
+    "favorites",
+    ({ machineDir, where }) =>
+      rewriteFavorites(userDataDirOf(machineDir), where),
+  ],
+  [
+    "bookmarks",
+    ({ machineDir, moves }) => noteBookmarkMoves(machineDir, moves),
   ],
 ]);
+
+function browserDirOf(machineDir: string): string {
+  return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.browser);
+}
 
 /**
  * Registers Studio's stores with `rewriteStoredPaths`, so every move main

@@ -104,8 +104,9 @@ export function addressOnThisComputer(
 
 /**
  * The places every other computer of the workspace says it keeps in its
- * `device.json`, by device. A computer whose file is not there yet, or was
- * written by a build that wrote no places, is left out.
+ * `device.json`, by device: none in it from a build that wrote no places,
+ * and undefined for a computer whose file is not there yet or cannot be read,
+ * whose places are not known.
  */
 export async function readOtherDevicePlaces({
   device,
@@ -113,7 +114,7 @@ export async function readOtherDevicePlaces({
 }: {
   device: DeviceId;
   devicesDir: string;
-}): Promise<Map<DeviceId, ComputerPlaces>> {
+}): Promise<Map<DeviceId, ComputerPlaces | undefined>> {
   let folders: string[];
   try {
     folders = await fs.readdir(devicesDir);
@@ -126,16 +127,16 @@ export async function readOtherDevicePlaces({
       .filter((each) => each !== device)
       .map(async (each) => {
         const file = await readDeviceFile({ device: each, devicesDir });
-        const places = {
-          ...(file?.home === undefined ? {} : { home: file.home }),
-          ...(file?.workspace === undefined
-            ? {}
-            : { workspace: file.workspace }),
-        };
-        return Object.keys(places).length === 0
-          ? undefined
-          : ([each, places] as const);
+        return [
+          each,
+          file && {
+            ...(file.home === undefined ? {} : { home: file.home }),
+            ...(file.workspace === undefined
+              ? {}
+              : { workspace: file.workspace }),
+          },
+        ] as const;
       }),
   );
-  return new Map(read.filter((each) => each !== undefined));
+  return new Map(read);
 }

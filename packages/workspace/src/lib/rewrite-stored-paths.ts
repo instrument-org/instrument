@@ -12,7 +12,12 @@ import {
   rewriteProjectFolderPathsSync,
 } from "./chat/project-folders-file";
 import { hostPathWithin } from "./host-path";
-import { readJsonRecordSync, updateJsonRecordSync } from "./json-record-file";
+import {
+  type JsonRecord,
+  readJsonRecordSync,
+  updateJsonRecordSync,
+} from "./json-record-file";
+import { rewriteMovedOutputsSync } from "./moved-outputs";
 
 /**
  * One move a migration made on this computer: what was under `from` and is
@@ -26,7 +31,7 @@ export interface PathMove {
 
 /**
  * A rewrite for a store the app keeps that this package does not open: where
- * the person left off in a window, and the files they opened lately. Handed
+ * the person left off in a window, or the files they opened lately. Handed
  * the workspace's machine folder, the moves and where a path is after them,
  * it answers what it did in the same words as the rest, and reports rather
  * than throws.
@@ -82,10 +87,10 @@ const MAX_MOVES_FOLLOWED = 4;
  *   and files opened to one chat, the folders they said not now to, and the
  *   folders granted under each project by builds before 3.0.
  * - Each project's folders on this computer, in `project-folders.json`.
+ * - Where each file a 1.x task handed over went, in `moved-outputs.json`.
  * - A file or folder attached to a draft, in its `DRAFT.md`.
  * - Every store registered with `registerStoredPaths`, which the app keeps
- *   and this does not open: the Files tabs a window is left on, and the
- *   person's recent files.
+ *   and this does not open.
  *
  * The moves said ahead (`noteMovesAhead`) are written with `moves`, and
  * taken off that list once written, so a move a launch was cut off after,
@@ -226,6 +231,7 @@ function rewriteAll({
   const where = (hostPath: string) => movedTo(hostPath, moves);
   rewritePermissions({ done, machineDir, where });
   rewriteProjectFolders({ done, machineDir, where });
+  rewriteMovedOutputs({ done, machineDir, where });
   for (const entry of readDraftsSync(rootDir)) {
     rewriteDraftContext({ done, entry, where });
   }
@@ -271,6 +277,32 @@ function rewritePermissions({
   if (readJsonRecordSync(file).kind !== "read") {
     return;
   }
+  let rewritten = 0;
+  try {
+    updateJsonRecordSync(file, (held) => {
+      const moved = permissionsAfterMove(held, where);
+      ({ rewritten } = moved);
+      return rewritten > 0 ? moved.next : undefined;
+    });
+  } catch (error) {
+    done.push(`left ${file} as it is (${String(error)})`);
+    return;
+  }
+  if (rewritten > 0) {
+    done.push(
+      `wrote ${rewritten.toString()} path(s) where they went in ${file}`,
+    );
+  }
+}
+
+/**
+ * What of the permissions file names a path, with each path where `where`
+ * says it is now: how many moved, and the chats with one that did.
+ */
+export function permissionsAfterMove(
+  record: JsonRecord,
+  where: (hostPath: string) => string,
+): { chats: string[]; next: JsonRecord; rewritten: number } {
   let rewritten = 0;
   const movedPath = (held: unknown, key: string): unknown => {
     if (!isRecord(held) || typeof held[key] !== "string") {
@@ -318,60 +350,53 @@ function rewritePermissions({
           ),
         }
       : project;
-  try {
-    updateJsonRecordSync(file, (held) => {
-      const next = {
-        ...(Array.isArray(held.folders)
-          ? {
-              folders: held.folders.map((rule: unknown) =>
-                movedPath(rule, "path"),
-              ),
-            }
-          : {}),
-        ...(isRecord(held.chats)
-          ? {
-              chats: Object.fromEntries(
-                Object.entries(held.chats).map(([chatId, chat]) => [
-                  chatId,
-                  movedChat(chat),
-                ]),
-              ),
-            }
-          : {}),
-        ...(isRecord(held.projects)
-          ? {
-              projects: Object.fromEntries(
-                Object.entries(held.projects).map(([projectId, project]) => [
-                  projectId,
-                  movedProject(project),
-                ]),
-              ),
-            }
-          : {}),
-        // Where a build that called projects topics kept them, until the
-        // file is next written under `projects`.
-        ...(isRecord(held.topics)
-          ? {
-              topics: Object.fromEntries(
-                Object.entries(held.topics).map(([projectId, project]) => [
-                  projectId,
-                  movedProject(project),
-                ]),
-              ),
-            }
-          : {}),
-      };
-      return rewritten > 0 ? next : undefined;
-    });
-  } catch (error) {
-    done.push(`left ${file} as it is (${String(error)})`);
-    return;
-  }
-  if (rewritten > 0) {
-    done.push(
-      `wrote ${rewritten.toString()} path(s) where they went in ${file}`,
-    );
-  }
+  const chats: string[] = [];
+  const next = {
+    ...(Array.isArray(record.folders)
+      ? {
+          folders: record.folders.map((rule: unknown) =>
+            movedPath(rule, "path"),
+          ),
+        }
+      : {}),
+    ...(isRecord(record.chats)
+      ? {
+          chats: Object.fromEntries(
+            Object.entries(record.chats).map(([chatId, chat]) => {
+              const before = rewritten;
+              const moved = movedChat(chat);
+              if (rewritten > before) {
+                chats.push(chatId);
+              }
+              return [chatId, moved];
+            }),
+          ),
+        }
+      : {}),
+    ...(isRecord(record.projects)
+      ? {
+          projects: Object.fromEntries(
+            Object.entries(record.projects).map(([projectId, project]) => [
+              projectId,
+              movedProject(project),
+            ]),
+          ),
+        }
+      : {}),
+    // Where a build that called projects topics kept them, until the
+    // file is next written under `projects`.
+    ...(isRecord(record.topics)
+      ? {
+          topics: Object.fromEntries(
+            Object.entries(record.topics).map(([projectId, project]) => [
+              projectId,
+              movedProject(project),
+            ]),
+          ),
+        }
+      : {}),
+  };
+  return { chats, next, rewritten };
 }
 
 /** Each project's folders on this computer, where those are now. */
@@ -396,6 +421,28 @@ function rewriteProjectFolders({
     done.push(
       `wrote ${rewritten.toString()} path(s) where they went in ${file}`,
     );
+  }
+}
+
+/** Where each file a 1.x task handed over went, where that is now. */
+function rewriteMovedOutputs({
+  done,
+  machineDir,
+  where,
+}: {
+  done: string[];
+  machineDir: string;
+  where: (hostPath: string) => string;
+}) {
+  try {
+    const rewritten = rewriteMovedOutputsSync(machineDir, where);
+    if (rewritten > 0) {
+      done.push(
+        `wrote ${rewritten.toString()} handed-over file(s) where they went`,
+      );
+    }
+  } catch (error) {
+    done.push(`left the handed-over files as they are (${String(error)})`);
   }
 }
 
@@ -452,7 +499,7 @@ function rewriteDraftContext({
  * anywhere, the deepest one's answer stands, so a move whose target is not
  * made yet still carries the path.
  */
-function movedTo(hostPath: string, moves: readonly PathMove[]): string {
+export function movedTo(hostPath: string, moves: readonly PathMove[]): string {
   return follow(hostPath, moves, MAX_MOVES_FOLLOWED).path;
 }
 

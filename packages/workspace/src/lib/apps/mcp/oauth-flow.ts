@@ -392,9 +392,11 @@ async function prepareMcp(
     failure = error;
     // The sign-in it has is taken and refused all the same (403), or
     // refreshes and is refused (401), so only a new one, perhaps with another
-    // account, can change that.
+    // account, can change that. Once this sign-in is over, the tokens kept may
+    // be a newer one's.
     if (
       signedIn &&
+      signIn.isStill() &&
       opened.url === undefined &&
       error instanceof StreamableHTTPError &&
       (error.code === 401 || error.code === 403)

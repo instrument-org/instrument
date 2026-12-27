@@ -1,7 +1,7 @@
 {
   "slug": "mixpanel",
   "name": "Mixpanel",
-  "tagline": "Events, funnels, and retention, asked for in plain words.",
+  "tagline": "Events, funnels, and retention.",
   "benefit": "run funnel and retention reports",
   "description": "Run segmentation, funnel, and retention analyses, explore your event taxonomy, manage Lexicon metadata, analyze session replays, and resolve data quality issues.",
   "domain": "mixpanel.com",

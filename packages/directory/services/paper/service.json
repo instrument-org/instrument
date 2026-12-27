@@ -1,7 +1,7 @@
 {
   "slug": "paper",
   "name": "Paper",
-  "tagline": "The design canvas that is open right now, read and edited in place.",
+  "tagline": "Read and edit your designs.",
   "benefit": "read your open design and edit its layers",
   "description": "Paper's MCP server runs inside Paper Desktop rather than in the cloud, so it reaches the file open on this machine instead of an account somewhere. An agent reads the selection, the node tree, and the computed styles, writes HTML into an artboard, moves and restyles nodes, and exports PNG, SVG, or MP4. There is nothing to sign in to, and the free plan includes 100 MCP tool calls a week. Paper Desktop has to be running with a file open, which the app’s step checks before connecting.",
   "domain": "paper.design",

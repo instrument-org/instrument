@@ -106,7 +106,7 @@ const APPS_SHELVES = [
       27,
       [
         [brand("gmail", "size-6"), "Gmail", "Mail, threads, labels, and drafts."],
-        [brand("slack", "size-6"), "Slack", "Read, search, and send messages where your team already works."],
+        [brand("slack", "size-6"), "Slack", "Channels, threads, and direct messages."],
         [brand("outlook", "size-6"), "Outlook", "Mail and calendar on Microsoft 365."],
         [brand("whatsapp", "size-full"), "WhatsApp", "Chats, groups, and calls."],
         [brand("yahoo", "size-full"), "Yahoo", "Mail, finance, and fantasy sports."],

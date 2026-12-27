@@ -766,6 +766,14 @@ new RuleTester({
       `const text = await fs.promises.readFile(file, "utf8").catch(() => "");`,
     ),
     {
+      code: `async function list() { try { return await readdir(dir); } catch { return []; } }`,
+      errors: [{ messageId: "asEmpty" }],
+    },
+    {
+      code: `const names = await fs.promises.readdir(dir).catch(() => []);`,
+      errors: [{ messageId: "asEmpty" }],
+    },
+    {
       code: `try { const a = readFileSync(one); } catch { a = ""; }
 try { const b = readFileSync(two); } catch { b = ""; }`,
       errors: [{ messageId: "asMissing" }, { messageId: "asMissing" }],
@@ -778,11 +786,12 @@ try { const b = readFileSync(two); } catch { b = ""; }`,
     `function load() { try { return readFileSync(file, "utf8"); } catch { throw new Error("Can't read"); } }`,
     `function load() { try { return readFileSync(file, "utf8"); } catch ({ code }) { if (code === "ENOENT") return ""; throw new Error(code); } }`,
     `const text = await readFile(file, "utf8").catch((error) => (isMissing(error) ? "" : Promise.reject(error)));`,
+    `function list() { try { return fs.readdirSync(dir); } catch (error) { if (isMissing(error)) return []; throw error; } }`,
     `try { await writeFile(file, text); } catch { return; }`,
     `try { items.map(async () => readFile(file)); } catch { return; }`,
     `try { const a = readFileSync(one); } catch { a = ""; }`,
   ].map((code, index) =>
-    index === 7 ? { code, options: [{ "file.ts": 1 }] } : code,
+    index === 8 ? { code, options: [{ "file.ts": 1 }] } : code,
   ),
 });
 

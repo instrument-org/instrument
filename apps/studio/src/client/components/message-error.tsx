@@ -352,7 +352,7 @@ export function MessageError({
         tag: "bug",
         writeup: {
           text: detailsText(detailFacts(error, message), detailBody(error)),
-          title: `${title}: ${error.message}`.slice(0, 300),
+          title: `${title}: ${error.message}`,
         },
       }),
     );

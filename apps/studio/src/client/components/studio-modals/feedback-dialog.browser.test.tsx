@@ -72,6 +72,12 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
       sendFeedback: { call: rpc.sendFeedback },
+      writeups: {
+        queryOptions: ({ input }: { input: unknown }) => ({
+          queryFn: () => input,
+          queryKey: ["problems.writeups", input],
+        }),
+      },
     },
   }),
 }));

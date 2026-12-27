@@ -1009,6 +1009,46 @@ describe("feedback", () => {
       title: "It never checked the per-resolution price.",
     });
 
+  it("redacts a write-up, as the dialog shows it, and a title taken from it, and leaves the person's own words", async () => {
+    signedIn.later = [{ email: "robin@example.org" }];
+    const text = `The model failed for robin@example.org: cannot open ${os.homedir()}/Letters/terms.gguf, see https://proxy.example.com/logs?token=k39fz`;
+    const redacted =
+      "The model failed for [email]: cannot open ~/Letters/terms.gguf, see https://proxy.example.com/logs?[query]";
+    const [shown] = await reports.writeupsAsSent([{ text, title: text }]);
+    expect(shown).toEqual({ text: redacted, title: redacted });
+    // What the dialog was given comes back to be sent, and reads the same.
+    expect(await reports.writeupsAsSent(shown ? [shown] : [])).toEqual([shown]);
+
+    const items = [
+      {
+        ...item("writeup", [{ content: text, path: "writeup.md" }]),
+        kind: "writeup" as const,
+      },
+    ];
+    const sent = await reports.feedbackAsSent({ items, title: text });
+    expect(sent.title).toBe(redacted);
+    expect(sent.items[0]?.files[0]?.content).toBe(redacted);
+    expect(
+      await reports.feedbackAsSent({ items: [], note: text, title: text }),
+    ).toMatchObject({ note: text, title: text });
+  });
+
+  it("cuts a title to length after redacting it, so no key goes cut in half", async () => {
+    const key = `sk-ant-oat01-${"Ab3".repeat(20)}`;
+    const title = `${"The model failed. ".repeat(15)}${key}`;
+    const [shown] = await reports.writeupsAsSent([{ text: title, title }]);
+    const sent = await reports.feedbackAsSent({ items: [], title });
+
+    for (const cut of [
+      shown?.title,
+      sent.title,
+      await reports.reportTitleAsSent(title),
+    ]) {
+      expect(cut?.length).toBeLessThanOrEqual(300);
+      expect(cut).not.toContain("sk-ant");
+    }
+  });
+
   it("sends the tag the person picked", () => {
     expect(
       reports.feedbackReportInput({

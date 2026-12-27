@@ -67,6 +67,7 @@ import {
   type FeedbackDescription,
   type FeedbackItem,
   type FeedbackTag,
+  MAX_REPORT_TITLE,
   ReportInputSchema,
 } from "@/shared/problem-reports";
 import { Input } from "@/client/components/ui/input";
@@ -567,6 +568,16 @@ export function FeedbackDialogContent({
     staleTime: Infinity,
   });
 
+  // The write-ups as they will be sent, for the dialog to show. Send pressed
+  // before they are in sends them as written, and main redacts them the same.
+  const redacted = useQuery({
+    ...rpcClient.problems.writeups.queryOptions({ input: draft.writeups }),
+    enabled: draft.writeups.length > 0,
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+  const writeups = redacted.data ?? draft.writeups;
+
   const sendActionsSwitch = {
     on: sendActions,
     set: (on: boolean) => {
@@ -584,7 +595,7 @@ export function FeedbackDialogContent({
     sendActions: sendActionsSwitch,
     sendChat: sendChatSwitch,
     tag,
-    writeups: draft.writeups,
+    writeups,
     yourComputer,
   });
   const reviewed = parts.find((part) => part.item.id === viewing);
@@ -646,7 +657,7 @@ export function FeedbackDialogContent({
         sendActions: sendActionsSwitch,
         sendChat: sendChatSwitch,
         tag,
-        writeups: draft.writeups,
+        writeups,
         yourComputer,
       }),
     );
@@ -673,8 +684,8 @@ export function FeedbackDialogContent({
       surface: request.surface,
       tag,
       title:
-        trimmed.split("\n")[0]?.slice(0, 300) ||
-        draft.writeups[0]?.title ||
+        trimmed.split("\n")[0]?.slice(0, MAX_REPORT_TITLE) ||
+        writeups[0]?.title ||
         (chatId ? "Feedback about a chat" : "Feedback"),
     };
     const sending = { ...draft, finished: true };
@@ -728,8 +739,9 @@ export function FeedbackDialogContent({
   ).data;
   const replyTo = draft.replyTo ?? replyAddress?.address ?? "";
 
-  const problem = described.error
-    ? `Couldn’t gather what goes with your feedback: ${described.error.message}`
+  const unread = described.error ?? redacted.error;
+  const problem = unread
+    ? `Couldn’t gather what goes with your feedback: ${unread.message}`
     : undefined;
 
   // Waits for dictated words, so the note goes with them.
@@ -886,15 +898,22 @@ export function FeedbackDialogContent({
             <div className="flex min-h-0 flex-col gap-2">
               {parts.flatMap((part) =>
                 part.item.kind === "writeup" ? (
-                  <WriteupCard
-                    key={part.item.id}
-                    onOpen={() => {
-                      setViewing(part.item.id);
-                    }}
-                    tag={tag}
-                    text={part.item.files[0]?.content ?? ""}
-                    title={part.line}
-                  />
+                  redacted.data ? (
+                    <WriteupCard
+                      key={part.item.id}
+                      onOpen={() => {
+                        setViewing(part.item.id);
+                      }}
+                      tag={tag}
+                      text={part.item.files[0]?.content ?? ""}
+                      title={part.line}
+                    />
+                  ) : (
+                    <Skeleton
+                      className="h-20 shrink-0 rounded-xl"
+                      key={part.item.id}
+                    />
+                  )
                 ) : (
                   []
                 ),

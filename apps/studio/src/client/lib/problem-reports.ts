@@ -309,7 +309,7 @@ function errorTitle(error: unknown): string {
       : typeof error === "string"
         ? error
         : "Unknown error";
-  return text.split("\n")[0]?.slice(0, 300) || "Unknown error";
+  return text.split("\n")[0] || "Unknown error";
 }
 
 /**

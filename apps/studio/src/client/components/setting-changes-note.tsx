@@ -28,21 +28,31 @@ export function SettingChangesNote({
   /** Where the card is, for its Undo to mark it undone on every device. */
   card?: ChangesCard;
   changes: SessionMessageDataPart.SettingChange[];
-  /** The computer whose settings these are. */
+  /** The computer they were set on. */
   device?: SessionMessageDataPart.SettingChangesDataPart["device"];
   /** Undone already, by this device or another. */
   undone?: boolean;
 }) {
   const appWindow = useContext(WindowContext);
   const [expanded, setExpanded] = useState(false);
-  // Read again when a preference changes, and once for each card.
+  // Read again when a preference or the workspace's own setting changes, and
+  // once for each card.
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
+  const { data: suggestsNextMessage } = useQuery(
+    rpcClient.workspace.settings.live.suggestNextMessage.experimental_liveOptions(),
+  );
   const { data: values } = useQuery(
     rpcClient.workspace.settings.values.queryOptions({
-      input: { device },
-      queryKey: ["setting-values", preferences, changes, device],
+      input: { device, ids: changes.map(({ id }) => id) },
+      queryKey: [
+        "setting-values",
+        preferences,
+        suggestsNextMessage,
+        changes,
+        device,
+      ],
     }),
   );
   const { undo, undone, undoing } = useChangeCardUndo({

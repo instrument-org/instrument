@@ -69,7 +69,7 @@ The workspace package owns the `settings` store (`lib/settings/settings-store.ts
 
 - **`suggest-next-message`**: `on`, whether a chat that settles offers what the person might send next.
 
-The workspace's process reads, writes and announces `suggest-next-message` (`lib/settings/suggest-next-message.ts`): a window follows `workspace.settings.live.suggestNextMessage`, and `instrument settings` lists it beside the app's own (`WORKSPACE_SETTINGS`). What it answers, in order:
+The workspace's process reads, writes and announces `suggest-next-message` (`lib/settings/suggest-next-message.ts`): a window follows `workspace.settings.live.suggestNextMessage`, and `instrument settings` lists it beside the app's own (`WORKSPACE_SETTINGS`). A card for a turn that set it can be undone from any computer (`canSetBackHere`), where one with an app setting on it can only be on its own. What it answers, in order:
 
 1. What the store says.
 2. On, where the store says nothing and every computer's file is read, since then nobody chose.

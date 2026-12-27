@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingChangesNote } from "./setting-changes-note";
 
-const { undoChanges, values } = vi.hoisted(() => ({
+const { suggestion, undoChanges, values } = vi.hoisted(() => ({
+  suggestion: { isOn: false },
   undoChanges: vi.fn(),
   values: { here: true, now: {} as Record<string, string> },
 }));
@@ -23,6 +24,14 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     workspace: {
       settings: {
+        live: {
+          suggestNextMessage: {
+            experimental_liveOptions: () => ({
+              queryFn: () => suggestion.isOn,
+              queryKey: ["suggestion"],
+            }),
+          },
+        },
         undoChanges: { call: undoChanges },
         values: {
           queryOptions: (options: { queryKey: unknown[] }) => ({
@@ -69,6 +78,28 @@ describe("SettingChangesNote", () => {
       await screen.findByText("Changed a setting on another computer"),
     ).toBeDefined();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("takes Undo away once the workspace's own setting is changed elsewhere", async () => {
+    values.now = { "suggest-next-message": "off" };
+    const { queryClient } = renderWithProviders(
+      <SettingChangesNote
+        changes={[
+          {
+            after: { label: "Off", value: "off" },
+            before: { label: "On", value: "on" },
+            id: "suggest-next-message",
+            title: "Suggest a next message",
+          },
+        ]}
+      />,
+    );
+    await screen.findByRole("button", { name: "Undo" });
+    values.now = { "suggest-next-message": "on" };
+    queryClient.setQueryData(["suggestion"], true);
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    });
   });
 
   it("offers no Undo once the person changed it themselves", async () => {

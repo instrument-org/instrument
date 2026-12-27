@@ -1,12 +1,15 @@
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
-import { thisDevice } from "../../lib/chat/asks";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { recordAction } from "../../lib/actions/log";
 import { TypedError } from "../../lib/errors";
 import { changesTo } from "../../lib/live-changes";
-import { appSettings, undoSettingChanges } from "../../lib/setting-changes";
+import {
+  appSettings,
+  canSetBackHere,
+  undoSettingChanges,
+} from "../../lib/setting-changes";
 import {
   setSuggestsNextMessage,
   suggestsNextMessage,
@@ -20,8 +23,8 @@ import { distinct, liveRead } from "../live-read";
 /**
  * Takes back what a turn's `settings` commands did, from its card's entries:
  * each setting goes back to what it held before, but for one changed since.
- * The app's settings are one computer's, so a card from another undoes
- * nothing here.
+ * The app's settings are one computer's, so a card from another with any of
+ * them undoes nothing here (`canSetBackHere`).
  */
 const undoChanges = base
   .input(
@@ -35,7 +38,8 @@ const undoChanges = base
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
   .handler(async ({ input }) => {
-    if (input.device !== thisDevice()) {
+    const ids = input.changes.map(({ id }) => id);
+    if (!canSetBackHere(ids, input.device)) {
       return { skipped: input.changes.length, undone: 0 };
     }
     const { undoneChanges, ...outcome } = await undoSettingChanges(
@@ -58,13 +62,19 @@ const undoChanges = base
 
 /**
  * Each setting's value now, by id, for a card to tell what still stands, or
- * null where the card's changes were made on another computer.
+ * null where what the card changed is another computer's.
  */
 const values = base
-  .input(z.object({ device: DeviceIdSchema.optional() }))
+  .input(
+    z.object({
+      device: DeviceIdSchema.optional(),
+      /** The settings the card changed. */
+      ids: z.array(z.string()),
+    }),
+  )
   .output(z.record(z.string(), z.string()).nullable())
   .handler(async ({ input }) =>
-    input.device === thisDevice()
+    canSetBackHere(input.ids, input.device)
       ? Object.fromEntries(
           (await appSettings().list()).map((each) => [
             each.id,

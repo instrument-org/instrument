@@ -146,7 +146,8 @@ it("says a choice that did not save was not saved, and records no press", async 
 it("is listed and set by a chat with no app behind the workspace, and undone from its card", async () => {
   await appSettings().set(NAME, "Off");
   const device = thisDevice();
-  const now = () => call(settings.values, { device }, { context: context() });
+  const now = () =>
+    call(settings.values, { device, ids: [NAME] }, { context: context() });
   expect(await now()).toEqual({ [NAME]: "off" });
   await expect(appSettings().set(NAME, "sometimes")).rejects.toThrow(
     'suggest-next-message takes on, off, not "sometimes".',
@@ -169,4 +170,39 @@ it("is listed and set by a chat with no app behind the workspace, and undone fro
   );
   expect(outcome).toEqual({ skipped: 0, undone: 1 });
   expect(await now()).toEqual({ [NAME]: "on" });
+});
+
+it("is undone from another computer's card, unless changed since or beside a setting of that computer's", async () => {
+  const change = {
+    after: { label: "Off", value: "off" },
+    before: { label: "On", value: "on" },
+    id: NAME,
+    title: "Suggest a next message",
+  };
+  const theme = { ...change, id: "theme", title: "Theme" };
+  const undo = (changes: (typeof change)[]) =>
+    call(
+      settings.undoChanges,
+      { changes, device: DEVICE_B },
+      { context: context() },
+    );
+  const valuesFor = (ids: string[]) =>
+    call(settings.values, { device: DEVICE_B, ids }, { context: context() });
+  const there = await heldStore("settings", {
+    device: DEVICE_B,
+    rootDir: root.path,
+  });
+  await saveSetting(there, NAME, { on: false });
+  await (await heldStore("settings")).look();
+
+  expect(await undo([change, theme])).toEqual({ skipped: 2, undone: 0 });
+  expect(await valuesFor([NAME, "theme"])).toBeNull();
+  expect(await valuesFor([NAME])).toEqual({ [NAME]: "off" });
+
+  expect(await undo([change])).toEqual({ skipped: 0, undone: 1 });
+  await settleRecordsCopies();
+  await there.look();
+  expect(there.get(NAME)).toEqual({ on: true });
+
+  expect(await undo([change])).toEqual({ skipped: 1, undone: 0 });
 });

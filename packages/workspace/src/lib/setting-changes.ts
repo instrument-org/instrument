@@ -1,7 +1,9 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
 
+import { type DeviceId } from "../schemas/device-id";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type AppSetting, type AppSettings } from "./app-settings";
+import { thisDevice } from "./chat/asks";
 import {
   setSuggestsNextMessage,
   suggestsNextMessage,
@@ -78,6 +80,21 @@ export function appSettings(): AppSettings {
       }
     },
   };
+}
+
+/**
+ * Whether the settings `ids`, which a turn on the computer `device` changed,
+ * can be set back from this one: on that computer, and anywhere where every
+ * one of them is the workspace's own, which all its computers share.
+ */
+export function canSetBackHere(
+  ids: readonly string[],
+  device: DeviceId | undefined,
+): boolean {
+  return (
+    device === thisDevice() ||
+    ids.every((id) => Object.hasOwn(WORKSPACE_SETTINGS, id))
+  );
 }
 
 /**

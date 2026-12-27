@@ -649,7 +649,7 @@
   {
     "id": 42,
     "question": "How do I send the Instrument team feedback about a chat?",
-    "answer": "Send Feedback… is in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog. The chat's top bar has no Feedback button.",
+    "answer": "Feedback, at the foot of the sidebar beside History and Help, is about the chat in front (a narrow sidebar leaves it out). Send Feedback… is in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog. The chat's top bar has no Feedback button.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/chat-actions.tsx",

@@ -4,7 +4,7 @@ import {
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
   keyFileDeserializer,
-  keyFileSerializer,
+  keyFileWriter,
   requireSavableKeys,
 } from "@/electron-main/lib/key-file";
 import { type StoredAppKey } from "@instrument-org/workspace/electron";
@@ -57,7 +57,7 @@ const getAppCredentialsStore = (): Store<AppCredentialsStore> => {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.appCredentials,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log: logger,
         name: KEY_STORE_NAMES.appCredentials,

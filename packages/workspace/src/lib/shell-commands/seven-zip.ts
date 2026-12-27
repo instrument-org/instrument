@@ -8,7 +8,7 @@ import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const SEVEN_ZIP_COMMAND = {
   description:
-    "Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.",
+    "Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip. Extracting replaces files already there, so give it a new folder with `-o<folder>`.",
   name: "7z",
 } as const;
 

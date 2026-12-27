@@ -203,9 +203,7 @@ export const webSearchCapability = defineCapability({
     script: { positional: [INPUT_PARAMS.query] },
     tool: {
       description: dedent`
-    Search the web for current information. Returns ranked pages with the part of each page that answers the query, source URLs, and, when the backend has them, publication dates plus each page's lead image and site icon.
-
-    A result's \`Lead image:\` and \`Site icon:\` are real URLs on the source's own CDN, so use them when a deliverable wants a picture of what a result describes. They are the only images available without opening the page, and the sites most worth illustrating are the ones most likely to refuse a fetch. Never assemble an image URL yourself from a pattern you see in one.
+    Search the web for current information. Returns ranked pages with the part of each page that answers the query, source URLs, and, when the backend has them, publication dates.
 
     Good for:
     - Discovering URLs before browser navigation \u2014 use this to find a product page, search result, or deep link rather than guessing or manually browsing
@@ -579,8 +577,6 @@ function formatExcerpts(
           ? `Published or updated: ${source.publishedDate}`
           : undefined,
         source.author ? `Author: ${source.author}` : undefined,
-        source.image ? `Lead image: ${source.image}` : undefined,
-        source.favicon ? `Site icon: ${source.favicon}` : undefined,
       ].filter((value): value is string => value !== undefined);
 
       return [

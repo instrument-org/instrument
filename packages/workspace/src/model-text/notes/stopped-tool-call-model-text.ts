@@ -13,6 +13,8 @@ const CUT_OFF = new Set([
   RESTARTED_TOOL_CALL_ERROR_TEXT,
   STOPPED_TOOL_CALL_ERROR_TEXT,
   SUPERSEDED_TOOL_CALL_ERROR_TEXT,
+  // The same sentence as older builds stored it.
+  "This action was interrupted by a newer message from the user, and may not have finished.",
   TIMED_OUT_TOOL_CALL_ERROR_TEXT,
 ]);
 

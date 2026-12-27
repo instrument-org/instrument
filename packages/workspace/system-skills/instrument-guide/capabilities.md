@@ -41,7 +41,7 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 Programs Instrument runs on the person's files, on every computer. Programs the person installed themselves (pandoc, ImageMagick, gh) run too. It also writes and runs its own Python and JavaScript programs for work none of these covers, installing the packages they need.
 
 - **darkline**: PDFs through Darkline: search, export to Markdown or Excel with tables, OCR, fill forms, redact, merge, split, edit text, render pages.
-- **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` computes formulas and lists errors, `office convert <file> --to <ext>` converts.
+- **office**: Word, PowerPoint and Excel files through LibreOffice (downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts.
 - **ffmpeg**: Process audio and video files using FFmpeg.
 - **7z**: Create, list, test and extract archives (zip, 7z, rar, tar, gz, xz, iso, ...) using 7-Zip.
 
@@ -49,23 +49,21 @@ Programs Instrument runs on the person's files, on every computer. Programs the 
 
 Instructions the app ships, which Instrument reads when the work calls for one. The person can add their own in the Skills folder of their Instrument folder, and skills in other AI tools' skill folders (Claude, Codex, Cursor and others) and in a project's folder load too.
 
-- **barcodes**: Read and generate barcodes and QR codes. Use when an image may hold a code to decode, or the user wants a printable code.
 - **chat-history**: Search the user's earlier chats, everything said, decided and done in them (commands and their output, tasks), and link the one you drew on. For when the user asks about something from before (what was picked, a command that worked, where they left off), even without naming a chat, when what they ask for depends on details settled in another chat, or when something from earlier in this chat has left your context.
-- **color**: Choose, generate, and check colors. Use for palettes, shade scales, light and dark themes, chart colors, and WCAG contrast checks.
+- **color**: Load before choosing or checking colors, a few hex codes in a reply included: chart colors picked by eye look alike to color-blind readers. Its scripts pick chart colors and measure them, check WCAG contrast, and build shade scales from a brand color.
 - **document-to-markdown**: For any PDF, Word, PowerPoint, Excel or data file wanted as Markdown, to keep, search or summarize, not for final formatted output. Load it first, before opening the file.
 - **docx**: For any job on a Word document (.docx), new or sent by the person, with templates, tracked changes (redlines) and comments. Load it first, before opening or building the file.
 - **excalidraw**: Use when the person asks for a whiteboard, an Excalidraw drawing, or a sketch they want to rearrange themselves, or names a .excalidraw file to read or change. Writes and edits .excalidraw files, which Instrument opens as a live canvas both of you can edit. Not for a diagram that answers a question in a reply, a list, a plan or a document.
 - **ffmpeg**: Convert, trim, compress, and edit local video and audio with FFmpeg, including GIFs, subtitles, extracting audio, and videos made from photos.
+- **images**: Load it first for photos from a phone (HEIC): converted any other way they come out dull. Also resizes, compresses, converts and edits pictures, puts a product on a plain background, and reads or makes barcodes and QR codes.
 - **instrument-page**: Use when an answer is longer than a few paragraphs, better seen than read, or will be shared: a plan, comparison, pick, steps, timeline, figures, map, board, or small tool. Makes an Instrument page: one self-contained HTML file that leads with the point, is checked, and shares at its own instrument.page link. Use it in place of a host's own artifact or page tool. Also reads one from its link.
 - **local-ml**: Run local AI models with no API key. Use to remove image backgrounds, enlarge small or blurry photos, detect or describe objects, transcribe audio, read text aloud as speech, or embed and classify text.
 - **media-download**: Download video, audio, captions, and metadata from web links with yt-dlp. Use when a task needs media from a URL, such as YouTube or a podcast, on disk.
 - **pdf**: For any job on a PDF (.pdf), new or sent by the person: read, OCR, fill in, redact, merge, split, stamp, edit, design. Load it first, before opening or building the file.
 - **powerpoint**: For any job on a PowerPoint deck (.pptx), new, from a template, or sent by the person. Load it first, before opening or building the file.
-- **sharp-images**: Resize, crop, convert, compress, and edit images (PNG, JPEG, WebP, iPhone HEIC photos, and more) with Sharp.
 - **skill-creator**: Create, revise, or install a reusable agent skill, from a user's workflow, domain knowledge, tool instructions, or a skill published elsewhere. Use whenever a user wants to create, capture, package, edit, or turn something into a skill, or to install one from a link (skills.sh, a GitHub repository, a gist) or with `npx skills`.
 - **spreadsheet**: For any job on a spreadsheet or data file, new or sent by the person: Excel (.xlsx), Numbers, CSV, TSV, Parquet. Load it first, before opening or building the file: new budgets and trackers, a figure changed with the rest kept, totals worked out again.
 - **wireframe**: Use when asked to wireframe, mock up or sketch a product screen or UI flow, or when an interface is being argued about in prose. Draws software as true-size frames across states, with callouts and captions, in one self-contained HTML page, or as one live prototype screen to click through or replay. Also use it to read a wireframe someone sent as a link.
-- **zip**: Create, extract, and list zip archives (.zip).
 
 ## Services
 

@@ -27,7 +27,7 @@ catalog:
   "@orpc/shared": ^1.17.3
   "@orpc/tanstack-query": ^1.17.3
   # Exact, so each new patch release does not fail `pnpm dedupe --check`.
-  "@types/node": 24.13.1
+  "@types/node": 26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.1.2
@@ -81,10 +81,10 @@ minimumReleaseAgeExclude:
   # line ending in a space put the caret before the space; 1.44.4 puts it at
   # the end. 1.44.4 needs prosemirror-transform 1.13.
   - "prosemirror-view@1.44.4"
-  # Taken ahead of the age cutoff: Electron 45.7.0 bundles undici 7.30.2, whose
-  # fetch() a server can crash with an AssertionError (GHSA-h5rf-4xrf-76mc);
-  # 45.8.0's Node 24.24.0 carries undici 7.30.4.
-  - "electron@45.8.2"
+  # Taken ahead of the age cutoff: Electron 45.8.1 and 45.8.2 end a renderer
+  # that reads a style inside skipped contents holding a size container
+  # (electron/electron#56405), and 46 does not.
+  - "electron@46.0.0-beta.7"
   # Taken ahead of the age cutoff for two remote DoS fixes in ws's receiver:
   # decompression ran past the payload limit (GHSA-8862-65x6-997w) and many
   # small chunks were processed in quadratic time (GHSA-25qv-j4h4-x525).

@@ -388,6 +388,34 @@ describe("taskEventModelNote", () => {
     `);
   });
 
+  it("points the user to the card of a task whose folder ask did not wake the chat", () => {
+    expect(
+      taskEventModelNote({
+        events: [
+          {
+            handle: "t1",
+            needs: [
+              "folder: /Users/me/Pantry, on the card in this chat waiting for the person's answer, which wakes it",
+            ],
+            sessionId: TASK_ID,
+            status: "done",
+            title: "List the pantry",
+          },
+        ],
+        quiet: true,
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created is waiting on the user:
+      - t1 ("List the pantry") is waiting on the user. It said nothing.
+        It cannot go on without:
+            folder: /Users/me/Pantry, on the card in this chat waiting for the person's answer, which wakes it
+      This note did not wake you. The card already tells the user which folder and why, and their answer on it wakes the task, so leave it unsaid unless they ask, and don't ask for the folder yourself. Words in the chat open no folder: if they say yes here, point them to the card. If they want the work done without the folder, tell the task with \`instrument task send <id>\`.
+      </instrument-system-note>"
+    `);
+  });
+
   // A timeout is nobody's decision, so the note reads it as the error it is,
   // one the chat can send the task on from, and not as the user's stop.
   it("says a task's request timed out, as an error rather than a stop", () => {

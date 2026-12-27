@@ -550,10 +550,12 @@ describe("sendCommand", () => {
       vi.restoreAllMocks();
     });
 
-    const PIXELS = Buffer.from([1, 2, 3, 255]);
+    const PIXELS = Buffer.alloc(16, 255);
 
+    /** One point square on a 2x screen, so two pixels each way. */
     function fakeImage() {
       return {
+        getScaleFactors: () => [2],
         getSize: () => ({ height: 1, width: 1 }),
         isEmpty: () => false,
         toBitmap: () => PIXELS,
@@ -569,7 +571,7 @@ describe("sendCommand", () => {
 
       expect(capturePage).toHaveBeenCalledWith();
       expect(wcSendCommand).not.toHaveBeenCalled();
-      expect(frame).toEqual({ data: PIXELS, height: 1, width: 1 });
+      expect(frame).toEqual({ data: PIXELS, height: 2, width: 2 });
     });
 
     // A page navigated to while the window is covered has no frame until the

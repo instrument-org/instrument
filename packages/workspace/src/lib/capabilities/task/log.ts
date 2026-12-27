@@ -8,7 +8,6 @@ import { renderSteps, sessionSteps } from "../../chat/steps";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { defineCapability } from "../define";
 import { requireChild } from "./children";
-import { TASKS_ARE_THE_CHATS } from "./roles";
 
 const DEFAULT_LOG_TAIL_LINES = 120;
 
@@ -78,7 +77,6 @@ export const taskLog = defineCapability({
     },
   },
   text: ({ log }) => log,
-  where: TASKS_ARE_THE_CHATS,
 });
 
 /** The tail's own note: the lines shown are the last, not the first. */

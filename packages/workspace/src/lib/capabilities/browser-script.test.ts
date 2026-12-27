@@ -468,7 +468,6 @@ describe("the page a bash call drives", () => {
     const step = StoreId.newPartId();
     openStepFacts({
       chatId,
-      label: undefined,
       messageId: StoreId.newMessageId(),
       sessionId,
       step,

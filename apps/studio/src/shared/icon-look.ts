@@ -37,7 +37,7 @@ export const IconLooksSchema = z.record(z.string(), IconLookSchema);
 
 /** The file beside the directory's icons that has each one's look. */
 export const SHIPPED_LOOKS_FILE = "looks.json";
-/** The folder beside the directory's icons that has each cutout, as `<slug>.png`. */
+/** The folder beside the directory's icons that has each cutout, as `<slug>.webp`. */
 export const SHIPPED_CUTOUTS_DIR = "dark";
 
 /**

@@ -160,6 +160,31 @@ export function enqueueWake(wake: Wake): Promise<void> {
 }
 
 /**
+ * Rewrites what the wake waiting under a key goes as, or takes that wake back
+ * where `revise` leaves nothing to tell. One whose part is read only at its
+ * delivery is left alone, and so is one already being delivered.
+ */
+export function reviseWaitingWake(
+  wake: Pick<Wake, "chatId" | "key" | "sessionId">,
+  revise: (part: WakePart) => WakePart | undefined,
+): void {
+  const key = waitingKey(wake);
+  const entry = waiting.get(key);
+  if (!entry || typeof entry.wake.part === "function") {
+    return;
+  }
+  const part = revise(entry.wake.part);
+  if (part) {
+    entry.wake = { ...entry.wake, part };
+    return;
+  }
+  clearTimeout(entry.timer);
+  waiting.delete(key);
+  entry.release();
+  entry.settle();
+}
+
+/**
  * Counts toward the chat's wake being on its way until the returned
  * release is called, which is safe to call twice: what a source holds
  * while it works out whether there is news to wake with at all.
@@ -214,7 +239,11 @@ function countOnItsWay(chatId: ChatId, entry: OnItsWay = {}): () => void {
   };
 }
 
-function waitingKey({ chatId, key, sessionId }: Wake): string {
+function waitingKey({
+  chatId,
+  key,
+  sessionId,
+}: Pick<Wake, "chatId" | "key" | "sessionId">): string {
   return JSON.stringify([
     chatId,
     sessionId ?? null,
@@ -447,8 +476,8 @@ export async function saveNote(
  * The chat's questions the person has not answered, beside a note that wakes
  * the chat about something else: what happened may have settled one, which
  * only its agent can tell. None beside an answer to them, beside a note that
- * wakes nobody because more of its tasks work on, in a task, or for one held
- * until the turn asking it is over.
+ * wakes nobody because more of its tasks work on or one ended on a folder
+ * card, in a task, or for one held until the turn asking it is over.
  */
 async function openQuestionsPart(
   chatId: ChatId,

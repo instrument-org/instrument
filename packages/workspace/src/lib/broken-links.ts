@@ -2,6 +2,7 @@ import {
   filePathOfInstrumentLink,
   instrumentLinkOf,
   isInstrumentAddress,
+  outsideLinkOf,
   projectOfLink,
 } from "@instrument-org/shared";
 import fs from "node:fs/promises";
@@ -33,8 +34,8 @@ interface BrokenLink {
  * window opens no screen for, and one (`instrument://memory/<name>`) naming
  * a memory, skill, app, chat, project, setting or screen there is none of. A web
  * address is not checked: whether it answers depends on the network. An
- * address this cannot settle (a task, a chat by a short prefix) is left
- * alone.
+ * address this cannot settle (a task, a chat by a short prefix, a link to
+ * several tabs) is left alone.
  */
 export async function brokenLinksIn({
   chatId,
@@ -83,7 +84,8 @@ export async function brokenLinksIn({
  * What a link's target opens, read in the order the renderer reads it: an
  * app address the window takes, a file by the app's address, a path, a
  * `file:` URL, and then an app address the window refuses, which opens
- * nothing. Undefined for anything else, a web address included.
+ * nothing. Undefined for anything else, a web address and a link to several
+ * tabs included.
  */
 function readTarget(
   href: string,
@@ -99,8 +101,11 @@ function readTarget(
       return { opens: "file", path: filePath };
     }
     const link = instrumentLinkOf(href);
-    return link
-      ? { name: link.name, noun: link.kind, opens: "address" }
+    if (link) {
+      return { name: link.name, noun: link.kind, opens: "address" };
+    }
+    return outsideLinkOf(href)?.kind === "files"
+      ? undefined
       : { opens: "nothing" };
   }
   if (isChatFileHref(href)) {

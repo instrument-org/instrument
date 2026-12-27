@@ -19,9 +19,16 @@ import { isAnthropic } from "./is-anthropic";
 // anyway is accepted and ignored where it was measured (Workers AI, GLM; see
 // docs/findings/non-anthropic-models-get-no-cache-breakpoints.md).
 export function addCacheControlToMessages({
+  keptThroughCall,
   messages,
   model,
 }: {
+  /**
+   * The call whose result ends the part of the conversation that later
+   * requests repeat (`firstClearedThroughCall`), marked so they read it from
+   * cache.
+   */
+  keptThroughCall?: string;
   messages: ModelMessage[];
   model: AIGatewayModel.Type;
 }) {
@@ -29,9 +36,22 @@ export function addCacheControlToMessages({
     const system = messages
       .filter((message) => message.role === "system")
       .slice(0, 2);
+    const boundary = messages
+      .filter(
+        (message) =>
+          keptThroughCall !== undefined &&
+          message.role === "tool" &&
+          message.content.some(
+            (part) =>
+              part.type === "tool-result" &&
+              part.toolCallId === keptThroughCall,
+          ),
+      )
+      .slice(0, 1);
+    // Anthropic refuses a request with more than four marks.
     const final = messages
       .filter((message) => message.role !== "system")
-      .slice(-2);
+      .slice(system.length + boundary.length > 2 ? -1 : -2);
 
     const providerOptions = {
       anthropic: {
@@ -45,7 +65,7 @@ export function addCacheControlToMessages({
       },
     };
 
-    for (const message of unique([...system, ...final])) {
+    for (const message of unique([...system, ...boundary, ...final])) {
       // An assistant message is marked on the message: the OpenRouter
       // provider sends its tool calls apart from its text and reads the marker
       // only from there, so one on its last part (usually a tool call) is

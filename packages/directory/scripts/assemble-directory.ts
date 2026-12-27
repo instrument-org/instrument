@@ -8,8 +8,8 @@
  *   the lines the entry carries, under a `revision` and `entriesHash`
  *   worked out here.
  * - `directory-icons/`, the icons the app ships, as one folder: each slug's
- *   `icon.png` or `icon.svg` as `<slug>.png` or `<slug>.svg`, its cutout as
- *   `dark/<slug>.png`, and every `look` from the `icon.json` beside it in
+ *   `icon.webp` or `icon.svg` as `<slug>.webp` or `<slug>.svg`, its cutout as
+ *   `dark/<slug>.webp`, and every `look` from the `icon.json` beside it in
  *   `looks.json`.
  *
  * Runs on install (`postinstall`) and wherever the directory is read from a
@@ -37,9 +37,9 @@ export const SERVICE_FILE = "service.json";
 /** Where a service's icon came from, and its look (`ShippedIconLooksSchema`). */
 export const ICON_INFO_FILE = "icon.json";
 /** A service's icon cut from its white tile, for a dark plate. */
-export const CUTOUT_FILE = "cutout.png";
+export const CUTOUT_FILE = "cutout.webp";
 /** A service's icon file names, the SVG preferred. */
-export const ICON_FILES = ["icon.svg", "icon.png"] as const;
+export const ICON_FILES = ["icon.svg", "icon.webp"] as const;
 
 export const SEED_FILE = path.join(PACKAGE_DIR, "catalog-seed.json");
 export const ICONS_OUT_DIR = path.join(PACKAGE_DIR, "directory-icons");
@@ -277,13 +277,13 @@ export function writeDirectoryIcons(outDir = ICONS_OUT_DIR): void {
     if (fs.existsSync(path.join(folder, CUTOUT_FILE))) {
       copyIfChanged(
         path.join(folder, CUTOUT_FILE),
-        path.join(cutoutsDir, `${slug}.png`),
+        path.join(cutoutsDir, `${slug}.webp`),
       );
-      cutouts.add(`${slug}.png`);
+      cutouts.add(`${slug}.webp`);
     }
   }
   for (const file of fs.readdirSync(outDir)) {
-    if (/\.(?:png|svg)$/.test(file) && !icons.has(file)) {
+    if (/\.(?:png|svg|webp)$/.test(file) && !icons.has(file)) {
       fs.rmSync(path.join(outDir, file));
     }
   }

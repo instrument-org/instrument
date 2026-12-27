@@ -65,6 +65,8 @@ type Queued = { act: Act; done: () => void };
 type PointerState = {
   /** Where the agent last moved, pressed, released or scrolled, for a document the tab loads next. */
   at: Point | undefined;
+  /** How many captures want the page without it; a document given the pointer meanwhile gets it hidden. */
+  hides: number;
   /** Whether the pointer is showing: from an agent's first command in the tab until no agent at work drives it. */
   present: boolean;
   /** What is still to go to the page, oldest first; a move replaces a move waiting before it. */
@@ -83,6 +85,7 @@ function stateOf(entry: BrowserEntry): PointerState {
   if (!state) {
     state = {
       at: undefined,
+      hides: 0,
       present: false,
       queue: [],
       sending: false,
@@ -324,13 +327,16 @@ export async function withoutAgentPointer<T>(
 export async function hideAgentPointer(
   entry: BrowserEntry,
 ): Promise<() => void> {
-  const state = pointers.get(entry);
-  if (!state?.present) {
-    return noop;
+  const state = stateOf(entry);
+  state.hides += 1;
+  if (state.present) {
+    await send(entry, state, { kind: "hide" });
   }
-  await send(entry, state, { kind: "hide" });
   return () => {
-    void send(entry, state, { kind: "unhide" });
+    state.hides -= 1;
+    if (state.hides === 0 && state.present) {
+      void send(entry, state, { kind: "unhide" });
+    }
   };
 }
 
@@ -367,7 +373,7 @@ async function drain(entry: BrowserEntry, state: PointerState) {
       const wc = entry.webContents;
       if (wc && !wc.isDestroyed()) {
         state.size = pointerSizeIn(entry, wc);
-        await applyInPage(wc, next.act, state.size);
+        await applyInPage(wc, next.act, state.size, state.hides > 0);
       }
       next.done();
     }
@@ -404,11 +410,12 @@ function pointerSizeIn(entry: BrowserEntry, wc: WebContents): number {
   });
 }
 
-/** Applies an act in the page at a pointer size, installing the pointer first in a document that has none. */
+/** Applies an act in the page at a pointer size, installing the pointer first in a document that has none, `hidden` while a capture wants the page without it. */
 async function applyInPage(
   wc: WebContents,
   act: Act,
   size: number,
+  hidden: boolean,
 ): Promise<void> {
   const payload = `${JSON.stringify(act)}, ${size}`;
   const timeoutMs = act.kind === "move" ? GLIDE_WAIT_MS : PAGE_TIMEOUT_MS;
@@ -427,7 +434,7 @@ async function applyInPage(
   ) {
     await runInPage(
       wc,
-      `(${POINTER_SOURCE})(${JSON.stringify(POINTER_CONFIG)}).apply(${payload})`,
+      `(${POINTER_SOURCE})(${JSON.stringify({ ...POINTER_CONFIG, hidden })}).apply(${payload})`,
       timeoutMs,
     );
   }
@@ -552,7 +559,7 @@ const POINTER_SOURCE = String.raw`function (config) {
     "pointer-events": "none",
     "z-index": "2147483647",
     display: "block",
-    visibility: "visible",
+    visibility: config.hidden ? "hidden" : "visible",
   }, "important");
   const root = host.attachShadow({ mode: "closed" });
   let say = (element, words) => {

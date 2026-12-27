@@ -183,19 +183,7 @@ function placeWords(tab: Tab, data: Status): string[] {
         ? ["on screen"]
         : []
       : [side === "" ? "on screen" : `showing on the ${side}`];
-  return [...shown, ...(tab.asleep ? ["asleep"] : []), ...widthWords(tab)];
-}
-
-/** How wide a page lays out, while under the desktop width. */
-function widthWords(tab: Tab): string[] {
-  if (tab.layoutWidth === undefined) {
-    return [];
-  }
-  const zoom =
-    tab.personZoom === undefined
-      ? ""
-      : ` at the person's ${tab.personZoom}% zoom`;
-  return [`laid out about ${tab.layoutWidth} px wide${zoom}`];
+  return [...shown, ...(tab.asleep ? ["asleep"] : [])];
 }
 
 function tabWords(tab: Tab, data: Status, reader?: string): string {
@@ -270,12 +258,10 @@ function otherTabsLines(data: Status): string[] {
       ];
 }
 
-/** What of a page is news when it changes: where it is, who works in it, and how wide it lays out. */
+/** What of a page is news when it changes: where it is and who works in it. */
 function changeKey(tab: Tab) {
   return {
     address: tab.url.replace(/#.*$/, ""),
-    width: widthWords(tab).join(),
-
     worker: tab.workedIn?.session,
     working: tab.workedIn?.working === true,
   };
@@ -284,9 +270,9 @@ function changeKey(tab: Tab) {
 /**
  * The pages that changed since the note before, in the whole note's words:
  * one opened, one gone, one that went to another address (its fragment
- * aside), one whose worker changed, started or stopped, and one that lays
- * out at another width. Its title, its place on screen, sleep and what it
- * costs are no news, so nothing (an empty string) is said for them alone.
+ * aside), and one whose worker changed, started or stopped. Its title, its
+ * place on screen, sleep and what it costs are no news, so nothing (an empty
+ * string) is said for them alone.
  */
 export function browserStatusChangesModelNote(
   before: Status,
@@ -296,7 +282,7 @@ export function browserStatusChangesModelNote(
   const was = new Map(before.tabs.map((tab) => [tab.id, tab]));
   const changed = now.tabs.flatMap((tab) => {
     const earlier = was.get(tab.id);
-    const words = [...peopleWords(tab, reader), ...widthWords(tab)];
+    const words = peopleWords(tab, reader);
     const clause = words.length === 0 ? "" : ` (${words.join(", ")})`;
     const page = `${siteOf(tab.url)} ${tab.id} ${titleOf(tab)}`;
     if (earlier === undefined) {
@@ -307,15 +293,8 @@ export function browserStatusChangesModelNote(
     if (then.address !== key.address) {
       return [`${tab.id} went to ${siteOf(tab.url)} ${titleOf(tab)}${clause}`];
     }
-    if (
-      then.worker !== key.worker ||
-      then.working !== key.working ||
-      then.width !== key.width
-    ) {
-      const full =
-        then.width !== key.width && key.width === "" ? ["full width now"] : [];
-      const said = [...words, ...full];
-      return said.length === 0 ? [] : [`${page} (${said.join(", ")})`];
+    if (then.worker !== key.worker || then.working !== key.working) {
+      return words.length === 0 ? [] : [`${page}${clause}`];
     }
     return [];
   });

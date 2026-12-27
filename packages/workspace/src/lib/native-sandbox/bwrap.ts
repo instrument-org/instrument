@@ -15,7 +15,13 @@ import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
 import { dotEntriesIn } from "./disk";
-import { appEnv, depthOf, resolveReal, toolCaches } from "./host";
+import {
+  appEnv,
+  depthOf,
+  homeCacheOpenedBy,
+  resolveReal,
+  toolCaches,
+} from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
 import { closingAtMost, type NativeReach, reachesSshKeys } from "./reach";
 
@@ -247,7 +253,12 @@ export function bwrapArgs(
   // the repository `git init` was about to make), where the folder holding
   // it is there. So is a read-only folder inside one of ours, which would
   // otherwise be left as writable as the folder around it.
-  const ours = new Set([...caches, ...reach.readWrite]);
+  const homeCache = homeCacheOpenedBy(reach.rules);
+  const ours = new Set([
+    ...caches,
+    ...reach.readWrite,
+    ...(homeCache ? [homeCache] : []),
+  ]);
   for (const closed of reach.readOnly) {
     if ([...ours].some((folder) => hostPathWithin(folder, closed) !== null)) {
       ours.add(closed);

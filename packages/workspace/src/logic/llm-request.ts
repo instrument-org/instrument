@@ -394,8 +394,8 @@ export const llmRequestLogic = fromPromise<
     chatId: input.chatId,
   });
   if (turnNote !== undefined) {
-    // After everything stored, like the budget notice, and said again just
-    // before the reply on every later request.
+    // After everything stored, and said again just before the reply on every
+    // later request.
     messagesResult.value.push(requestNote(turnNote.kind, turnNote.text));
   }
 

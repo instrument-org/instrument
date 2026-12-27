@@ -10,6 +10,7 @@ import { err, ok, type Result } from "neverthrow";
 import { noop } from "radashi";
 
 import { APP_COMMAND } from "../../../model-text/commands/app-command";
+import { getWorkspaceConfig } from "../../workspace-config";
 import {
   performSignedInRequest,
   redeemApiSignIn,
@@ -617,7 +618,9 @@ function evictExpiredFlows(now: number): void {
 /** Keep a flow for its callback, until it lapses. */
 function park(state: string, flow: PendingFlow): void {
   const expiry = setTimeout(() => {
-    void lapse(state);
+    lapse(state).catch((error: unknown) => {
+      getWorkspaceConfig().captureException(error);
+    });
   }, flow.expiresAt - Date.now());
   // A sign-in left open never holds the process up.
   expiry.unref();

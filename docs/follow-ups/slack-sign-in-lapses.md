@@ -1,6 +1,6 @@
 # Why Slack's MCP sign-in lapses within a day
 
-**Status:** open · **Check after:** 12 hours past the first Slack sign-in redeemed through our API · **Last checked:** 2026-12-25
+**Status:** open · **Check after:** 2026-12-27 · **Last checked:** 2026-12-26
 
 ## What we're waiting to learn
 
@@ -18,7 +18,7 @@ A refusal is also in `main.log`, naming our API's host, which GitHub and the oth
 
 ## Where to look
 
-The installed app's `<userData>/logs/main.log` and `main.old.log`, and the `logs` a problem report carries.
+The API's `api.oauth_token.exchanged` events in its analytics, from 2026-12-26 on, and the Slack entry's `status` in `<userData>/machine/<local id>/keys/app-connections.json` on the computer that signed in. Then the installed app's `<userData>/logs/main.log` and `main.old.log`, and the `logs` a problem report carries.
 
 ## What each answer means
 
@@ -27,6 +27,7 @@ The installed app's `<userData>/logs/main.log` and `main.old.log`, and the `logs
 | `invalid_refresh_token` | The refresh token was already spent, revoked, or left unused for 30 days, as long as Slack keeps one for an app with PKCE on. For one that was none of those, look for two refreshes of one token from separate processes (Electron main's launch sign-in check and the workspace server), which `fetchForMcp`'s in-process sharing does not cover |
 | A client error (`invalid_client_id`, `bad_client_secret`, `invalid_client`) | Slack knew the refresh token and refused the client. From our API, the secret it holds is wrong; from `slack.com`, the app sent none |
 | Any other code | Read Slack's docs for that code before changing anything |
+| No refresh event, and Slack still connected | No renewal has come due: the app renews only when it next uses Slack. Use Slack in a chat there, then look again |
 | No refresh line before a lapse | The sign-in is lost some other way; trace what wrote `needs-sign-in` |
 
 `fetchForMcp` hands a 200 with `ok: false` on to the SDK as `invalid_grant` (Slack's codes for its own trouble aside), so the provider reads it as `refresh-refused` and the agent is not told to try again.
@@ -42,5 +43,9 @@ A sign-in made with a later client on 2026-12-21 lapsed the same way: `bad_clien
 ## Checked 2026-12-25
 
 Slack's token endpoint judges the refresh token before the client: a made-up refresh token gets `invalid_refresh_token` with no secret and with a wrong one alike, and a made-up code gets `invalid_code` the same way. So the `bad_client_secret` above means Slack knew the refresh token and wanted only the secret, and a made-up token can't show that a secret is right. `oauth.v2.exchange` judges the secret first: with a made-up `token`, `bad_client_secret` means the secret is wrong, and any other code that it passed.
+
+## Checked 2026-12-26
+
+The first real sign-in was redeemed through our API that morning, so its first renewal comes due that night, the next time the app uses Slack after 12 hours.
 
 One refresh past 12 hours that Slack grants closes this file.

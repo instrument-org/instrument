@@ -171,7 +171,7 @@ it("lists the chat's page with no tab after its tabs, once", async () => {
   ]);
 });
 
-it("lists the tabs the chat's agents opened, and the one the person is in, while the chat is in no tab group", async () => {
+it("lists the tabs the chat's agents opened while the chat is in no tab group", async () => {
   const draft = StoreId.newTabId();
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
@@ -208,7 +208,6 @@ it("lists the tabs the chat's agents opened, and the one the person is in, while
   const tabs = await chatTabs(chatId);
 
   expect(tabs?.pages.map((page) => page.id)).toEqual([draft, tabId]);
-  expect(tabs?.workedIn).toBe(draft);
   expect(tabs?.standing).toBeUndefined();
 });
 

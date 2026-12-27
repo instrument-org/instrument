@@ -305,10 +305,14 @@ const remove = devOnly
     // The sign-ins are read before the folder goes, since the id that finds
     // them is in it, and ended only once it has: a workspace the Trash
     // refused stays listed, still signed in.
-    const others = listings
-      .filter((other) => other !== listing)
-      .map((other) => readBearerTokensIn(keysDirOf(getUserDataDir(), other)));
-    const tokens = readBearerTokensIn(keysDirOf(getUserDataDir(), listing));
+    const others = await Promise.all(
+      listings
+        .filter((other) => other !== listing)
+        .map((other) => readBearerTokensIn(keysDirOf(getUserDataDir(), other))),
+    );
+    const tokens = await readBearerTokensIn(
+      keysDirOf(getUserDataDir(), listing),
+    );
     // Read before its `.instrument/` goes, since the id that says the
     // machine folder is its own is in it. Its keys and browser profiles go
     // to the Trash too. Of the folder itself only the app's part goes: what

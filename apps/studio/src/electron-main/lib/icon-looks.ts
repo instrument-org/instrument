@@ -84,7 +84,7 @@ function shippedLooks(): Promise<IconLooks> {
         ),
       );
       for (const [file, { cutoutInk, darkInk, ink }] of Object.entries(read)) {
-        const slug = file.replace(/\.(?:png|svg)$/, "");
+        const slug = file.replace(/\.(?:svg|webp)$/, "");
         looks[directoryIconUrl(file)] = {
           ink,
           ...(darkInk !== undefined && { darkInk }),

@@ -43,7 +43,7 @@
   "devDependencies": {
     "@types/chrome": "^0.0.300",
     "@types/node": "catalog:",
-    "electron": "^45.8.2",
+    "electron": "46.0.0-beta.7",
     "esbuild": "^0.28.1",
     "typescript": "catalog:"
   }

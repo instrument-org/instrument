@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
+import { capturedPixels } from "../lib/captured-pixels";
 import { createScopedLogger } from "../lib/electron-logger";
 import { outOfSightOf } from "./on-screen";
 
@@ -141,9 +142,9 @@ export const windowCamera: WindowCamera = {
     capturedFrames.delete(frameId);
     clearTimeout(frame.letGo);
     const { image, window } = frame;
-    const { height, width } = image.getSize();
+    const { bitmap, height, width } = capturedPixels(image);
     return Promise.resolve({
-      data: image.toBitmap(),
+      data: bitmap,
       height,
       scale: width / window.getContentBounds().width,
       width,

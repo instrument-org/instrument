@@ -9,7 +9,12 @@ import {
   renderSkillMentionsAsText,
   skillMentionLabel,
 } from "@instrument-org/shared/skill-mention";
-import { type ModelMessage, type ToolSet, type UIMessage } from "ai";
+import {
+  type FileUIPart,
+  type ModelMessage,
+  type ToolSet,
+  type UIMessage,
+} from "ai";
 import { dedent } from "radashi";
 import { z } from "zod";
 
@@ -41,6 +46,7 @@ import {
 } from "../../model-text/notes/undone-changes-model-text";
 import { branchedFromModelNote } from "../../model-text/notes/branched-from-model-text";
 import { formatBytes } from "../../lib/format-bytes";
+import { imageViewSize, PREVIEW_LIMITS } from "../../lib/image-view-size";
 import { fromChatModelText } from "../../model-text/notes/from-chat-model-text";
 import {
   withHandOffCalls,
@@ -478,6 +484,11 @@ export namespace SessionMessage {
     /** The name of the computer that wrote each message another one wrote. */
     onOtherComputer?: ReadonlyMap<StoreId.Message, string>;
     /**
+     * The attached pictures this request sends, each file's `filePath` to a
+     * `data:` URL of it. One left out is named by its path alone.
+     */
+    pictures?: ReadonlyMap<string, string>;
+    /**
      * How a host path is spelled where the agent's shell will read it,
      * which is the same path on macOS and Linux and `/c/Users/...` for
      * `C:\Users\...` on Windows.
@@ -567,6 +578,7 @@ export namespace SessionMessage {
       chatsCopy,
       onNote,
       onOtherComputer,
+      pictures,
       shellPath,
       workspaceRoot,
     }: ModelNoteOptions = {},
@@ -806,6 +818,7 @@ export namespace SessionMessage {
           const said = note(message.parts, {
             attachmentsDir,
             chatsCopy,
+            pictures,
             shellPath,
             stateNote,
             workspaceRoot,
@@ -863,6 +876,7 @@ export namespace SessionMessage {
             parts.push({ text: "</user_message>", type: "text" });
           }
           parts.push(...injectedParts);
+          parts.push(...shownPictures(message.parts, { pictures }));
         }
       }
 
@@ -974,19 +988,22 @@ const USER_TURN_NOTES = [
     if (data.files.length === 0) {
       return undefined;
     }
-    const attachmentDescriptions = data.files
-      .map(
-        (file) =>
-          `- \`${neutralizeTags(file.agentPath === undefined ? attachmentPathForModel(file.filePath, options) : inLocalCopy(file.agentPath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})`,
-      )
-      .join("\n");
+    const attachmentDescriptions = data.files.map(
+      (file) =>
+        `- \`${neutralizeTags(file.agentPath === undefined ? attachmentPathForModel(file.filePath, options) : inLocalCopy(file.agentPath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})${shownAt(file, options)}`,
+    );
+    if (data.files.some((file) => pictureOf(file, options) !== undefined)) {
+      attachmentDescriptions.push(
+        "You can already see each picture marked as shown below, unless a line in its place says it was left out. Read a picture you can see only to zoom in with `region`.",
+      );
+    }
     const intro = data.picked
       ? pickedFilesModelLine(data.picked)
       : "The user uploaded these files with this message. They are now available at the paths listed below.";
     return dedent`
       <uploaded_files>
       ${intro} Assume they are directly relevant to the user's request.
-      ${attachmentDescriptions}
+      ${attachmentDescriptions.join("\n")}
       </uploaded_files>
     `;
   }),
@@ -1046,6 +1063,54 @@ const USER_TURN_NOTES = [
     branchedFromModelNote(data, shellPath),
   ),
 ];
+
+/** The `data:` URL a request sends an attached picture as, if it sends it. */
+function pictureOf(
+  file: SessionMessageDataPart.FileAttachmentDataPart,
+  { pictures }: SessionMessage.ModelNoteOptions,
+): string | undefined {
+  return file.shown && pictures?.get(file.filePath);
+}
+
+/**
+ * What an attached file's line adds when the request sends the picture: the
+ * size the model is shown it at, which is the pixel space `read_file` takes a
+ * `region` in.
+ */
+function shownAt(
+  file: SessionMessageDataPart.FileAttachmentDataPart,
+  options: SessionMessage.ModelNoteOptions,
+): string {
+  if (!file.shown || pictureOf(file, options) === undefined) {
+    return "";
+  }
+  const { height, width } = file.shown;
+  const view = imageViewSize({ height, limits: PREVIEW_LIMITS, width });
+  return `, shown below at ${view.width}x${view.height}${view.width === width && view.height === height ? "" : `, scaled down from ${width}x${height} on disk`}`;
+}
+
+/** The attached pictures a request sends with a message, in the order its note lists them. */
+function shownPictures(
+  parts: readonly SessionMessagePart.Type[],
+  options: SessionMessage.ModelNoteOptions,
+): FileUIPart[] {
+  return parts.flatMap((part) =>
+    part.type === "data-attachments"
+      ? part.data.files.flatMap((file) => {
+          const url = pictureOf(file, options);
+          return url === undefined
+            ? []
+            : [
+                {
+                  mediaType: url.slice("data:".length, url.indexOf(";")),
+                  type: "file" as const,
+                  url,
+                },
+              ];
+        })
+      : [],
+  );
+}
 
 /** A kept path in the workspace folder's chats, named where this computer keeps them (`chatsCopy`). */
 function inLocalCopy(

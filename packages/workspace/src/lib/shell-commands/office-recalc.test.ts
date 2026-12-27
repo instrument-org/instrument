@@ -20,6 +20,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 /** Stands in for the seconds LibreOffice takes, and what it writes. */
 const soffice = vi.hoisted(() => ({
   during: undefined as (() => Promise<void>) | undefined,
+  exported: undefined as Uint8Array | undefined,
 }));
 vi.mock(import("../office/install"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -39,7 +40,9 @@ vi.mock(import("../office/run"), async (importOriginal) => ({
     const outDir = args[args.indexOf("--outdir") + 1] ?? "";
     const input = args.at(-1) ?? "";
     const target = path.join(outDir, `${path.parse(input).name}.${to}`);
-    await fs.copyFile(input, target);
+    await (soffice.exported
+      ? fs.writeFile(target, soffice.exported)
+      : fs.copyFile(input, target));
     await soffice.during?.();
     return { exitCode: 0, stderr: "", stdout: "" } as never;
   },
@@ -110,6 +113,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   soffice.during = undefined;
+  soffice.exported = undefined;
   await fs.rm(docs, { force: true, recursive: true });
   await fs.mkdir(docs);
 });
@@ -127,6 +131,19 @@ it("writes nothing over a workbook saved while LibreOffice ran", async () => {
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toMatchInlineSnapshot(`
     "office: budget.xlsx was changed while it was being recalculated, so nothing was written; run it again.
+    "
+  `);
+});
+
+it("lists each saved value it corrected", async () => {
+  const total = (value: number) =>
+    workbook(`<row r="1"><c r="A1"><f>4850+24150</f><v>${value}</v></c></row>`);
+  await fs.writeFile(path.join(docs, "budget.xlsx"), total(28_600));
+  soffice.exported = total(29_000);
+  const result = await run("office recalc budget.xlsx");
+  expect(result.stdout).toMatchInlineSnapshot(`
+    "✓ budget.xlsx  1 formula recalculated, 1 saved value was out of date, values written, the rest of the file left as it was
+      Budget!A1  28600 -> 29000
     "
   `);
 });

@@ -1,12 +1,12 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
 import {
-  decodeKeyFile,
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
   keyFileDeserializer,
   keyFileName,
-  keyFileSerializer,
+  keyFileWriter,
+  readSealed,
 } from "@/electron-main/lib/key-file";
 import { buildDefaultPlatformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -117,17 +117,19 @@ function parseSessionState(raw: unknown): SessionState {
  * workspace's keys folder holds, read without opening it as a store. Empty
  * when it holds none or the file cannot be read.
  */
-export function readBearerTokensIn(keysDir: string): Record<string, string> {
+export async function readBearerTokensIn(
+  keysDir: string,
+): Promise<Record<string, string>> {
   let value: string;
   try {
-    value = fs.readFileSync(
+    value = await fs.promises.readFile(
       path.join(keysDir, keyFileName(KEY_STORE_NAMES.session)),
       "utf8",
     );
   } catch {
     return {};
   }
-  const parsed = SessionStateSchema.safeParse(decodeSessionFile(value));
+  const parsed = SessionStateSchema.safeParse(await decodeSessionFile(value));
   if (!parsed.success) {
     return {};
   }
@@ -137,9 +139,9 @@ export function readBearerTokensIn(keysDir: string): Record<string, string> {
 }
 
 /** A session file's JSON: plaintext in dev, safeStorage ciphertext otherwise. */
-function decodeSessionFile(value: string): unknown {
+async function decodeSessionFile(value: string): Promise<unknown> {
   try {
-    return JSON.parse(decodeKeyFile(value));
+    return JSON.parse(await readSealed(value));
   } catch (error) {
     logger.error(error);
     return undefined;
@@ -159,7 +161,7 @@ export const getSessionStore = (): Store<SessionState> => {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.session,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log: logger,
         name: KEY_STORE_NAMES.session,

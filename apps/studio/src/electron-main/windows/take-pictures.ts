@@ -1,4 +1,5 @@
 import { captureFrame } from "@/electron-main/browser-view/capture-frame";
+import { captureScale } from "@/electron-main/lib/captured-pixels";
 import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { type Rectangle, webContents, type WebContents } from "electron";
@@ -68,7 +69,7 @@ export async function takeWindowPictures(
   if (!image || at === undefined) {
     return null;
   }
-  // The frame comes in the screen's own pixels.
+  // The frame is measured in the window's points, give or take a rounding.
   const scale = image.getSize().width / whole.width;
   const taken = begun.map(({ rect, ...each }) => {
     const cut = image.crop({
@@ -80,7 +81,10 @@ export async function takeWindowPictures(
       x: Math.round((rect.x - whole.x) * scale),
       y: Math.round((rect.y - whole.y) * scale),
     });
-    const width = Math.min(WIDTH, cut.getSize().width);
+    const width = Math.min(
+      WIDTH,
+      Math.round(cut.getSize().width * captureScale(cut)),
+    );
     return {
       ...each,
       jpeg: cut.resize({ quality: "good", width }).toJPEG(QUALITY),

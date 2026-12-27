@@ -10,7 +10,9 @@ const mockApp = {
 };
 
 const mockSafeStorage = {
-  isEncryptionAvailable: vi.fn().mockReturnValue(false),
+  encryptStringAsync: vi.fn(() =>
+    Promise.reject(new Error("Encryption is not available")),
+  ),
 };
 
 const mockShell = {

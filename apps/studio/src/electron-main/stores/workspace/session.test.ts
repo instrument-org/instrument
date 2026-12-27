@@ -11,9 +11,13 @@ vi.mock("@electron-toolkit/utils", () => ({ is: { dev: false } }));
 vi.mock("electron", () => ({
   default: {},
   safeStorage: {
-    decryptString: (buffer: Buffer) => buffer.toString("utf8"),
-    encryptString: (text: string) => Buffer.from(text, "utf8"),
-    isEncryptionAvailable: () => true,
+    decryptStringAsync: (buffer: Buffer) =>
+      Promise.resolve({
+        result: buffer.toString("utf8"),
+        shouldReEncrypt: false,
+      }),
+    encryptStringAsync: (text: string) =>
+      Promise.resolve(Buffer.from(text, "utf8")),
   },
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -43,6 +47,23 @@ function readEncrypted(): unknown {
   );
 }
 
+/** The session store's module, as a launch past its keyring loads it. */
+async function load() {
+  const { openKeyring } = await import("@/electron-main/lib/key-file");
+  const { rememberStoreReads } = await import("@/electron-main/stores/store");
+  await openKeyring([path.join(dir.value, "session.json.enc")]);
+  rememberStoreReads(() => true);
+  return import("./session");
+}
+
+/** What is on disk once every write is. */
+async function saved() {
+  const { flushStoreWrites } = await import("@/electron-main/stores/store");
+  await new Promise(setImmediate);
+  flushStoreWrites();
+  return readEncrypted();
+}
+
 beforeEach(() => {
   dir.value = fs.mkdtempSync(path.join(os.tmpdir(), "session-store-"));
   vi.resetModules();
@@ -59,37 +80,37 @@ describe("session store", () => {
       providerAccessToken: "google-access",
       providerRefreshToken: "google-refresh",
     });
-    const { getSessionStore } = await import("./session");
+    const { getSessionStore } = await load();
 
     expect(getSessionStore().store).toEqual({
       apiBearerTokens: { "https://api.example": "bearer" },
     });
-    expect(readEncrypted()).toEqual({
+    expect(await saved()).toEqual({
       apiBearerTokens: { "https://api.example": "bearer" },
     });
   });
 
   it("keeps the old keys out of later writes", async () => {
     writeEncrypted({ apiBearerTokens: {}, providerIdToken: "id" });
-    const { getSessionStore, setSessionToken } = await import("./session");
+    const { getSessionStore, setSessionToken } = await load();
     getSessionStore();
 
     setSessionToken("https://api.example", "next");
 
-    expect(readEncrypted()).toEqual({
+    expect(await saved()).toEqual({
       apiBearerTokens: { "https://api.example": "next" },
     });
   });
 
   it("moves an earlier build's one token under the build's own server", async () => {
     writeEncrypted({ apiBearerToken: "bearer" });
-    const { getSessionStore, getSessionToken } = await import("./session");
+    const { getSessionStore, getSessionToken } = await load();
 
     expect(getSessionToken("https://api.example")).toBe("bearer");
     expect(getSessionStore().store).toEqual({
       apiBearerTokens: { "https://api.example": "bearer" },
     });
-    expect(readEncrypted()).toEqual({
+    expect(await saved()).toEqual({
       apiBearerTokens: { "https://api.example": "bearer" },
     });
   });
@@ -99,14 +120,14 @@ describe("session store", () => {
       apiBearerToken: "older",
       apiBearerTokens: { "https://api.example": "newer" },
     });
-    const { getSessionToken } = await import("./session");
+    const { getSessionToken } = await load();
 
     expect(getSessionToken("https://api.example")).toBe("newer");
   });
 
   it("keeps each server's sign-in apart", async () => {
     const { forgetSessionToken, getSessionToken, setSessionToken } =
-      await import("./session");
+      await load();
 
     setSessionToken("https://api.example", "production");
     setSessionToken("https://staging.example", "staging");
@@ -114,7 +135,7 @@ describe("session store", () => {
 
     expect(getSessionToken("https://api.example")).toBeUndefined();
     expect(getSessionToken("https://staging.example")).toBe("staging");
-    expect(readEncrypted()).toEqual({
+    expect(await saved()).toEqual({
       apiBearerTokens: { "https://staging.example": "staging" },
     });
   });
@@ -127,13 +148,13 @@ describe("session store", () => {
         "https://staging.api.tryinstrument.com": "staging-before",
       },
     });
-    const { getSessionToken } = await import("./session");
+    const { getSessionToken } = await load();
 
     expect(getSessionToken("https://api.instrument.work")).toBe("production");
     expect(getSessionToken("https://staging.api.instrument.work")).toBe(
       "staging-now",
     );
-    expect(readEncrypted()).toEqual({
+    expect(await saved()).toEqual({
       apiBearerTokens: {
         "https://api.instrument.work": "production",
         "https://api.tryinstrument.com": "production",
@@ -147,12 +168,12 @@ describe("session store", () => {
     writeEncrypted({
       apiBearerTokens: { "https://api.tryinstrument.com": "production" },
     });
-    const { forgetSessionToken, getSessionToken } = await import("./session");
+    const { forgetSessionToken, getSessionToken } = await load();
 
     forgetSessionToken("https://api.instrument.work");
 
     expect(getSessionToken("https://api.instrument.work")).toBeUndefined();
-    expect(readEncrypted()).toEqual({ apiBearerTokens: {} });
+    expect(await saved()).toEqual({ apiBearerTokens: {} });
   });
 
   it("reads another workspace's bearer tokens without opening its store", async () => {
@@ -160,12 +181,14 @@ describe("session store", () => {
       apiBearerToken: "elsewhere",
       apiBearerTokens: { "https://staging.example": "staging" },
     });
-    const { readBearerTokensIn } = await import("./session");
+    const { readBearerTokensIn } = await load();
 
-    expect(readBearerTokensIn(dir.value)).toEqual({
+    expect(await readBearerTokensIn(dir.value)).toEqual({
       "https://api.example": "elsewhere",
       "https://staging.example": "staging",
     });
-    expect(readBearerTokensIn(path.join(dir.value, "missing"))).toEqual({});
+    expect(await readBearerTokensIn(path.join(dir.value, "missing"))).toEqual(
+      {},
+    );
   });
 });

@@ -2133,7 +2133,7 @@ function assembleBuilt(out, dir) {
   const named = readdirSync(main).some(
     (file) =>
       file.endsWith(".js") &&
-      /previewName: "[^"]+"/.test(readFileSync(path.join(main, file), "utf8")),
+      /previewName:\s*["`][^"`]+["`]/.test(readFileSync(path.join(main, file), "utf8")),
   );
   if (!named) {
     fail(

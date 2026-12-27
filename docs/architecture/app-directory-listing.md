@@ -9,7 +9,7 @@ The directory is [`packages/directory/services/`](../../packages/directory/servi
 A service's folder, `services/<slug>/`, has everything about it:
 
 - `service.json`: its row, described by `AppCatalogEntrySchema` in [`catalog.ts`](../../packages/workspace/src/lib/apps/catalog.ts).
-- `icon.svg` or `icon.png`, `icon.json` (where the icon came from, its license, and its `look`, which Studio's `directory-icons:measure` writes) and `cutout.png` (the icon cut from its tile for a dark plate, written by the same script).
+- `icon.svg` or `icon.webp`, `icon.json` (where the icon came from, its license, and its `look`, which Studio's `directory-icons:measure` writes) and `cutout.webp` (the icon cut from its tile for a dark plate, written by the same script).
 - `scripts/`: a Mac app's scripts, one file each, named from its `service.json` by `script` (`"script": "scripts/today.applescript"`). Only the scripts a build ships run; a served directory never adds or changes one.
 
 [`assemble-directory.ts`](../../packages/directory/scripts/assemble-directory.ts) puts the folders together, in slug order, into the one file the app builds in and the API serves (the package's `catalog-seed.json`, never committed), with a `revision`: when an entry last changed, by the newest commit that touched one, so it only moves forward. Install runs it, and so do the test runs and the Studio build, so an edit is read without a step of its own. Adding a service is adding its folder; removing one is removing it.

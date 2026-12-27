@@ -36,7 +36,9 @@ export function taskEventModelNote(
                   ? `is on another computer: ${event.ended ?? "It took it"}`
                   : `has not started: ${event.ended ?? "The other computer has not started it"}`
                 : event.needs && event.needs.length > 0
-                  ? "is waiting on you"
+                  ? data.quiet
+                    ? "is waiting on the user"
+                    : "is waiting on you"
                   : event.ended
                     ? `was ${asClause(event.ended)}`
                     : "finished a turn";
@@ -132,6 +134,19 @@ export function taskEventModelNote(
       ? `\nStill open on your own card, unanswered: ${chatQuestions.map((question) => `"${question}"`).join(", ")}.`
       : "";
 
+  const anyWaiting = data.events.some(
+    (event) => event.needs && event.needs.length > 0,
+  );
+
+  // Ended on a folder card, which tells the user what the task needs.
+  if (data.quiet && anyWaiting) {
+    return systemNote`
+      A task you created is waiting on the user:
+      ${lines.join("\n")}
+      This note did not wake you. The card already tells the user which folder and why, and their answer on it wakes the task, so leave it unsaid unless they ask, and don't ask for the folder yourself. Words in the chat open no folder: if they say yes here, point them to the card. If they want the work done without the folder, tell the task with \`${TASK_COMMAND.name} send <id>\`.
+    `;
+  }
+
   // One of several started together, written while the rest work on. It wakes
   // nobody, and is read by whichever turn comes next.
   const stillWorking = data.stillWorking?.join(", ");
@@ -212,9 +227,6 @@ export function taskEventModelNote(
   }
 
   const waiting = data.events.every(
-    (event) => event.needs && event.needs.length > 0,
-  );
-  const anyWaiting = data.events.some(
     (event) => event.needs && event.needs.length > 0,
   );
   const anyTabs = data.events.some(

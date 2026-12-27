@@ -43,7 +43,7 @@ import { requestDownload } from "./mac-native";
 import { fullMainState, pushMainStateChanges } from "./main-state-sources";
 import { followPrivateChats } from "./private-chats-from-host";
 import { flushKeptState } from "../stores/workspace/kept-state";
-import { writeSessionCookiesNow } from "../browser-view/session-cookies";
+import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
 import { rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
@@ -427,7 +427,6 @@ function handleWorkspaceQuit(
           flushKeptState();
           saveUnsavedDrafts();
           writeTabGroupsFileNow();
-          writeSessionCookiesNow();
           writeDeviceStatusClosed();
           // The log's last lines, this stage's among them, go out on main's
           // event loop, which `app.exit` ends: they get a moment to land.
@@ -488,7 +487,11 @@ function handleWorkspaceQuit(
           );
         }),
         stopAgents: fromPromise(quitStages.stopAgents),
-        stopServices: fromPromise(quitStages.stopServices),
+        // The cookies are encrypted, which takes a turn the exit doesn't
+        // have. The pages are closed by now, so no site changes one after.
+        stopServices: fromPromise(async () => {
+          await Promise.all([writeSessionCookies(), quitStages.stopServices()]);
+        }),
       },
       delays: {
         agentsStop: STOP_AGENTS_FOR_QUIT_MS,

@@ -116,6 +116,10 @@ describe("brokenLinksIn", () => {
     ["a task, which this cannot look up", "[t](instrument://task/t9)"],
     ["a chat by a prefix", "[it](instrument://chat/abc_)"],
     [
+      "a link to several tabs",
+      "[both](instrument://files?group=Jar&left=https%3A%2F%2Fexample.com%2F&right=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FJar)",
+    ],
+    [
       "a link inside code",
       "Write `[x](missing.md)` and\n```md\n[y](gone.md)\n```",
     ],

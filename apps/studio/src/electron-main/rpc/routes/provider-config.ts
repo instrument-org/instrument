@@ -17,6 +17,7 @@ import {
   videoModelNames,
 } from "@instrument-org/ai-gateway/electron";
 import { type AIProviderConfigId } from "@instrument-org/shared";
+import { hasKeyring } from "@/electron-main/lib/keyring";
 import { safeStorage } from "electron";
 import { z } from "zod";
 
@@ -125,8 +126,8 @@ const safeStorageInfo = base
       isAvailable: z.boolean(),
     }),
   )
-  .handler(() => {
-    const isAvailable = safeStorage.isEncryptionAvailable();
+  .handler(async () => {
+    const isAvailable = await hasKeyring();
     const backend =
       process.platform === "linux"
         ? safeStorage.getSelectedStorageBackend()

@@ -199,7 +199,7 @@ describe("createAgentBrowserCommand", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/^# agent-browser in Instrument\n/);
-    expect(result.stdout).toContain("## The core loop");
+    expect(result.stdout).toContain("## Reading a page");
   });
 
   it("prints one of the guide's references alone with --ref", async () => {

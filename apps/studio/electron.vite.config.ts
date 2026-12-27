@@ -18,6 +18,10 @@ import { recordBundledPackages } from "./electron-builder/bundled-packages";
 import { licenseComments } from "./electron-builder/license-comments";
 import { noElectronInWorkspace } from "./electron-builder/no-electron-in-workspace";
 import { recordStartupBundle } from "./electron-builder/startup-bundle";
+import {
+  embeddedWasm,
+  oneCopyOfViewerData,
+} from "./electron-builder/viewer-data";
 import { cacheTransforms, transformSalt } from "./scripts/dev-transform-cache";
 import { projectIconFill } from "./scripts/project-icon-fill";
 import { contentSecurityPolicyMeta } from "./src/content-security-policy";
@@ -124,6 +128,17 @@ const previewDefine = {
 const oneByteOutput = {
   charset: "ascii",
   comments: { annotation: true, jsdoc: false, legal: true },
+} satisfies Rolldown.OutputOptions;
+
+// What main and the renderer ship: compressed, with every name kept, so a stack
+// or a profile from someone's computer reads without its source map.
+const builtOutput = {
+  ...oneByteOutput,
+  minify: {
+    codegen: { removeWhitespace: true },
+    compress: { keepNames: { class: true, function: true } },
+    mangle: false,
+  },
 } satisfies Rolldown.OutputOptions;
 
 let stagingCounter = 0;
@@ -269,9 +284,10 @@ function copyVendorAssets(): Plugin {
  * back to `new URL("…wasm", import.meta.url)`, so the build emits its wasm
  * into the renderer's assets, but every viewer is handed the vendor host's
  * copy before it parses (`client/lib/document-viewers.ts`), workers included,
- * so the emitted ones are never fetched. Only an asset byte-identical to a
- * vendored engine goes. Registered on the renderer and its workers, since
- * either can emit one.
+ * so the emitted ones are never fetched. The Excel library's chart engines it
+ * also embeds, and reads from there (`embeddedWasm`). Only an asset
+ * byte-identical to a vendored or embedded engine goes. Registered on the
+ * renderer and its workers, since either can emit one.
  */
 function dropViewerWasmCopies(): Plugin {
   let engines: Buffer[] | undefined;
@@ -279,9 +295,12 @@ function dropViewerWasmCopies(): Plugin {
     apply: "build",
     enforce: "post",
     async generateBundle(_options, bundle) {
-      engines ??= await Promise.all(
-        viewerWasm().map(({ from }) => fs.readFile(from)),
-      );
+      engines ??= [
+        ...(await Promise.all(
+          viewerWasm().map(({ from }) => fs.readFile(from)),
+        )),
+        ...(await embeddedWasm()),
+      ];
       for (const [fileName, output] of Object.entries(bundle)) {
         if (output.type !== "asset" || !fileName.endsWith(".wasm")) {
           continue;
@@ -293,6 +312,37 @@ function dropViewerWasmCopies(): Plugin {
       }
     },
     name: "drop-viewer-wasm-copies",
+  };
+}
+
+/**
+ * Drops each font's older formats where the build has it as WOFF2 too. The
+ * packages' stylesheets list WOFF2 first and Chromium takes the first format
+ * it reads, so the others, kept for old browsers, are never fetched.
+ */
+function dropOldFontFormats(): Plugin {
+  const nameOf = (asset: Rolldown.OutputAsset) => asset.names[0] ?? "";
+  return {
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const assets = Object.values(bundle).filter(
+        (output) => output.type === "asset",
+      );
+      const woff2 = new Set(
+        assets.map(nameOf).filter((name) => name.endsWith(".woff2")),
+      );
+      for (const asset of assets) {
+        const name = nameOf(asset);
+        if (
+          /\.(?:woff|ttf)$/.test(name) &&
+          woff2.has(name.replace(/\.\w+$/, ".woff2"))
+        ) {
+          delete bundle[asset.fileName];
+        }
+      }
+    },
+    name: "drop-old-font-formats",
   };
 }
 
@@ -551,7 +601,7 @@ export default defineConfig(({ command }) => {
             }
             warn(warning);
           },
-          output: oneByteOutput,
+          output: isProduction ? builtOutput : oneByteOutput,
         },
         sourcemap: isProduction,
         watch: freezeNative ? null : {}, // Rebuild and relaunch on a source change
@@ -641,7 +691,7 @@ export default defineConfig(({ command }) => {
             browser: path.join(process.cwd(), "src/index.html"),
           },
           output: {
-            ...oneByteOutput,
+            ...(isProduction ? builtOutput : oneByteOutput),
             // What the window loads before it can draw, as one file. Left to
             // itself, the build cuts the startup graph into a few hundred
             // chunks by which lazy screens share them, and every one is a
@@ -724,7 +774,9 @@ export default defineConfig(({ command }) => {
           : babel({ presets: [reactCompilerPreset()] }),
         tailwindcss(),
         xlsxWorkerDom(),
+        oneCopyOfViewerData(),
         dropViewerWasmCopies(),
+        dropOldFontFormats(),
         licenseComments(),
         excalidrawFonts(),
         ...(isProduction
@@ -769,10 +821,11 @@ export default defineConfig(({ command }) => {
         format: "es",
         plugins: () => [
           xlsxWorkerDom(),
+          oneCopyOfViewerData(),
           dropViewerWasmCopies(),
           licenseComments(),
         ],
-        rollupOptions: { output: oneByteOutput },
+        rollupOptions: { output: isProduction ? builtOutput : oneByteOutput },
       },
     },
   };

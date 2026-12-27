@@ -82,7 +82,7 @@ export async function guideKeychainPrompt({
   stillAsks,
 }: {
   /** Reads safeStorage, which puts up the Mac's prompt; whether it can be used. */
-  readKeychain: () => boolean;
+  readKeychain: () => Promise<boolean>;
   /** Whether a later launch's read would ask again, as after an Allow. */
   stillAsks: () => Promise<boolean>;
   relaunch?: () => void;
@@ -96,7 +96,7 @@ export async function guideKeychainPrompt({
     return;
   }
   let alert: typeof DENIED_ALERT | typeof ALLOWED_ONCE_ALERT;
-  if (!readKeychain()) {
+  if (!(await readKeychain())) {
     alert = DENIED_ALERT;
   } else if (await stillAsks()) {
     alert = ALLOWED_ONCE_ALERT;

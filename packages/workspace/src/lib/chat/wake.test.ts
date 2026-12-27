@@ -2,7 +2,7 @@ import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { RESTARTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
 import { publisher } from "../../rpc/publisher";
@@ -35,6 +35,9 @@ import {
 import { hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
+/** How long a wake waits for more news, which a case that needs one still waiting lengthens. */
+const wait = vi.hoisted(() => ({ ms: 20 }));
+
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
   const original = await importOriginal();
@@ -43,7 +46,7 @@ vi.mock(import("./wake-queue"), async (importOriginal) => {
     enqueueWake: (wake) =>
       original.enqueueWake({
         ...wake,
-        debounceMs: wake.debounceMs && Math.min(wake.debounceMs, 20),
+        debounceMs: wake.debounceMs && wait.ms,
       }),
   };
 });
@@ -195,6 +198,79 @@ async function saidByTask(
   if (written.isErr()) {
     throw written.error;
   }
+}
+
+/** A turn of the task's own that ended on asking for a folder or an app, whose card is up. */
+async function askedByTask(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  kind: "app" | "folder",
+  target: string,
+) {
+  const reason = "So I can list what is there.";
+  const at = new Date(2026, 9, 13, 9, 0);
+  const messageId = StoreId.newMessageId();
+  const partId = StoreId.newPartId();
+  const written = await ChatWrites.saveMessageWithParts(
+    {
+      id: messageId,
+      metadata: {
+        createdAt: at,
+        finishReason: "tool-calls",
+        modelId: "glm-5.3-flash",
+        providerId: "openai-compatible",
+        sessionId,
+      },
+      parts: [
+        {
+          input: { kind, reason, target },
+          metadata: {
+            createdAt: at,
+            endedAt: at,
+            id: partId,
+            messageId,
+            sessionId,
+          },
+          output: { kind, state: "asked", target },
+          state: "output-available",
+          toolCallId: "call_ask",
+          type: "tool-ask_permission",
+        },
+      ],
+      role: "assistant",
+    },
+    chatId,
+  );
+  if (written.isErr()) {
+    throw written.error;
+  }
+  await recordAsk(
+    { chatId, partId, reason, sessionId, signal: undefined },
+    kind,
+    target,
+  );
+}
+
+/** The task notes in the chat, once there are `count`. */
+async function partsIn(chatId: ChatId, count: number) {
+  return vi.waitFor(async () => {
+    const messages = await ChatReads.transcript({
+      chatId,
+      sessionId: sessionOfChat(chatId) ?? StoreId.newSessionId(),
+    });
+    const parts = messages
+      ._unsafeUnwrap()
+      .flatMap((message) => message.parts)
+      .flatMap((part) => (part.type === "data-taskEvent" ? [part.data] : []));
+    expect(parts).toHaveLength(count);
+    // Named last changed first, which for tasks made together is whichever
+    // the clock ticked between.
+    return parts.map((part) =>
+      part.stillWorking
+        ? { ...part, stillWorking: part.stillWorking.toSorted() }
+        : part,
+    );
+  }, 5000);
 }
 
 describe("a stopped task", () => {
@@ -516,9 +592,84 @@ describe("a task whose turn ended on a card", () => {
       Nobody typed anything; this note is why you are awake. Give one waiting on you what you can with \`instrument task send\`, ask the user in one message for the rest, and send it their answer with \`instrument task send <id> --answer\`, which adds what they picked or wrote on your card as they gave it; weigh what it asks of them against what they asked for, and never send it back for a check the user did not ask for. An app it needs is yours to set up and connect with \`connect_app\`; once the note says it is connected, \`instrument task send\` the task on rather than doing its work yourself.
       </instrument-system-note>"
     `);
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toHaveLength(1);
+    });
     expect(
       await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
     ).toEqual({ kind: "waiting", line: "Waiting for your OK to use “Pantry”" });
+  });
+
+  it("leaves the chat a note and starts no turn when the turn ended by asking for the folder", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    await askedByTask(chatId, taskSession, "folder", "/Users/me/Pantry");
+
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+
+    expect(await partsIn(chatId, 1)).toMatchObject([
+      {
+        events: [
+          {
+            needs: [
+              "folder: /Users/me/Pantry, on the card in this chat waiting for the person's answer, which wakes it",
+            ],
+          },
+        ],
+        quiet: true,
+      },
+    ]);
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    expect(wakesOf(chatId)).toEqual([]);
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
+    ).toMatchObject({ kind: "waiting" });
+  });
+
+  // The stall was noticed just before the turn ended, and still waits out the
+  // debounce as the quiet note is written.
+  it("takes back the news that it stalled, and still tells of another's", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const other = await chatTaskFor(chatId, { title: "Sort the inbox" });
+    const stalled = (sessionId: StoreId.Session) => ({
+      sessionId,
+      status: "overdue" as const,
+      title: "",
+    });
+    wait.ms = 60_000;
+    onTestFinished(() => {
+      wait.ms = 20;
+    });
+    wakeChatWithTaskEvent(chatId, stalled(taskSession), workspaceRef);
+    await askedByTask(chatId, taskSession, "folder", "/Users/me/Pantry");
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+    await partsIn(chatId, 1);
+    await vi.waitFor(() => {
+      expect(hasWakeOnItsWay(chatId)).toBe(false);
+    });
+
+    wakeChatWithTaskEvent(chatId, stalled(taskSession), workspaceRef);
+    wakeChatWithTaskEvent(chatId, stalled(other), workspaceRef);
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+    await partsIn(chatId, 2);
+    wait.ms = 20;
+    wakeChatWithTaskEvent(chatId, stalled(other), workspaceRef);
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toMatchObject([{ sessionId: other }]);
+    });
+  });
+
+  // Its task often has other work the chat can send it back to.
+  it("wakes the chat when the turn ended by asking for a Mac app", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    await askedByTask(chatId, taskSession, "app", "Notes");
+
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+
+    const [part] = await partsIn(chatId, 1);
+    expect(part).not.toHaveProperty("quiet");
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toHaveLength(1);
+    });
   });
 });
 
@@ -883,6 +1034,12 @@ describe("tasks started together", () => {
     publisher.publish("session.done", { id: chatId, sessionId });
   }
 
+  async function asksForPantry(chatId: ChatId, sessionId: StoreId.Session) {
+    await askedByTask(chatId, sessionId, "folder", "/Users/me/Pantry");
+    atWork.delete(sessionId);
+    publisher.publish("session.done", { id: chatId, sessionId });
+  }
+
   function stopped(
     chatId: ChatId,
     sessionId: StoreId.Session,
@@ -898,28 +1055,6 @@ describe("tasks started together", () => {
       },
       sessionId,
     });
-  }
-
-  /** The task notes in the chat, once there are `count`. */
-  async function partsIn(chatId: ChatId, count: number) {
-    return vi.waitFor(async () => {
-      const messages = await ChatReads.transcript({
-        chatId,
-        sessionId: sessionOfChat(chatId) ?? StoreId.newSessionId(),
-      });
-      const parts = messages
-        ._unsafeUnwrap()
-        .flatMap((message) => message.parts)
-        .flatMap((part) => (part.type === "data-taskEvent" ? [part.data] : []));
-      expect(parts).toHaveLength(count);
-      // Named last changed first, which for tasks made together is whichever
-      // the clock ticked between.
-      return parts.map((part) =>
-        part.stillWorking
-          ? { ...part, stillWorking: part.stillWorking.toSorted() }
-          : part,
-      );
-    }, 5000);
   }
 
   it("wake the chat once, as the last of them finishes, for what all of them found", async () => {
@@ -978,6 +1113,58 @@ describe("tasks started together", () => {
       stillWorking: ["t2", "t3"],
     });
     expect(part).not.toHaveProperty("quiet");
+  });
+
+  it("leave one waiting on a folder card out of those the last one's wake says are through", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await asksForPantry(chatId, tasks[0]);
+    await partsIn(chatId, 1);
+    await finishes(chatId, tasks[1], "The inbox is sorted.");
+    await partsIn(chatId, 2);
+    expect(wakesOf(chatId)).toEqual([]);
+
+    await finishes(chatId, tasks[2], "Nine shelves.");
+    expect(
+      (await partsIn(chatId, 3)).map(({ earlier, quiet, stillWorking }) => ({
+        earlier,
+        quiet,
+        stillWorking,
+      })),
+    ).toEqual([
+      { quiet: true, stillWorking: ["t2", "t3"] },
+      { quiet: true, stillWorking: ["t3"] },
+      { earlier: ["t2"] },
+    ]);
+  });
+
+  it("wake nothing for a folder card while one works on, though another finished before it", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+
+    await asksForPantry(chatId, tasks[1]);
+    expect((await partsIn(chatId, 2)).at(-1)).toMatchObject({
+      quiet: true,
+      stillWorking: ["t3"],
+    });
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    expect(wakesOf(chatId)).toEqual([]);
+  });
+
+  it("wake the chat for the finished ones when the last ends on a folder card", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+    await finishes(chatId, tasks[1], "The inbox is sorted.");
+    await partsIn(chatId, 2);
+
+    await asksForPantry(chatId, tasks[2]);
+    const last = (await partsIn(chatId, 3)).at(-1);
+    expect(last).toMatchObject({ earlier: ["t1", "t2"] });
+    expect(last).not.toHaveProperty("quiet");
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toHaveLength(1);
+    });
   });
 
   it("wake the chat for the finished ones when the person stops the last", async () => {

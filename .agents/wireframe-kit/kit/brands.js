@@ -1,5 +1,5 @@
 // Brand marks for the kit as data URIs, keyed by name. The services the app directory has
-// are its own icons (packages/directory/directory-icons, the PNGs at 80px): asana, calendly,
+// are its own icons (packages/directory/directory-icons, the WebPs at 80px): asana, calendly,
 // canva, figma, github, gmail, googlecalendar, googledrive, googlemeet, googlesheets, granola,
 // hubspot, linear, messenger, notion, outlook, posthog, slack, todoist, webex, whatsapp, yahoo
 // and zoom. Then airbnb, apple, google (the colored G on Studio's Google button: react-icons'

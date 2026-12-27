@@ -1,5 +1,5 @@
-import mockFs from "mock-fs";
 import { errAsync } from "neverthrow";
+import path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, waitFor } from "xstate";
@@ -19,6 +19,7 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import {
   executeToolCallMachine,
   saveStoppedToolCallPart,
@@ -93,13 +94,11 @@ describe("executeToolCallMachine", () => {
       },
     );
 
-    mockFs({
-      [MOCK_WORKSPACE_DIRS.chats]: { [taskConfig]: {} },
-      [MOCK_WORKSPACE_DIRS.work]: {
-        [taskConfig]: {
-          "nonexistent.js": "",
-          "test.txt": "Hello, world!",
-        },
+    await resetMockWorkspace({
+      [path.join(MOCK_WORKSPACE_DIRS.chats, taskConfig)]: {},
+      [path.join(MOCK_WORKSPACE_DIRS.work, taskConfig)]: {
+        "nonexistent.js": "",
+        "test.txt": "Hello, world!",
       },
     });
 
@@ -125,7 +124,6 @@ describe("executeToolCallMachine", () => {
   });
 
   afterEach(() => {
-    mockFs.restore();
     vi.clearAllMocks();
   });
 

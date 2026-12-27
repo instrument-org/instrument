@@ -31,23 +31,25 @@ const CATALOG_TAGS = {
 const CATALOG_CHAR_BUDGET = 8000;
 
 /**
- * Share of the description budget the skills kept whole may hold before the
- * reservation is given up.
+ * Most of the description budget the app's own skills, and the ones the
+ * person saved in it, may hold ahead of other agents' home directories.
  *
- * Two groups are kept whole ahead of the rest, the wider one first. The skills
- * the app ships are the ones a task needs to do its work at all, so they keep
- * their descriptions before any other agent's home directory does. Within them,
- * the skills named in prompts and tool descriptions are the ones the product
- * steers the model toward by name, and a description cut to the flat cap loses
- * the clause saying when to reach for it, which is the one clause the steering
- * depends on. Half leaves every other skill at least half of what the flat cap
- * alone would have given it; a group past that falls back to the narrower one,
- * then to the flat cap, rather than starving the rest.
+ * The skills named in prompts and tool descriptions come first and are kept
+ * whole: a description cut short loses the clause saying when to reach for the
+ * skill, which is the one clause that steering depends on. The others share
+ * what is left of the reserve, which holds every shipped one whole beside
+ * thirty skills from other agents (`skill-catalog.test.ts` holds the shipped
+ * descriptions to that). Named skills that alone are past the reserve get the
+ * flat cap like everyone else, so a long description cannot starve the rest.
  */
-const WHOLE_SKILL_RESERVE_SHARE = 0.5;
+const OWN_SKILLS_RESERVE_SHARE = 0.75;
 
-/** Sources whose skills ship with the app. */
-const BUNDLED_SOURCES = new Set<SkillSourceKind>([APP_NAME_SLUG, "system"]);
+/** Sources whose skills the app ships or the person saved in the app. */
+const OWN_SOURCES = new Set<SkillSourceKind>([
+  APP_NAME_SLUG,
+  "system",
+  "workspace",
+]);
 
 /**
  * Matched against `qualifiedName`, which is the plain name exactly when
@@ -70,7 +72,7 @@ const WRAPPER_COST =
  * Order the catalog lists skills in, and the order the names-only step keeps
  * them in: skills we ship or the user authored here outrank whatever a
  * co-installed agent left in the home directory, so those are the last to be
- * dropped. It has no say in description length; that is `BUNDLED_SOURCES` and
+ * dropped. It has no say in description length; that is `OWN_SOURCES` and
  * `NAMED_SKILLS`.
  */
 const SOURCE_PRIORITY: Record<SkillSourceKind, number> = {
@@ -104,15 +106,16 @@ interface SkillCatalog {
 }
 
 interface WeightedEntry {
-  bundled: boolean;
+  descriptionCost: number;
   named: boolean;
+  own: boolean;
 }
 
 /**
  * Render the agent-facing skill catalog within a character budget, degrading in
  * three steps: every description in full, then descriptions shortened to a fair
- * share of what is left (the app's own skills, or failing that the ones it
- * names by constant, keeping theirs whole while they fit), then names alone.
+ * share of what is left (the app's own skills ahead of the rest, up to
+ * `OWN_SKILLS_RESERVE_SHARE` of it), then names alone.
  */
 export function renderSkillCatalog(
   skills: SkillInfo[],
@@ -133,7 +136,7 @@ export function renderSkillCatalog(
         descriptionCost: escapedLength(description),
         // Stable identity, because catalog entries can be copied into persisted
         // messages and must not retarget when a namesake is installed later.
-        bundled: BUNDLED_SOURCES.has(skill.source),
+        own: OWN_SOURCES.has(skill.source),
         name: skill.id,
         named: NAMED_SKILLS.has(skill.qualifiedName),
         // Its own trailing newline, so the entry costs add up to `xml.length`
@@ -165,29 +168,11 @@ export function renderSkillCatalog(
   const nameOnlyCost = sum(entries.map((entry) => entry.nameOnlyCost));
   if (nameOnlyCost <= entryBudget) {
     const available = entryBudget - nameOnlyCost;
-    const reserveFits = (keep: (entry: WeightedEntry) => boolean) =>
-      sum(entries.filter(keep).map((entry) => entry.descriptionCost)) <=
-      available * WHOLE_SKILL_RESERVE_SHARE;
-    const keptWhole =
-      [
-        (entry: WeightedEntry) => entry.bundled || entry.named,
-        (entry: WeightedEntry) => entry.named,
-      ].find(reserveFits) ?? (() => false);
-    const reserved = sum(
-      entries.filter(keptWhole).map((entry) => entry.descriptionCost),
-    );
-    const cap = fairShareLength(
-      entries
-        .filter((entry) => !keptWhole(entry))
-        .map((entry) => entry.descriptionCost),
-      available - reserved,
-    );
+    const capFor = descriptionCaps(entries, available);
     return build(
       entries.map((entry) => ({
         ...entry,
-        shown: keptWhole(entry)
-          ? entry.description
-          : trimDescriptionToEscapedLength(entry.description, cap),
+        shown: trimDescriptionToEscapedLength(entry.description, capFor(entry)),
       })),
       0,
     );
@@ -208,6 +193,33 @@ export function renderSkillCatalog(
     kept.push({ ...entry, shown: "" });
   }
   return build(kept, omitted);
+}
+
+/** The longest description each entry may have for all of them to fit in `available`. */
+function descriptionCaps(
+  entries: WeightedEntry[],
+  available: number,
+): (entry: WeightedEntry) => number {
+  const costs = (group: WeightedEntry[]) =>
+    group.map((entry) => entry.descriptionCost);
+  const named = sum(costs(entries.filter((entry) => entry.named)));
+  const reserve = available * OWN_SKILLS_RESERVE_SHARE;
+  if (named > reserve) {
+    const cap = fairShareLength(costs(entries), available);
+    return () => cap;
+  }
+  const unnamed = entries.filter((entry) => !entry.named);
+  const own = costs(unnamed.filter((entry) => entry.own));
+  const others = costs(unnamed.filter((entry) => !entry.own));
+  const ownCap = Math.max(
+    fairShareLength(own, reserve - named),
+    // What the others leave unused goes to the app's own.
+    fairShareLength(costs(unnamed), available - named),
+  );
+  const ownShown = sum(own.map((cost) => Math.min(cost, ownCap)));
+  const othersCap = fairShareLength(others, available - named - ownShown);
+  return (entry) =>
+    entry.named ? Number.POSITIVE_INFINITY : entry.own ? ownCap : othersCap;
 }
 
 function build(

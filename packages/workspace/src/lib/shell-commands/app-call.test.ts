@@ -17,7 +17,11 @@ import { z } from "zod";
 
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { withAppBesides } from "../apps/kept-files";
+import {
+  type RecordedAppGuide,
+  withAppGuideHandOffs,
+} from "../apps/guide-hand-off";
+import { recordAppBeside, withAppBesides } from "../apps/kept-files";
 import { resetAppPace } from "../apps/app-pace";
 import { loadApp } from "../apps/store";
 import { createLocalBashEnv } from "../create-bash-env";
@@ -489,9 +493,9 @@ describe("the app's guide", () => {
     expect(result.stdout).not.toContain("server_instructions");
   });
 
-  it("sends nothing on a first call and hands back the guide", async () => {
+  it("sends nothing on a first call the server does not mark as only reading, and hands back the guide", async () => {
     guide.handedOver = false;
-    const result = await app("call", slug, "issues");
+    const result = await app("call", slug, "prose");
     expect(result.exitCode).toBe(3);
     expect(result.stdout).toBe("");
     expect(withoutPort(result.stderr)).toMatchInlineSnapshot(`
@@ -507,6 +511,72 @@ describe("the app's guide", () => {
       The server also offers documents: \`instrument app resources tracker\` lists them, \`instrument app read tracker <uri>\` reads one.
       "
     `);
+  });
+});
+
+describe("a first call that only reads", () => {
+  /** An app on the test's server under a slug no call has been made to, so nothing is known of its tools. */
+  async function newApp(name: string, guideText: string) {
+    const { manifest } = (await loadApp(slug))._unsafeUnwrap();
+    if (manifest.type !== "mcp") {
+      throw new Error("Expected an MCP app");
+    }
+    await seedApp(name, { guide: guideText, name, setup: manifest });
+    const { manifestHash } = (await loadApp(name))._unsafeUnwrap();
+    await getWorkspaceConfig().apps.connections.set(name, {
+      manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+  }
+
+  it("goes out, with the guide beside the answer and counted as read once however many calls are made", async () => {
+    await newApp("fresh", "Issues are numbered by season.");
+    guide.handedOver = false;
+    const besides: string[] = [];
+    const handOffs: RecordedAppGuide[] = [];
+    const results = await withAppGuideHandOffs(handOffs, () =>
+      withAppBesides(besides, async () => {
+        recordAppBeside("saved earlier");
+        return [
+          await app("call", "fresh", "issues"),
+          await app("call", "fresh", "issues"),
+        ];
+      }),
+    );
+    for (const result of results) {
+      expect(result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toEqual({
+        issues: ["one", "two"],
+        total: 2,
+      });
+    }
+    // Ahead of what was recorded before it, since a long list is cut at its end.
+    expect(withoutPort(besides[0] ?? "")).toMatchInlineSnapshot(`
+      "The guide to "fresh", whole, as \`instrument app guide\` prints it: it now counts as read, so do not print it again. This call was made before you had it, so check the call against it, and follow it from here on:
+
+      Issues are numbered by season.
+
+      What the fresh server says about using it:
+      <server_instructions>
+      Search before creating, so issues are not doubled.
+      </server_instructions>
+
+      The server also offers documents: \`instrument app resources fresh\` lists them, \`instrument app read fresh <uri>\` reads one."
+    `);
+    expect(handOffs.map((handOff) => handOff.app)).toEqual([
+      "fresh",
+      "fresh.tools",
+    ]);
+  });
+
+  it("is not sent when the guide is too long to show whole", async () => {
+    await newApp("wordy", "Name issues by season.\n".repeat(5000));
+    guide.handedOver = false;
+    asked = [];
+    const result = await app("call", "wordy", "issues");
+    expect(result.exitCode).toBe(3);
+    expect(asked).not.toContain("tools/call");
   });
 });
 
@@ -540,7 +610,7 @@ describe("a further server beside an app's own API", () => {
     });
 
     guide.handedOver = "ledger";
-    const call = await app("call", "ledger", "issues");
+    const call = await app("call", "ledger", "prose");
     expect(call.exitCode).toBe(3);
     expect(call.stderr).toContain("What the Ledger server says about using it");
     expect(call.stderr).not.toContain("The co-op's books.");

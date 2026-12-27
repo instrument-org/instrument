@@ -9,8 +9,8 @@ import { AppSlugSchema } from "./manifest";
  * The directory's own icons, shipped with the app so a service is drawn with
  * its mark before anyone sets it up and without asking its site. Each is kept
  * in its service's folder in the directory package's `services/`, as
- * `icon.svg` or `icon.png` beside the `icon.json` that says where it came
- * from, and shipped as one folder of `<slug>.svg` or `<slug>.png`
+ * `icon.svg` or `icon.webp` beside the `icon.json` that says where it came
+ * from, and shipped as one folder of `<slug>.svg` or `<slug>.webp`
  * (`assemble-directory.ts`).
  * `scripts/refresh-directory-icons.ts` fetches them from those sources;
  * nothing at runtime reads a source.
@@ -86,7 +86,7 @@ export async function readDirectoryIconSources(
 
 /** A shipped icon's file name: a slug, then what kind of image it is. */
 export const DIRECTORY_ICON_FILE_PATTERN =
-  /^([a-z0-9][a-z0-9-]*)\.(?:png|svg)$/;
+  /^([a-z0-9][a-z0-9-]*)\.(?:svg|webp)$/;
 
 /**
  * Every icon the directory ships, as the file each slug's is in. One read of

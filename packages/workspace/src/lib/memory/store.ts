@@ -48,7 +48,7 @@ const FILE_EXTENSION = ".md";
 /** How long a memory's name may be. A name is a slug saying what it is about. */
 const MEMORY_NAME_MAX = 48;
 /** How much one memory may hold. A memory is a fact, not a document. */
-const MEMORY_TEXT_MAX = 2000;
+export const MEMORY_TEXT_MAX = 2000;
 
 /**
  * How long a memory's file may take to read. `Memory/` is the person's,

@@ -1,6 +1,6 @@
 # The search backend returns more per result than we forwarded
 
-**Status:** fixed for what was fixable. `image` and `favicon` are forwarded and rendered, the false freshness claim is gone from the excerpt preamble, and lines three results share are charged for once. What remains is a set of measured trade-offs and one thing that is simply true about the backend, all recorded below so nobody re-derives them. Measured 2026-09-02 against the live backend; forwarding checked in `tools/web-search.ts` 2026-10-02.
+**Status:** fixed for what was fixable. `image` and `favicon` are forwarded, stored and returned to a script's `instrument.web.search`, and left out of the result the model reads, the false freshness claim is gone from the excerpt preamble, and lines three results share are charged for once. What remains is a set of measured trade-offs and one thing that is simply true about the backend, all recorded below so nobody re-derives them. Measured 2026-09-02 against the live backend; forwarding checked in `tools/web-search.ts` 2026-10-02.
 
 Every search result carries a lead image and a site icon on the source's own CDN. The platform API's response schema picked five fields and dropped both, so an agent that needed a picture of a search result had to open the page — and the pages most worth illustrating are the ones most likely to refuse.
 
@@ -18,7 +18,7 @@ image : .../Essie+4-Person+Plastic+Outdoor+Dining+Set+with+Square+Table.jpg
 
 Three brands in one record, and worth noting which field is wrong: the **title** is stale, while the image and the URL agree with each other and with the page. The deliverable shipped the title's brand attached to the URL's slug, because the model had the one field we forwarded and neither of the two that would have contradicted it.
 
-Both now travel through to the excerpt as `Lead image:` and `Site icon:`, beside `Published or updated:` and `Author:`.
+Both are stored with the result and returned to a script. Each excerpt printed them at first; of 1,024 image addresses printed in real chats, none was used to illustrate anything, so the printed result leaves them out.
 
 ## What is a trade rather than a gap
 

@@ -388,6 +388,12 @@ export namespace SessionMessageDataPart {
     // are not the ones being rewritten. Without a default the whole part fails
     // to read and the turn's uploads vanish from the transcript.
     modifiedAt: z.number().default(0),
+    /**
+     * The picture's own size, on one the message shows the model beside its
+     * path. Kept rather than worked out from the path, so a message is sent
+     * the same way for as long as it is replayed.
+     */
+    shown: z.object({ height: z.number(), width: z.number() }).optional(),
     size: z.number(),
   });
 
@@ -501,12 +507,6 @@ export namespace SessionMessageDataPart {
         asleep: z.boolean().optional(),
         cpuPercent: z.number().optional(),
         id: z.string(),
-        /**
-         * How wide its page lays out on screen, in CSS pixels down to a
-         * multiple of 50, only while under the desktop width
-         * (`AGENT_PAGE_LAYOUT_WIDTH`).
-         */
-        layoutWidth: z.number().optional(),
         memoryMb: z.number().optional(),
         /** Whether the user's window draws it now. */
         onScreen: z.boolean().optional(),
@@ -514,8 +514,6 @@ export namespace SessionMessageDataPart {
         openedBy: z.enum(["handed", "task"]).optional(),
         /** With `openedBy`: the session that opened it, by its task's handle (`t1`); without one, the chat's own. */
         openedIn: SessionRefSchema.optional(),
-        /** With `layoutWidth`: the zoom in percent the person gave the page. */
-        personZoom: z.number().optional(),
         /** The other tabs its process draws too, whose cost this is as well. */
         sharedWith: z.array(z.string()).optional(),
         /** A page an agent opened with no tab in the window, out of the user's sight until it gets one. */
@@ -593,14 +591,19 @@ export namespace SessionMessageDataPart {
 
   /**
    * The point up to which assembly sends a placeholder for each tool result
-   * rather than the result, and the long strings of each call's input
-   * (`lib/tool-result-clearing.ts`): every call in a message up to and
-   * including `through`. Written on the newest message when the clearing is
-   * decided, and read back by every later request, so the history sent is the
-   * same until the next one. `results` is how many calls were cleared, for
-   * the developer card.
+   * rather than the result, and, unless `inputsWhole`, clears the long strings
+   * of each call's input too (`lib/tool-result-clearing.ts`): every call in a
+   * message up to and including `through`. Written on the newest message when
+   * the clearing is decided, and read back by every later request, so the
+   * history sent is the same until the next one. `results` is how many calls
+   * were cleared, for the developer card.
    */
   const ToolResultsClearedDataPartSchema = z.object({
+    /**
+     * Set where the calls' inputs are still sent whole. Absent where their long
+     * strings were cleared too, as in every record from before the field.
+     */
+    inputsWhole: z.boolean().optional(),
     results: z.number().int().nonnegative(),
     through: StoreId.MessageSchema,
   });
@@ -1163,10 +1166,10 @@ export namespace SessionMessageDataPart {
 
   /**
    * What a shell call did, measured rather than asked of the agent: the apps
-   * it called, the sites its tabs reached, what its `counts` label comes to,
-   * the files it touched and the images it made. Recorded for the person's view and never sent to
-   * the model. While the call runs it stays unsettled, held by the turn in
-   * memory so its counts rise on screen, and it is written once, when the call
+   * it called, the sites its tabs reached, the files it touched and
+   * the images it made. Recorded for the person's view and never sent to the
+   * model. While the call runs it stays unsettled, held by the turn in
+   * memory so its icons arrive on screen, and it is written once, when the call
    * ends. `step` is the call's part.
    */
   export const StepFactsDataPartSchema = z.object({
@@ -1180,6 +1183,7 @@ export namespace SessionMessageDataPart {
         tool: z.string(),
       }),
     ),
+    /** Written empty. An older build reads a part without it as unknown. */
     counts: z.array(z.object({ count: z.number(), label: z.string() })),
     /**
      * Each file the call touched. `disk` is what the disk says changed during
@@ -1342,9 +1346,10 @@ export namespace SessionMessageDataPart {
      */
     earlier: z.array(z.string()).optional(),
     /**
-     * Written without waking the chat, since others in the task's box are
-     * still working (`stillWorking`). It starts no turn; any turn begun
-     * meanwhile reads it.
+     * Written without waking the chat: others in the task's box are still
+     * working (`stillWorking`), or the task ended on a folder card, which
+     * tells the person itself. It starts no turn; any turn begun meanwhile
+     * reads it.
      */
     quiet: z.literal(true).optional(),
     /** The handles of the tasks in the same box still working as it was written. */
@@ -2110,7 +2115,7 @@ export namespace SessionMessageDataPart {
 
   /** The page the window's browser shows: its address and title, what is selected on it, and where the cursor is. */
   const ViewedPageSchema = z.object({
-    /** Where the user's cursor is on the page: the focused control, described. */
+    /** Where the user's cursor is on the page: the focused text field, described. */
     focus: z.string().optional(),
     selection: z.string().optional(),
     /** The tab on screen, by its id. */
@@ -2548,8 +2553,8 @@ export namespace SessionMessageDataPart {
    * What the conversation's agent remembers about the user, on a chat's
    * user message when memory changed since the chat was last told: the
    * whole of it the first time, and after that only what was saved,
-   * corrected, or forgotten since. Each memory is its first line, the chat
-   * it was learned in, and when. Diff cadence: attached only on a change.
+   * corrected, or forgotten since. Each memory is its text on one line, the
+   * chat it was learned in, and when. Diff cadence: attached only on a change.
    * `sentAt` is what "when" is measured from.
    */
   const MemoryDataPartSchema = z.object({
@@ -2565,7 +2570,7 @@ export namespace SessionMessageDataPart {
         /** The title of the chat it was learned in, when a chat saved it. */
         from: z.string().optional(),
         name: z.string(),
-        /** The first line, cut to a note's width; the whole is read by name. */
+        /** The whole memory on one line; only a file longer than a save allows is cut. */
         text: z.string(),
       }),
     ),
@@ -2758,7 +2763,8 @@ export namespace SessionMessageDataPart {
    * that request produced. Every later request says it again just before
    * that reply, so what was sent stays sent; a developer reads it as what
    * steered the step. A rollover notice is added again only under a new
-   * boundary, and a budget or time notice when its status changes.
+   * boundary, and a time notice when its status changes. `budget` is a note
+   * earlier builds sent when the window was filling: read, never written.
    */
   const RequestNoteDataPartSchema = z.object({
     kind: z.enum([
@@ -2773,8 +2779,7 @@ export namespace SessionMessageDataPart {
     ]),
     /**
      * Which of its kind the note is, which says when to record the next: a
-     * budget notice's context budget status, a time notice's wait and since
-     * when.
+     * time notice's wait and since when.
      */
     status: z.string().optional(),
     text: z.string(),

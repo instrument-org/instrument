@@ -1,7 +1,6 @@
-import mockFs from "mock-fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   beginSetupChangeTracking,
@@ -22,6 +21,8 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
+import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { runTool } from "../test/helpers/run-tool";
 import { changedFileNote } from "../model-text/notes/changed-file-model-text";
 import { shellPath } from "../lib/shell-path";
@@ -31,6 +32,9 @@ const model = createMockAIGatewayModel();
 const chatId = createMockChatConfig(ChatIdSchema.parse("test"), {
   model,
 });
+
+/** A folder of the person's own, outside the workspace. */
+const docs = path.join(MOCK_WORKSPACE_ROOT, "ext", "Docs");
 
 function makeExecuteArgs(input: { content: string; filePath: string }) {
   return {
@@ -42,12 +46,8 @@ function makeExecuteArgs(input: { content: string; filePath: string }) {
 }
 
 describe("WriteFile", () => {
-  afterEach(() => {
-    mockFs.restore();
-  });
-
   it("tells a new file from an overwritten one", async () => {
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workDir(chatId)]: {} });
 
     const write = async (content: string) => {
       const args = makeExecuteArgs({ content, filePath: "./index.ts" });
@@ -91,8 +91,8 @@ describe("WriteFile", () => {
   ])(
     "%s byte order mark when overwriting a file",
     async (_, before, content, after) => {
-      mockFs({
-        [MOCK_WORKSPACE_DIRS.work]: { [chatId]: { "people.csv": before } },
+      await resetMockWorkspace({
+        [workDir(chatId)]: { "people.csv": before },
       });
       await runTool(
         WriteFile,
@@ -105,7 +105,7 @@ describe("WriteFile", () => {
   );
 
   it("writes the chat's own folder by its full path, making the folders it needs", async () => {
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workDir(chatId)]: {} });
 
     const result = await runTool(
       WriteFile,
@@ -121,39 +121,44 @@ describe("WriteFile", () => {
   });
 
   it("writes into a granted folder by its full path", async () => {
-    mockFs({
-      "/ext/Docs": {},
-      [MOCK_WORKSPACE_DIRS.chats]: { [chatId]: {} },
-      [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} },
+    await resetMockWorkspace({
+      [docs]: {},
+      [path.join(MOCK_WORKSPACE_DIRS.chats, chatId)]: {},
+      [workDir(chatId)]: {},
     });
-    await grantFolder({ chatId, path: "/ext/Docs", source: "attached" });
+    await grantFolder({ chatId, path: docs, source: "attached" });
 
     const result = await runTool(
       WriteFile,
       makeExecuteArgs({
         content: "written by the agent",
-        filePath: "/ext/Docs/report.md",
+        filePath: shellPath(path.join(docs, "report.md")),
       }),
     );
 
-    expect(result._unsafeUnwrap().filePath).toBe("/ext/Docs/report.md");
-    await expect(fs.readFile("/ext/Docs/report.md", "utf8")).resolves.toBe(
-      "written by the agent",
+    expect(result._unsafeUnwrap().filePath).toBe(
+      shellPath(path.join(docs, "report.md")),
     );
+    await expect(
+      fs.readFile(path.join(docs, "report.md"), "utf8"),
+    ).resolves.toBe("written by the agent");
   });
 
   it("keeps what it overwrites for the turn's Undo", async () => {
-    mockFs({
-      "/ext/Docs": { "notes.md": "first" },
-      [MOCK_WORKSPACE_DIRS.chats]: { [chatId]: {} },
-      [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} },
+    await resetMockWorkspace({
+      [docs]: { "notes.md": "first" },
+      [path.join(MOCK_WORKSPACE_DIRS.chats, chatId)]: {},
+      [workDir(chatId)]: {},
     });
-    await grantFolder({ chatId, path: "/ext/Docs", source: "attached" });
+    await grantFolder({ chatId, path: docs, source: "attached" });
     const sessionId = StoreId.newSessionId();
     beginTurnFileVersions(sessionId, keptReader(chatId));
 
     await runTool(WriteFile, {
-      ...makeExecuteArgs({ content: "second", filePath: "/ext/Docs/notes.md" }),
+      ...makeExecuteArgs({
+        content: "second",
+        filePath: shellPath(path.join(docs, "notes.md")),
+      }),
       sessionId,
     });
 
@@ -164,12 +169,12 @@ describe("WriteFile", () => {
   });
 
   it("says where it kept a file the chat had not written before", async () => {
-    mockFs({
-      "/ext/Docs": { "notes.md": "first" },
-      [MOCK_WORKSPACE_DIRS.chats]: { [chatId]: {} },
-      [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} },
+    await resetMockWorkspace({
+      [docs]: { "notes.md": "first" },
+      [path.join(MOCK_WORKSPACE_DIRS.chats, chatId)]: {},
+      [workDir(chatId)]: {},
     });
-    await grantFolder({ chatId, path: "/ext/Docs", source: "attached" });
+    await grantFolder({ chatId, path: docs, source: "attached" });
     const sessionId = StoreId.newSessionId();
     beginTurnFileVersions(sessionId, keptReader(chatId));
 
@@ -178,7 +183,7 @@ describe("WriteFile", () => {
         await runTool(WriteFile, {
           ...makeExecuteArgs({
             content: "second",
-            filePath: "/ext/Docs/notes.md",
+            filePath: shellPath(path.join(docs, "notes.md")),
           }),
           sessionId,
         })
@@ -188,18 +193,16 @@ describe("WriteFile", () => {
 
     const [original] = takeOriginals(sessionId).files;
     expect(first.changedNote).toBe(
-      changedFileNote("/ext/Docs/notes.md", shellPath(original?.copy ?? "")),
+      changedFileNote(
+        shellPath(path.join(docs, "notes.md")),
+        shellPath(original?.copy ?? ""),
+      ),
     );
     expect(again.changedNote).toBeUndefined();
   });
 
   it("attributes a workspace skill write to the executing session", async () => {
-    mockFs({
-      [MOCK_WORKSPACE_DIRS.root]: {
-        skills: {},
-        tasks: { [chatId]: {} },
-      },
-    });
+    await resetMockWorkspace({ [getWorkspaceSkillsDir()]: {} });
     const sessionId = StoreId.newSessionId();
     const turn = { id: chatId, sessionId };
     beginSetupChangeTracking(turn);

@@ -3,10 +3,10 @@
   "url": "https://app.tradezella.com/images/zella-icon180.png",
   "license": "trademark",
   "look": {
-    "digest": "ac7fd9df56ac4873847387bc0f5252d179c9527d2ca50f95d283d726395874b0",
+    "digest": "c130f76b18963bfc8be1e8641903d0ac18e92d31f6d25cde6dd6de0346367cf6",
     "ink": {
       "height": 1,
-      "light": 0.56,
+      "light": 0.559,
       "solidity": 0.478,
       "width": 1,
       "x": 0,

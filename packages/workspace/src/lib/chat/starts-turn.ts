@@ -7,8 +7,8 @@ import { isQuietTaskNote, isStopNote } from "./wake-event";
  * a wake's. One that joined a turn already under way started none, and nor
  * did a note a stop left, which wakes nothing: a task's, or a page's that
  * the person took over or closed. Nor did a task's finish while others in
- * its box work on. Nor did the note a branch is copied with,
- * which ends the copy.
+ * its box work on, or its turn's end on a folder card. Nor did the note a
+ * branch is copied with, which ends the copy.
  */
 export function startsTurn(message: SessionMessage.WithParts): boolean {
   return (

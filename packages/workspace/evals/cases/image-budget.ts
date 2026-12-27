@@ -14,8 +14,8 @@
  * request and the chat answers on. `browser-screenshots-light` draws on a
  * flat color, so the images stay small and many, twenty in the context at
  * once. Under `INSTRUMENT_CONTEXT_LENGTH_OVERRIDE` the window rolls over with
- * images in it; at 40k or 60k a model stops to write handoff notes long before
- * the twentieth page, so read such a run for refusals rather than the words.
+ * images in it; at 40k or 60k that comes long before the twentieth page, so
+ * read such a run for refusals rather than the words.
  */
 import http from "node:http";
 

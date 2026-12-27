@@ -59,7 +59,13 @@ import {
   checkRecentVersionBump,
   takeRelaunchMarker,
 } from "@/electron-main/lib/launch-notes";
-import { canSaveKeys, KEY_FILE_EXTENSION } from "@/electron-main/lib/key-file";
+import {
+  canSaveKeys,
+  KEY_FILE_EXTENSION,
+  KEY_STORE_NAMES,
+  keyFileName,
+  openKeyring,
+} from "@/electron-main/lib/key-file";
 import { rememberStoreReads } from "@/electron-main/stores/store";
 import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
@@ -173,6 +179,12 @@ import {
 } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
 import { noteBusyPages } from "./browser-view/busy-pages";
+import path from "node:path";
+import {
+  workspaceBrowserDir,
+  workspaceKeysDir,
+} from "@/electron-main/lib/get-workspace-folder";
+import { TAB_SESSION_STORAGE_FILE } from "./browser-view/tab-session-storage";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
@@ -292,8 +304,8 @@ async function bootstrapPrimaryInstance() {
     logBootMark("app ready", readyAt);
   }
   logBootMark("bootstrapPrimaryInstance");
-  // A key store whose file this launch can't decrypt answers empty, which
-  // must not outlast the keyring coming back.
+  // Until the keyring is open a key store answers empty, which must not be
+  // remembered.
   rememberStoreReads(
     (file) => !file.endsWith(`.${KEY_FILE_EXTENSION}`) || canSaveKeys(),
   );
@@ -308,6 +320,19 @@ async function bootstrapPrimaryInstance() {
     await showWorkspaceRefusal({ refusal });
     return;
   }
+
+  // Before anything reads a sign-in, a key or a tab's storage. The key files
+  // the host keeps are decrypted as it asks for them (`key-files.ts`).
+  await timeBootStep("openKeyring", () =>
+    openKeyring([
+      ...[
+        KEY_STORE_NAMES.appCredentials,
+        KEY_STORE_NAMES.appOAuth,
+        KEY_STORE_NAMES.session,
+      ].map((name) => path.join(workspaceKeysDir(), keyFileName(name))),
+      path.join(workspaceBrowserDir(), TAB_SESSION_STORAGE_FILE),
+    ]),
+  );
 
   const canContinueLaunch = await warnIfRunningX64BuildUnderARM64Translation();
   if (!canContinueLaunch) {

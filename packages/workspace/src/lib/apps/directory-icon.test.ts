@@ -46,10 +46,12 @@ describe("the shipped directory icons", () => {
 
   it.each([...shipped.values()])("%s draws as an app icon", async (file) => {
     const bytes = await fs.readFile(path.join(ICONS_DIR, file));
-    expect(checkAppIcon(bytes)).toEqual({
-      fileName: file.endsWith(".svg") ? "icon.svg" : "icon.png",
-    });
-    if (file.endsWith(".svg")) {
+    if (file.endsWith(".webp")) {
+      const { height, width } = losslessWebpSize(bytes);
+      expect(width).toBe(height);
+      expect(width).toBeGreaterThanOrEqual(128);
+    } else {
+      expect(checkAppIcon(bytes)).toEqual({ fileName: "icon.svg" });
       const svg = bytes.toString("utf8");
       expect(svg).not.toMatch(/<script|<foreignObject|<image/i);
       expect(svg).not.toMatch(/\son[\w-]+\s*=/i);
@@ -58,6 +60,17 @@ describe("the shipped directory icons", () => {
     }
   });
 });
+
+/** A lossless WebP's size: two 14-bit fields, each less one, after its signature byte. */
+function losslessWebpSize(bytes: Buffer) {
+  expect(bytes.toString("latin1", 0, 4)).toBe("RIFF");
+  expect(bytes.toString("latin1", 8, 16)).toBe("WEBPVP8L");
+  const fields = bytes.readUInt32LE(21);
+  return {
+    height: ((fields >> 14) & 0x3fff) + 1,
+    width: (fields & 0x3fff) + 1,
+  };
+}
 
 describe("readDirectoryIcons", () => {
   let dir: string | undefined;
@@ -68,12 +81,12 @@ describe("readDirectoryIcons", () => {
     }
   });
 
-  it("maps each slug to its file, the SVG over a PNG, skipping anything else", async () => {
+  it("maps each slug to its file, the SVG over a WebP, skipping anything else", async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), "directory-icons-"));
     for (const file of [
-      "both.png",
+      "both.webp",
       "both.svg",
-      "only-png.png",
+      "only-webp.webp",
       "manifest.json",
       "Upper.svg",
       "notes.txt",
@@ -84,7 +97,7 @@ describe("readDirectoryIcons", () => {
       .toMatchInlineSnapshot(`
       {
         "both": "both.svg",
-        "only-png": "only-png.png",
+        "only-webp": "only-webp.webp",
       }
     `);
   });

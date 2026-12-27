@@ -18,16 +18,6 @@ const WRITE_EVERY_MS = 250;
 /** Rows one call keeps; a pathological script's further ones are dropped. */
 const MAX_APP_ROWS = 32;
 
-/**
- * Fewer changed files than this are a script and its notes, not the work a
- * `counts` label is about.
- */
-const MIN_FILES_COUNTED = 5;
-
-/** A label's last word when what it counts is reading. */
-const READ_WORDS =
-  /\b(?:checked|fetched|found|listed|loaded|looked|read|reviewed|scanned|searched)$/i;
-
 interface Ledger {
   apps: Map<string, AppRow>;
   chatId: ChatId;
@@ -35,7 +25,6 @@ interface Ledger {
   files: FileTouch[];
   hosts: Set<string>;
   imageModels: SessionMessageDataPart.ImageModelCount[];
-  label: string | undefined;
   messageId: StoreId.Message;
   moreFiles: number | undefined;
   page: StepFacts["page"];
@@ -58,14 +47,11 @@ const ledgers = new Map<StoreId.Part, Ledger>();
 /** Starts keeping what a shell call does. */
 export function openStepFacts({
   chatId,
-  label,
   messageId,
   sessionId,
   step,
 }: {
   chatId: ChatId;
-  /** What the agent said each thing it works through counts as, for `counts`. */
-  label: string | undefined;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
   step: StoreId.Part;
@@ -81,7 +67,6 @@ export function openStepFacts({
     files: [],
     hosts: new Set(),
     imageModels: [],
-    label: label?.trim() || undefined,
     markWritten,
     messageId,
     moreFiles: undefined,
@@ -260,7 +245,6 @@ function soon(ledger: Ledger) {
 function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
   const apps = [...ledger.apps.values()].map((row) => ({ ...row }));
   const hosts = [...ledger.hosts];
-  const counts = countedAs(ledger.label, apps, ledger.files);
   const imageModels = ledger.imageModels.map((each) => ({ ...each }));
   const page = ledger.page && { ...ledger.page };
   // Most shell calls did nothing to report, and write no record to say so.
@@ -268,7 +252,6 @@ function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
     page === undefined &&
     apps.length === 0 &&
     hosts.length === 0 &&
-    counts.length === 0 &&
     ledger.files.length === 0 &&
     imageModels.length === 0
   ) {
@@ -277,7 +260,7 @@ function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
   const part: SessionMessagePart.DataPart = {
     data: {
       apps,
-      counts,
+      counts: [],
       files: ledger.files,
       hosts,
       ...(imageModels.length > 0 && { imageModels }),
@@ -322,36 +305,6 @@ export function onlyReads({
   tool: string;
 }): boolean {
   return tool === "GET" || (readOnlyTools.get(app)?.has(tool) ?? false);
-}
-
-/**
- * What a call's `counts` label comes to, from what it really did. The number
- * is never the agent's. It draws only where one tool's calls can stand for
- * the label: the one tool that changes something, the busiest read for a
- * label about reading, or with no app call the files it changed. A label
- * nothing backs draws nothing.
- */
-export function countedAs(
-  label: string | undefined,
-  apps: readonly AppRow[],
-  files: readonly FileTouch[],
-): StepFacts["counts"] {
-  if (label === undefined) {
-    return [];
-  }
-  const done = (rows: readonly AppRow[]) =>
-    Math.max(0, ...rows.map((row) => row.calls - row.failed));
-  const writes = apps.filter((row) => !onlyReads(row));
-  const changed = files.filter((file) => file.change !== "read").length;
-  let count = 0;
-  if (writes.length === 1) {
-    count = done(writes);
-  } else if (writes.length === 0 && apps.length > 0) {
-    count = READ_WORDS.test(label) ? done(apps) : 0;
-  } else if (apps.length === 0 && changed >= MIN_FILES_COUNTED) {
-    count = changed;
-  }
-  return count > 0 ? [{ count, label }] : [];
 }
 
 /** What of `images.generate`'s output says what it made. */

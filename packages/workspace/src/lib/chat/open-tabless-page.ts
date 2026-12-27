@@ -19,7 +19,6 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { noteOpenedTab } from "./chat-tabs";
 import { closeTabsOverCap } from "./tab-cap";
-import { noteTabAskedFor } from "./tab-reuse";
 
 /**
  * Opens a page at `url` for a session's own work with no tab in the window
@@ -59,7 +58,6 @@ export async function openTablessPage({
     await browser.closeTarget(targetId).catch(() => undefined);
     return `${url} did not open: ${refused}`;
   }
-  noteTabAskedFor(tabId, url);
   await keepOpenedPage({ chatId, sessionId, tabId, targetId });
   return { tabId, targetId };
 }

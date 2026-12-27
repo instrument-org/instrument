@@ -165,7 +165,6 @@ describe("llmRequestLogic", () => {
     chunks,
     finishReason = "stop",
     getMessages = () => Promise.resolve(mockMessages),
-    modelContextLength,
     assumesImageInput,
     modelFeatures,
     modelProvider,
@@ -173,14 +172,12 @@ describe("llmRequestLogic", () => {
     onChunkReceived,
     provider = OUR_PROVIDER_CONFIG.type,
     providerMetadata,
-    reportedInputTokens = 3,
   }: {
     beforeStream?: (prompt: LanguageModelV4Prompt) => Promise<void>;
     catalog?: AIGatewayModel.Type[];
     chunks: LanguageModelV4StreamPart[];
     finishReason?: "length" | "stop";
     getMessages?: () => Promise<SessionMessage.ContextWithParts[]>;
-    modelContextLength?: number;
     assumesImageInput?: boolean;
     modelFeatures?: AIGatewayModel.ModelFeatures[];
     /** The connection the chat's model is on, where it differs from `provider`'s. */
@@ -190,7 +187,6 @@ describe("llmRequestLogic", () => {
     provider?: AIProviderType;
     /** What the step's finish carries from the provider. */
     providerMetadata?: SharedV4ProviderMetadata;
-    reportedInputTokens?: number;
   }) {
     const mockLanguageModel = new MockLanguageModelV4({
       doStream: async ({ prompt }) => {
@@ -212,7 +208,7 @@ describe("llmRequestLogic", () => {
                     cacheRead: undefined,
                     cacheWrite: undefined,
                     noCache: undefined,
-                    total: reportedInputTokens,
+                    total: 3,
                   },
                   outputTokens: {
                     reasoning: undefined,
@@ -229,9 +225,6 @@ describe("llmRequestLogic", () => {
     });
 
     const model = createMockAIGatewayModel({
-      ...(modelContextLength !== undefined && {
-        contextLength: modelContextLength,
-      }),
       assumesImageInput,
       features: modelFeatures,
       provider:
@@ -1996,26 +1989,26 @@ describe("llmRequestLogic", () => {
       .map((part) => part.data);
   }
 
-  it("says a budget notice once for its status, and again where it was first said", async () => {
+  it("records a note once, and says it again where it was first said", async () => {
     const testMachine = await createTestMachine({
       chunks: [
         { id: "1", type: "text-start" },
         { delta: "Reading the plan.", id: "1", type: "text-delta" },
         { id: "1", type: "text-end" },
       ],
-      // Over the warning at every reply, and under the window.
-      modelContextLength: 1000,
-      reportedInputTokens: 700,
+    });
+    vi.mocked(turnNoteFor).mockResolvedValueOnce({
+      kind: "correction",
+      text: "Check the links in your reply.",
     });
 
     for (let run = 0; run < 3; run += 1) {
       await runTestMachine(testMachine);
     }
 
-    const notes = await recordedNotes(testMachine.chatId);
-    const budget = notes.filter((note) => note.kind === "budget");
-    expect(budget).toHaveLength(1);
-    expect(budget[0]?.status).toBe("warn");
+    expect(await recordedNotes(testMachine.chatId)).toEqual([
+      { kind: "correction", text: "Check the links in your reply." },
+    ]);
     const bytes = (prompt: LanguageModelV4Prompt = []) =>
       prompt.map((message) =>
         JSON.stringify(message, (key, value: unknown) =>
@@ -2024,9 +2017,10 @@ describe("llmRequestLogic", () => {
       );
     const [, second = [], third = []] = prompts;
     expect(bytes(third).slice(0, second.length)).toEqual(bytes(second));
-    const text = JSON.stringify(budget[0]?.text).slice(1, -1);
     expect(
-      bytes(third).filter((message) => message.includes(text)),
+      bytes(third).filter((message) =>
+        message.includes("Check the links in your reply."),
+      ),
     ).toHaveLength(1);
   });
 

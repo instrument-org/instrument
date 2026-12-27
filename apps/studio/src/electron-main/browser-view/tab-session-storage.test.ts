@@ -25,7 +25,16 @@ vi.mock("../lib/key-file", () => ({
   KEY_FILE_EXTENSION: "json",
   canSaveKeys: () => true,
   decodeKeyFile: (value: string) => value,
-  encodeKeyFile: (json: string) => json,
+  readSealed: (text: string) => Promise.resolve(text),
+  sealedFile: () => (file: string, json: string | undefined) => {
+    if (json === undefined) {
+      fs.rmSync(file, { force: true });
+    } else {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, json);
+    }
+    return Promise.resolve(true);
+  },
 }));
 vi.mock("./log", () => ({ log: { warn: vi.fn() } }));
 
@@ -163,7 +172,7 @@ it("saves the tabs that fit, in order, and reads back each that reads", () => {
   ).toEqual([...ids.slice(0, fullTabs), ids[fullTabs + 1]]);
 });
 
-it("writes for the next launch what is kept of the tabs given, and removes the file once there are none", () => {
+it("writes for the next launch what is kept of the tabs given, and removes the file once there are none", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tab-session-storage-"));
   const file = path.join(dir, "browser", "tab-session-storage.json");
   const [kept, closed] = [1, 2].map(() =>
@@ -172,13 +181,13 @@ it("writes for the next launch what is kept of the tabs given, and removes the f
   const before = createKeptSessionStorage(() => file);
   before.keep(kept, STORAGE);
   before.keep(closed, STORAGE);
-  before.writeNow([kept]);
+  await before.writeNow([kept]);
 
   const after = createKeptSessionStorage(() => file);
   after.readSaved();
   expect([after.get(kept), after.get(closed)]).toEqual([STORAGE, null]);
 
-  after.writeNow([]);
+  await after.writeNow([]);
   expect(fs.existsSync(file)).toBe(false);
 });
 

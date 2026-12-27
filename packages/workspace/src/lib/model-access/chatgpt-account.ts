@@ -9,8 +9,8 @@ import {
 import {
   createHash,
   createPublicKey,
-  type JsonWebKey,
   randomBytes,
+  type webcrypto,
   randomUUID,
   verify,
 } from "node:crypto";
@@ -1092,7 +1092,7 @@ async function validateIdToken(
     "RSA-SHA256",
     Buffer.from(`${headerPart}.${payloadPart}`),
     // A JWKS entry, which is the JWK shape node's key import reads.
-    createPublicKey({ format: "jwk", key: jwk as JsonWebKey }),
+    createPublicKey({ format: "jwk", key: jwk as webcrypto.JsonWebKey }),
     Buffer.from(signaturePart, "base64url"),
   );
   if (!valid) {

@@ -72,7 +72,7 @@ export function isFileUrl(value: string): boolean {
 export function pageAddressOfLink(
   url: string,
   home = os.homedir(),
-  hostPaths: path.PlatformPath = path,
+  hostPaths: typeof path = path,
 ): string {
   const linkPath = filePathOfInstrumentLink(url);
   if (linkPath === undefined) {

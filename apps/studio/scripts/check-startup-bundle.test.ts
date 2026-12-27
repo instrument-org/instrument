@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { measureStartup } from "../electron-builder/startup-bundle.ts";
 import {
+  repeatedDataProblem,
   startupProblems,
   wideCharacterProblem,
 } from "./check-startup-bundle.ts";
@@ -169,6 +170,33 @@ describe("wideCharacterProblem", () => {
   it("passes a file whose characters all fit in one byte", () => {
     expect(
       wideCharacterProblem("main/a.js", 'const y = "\u00ff\\u2026";'),
+    ).toBeUndefined();
+  });
+});
+
+describe("repeatedDataProblem", () => {
+  const font = (letter: string, bytes: number) =>
+    `const d="${letter.repeat(bytes)}"`;
+  const MB = 1024 * 1024;
+
+  it("names the files that embed what another does, past the budget", () => {
+    expect(
+      repeatedDataProblem([
+        ["page.js", font("a", MB)],
+        ["worker.js", font("a", MB)],
+        ["other.js", font("b", MB)],
+      ]),
+    ).toMatch(
+      /^renderer: 1\.00 MB .* Largest: worker\.js \(as page\.js\) 1\.00 MB\./,
+    );
+  });
+
+  it("lets a small repeat through", () => {
+    expect(
+      repeatedDataProblem([
+        ["page.js", font("a", MB / 2)],
+        ["worker.js", font("a", MB / 2)],
+      ]),
     ).toBeUndefined();
   });
 });

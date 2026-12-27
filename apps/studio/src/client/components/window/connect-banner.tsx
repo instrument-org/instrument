@@ -13,6 +13,7 @@ import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { WINDOW_LAYERS } from "@/client/lib/window-layers";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { type AppList } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useSetAtom } from "jotai";
@@ -52,6 +53,28 @@ function webHostOf(url: string | undefined): string | undefined {
   return parsed?.protocol === "https:" || parsed?.protocol === "http:"
     ? parsed.hostname
     : undefined;
+}
+
+/**
+ * The offer to make beside the apps the workspace has: none for a service it
+ * has an app of, connected or not, since adding it would make a second, and
+ * no answer until the apps are in.
+ */
+function offerBeside(
+  offer: Offer | null | undefined,
+  apps: AppList | undefined,
+): Offer | null | undefined {
+  if (!offer) {
+    return offer;
+  }
+  if (apps === undefined) {
+    return undefined;
+  }
+  return [...apps.apps, ...apps.commandLines].some(
+    ({ service }) => service === offer.slug,
+  )
+    ? null
+    : offer;
 }
 
 /**
@@ -99,16 +122,7 @@ export function ConnectBanner({
   const { mutate: noteShown } = useMutation(
     rpcClient.apps.connectBannerShown.mutationOptions(),
   );
-  // Adding a service the workspace has an app of, connected or not, would
-  // make a second, so an offer waits for the apps and one of theirs is none.
-  const answer =
-    asked.data && apps.data === undefined
-      ? undefined
-      : [...(apps.data?.apps ?? []), ...(apps.data?.commandLines ?? [])].some(
-            (app) => app.service === asked.data?.slug,
-          )
-        ? null
-        : asked.data;
+  const answer = offerBeside(asked.data, apps.data);
   const keep = useEffectEvent((offer: Offer | null) => {
     if (host === undefined || here !== undefined) {
       return;

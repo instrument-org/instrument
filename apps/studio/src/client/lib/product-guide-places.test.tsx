@@ -277,6 +277,7 @@ rpc.answers["apps.live.catalogMarks"] = [
 ];
 rpc.answers["workspace.apps.live.list"] = {
   apps: [{ ...APP, home: PAGE.url, type: "web" }],
+  commandLines: [],
   invalid: [],
 };
 rpc.answers["apps.connectBannerAt"] = {

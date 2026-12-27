@@ -44,7 +44,7 @@ vi.mock("@/client/rpc/client", async () => {
           live: {
             list: {
               experimental_liveOptions: () => ({
-                queryFn: () => Promise.resolve({ apps: [] }),
+                queryFn: () => Promise.resolve({ apps: [], commandLines: [] }),
                 queryKey: ["apps"],
               }),
             },

@@ -17,7 +17,6 @@ import {
 } from "../../apps/mcp/oauth-flow";
 import { checkAppSignIns } from "../../apps/sign-in-lost";
 import { toWireError, type WireError } from "../../bash-worker/protocol";
-import { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "../../apps/x-app";
 import { base } from "../../../rpc/base";
 
 /** How main records an app's sign-ins and connections. */
@@ -93,10 +92,6 @@ export const appConnections = {
       .catch(failedTo("publish"));
     yield* heard;
   }),
-  /** A Grok plan signed in here, which X's search runs on: answers the X app it set up, if any. */
-  grokPlanSignedInHere: base.handler(() => grokPlanSignedInHere()),
-  /** A Grok account switched on in Settings, which every X app here hears. */
-  grokPlanSwitchedOnHere: base.handler(() => grokPlanSwitchedOnHere()),
   /** Every account the workspace's apps are named with, on this computer and the others. */
   namedAppAccounts: base.handler(() => namedAppAccounts()),
   /** Records where an app's connection moved, keeping what the patch does not name. */

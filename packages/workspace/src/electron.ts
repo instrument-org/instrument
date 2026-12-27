@@ -180,6 +180,7 @@ export {
   storeFoldersInCopy,
 } from "./lib/synced-store/held-stores";
 export { refuseWorkspaceConfigHere } from "./lib/workspace-config";
+export { refuseWorkspacePlacesHere } from "./lib/workspace-places";
 export { installRecordsCopier } from "./lib/local-records/held-copies";
 export { CopierClient } from "./lib/local-records/copier-client";
 export {

@@ -2,10 +2,14 @@ import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
-import { workspaceConfigOf } from "../workspace";
 import { warmBashWorker } from "../bash-worker/client";
 import { installReporter } from "../reporter";
 import { type Snapshot } from "../snapshot";
+import {
+  installPlaces,
+  workspacePlaces,
+  workspacePlacesOf,
+} from "../workspace-places";
 import { installCopierFromMain } from "./copier-from-main";
 import { hostCallContext, setHostContext } from "./host-context";
 import { forwardHostLogs } from "./host-logs";
@@ -151,11 +155,11 @@ function whenSentWhole<T extends object>(
  * set up, then, with main's start values and once main's state has arrived
  * whole (`MAIN_STATE_WAIT_MS`), the records copier over main, the reporter
  * (`report`), which tells main each error with the host's last calls as
- * its breadcrumbs, and the workspace's actor on the one config the host
- * builds of main's services, its start values and the model caches it
- * keeps in the computer's folder, once it has read them, the key files
- * and the routes, then the agent's shell
- * ahead of its first command. Calls on the ports this host serves reach
+ * its breadcrumbs, the places its start values give (`installPlaces`), and
+ * the workspace's actor on the one config the host builds of main's
+ * services, those places and the model caches it keeps in the computer's
+ * folder, once it has read them, the key files and the routes, then the
+ * agent's shell ahead of its first command. Calls on the ports this host serves reach
  * that workspace from then on. A start that fails is reported by main,
  * which the failed answer reaches.
  */
@@ -174,6 +178,8 @@ export async function startInHost(): Promise<void> {
   const fromMain = configFromMain({ main, start, state: mainState });
   installReporter(withCallBreadcrumbs(fromMain.captureException));
   await setAsideDamagedRecords(values);
+  // The chats are read in the local records the copier copies.
+  installPlaces(workspacePlacesOf(values, { isCopied: true }));
   const [modelCaches] = await Promise.all([
     loadModelCaches({ log: console, userDataDir: values.userDataDir }),
     loadProviderConnections(fromMain.keyFiles),
@@ -186,7 +192,7 @@ export async function startInHost(): Promise<void> {
   setHostContext(
     await startWorkspace({
       aiGatewayApp,
-      config: workspaceConfigOf({ ...fromMain, ...values, ...modelCaches }),
+      config: { ...fromMain, ...modelCaches, ...workspacePlaces() },
       launchedAt: start.launchedAt,
     }),
   );

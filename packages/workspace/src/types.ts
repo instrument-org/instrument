@@ -13,7 +13,6 @@ import {
   type ModelCache,
   type ModelRoutes,
   type ModelRouteTable,
-  type ReasoningEffort,
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
 import {
@@ -29,18 +28,18 @@ import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 import { type SignInPages } from "./lib/apps/sign-in-pages";
 import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type FinderEntry } from "./lib/chat/finder-entries";
-import { type DeviceId } from "./lib/records/device-id";
 import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./lib/page-lifetime";
+import { type WorkspacePlaces } from "./lib/workspace-places";
 import { type AgentBookmarks } from "./schemas/bookmark-change";
 import { type Refused } from "./schemas/refused";
 import { type BrowserSiteRead } from "./schemas/browser-site";
 import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";
 import { type SessionMessageDataPart } from "./schemas/session/message-data-part";
-import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
+import { type AbsolutePath } from "./schemas/paths";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
@@ -512,18 +511,14 @@ interface ClaudeAccountsRead {
   kind: string;
 }
 
-export interface WorkspaceConfig {
+/**
+ * What the workspace runs on: its places (`WorkspacePlaces`), and here what
+ * acts or can change while it runs.
+ */
+export interface WorkspaceConfig extends WorkspacePlaces {
   apps: WorkspaceAppsConfig;
-  appVersion: string;
   browser: BrowserConfig;
   captureException: CaptureExceptionFunction;
-  /**
-   * This install of the app on this machine, which every chat record this
-   * process writes is filed under: the only writer of each log and marks
-   * file whose name carries it. Chosen before the workspace starts, from
-   * what the machine's state holds and the hardware it runs on.
-   */
-  deviceId: DeviceId;
   /**
    * How much each app is used, by slug, an AI's by its service's: the order
    * the person's lists of apps are in. Absent where nothing measures it.
@@ -813,45 +808,6 @@ export interface WorkspaceConfig {
    */
   getUser?: () => Promise<undefined | { email: string; name?: string }>;
   /**
-   * `workspace.db`, the database this computer keeps for the workspace
-   * (`workspace-db.ts`): the index of its chats and tasks, rebuilt from the
-   * workspace whenever it is missing or out of date, and the activity log of
-   * the model requests it made. Outside the workspace, in its machine folder,
-   * so a workspace in a synced folder never carries a live database, and a
-   * moved workspace keeps it. Absent where nothing should persist (tests,
-   * scripts), and then every read derives from the stores and no activity is
-   * recorded.
-   */
-  workspaceDbFile?: AbsolutePath;
-  /**
-   * This computer's folder, Electron's userData: the runtime folder, each
-   * workspace's machine folder, the registry of workspaces, the app's own
-   * Chromium profile and machine preferences. Closed to every command the
-   * agent runs, but for what the rules open in it.
-   */
-  userDataDir: AbsolutePath;
-  /**
-   * Where finished work goes when nobody said where (`outputFolderPath`):
-   * the workspace's own folder once the person picked where it is kept,
-   * whose top level is theirs. Absent while the workspace is kept in the
-   * app's own data, and wherever there is no person's folder (tests,
-   * scripts, evals), and then it is `Instrument` in their Documents.
-   */
-  outputDir?: AbsolutePath;
-  /**
-   * This computer's own folder for the workspace, outside it: the folder
-   * rules (`permissions.json`), the in-app browser's profile, the apps'
-   * installed servers, and the app's keys and window state, none of which
-   * travels with the workspace. The agent reaches none of it.
-   */
-  workspaceMachineDir: AbsolutePath;
-  /**
-   * Where every chat's work folder is, the workspace's own folder in
-   * `~/.instrument/work/`: `workDir(id)` is the folder named by the chat's
-   * id in it.
-   */
-  workFoldersDir: AbsolutePath;
-  /**
    * Replace a provider config's credential if it has already expired,
    * resolving once the replacement is in or the wait gave up. The model proxy
    * awaits it for the config a request names before reading the configs, so
@@ -883,21 +839,6 @@ export interface WorkspaceConfig {
     read(): Promise<ModelRouteTable>;
     remember(key: string, providerConfigId: string): void;
   };
-  nodeExecEnv: Record<string, string>;
-  /**
-   * How hard every model request this process makes is asked to think, for
-   * a run that pins it (an eval's `--effort`). Absent, each request takes its
-   * model's own catalog default; nothing in the app sets it.
-   */
-  reasoningEffort?: ReasoningEffort;
-  /**
-   * Whether native commands (node, python, uv, pnpm, ffmpeg, git) are held
-   * to Settings › Permissions with Seatbelt on macOS. A plain flag, because
-   * native commands run in the bash worker, which is sent a snapshot of the
-   * config with each command. Off, native commands run unwrapped, as they do
-   * off macOS.
-   */
-  nativeSandbox?: boolean;
   /**
    * Whether the person chose to let native commands run with no sandbox on
    * this computer, where none can be made or none starts. Without it such a
@@ -905,7 +846,6 @@ export interface WorkspaceConfig {
    * any time; the bash worker is sent the answer with the command.
    */
   programsWithoutSandbox?: () => PersonChoice;
-  pnpmBinPath: AbsolutePath;
   /**
    * The guide step a draft's request was written by, read as a message
    * from that draft is written, for the note on it (`data-guideStep`).
@@ -948,40 +888,6 @@ export interface WorkspaceConfig {
       };
     },
   ) => void;
-  registryDir: AbsolutePath;
-  rootDir: WorkspaceDir;
-  /**
-   * The one folder on this computer for what the app can always rebuild,
-   * shared by every workspace on it and never inside one: the `bin` links,
-   * the managed Python, the caches and config of the app's own uv, pnpm and
-   * npm, and the skills the app ships, prepared there since nothing may
-   * write into the signed bundle the updater replaces. `runtimeLayout` names
-   * its folders.
-   */
-  runtimeDir: AbsolutePath;
-  /**
-   * Where every chat's folder is read and written: the local copy in the
-   * workspace's machine folder (`records/chats/`) where the app's copier
-   * runs, which copies it to and from `.instrument/chats/`; that folder
-   * itself where there is no copier (tests, scripts).
-   */
-  chatsDir: AbsolutePath;
-  systemSkillsDir: AbsolutePath;
-  /**
-   * Where 1.x kept its tasks, `tasks/` under the root: what the 1.x
-   * migration reads, and names a new chat stays clear of while a folder
-   * there waits to move. Absent for a workspace in a folder the person
-   * picked, which no 1.x build kept and whose top level is theirs, and
-   * wherever nothing 1.x made is opened (evals, scripts).
-   */
-  legacyTasksDir?: AbsolutePath;
-  /**
-   * The system's temp folders, which the agent writes with no card. Absent,
-   * they are the system's own (`/tmp`, `/var/tmp` and `os.tmpdir()`). A test
-   * names none: its fixtures live in the system's temp folder and stand for
-   * folders outside every one the agent reaches.
-   */
-  tempFolders?: readonly AbsolutePath[];
   /**
    * Asks the service syncing a folder to download a file it keeps by name
    * only, without reading it, and answers once asked. Absent, nothing asks.
@@ -1008,43 +914,6 @@ export interface WorkspaceConfig {
   trashItemUndoably?: (path: AbsolutePath) => Promise<null | string>;
   /** Puts back what `trashItemUndoably` moved, by its id; throws with why it can't. */
   putBackFromTrash?: (id: string) => Promise<void>;
-  /**
-   * The built worker that reads documents (`document-text/worker.ts`) and the
-   * PDFium it uses. Absent, the worker runs from source (tests, scripts).
-   */
-  documentReader?: { wasmPath: string; workerPath: string };
-  // Path to the bundled `uv` binary (escape hatch for python/pip/uv commands).
-  uvBinPath: AbsolutePath;
-  // The bundled uutils binaries (`coreutils`, `find`, `xargs`, `diffutils`,
-  // `grep`) that answer the shell's GNU text commands natively; absent, those
-  // commands stay the shell's own.
-  uutilsDir?: AbsolutePath;
-  // Whether a uutils or sed call the reviewed rules allow runs outside the native
-  // sandbox (`shell-commands/unsandboxed-uutils.ts`). Off, every call runs
-  // sandboxed, which is what a test gets unless it asks.
-  uutilsOutsideSandbox?: boolean;
-  // The directory's icons the app ships, one file for each service that has
-  // one (`readDirectoryIcons`); absent, a service is drawn with its site's.
-  directoryIconsDir?: AbsolutePath;
-  // The bundled Mac helper behind the Calendar, Reminders and Contacts apps'
-  // server and iCloud Drive's app folders; absent off macOS and in builds that
-  // do not carry it.
-  macHelperBinPath?: AbsolutePath;
-  // How the Mac apps' MCP server the app ships starts (`lib/mac-apps/main.ts`):
-  // a program and the arguments ahead of the server's name, run with
-  // `nodeExecEnv`. Absent off macOS, where no app is `runtime: bundled`.
-  macAppsServer?: { args: string[]; command: string };
-  // The Seatbelt launcher (`instrument-seatbelt`) native commands start
-  // through on macOS, applying a profile compiled once per set of rules;
-  // absent, they start through sandbox-exec.
-  seatbeltHelperPath?: AbsolutePath;
-  // MXC's launcher (`wxc-exec.exe`) native commands start through on Windows
-  // once its canary passed; absent off Windows and where it is not shipped.
-  mxcExecPath?: AbsolutePath;
-  // Where the system keeps the person's own folders, which is not always under
-  // the home folder by its English name: Windows moves Desktop and Documents
-  // into OneDrive, and Linux names them in the desktop's language.
-  knownFolders?: Record<KnownFolder, string>;
   webSearch: WebSearchClient;
 }
 export type KnownFolder =

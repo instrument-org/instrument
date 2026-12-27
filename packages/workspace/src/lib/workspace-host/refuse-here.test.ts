@@ -13,6 +13,7 @@ async function mainsModules() {
   config.setWorkspaceConfig(getWorkspaceConfig());
   const modules = {
     ...config,
+    ...(await import("../workspace-places")),
     ...(await import("../records/chat-records")),
     ...(await import("../synced-store/held-stores")),
   };
@@ -61,4 +62,18 @@ it("refuses the workspace's config, and the question whether there is one, once 
   expect(() => main.getWorkspaceConfig()).toThrow(
     "The workspace's config is read in its host process",
   );
+});
+
+it("refuses the workspace's places, read or installed, once main says the workspace runs in its host process", async () => {
+  const main = await mainsModules();
+  const places = main.workspacePlaces();
+
+  main.refuseWorkspacePlacesHere();
+
+  expect(() => main.workspacePlaces()).toThrow(
+    "The workspace's places are read in its host process",
+  );
+  expect(() => {
+    main.installPlaces(places);
+  }).toThrow("The workspace's places are read in its host process");
 });

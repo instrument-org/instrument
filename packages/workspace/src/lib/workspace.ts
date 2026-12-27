@@ -13,7 +13,6 @@ import {
 } from "xstate";
 
 import { instrumentAgent } from "../agents/instrument";
-import { TASKS_DIR_NAME } from "../constants";
 import {
   type WorkspaceServerActorRef,
   workspaceServerLogic,
@@ -26,26 +25,20 @@ import {
   windowBrowserLogic,
 } from "../machines/window-browser";
 import { type ChatId } from "../schemas/chat-id";
-import {
-  type AbsolutePath,
-  AbsolutePathSchema,
-  WorkspaceDirSchema,
-} from "../schemas/paths";
+import { type AbsolutePath } from "../schemas/paths";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StoreId } from "../schemas/store-id";
 import { type BrowserTargetId, type WorkspaceConfig } from "../types";
-import { absolutePathJoin } from "./absolute-path-join";
 import { registerActivityTelemetry } from "./activity/register-activity-telemetry";
 import { isDrivenByWorkingAgent } from "./chat/driven-tabs";
 import { installedRecordsCopier } from "./local-records/held-copies";
-import { localRecordsLayout } from "./local-records/local-layout";
 import { chatDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
 import { reportUnreadChat } from "./report-unread-chat";
 import { report } from "./reporter";
-import { workspaceLayout } from "./workspace-layout";
+import { workspacePlacesOf } from "./workspace-places";
 
 type SessionAddress = { id: ChatId; sessionId: StoreId.Session };
 
@@ -541,45 +534,18 @@ export type WorkspaceInput = Omit<
   rootDir: string;
 };
 
-function optionalPath(path: string | undefined) {
-  return path === undefined ? undefined : AbsolutePathSchema.parse(path);
-}
-
 /**
- * The workspace config `input` gives: its paths parsed, and the folders the
- * workspace's layout derives from its root added, its chats in this
- * computer's local records where a records copier is installed. The process
- * that runs the workspace builds it once, publishes it as the one
- * `getWorkspaceConfig()` reads, and starts the workspace on it.
+ * The workspace config `input` gives, on the places its start values give
+ * (`workspacePlacesOf`), its chats in this computer's local records where a
+ * records copier is installed. The process that runs the workspace builds
+ * it once, publishes it as the one `getWorkspaceConfig()` reads, and starts
+ * the workspace on it.
  */
 export function workspaceConfigOf(input: WorkspaceInput): WorkspaceConfig {
-  const rootDir = WorkspaceDirSchema.parse(input.rootDir);
-  const layout = workspaceLayout(rootDir);
   return {
     ...omit(input, ["legacyTasks"]),
-    chatsDir: AbsolutePathSchema.parse(
-      installedRecordsCopier()
-        ? localRecordsLayout(input.workspaceMachineDir).chatsDir
-        : layout.chatsDir,
-    ),
-    ...(input.legacyTasks && {
-      legacyTasksDir: absolutePathJoin(rootDir, TASKS_DIR_NAME),
+    ...workspacePlacesOf(input, {
+      isCopied: installedRecordsCopier() !== undefined,
     }),
-    directoryIconsDir: optionalPath(input.directoryIconsDir),
-    macHelperBinPath: optionalPath(input.macHelperBinPath),
-    mxcExecPath: optionalPath(input.mxcExecPath),
-    outputDir: optionalPath(input.outputDir),
-    pnpmBinPath: AbsolutePathSchema.parse(input.pnpmBinPath),
-    registryDir: AbsolutePathSchema.parse(input.registryDir),
-    rootDir,
-    runtimeDir: AbsolutePathSchema.parse(input.runtimeDir),
-    seatbeltHelperPath: optionalPath(input.seatbeltHelperPath),
-    systemSkillsDir: AbsolutePathSchema.parse(input.systemSkillsDir),
-    userDataDir: AbsolutePathSchema.parse(input.userDataDir),
-    uutilsDir: optionalPath(input.uutilsDir),
-    uvBinPath: AbsolutePathSchema.parse(input.uvBinPath),
-    workFoldersDir: AbsolutePathSchema.parse(input.workFoldersDir),
-    workspaceDbFile: optionalPath(input.workspaceDbFile),
-    workspaceMachineDir: AbsolutePathSchema.parse(input.workspaceMachineDir),
   };
 }

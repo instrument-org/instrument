@@ -8,7 +8,7 @@ import { type MessagePort } from "node:worker_threads";
 
 import { type AbsolutePath, type ChatDir } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
-import { type PersonChoice, type WorkspaceConfig } from "../../types";
+import { type PersonChoice } from "../../types";
 import {
   type ChannelReply,
   type ChannelRequest,
@@ -27,11 +27,12 @@ import { type MadeFolder } from "../chat/grants";
 import { type Original } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
+import { type WorkspacePlaces } from "../workspace-places";
 
 /**
- * The part of the workspace config the worker gets: paths and plain values.
- * Everything else is a function or a live object on the host's thread, and
- * the commands that need one run there (`MAIN_THREAD_COMMANDS`).
+ * The workspace's places the worker gets. What else the workspace config has
+ * is a function or a live object on the host's thread, and the commands that
+ * need one run there (`MAIN_THREAD_COMMANDS`).
  */
 export const WORKER_CONFIG_KEYS = [
   "appVersion",
@@ -60,7 +61,7 @@ export const WORKER_CONFIG_KEYS = [
   "uvBinPath",
   // Where each chat's work folder is, which the shell starts in.
   "workFoldersDir",
-] as const satisfies readonly (keyof WorkspaceConfig)[];
+] as const satisfies readonly (keyof WorkspacePlaces)[];
 
 export type FromWorker =
   | {
@@ -260,7 +261,7 @@ export type WireResult = Pick<
 >;
 
 export type WorkerConfig = Pick<
-  WorkspaceConfig,
+  WorkspacePlaces,
   (typeof WORKER_CONFIG_KEYS)[number]
 > & {
   /** Whether the person lets programs run where no sandbox holds them, as the command was sent. */

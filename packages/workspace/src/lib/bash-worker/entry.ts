@@ -16,6 +16,7 @@ import {
 import { defineCommand, latin1FromBytes } from "just-bash";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type MessagePort, parentPort } from "node:worker_threads";
+import { pick } from "radashi";
 
 import { type WorkspaceConfig } from "../../types";
 import {
@@ -45,6 +46,7 @@ import {
 } from "../system-proxy";
 import { lookUpNativeCommandProxy } from "../native-env";
 import { setWorkspaceConfig } from "../workspace-config";
+import { installPlaces, type WorkspacePlaces } from "../workspace-places";
 import { installReporter } from "../reporter";
 import { writeOwnWorkFile } from "../work-dir";
 import { followTimeZone } from "../workspace-host/main-state/time-zone";
@@ -507,7 +509,9 @@ async function runExec({
     post({ id, rows: commandRuns.rows(), type: "ran" });
   });
   // One config per process on main, so the latest snapshot is the only one.
+  // Its places go in after it, so that a read of one not sent throws.
   setWorkspaceConfig(workerConfig(config));
+  installPlaces(workerPlaces(config));
   // What the commands run here report goes to the client, as the config's
   // `captureException` does.
   installReporter(captureException);
@@ -646,10 +650,27 @@ function workerConfig(data: WorkerConfig): WorkspaceConfig {
   };
   // `as`, because this is not a whole config: every other key is a function
   // or live object on the main thread, reached only by the commands proxied
-  // there. A read that gets here anyway names the key instead of returning
-  // undefined into code that assumes it is set. `then` reads as absent so the
-  // config is not mistaken for a promise, and a key the worker is sent reads
-  // as absent when it was, since an optional one left unset never arrives.
+  // there.
+  return naming("Workspace config", available) as WorkspaceConfig;
+}
+
+function workerPlaces(data: WorkerConfig): WorkspacePlaces {
+  // `as`, because these are not all the places: the device's id, the
+  // database's file and the rest are for code on the main thread.
+  return naming(
+    "Workspace place",
+    pick(data, WORKER_CONFIG_KEYS),
+  ) as WorkspacePlaces;
+}
+
+/**
+ * `available`, where a read of a key the worker is not sent throws and names
+ * it (as a `what`) instead of returning undefined into code that assumes it
+ * is set. `then` reads as absent so the value is not mistaken for a promise,
+ * and a key the worker is sent reads as absent when it was, since an optional
+ * one left unset never arrives.
+ */
+function naming<T extends object>(what: string, available: T): T {
   const sent = new Set<string>(WORKER_CONFIG_KEYS);
   return new Proxy(available, {
     get(target, key): unknown {
@@ -661,9 +682,7 @@ function workerConfig(data: WorkerConfig): WorkspaceConfig {
       ) {
         return Reflect.get(target, key);
       }
-      throw new Error(
-        `Workspace config "${key}" is not available in the bash worker.`,
-      );
+      throw new Error(`${what} "${key}" is not available in the bash worker.`);
     },
-  }) as WorkspaceConfig;
+  });
 }

@@ -61,4 +61,15 @@ describe("gatewayErrorHandler", () => {
     });
     expect(captureException).not.toHaveBeenCalled();
   });
+
+  it("does not report a request its caller gave up on", async () => {
+    const givenUp = AbortSignal.abort("manual");
+    const { captureException, host } = hostThrowing(
+      new DOMException("This operation was aborted", "AbortError"),
+    );
+
+    await host.request("/gateway/boom", { signal: givenUp });
+
+    expect(captureException).not.toHaveBeenCalled();
+  });
 });

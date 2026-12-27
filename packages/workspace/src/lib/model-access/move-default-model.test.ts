@@ -19,6 +19,7 @@ type Provider = "claude-account" | "instrument" | "openrouter";
 const state = vi.hoisted(() => ({
   connected: [] as string[],
   failing: [] as string[],
+  isPlatformSilent: false,
   reported: [] as unknown[],
 }));
 
@@ -120,6 +121,7 @@ const previous = getWorkspaceConfig();
 beforeEach(async () => {
   state.connected = [];
   state.failing = [];
+  state.isPlatformSilent = false;
   state.reported = [];
   hosted = { available: {}, searchForEveryModel: false };
   const claudeRead = new Promise<void>((resolve) => {
@@ -131,9 +133,11 @@ beforeEach(async () => {
       lastRead: () => hosted.account,
       read: () =>
         Promise.resolve(
-          state.connected.includes("instrument")
-            ? hosted.account?.state
-            : "signed-out",
+          state.isPlatformSilent
+            ? undefined
+            : state.connected.includes("instrument")
+              ? hosted.account?.state
+              : "signed-out",
         ),
     },
     claudeAccount: {
@@ -224,10 +228,11 @@ describe("what moves the default model", () => {
     {
       after: auto.uri,
       connected: ["instrument"],
-      rule: "a plan or trial landing fills it where nothing is stored",
+      rule: "a plan or trial landing fills it where nothing is stored, with no more asked of the platform",
       what: async () => {
         mainTells({ account: NO_PLAN });
         await new Promise(setImmediate);
+        state.isPlatformSilent = true;
         mainTells({ account: { state: "active", tier: "trial" } });
       },
     },

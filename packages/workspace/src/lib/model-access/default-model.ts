@@ -276,15 +276,19 @@ type DefaultReplacing = "anything" | "nothing" | "ours" | "unset";
  * (`isDefaultModelChosen`), or none that is stored at all. One of
  * Instrument's models is picked only for an account known to run them, so
  * with nothing else connected it may pick none, and new chats start on Auto
- * all the same (`effectiveDefaultModelURI`). `atLaunch` leaves more app-set
- * defaults where they are, and `leavesUnset` a workspace with none stored.
- * Fails where the one it picks is not saved.
+ * all the same (`effectiveDefaultModelURI`). `accountState` is that account's
+ * state where the caller knows it, and the platform is asked for it
+ * otherwise. `atLaunch` leaves more app-set defaults where they are, and
+ * `leavesUnset` a workspace with none stored. Fails where the one it picks is
+ * not saved.
  */
 export async function setDefaultModel({
+  accountState,
   atLaunch = false,
   leavesUnset = false,
   replacing,
 }: {
+  accountState?: string;
   atLaunch?: boolean;
   leavesUnset?: boolean;
   replacing: DefaultReplacing;
@@ -310,11 +314,11 @@ export async function setDefaultModel({
   }
 
   const config = getWorkspaceConfig();
-  const accountState = await config.accountState?.read();
+  const stateNow = accountState ?? (await config.accountState?.read());
   const canRunOurs =
-    accountState !== undefined &&
-    accountState !== "signed-out" &&
-    !holdsBackModels({ state: accountState });
+    stateNow !== undefined &&
+    stateNow !== "signed-out" &&
+    !holdsBackModels({ state: stateNow });
   const { models } = await fetchModels(config);
   const selectedModel = pickDefaultModel(
     canRunOurs

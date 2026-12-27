@@ -117,7 +117,10 @@ export function startMovingDefaultModel({
     }
     const runsInstrumentModels = account && !holdsBackModels(account);
     if (runsInstrumentModels) {
-      await setDefaultModel({ replacing: "unset" });
+      await setDefaultModel({
+        accountState: account.state,
+        replacing: "unset",
+      });
     }
     if (isClaudeKnown && !isStartFilled) {
       await fillAtStart();

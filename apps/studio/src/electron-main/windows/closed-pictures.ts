@@ -5,7 +5,7 @@ import {
   getWindowKeptState,
 } from "@/electron-main/stores/workspace/kept-state";
 import { closedListOf } from "@/electron-main/stores/workspace/closed-list";
-import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
+import { isHistoryOff } from "@/electron-main/stores/workspace/preferences";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import { APP_TABS_KEY } from "@/shared/kept-state";
 import { closedPictureKeys, openPictureKeys } from "@/shared/tab-pictures";
@@ -15,8 +15,8 @@ import { forgetPictures, keepOnlyPictures } from "./tab-pictures";
 
 /**
  * How long a closed tab group's pictures live: as long as an entry on some
- * window's closed list brings the group back, while history is saved. With
- * it off they go as the group closes.
+ * window's closed list brings the group back, unless history is off, when
+ * they go as the group closes.
  */
 
 /**
@@ -34,9 +34,9 @@ export async function forgetUnlistedPictures({
   from?: string | undefined;
   keys: readonly string[];
 }): Promise<void> {
-  const kept = keepsHistory()
-    ? new Set([...closed, ...listedKeys({ except: from })])
-    : new Set<string>();
+  const kept = isHistoryOff()
+    ? new Set<string>()
+    : new Set([...closed, ...listedKeys({ except: from })]);
   await forgetPictures(keys.filter((key) => !kept.has(key)));
 }
 
@@ -46,7 +46,7 @@ export async function sweepPictures(): Promise<void> {
     ...everyKeptTabs().flatMap(({ file, keys }) =>
       openPictureKeys(joinTabGroups(new Map(tabMembersIn(file, keys)))),
     ),
-    ...(keepsHistory() ? listedKeys() : []),
+    ...(isHistoryOff() ? [] : listedKeys()),
   ]);
 }
 

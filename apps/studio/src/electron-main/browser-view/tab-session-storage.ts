@@ -350,35 +350,38 @@ const WRITE_DELAY_MS = 1000;
  */
 export function createKeptSessionStorage(fileOf: () => string) {
   const kept = new Map<BrowserTargetId, TabSessionStorage>();
+  // The tabs the file has, as last read or written.
+  let saved: [BrowserTargetId, TabSessionStorage][] = [];
   // What the file holds, null until this launch has written it.
   let written: null | string | undefined = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isRead = false;
-  const textFor = (targetIds: Iterable<BrowserTargetId>) => {
-    const tabs: [BrowserTargetId, TabSessionStorage][] = [];
-    for (const targetId of targetIds) {
-      const storage = kept.get(targetId);
-      if (storage) {
-        tabs.push([targetId, storage]);
-      }
-    }
-    return tabs.length === 0 ? undefined : savedSessionStorageText(tabs);
-  };
   const writeSealed = sealedFile();
   // Never rejects. Nothing to write where what it would hold is on disk already, or there is no keyring.
-  const write = async (targetIds: Iterable<BrowserTargetId>) => {
-    clearTimeout(timer);
-    timer = undefined;
-    const text = textFor(targetIds);
+  const save = async (tabs: [BrowserTargetId, TabSessionStorage][]) => {
+    const text = tabs.length === 0 ? undefined : savedSessionStorageText(tabs);
     if (text === written || !canSaveKeys()) {
       return;
     }
     written = text;
+    saved = tabs;
     try {
       await writeSealed(fileOf(), text);
     } catch (error) {
       written = null;
       log.warn(`Could not write the tabs' sessionStorage: ${String(error)}`);
+    }
+  };
+  const write = async (targetIds: Iterable<BrowserTargetId> | undefined) => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (targetIds) {
+      await save(
+        Array.from(targetIds).flatMap((targetId) => {
+          const storage = kept.get(targetId);
+          return storage ? [[targetId, storage]] : [];
+        }),
+      );
     }
   };
   return {
@@ -397,6 +400,21 @@ export function createKeptSessionStorage(fileOf: () => string) {
         } else {
           kept.set(targetId, left);
         }
+      }
+    },
+    /** Drops the origins `isForgotten` names from the file, which otherwise keeps what it has. */
+    forgetSavedOrigins: async (isForgotten: (origin: string) => boolean) => {
+      if (
+        saved.some(([, storage]) =>
+          storage.some(({ origin }) => isForgotten(origin)),
+        )
+      ) {
+        await save(
+          saved.flatMap(([targetId, storage]) => {
+            const left = storage.filter(({ origin }) => !isForgotten(origin));
+            return left.length === 0 ? [] : [[targetId, left]];
+          }),
+        );
       }
     },
     get: (targetId: BrowserTargetId) => kept.get(targetId) ?? null,
@@ -430,9 +448,8 @@ export function createKeptSessionStorage(fileOf: () => string) {
         return;
       }
       try {
-        for (const [targetId, storage] of readSavedSessionStorage(
-          decodeKeyFile(text),
-        )) {
+        saved = readSavedSessionStorage(decodeKeyFile(text));
+        for (const [targetId, storage] of saved) {
           if (!kept.has(targetId)) {
             kept.set(targetId, storage);
           }
@@ -441,8 +458,8 @@ export function createKeptSessionStorage(fileOf: () => string) {
         log.warn(`Could not read the tabs' sessionStorage: ${String(error)}`);
       }
     },
-    /** Writes the storage of the targets given, a beat from now, once for every call before then. */
-    writeLater: (targetIds: () => Iterable<BrowserTargetId>) => {
+    /** Writes the storage of the targets given, a beat from now, once for every call before then; nothing where none are given. */
+    writeLater: (targetIds: () => Iterable<BrowserTargetId> | undefined) => {
       timer ??= setTimeout(() => {
         void write(targetIds());
       }, WRITE_DELAY_MS);

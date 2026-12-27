@@ -38,11 +38,13 @@ import {
   sessionOfPage,
 } from "./page-sessions";
 import { SPARE_DELAY_MS } from "./spare-guests";
+import { TAB_SESSION_STORAGE_FILE } from "./tab-session-storage";
 import { lastAgentWork } from "./agent-work";
 import {
   agentDownloadsFolderNamed,
   notePersonUsedTab,
 } from "./workspace-browser";
+import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
@@ -136,9 +138,12 @@ vi.mock(
   import("@/electron-main/stores/workspace/preferences"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    keepsHistory: () => true,
+    isHistoryOff: () => history.choice === false,
+    keepsHistory: () => history.choice === true,
   }),
 );
+// Whether the person keeps a history, as their preferences say.
+const history = vi.hoisted(() => ({ choice: true as boolean | "not read" }));
 // Off here but in the tests of the spare itself, so no other test's window
 // starts one.
 vi.mock(import("./spare-guests"), async (importOriginal) => ({
@@ -638,6 +643,53 @@ describe("getBrowserViewManager", () => {
         expect(calls.indexOf("Page.addScriptToEvaluateOnNewDocument")).toBe(1);
         expect(calls.indexOf("restore")).toBe(2);
         expect(putBackIn(sendCommand, "https://b.example")).toEqual(TOKENS);
+      });
+
+      it("stays on disk with the history, as it was, through a launch that can't read the choice to keep one", async () => {
+        const [first, other] = [1, 2].map(() =>
+          browserTargetOf(StoreId.newTabId()),
+        ) as [BrowserTargetId, BrowserTargetId];
+        const files = () =>
+          ["tab-histories.json", TAB_SESSION_STORAGE_FILE].map((name) =>
+            fs.readFileSync(path.join(workspaceBrowserDir(), name), "utf8"),
+          );
+        const open = (
+          { host, manager }: Awaited<ReturnType<typeof launch>>,
+          targetId: BrowserTargetId,
+          webContentsId: number,
+        ) => {
+          void manager.browser
+            .createTarget(targetId, partition, { webContentsId })
+            .catch(() => undefined);
+          attachGuest(host, targetId, webContentsId * 10, {
+            ...atB,
+            sessionStorage: TOKENS,
+          });
+        };
+        const before = await launch(721);
+        open(before, first, 721);
+        await vi.advanceTimersByTimeAsync(2 * SESSION_STORAGE_READ_MS);
+        before.manager.saveHistoriesForQuit();
+        const kept = files();
+
+        history.choice = "not read";
+        onTestFinished(() => {
+          history.choice = true;
+        });
+        const after = await launch(722);
+        open(after, other, 722);
+        await after.manager.browser.closeTarget(first);
+        await vi.advanceTimersByTimeAsync(2 * SESSION_STORAGE_READ_MS);
+        after.manager.saveHistoriesForQuit();
+        expect(files()).toEqual(kept);
+
+        // Clearing site data still reaches what the file has.
+        await after.manager.forgetSessionStorage();
+        expect(
+          fs.existsSync(
+            path.join(workspaceBrowserDir(), TAB_SESSION_STORAGE_FILE),
+          ),
+        ).toBe(false);
       });
     });
 

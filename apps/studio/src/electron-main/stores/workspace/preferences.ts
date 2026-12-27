@@ -163,7 +163,10 @@ export const WorkspacePreferencesSchema = z.object({
 type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;
 
 let STORE: null | Store<WorkspacePreferences> = null;
-const unread = createUnreadChoices<WorkspacePreferences>();
+const unread = createUnreadChoices<WorkspacePreferences>([
+  "keepHistory",
+  "shareActionsWithChats",
+]);
 
 export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
   if (STORE === null) {
@@ -172,7 +175,9 @@ export const getWorkspacePreferences = (): Store<WorkspacePreferences> => {
       cwd: workspaceMachineDir(),
       defaults,
       deserialize: (value) => {
-        const parsed = WorkspacePreferencesSchema.safeParse(storeJson(value));
+        const stored = storeJson(value);
+        unread.noteStored(stored);
+        const parsed = WorkspacePreferencesSchema.safeParse(stored);
 
         if (parsed.success) {
           return parsed.data;
@@ -200,15 +205,19 @@ export function getDefaultModelURI(): AIGatewayModelURI.Type | undefined {
 }
 
 /**
- * Whether the app keeps a history of what the person does in it, as the
- * workspace's preferences say; on before a workspace is open.
+ * Whether the app may add to a history of what the person does in it: only
+ * where their choice was read, and is yes.
  */
 export function keepsHistory(): boolean {
-  try {
-    return getWorkspacePreferences().get("keepHistory");
-  } catch {
-    return true;
-  }
+  return workspaceChoice("keepHistory") === true;
+}
+
+/**
+ * Whether the person turned history off, so what is kept goes too. Not where
+ * their choice was not read: nothing is added then, and nothing goes.
+ */
+export function isHistoryOff(): boolean {
+  return workspaceChoice("keepHistory") === false;
 }
 
 /** A switch the host acts on, as the person left it, or that it was not read: its file can't be, or no workspace is open. */

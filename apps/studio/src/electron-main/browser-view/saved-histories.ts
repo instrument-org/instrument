@@ -209,25 +209,26 @@ export function createSavedHistories(fileOf: () => string) {
         return [];
       }
     },
-    /** Writes what `histories` answers a beat from now, once for every call before then. */
+    /** Writes what `histories` answers a beat from now, once for every call before then; nothing where it answers nothing. */
     writeLater: (
-      histories: () => Iterable<[BrowserTargetId, SavedHistory]>,
+      histories: () => Iterable<[BrowserTargetId, SavedHistory]> | undefined,
     ) => {
       if (isUnread) {
         return;
       }
       timer ??= setTimeout(() => {
         timer = undefined;
-        writes += 1;
-        const write = writes;
         void (async () => {
+          const saved = histories();
+          if (saved === undefined) {
+            return;
+          }
+          writes += 1;
+          const write = writes;
           const file = fileOf();
           const temporary = temporaryOf(file);
           await fs.promises.mkdir(path.dirname(file), { recursive: true });
-          await fs.promises.writeFile(
-            temporary,
-            savedHistoriesText(histories()),
-          );
+          await fs.promises.writeFile(temporary, savedHistoriesText(saved));
           if (write === writes) {
             fs.renameSync(temporary, file);
           } else {
@@ -238,11 +239,14 @@ export function createSavedHistories(fileOf: () => string) {
         });
       }, WRITE_DELAY_MS);
     },
-    writeNow: (histories: Iterable<[BrowserTargetId, SavedHistory]>) => {
+    /** Writes `histories` at once, or nothing where there is none to write. */
+    writeNow: (
+      histories: Iterable<[BrowserTargetId, SavedHistory]> | undefined,
+    ) => {
       clearTimeout(timer);
       timer = undefined;
       writes += 1;
-      if (isUnread) {
+      if (isUnread || histories === undefined) {
         return;
       }
       try {

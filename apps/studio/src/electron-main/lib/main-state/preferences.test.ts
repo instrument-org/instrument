@@ -91,6 +91,11 @@ describe("main's state of the settings and flags, as the host reads it", () => {
       programsWithoutSandbox: "not read",
     });
 
+    expect([stores.keepsHistory(), stores.isHistoryOff()]).toEqual([
+      false,
+      false,
+    ]);
+
     // A change of another setting writes the defaults over the file.
     stores.getWorkspacePreferences().set("theme", "dark");
     stores.getWorkspacePreferences().set("keepHistory", false);
@@ -98,6 +103,21 @@ describe("main's state of the settings and flags, as the host reads it", () => {
     expect(now()).toMatchObject({
       mayKeepHistory: false,
       mayShareActions: "not read",
+    });
+    expect(stores.isHistoryOff()).toBe(true);
+  });
+
+  it("tells a switch whose value it doesn't know as not read, and the others as they are", async () => {
+    flushStoreWrites();
+    fs.writeFileSync(
+      path.join(dir, "preferences.json"),
+      '{"keepHistory":"weekly","shareActionsWithChats":true}',
+    );
+    vi.resetModules();
+    const { preferencesState: relaunched } = await import("./preferences");
+    expect(relaunched.full().preferences).toMatchObject({
+      mayKeepHistory: "not read",
+      mayShareActions: true,
     });
   });
 });

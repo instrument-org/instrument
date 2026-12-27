@@ -14,7 +14,9 @@ import "./closed-pictures";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "closed-pictures-"));
 let dir = "";
-const settings = vi.hoisted(() => ({ keepsHistory: true }));
+const settings = vi.hoisted(() => ({
+  history: true as boolean | "not read",
+}));
 /** The keys there are pictures of. */
 const pictures = vi.hoisted(() => new Set<string>());
 
@@ -22,7 +24,8 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceWindowDir: () => dir,
 }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  keepsHistory: () => settings.keepsHistory,
+  isHistoryOff: () => settings.history === false,
+  keepsHistory: () => settings.history === true,
 }));
 vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
@@ -91,7 +94,7 @@ async function launch(windows: Record<string, object[]>) {
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(root, "each-"));
   fs.mkdirSync(path.join(dir, "windows"));
-  settings.keepsHistory = true;
+  settings.history = true;
   pictures.clear();
   for (const key of ["group:a", "tab:a1", "group:b", "tab:b1", "tab:open"]) {
     pictures.add(key);
@@ -156,7 +159,7 @@ describe("a closed tab group's pictures", () => {
   it("are never kept with history off, by a close, a launch or turning it off", async () => {
     const { forgetClosedPictures, forgetUnlistedPictures, sweepPictures } =
       await launch({ one: [closedGroup("a")], two: [closedGroup("b")] });
-    settings.keepsHistory = false;
+    settings.history = false;
     await forgetUnlistedPictures({
       closed: ["group:a"],
       from: "one",
@@ -168,5 +171,21 @@ describe("a closed tab group's pictures", () => {
     pictures.add("group:b");
     await sweepPictures();
     expect([...pictures]).toEqual(["tab:open"]);
+  });
+
+  it("stay where the choice to keep history was not read, through a close and a launch", async () => {
+    const { forgetUnlistedPictures, sweepPictures } = await launch({
+      one: [closedGroup("a")],
+      two: [closedGroup("b")],
+    });
+    settings.history = "not read";
+    const all = [...pictures];
+    await forgetUnlistedPictures({
+      closed: ["group:a", "tab:a1"],
+      from: "one",
+      keys: ["group:a", "tab:a1"],
+    });
+    await sweepPictures();
+    expect([...pictures]).toEqual(all);
   });
 });

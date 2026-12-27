@@ -12,7 +12,10 @@ import { createKeptHistories } from "@/electron-main/browser-view/kept-histories
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
-import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
+import {
+  isHistoryOff,
+  keepsHistory,
+} from "@/electron-main/stores/workspace/preferences";
 import { targetIdFromSidePanelPartition } from "@/shared/browser-extensions";
 import {
   type BrowserGuestTarget,
@@ -771,7 +774,9 @@ function createBrowserViewManager(): BrowserViewManager {
   };
   // The tabs whose histories are kept for the next launch, each with how to
   // read its history. Which they are is told by the page each stands on, since
-  // reading a live guest's whole history takes in every page's state.
+  // reading a live guest's whole history takes in every page's state. None at
+  // all where the person's choice to keep a history was not read, which leaves
+  // what is on disk as it is.
   const tabsToSave = () => {
     readSavedHistories();
     type ReadHistory =
@@ -780,8 +785,11 @@ function createBrowserViewManager(): BrowserViewManager {
       | { entries: NavigationEntry[]; index: number };
     const saved = new Map<BrowserTargetId, () => ReadHistory>();
     // A person who keeps no history keeps no tab's pages behind it either.
-    if (!keepsHistory()) {
+    if (isHistoryOff()) {
       return saved;
+    }
+    if (!keepsHistory()) {
+      return undefined;
     }
     const save = (
       targetId: BrowserTargetId,
@@ -809,14 +817,19 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return saved;
   };
-  const historiesToSave = () =>
-    [...tabsToSave()].flatMap(
-      ([targetId, read]): [BrowserTargetId, SavedHistory][] => {
-        const history = read();
-        const kept = history && historyToSave(history.entries, history.index);
-        return kept ? [[targetId, kept]] : [];
-      },
+  const historiesToSave = () => {
+    const tabs = tabsToSave();
+    return (
+      tabs &&
+      [...tabs].flatMap(
+        ([targetId, read]): [BrowserTargetId, SavedHistory][] => {
+          const history = read();
+          const kept = history && historyToSave(history.entries, history.index);
+          return kept ? [[targetId, kept]] : [];
+        },
+      )
     );
+  };
   // Set once a quit has saved them, so the guests closing after it save
   // nothing over what they had.
   let isQuitting = false;
@@ -827,7 +840,7 @@ function createBrowserViewManager(): BrowserViewManager {
   };
   // The tabs whose `sessionStorage` is kept for the next launch: those whose
   // histories are.
-  const sessionStorageToSave = () => tabsToSave().keys();
+  const sessionStorageToSave = () => tabsToSave()?.keys();
   /** Reads a live page's `sessionStorage` into what its tab keeps, unless its guest has gone meanwhile. */
   const readSessionStorageOf = async (targetId: BrowserTargetId) => {
     const guest = liveGuestOf(targetId);
@@ -3636,7 +3649,10 @@ function createBrowserViewManager(): BrowserViewManager {
         }),
       );
       keptSessionStorage.forgetOrigins(isForgotten);
-      await keptSessionStorage.writeNow(sessionStorageToSave());
+      const kept = sessionStorageToSave();
+      await (kept
+        ? keptSessionStorage.writeNow(kept)
+        : keptSessionStorage.forgetSavedOrigins(isForgotten));
     },
     closePagesForQuit: async () => {
       // A popup left in a window of its own has no entry, and closes too.

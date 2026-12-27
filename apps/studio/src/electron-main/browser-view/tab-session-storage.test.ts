@@ -210,6 +210,39 @@ it("forgets one site's origins from every tab, and a tab left with none", () => 
   ]);
 });
 
+it("forgets one site's origins from the file alone, adding nothing to it", async () => {
+  const [both, onlyA, live] = [1, 2, 3].map(() =>
+    browserTargetOf(StoreId.newTabId()),
+  ) as [BrowserTargetId, BrowserTargetId, BrowserTargetId];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tab-session-storage-"));
+  const file = path.join(dir, "saved.json");
+  const [ofA, ofB] = [A, B].map((origin): TabSessionStorage[number] => ({
+    items: [["token", origin]],
+    origin,
+  })) as [TabSessionStorage[number], TabSessionStorage[number]];
+  fs.writeFileSync(
+    file,
+    savedSessionStorageText([
+      [both, [ofA, ofB]],
+      [onlyA, [ofA]],
+    ]),
+  );
+  const kept = createKeptSessionStorage(() => file);
+  kept.readSaved();
+  kept.keep(live, [ofB]);
+
+  await kept.forgetSavedOrigins((origin) => origin === A);
+  const left = () => readSavedSessionStorage(fs.readFileSync(file, "utf8"));
+  expect(left()).toEqual([[both, [ofB]]]);
+
+  await kept.writeNow(undefined);
+  expect(left()).toEqual([[both, [ofB]]]);
+
+  await kept.forgetSavedOrigins(() => true);
+  expect(fs.existsSync(file)).toBe(false);
+  fs.rmSync(dir, { force: true, recursive: true });
+});
+
 it("empties sessionStorage only in the live frames of the origins forgotten", async () => {
   const frame = (origin: string) => ({
     executeJavaScript: vi.fn(() => Promise.resolve()),

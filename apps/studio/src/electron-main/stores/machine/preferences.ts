@@ -82,7 +82,10 @@ export const MachinePreferencesSchema = z.object({
 type MachinePreferences = z.output<typeof MachinePreferencesSchema>;
 
 let STORE: null | Store<MachinePreferences> = null;
-const unread = createUnreadChoices<MachinePreferences>();
+const unread = createUnreadChoices<MachinePreferences>([
+  "offerFeedback",
+  "runProgramsWithoutSandbox",
+]);
 
 export const getMachinePreferences = (): Store<MachinePreferences> => {
   if (STORE === null) {
@@ -90,8 +93,10 @@ export const getMachinePreferences = (): Store<MachinePreferences> => {
     STORE = new Store<MachinePreferences>({
       defaults,
       deserialize: (value) => {
+        const stored = storeJson(value);
+        unread.noteStored(stored);
         const parsed = MachinePreferencesSchema.safeParse(
-          withFavoriteChanges(storeJson(value)),
+          withFavoriteChanges(stored),
         );
 
         if (parsed.success) {

@@ -1509,21 +1509,22 @@ describe("prepareModelMessages", () => {
       const TOMORROW = new Date(2126, 11, 23, 7);
 
       /** A run due at 6 PM, its note written at `startedAt`. */
-      async function starts(startedAt = at(18), nudge?: number) {
+      function run(startedAt: Date, nudge?: number) {
         vi.setSystemTime(startedAt);
-        await save(
-          wake({
-            data: {
-              by: "schedule",
-              due: at(18).getTime(),
-              name: "Heater",
-              ...(nudge && { nudge }),
-              timeZone: "UTC",
-            },
-            type: "data-scheduledRun",
-          }),
-        );
+        return wake({
+          data: {
+            by: "schedule",
+            due: at(18).getTime(),
+            name: "Heater",
+            ...(nudge && { nudge }),
+            timeZone: "UTC",
+          },
+          type: "data-scheduledRun",
+        });
       }
+
+      const starts = (startedAt = at(18), nudge?: number) =>
+        save(run(startedAt, nudge));
 
       /** The request at `now`, and what it adds of the run being late. */
       async function requestAt(now: Date) {
@@ -1564,8 +1565,33 @@ describe("prepareModelMessages", () => {
         expect((await requestAt(TOMORROW)).late).toEqual([]);
       });
 
+      it("tells it where only another computer has replied since, which finished a turn of its own", async () => {
+        await starts();
+        await asStudio(chatId, (records) =>
+          records.appendMessageWithParts(
+            chatId,
+            assistantMessage("The shelves are ordered."),
+          ),
+        );
+        expect((await requestAt(TOMORROW)).late).toHaveLength(1);
+      });
+
       it.each([
         ["one within five minutes of its time", () => starts(), at(18, 5)],
+        [
+          "one another computer ran",
+          async () => {
+            await asStudio(chatId, async (records) => {
+              for (const message of [
+                run(at(18)),
+                assistantMessage("The heater is on."),
+              ]) {
+                await records.appendMessageWithParts(chatId, message);
+              }
+            });
+          },
+          TOMORROW,
+        ],
         [
           "one whose own note says so",
           () => starts(TOMORROW),

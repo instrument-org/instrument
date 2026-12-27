@@ -997,7 +997,7 @@ export async function prepareModelMessages({
   }
 
   const now = getCurrentDate();
-  const lateRun = lateRunNoteDue({ now, own: history.own });
+  const lateRun = await lateRunNoteDue({ chatId, now, own: history.own });
   if (
     lateRun !== undefined &&
     lastSaid(orderedMessages, "late-run", ownIds)?.status !== lateRun.status

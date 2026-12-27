@@ -387,6 +387,9 @@ function readObject(file: string): Record<string, unknown> | undefined {
   return setAside(file) ? {} : undefined;
 }
 
+/** The kept files set aside in this run, whichever read found them so (`peekWindowKeptState` is the launch's first). */
+const setAsideFiles = new Set<string>();
+
 /** A kept file that is not an object of JSON, renamed beside itself; false when it could not be. */
 function setAside(file: string): boolean {
   const aside = `${file}.corrupt-${Date.now().toString()}`;
@@ -396,6 +399,7 @@ function setAside(file: string): boolean {
     logger.warn(`Could not set aside kept state in ${file}`, error);
     return false;
   }
+  setAsideFiles.add(file);
   logger.warn(
     `Set aside kept state in ${file}, not a JSON object, as ${aside}`,
   );
@@ -928,8 +932,38 @@ function takeOffClosedWindows(groups: readonly string[]) {
 }
 
 /**
+ * The tab groups with tabs that no window lists after a window's own file was
+ * set aside, that window's among them: kept until the launch's front window
+ * lists them (`listStrandedTabGroups`).
+ */
+let strandedTabGroups: string[] = [];
+
+/**
+ * Lists the tab groups a damaged window file left with no window
+ * (`strandedTabGroups`) in the window a launch brings back in front, after
+ * its own.
+ */
+export function listStrandedTabGroups(windowId: string) {
+  // The sweep that finds them runs as the store is first read.
+  getStore();
+  if (strandedTabGroups.length > 0) {
+    changeTabGroupList(
+      windowId,
+      tabGroupListCommand("listGroupsLast", { groups: strandedTabGroups }),
+    );
+    logger.info(
+      `Listed ${strandedTabGroups.length.toString()} tab group(s) of a damaged window file in window ${windowId}`,
+    );
+  }
+  strandedTabGroups = [];
+  setAsideFiles.clear();
+}
+
+/**
  * Removes the tab groups no window lists any more, or with no tabs
- * (`unlistedTabGroups`), and tells the open windows they went.
+ * (`unlistedTabGroups`), and tells the open windows they went. While the
+ * groups of a damaged window file wait for a window, only those with no tabs
+ * go.
  */
 function sweepTabGroups() {
   // A file that could not be read answers as empty, so the groups it lists
@@ -954,7 +988,16 @@ function sweepTabGroups() {
         : [],
     ),
   ]);
-  const gone = unlistedTabGroups(getStore().snapshot().groups ?? {}, listed);
+  const members = getStore().snapshot().groups ?? {};
+  let gone = unlistedTabGroups(members, listed);
+  const windowsDir = path.join(workspaceWindowDir(), WINDOWS_FOLDER);
+  if ([...setAsideFiles].some((file) => path.dirname(file) === windowsDir)) {
+    const unlisted = gone.map((key) => key.slice(`${WINDOW_TABS_KEY}/`.length));
+    gone = unlistedTabGroups(members, new Set([...listed, ...unlisted]));
+    strandedTabGroups = unlisted.filter(
+      (group) => !gone.includes(`${WINDOW_TABS_KEY}/${group}`),
+    );
+  }
   for (const key of gone) {
     getStore().set("groups", key, undefined);
     for (const window of BrowserWindow.getAllWindows()) {

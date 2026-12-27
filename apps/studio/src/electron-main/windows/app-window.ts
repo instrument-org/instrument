@@ -38,6 +38,7 @@ import {
   keptLinkGroupNames,
   KeptTabGroupSchema,
   listCarriedGroup,
+  listStrandedTabGroups,
   PHONE_CHATS_KEY,
   setKeptState,
   setWindowKeptState,
@@ -875,10 +876,11 @@ export function restoreAppWindows({
   personAsked = false,
 }: { personAsked?: boolean } = {}) {
   const ids = launchWindowIds();
+  const frontId = ids.at(-1) ?? FIRST_APP_WINDOW_ID;
+  listStrandedTabGroups(frontId);
   if (isSetupUp()) {
-    const front = ids.at(-1) ?? FIRST_APP_WINDOW_ID;
-    waitingForSetup = ids.filter((id) => id !== front);
-    createAppWindow(front);
+    waitingForSetup = ids.filter((id) => id !== frontId);
+    createAppWindow(frontId);
     dropEarlyWindow();
     return;
   }

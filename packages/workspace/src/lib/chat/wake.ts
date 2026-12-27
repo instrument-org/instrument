@@ -63,7 +63,7 @@ import {
 } from "./children";
 import { stepInFlight } from "./in-flight";
 import { taskBoxOf } from "./task-box-line";
-import { lastAssistantText } from "./latest-session";
+import { lastAssistantText, withoutEarlierReplies } from "./latest-session";
 import {
   appClosedLine,
   cutShort,
@@ -617,7 +617,12 @@ async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
   const ref = { sessionId: task.id, chatId: task.chatId };
   const usage = await getUsageSummary(task.chatId, { sessionId: task.id });
   const running = leftRunning(task.id);
-  const messages = await ownMessages(ref);
+  // At a quit the turn is still at work, and no less the one to tell of.
+  const turns = await ChatReads.turns(ref);
+  const messages = withoutEarlierReplies(
+    await ownMessages(ref),
+    turns.unwrapOr([]),
+  );
   const step = latestStepIn(messages);
   const restarted = endedByRestart(messages);
   return {

@@ -16,7 +16,7 @@ import {
   unkept,
 } from "../workspace-index";
 import { latestStep, type SessionRef } from "./activity";
-import { latestTurnMessages, withoutEarlierReplies } from "./latest-session";
+import { latestTurnMessages, messagesOfEnd } from "./latest-session";
 import { latestStepIn } from "./step-label";
 import { needsNamedIn } from "../parse-needs-block";
 import { sessionOfChat } from "../record-folders";
@@ -254,10 +254,7 @@ async function statusAtRest(ref: SessionRef): Promise<Derived<TaskStatus>> {
     live: false,
   });
   const turns = await ChatReads.turns(ref);
-  const transcript = withoutEarlierReplies(
-    messages.unwrapOr([]),
-    turns.unwrapOr([]),
-  );
+  const transcript = messagesOfEnd(messages.unwrapOr([]), turns.unwrapOr([]));
   const session = await ChatReads.session(ref);
   const settle =
     messages.isOk() && turns.isOk() && session.isOk() ? kept : unkept;

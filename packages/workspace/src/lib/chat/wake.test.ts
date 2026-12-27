@@ -217,11 +217,11 @@ async function saidByTask(
   }
 }
 
-/** A turn of the task's, recorded from its begin to its end: one with no reply was stopped before it had any. */
-async function taskTurn(
+/** A message written to the task. */
+async function writtenTo(
   chatId: ChatId,
   sessionId: StoreId.Session,
-  reply: string | undefined,
+  text: string,
 ) {
   const messageId = StoreId.newMessageId();
   const createdAt = new Date();
@@ -237,7 +237,7 @@ async function taskTurn(
             messageId,
             sessionId,
           },
-          text: "List the notes.",
+          text,
           type: "text",
         },
       ],
@@ -246,6 +246,16 @@ async function taskTurn(
     chatId,
   );
   written._unsafeUnwrap();
+  return messageId;
+}
+
+/** A turn of the task's, recorded from its begin to its end: one with no reply was stopped before it had any. */
+async function taskTurn(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  reply: string | undefined,
+) {
+  const messageId = await writtenTo(chatId, sessionId, "List the notes.");
   const began = await ChatWrites.turnBegan(chatId, sessionId, {
     after: messageId,
   });
@@ -1588,6 +1598,166 @@ describe("a task that ended just before the app closed", () => {
 
     expect(await notesIn(chatId)).toEqual([]);
   });
+});
+
+describe("a follow-up that ended before it did anything", () => {
+  /** A task whose finished turn ran a command, sent more, its turn begun. */
+  async function sentMore() {
+    const { chatId, taskSession } = await chatWithTask();
+    const createdAt = new Date();
+    const messageId = StoreId.newMessageId();
+    const metadata = () => ({
+      createdAt,
+      endedAt: createdAt,
+      id: StoreId.newPartId(),
+      messageId,
+      sessionId: taskSession,
+    });
+    const asked = await writtenTo(chatId, taskSession, "Count to a million.");
+    const began = await ChatWrites.turnBegan(chatId, taskSession, {
+      after: asked,
+    });
+    began._unsafeUnwrap();
+    const reply = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt: new Date(),
+          finishedAt: new Date(),
+          finishReason: "stop",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId: taskSession,
+        },
+        parts: [
+          {
+            input: {
+              activity: "Counting to a million",
+              command: "python count.py",
+              explanation: "Count",
+              yieldMs: 30_000,
+            },
+            metadata: metadata(),
+            output: {
+              command: "python count.py",
+              commands: ["python"],
+              durationMs: 0,
+              exitCode: 0,
+              omittedBytes: 0,
+              output: "",
+            },
+            state: "output-available",
+            toolCallId: "call_1",
+            type: "tool-bash",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+    reply._unsafeUnwrap();
+    const ended = await ChatWrites.turnEnded(chatId, taskSession, "finished");
+    ended._unsafeUnwrap();
+    const next = await writtenTo(chatId, taskSession, "Now email it.");
+    const begun = await ChatWrites.turnBegan(chatId, taskSession, {
+      after: next,
+    });
+    begun._unsafeUnwrap();
+    return { chatId, taskSession };
+  }
+
+  /** The empty reply a turn stopped or cut off before the model answered ends on. */
+  async function endedEmpty(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    how: "cutOff" | "stopped",
+  ) {
+    const now = new Date();
+    const written = await ChatWrites.saveMessageWithParts(
+      {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: now,
+          error: {
+            ...(how === "cutOff" && { appClosed: true as const }),
+            kind: "aborted",
+            message: "Aborted",
+            reason: "unknown",
+          },
+          finishedAt: now,
+          finishReason: "aborted",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId,
+        },
+        parts: [],
+        role: "assistant",
+      },
+      chatId,
+    );
+    written._unsafeUnwrap();
+    const ended = await ChatWrites.turnEnded(chatId, sessionId, how);
+    ended._unsafeUnwrap();
+  }
+
+  it.each([
+    [
+      "a crash",
+      async (chatId: ChatId, taskSession: StoreId.Session) => {
+        await endedEmpty(chatId, taskSession, "cutOff");
+        publisher.publish("sessions.cutOff", {
+          at: new Date(),
+          id: chatId,
+          sessionIds: [taskSession],
+        });
+      },
+      "The app closed before it finished",
+      "The app closed before it finished",
+    ],
+    [
+      "the person's stop",
+      async (chatId: ChatId, taskSession: StoreId.Session) => {
+        await endedEmpty(chatId, taskSession, "stopped");
+        publisher.publish("session.done", {
+          id: chatId,
+          notice: { by: "person", wakesChat: true },
+          sessionId: taskSession,
+        });
+      },
+      "Stopped by the user",
+      "Stopped",
+    ],
+    [
+      // Its note is written ahead of the stop.
+      "the app's quit",
+      async (chatId: ChatId, taskSession: StoreId.Session) => {
+        await noteTasksInterruptedByQuit([{ chatId, sessionId: taskSession }]);
+        await endedEmpty(chatId, taskSession, "stopped");
+      },
+      "The app closed before it finished",
+      "The app closed before it finished",
+    ],
+  ])(
+    "names no step of the turn before it: %s",
+    async (_, end, inNote, inList) => {
+      const { chatId, taskSession } = await sentMore();
+      await end(chatId, taskSession);
+
+      await vi.waitFor(async () => {
+        expect(await notesIn(chatId)).toHaveLength(1);
+      }, 5000);
+      expect((await notesIn(chatId))[0]?.ended).toBe(inNote);
+      expect(
+        (
+          await taskStatus({
+            chatId,
+            isRunning: false,
+            sessionId: taskSession,
+          })
+        ).line,
+      ).toBe(inList);
+    },
+  );
 });
 
 describe("a task the app's quit cut off", () => {

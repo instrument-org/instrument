@@ -5,26 +5,40 @@ import { ownMessages, type SessionRef } from "./activity";
 import { lastAssistantTextIn } from "./reply-excerpt";
 
 /**
- * A session's messages, less its replies where its latest turn is over and
- * left none, as one stopped before it wrote anything does: what an earlier
- * turn said is not how that one went.
+ * A session's messages, less the replies of the turns before its latest,
+ * which may have ended before it said or did anything: what an earlier turn
+ * said or did is not how that one went.
  */
 export function withoutEarlierReplies(
   messages: SessionMessage.WithParts[],
   turns: readonly SessionTurn[],
 ): SessionMessage.WithParts[] {
-  const latest = turns.at(-1);
-  return latest?.standing === "over" && latest.replies.length === 0
-    ? messages.filter(({ role }) => role !== "assistant")
-    : messages;
+  const earlier = new Set(
+    turns.slice(0, -1).flatMap(({ replies }) => replies.map(({ id }) => id)),
+  );
+  return messages.filter(({ id }) => !earlier.has(id));
 }
 
-/** A session's own messages (`ownMessages`), read for how its latest turn went (`withoutEarlierReplies`). */
+/**
+ * What says how a session's latest turn went (`withoutEarlierReplies`), or
+ * its messages whole while that turn is still at work, on another computer
+ * or about to begin, which has no end to read.
+ */
+export function messagesOfEnd(
+  messages: SessionMessage.WithParts[],
+  turns: readonly SessionTurn[],
+): SessionMessage.WithParts[] {
+  return turns.at(-1)?.standing === "atWork"
+    ? messages
+    : withoutEarlierReplies(messages, turns);
+}
+
+/** A session's own messages (`ownMessages`), read for how its latest turn went (`messagesOfEnd`). */
 export async function latestTurnMessages(
   ref: SessionRef,
 ): Promise<SessionMessage.WithParts[]> {
   const turns = await ChatReads.turns(ref);
-  return withoutEarlierReplies(await ownMessages(ref), turns.unwrapOr([]));
+  return messagesOfEnd(await ownMessages(ref), turns.unwrapOr([]));
 }
 
 /**

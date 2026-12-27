@@ -446,6 +446,29 @@ export function itemsOf(draft: Draft | undefined): AttachedItem[] {
   ).map(itemOf);
 }
 
+/**
+ * What a box had at the press of send that the copy of its draft another
+ * device sent did not, to go back in the box. A paste always goes back, to be
+ * written again for the next message: its file is in the draft's folder here
+ * whether or not the other device had it yet.
+ */
+export function unsentItems(
+  items: AttachedItem[],
+  sent: Draft,
+): AttachedItem[] {
+  const went = new Set(
+    [...(sent.attached ?? []), ...(sent.inFolder ?? [])].map(
+      (item) => item.path,
+    ),
+  );
+  return items.flatMap((item): AttachedItem[] => {
+    if ("path" in item) {
+      return went.has(item.path) ? [] : [item];
+    }
+    return [{ ...item, id: ulid() }];
+  });
+}
+
 /** A kept attachment back in a composer. */
 function itemOf(attachment: DraftAttachment): AttachedItem {
   return attachment.kind === "folder"
@@ -461,7 +484,7 @@ function itemOf(attachment: DraftAttachment): AttachedItem {
 }
 
 /** What of an item in the composer is kept with the draft: its path, for one that has a place on disk. */
-function attachmentOf(item: AttachedItem): DraftAttachment[] {
+export function attachmentOf(item: AttachedItem): DraftAttachment[] {
   if (item.type === "folder") {
     return [{ kind: "folder", path: item.path }];
   }

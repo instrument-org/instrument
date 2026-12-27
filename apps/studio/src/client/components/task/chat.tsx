@@ -34,6 +34,7 @@ import {
   chatBoxesAtom,
   chatBoxWordsKey,
   failReplySendAtom,
+  keepUnsentReplyAtom,
   makeReplyAtom,
   replyInBox,
   replyLinksAtom,
@@ -60,7 +61,9 @@ import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useContinueSession } from "@/client/hooks/use-continue-session";
 import { useTurnSettleWindow } from "@/client/hooks/use-turn-settle-window";
 import {
+  attachmentOf,
   itemsOf,
+  unsentItems,
   useDraftStaging,
   useFolderItems,
 } from "@/client/components/draft-staging";
@@ -953,6 +956,7 @@ export function ChatConversation({
   const updateDraft = useSetAtom(updateDraftAtom);
   const beginReplySend = useSetAtom(beginReplySendAtom);
   const failReplySend = useSetAtom(failReplySendAtom);
+  const keepUnsentReply = useSetAtom(keepUnsentReplyAtom);
   const releaseDraft = useSetAtom(releaseDraftAtom);
   const applyDraftOps = useSetAtom(applyDraftOpsAtom);
   const swapInReplyDraft = useSetAtom(swapInReplyAtom);
@@ -1957,20 +1961,35 @@ export function ChatConversation({
         void Promise.all([
           sendContext(),
           marked,
-          outgoing?.claimed,
+          outgoing?.sentElsewhere,
           outgoing && staging.whenRemoved(outgoing.draftId),
         ]).then(
-          ([viewing, asksSent, isClaimed]) => {
-            if (outgoing && isClaimed === false) {
+          ([viewing, asksSent, sentElsewhere]) => {
+            if (outgoing && sentElsewhere && draftKey.scope === "chat") {
               dropPending();
-              // What the other device sent is what it had of the reply: words
-              // typed here since are put back in the box.
-              const elsewhere = store
-                .get(draftsAtom)
-                .find((each) => each.id === outgoing.draftId);
-              if (elsewhere?.words.trim() !== prompt.trim()) {
-                promptInputRef.current?.restore({ items: [], prompt });
+              // The other device sent what it had of the reply: anything
+              // more the reply had here is put back.
+              const items = unsentItems(draft?.items ?? [], sentElsewhere);
+              const kept = keepUnsentReply({
+                attached: items.flatMap(attachmentOf),
+                chatId: draftKey.chatId,
+                reply: outgoing.reply,
+                sent: sentElsewhere,
+              });
+              if (kept?.inBox) {
+                promptInputRef.current?.restore({
+                  items: [],
+                  prompt: kept.draft.words,
+                });
               }
+              promptInputRef.current?.mergeItems({
+                // A reply kept beside the box has its files with it.
+                added:
+                  kept?.inBox === false
+                    ? items.filter((item) => !("path" in item))
+                    : items,
+                gone: [],
+              });
               toast.info("Draft sent from another device");
               return;
             }

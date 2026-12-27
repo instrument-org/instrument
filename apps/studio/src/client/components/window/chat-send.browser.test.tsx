@@ -1,0 +1,201 @@
+// First: React reads the counter's hook as it loads.
+import { settled } from "@/tests/render-count";
+import { renderAppWindow } from "@/tests/app-window";
+import {
+  AIGatewayModel,
+  AIGatewayModelURI,
+} from "@instrument-org/ai-gateway/schemas";
+import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { ChatIdSchema, lastTurnsOf } from "@instrument-org/workspace/client";
+import { createStore, getDefaultStore } from "jotai";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
+import { chatBoxesAtom } from "@/client/drafts/chat-box";
+import { applyDraftOpsAtom, resetDrafts } from "@/client/drafts/store";
+import { sharedQueryClient } from "@/client/lib/tab-router";
+import { buildFrames } from "@/client/routes/debug/-transcript/frames";
+import { prose, stop, user } from "@/client/routes/debug/-transcript/script";
+import { rpcClient } from "@/client/rpc/client";
+import { type Draft } from "@/shared/drafts";
+
+import { chatListOptions } from "./chat-list-query";
+import { type Chat } from "./chats";
+
+// Send in a chat that is already there, from its box to the message handed to
+// main: what the reply holds, waits for and gives up is worked out in
+// `chat-box.ts` and `draft-staging.ts`, and only the chat's screen joins them.
+
+const { create } = vi.hoisted(() => ({
+  create: vi.fn<(message: unknown) => Promise<unknown>>(),
+}));
+vi.mock("@/client/lib/message-sends", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createMessageOptions: () => ({ mutationFn: create }),
+}));
+
+const CHAT = ChatIdSchema.parse("harbor");
+
+const MODEL = (() => {
+  const author = "anthropic";
+  const canonicalId = AIGatewayModel.CanonicalIdSchema.parse("claude-sonnet-5");
+  const params = {
+    provider: "anthropic" as const,
+    providerConfigId: AIProviderConfigIdSchema.parse("anthropic-key"),
+  };
+  return AIGatewayModel.Schema.parse({
+    author,
+    canonicalId,
+    features: ["inputText", "outputText", "tools"],
+    name: "Claude Sonnet 5",
+    params,
+    providerId: `${author}/${canonicalId}`,
+    providerName: "Anthropic",
+    tags: [],
+    uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
+  });
+})();
+
+const REPLY: Draft = {
+  asks: [
+    {
+      createdAt: 1,
+      id: "a",
+      instruction: "Shorten this",
+      path: "/Users/mac-user/plan.md",
+      target: "line 3",
+    },
+  ],
+  attached: [
+    {
+      kind: "file",
+      mediaType: "application/pdf",
+      name: "quote.pdf",
+      path: "/Users/mac-user/quote.pdf",
+      size: 4,
+    },
+  ],
+  chatId: CHAT,
+  createdAt: 1,
+  id: "reply",
+  updatedAt: 1,
+  words: "Thanks",
+};
+
+beforeEach(() => {
+  create.mockResolvedValue({});
+});
+
+afterEach(() => {
+  resetDrafts();
+  getDefaultStore().set(chatBoxesAtom, {});
+});
+
+/** Opens an answered chat with `REPLY` waiting in its box. */
+async function openChat() {
+  await renderAppWindow();
+  const messages =
+    buildFrames(
+      [user("When does it open?"), prose("At nine."), stop()],
+      Date.now() - 60_000,
+    ).at(-1)?.messages ?? [];
+  const sessionId = messages[0]?.metadata.sessionId;
+  if (!sessionId) {
+    throw new Error("the chat's frames have no session");
+  }
+  const now = new Date();
+  const chat: Chat = {
+    archived: false,
+    firstAsk: "When does it open?",
+    holds: { apps: [], files: [], sites: [] },
+    id: CHAT,
+    lastUserMessageAt: now.getTime(),
+    latest: { at: now.getTime(), kind: "reply", text: "At nine." },
+    messageCount: 2,
+    sessionId,
+    starred: false,
+    status: "idle",
+    title: "Harbor",
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+  };
+  sharedQueryClient.setQueryData(
+    rpcClient.gateway.models.live.list.experimental_liveOptions().queryKey,
+    { connections: [], errors: [], models: [MODEL], routes: {} },
+  );
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, [chat]);
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.chats.live.info.experimental_liveOptions({
+      input: { id: CHAT },
+    }).queryKey,
+    {
+      createdAt: now,
+      id: CHAT,
+      modelURI: MODEL.uri,
+      title: "Harbor",
+      updatedAt: now,
+    },
+  );
+  sharedQueryClient.setQueryData(
+    rpcClient.workspace.chats.live.folders.experimental_liveOptions({
+      input: { id: CHAT },
+    }).queryKey,
+    {},
+  );
+  sharedQueryClient.setQueryData(
+    transcriptFeedOptions({ id: CHAT, sessionId }).queryKey,
+    lastTurnsOf(messages, { sessionId }),
+  );
+  resetDrafts([REPLY]);
+  window.__studioDrive?.goto(`/chats/${CHAT}`);
+  await settled();
+}
+
+function press(name: string) {
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      `[data-group-up] button[aria-label="${name}"]`,
+    ),
+  ].at(-1);
+  if (!button) {
+    throw new Error(`no ${name} button`);
+  }
+  button.click();
+}
+
+it("writes no message for a reply another device is sending, and has back what that copy had not", async () => {
+  await openChat();
+  const box = () =>
+    document.querySelector<HTMLElement>(
+      "[data-group-up] [contenteditable=true]",
+    );
+  const pasted = new DataTransfer();
+  pasted.items.add(new File(["picture"], "berth.png", { type: "image/png" }));
+  box()?.dispatchEvent(
+    new ClipboardEvent("paste", { bubbles: true, clipboardData: pasted }),
+  );
+  await settled();
+
+  // Main has the other device's copy as Send is pressed, and this window hears of it after.
+  void createStore().set(applyDraftOpsAtom, [
+    { id: REPLY.id, set: {}, type: "update", unset: ["asks", "attached"] },
+    { at: 5, chatId: CHAT, id: REPLY.id, type: "claim", words: REPLY.words },
+  ]);
+  press("Send");
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain(
+      "Draft sent from another device",
+    );
+  });
+  await settled();
+
+  expect(create).not.toHaveBeenCalled();
+  expect(box()?.textContent).toBe("");
+  const up = document.querySelector("[data-group-up]");
+  for (const name of ["quote.pdf", "berth.png"]) {
+    expect(up?.querySelector(`[aria-label="Remove ${name}"]`)).not.toBeNull();
+  }
+  expect(up?.textContent).toContain("Shorten this");
+});

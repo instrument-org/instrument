@@ -13,6 +13,7 @@ import {
   chatBoxesAtom,
   otherRepliesOf,
   failReplySendAtom,
+  keepUnsentReplyAtom,
   replyInBox,
   swapInReplyAtom,
   takeBackReplyAtom,
@@ -149,33 +150,21 @@ describe("a reply's send", () => {
     expect(replies()[0]?.send).toEqual({ chatId: CHAT, stage: "sending" });
   });
 
-  it.each([
-    ["takes a reply waiting", undefined, true],
-    [
-      "does not take one another computer is already sending",
-      { at: 5, chatId: CHAT, words: "Thanks" },
-      false,
-    ],
-  ])("%s", async (_case, elsewhere, took) => {
+  it("takes a reply waiting", async () => {
     const { store } = window([reply("r", 1, "Thanks")]);
     store.set(takeUpBoxAtom, CHAT);
-    // Reaches main ahead of this window's claim, which the window shows its
-    // box writing into until then.
-    if (elsewhere) {
-      void createStore().set(claimDraftAtom, { ...elsewhere, id: "r" });
-    }
-    const { claimed } = store.set(beginReplySendAtom, {
+    const { sentElsewhere } = store.set(beginReplySendAtom, {
       chatId: CHAT,
       words: "Thanks",
     });
 
-    await expect(claimed).resolves.toBe(took);
+    await expect(sentElsewhere).resolves.toBeUndefined();
   });
 
   it("takes its reply where a paste into it lands as the claim is on its way", async () => {
     const { store } = window([reply("r", 1, "Look at this")]);
     store.set(takeUpBoxAtom, CHAT);
-    const { claimed } = store.set(beginReplySendAtom, {
+    const { sentElsewhere } = store.set(beginReplySendAtom, {
       chatId: CHAT,
       words: "Look at this",
     });
@@ -190,7 +179,7 @@ describe("a reply's send", () => {
       },
     ]);
 
-    await expect(claimed).resolves.toBe(true);
+    await expect(sentElsewhere).resolves.toBeUndefined();
   });
 
   it("is no reply once it lands, and what was typed while it was in flight is a reply of its own", async () => {
@@ -298,6 +287,111 @@ describe("a reply's send", () => {
 
     expect(inBox()).toBeUndefined();
     expect(otherRepliesOf(store.get(draftsAtom), {}, CHAT)).toEqual([]);
+  });
+});
+
+describe("a reply another device is already sending", () => {
+  const ask = (id: string, instruction: string) => ({
+    createdAt: 1,
+    id,
+    instruction,
+    path: "/ws/plan.md",
+    target: "line 3",
+  });
+  const page = (url: string) => ({ kind: "link" as const, url });
+
+  /** The press of Send here on a reply another device's claim reached main for first. */
+  async function lose(mine: Partial<Draft>, theirs: Partial<Draft>) {
+    const all = window([{ ...reply("r", 1, "Thanks"), ...mine }]);
+    const { store } = all;
+    store.set(takeUpBoxAtom, CHAT);
+    // Main has the other device's copy as this window presses, which hears of it after.
+    const elsewhere = createStore();
+    const { draftId } = elsewhere.set(beginReplySendAtom, {
+      chatId: CHAT,
+      words: "Thanks",
+    });
+    void elsewhere.set(applyDraftOpsAtom, [
+      { id: draftId, set: theirs, type: "update" },
+    ]);
+    vi.advanceTimersByTime(1);
+    const { reply: pressed, sentElsewhere } = store.set(beginReplySendAtom, {
+      chatId: CHAT,
+      words: mine.words ?? "Thanks",
+    });
+    const sent = await sentElsewhere;
+    const keep = (attached: Draft["attached"] = []) =>
+      sent &&
+      store.set(keepUnsentReplyAtom, {
+        attached,
+        chatId: CHAT,
+        reply: pressed,
+        sent,
+      });
+    return { ...all, keep, sent };
+  }
+
+  it("is not taken, and leaves nothing here where the copy sent has it all", async () => {
+    const fields = {
+      asks: [ask("a", "Shorten")],
+      context: [page("https://a.example")],
+    };
+    const { inBox, keep, sent } = await lose(fields, {
+      // An ask read back from the reply's file is named by its place there.
+      asks: [ask("r-ask-0", "Shorten")],
+      context: fields.context,
+    });
+    expect(sent).toMatchObject({ id: "r", send: { stage: "sending" } });
+    expect(keep()).toBeUndefined();
+    expect(inBox()).toBeUndefined();
+  });
+
+  it.each<[string, Partial<Draft>, Partial<Draft>]>([
+    [
+      "words that read differently",
+      { words: "Thanks, all" },
+      { words: "Thanks, all" },
+    ],
+    [
+      "a comment",
+      { asks: [ask("a", "Shorten"), ask("b", "Move up")] },
+      { asks: [ask("b", "Move up")], words: "" },
+    ],
+    [
+      "a page",
+      { context: [page("https://a.example"), page("https://b.example")] },
+      { context: [page("https://b.example")], words: "" },
+    ],
+  ])(
+    "leaves %s it did not have in the box, as a reply of its own",
+    async (_case, mine, left) => {
+      const { inBox, keep } = await lose(mine, {
+        asks: [ask("r-ask-0", "Shorten")],
+        context: [page("https://a.example")],
+      });
+      expect(keep()?.inBox).toBe(true);
+      const { asks, context, id, words } = inBox() ?? {};
+      expect(id).not.toBe("r");
+      expect({
+        ...(asks && { asks }),
+        ...(context && { context }),
+        words,
+      }).toEqual(left);
+    },
+  );
+
+  it("leaves what it did not have beside a box typed into since", async () => {
+    const { inBox, keep, store, type } = await lose({}, {});
+    type("One more thing");
+    const file = { kind: "folder" as const, path: "/Users/sam/Trip" };
+    expect(keep([file])).toMatchObject({
+      draft: { attached: [file], words: "" },
+      inBox: false,
+    });
+    expect(inBox()?.words).toBe("One more thing");
+    expect(
+      otherRepliesOf(store.get(draftsAtom), store.get(chatBoxesAtom), CHAT),
+    ).toMatchObject([{ attached: [file] }]);
   });
 });
 

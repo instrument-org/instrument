@@ -1,6 +1,7 @@
 import {
   claimTook,
   type Draft,
+  type DraftAttachment,
   holdsSomething,
   isOnItsWay,
   repliesOf,
@@ -8,6 +9,7 @@ import {
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
 import { atomFamily, selectAtom } from "jotai/utils";
+import { isEqual } from "radashi";
 import { ulid } from "ulid";
 
 import { type DraftLink, draftLinksOf } from "@/shared/window/draft-links";
@@ -241,9 +243,9 @@ export const keepChatBoxAtom = atom(
  * typed faster than they settle into one, is claimed for the chat with the
  * words it is sent with, and the box writes into nothing from here, so what
  * is typed while the send is in flight is a reply of its own. Answers with
- * the reply being sent and, once its claim is on disk, whether it took: not
- * where another device's send of the reply got there first, which is then the
- * reply's message (`claimTook`).
+ * the reply as it was at the press and, once its claim is on disk, the copy
+ * another device is sending where that got there first (`claimTook`), which
+ * is then the reply's message.
  */
 export const beginReplySendAtom = atom(
   null,
@@ -251,7 +253,11 @@ export const beginReplySendAtom = atom(
     get,
     set,
     { chatId, words }: { chatId: ChatId; words: string },
-  ): { claimed: Promise<boolean>; draftId: string } => {
+  ): {
+    draftId: string;
+    reply: Draft;
+    sentElsewhere: Promise<Draft | undefined>;
+  } => {
     cancelWords(chatBoxWordsKey(chatId));
     const inBox = replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId);
     set(bindBoxAtom, { chatId, draftId: null });
@@ -263,18 +269,80 @@ export const beginReplySendAtom = atom(
       updatedAt: now,
       words,
     };
-    const claimed = set(applyDraftOpsAtom, [
+    const sentElsewhere = set(applyDraftOpsAtom, [
       ...(inBox === undefined ? [{ draft, type: "create" as const }] : []),
       { at: now, chatId, id: draft.id, type: "claim", words },
     ]).then(() => {
       const read = get(draftsAtom).find((each) => each.id === draft.id);
-      return (
-        read === undefined ||
-        !isOnItsWay(read) ||
-        claimTook(read, { at: now, chatId })
-      );
+      return read !== undefined &&
+        isOnItsWay(read) &&
+        !claimTook(read, { at: now, chatId })
+        ? read
+        : undefined;
     });
-    return { claimed, draftId: draft.id };
+    return { draftId: draft.id, reply: { ...draft, words }, sentElsewhere };
+  },
+);
+
+/**
+ * What a reply had here at the press of send that the copy another device is
+ * sending does not, kept as a reply of its own: words that read differently,
+ * the comments and the pages, apps and chats it names, and the files and
+ * folders in `attached`. In the box where nothing was typed since the press,
+ * else waiting beside it. Answers with the reply, and whether the box writes
+ * into it, or with nothing where the copy sent has it all.
+ */
+export const keepUnsentReplyAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      attached,
+      chatId,
+      reply,
+      sent,
+    }: {
+      attached: DraftAttachment[];
+      chatId: ChatId;
+      reply: Draft;
+      sent: Draft;
+    },
+  ): undefined | { draft: Draft; inBox: boolean } => {
+    // By what each says, since one read from the reply's file is named anew.
+    const asks = (reply.asks ?? []).filter(
+      (ask) =>
+        !sent.asks?.some(
+          (other) =>
+            other.path === ask.path &&
+            other.target === ask.target &&
+            other.instruction === ask.instruction,
+        ),
+    );
+    const context = (reply.context ?? []).filter(
+      (item) => !sent.context?.some((other) => isEqual(other, item)),
+    );
+    const now = Date.now();
+    const draft: Draft = {
+      ...(asks.length > 0 && { asks }),
+      ...(attached.length > 0 && { attached }),
+      chatId,
+      ...(context.length > 0 && { context }),
+      createdAt: now,
+      id: ulid(),
+      updatedAt: now,
+      words: sent.words.trim() === reply.words.trim() ? "" : reply.words,
+    };
+    if (!holdsSomething(draft)) {
+      return undefined;
+    }
+    flushWords(chatBoxWordsKey(chatId));
+    const inBox = get(chatBoxesAtom)[chatId] === null;
+    void set(applyDraftOpsAtom, [{ draft, type: "create" }]);
+    if (inBox) {
+      set(bindBoxAtom, { chatId, draftId: draft.id });
+    }
+    return { draft, inBox };
   },
 );
 

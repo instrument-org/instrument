@@ -3469,6 +3469,243 @@ const settledTerms = defineRule({
   },
 });
 
+const WORKSPACE_CONFIG_CALLS = new Set([
+  "getWorkspaceConfig",
+  "getWorkspaceRef",
+  "hasWorkspaceConfig",
+  "setWorkspaceConfig",
+]);
+
+/**
+ * A call that reaches the workspace through a value set once for the whole
+ * process. The function's signature then hides what it can do, and a test of
+ * it sets a config for the whole process first. The calls from before the
+ * rule are a ratchet, tests, evals and scripts included.
+ */
+const noWorkspaceConfigRead = defineRule({
+  create(context) {
+    const calls = ratchet(context, "no-workspace-config-read");
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        const named =
+          callee.type === "MemberExpression" && !callee.computed
+            ? callee.property
+            : callee;
+        if (
+          named.type === "Identifier" &&
+          WORKSPACE_CONFIG_CALLS.has(named.name)
+        ) {
+          calls.add("read", node, { name: named.name });
+        }
+      },
+      "Program:exit": calls.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} calls of the workspace config's functions where {{allowed}} are recorded. Lower its count under studio/no-workspace-config-read in the package's .oxlintrc.json, or drop the entry at none.",
+      read: "{{name}} reaches the workspace through a value set once for the whole process ({{count}} calls here, {{allowed}} recorded). A folder, the device, the app's version or a program's path is workspacePlaces()'s, and a test sets one with usePlaces. What acts, or can change, is handed to the function that uses it, by the route, tool or command that starts the work.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
+/** The function at a file's top level a node is in, and what the file exports it as. */
+const exportedFunctionAround = (node: ESTree.Node, program: ESTree.Program) => {
+  let fn: FunctionNode | undefined;
+  for (let at: ESTree.Node | null = node; at; at = at.parent) {
+    if (isFunction(at)) {
+      fn = at;
+    }
+  }
+  const declared =
+    fn?.type === "ArrowFunctionExpression" || fn?.type === "FunctionExpression"
+      ? fn.parent
+      : fn;
+  if (
+    !fn ||
+    (declared?.type !== "FunctionDeclaration" &&
+      declared?.type !== "VariableDeclarator") ||
+    declared.id?.type !== "Identifier"
+  ) {
+    return;
+  }
+  const { name } = declared.id;
+  const statement =
+    declared.type === "VariableDeclarator" ? declared.parent : declared;
+  const isExported =
+    statement.parent?.type === "ExportNamedDeclaration" ||
+    statement.parent?.type === "ExportDefaultDeclaration" ||
+    program.body.some(
+      (each) =>
+        each.type === "ExportNamedDeclaration" &&
+        each.specifiers.some(
+          ({ local }) => local.type === "Identifier" && local.name === name,
+        ),
+    );
+  return isExported ? { fn, name } : undefined;
+};
+
+/**
+ * An exported function that keeps what it is handed in its module, for other
+ * functions to read later: a second process-wide config under a name of its
+ * own. What it is handed counts when it is kept as it came, one of its
+ * members, inside an object or array, or by a function that reads it. A
+ * value worked out from it by a call is a module's own state and does not
+ * count, nor does a Map's entry. The functions that rightly do it are listed
+ * by file and name in the package's `.oxlintrc.json`, each with its reason,
+ * and one listed that no longer does is reported too.
+ */
+const noInstalledValue = defineRule({
+  create(context) {
+    const path = context.filename.replaceAll("\\", "/");
+    // `as`: the rule's own schema, which `context.options` does not carry.
+    const [listed = {}] = context.options as [
+      Record<string, Record<string, string>>?,
+    ];
+    const allowed =
+      Object.entries(listed).find(([file]) => path.endsWith(`/${file}`))?.[1] ??
+      {};
+    const { sourceCode } = context;
+    const installs: { name: string; node: ESTree.Node }[] = [];
+
+    const variableOf = (node: ESTree.Node, name: string) => {
+      for (
+        let scope: null | ReturnType<typeof sourceCode.getScope> =
+          sourceCode.getScope(node);
+        scope;
+        scope = scope.upper
+      ) {
+        const variable = scope.set.get(name);
+        if (variable) {
+          return variable;
+        }
+      }
+      return;
+    };
+    /** Whether `node`'s value holds something `fn` was handed. */
+    const holdsParameter = (
+      node: ESTree.Node | null | undefined,
+      fn: FunctionNode,
+    ): boolean => {
+      const holds = (each: ESTree.Node | null | undefined) =>
+        holdsParameter(each, fn);
+      const value = bare(node);
+      switch (value?.type) {
+        case "ArrayExpression": {
+          return value.elements.some(holds);
+        }
+        case "ArrowFunctionExpression":
+        case "FunctionExpression": {
+          return (
+            sourceCode.scopeManager
+              .acquire(value)
+              ?.through.some(({ resolved }) =>
+                resolved?.defs.some(
+                  (def) => def.type === "Parameter" && def.node === fn,
+                ),
+              ) ?? false
+          );
+        }
+        case "AwaitExpression":
+        case "SpreadElement": {
+          return holds(value.argument);
+        }
+        case "ConditionalExpression": {
+          return holds(value.consequent) || holds(value.alternate);
+        }
+        case "Identifier": {
+          const def = variableOf(value, value.name)?.defs[0];
+          return (
+            def !== undefined &&
+            ((def.type === "Parameter" && def.node === fn) ||
+              // A name of the function's own for it.
+              (def.node.type === "VariableDeclarator" &&
+                def.parent?.type === "VariableDeclaration" &&
+                def.parent.kind === "const" &&
+                functionAround(def.node) !== undefined &&
+                holds(def.node.init)))
+          );
+        }
+        case "LogicalExpression": {
+          return holds(value.left) || holds(value.right);
+        }
+        case "MemberExpression":
+        case "TSNonNullExpression": {
+          return holds(
+            value.type === "MemberExpression" ? value.object : value.expression,
+          );
+        }
+        case "ObjectExpression": {
+          return value.properties.some((each) =>
+            holds(each.type === "SpreadElement" ? each : each.value),
+          );
+        }
+        default: {
+          return false;
+        }
+      }
+    };
+
+    return {
+      AssignmentExpression(node) {
+        let target: ESTree.Node = node.left;
+        while (target.type === "MemberExpression") {
+          target = target.object;
+        }
+        if (target.type !== "Identifier" || !functionAround(node)) {
+          return;
+        }
+        const def = variableOf(target, target.name)?.defs[0];
+        if (def?.type !== "Variable" || functionAround(def.node)) {
+          return;
+        }
+        const around = exportedFunctionAround(node, sourceCode.ast);
+        if (around && holdsParameter(node.right, around.fn)) {
+          installs.push({ name: around.name, node });
+        }
+      },
+      "Program:exit"(node) {
+        for (const each of installs) {
+          if (!Object.hasOwn(allowed, each.name)) {
+            context.report({
+              data: { name: each.name },
+              messageId: "installed",
+              node: each.node,
+            });
+          }
+        }
+        for (const name of Object.keys(allowed)) {
+          if (!installs.some((each) => each.name === name)) {
+            context.report({ data: { name }, messageId: "stale", node });
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      installed:
+        "{{name}} keeps what it is handed in this module, where other functions read it with nothing in their signatures to say so. Hand the value to the function that uses it. A folder, the device or a program's path belongs in WorkspacePlaces. A value that is rightly one for the whole process goes under studio/no-installed-value in the package's .oxlintrc.json, by file and function, with its reason.",
+      stale:
+        "{{name}} is listed under studio/no-installed-value in the package's .oxlintrc.json and keeps nothing it is handed. Drop its entry.",
+    },
+    schema: [
+      {
+        additionalProperties: {
+          additionalProperties: { minLength: 1, type: "string" },
+          type: "object",
+        },
+        type: "object",
+      },
+    ],
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
@@ -3486,6 +3723,7 @@ export default definePlugin({
     "no-either-command-key": noEitherCommandKey,
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
     "no-inline-state-ref": noInlineStateRef,
+    "no-installed-value": noInstalledValue,
     "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
@@ -3509,6 +3747,7 @@ export default definePlugin({
     "no-webview-pointer-events": noWebviewPointerEvents,
     "no-whole-query-result": noWholeQueryResult,
     "no-word-matching": noWordMatching,
+    "no-workspace-config-read": noWorkspaceConfigRead,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,
     "settled-terms": settledTerms,

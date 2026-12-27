@@ -6,7 +6,331 @@
   "rules": {
     "studio/no-chmod-denial-on-windows": "error",
     "studio/shown-name": "error",
-    "studio/no-stacked-doc-comments": "error"
+    "studio/no-stacked-doc-comments": "error",
+    // Calls of getWorkspaceConfig and the functions beside it, tests, evals
+    // and scripts included, sorted by path. A count only falls: read a place
+    // with workspacePlaces(), hand what acts to the function that uses it,
+    // then lower the file's count.
+    "studio/no-workspace-config-read": [
+      "error",
+      {
+        "evals/cases/app-other-computer.ts": 3,
+        "evals/lib/connected-app.test.ts": 5,
+        "evals/lib/sign-in-ends.ts": 1,
+        "evals/lib/stand-in-window.test.ts": 3,
+        "evals/lib/stand-in-window.ts": 1,
+        "evals/report.ts": 2,
+        "scripts/chat-handoff-report.ts": 1,
+        "scripts/clt-shim-audit.ts": 1,
+        "scripts/dump-chat-request.ts": 1,
+        "scripts/dump-session-transcript.ts": 1,
+        "scripts/dump-sessions.ts": 1,
+        "scripts/lib/fixture-workspaces.ts": 1,
+        "scripts/lib/seed-workspace.ts": 1,
+        "scripts/record-fixture-session.ts": 2,
+        "scripts/run-bash.ts": 1,
+        "scripts/try-local-app.ts": 1,
+        "src/lib/actions/actions-part.test.ts": 2,
+        "src/lib/actions/log.test.ts": 4,
+        "src/lib/actions/log.ts": 1,
+        "src/lib/actions/read.test.ts": 4,
+        "src/lib/actions/read.ts": 2,
+        "src/lib/actions/sharing.ts": 1,
+        "src/lib/activity/activity.test.ts": 3,
+        "src/lib/activity/store.ts": 1,
+        "src/lib/app-data-rules.test.ts": 3,
+        "src/lib/apps/account-look.ts": 3,
+        "src/lib/apps/account.test.ts": 3,
+        "src/lib/apps/api-oauth.test.ts": 18,
+        "src/lib/apps/api-oauth.ts": 1,
+        "src/lib/apps/app-list.test.ts": 3,
+        "src/lib/apps/app-list.ts": 1,
+        "src/lib/apps/app-sign-in-check.test.ts": 5,
+        "src/lib/apps/app-steps.test.ts": 6,
+        "src/lib/apps/app-ways.test.ts": 3,
+        "src/lib/apps/browser-site-data.ts": 1,
+        "src/lib/apps/changed.test.ts": 2,
+        "src/lib/apps/changed.ts": 1,
+        "src/lib/apps/command-gate.test.ts": 5,
+        "src/lib/apps/command-sign-ins.test.ts": 7,
+        "src/lib/apps/connection.ts": 11,
+        "src/lib/apps/context.test.ts": 15,
+        "src/lib/apps/context.ts": 1,
+        "src/lib/apps/credential-origin.test.ts": 11,
+        "src/lib/apps/credential-origin.ts": 6,
+        "src/lib/apps/elsewhere.test.ts": 3,
+        "src/lib/apps/elsewhere.ts": 1,
+        "src/lib/apps/events.test.ts": 9,
+        "src/lib/apps/git-sign-in.test.ts": 5,
+        "src/lib/apps/mac-app.test.ts": 8,
+        "src/lib/apps/mcp/oauth-flow.test.ts": 24,
+        "src/lib/apps/mcp/oauth-flow.ts": 2,
+        "src/lib/apps/mcp/tool-auth.test.ts": 7,
+        "src/lib/apps/mcp/tool-auth.ts": 1,
+        "src/lib/apps/reach.ts": 2,
+        "src/lib/apps/removed-apps.test.ts": 7,
+        "src/lib/apps/scripted-app.test.ts": 4,
+        "src/lib/apps/service-siblings.ts": 1,
+        "src/lib/apps/set-up.test.ts": 15,
+        "src/lib/apps/settle-connection.test.ts": 5,
+        "src/lib/apps/sign-in-lost.test.ts": 11,
+        "src/lib/apps/sign-in-lost.ts": 2,
+        "src/lib/apps/signed-out-app-site.test.ts": 4,
+        "src/lib/apps/signed-out-app-site.ts": 1,
+        "src/lib/apps/signed-out-of-site.test.ts": 6,
+        "src/lib/apps/signed-out-of-site.ts": 1,
+        "src/lib/apps/site-seen.test.ts": 5,
+        "src/lib/apps/store.test.ts": 7,
+        "src/lib/apps/store.ts": 1,
+        "src/lib/apps/suggestion.ts": 1,
+        "src/lib/apps/test-app.test.ts": 20,
+        "src/lib/apps/test-app.ts": 1,
+        "src/lib/apps/x-site.ts": 1,
+        "src/lib/bash-worker/client.ts": 1,
+        "src/lib/bash-worker/entry.ts": 1,
+        "src/lib/bin-programs.test.ts": 6,
+        "src/lib/broken-links.ts": 1,
+        "src/lib/capabilities/activity.test.ts": 10,
+        "src/lib/capabilities/apps-setup.ts": 6,
+        "src/lib/capabilities/apps.ts": 3,
+        "src/lib/capabilities/bookmarks.ts": 1,
+        "src/lib/capabilities/chats.test.ts": 3,
+        "src/lib/capabilities/chats.ts": 1,
+        "src/lib/capabilities/context.ts": 1,
+        "src/lib/capabilities/location.test.ts": 2,
+        "src/lib/capabilities/location.ts": 2,
+        "src/lib/capabilities/task/delivery.ts": 1,
+        "src/lib/capabilities/task/fork.ts": 2,
+        "src/lib/capabilities/task/model-choice.ts": 1,
+        "src/lib/capabilities/task/stop.ts": 3,
+        "src/lib/capabilities/window.ts": 6,
+        "src/lib/capabilities/x.ts": 1,
+        "src/lib/chat-app-changes.test.ts": 9,
+        "src/lib/chat-app-changes.ts": 1,
+        "src/lib/chat-settings.test.ts": 4,
+        "src/lib/chat-settings.ts": 2,
+        "src/lib/chat/act-on-tabs.ts": 1,
+        "src/lib/chat/activity.ts": 3,
+        "src/lib/chat/asks.test.ts": 2,
+        "src/lib/chat/chat-list-file.test.ts": 3,
+        "src/lib/chat/chat-page-tabs.ts": 1,
+        "src/lib/chat/chats.test.ts": 6,
+        "src/lib/chat/computer-places.ts": 2,
+        "src/lib/chat/computer.test.ts": 7,
+        "src/lib/chat/computer.ts": 3,
+        "src/lib/chat/finder-entries.ts": 1,
+        "src/lib/chat/handed-file-open.test.ts": 1,
+        "src/lib/chat/handed-file-open.ts": 1,
+        "src/lib/chat/locate-computer-path.ts": 1,
+        "src/lib/chat/next-message-in-chat-list.test.ts": 3,
+        "src/lib/chat/next-message.ts": 1,
+        "src/lib/chat/open-elsewhere.test.ts": 2,
+        "src/lib/chat/open-tabless-page.test.ts": 2,
+        "src/lib/chat/open-tabless-page.ts": 3,
+        "src/lib/chat/organize.ts": 1,
+        "src/lib/chat/output-folder.ts": 1,
+        "src/lib/chat/person-used-tabs.test.ts": 2,
+        "src/lib/chat/person-used-tabs.ts": 1,
+        "src/lib/chat/projects.test.ts": 2,
+        "src/lib/chat/rating-card.test.ts": 2,
+        "src/lib/chat/rating-card.ts": 1,
+        "src/lib/chat/retitle.ts": 1,
+        "src/lib/chat/tab-cap.ts": 1,
+        "src/lib/chat/take-back.test.ts": 1,
+        "src/lib/chat/tasks-elsewhere.test.ts": 2,
+        "src/lib/chat/turn-linked-tabs.test.ts": 1,
+        "src/lib/chat/turn-linked-tabs.ts": 1,
+        "src/lib/chat/turns-elsewhere.test.ts": 2,
+        "src/lib/chat/turns-elsewhere.ts": 4,
+        "src/lib/chat/video-jobs.test.ts": 2,
+        "src/lib/chat/video-jobs.ts": 2,
+        "src/lib/chat/wake-queue.ts": 1,
+        "src/lib/chat/wake-tab-url.test.ts": 1,
+        "src/lib/chat/wake.ts": 1,
+        "src/lib/chat/watch-human-check.ts": 1,
+        "src/lib/chat/window-tab.test.ts": 9,
+        "src/lib/chat/window-tab.ts": 3,
+        "src/lib/chat/work-summary.ts": 1,
+        "src/lib/computers.ts": 2,
+        "src/lib/create-bash-env-binary-output.test.ts": 4,
+        "src/lib/create-bash-env-command-runs.test.ts": 2,
+        "src/lib/create-bash-env-home.test.ts": 2,
+        "src/lib/create-bash-env-native-pipes.test.ts": 4,
+        "src/lib/create-bash-env-native-text.test.ts": 2,
+        "src/lib/create-bash-env-sed.test.ts": 2,
+        "src/lib/create-bash-env-unsandboxed-uutils.test.ts": 2,
+        "src/lib/create-bash-env.test.ts": 3,
+        "src/lib/create-browser-status-part.ts": 2,
+        "src/lib/decision-model.ts": 2,
+        "src/lib/deleted-chat-readers.test.ts": 6,
+        "src/lib/environment.test.ts": 8,
+        "src/lib/environment.ts": 2,
+        "src/lib/folder-changes.test.ts": 3,
+        "src/lib/follow-agent.test.ts": 2,
+        "src/lib/generate-title-from-user-message.test.ts": 4,
+        "src/lib/invalid-chat-folders.test.ts": 3,
+        "src/lib/local-records/held-copies.ts": 1,
+        "src/lib/memory/move.test.ts": 3,
+        "src/lib/memory/store.test.ts": 15,
+        "src/lib/memory/store.ts": 2,
+        "src/lib/model-access/account-check.ts": 3,
+        "src/lib/model-access/chatgpt-account.ts": 1,
+        "src/lib/model-access/chatgpt-sign-in-setup.ts": 1,
+        "src/lib/model-access/connection-facts.test.ts": 4,
+        "src/lib/model-access/default-model.test.ts": 5,
+        "src/lib/model-access/default-model.ts": 6,
+        "src/lib/model-access/device-models.test.ts": 2,
+        "src/lib/model-access/device-models.ts": 1,
+        "src/lib/model-access/followed-model.test.ts": 4,
+        "src/lib/model-access/followed-model.ts": 5,
+        "src/lib/model-access/grok-account.ts": 2,
+        "src/lib/model-access/grok-sign-in-setup.ts": 1,
+        "src/lib/model-access/media-model.test.ts": 6,
+        "src/lib/model-access/media-model.ts": 1,
+        "src/lib/model-access/move-default-model.test.ts": 5,
+        "src/lib/model-access/move-default-model.ts": 2,
+        "src/lib/native-sandbox/index.ts": 3,
+        "src/lib/native-sandbox/mxc-canary.test.ts": 3,
+        "src/lib/native-sandbox/mxc.test.ts": 3,
+        "src/lib/native-sandbox/native-sandbox.test.ts": 2,
+        "src/lib/permissions/chat-rules.test.ts": 3,
+        "src/lib/permissions/cloud-folders.test.ts": 3,
+        "src/lib/permissions/macos.ts": 2,
+        "src/lib/permissions/permissions-file.test.ts": 1,
+        "src/lib/printing/prepare.ts": 2,
+        "src/lib/printing/print-job.test.ts": 2,
+        "src/lib/projects-move.test.ts": 3,
+        "src/lib/records/own-log-cursors.test.ts": 3,
+        "src/lib/records/phone-fixtures.test.ts": 3,
+        "src/lib/report-claude-replay-problem.test.ts": 2,
+        "src/lib/report-claude-replay-problem.ts": 1,
+        "src/lib/report-unread-chat.ts": 1,
+        "src/lib/request-prefix-determinism.test.ts": 3,
+        "src/lib/resolve-moved-chat-folder.test.ts": 2,
+        "src/lib/resolve-workspace-file-path-chats-folder.test.ts": 2,
+        "src/lib/resolve-workspace-file-path-other-computer.test.ts": 2,
+        "src/lib/run-pnpm.test.ts": 3,
+        "src/lib/run-tool-call.ts": 1,
+        "src/lib/run-uv.test.ts": 5,
+        "src/lib/schedule/run-schedules.ts": 1,
+        "src/lib/schedule/run-verdict.ts": 1,
+        "src/lib/setting-changes.ts": 1,
+        "src/lib/settings/settings-store.test.ts": 3,
+        "src/lib/shell-commands/agent-browser-tabs.test.ts": 4,
+        "src/lib/shell-commands/agent-browser.test.ts": 6,
+        "src/lib/shell-commands/agent-browser.ts": 2,
+        "src/lib/shell-commands/app-call.test.ts": 3,
+        "src/lib/shell-commands/app-catalog.test.ts": 6,
+        "src/lib/shell-commands/app-new.test.ts": 15,
+        "src/lib/shell-commands/app-refusals.test.ts": 8,
+        "src/lib/shell-commands/app-request-guide.test.ts": 1,
+        "src/lib/shell-commands/app-setup-in-task.test.ts": 5,
+        "src/lib/shell-commands/app-ways.test.ts": 10,
+        "src/lib/shell-commands/app-x.test.ts": 3,
+        "src/lib/shell-commands/bookmarks.test.ts": 2,
+        "src/lib/shell-commands/git.test.ts": 3,
+        "src/lib/shell-commands/memory.test.ts": 2,
+        "src/lib/shell-commands/python.test.ts": 3,
+        "src/lib/shell-commands/task-send-stop.test.ts": 2,
+        "src/lib/shell-commands/window.test.ts": 39,
+        "src/lib/skill-features.ts": 1,
+        "src/lib/skills-move.test.ts": 3,
+        "src/lib/tab-activity.ts": 2,
+        "src/lib/trash-chat.test.ts": 38,
+        "src/lib/web-search.test.ts": 1,
+        "src/lib/window-picture.test.ts": 4,
+        "src/lib/window-picture.ts": 1,
+        "src/lib/working-files.test.ts": 1,
+        "src/lib/working-files.ts": 1,
+        "src/lib/workspace-db.ts": 1,
+        "src/lib/workspace-files.test.ts": 2,
+        "src/lib/workspace-files.ts": 2,
+        "src/lib/workspace-fs-layout.test.ts": 6,
+        "src/lib/workspace-host/copier-from-main.test.ts": 1,
+        "src/lib/workspace-host/host-router.test.ts": 1,
+        "src/lib/workspace-host/inbox-barrier.test.ts": 1,
+        "src/lib/workspace-host/internal/activity.test.ts": 1,
+        "src/lib/workspace-host/internal/app-connections.test.ts": 1,
+        "src/lib/workspace-host/internal/browser.test.ts": 1,
+        "src/lib/workspace-host/internal/chats.test.ts": 1,
+        "src/lib/workspace-host/internal/control.test.ts": 1,
+        "src/lib/workspace-host/internal/debug.test.ts": 1,
+        "src/lib/workspace-host/internal/events.test.ts": 2,
+        "src/lib/workspace-host/internal/model-settings.test.ts": 1,
+        "src/lib/workspace-host/internal/private-chats.test.ts": 1,
+        "src/lib/workspace-host/internal/projects.test.ts": 1,
+        "src/lib/workspace-host/internal/schedules.test.ts": 2,
+        "src/lib/workspace-host/internal/settings.test.ts": 1,
+        "src/lib/workspace-host/internal/tray.test.ts": 1,
+        "src/lib/workspace-host/main-contract/app-credentials.test.ts": 2,
+        "src/lib/workspace-host/main-contract/browser.test.ts": 1,
+        "src/lib/workspace-host/main-contract/coverage.test.ts": 1,
+        "src/lib/workspace-host/main-contract/files.test.ts": 1,
+        "src/lib/workspace-host/main-contract/hosted.test.ts": 1,
+        "src/lib/workspace-host/main-contract/index.test.ts": 1,
+        "src/lib/workspace-host/main-contract/models.test.ts": 2,
+        "src/lib/workspace-host/main-contract/preferences.test.ts": 1,
+        "src/lib/workspace-host/main-contract/tab-host.test.ts": 1,
+        "src/lib/workspace-host/main-state/browser.test.ts": 1,
+        "src/lib/workspace-host/main-state/time-zone.test.ts": 1,
+        "src/lib/workspace-host/refuse-here.test.ts": 5,
+        "src/lib/workspace-host/start-workspace.ts": 1,
+        "src/lib/workspace-places.test.ts": 2,
+        "src/lib/workspace.test.ts": 2,
+        "src/lib/write-uploaded-attachments.test.ts": 2,
+        "src/lib/write-uploaded-attachments.ts": 2,
+        "src/logic/llm-request-wire.test.ts": 1,
+        "src/logic/llm-request.ts": 2,
+        "src/logic/server/routes/cdp-task-bridge.test.ts": 1,
+        "src/machines/agent.test.ts": 3,
+        "src/machines/agent.ts": 1,
+        "src/machines/execute-tool-call.test.ts": 2,
+        "src/model-text/context/context-message.test.ts": 5,
+        "src/model-text/context/context-message.ts": 1,
+        "src/model-text/model-text-bytes.test.ts": 6,
+        "src/rpc/routes/apps.test.ts": 11,
+        "src/rpc/routes/browser.test.ts": 1,
+        "src/rpc/routes/chat/agent-status.test.ts": 1,
+        "src/rpc/routes/chats-answer-question.test.ts": 1,
+        "src/rpc/routes/chats-live-reads.test.ts": 1,
+        "src/rpc/routes/chats.test.ts": 11,
+        "src/rpc/routes/computer.test.ts": 10,
+        "src/rpc/routes/computer.ts": 2,
+        "src/rpc/routes/debug.test.ts": 1,
+        "src/rpc/routes/instructions.test.ts": 1,
+        "src/rpc/routes/message-feed.test.ts": 2,
+        "src/rpc/routes/message-run-on.test.ts": 1,
+        "src/rpc/routes/message-sent-from-draft.test.ts": 2,
+        "src/rpc/routes/models.test.ts": 1,
+        "src/rpc/routes/permissions.test.ts": 7,
+        "src/rpc/routes/printing.test.ts": 1,
+        "src/rpc/routes/projects.test.ts": 1,
+        "src/rpc/routes/provider-config.test.ts": 1,
+        "src/rpc/routes/session.test.ts": 1,
+        "src/rpc/routes/set-models.test.ts": 5,
+        "src/rpc/routes/settings.test.ts": 4,
+        "src/rpc/routes/storage.test.ts": 3,
+        "src/rpc/routes/window.test.ts": 3,
+        "src/test/helpers/answer-tabs.ts": 3,
+        "src/test/helpers/config-over-port.ts": 1,
+        "src/test/helpers/host-client-in-process.test.ts": 2,
+        "src/test/helpers/mock-chat-config.ts": 3,
+        "src/test/helpers/recorded-actions.ts": 2,
+        "src/test/helpers/system-temp.ts": 2,
+        "src/test/helpers/tabless-pages-host.ts": 2,
+        "src/test/helpers/use-places.ts": 4,
+        "src/test/setup.ts": 3,
+        "src/tools/connect-app.test.ts": 14,
+        "src/tools/connect-app.ts": 1,
+        "src/tools/generate-image.ts": 1,
+        "src/tools/generate-video.ts": 1,
+        "src/tools/load-skill.test.ts": 5,
+        "src/tools/offer-feedback.test.ts": 10,
+        "src/tools/offer-feedback.ts": 1,
+        "src/tools/read-file.test.ts": 4,
+        "src/tools/web-search.ts": 2
+      }
+    ]
   },
   "overrides": [
     {
@@ -147,6 +471,146 @@
       "rules": {
         "studio/no-bare-windows-program": "error",
         "studio/native-command-helper": "error",
+        // Exported functions that keep what they are handed in their module, by
+        // file and name, each with the reason it is rightly one for the
+        // whole process.
+        "studio/no-installed-value": [
+          "error",
+          {
+            "src/lib/app-exec-path.ts": {
+              "setAppExecPath": "The app's own program, the same for the whole process."
+            },
+            "src/lib/apps/command-gate.ts": {
+              "setAppCommandGate": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/apps/step-probes.ts": {
+              "registerInstalledApps": "How this computer's installed apps are found, which only the app can ask."
+            },
+            "src/lib/awake-clock.ts": {
+              "noteTick": "When the clock last ticked, the module's own state."
+            },
+            "src/lib/bash-worker/client.ts": {
+              "setBashWorkerFactory": "How this process starts its one bash worker."
+            },
+            "src/lib/chat/grants.ts": {
+              "setMadeFolderForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/chat/output-folder.ts": {
+              "setOutputFolderHere": "Main, which has no workspace config, names the folder it hands the host."
+            },
+            "src/lib/chat/turn-originals.ts": {
+              "setOriginalForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/chat/video-jobs.ts": {
+              "startVideoJobs": "How often the module's jobs are polled, which a test shortens."
+            },
+            "src/lib/guarded-skill-folders.ts": {
+              "noteSkippedSkillFolders": "What the last pass skipped, the module's own state."
+            },
+            "src/lib/html-to-markdown/convert.ts": {
+              "setHtmlToMarkdownWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/in-front.ts": {
+              "setWorkspaceInFront": "Whether the app is in front, which every timed look in the process follows."
+            },
+            "src/lib/local-records/held-copies.ts": {
+              "installRecordsCopier": "The one copier of the workspace this process runs."
+            },
+            "src/lib/model-access/chatgpt-account.ts": {
+              "signInWithChatGPT": "Where the one sign-in under way opens, the module's own state."
+            },
+            "src/lib/model-access/model-routes.ts": {
+              "loadModelRoutes": "Where the module's own routes are read and saved."
+            },
+            "src/lib/model-access/provider-connections.ts": {
+              "loadProviderConnections": "Where the module's own connections are read and saved."
+            },
+            "src/lib/native-sandbox/index.ts": {
+              "simulateSandboxOff": "A developer's switch for what the app's warnings report, never for what holds a command."
+            },
+            "src/lib/office-text/office-text.ts": {
+              "setOfficeTextWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/pdf-pages/pdf-pages.ts": {
+              "setPdfWorker": "How this process starts the worker the module runs."
+            },
+            "src/lib/permissions/macos.ts": {
+              "setMacosForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/permissions/run-as-admin.ts": {
+              "setAdminRunner": "Keeps the system's password prompt off the screen in tests and evals."
+            },
+            "src/lib/permissions/windows-protection.ts": {
+              "setProtectionForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/pictures/run-job.ts": {
+              "setPictureWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/program-runner.ts": {
+              "setProgramRunnerObserver": "Told of every program this process starts, whoever starts it."
+            },
+            "src/lib/program-search-path.ts": {
+              "setProgramSearchPath": "The PATH of the person's login shell, the same for the whole process."
+            },
+            "src/lib/python-base.ts": {
+              "setPythonBaseRefresher": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/record-folders.ts": {
+              "handDeletedChats": "The chat index as the host has it, for the bash worker."
+            },
+            "src/lib/records/installed-records.ts": {
+              "installChatRecords": "The one set of chat records this process writes."
+            },
+            "src/lib/reporter.ts": {
+              "installReporter": "Any code may report an error, and no caller has to know that it does."
+            },
+            "src/lib/setup-changes.ts": {
+              "setSetupTouchForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/skill-environments.ts": {
+              "setPythonEnvironmentBuilder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/subprocess-tree.ts": {
+              "setSubprocessTreeObserver": "Told of every program this process starts, whoever starts it."
+            },
+            "src/lib/system-proxy.ts": {
+              "installProxyDispatcher": "The routes the thread's own fetch takes, one per thread as fetch is."
+            },
+            "src/lib/venv.ts": {
+              "setVenvCreator": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/watcher-worker/client.ts": {
+              "setWatcherWorkerFactory": "How this process starts the worker the module runs."
+            },
+            "src/lib/workspace-config.ts": {
+              "setWorkspaceConfig": "The workspace config, whose readers studio/no-workspace-config-read counts down."
+            },
+            "src/lib/workspace-files.ts": {
+              "setFileChecksHere": "Main, which has no workspace config, has the checks it hands the host."
+            },
+            "src/lib/workspace-host/host-context.ts": {
+              "setHostContext": "The workspace this host process started, for the ports that serve it."
+            },
+            "src/lib/workspace-host/host-start.ts": {
+              "setHostStart": "What this host process was started with."
+            },
+            "src/lib/workspace-host/main-client.ts": {
+              "setMainClient": "This host process's one link to main."
+            },
+            "src/lib/workspace-places.ts": {
+              "installPlaces": "The workspace's places: frozen, data only, one set per process."
+            },
+            "src/lib/workspace-ref.ts": {
+              "setWorkspaceRef": "The running workspace, whose readers studio/no-workspace-config-read counts down."
+            },
+            "src/logic/ai-gateway-fetch.ts": {
+              "setAIGatewayFetch": "The one gateway every model call of the process goes through."
+            },
+            "src/logic/server/url.ts": {
+              "setWorkspaceServerPort": "The port this process's one server listens on."
+            }
+          }
+        ],
         "studio/no-unbounded-workspace-read": [
           "error",
           {
@@ -411,6 +875,13 @@
       ],
       "rules": {
         "studio/no-sync-content-read": "off"
+      }
+    },
+    {
+      // Installed for one test, and by a module that stands in for one.
+      "files": ["**/*.test.*", "src/test/**", "**/__mocks__/**"],
+      "rules": {
+        "studio/no-installed-value": "off"
       }
     },
     {

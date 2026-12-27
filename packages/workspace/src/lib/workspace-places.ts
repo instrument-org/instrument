@@ -177,13 +177,14 @@ function refuseInHost(): void {
 }
 
 /** Freezes `value` and all it holds, which is data. */
-function freeze<T extends object>(value: T): T {
-  for (const held of Object.values(value)) {
+function freeze(value: object): void {
+  const all: unknown[] = Object.values(value);
+  for (const held of all) {
     if (typeof held === "object" && held !== null) {
       freeze(held);
     }
   }
-  return Object.freeze(value);
+  Object.freeze(value);
 }
 
 /**
@@ -194,7 +195,8 @@ function freeze<T extends object>(value: T): T {
  */
 export function installPlaces(places: WorkspacePlaces): void {
   refuseInHost();
-  installed = freeze(places);
+  freeze(places);
+  installed = places;
 }
 
 /** This process's places; throws `WorkspaceNotStartedError` before `installPlaces`. */

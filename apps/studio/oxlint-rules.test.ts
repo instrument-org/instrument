@@ -1283,3 +1283,116 @@ new RuleTester({
     "const line = <p>Your models haven’t loaded yet.</p>;",
   ],
 });
+
+const configRule = plugin.rules["no-workspace-config-read"];
+if (!configRule) {
+  throw new Error("The plugin has no studio/no-workspace-config-read rule");
+}
+const configCounts = [{ "src/lib/chats.ts": 1 }];
+const countedFile = "/repo/packages/workspace/src/lib/chats.ts";
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-workspace-config-read", configRule, {
+  invalid: [
+    `getWorkspaceConfig().tabs;`,
+    `if (hasWorkspaceConfig()) { save(); }`,
+    `setWorkspaceConfig({ ...before, tabs });`,
+    `getWorkspaceRef().stop(chatId);`,
+    // Through the module, as a test that imports it late does.
+    `const { rootDir } = module.getWorkspaceConfig();`,
+  ]
+    .map((code) => ({
+      code,
+      errors: [{ messageId: "read" }],
+      filename: "/repo/packages/workspace/src/lib/other.ts",
+      options: configCounts,
+    }))
+    .concat([
+      {
+        code: `getWorkspaceConfig().tabs; getWorkspaceConfig().apps;`,
+        errors: [{ messageId: "read" }, { messageId: "read" }],
+        filename: countedFile,
+        options: configCounts,
+      },
+      {
+        code: `workspacePlaces().rootDir;`,
+        errors: [{ messageId: "fewer" }],
+        filename: countedFile,
+        options: configCounts,
+      },
+    ]),
+  valid: [
+    `workspacePlaces().rootDir;`,
+    `import { getWorkspaceConfig } from "./workspace-config";`,
+    {
+      code: `getWorkspaceConfig().tabs;`,
+      filename: countedFile,
+      options: configCounts,
+    },
+  ],
+});
+
+const installedRule = plugin.rules["no-installed-value"];
+if (!installedRule) {
+  throw new Error("The plugin has no studio/no-installed-value rule");
+}
+const installs = (body: string) => ({
+  code: `let current; const state = { current: undefined }; ${body}`,
+  errors: [{ messageId: "installed" }],
+});
+const listedInstall = [
+  { "src/lib/reporter.ts": { installReporter: "Any code may report." } },
+];
+const listedFile = "/repo/packages/workspace/src/lib/reporter.ts";
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-installed-value", installedRule, {
+  invalid: [
+    installs(`export function use(next) { current = next; }`),
+    installs(`export const use = (next) => { current = next; };`),
+    installs(`function use(next) { current = next; } export { use };`),
+    installs(`export default function use(next) { current = next; }`),
+    installs(`export function use(next) { state.current = next; }`),
+    // What it is handed, by another name or as part of something.
+    installs(`export function use({ tabs }) { current = tabs; }`),
+    installs(`export function use(next) { current = next.tabs; }`),
+    installs(`export function use(next) { const it = next!; current = it; }`),
+    installs(`export function use(next) { current = { ...next, at: 1 }; }`),
+    installs(`export function use(next) { current = [next as Tabs]; }`),
+    installs(`export function use(next) { current = next ?? none; }`),
+    installs(`export function use(next) { current = ok ? next : none; }`),
+    installs(`export function use(next) { current = () => next.look(); }`),
+    installs(`export function use(next) { on(() => { current = next; }); }`),
+    // Listed under another name, which is then stale.
+    {
+      code: `let current; export function use(next) { current = next; }`,
+      errors: [{ messageId: "stale" }, { messageId: "installed" }],
+      filename: listedFile,
+      options: listedInstall,
+    },
+    {
+      code: `export function installReporter(capture) { capture(); }`,
+      errors: [{ messageId: "stale" }],
+      filename: listedFile,
+      options: listedInstall,
+    },
+  ],
+  valid: [
+    // Only this file can call it.
+    `let current; function use(next) { current = next; }`,
+    `let current; export function use(next) { let current; current = next; }`,
+    `export function use(next) { next.current = next; }`,
+    // Worked out from what it is handed, and a cache's entry.
+    `let current; export function use(next) { current = parse(next); }`,
+    `const kept = new Map(); export function use(next) { kept.set(1, next); }`,
+    `let current; export function use(next) { current = () => (next) => next; }`,
+    `let current; export function use(next) { current = other; }`,
+    {
+      code: `let current; export function installReporter(capture) { current = capture; }`,
+      filename: listedFile,
+      options: listedInstall,
+    },
+  ],
+});

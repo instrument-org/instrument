@@ -6,7 +6,7 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-type Step = NonNullable<RPCOutput["apps"]["steps"]>[number];
+type Step = NonNullable<RPCOutput["workspace"]["apps"]["steps"]>[number];
 
 /**
  * Asks again as the window comes back to the front, since the person takes
@@ -76,7 +76,7 @@ export function AppStepsCard({
     rpcClient.apps.closeStepsCard.mutationOptions(),
   );
   const steps = useQuery(
-    rpcClient.apps.steps.queryOptions({
+    rpcClient.workspace.apps.steps.queryOptions({
       input: { slug, taken },
       // The card stays up while a pressed step is asked about.
       placeholderData: keepPreviousData,
@@ -190,7 +190,7 @@ export function AppStepsCard({
  */
 export function AppThenSteps({ name, slug }: { name: string; slug: string }) {
   const steps = useQuery(
-    rpcClient.apps.steps.queryOptions({
+    rpcClient.workspace.apps.steps.queryOptions({
       input: { slug },
       // Asking is also what finds an app connected by its steps waiting on
       // one again, such as a server its app no longer serves.

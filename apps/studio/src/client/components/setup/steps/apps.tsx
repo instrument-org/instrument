@@ -1,3 +1,4 @@
+import { type CatalogEntry } from "@/client/components/window/app-website";
 import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
@@ -12,7 +13,7 @@ import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { noResultsFor } from "@/client/lib/no-results";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   APP_CATEGORIES,
   type AppCategory,
@@ -31,8 +32,6 @@ import {
 
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { type SetupStepProps } from "../step-props";
-
-type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 
 /**
  * The apps the step offers when nothing is searched, by directory slug, in
@@ -141,7 +140,7 @@ export function useWarmAppsStep(isOn: boolean) {
  * scrolls, each app a tile that a press ticks. A search
  * the words don't answer asks the decision model for the apps it means, as
  * the Apps page's does. Continue puts the ticked ones aside to set up later
- * (`apps.addToSetUp`), where the agent picks them up. The AIs are left out,
+ * (`workspace.apps.addToSetUp`), where the agent picks them up. The AIs are left out,
  * since choosing AI covered them, and so are the apps the workspace has
  * already. The title, search and chips stay put while the apps scroll.
  */
@@ -151,7 +150,7 @@ export function AppsStep({
   onContinue,
   onFinish,
 }: SetupStepProps) {
-  const { inCategory, listed, mineOf, more } = useDirectory();
+  const { entriesNamed, inCategory, listed, mineOf, more } = useDirectory();
   const [query, setQuery] = useState("");
   const typed = useDeferredValue(query.trim());
   const [picked, setPicked] = useState<string[]>([]);
@@ -225,7 +224,7 @@ export function AppsStep({
     results.length === 0;
   const settled = useDebouncedValue(typed, 300);
   const byMeaning = useQuery(
-    rpcClient.apps.catalogByMeaning.queryOptions({
+    rpcClient.workspace.apps.catalogByMeaning.queryOptions({
       enabled: asksMeaning && settled === typed,
       input: { query: settled },
       staleTime: Number.POSITIVE_INFINITY,
@@ -234,7 +233,9 @@ export function AppsStep({
   const isMeaningAnswered =
     asksMeaning && settled === typed && byMeaning.isFetched;
   const meant = isMeaningAnswered
-    ? (byMeaning.data ?? []).filter(isOffered).slice(0, RESULTS_SHOWN)
+    ? entriesNamed(byMeaning.data ?? [])
+        .filter(isOffered)
+        .slice(0, RESULTS_SHOWN)
     : [];
 
   const toggle = (slug: string) => {
@@ -244,7 +245,7 @@ export function AppsStep({
   };
   const goOn = isLast ? onFinish : onContinue;
   const { isPending, mutate: addToSetUp } = useMutation(
-    rpcClient.apps.addToSetUp.mutationOptions({
+    rpcClient.workspace.apps.addToSetUp.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t save the apps you picked", { cause: error });
       },

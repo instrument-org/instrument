@@ -60,7 +60,6 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      cancelOAuth: mutation(),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
       },
@@ -70,24 +69,25 @@ vi.mock("@/client/rpc/client", async () => ({
           mutationFn: mocks.markWebSignedIn,
         }),
       },
-      packagePublished: {
-        // A skipped input is a symbol, which oRPC turns into no query.
-        queryOptions: ({ input }: { input: unknown }) => ({
-          enabled: typeof input !== "symbol",
-          queryFn: mocks.packagePublished,
-          queryKey: ["packagePublished"],
-        }),
-      },
-      startOAuth: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.startOAuth,
-        }),
-      },
       startWebSignIn: mutation(),
     },
     workspace: {
       apps: {
+        cancelOAuth: mutation(),
+        packagePublished: {
+          // A skipped input is a symbol, which oRPC turns into no query.
+          queryOptions: ({ input }: { input: unknown }) => ({
+            enabled: typeof input !== "symbol",
+            queryFn: mocks.packagePublished,
+            queryKey: ["packagePublished"],
+          }),
+        },
+        startOAuth: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.startOAuth,
+          }),
+        },
         live: {
           list: query("apps", async () => {
             const served = (await mocks.apps()) as

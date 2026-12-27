@@ -210,7 +210,7 @@ function useAppMenu({
   const canRename = app.service === undefined;
 
   const rename = useMutation(
-    rpcClient.apps.rename.mutationOptions({
+    rpcClient.workspace.apps.rename.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t rename ${name}`, { cause: error });
       },

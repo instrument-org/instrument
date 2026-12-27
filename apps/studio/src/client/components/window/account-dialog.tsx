@@ -38,7 +38,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useContext, useRef, useState } from "react";
 
-type ChosenMark = NonNullable<RPCInput["apps"]["setLook"]["mark"]>;
+type ChosenMark = NonNullable<RPCInput["workspace"]["apps"]["setLook"]["mark"]>;
 
 /** How long an account's name may run, as the workspace takes it. */
 const ACCOUNT_NAME_MAX = 60;
@@ -99,7 +99,7 @@ function AccountForm({
   const [isPicking, setIsPicking] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const shell = useContext(ShellContext);
-  const save = useMutation(rpcClient.apps.setLook.mutationOptions());
+  const save = useMutation(rpcClient.workspace.apps.setLook.mutationOptions());
   const trimmed = value.trim();
   const isEdited = trimmed !== initial || mark !== undefined;
   const label = trimmed || app.account || name;

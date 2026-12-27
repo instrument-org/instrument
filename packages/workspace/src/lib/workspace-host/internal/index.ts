@@ -1,7 +1,6 @@
 import { accounts } from "./accounts";
 import { activity } from "./activity";
 import { appConnections } from "./app-connections";
-import { appSignIns } from "./app-sign-ins";
 import { appStore } from "./app-store";
 import { apps } from "./apps";
 import { browser } from "./browser";
@@ -26,7 +25,6 @@ export const hostInternalRouter = {
   accounts,
   activity,
   appConnections,
-  appSignIns,
   appStore,
   apps,
   browser,

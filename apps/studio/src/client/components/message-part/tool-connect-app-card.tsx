@@ -899,7 +899,7 @@ function StepsLine({ isInBox, slug }: { isInBox: boolean; slug: string }) {
  */
 function useAppSteps(slug: string) {
   return useQuery(
-    rpcClient.apps.steps.queryOptions({
+    rpcClient.workspace.apps.steps.queryOptions({
       input: { slug },
       refetchOnWindowFocus: "always",
     }),

@@ -500,7 +500,7 @@ describe("an app with several connections", () => {
 
   it("tests each, and names the one that failed", async () => {
     const failed = vi.spyOn(toast, "error");
-    served.answers["apps.test"] = ({ slug }) => ({
+    served.answers["workspace.apps.test"] = ({ slug }) => ({
       checks: [{ detail: "No answer.", name: "call", status: "fail" }],
       passed: slug === "asana",
       slug,
@@ -519,7 +519,7 @@ describe("an app with several connections", () => {
         }),
       );
     });
-    expect(sent("apps.test")).toEqual([
+    expect(sent("workspace.apps.test")).toEqual([
       { slug: "asana" },
       { slug: "asana.api" },
     ]);
@@ -528,7 +528,7 @@ describe("an app with several connections", () => {
 
 describe("a connection the page offers", () => {
   it("adds a key, and asks for it under its row", async () => {
-    served.answers["apps.addConnection"] = () => ({
+    served.answers["workspace.apps.addConnection"] = () => ({
       signsIn: false,
       slug: "asana.api",
     });
@@ -540,7 +540,7 @@ describe("a connection the page offers", () => {
     ]);
     press("Add key");
     await vi.waitFor(() => {
-      expect(sent("apps.addConnection")).toEqual([
+      expect(sent("workspace.apps.addConnection")).toEqual([
         { id: "api", slug: "asana" },
       ]);
     });
@@ -576,11 +576,11 @@ describe("a connection the page offers", () => {
   };
 
   it("adds the direct connection beside the site, and starts its sign-in", async () => {
-    served.answers["apps.addConnection"] = () => ({
+    served.answers["workspace.apps.addConnection"] = () => ({
       signsIn: true,
       slug: "asana.tools",
     });
-    served.answers["apps.startOAuth"] = () => ({
+    served.answers["workspace.apps.startOAuth"] = () => ({
       status: "started",
       url: "https://app.asana.com/-/oauth_authorize",
     });
@@ -594,13 +594,15 @@ describe("a connection the page offers", () => {
     const dialog = await screen.findByRole("dialog");
     press("Sign in", dialog);
     await vi.waitFor(() => {
-      expect(sent("apps.addConnection")).toEqual([
+      expect(sent("workspace.apps.addConnection")).toEqual([
         { id: "tools", slug: "asana" },
       ]);
     });
     setApps(queryClient, { ...app, ways: [added] });
     await vi.waitFor(() => {
-      expect(sent("apps.startOAuth")).toMatchObject([{ slug: "asana.tools" }]);
+      expect(sent("workspace.apps.startOAuth")).toMatchObject([
+        { slug: "asana.tools" },
+      ]);
     });
     await vi.waitFor(() => {
       expect(store.get(signInsWaitingAtom).has("asana.tools")).toBe(true);

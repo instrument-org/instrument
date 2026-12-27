@@ -1,7 +1,5 @@
 import { type } from "@orpc/server";
 
-import { appChanged } from "../../apps/changed";
-import { readConnection } from "../../apps/connection";
 import { findAppIcon } from "../../apps/icon";
 import { type AppSlug } from "../../apps/manifest";
 import { listApps, listServicesToSetUp, loadApp } from "../../apps/store";
@@ -9,15 +7,6 @@ import { base } from "../../../rpc/base";
 
 /** The apps in the workspace's store, as main lists and reads them. */
 export const appStore = {
-  /** Tells every list of apps to read again, and the chats what happened to one. */
-  appChanged: base
-    .input(
-      type<{
-        happened?: Parameters<typeof appChanged>[1];
-        slug: string;
-      }>(),
-    )
-    .handler(({ input }) => appChanged(input.slug, input.happened)),
   findAppIcon: base
     .input(type<{ slug: AppSlug }>())
     .handler(async ({ input }) => {
@@ -36,7 +25,4 @@ export const appStore = {
     const loaded = await loadApp(input.slug);
     return loaded.isOk() ? { app: loaded.value } : { error: loaded.error };
   }),
-  readConnection: base
-    .input(type<{ slug: string }>())
-    .handler(({ input }) => readConnection(input.slug)),
 };

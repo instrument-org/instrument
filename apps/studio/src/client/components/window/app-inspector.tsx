@@ -81,7 +81,7 @@ export function AppInspector({
   slug: string;
 }) {
   const tools = useQuery({
-    ...rpcClient.apps.inspect.queryOptions({ input: { slug } }),
+    ...rpcClient.workspace.apps.inspect.queryOptions({ input: { slug } }),
     staleTime: STALE_MS,
   });
   const isSlow = useSlowAfter(tools.isPending, SLOW_AFTER_MS);
@@ -253,7 +253,7 @@ function Detail({
 }) {
   const guess = detailRead(reads, source, record);
   const detail = useQuery({
-    ...rpcClient.apps.read.queryOptions({
+    ...rpcClient.workspace.apps.read.queryOptions({
       input: {
         args: guess?.args ?? {},
         slug,
@@ -467,7 +467,7 @@ function Records({
     Object.entries(filters).filter(([, value]) => value !== ""),
   );
   const answer = useQuery({
-    ...rpcClient.apps.read.queryOptions({
+    ...rpcClient.workspace.apps.read.queryOptions({
       input: { args, slug, tool: tool.name },
     }),
     staleTime: STALE_MS,
@@ -752,7 +752,7 @@ function WholeAnswer({
   parsed,
   reading,
 }: {
-  answer: RPCOutput["apps"]["read"] | undefined;
+  answer: RPCOutput["workspace"]["apps"]["read"] | undefined;
   error: string | undefined;
   onReading: (reading: InspectorReading | undefined) => void;
   parsed: unknown;

@@ -1,10 +1,9 @@
+import { type CatalogEntry } from "@/client/components/window/app-website";
 import { listedApp } from "@/tests/listed-app";
 import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { RPCOutput } from "@/client/rpc/client";
 
 import { AppsHome } from "./apps-home";
 
@@ -36,13 +35,6 @@ vi.mock("@/client/rpc/client", async () => {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       history: { noteAppHomePage: { call: () => Promise.resolve() } },
       apps: {
-        catalogByMeaning: {
-          queryOptions: () => ({
-            enabled: false,
-            queryFn: () => [],
-            queryKey: ["meaning"],
-          }),
-        },
         closeReadyToSetUp: {
           mutationOptions: () => ({ mutationFn: served.closeReady }),
         },
@@ -73,6 +65,13 @@ vi.mock("@/client/rpc/client", async () => {
       },
       workspace: {
         apps: {
+          catalogByMeaning: {
+            queryOptions: () => ({
+              enabled: false,
+              queryFn: () => [],
+              queryKey: ["meaning"],
+            }),
+          },
           live: {
             list: live("list", () => ({
               apps: served.apps.map(listedApp),
@@ -130,7 +129,7 @@ vi.mock("@/client/hooks/use-open-target", () => ({
   useShowOpenMenu: () => () => undefined,
 }));
 
-const figma: RPCOutput["apps"]["catalogByMeaning"][number] = {
+const figma: CatalogEntry = {
   authMethods: [],
   category: "design",
   description: "",

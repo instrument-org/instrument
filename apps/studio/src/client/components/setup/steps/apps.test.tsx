@@ -1,9 +1,8 @@
+import { type CatalogEntry as Entry } from "@/client/components/window/app-website";
 import { listedApp } from "@/tests/listed-app";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import type { RPCOutput } from "@/client/rpc/client";
 
 import { AppsStep } from "./apps";
 
@@ -12,7 +11,7 @@ const served = vi.hoisted(() => ({
   apps: [] as object[],
   canMean: false,
   catalog: [] as unknown[],
-  meant: [] as unknown[],
+  meant: [] as string[],
   onThisMac: [] as { icon?: string; slug: string }[],
 }));
 vi.mock("@/client/hooks/use-decision", () => ({
@@ -25,28 +24,6 @@ vi.mock("@/client/rpc/client", async () => {
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
-        addToSetUp: {
-          mutationOptions: (options: object) => ({
-            ...options,
-            mutationFn: ({ services }: { services: string[] }) => {
-              served.added.push(services);
-              return Promise.resolve();
-            },
-          }),
-        },
-        catalogByMeaning: {
-          queryOptions: ({
-            enabled,
-            input,
-          }: {
-            enabled: boolean;
-            input: { query: string };
-          }) => ({
-            enabled,
-            queryFn: () => served.meant,
-            queryKey: ["catalogByMeaning", input.query],
-          }),
-        },
         live: {
           catalog: live("catalog", () => served.catalog),
         },
@@ -59,6 +36,28 @@ vi.mock("@/client/rpc/client", async () => {
       },
       workspace: {
         apps: {
+          addToSetUp: {
+            mutationOptions: (options: object) => ({
+              ...options,
+              mutationFn: ({ services }: { services: string[] }) => {
+                served.added.push(services);
+                return Promise.resolve();
+              },
+            }),
+          },
+          catalogByMeaning: {
+            queryOptions: ({
+              enabled,
+              input,
+            }: {
+              enabled: boolean;
+              input: { query: string };
+            }) => ({
+              enabled,
+              queryFn: () => served.meant,
+              queryKey: ["catalogByMeaning", input.query],
+            }),
+          },
           live: {
             list: live("list", () => ({
               apps: served.apps.map(listedApp),
@@ -71,8 +70,6 @@ vi.mock("@/client/rpc/client", async () => {
     }),
   };
 });
-
-type Entry = RPCOutput["apps"]["catalogByMeaning"][number];
 
 function entry(
   slug: string,
@@ -234,7 +231,7 @@ describe("AppsStep", () => {
 
   it("asks what a search means when no name matches, leaving out an AI", async () => {
     served.canMean = true;
-    served.meant = [chatgpt, linear];
+    served.meant = ["chatgpt", "linear"];
     step();
     await tile("Slack");
     search("todo list");

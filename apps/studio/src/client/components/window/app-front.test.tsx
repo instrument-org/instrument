@@ -48,7 +48,7 @@ vi.mock("@/client/rpc/client", async () => ({
               invalid: [],
               toSetUp: [],
             };
-          case "apps.steps":
+          case "workspace.apps.steps":
             return served.steps;
           case "workspace.permissions.cloudFolders":
             return served.cloudFolders;
@@ -447,7 +447,7 @@ describe("another way into a connected service", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
-        "apps.test",
+        "workspace.apps.test",
         { slug: "gmail-desktop" },
       ]);
     });
@@ -1276,8 +1276,8 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in instead" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.switchWay", { slug: "github", to: "token" }],
-        ["apps.switchWay", { slug: "github", to: "sign-in" }],
+        ["workspace.apps.switchWay", { slug: "github", to: "token" }],
+        ["workspace.apps.switchWay", { slug: "github", to: "sign-in" }],
       ]);
     });
   });
@@ -1301,7 +1301,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use a token" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.switchWay", { slug: "github", to: "token" }],
+        ["workspace.apps.switchWay", { slug: "github", to: "token" }],
       ]);
     });
   });

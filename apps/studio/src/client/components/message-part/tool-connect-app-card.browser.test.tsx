@@ -40,18 +40,18 @@ const APPS = [
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      cancelOAuth: mutation(() => Promise.resolve()),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
       },
       markWebSignedIn: mutation(mocks.markWebSignedIn),
-      startOAuth: mutation(() =>
-        Promise.resolve({ status: "started", url: "https://login.example" }),
-      ),
       startWebSignIn: mutation(() => Promise.resolve()),
     },
     workspace: {
       apps: {
+        cancelOAuth: mutation(() => Promise.resolve()),
+        startOAuth: mutation(() =>
+          Promise.resolve({ status: "started", url: "https://login.example" }),
+        ),
         live: {
           list: query("apps", () =>
             Promise.resolve({

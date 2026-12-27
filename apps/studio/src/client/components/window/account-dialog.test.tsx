@@ -66,7 +66,7 @@ describe("Edit account", () => {
     await settle();
 
     expect(mocks.mutated.mock.calls).toEqual([
-      ["apps.setLook", { name: "Harbor Desk", slug: "slack" }],
+      ["workspace.apps.setLook", { name: "Harbor Desk", slug: "slack" }],
     ]);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -89,7 +89,7 @@ describe("Edit account", () => {
     await settle();
 
     expect(mocks.mutated.mock.calls).toEqual([
-      ["apps.setLook", { name: "", slug: "slack" }],
+      ["workspace.apps.setLook", { name: "", slug: "slack" }],
     ]);
   });
 
@@ -102,7 +102,7 @@ describe("Edit account", () => {
     await settle();
 
     expect(mocks.mutated.mock.calls).toEqual([
-      ["apps.setLook", { mark: { type: "none" }, slug: "slack" }],
+      ["workspace.apps.setLook", { mark: { type: "none" }, slug: "slack" }],
     ]);
   });
 
@@ -118,7 +118,7 @@ describe("Edit account", () => {
     await settle();
 
     expect(mocks.mutated.mock.calls).toEqual([
-      ["apps.setLook", { name: "Harbor Desk", slug: "slack" }],
+      ["workspace.apps.setLook", { name: "Harbor Desk", slug: "slack" }],
     ]);
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(mocks.startChat).toHaveBeenCalledWith(

@@ -130,7 +130,7 @@ describe("Rename App…", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await settle();
 
-    expect(calls.mutated).toHaveBeenCalledWith("apps.rename", {
+    expect(calls.mutated).toHaveBeenCalledWith("workspace.apps.rename", {
       name: "Hacker News",
       slug: "ycombinator",
     });

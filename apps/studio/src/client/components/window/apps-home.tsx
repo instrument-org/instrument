@@ -50,6 +50,7 @@ import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { PageSection } from "@/client/components/window/page-section";
 import {
+  type CatalogEntry,
   isUncheckedWebApp,
   isUsableApp,
   isUsableOnSite,
@@ -69,7 +70,7 @@ import { leaveField } from "@/client/lib/keyboard-home";
 import { SubscriptionMark } from "@/client/components/setup/steps/choose-ai";
 import { CONNECT_PLANS } from "@/client/lib/connect-copy";
 import { cn, osConventions } from "@/client/lib/utils";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   APP_CATEGORIES,
   type AppCategory,
@@ -92,7 +93,6 @@ import {
   useState,
 } from "react";
 
-type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 /**
  * One place among the person's apps: an app of the workspace's with how many
  * accounts of its service there are, or an AI whose plan is signed in with no
@@ -232,6 +232,7 @@ export function AppsHome({
   const {
     catalog: catalogData,
     categories,
+    entriesNamed,
     inCategory,
     list: listData,
     listed,
@@ -267,7 +268,7 @@ export function AppsHome({
   const settled = useDebouncedValue(typed, 300);
   const appsBySlug = useAppsBySlug();
   const byMeaning = useQuery(
-    rpcClient.apps.catalogByMeaning.queryOptions({
+    rpcClient.workspace.apps.catalogByMeaning.queryOptions({
       enabled: asksMeaning && settled === typed,
       input: { query: settled },
       staleTime: Number.POSITIVE_INFINITY,
@@ -276,7 +277,9 @@ export function AppsHome({
   const shownSlugs = new Set(matches.map((entry) => entry.slug));
   const answered = asksMeaning && settled === typed && byMeaning.isFetched;
   const meant = answered
-    ? (byMeaning.data ?? []).filter((entry) => !shownSlugs.has(entry.slug))
+    ? entriesNamed(byMeaning.data ?? []).filter(
+        (entry) => !shownSlugs.has(entry.slug),
+      )
     : [];
   const connectTyped = () => {
     ask(`Connect ${typed}`, { from, isTyped: true });
@@ -999,9 +1002,13 @@ export function useDirectory() {
     ...usable.toSorted((a, b) => scoreOf(b) - scoreOf(a)),
     ...(waitingAt === -1 ? [] : appTiles.slice(waitingAt)),
   ];
+  // The listed services `slugs` name, in that order.
+  const entriesNamed = (slugs: string[]) =>
+    slugs.flatMap((slug) => listed.find((entry) => entry.slug === slug) ?? []);
   return {
     catalog,
     categories,
+    entriesNamed,
     inCategory,
     list,
     listed,

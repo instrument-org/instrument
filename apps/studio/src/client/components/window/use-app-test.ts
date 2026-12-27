@@ -29,7 +29,7 @@ export function useAppTest(
     return title === undefined ? {} : { line: title };
   };
   const test = useMutation(
-    rpcClient.apps.test.mutationOptions({
+    rpcClient.workspace.apps.test.mutationOptions({
       onError: (error, input) => {
         toast.error(`Couldn’t test ${name}`, {
           action: tryAgain(input),

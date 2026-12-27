@@ -487,7 +487,7 @@ function useAddConnection({
   offer: Offer;
 }) {
   const add = useMutation(
-    rpcClient.apps.addConnection.mutationOptions({
+    rpcClient.workspace.apps.addConnection.mutationOptions({
       onError: (error) => {
         toast.error(
           offer.kind === "key"

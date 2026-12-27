@@ -23,14 +23,10 @@ export {
   isDesktopAppOnly,
   isOfferedOn,
   catalogEntryForApp,
-  isListedAddress,
-  catalogKeyHelp,
   appCatalogChanges,
   applyServedAppCatalog,
   getAppCatalog,
-  isPackageInDirectory,
 } from "./lib/apps/catalog";
-export { packageFirstPublished } from "./lib/apps/preflight";
 export {
   catalogEntriesFromBrowser,
   catalogEntryOfferedAt,
@@ -42,7 +38,6 @@ export {
 } from "./lib/apps/on-this-mac";
 export { wayOfApp } from "./lib/apps/app-way";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
-export { type AppEvent } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";
 export { type MediaSession } from "./lib/chat/sign-in-wake";
 export {
@@ -54,41 +49,13 @@ export {
   noteSetting,
   undoLeftOnPage,
 } from "./logic/server/routes/cdp-page-commands";
-export {
-  type AppConnection,
-  AppConnectionSchema,
-  type SignInEnd,
-} from "./lib/apps/connection-record";
-export { isConnected } from "./lib/apps/connection";
 export { connectedAccountsIn } from "./lib/apps/stored-connections";
-export { accountLabel } from "./lib/apps/account";
-export {
-  ACCOUNT_NAME_MAX_LENGTH,
-  type AccountLook,
-  accountPictureSource,
-  nextIconColor,
-} from "./lib/apps/account-look";
 export { isWebAppAddress } from "./lib/apps/app-address";
-export {
-  commandSignInFor,
-  isServicesOnlyApp,
-} from "./lib/apps/command-sign-ins";
 export {
   cloudServiceFolders,
   computerPlaces,
 } from "./lib/chat/computer-places";
-export {
-  type AppManifest,
-  type AppSlug,
-  AppSlugSchema,
-} from "./lib/apps/manifest";
-export { keyAddress } from "./lib/apps/credential-origin";
-export { appKeySlots } from "./lib/apps/keys";
-export { unsendableKey } from "./lib/apps/request";
-export { describeLocalLaunch } from "./lib/apps/mcp/local-server";
-export { credentialOrigin } from "./lib/apps/origin-bound";
-export { connectedElsewhereClauses } from "./lib/apps/elsewhere";
-export { type AppOffer, appOffers } from "./lib/apps/offers";
+export { AppSlugSchema } from "./lib/apps/manifest";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {
   DIRECTORY_ICON_FILE_PATTERN,
@@ -105,13 +72,8 @@ export {
   catalogWayIn,
   offersAnotherAccount,
 } from "./lib/apps/way-in";
-export { bundledMacApp, macosRefusalError } from "./lib/apps/bundled-mac-app";
-export { type AppInfo, APP_NAME_MAX_LENGTH, listApps } from "./lib/apps/store";
+export { listApps } from "./lib/apps/store";
 export { pictureVersion } from "./lib/apps/icon";
-export { splitWay } from "./lib/apps/app-ways";
-export { shownAppName } from "./lib/apps/app-file";
-export { isXApp } from "./lib/apps/x-site";
-export { type AppTestReport } from "./lib/apps/test-app";
 export { BACKGROUND_PROCESS_TEARDOWN_MS } from "./lib/background-process-teardown";
 export {
   fromWireError,

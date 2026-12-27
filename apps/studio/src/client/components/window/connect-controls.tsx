@@ -99,7 +99,7 @@ export function useUnlistedPackageLine(
   const app = findApp(apps.data, slug);
   const isUnlisted = asksToRun && app?.type === "mcp-local" && !app.inDirectory;
   const { data: published } = useQuery(
-    rpcClient.apps.packagePublished.queryOptions({
+    rpcClient.workspace.apps.packagePublished.queryOptions({
       input: isUnlisted ? { slug } : skipToken,
     }),
   );
@@ -222,7 +222,7 @@ export function ConnectControls({
   };
 
   const startOAuth = useMutation(
-    rpcClient.apps.startOAuth.mutationOptions({
+    rpcClient.workspace.apps.startOAuth.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t start signing in", { cause: error, line: name });
       },
@@ -262,7 +262,9 @@ export function ConnectControls({
       },
     );
   };
-  const cancelOAuth = useMutation(rpcClient.apps.cancelOAuth.mutationOptions());
+  const cancelOAuth = useMutation(
+    rpcClient.workspace.apps.cancelOAuth.mutationOptions(),
+  );
   const allow = useMutation(
     rpcClient.workspace.apps.allow.mutationOptions({
       onError: (error) => {

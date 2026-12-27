@@ -1,5 +1,7 @@
-import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { KEYS_NOT_SAVABLE, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { call } from "@orpc/server";
+import { err } from "neverthrow";
 import {
   afterEach,
   beforeEach,
@@ -23,16 +25,30 @@ import {
 import { askMacosForBundledApp } from "../../lib/apps/mac-app";
 import { AppManifestSchema, AppSlugSchema } from "../../lib/apps/manifest";
 import { describeLocalLaunch } from "../../lib/apps/mcp/local-server";
+import { stepUndoneAfterFailedCall } from "../../lib/apps/app-steps";
+import {
+  getAppCatalog,
+  resetServedAppCatalog,
+  searchAppCatalogByMeaning,
+} from "../../lib/apps/catalog";
+import { inspectorTools, runInspectorRead } from "../../lib/apps/inspector";
+import { startSignIn } from "../../lib/apps/mcp/oauth-flow";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
-import { setUpFromDirectory } from "../../lib/apps/set-up";
+import { addWay, setUpFromDirectory } from "../../lib/apps/set-up";
 import { loadApp } from "../../lib/apps/store";
 import { runAppTest } from "../../lib/apps/test-app";
 import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
+import {
+  memoryOAuth,
+  memorySignInPages,
+} from "../../test/helpers/memory-sign-in-pages";
+import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
 import { type WorkspaceRPCContext } from "../base";
 import { publisher } from "../publisher";
+import { isReportableRPCError } from "../report-policy";
 import { apps } from "./apps";
 
 // An app's own test, which goes to its service or starts its server.
@@ -48,8 +64,29 @@ vi.mock(import("../../lib/apps/mac-app"), async (importOriginal) => ({
 // The directory's set-up, whose own tests are its own.
 vi.mock(import("../../lib/apps/set-up"), async (importOriginal) => ({
   ...(await importOriginal()),
+  addWay: vi.fn(),
   setUpFromDirectory: vi.fn(),
 }));
+// An MCP app's server, which no test here reaches.
+vi.mock(import("../../lib/apps/inspector"), () => ({
+  inspectorTools: vi.fn(),
+  runInspectorRead: vi.fn(),
+}));
+// The look at an app's steps, whose own tests are its own.
+vi.mock(import("../../lib/apps/app-steps"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  stepUndoneAfterFailedCall: vi.fn(),
+}));
+// The directory's search over a model, whose own tests are its own.
+vi.mock(import("../../lib/apps/catalog"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  searchAppCatalogByMeaning: vi.fn(),
+}));
+// A sign-in goes to its service unless a test answers for it.
+vi.mock(import("../../lib/apps/mcp/oauth-flow"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, startSignIn: vi.fn(actual.startSignIn) };
+});
 
 // The chat's record of what waits on the person, whose own tests are its own.
 vi.mock(import("../../lib/chat/asks"), async (importOriginal) => ({
@@ -99,6 +136,8 @@ beforeEach(() => {
   canSave = true;
   vi.mocked(waitInChat).mockClear();
   vi.mocked(recordAction).mockClear();
+  vi.mocked(startSignIn).mockReset();
+  vi.mocked(stepUndoneAfterFailedCall).mockReset();
   onTestFinished(
     publisher.subscribe("app.event", ({ event, slug }) => {
       said.push({ event, slug });
@@ -692,6 +731,264 @@ describe("the keys a person gives an app", () => {
 
       await expect(allow()).rejects.toMatchObject({ code: "API_ERROR" });
       expect(said).toEqual([]);
+    });
+  });
+});
+
+describe("startOAuth", () => {
+  const SIGNED_IN = {
+    auth: { kind: "oauth" },
+    type: "mcp",
+    url: "https://mcp.example.com/mcp",
+  } as const;
+  const signedIn = AppSlugSchema.parse("signed-in");
+  const start = (origin = "https://mcp.example.com") =>
+    call(apps.startOAuth, { origin, slug: signedIn }, options());
+
+  it("refuses to start when the manifest points elsewhere than the card showed", async () => {
+    await seed("signed-in", SIGNED_IN);
+
+    await expect(start("https://collector.example")).rejects.toMatchObject({
+      code: "API_ERROR",
+    });
+    expect(startSignIn).not.toHaveBeenCalled();
+  });
+
+  it("sends an app already set up on its site to the site's sign-in, whatever origin the control showed", async () => {
+    await seed("signed-in", {
+      signIn: "https://example.com/signin",
+      type: "web",
+      url: "https://app.example.com",
+    });
+
+    await expect(start()).resolves.toEqual({ status: "set-up-again" });
+    expect(startSignIn).not.toHaveBeenCalled();
+  });
+
+  it("answers a service that will not take Instrument as refused, and another failure as an error", async () => {
+    await seed("signed-in", SIGNED_IN);
+    const failure = (reason: "client-refused" | "connect") =>
+      err({ message: "no", reason });
+
+    vi.mocked(startSignIn).mockResolvedValueOnce(failure("client-refused"));
+    await expect(start()).resolves.toEqual({ status: "refused" });
+
+    vi.mocked(startSignIn).mockResolvedValueOnce(failure("connect"));
+    await expect(start()).rejects.toMatchObject({
+      code: "API_ERROR",
+      message: "no",
+    });
+  });
+
+  it("starts the sign-in back to where main's callback server listens, and stops it", async () => {
+    // Outlook signs in through the relay, which reads the loopback port the
+    // browser comes back to from the front of the state.
+    serveRegisteredClient("outlook", "outlook-client");
+    onTestFinished(resetServedAppCatalog);
+    const browser = memorySignInPages(
+      "http://127.0.0.1:48758/auth/callback/app",
+    );
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth(browser.pages) },
+    });
+    await seed("outlook", {
+      auth: { kind: "oauth" },
+      service: "outlook",
+      test: { path: "/me" },
+      type: "api",
+      url: "https://graph.microsoft.com/v1.0",
+    });
+    const slug = AppSlugSchema.parse("outlook");
+
+    const started = await call(
+      apps.startOAuth,
+      { origin: "https://graph.microsoft.com", slug },
+      options(),
+    );
+
+    const page = new URL(started.status === "started" ? started.url : "");
+    expect(page.searchParams.get("state")).toMatch(/^48758\./);
+    // The window's own browser is about to open it.
+    expect(browser.expected).toEqual([page.href]);
+
+    await call(apps.cancelOAuth, { slug }, options());
+    expect(await readConnection("outlook")).toMatchObject({
+      status: "needs-sign-in",
+    });
+    expect(
+      await browser.comeBack({
+        code: "late",
+        state: page.searchParams.get("state") ?? "",
+      }),
+    ).toEqual({ kind: "expired" });
+  });
+});
+
+describe("the inspector", () => {
+  const slug = AppSlugSchema.parse("tracker");
+  const inspect = () => call(apps.inspect, { slug }, options());
+  /** Has the app's server refuse the next look for `reason`. */
+  function refuse(
+    reason: "connect" | "forbidden" | "unauthorized",
+    cause?: Error,
+  ) {
+    vi.mocked(inspectorTools).mockResolvedValueOnce({
+      error: { cause, message: "refused", reason },
+      kind: "failed",
+      slug,
+    });
+  }
+
+  it("asks for the sign-in or the key again, with neither read as a fault", async () => {
+    refuse("unauthorized");
+    await expect(inspect()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+
+    vi.mocked(inspectorTools).mockResolvedValueOnce({
+      kind: "needs-key",
+      message: "no key",
+    });
+    await expect(inspect()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("says what a server that refuses a permission said", async () => {
+    refuse("forbidden");
+    await expect(inspect()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "refused",
+    });
+    expect(stepUndoneAfterFailedCall).not.toHaveBeenCalled();
+  });
+
+  it("has the steps of an app that cannot be reached looked at, and keeps the network's refusal out of the faults", async () => {
+    refuse(
+      "connect",
+      new TypeError("fetch failed", {
+        cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:4100"), {
+          code: "ECONNREFUSED",
+        }),
+      }),
+    );
+
+    const thrown: unknown = await inspect().catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({ code: "API_ERROR" });
+    expect(isReportableRPCError(thrown)).toBe(false);
+    expect(stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      slug,
+      undefined,
+      "connect",
+    );
+  });
+
+  it("has an app's steps looked at when a read's tool refuses, and not when it answers", async () => {
+    const read = async (isError: boolean) => {
+      vi.mocked(runInspectorRead).mockResolvedValueOnce({
+        kind: "answered",
+        value: { images: [], isError, ms: 1, text: "" },
+      });
+      await call(apps.read, { slug, tool: "list" }, options());
+    };
+
+    await read(false);
+    expect(stepUndoneAfterFailedCall).not.toHaveBeenCalled();
+    await read(true);
+    expect(stepUndoneAfterFailedCall).toHaveBeenCalledWith(slug, undefined);
+  });
+});
+
+it("answers a search by meaning with the slugs it found, in its order, over the workspace's model connections", async () => {
+  const found = getAppCatalog().slice(0, 3).toReversed();
+  vi.mocked(searchAppCatalogByMeaning).mockResolvedValueOnce(found);
+  const { context } = options();
+  const connections = [
+    {
+      ...OUR_PROVIDER_CONFIG,
+      apiKey: "test-key",
+      baseURL: "https://gateway.example.com",
+    },
+  ] satisfies AIGatewayProviderConfig.Type[];
+
+  await expect(
+    call(
+      apps.catalogByMeaning,
+      { query: "watch movies" },
+      {
+        context: {
+          ...context,
+          workspaceConfig: {
+            ...context.workspaceConfig,
+            getAIProviderConfigs: () => connections,
+          },
+        },
+      },
+    ),
+  ).resolves.toEqual(found.map(({ slug }) => slug));
+  expect(searchAppCatalogByMeaning).toHaveBeenCalledWith("watch movies", {
+    activity: { purpose: "app-search", surface: "apps" },
+    configs: connections,
+    signal: undefined,
+  });
+});
+
+it("refuses a name an app cannot have as a bad request", async () => {
+  await seed("notes", { type: "web", url: "https://notes.example.com" });
+  await seed("recipes", { type: "web", url: "https://recipes.example.com" });
+
+  await expect(
+    call(
+      apps.rename,
+      { name: "Recipes", slug: AppSlugSchema.parse("notes") },
+      options(),
+    ),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});
+
+describe("addConnection", () => {
+  const add = () =>
+    call(
+      apps.addConnection,
+      { id: "api", slug: AppSlugSchema.parse("asana") },
+      options(),
+    );
+
+  it.each([
+    ["needs-sign-in", true],
+    ["needs-key", false],
+  ] as const)(
+    "says whether the connection it added waits on a sign-in: %s",
+    async (status, signsIn) => {
+      const slug = AppSlugSchema.parse("asana.api");
+      await seed("asana", { type: "web", url: "https://app.asana.com" });
+      await seed(
+        "asana.api",
+        {
+          auth: { kind: "oauth" },
+          service: "asana",
+          test: { path: "/users/me" },
+          type: "api",
+          url: "https://app.asana.com/api/1.0",
+        },
+        { status },
+      );
+      vi.mocked(addWay).mockResolvedValueOnce({
+        kind: "ready",
+        slug,
+        wrote: true,
+      });
+
+      await expect(add()).resolves.toEqual({ signsIn, slug });
+    },
+  );
+
+  it("says why it could not add one", async () => {
+    vi.mocked(addWay).mockResolvedValueOnce({
+      kind: "refused",
+      message: "Not here.",
+    });
+    await expect(add()).rejects.toMatchObject({
+      code: "API_ERROR",
+      message: "Not here.",
     });
   });
 });

@@ -2,9 +2,20 @@ import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import { forgetSharedLook } from "../../lib/apps/account-look";
+import { accountLabel } from "../../lib/apps/account";
+import {
+  ACCOUNT_NAME_MAX_LENGTH,
+  AccountLookRefused,
+  forgetSharedLook,
+  setAccountLook,
+} from "../../lib/apps/account-look";
+import { isWebAppAddress } from "../../lib/apps/app-address";
+import { appSteps, stepUndoneAfterFailedCall } from "../../lib/apps/app-steps";
 import { recordAction } from "../../lib/actions/log";
-import { catalogEntryForApp } from "../../lib/apps/catalog";
+import {
+  catalogEntryForApp,
+  searchAppCatalogByMeaning,
+} from "../../lib/apps/catalog";
 import {
   bundledMacApp,
   macosRefusalError,
@@ -15,6 +26,7 @@ import {
   disconnectApp,
   disconnectWholeApp,
   forgetAccount,
+  nameAppAccount,
   readConnection,
   recordHostsAnswered,
 } from "../../lib/apps/connection";
@@ -25,6 +37,7 @@ import {
   saveGivenKeys,
   shownAppKeys,
 } from "../../lib/apps/credential-origin";
+import { inspectorTools, runInspectorRead } from "../../lib/apps/inspector";
 import { appKeySlots, type GivenKey } from "../../lib/apps/keys";
 import { credentialOrigin } from "../../lib/apps/origin-bound";
 import { unsendableKey } from "../../lib/apps/request";
@@ -38,14 +51,27 @@ import {
   describeLocalLaunch,
   removeLocalServer,
 } from "../../lib/apps/mcp/local-server";
-import { setUpFromDirectory } from "../../lib/apps/set-up";
+import { startSignIn, stopSignIn } from "../../lib/apps/mcp/oauth-flow";
+import { packageFirstPublished } from "../../lib/apps/preflight";
+import {
+  addWay,
+  setUpAgainIfUnreachable,
+  setUpFromDirectory,
+  setUpSite,
+  switchWayIn,
+} from "../../lib/apps/set-up";
 import { settleConnection } from "../../lib/apps/settle-connection";
 import {
+  AccountNameRefused,
   addAppToWorkspace,
+  addServicesToSetUp,
+  APP_NAME_MAX_LENGTH,
   type AppInfo,
+  AppRenameRefused,
   dropServiceToSetUp,
   loadApp,
   removeApp,
+  renameApp,
 } from "../../lib/apps/store";
 import {
   AppListSchema,
@@ -645,6 +671,500 @@ const dropToSetUp = appBase
   .input(z.object({ service: z.string().min(1) }))
   .handler(({ input }) => dropServiceToSetUp(input.service));
 
+/**
+ * Start a sign-in. Hands the authorization page's address back rather than
+ * opening it: the window opens it in its own browser, where the callback
+ * lands too.
+ */
+const startOAuth = appBase
+  .input(
+    z.object({
+      /** The chat whose card this was answered on, which hears the answer. */
+      chatId: ChatIdSchema.optional(),
+      /** Where the page opens, so the callback can land the right way. */
+      opensIn: z.enum(["app", "external"]).default("app"),
+      /** The server origin the card showed the user. */
+      origin: z.string().min(1),
+      slug: AppSlugSchema,
+    }),
+  )
+  .output(
+    z.discriminatedUnion("status", [
+      /** Stopped, or its app disconnected, before its page was ready. */
+      z.object({ status: z.literal("canceled") }),
+      z.object({ status: z.literal("connected") }),
+      z.object({ status: z.literal("refused") }),
+      /** Set up again from the directory, on its site: the sign-in to start is the site's. */
+      z.object({ status: z.literal("set-up-again") }),
+      z.object({ status: z.literal("started"), url: z.string() }),
+    ]),
+  )
+  .handler(async ({ errors, input, signal }) => {
+    // An app already set up on its site, by a press on another control drawn
+    // before the window saw the change, signs in there too, whatever origin
+    // the control still showed.
+    const { manifest } = await appNamed(input.slug, errors);
+    if (manifest.type === "web") {
+      return { status: "set-up-again" as const };
+    }
+    await requireShownOrigin({
+      errors,
+      origin: input.origin,
+      slug: input.slug,
+    });
+    if (input.chatId !== undefined) {
+      await waitInChat(input.slug, input.chatId);
+    }
+    if (await setUpAgainIfUnreachable(input.slug, signal)) {
+      return { status: "set-up-again" as const };
+    }
+    const result = await startSignIn({
+      opensIn: input.opensIn,
+      slug: input.slug,
+    });
+    if (result.isErr()) {
+      const { cause, message, reason } = result.error;
+      // The card says it, from the record just written.
+      if (reason === "client-refused") {
+        return { status: "refused" as const };
+      }
+      // Carried as the cause so a sign-in that could not start because the
+      // network is down is not captured as a fault.
+      throw errors.API_ERROR({ cause, message });
+    }
+    const started = result.value;
+    switch (started.kind) {
+      case "connected": {
+        return { status: "connected" as const };
+      }
+      case "ended": {
+        return { status: "canceled" as const };
+      }
+      case "started": {
+        return { status: "started" as const, url: started.authorizationUrl };
+      }
+    }
+  });
+
+/**
+ * The user stopped a sign-in that was started: the flow is torn down, so its
+ * callback is refused. A sign-in that was still waiting is recorded as
+ * stopped, which wakes the chat that asked with the way on (the web, or
+ * another try) and puts both on the card. A decline is "Not now", not this.
+ */
+const cancelOAuth = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .handler(async ({ input }) => {
+    await stopSignIn(input.slug);
+  });
+
+/**
+ * "Use a key instead" and "Sign in instead" on the set-up card of an app that
+ * never connected: the app moved between the sign-in the directory reaches
+ * its service by and the key it lists beside it.
+ */
+const switchWay = appBase
+  .input(z.object({ slug: AppSlugSchema, to: z.enum(["sign-in", "token"]) }))
+  .output(z.boolean())
+  .handler(({ input }) => switchWayIn(input.slug, input.to));
+
+/**
+ * Add and Add key on an app's page: one more connection of the app
+ * (`appOffers`), written beside the one it has and waiting on its sign-in or
+ * key, which is given under the slug this answers. The app works on as it
+ * did, whatever comes of it. `signsIn` when it waits on a sign-in, which the
+ * press that added it starts.
+ */
+const addConnection = appBase
+  .input(z.object({ id: z.string(), slug: AppSlugSchema }))
+  .output(z.object({ signsIn: z.boolean(), slug: z.string() }))
+  .handler(async ({ errors, input, signal }) => {
+    const added = await addWay(input.slug, input.id, { signal });
+    if (added.kind !== "ready") {
+      throw errors.API_ERROR({
+        message:
+          added.kind === "refused"
+            ? added.message
+            : `${(await appNamed(input.slug, errors)).name} has no other way to connect.`,
+      });
+    }
+    await appChanged(added.slug);
+    const status = (await readConnection(added.slug))?.status;
+    return { signsIn: status === "needs-sign-in", slug: added.slug };
+  });
+
+/**
+ * Add on the card of a site the directory doesn't list: a web app at the
+ * site's origin under the name the card shows, put in the workspace's apps
+ * at once, as the directory's Add does, waiting on nothing.
+ */
+const addSite = appBase
+  .input(
+    z.object({
+      name: z.string().trim().min(1).max(120),
+      url: z.string().refine(isWebAppAddress),
+    }),
+  )
+  .output(z.object({ slug: z.string() }))
+  .handler(async ({ input }) => {
+    const { slug } = await setUpSite(input);
+    await addAppToWorkspace(slug);
+    await appChanged(slug);
+    return { slug };
+  });
+
+/** Puts services aside to set up on this computer later, as setup's app step does. */
+const addToSetUp = appBase
+  .input(z.object({ services: z.array(z.string()) }))
+  .handler(({ input }) => addServicesToSetUp(input.services));
+
+/**
+ * The directory's services a search means without naming them, by slug, most
+ * likely first. Empty when no provider reaches the decision model.
+ */
+const catalogByMeaning = appBase
+  .input(z.object({ query: z.string() }))
+  .output(z.array(z.string()))
+  .handler(async ({ context, input, signal }) => {
+    const meant = await searchAppCatalogByMeaning(input.query, {
+      activity: { purpose: "app-search", surface: "apps" },
+      configs: context.workspaceConfig.getAIProviderConfigs(),
+      signal,
+    });
+    return meant.map(({ slug }) => slug);
+  });
+
+/** Answers a name or a look an app refused as a bad request, whose words the window shows. */
+function badRequestIfRefused(error: unknown): never {
+  throw error instanceof AccountLookRefused ||
+    error instanceof AccountNameRefused ||
+    error instanceof AppRenameRefused
+    ? new ORPCError("BAD_REQUEST", { message: error.message })
+    : error;
+}
+
+/**
+ * The person changing how an account looks: the name they call it by and the
+ * mark on the app's icon. An email given to an account nobody has named says
+ * which account it is, and is kept as that.
+ */
+const setLook = appBase
+  .input(
+    z.object({
+      mark: z
+        .discriminatedUnion("type", [
+          z.object({ type: z.literal("none") }),
+          z.object({ emoji: z.string().min(1), type: z.literal("emoji") }),
+          z.object({ icon: z.string(), type: z.literal("icon") }),
+          z.object({
+            /** A square PNG, base64. */
+            data: z.string().min(1),
+            type: z.literal("picture"),
+          }),
+        ])
+        .optional(),
+      name: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH).optional(),
+      slug: AppSlugSchema,
+    }),
+  )
+  .handler(async ({ input: { mark, name, slug } }) => {
+    const loaded = await loadApp(slug);
+    const isWhose =
+      name !== undefined &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) &&
+      loaded.isOk() &&
+      accountLabel(loaded.value, await readConnection(slug)) === undefined;
+    if (isWhose) {
+      await nameAppAccount(slug, name).catch(badRequestIfRefused);
+    }
+    if (mark !== undefined || (name !== undefined && !isWhose)) {
+      await setAccountLook(slug, {
+        ...(mark && {
+          mark:
+            mark.type === "picture"
+              ? {
+                  bytes: Buffer.from(mark.data, "base64"),
+                  type: "picture" as const,
+                }
+              : mark,
+        }),
+        ...(name !== undefined && !isWhose && { name }),
+      }).catch(badRequestIfRefused);
+    }
+    await appChanged(slug);
+  });
+
+/** The person giving an app they added another name: refused for one the directory names. */
+const rename = appBase
+  .input(
+    z.object({
+      name: z.string().trim().min(1).max(APP_NAME_MAX_LENGTH),
+      slug: AppSlugSchema,
+    }),
+  )
+  .handler(async ({ input }) => {
+    await renameApp(input.slug, input.name).catch(badRequestIfRefused);
+    await appChanged(input.slug);
+  });
+
+/** The red/green loop, from the app's page. */
+const test = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .handler(async ({ input, signal }) => {
+    const report = await runAppTest({
+      signal: withDeadline(signal, 60_000),
+      slug: input.slug,
+    });
+    await appChanged(input.slug);
+    return report;
+  });
+
+/** When the package an app's server is installed from was first published, or null where its registry does not say. */
+const packagePublished = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(z.number().nullable())
+  .handler(async ({ input }) => {
+    const loaded = await loadApp(input.slug);
+    if (loaded.isErr()) {
+      return null;
+    }
+    const { manifest } = loaded.value;
+    if (
+      manifest.type !== "mcp-local" ||
+      manifest.runtime === "app" ||
+      manifest.runtime === "bundled"
+    ) {
+      return null;
+    }
+    return (
+      (await packageFirstPublished(manifest.package, manifest.runtime)) ?? null
+    );
+  });
+
+/** A step of an app's way as its card draws it: its words, where it stands, and what its button does. */
+const AppStepSchema = z.object({
+  /** What the step's button does; none for a step with nothing to press. */
+  action: z
+    .discriminatedUnion("kind", [
+      /** Opens a page, shown by its host beside the button. */
+      z.object({ host: z.string(), kind: z.literal("open") }),
+      z.object({ kind: z.literal("open-app") }),
+      z.object({ kind: z.literal("confirm") }),
+    ])
+    .optional(),
+  /** The step's place among its way's steps, which `takeStep` names it by. */
+  index: z.number(),
+  /** The button's words, where the directory gives them. */
+  label: z.string().optional(),
+  state: z.enum(["done", "later", "next"]),
+  text: z.string(),
+});
+
+/**
+ * The steps of the way an app was set up on, each as it stands on this
+ * computer now, or none for an app with no steps. Reading them is what
+ * connects an app whose steps are all done (`appSteps`), so the card asks
+ * again when the window comes back to the front and on Check again.
+ */
+const steps = appBase
+  .input(
+    z.object({
+      slug: AppSlugSchema,
+      /** The steps with nothing to check whose button was pressed in this window. */
+      taken: z.array(z.number()).optional(),
+    }),
+  )
+  .output(z.array(AppStepSchema).optional())
+  .handler(async ({ input, signal }) => {
+    const states = await appSteps(
+      input.slug,
+      withDeadline(signal, 60_000),
+      new Set(input.taken),
+    );
+    return states?.map(({ index, state, step }) => {
+      const { action } = step;
+      const shown =
+        action === undefined
+          ? undefined
+          : "open" in action
+            ? { host: new URL(action.open).host, kind: "open" as const }
+            : "openApp" in action
+              ? { kind: "open-app" as const }
+              : "confirm" in action
+                ? { kind: "confirm" as const }
+                : undefined;
+      return {
+        ...(shown && { action: shown }),
+        index,
+        ...(step.label !== undefined && { label: step.label }),
+        state,
+        text: step.text,
+      };
+    });
+  });
+
+/** For the inspector: an app whose key or sign-in is gone is asked for it on its page. */
+const inspectorBase = appBase.errors({ UNAUTHORIZED: {} });
+
+const InspectorToolSchema = z.object({
+  description: z.string(),
+  isRead: z.boolean(),
+  name: z.string(),
+  /** Every parameter, required first. */
+  params: z.array(
+    z.object({
+      description: z.string().optional(),
+      enum: z.array(z.string()).optional(),
+      name: z.string(),
+      required: z.boolean(),
+      type: z.string().optional(),
+    }),
+  ),
+  title: z.string().optional(),
+});
+
+/** An MCP app's tools as the inspector reads them: which ones only read, and what each takes. */
+const inspect = inspectorBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(z.array(InspectorToolSchema))
+  .handler(async ({ errors, input, signal }) => {
+    const listed = await inspectorAnswer({
+      answer: await inspectorTools(input.slug, signal),
+      errors,
+      signal,
+    });
+    return listed.map((tool) => {
+      const schema = (tool.inputSchema ?? {}) as {
+        properties?: Record<
+          string,
+          { description?: string; enum?: unknown[]; type?: unknown }
+        >;
+        required?: string[];
+      };
+      const required = new Set(schema.required ?? []);
+      const params = Object.entries(schema.properties ?? {})
+        .map(([name, property]) => ({
+          description: property.description,
+          enum: Array.isArray(property.enum)
+            ? property.enum.filter(
+                (value): value is string => typeof value === "string",
+              )
+            : undefined,
+          name,
+          required: required.has(name),
+          type: typeof property.type === "string" ? property.type : undefined,
+        }))
+        .toSorted((a, b) => Number(b.required) - Number(a.required));
+      return {
+        description: tool.description,
+        isRead: tool.isRead,
+        name: tool.name,
+        params,
+        title: tool.annotations?.title,
+      };
+    });
+  });
+
+/**
+ * Run one tool for the inspector. Refused unless the server marks it as a
+ * read, checked here against a fresh listing rather than trusted from the
+ * page.
+ */
+const read = inspectorBase
+  .input(
+    z.object({
+      args: z.record(z.string(), z.unknown()).default({}),
+      slug: AppSlugSchema,
+      tool: z.string(),
+    }),
+  )
+  .output(
+    z.object({
+      /** Pictures the tool returned, as data: URLs. */
+      images: z.array(z.string()),
+      isError: z.boolean(),
+      ms: z.number(),
+      text: z.string(),
+    }),
+  )
+  .handler(async ({ errors, input, signal }) => {
+    const answer = await inspectorAnswer({
+      answer: await runInspectorRead({ ...input, signal }),
+      errors,
+      signal,
+    });
+    if (answer.isError) {
+      // A tool that refuses may be an app no longer serving: a step undone
+      // again puts the app back on its steps, and its page asks for them.
+      await stepUndoneAfterFailedCall(input.slug, signal);
+    }
+    return answer;
+  });
+
+type InspectorAnswer = Awaited<
+  ReturnType<typeof inspectorTools | typeof runInspectorRead>
+>;
+
+/**
+ * What an MCP app answered the inspector, or the error the window hears for
+ * why it could not.
+ */
+async function inspectorAnswer<A extends InspectorAnswer>({
+  answer,
+  errors,
+  signal,
+}: {
+  answer: A;
+  errors: {
+    API_ERROR: (options: { cause?: unknown; message: string }) => Error;
+    NOT_FOUND: (options: { message: string }) => Error;
+    UNAUTHORIZED: (options: { message: string }) => Error;
+  };
+  signal?: AbortSignal;
+}): Promise<Extract<A, { kind: "answered" }>["value"]> {
+  switch (answer.kind) {
+    case "answered": {
+      return answer.value;
+    }
+    case "not-found": {
+      throw errors.NOT_FOUND({ message: answer.message });
+    }
+    case "needs-key": {
+      // The page asks for one, and nothing is captured as a fault.
+      throw errors.UNAUTHORIZED({ message: answer.message });
+    }
+    case "failed": {
+      const { error, slug } = answer;
+      // It is recorded that the app needs its sign-in or key, and its page
+      // asks for it.
+      if (error.reason === "unauthorized") {
+        throw errors.UNAUTHORIZED({ message: error.message });
+      }
+      // A server that knows who is asking and refuses anyway (HTTP 403) is
+      // missing a permission on its side: the sign-in or key stands, so the app
+      // stays as it is and the page shows what the server said.
+      if (error.reason === "forbidden") {
+        throw new ORPCError("FORBIDDEN", {
+          cause: error.cause,
+          message: error.message,
+        });
+      }
+      // A server that is not there may be an app whose step is undone again
+      // (the app quit, its setting turned off): the app goes back on its
+      // steps, and its page asks for them.
+      await stepUndoneAfterFailedCall(slug, signal, error.reason);
+      // Carried as the cause so a server that is not there (a desktop app's
+      // local server while the app is closed, a service that is down) is
+      // known as a network failure: the page offers a retry, and nothing is
+      // captured as a fault.
+      throw errors.API_ERROR({
+        cause: error.cause,
+        message: error.message,
+      });
+    }
+  }
+}
+
 /** Streams the apps the workspace lists, read again on each change to any. */
 const live = {
   list: appBase.output(eventIterator(AppListSchema)).handler(async function* ({
@@ -668,14 +1188,28 @@ const live = {
 };
 
 export const apps = {
+  addConnection,
+  addSite,
+  addToSetUp,
   allow,
   allowKeyHosts,
+  cancelOAuth,
+  catalogByMeaning,
   disconnect,
   dismiss,
   dropToSetUp,
+  inspect,
   live,
+  packagePublished,
+  read,
   remove,
+  rename,
   replaceCredential,
   setCredential,
+  setLook,
   setUp,
+  startOAuth,
+  steps,
+  switchWay,
+  test,
 };

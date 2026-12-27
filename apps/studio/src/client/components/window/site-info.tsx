@@ -774,7 +774,7 @@ function SiteOfferBox({ origin, url }: { origin: string; url: string }) {
     rpcClient.apps.siteNameAt.queryOptions({ input: { url } }),
   );
   const add = useMutation(
-    rpcClient.apps.addSite.mutationOptions({
+    rpcClient.workspace.apps.addSite.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t add ${name ?? "this site"}`, { cause: error });
       },

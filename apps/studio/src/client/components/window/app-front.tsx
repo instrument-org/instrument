@@ -23,6 +23,7 @@ import {
 } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
+  type CatalogEntry,
   isUsableOnSite,
   siteHostOf,
 } from "@/client/components/window/app-website";
@@ -105,7 +106,7 @@ import { noteAppHomePage } from "@/client/hooks/use-browser-history";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { removeApp } from "@/client/lib/remove-app";
@@ -120,8 +121,6 @@ import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
-
-type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 
 /**
  * An app's page, which is its front: a box to ask the app something, which
@@ -1329,7 +1328,7 @@ function AppSetUp({
         (app.type === "api" || app.type === "mcp")));
   const theKey = keyWay ? withArticle(keyWay.keyName) : "";
   const switchWay = useMutation(
-    rpcClient.apps.switchWay.mutationOptions({
+    rpcClient.workspace.apps.switchWay.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t set up ${name}`, { cause: error });
       },

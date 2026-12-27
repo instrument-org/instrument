@@ -196,7 +196,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-118 procedures only main may call, and the 216 of the window port below.
+98 procedures only main may call, and the 230 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -219,39 +219,19 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeActions` | call |
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.namedAppAccounts` | call |
-| `internal.appSignIns.start` | call |
-| `internal.appSignIns.stop` | call |
-| `internal.appStore.appChanged` | call |
 | `internal.appStore.findAppIcon` | call |
 | `internal.appStore.listApps` | call |
 | `internal.appStore.listServicesToSetUp` | call |
 | `internal.appStore.loadApp` | call |
-| `internal.appStore.readConnection` | call |
 | `internal.apps.accountPicture` | call |
-| `internal.apps.addAppToWorkspace` | call |
-| `internal.apps.addServicesToSetUp` | call |
-| `internal.apps.addWay` | call |
 | `internal.apps.appSteps` | call |
-| `internal.apps.callMcpTool` | call |
-| `internal.apps.dropServiceToSetUp` | call |
-| `internal.apps.listMcpTools` | call |
 | `internal.apps.markSignedOutOfSite` | call |
-| `internal.apps.nameAppAccount` | call |
-| `internal.apps.renameApp` | call |
-| `internal.apps.runAppTest` | call |
-| `internal.apps.searchAppCatalogByMeaning` | call |
-| `internal.apps.setAccountLook` | call |
-| `internal.apps.setUpAgainIfUnreachable` | call |
-| `internal.apps.setUpSite` | call |
 | `internal.apps.signedInOnSite` | call |
-| `internal.apps.stepUndoneAfterFailedCall` | call |
-| `internal.apps.switchWayIn` | call |
 | `internal.browser.isDrivenByWorkingAgent` | call |
 | `internal.browser.live.agentActivity` | stream |
 | `internal.browser.live.agentDownloadsFolders` | stream |
 | `internal.chatInfo.chatModelURI` | call |
 | `internal.chatInfo.chatStartedWithApp` | call |
-| `internal.chatInfo.waitInChat` | call |
 | `internal.chats.appUse` | call |
 | `internal.chats.asksRaisedSince` | call |
 | `internal.chats.atWork` | stream |
@@ -345,23 +325,37 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-216 procedures, served to each window on a port of its own and to main on the host port.
+230 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
 | `workspace.activity.byId` | call |
 | `workspace.activity.list` | call |
+| `workspace.apps.addConnection` | call |
+| `workspace.apps.addSite` | call |
+| `workspace.apps.addToSetUp` | call |
 | `workspace.apps.allow` | call |
 | `workspace.apps.allowKeyHosts` | call |
+| `workspace.apps.cancelOAuth` | call |
+| `workspace.apps.catalogByMeaning` | call |
 | `workspace.apps.disconnect` | call |
 | `workspace.apps.dismiss` | call |
 | `workspace.apps.dropToSetUp` | call |
+| `workspace.apps.inspect` | call |
 | `workspace.apps.live.list` | stream |
 | `workspace.apps.live.signInsOn` | stream |
+| `workspace.apps.packagePublished` | call |
+| `workspace.apps.read` | call |
 | `workspace.apps.remove` | call |
+| `workspace.apps.rename` | call |
 | `workspace.apps.replaceCredential` | call |
 | `workspace.apps.setCredential` | call |
+| `workspace.apps.setLook` | call |
 | `workspace.apps.setUp` | call |
+| `workspace.apps.startOAuth` | call |
+| `workspace.apps.steps` | call |
+| `workspace.apps.switchWay` | call |
+| `workspace.apps.test` | call |
 | `workspace.bookmarks.markUndone` | call |
 | `workspace.browser.close` | call |
 | `workspace.browser.live.agentActivity` | stream |

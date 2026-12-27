@@ -26,23 +26,27 @@ vi.mock("@/client/rpc/client", async () => ({
           }),
         },
       },
-      steps: {
-        queryOptions: ({
-          input,
-          ...options
-        }: {
-          input: { slug: string; taken?: number[] };
-        }) => ({
-          ...options,
-          queryFn: () => Promise.resolve(mocks.steps(input)),
-          queryKey: ["steps", input],
-        }),
-      },
       takeStep: {
         mutationOptions: (options: object) => ({
           ...options,
           mutationFn: mocks.takeStep,
         }),
+      },
+    },
+    workspace: {
+      apps: {
+        steps: {
+          queryOptions: ({
+            input,
+            ...options
+          }: {
+            input: { slug: string; taken?: number[] };
+          }) => ({
+            ...options,
+            queryFn: () => Promise.resolve(mocks.steps(input)),
+            queryKey: ["steps", input],
+          }),
+        },
       },
     },
   }),

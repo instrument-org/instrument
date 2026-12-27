@@ -38,7 +38,7 @@ import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
 import { reportUnreadChat } from "./report-unread-chat";
 import { report } from "./reporter";
-import { workspacePlacesOf } from "./workspace-places";
+import { workspacePlaces, workspacePlacesOf } from "./workspace-places";
 
 type SessionAddress = { id: ChatId; sessionId: StoreId.Session };
 
@@ -113,6 +113,7 @@ export class Workspace {
     } = {},
   ) {
     const config = input.config;
+    const places = workspacePlaces();
     this.config = config;
     this.#inspect = inspect;
     // The one writer of this device's logs and marks files while the
@@ -120,8 +121,8 @@ export class Workspace {
     // through (`lib/chat-reads.ts`, `lib/chat-writes.ts`).
     installChatRecords(
       new ChatRecords({
-        app: config.appVersion,
-        device: config.deviceId,
+        app: places.appVersion,
+        device: places.deviceId,
         dirOf: chatDir,
         ...(input.launchedAt !== undefined && {
           launchedAt: new Date(input.launchedAt),
@@ -130,7 +131,7 @@ export class Workspace {
         onUnread: (error, chatId) => {
           void reportUnreadChat(error, chatId).catch(report);
         },
-        workspaceRoot: config.rootDir,
+        workspaceRoot: places.rootDir,
       }),
     );
     registerActivityTelemetry();

@@ -30,7 +30,7 @@ describe("workspacePlaces", () => {
     const fresh = await import("./workspace-places");
 
     expect(() => fresh.workspacePlaces()).toThrow(
-      "The workspace's places have not been installed",
+      "The workspace was asked for before it started",
     );
   });
 

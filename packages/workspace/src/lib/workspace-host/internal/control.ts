@@ -52,6 +52,7 @@ import { type WorkspacePlace } from "../../synced-store/held-stores";
 import { stepFactsWritten } from "../../transcript/step-facts";
 import { writesSettled } from "../../writes-under-way";
 import { mainClient } from "../main-client";
+import { workspacePlaces } from "../../workspace-places";
 
 /**
  * How long the quit waits for the facts of the shell calls it ended before
@@ -190,8 +191,8 @@ const bootMigrations = {
 const start = {
   ensurePythonBase: base.handler(() => ensurePythonBase()),
   linkOfficeIfInstalled: base.handler(() => linkOfficeIfInstalled()),
-  prepareBundledSkills: base.handler(({ context }) =>
-    prepareBundledSkills(context.workspaceConfig),
+  prepareBundledSkills: base.handler(() =>
+    prepareBundledSkills(workspacePlaces()),
   ),
   removeUnusedSkillEnvironments: base.handler(() =>
     removeUnusedSkillEnvironments(),
@@ -201,10 +202,10 @@ const start = {
    * in the workspace's chats folder as its device, and answers each error
    * it meets as it goes, as it crosses (`toWireError`).
    */
-  startRecordArrivals: base.handler(async function* ({ context, signal }) {
+  startRecordArrivals: base.handler(async function* ({ signal }) {
     const errors = new EventPublisher<{ error: WireError }>();
     const heard = errors.subscribe("error", { signal });
-    const { chatsDir, deviceId } = context.workspaceConfig;
+    const { chatsDir, deviceId } = workspacePlaces();
     void startRecordArrivals({
       chatsDir,
       device: deviceId,

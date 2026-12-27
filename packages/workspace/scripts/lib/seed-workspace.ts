@@ -46,6 +46,7 @@ import { StorageKey } from "../../src/lib/storage-key";
 import { writeStoreRowsSync } from "../../src/lib/store-table";
 import { claimWorkFolders } from "../../src/lib/work-folders";
 import { setWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
 import {
   type AbsolutePath,
@@ -57,7 +58,6 @@ import { type SessionMessage } from "../../src/schemas/session/message";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../src/schemas/chat-id";
-import { type WorkspaceConfig } from "../../src/types";
 import { createStubWorkspaceConfig } from "./stub-workspace-config";
 import {
   type FixtureChat,
@@ -163,15 +163,12 @@ export async function seedWorkspace({
         session,
         task,
         tasksDir,
-        workspaceConfig,
       }),
     );
   }
 
   if (fixture.chats.length > 0) {
-    seeded.push(
-      ...(await seedChats({ fixture, home, now, rootDir, workspaceConfig })),
-    );
+    seeded.push(...(await seedChats({ fixture, home, now, rootDir })));
   }
 
   await writeSettings({ machineDir, settings: fixture.settings });
@@ -190,13 +187,11 @@ async function seedChats({
   home,
   now,
   rootDir,
-  workspaceConfig,
 }: {
   fixture: WorkspaceFixture;
   home: string;
   now: Date;
   rootDir: string;
-  workspaceConfig: WorkspaceConfig;
 }): Promise<SeededTask[]> {
   await updateJsonRecord(
     path.join(workspaceLayout(rootDir).dataDir, "workspace.json"),
@@ -215,8 +210,8 @@ async function seedChats({
   const records =
     borrowed ??
     new ChatRecords({
-      app: workspaceConfig.appVersion,
-      device: workspaceConfig.deviceId,
+      app: workspacePlaces().appVersion,
+      device: workspacePlaces().deviceId,
       dirOf: chatDir,
     });
   if (borrowed === undefined) {
@@ -521,14 +516,12 @@ async function seedLegacyTask({
   session,
   task,
   tasksDir,
-  workspaceConfig,
 }: {
   files: FixtureFile[];
   now: Date;
   session: Session.WithMessagesAndParts;
   task: FixtureTask;
   tasksDir: string;
-  workspaceConfig: WorkspaceConfig;
 }): Promise<SeededTask> {
   const dir = path.join(tasksDir, task.key);
   try {
@@ -567,7 +560,7 @@ async function seedLegacyTask({
   // them, so the file is written as 1.x wrote it.
   await updateJsonRecord(path.join(privateDir, SETTINGS_FILE_NAME), () => ({
     createdAt: fresh.createdAt.toISOString(),
-    createdWithAppVersion: workspaceConfig.appVersion,
+    createdWithAppVersion: workspacePlaces().appVersion,
     name: task.name,
     ...(task.pinned ? { pinnedAt: fresh.createdAt.toISOString() } : {}),
   }));

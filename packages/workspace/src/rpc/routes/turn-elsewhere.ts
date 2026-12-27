@@ -21,6 +21,7 @@ import { StoreId } from "../../schemas/store-id";
 import { TypedError } from "../../lib/errors";
 import { atMoment, distinct, liveRead } from "../live-read";
 import { base, toORPCError } from "../base";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const ListedModelSchema = z.object({
   id: z.string(),
@@ -165,7 +166,7 @@ const moveRoute = base
         ...(input.model ? { model: input.model } : {}),
         stopHere: () => stopTurnAndTasksHere(input.id, context.workspaceRef),
       });
-      if (moved && input.device === context.workspaceConfig.deviceId) {
+      if (moved && input.device === workspacePlaces().deviceId) {
         answerAsksSoon(input.id);
       }
       return { moved };

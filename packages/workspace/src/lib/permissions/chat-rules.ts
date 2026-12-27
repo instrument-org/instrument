@@ -11,7 +11,6 @@ import { FFMPEG_DIR } from "../ffmpeg";
 import { type NativeReach } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { readablePermissionSettings, type Rules, rulesFor } from "./rules";
@@ -45,7 +44,7 @@ export async function chatRules({
       .filter((folderPath) => path.resolve(folderPath) !== path.resolve(home)),
     // The same folders the shell mounts read-only, so the file tools and the
     // commands agree about a skill the agent was told to read where it is.
-    extraReadOnly: skillSourceRoots(getWorkspaceConfig())
+    extraReadOnly: skillSourceRoots(workspacePlaces())
       .filter((root) => root.readOnly)
       .map((root) => root.dir),
     denials: (held?.denials ?? [])

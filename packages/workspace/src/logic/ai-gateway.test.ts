@@ -91,13 +91,12 @@ function gatewayOver(
   configs: AIGatewayProviderConfig.Type[],
   workspaceConfig: Omit<
     Parameters<typeof aiGatewayFetchOf>[0]["workspaceConfig"],
-    "appVersion" | "getAIProviderConfigs"
+    "getAIProviderConfigs"
   > = {},
 ) {
   return aiGatewayFetchOf({
     aiGatewayApp,
     workspaceConfig: {
-      appVersion: "0.0.0-test",
       getAIProviderConfigs: () => configs,
       ...workspaceConfig,
     },

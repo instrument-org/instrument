@@ -4,7 +4,7 @@ import { TOOL_NAMES } from "../../tools/name";
 import { renderSkillCatalog } from "../../lib/skill-catalog";
 import { offeredSkills } from "../../lib/skill-features";
 import { findSkills, getSkillSources, type SkillInfo } from "../../lib/skills";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 /**
  * The budgeted skill catalog, rendered for the session's context message.
@@ -18,7 +18,7 @@ import { getWorkspaceConfig } from "../../lib/workspace-config";
  */
 export async function buildAvailableSkillsContext() {
   const skills = offeredSkills(
-    await findSkills(getSkillSources(getWorkspaceConfig())),
+    await findSkills(getSkillSources(workspacePlaces())),
   );
   return renderAvailableSkillsContext(skills);
 }

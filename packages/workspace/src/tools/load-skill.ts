@@ -37,7 +37,6 @@ import {
   type SkillInfo,
   truncateSkillContent,
 } from "../lib/skills";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { workspacePlaces } from "../lib/workspace-places";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { type ChatId } from "../schemas/chat-id";
@@ -96,9 +95,8 @@ const loadSkillCapability = defineCapability({
     Note: a skill is read where it is, and the dependencies it declares are set up the first time it is loaded.
   `.trim(),
       execute: async ({ input, sessionId, signal, chatId }) => {
-        const workspaceConfig = getWorkspaceConfig();
         const places = workspacePlaces();
-        const all = offeredSkills(await chatSkills(chatId, workspaceConfig));
+        const all = offeredSkills(await chatSkills(chatId, places));
         const resolved = resolveSkillName(all, input.name);
 
         if (!("skill" in resolved)) {
@@ -363,7 +361,6 @@ export async function setUpSkill({
   origin: (typeof SKILL_ORIGINS)[number];
   skillDir: AbsolutePath;
 }> {
-  const workspaceConfig = getWorkspaceConfig();
   const places = workspacePlaces();
   const provenance = getSkillProvenance(
     skill,
@@ -371,7 +368,7 @@ export async function setUpSkill({
   );
   const folder =
     (BUNDLED_SOURCE_IDS.has(skill.sourceId)
-      ? await preparedBundledSkill(workspaceConfig, skill.name)
+      ? await preparedBundledSkill(places, skill.name)
       : undefined) ?? skill.skillDir;
 
   const installResults: z.output<typeof SkillInstallResultSchema>[] = [];

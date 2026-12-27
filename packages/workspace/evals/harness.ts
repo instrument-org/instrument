@@ -1315,7 +1315,7 @@ export async function buildEvalWorkspace(
     // launching beside another can lose the swap into the shared runtime's
     // `skills/` to it, which leaves the other's copy of the same skills, so a
     // failure is reported and the run goes on, as the app's does.
-    await prepareBundledSkills(workspaceRef.config).catch((error: unknown) => {
+    await prepareBundledSkills(workspacePlaces()).catch((error: unknown) => {
       write(
         `${c.dim}Skills    :${c.reset} could not prepare the bundled skills: ${error instanceof Error ? error.message : String(error)}\n`,
       );

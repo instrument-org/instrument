@@ -76,6 +76,7 @@ import {
   writeSnapshot,
 } from "./snapshot";
 import { type StartValues } from "../../src/lib/workspace-host/protocol";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
@@ -357,7 +358,7 @@ export async function runHeadless({
     );
 
   let workspace = await start();
-  const deviceId = workspace.workspaceRef.config.deviceId;
+  const deviceId = workspacePlaces().deviceId;
   const places: RunPlaces = {
     chatsDirs: [
       workspaceLayout(workspaceRootDir).chatsDir,

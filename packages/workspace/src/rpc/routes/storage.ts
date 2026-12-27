@@ -20,6 +20,7 @@ import {
 } from "../../lib/working-files";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const InvalidFolderSchema = z.object({
   name: z.string(),
@@ -34,9 +35,9 @@ const InvalidFolderSchema = z.object({
  */
 const location = base
   .output(z.object({ outputFolder: z.string(), rootDir: z.string() }))
-  .handler(({ context }) => ({
+  .handler(() => ({
     outputFolder: outputFolderPath(),
-    rootDir: context.workspaceConfig.rootDir,
+    rootDir: workspacePlaces().rootDir,
   }));
 
 // Folders under chats/ that the app can't open as a chat (bad name, missing or

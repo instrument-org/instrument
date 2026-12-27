@@ -55,10 +55,7 @@ import {
   getSkillSources,
   resolveSkillName,
 } from "../src/lib/skills";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../src/lib/workspace-config";
+import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { workspacePlaces } from "../src/lib/workspace-places";
 import { setUpSkill } from "../src/tools/load-skill";
 import { claimWorkFolders } from "../src/lib/work-folders";
@@ -325,10 +322,9 @@ process.stderr.write(
  * environments built. Says where it is and what was set up, on stderr.
  */
 async function loadSkill(name: string): Promise<string> {
-  const config = getWorkspaceConfig();
-  await prepareBundledSkills(config);
+  await prepareBundledSkills(workspacePlaces());
   const resolved = resolveSkillName(
-    await findSkills(getSkillSources(config)),
+    await findSkills(getSkillSources(workspacePlaces())),
     name,
   );
   if (!("skill" in resolved)) {

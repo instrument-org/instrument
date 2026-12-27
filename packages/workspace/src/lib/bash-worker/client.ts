@@ -31,6 +31,7 @@ import {
   terminateSubprocessTree,
 } from "../subprocess-tree";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import {
   noteMacosFolderAnswer,
@@ -253,14 +254,13 @@ export function createRemoteBash(
         checkAnswers(instance);
         try {
           const chatId = resolveChat(options.chatId);
-          const config = getWorkspaceConfig();
           instance.post({
             bashEnv: omit(options, ["remainingYieldMs"]),
             command,
             config: {
-              ...pick(config, WORKER_CONFIG_KEYS),
+              ...pick(workspacePlaces(), WORKER_CONFIG_KEYS),
               programsWithoutSandbox:
-                config.programsWithoutSandbox?.() ?? "not read",
+                getWorkspaceConfig().programsWithoutSandbox?.() ?? "not read",
             },
             execOptions,
             id,

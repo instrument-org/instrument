@@ -83,6 +83,7 @@ import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
 import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const listWithParts = base
   .input(
@@ -421,7 +422,7 @@ const create = base
             // What goes there is named by its place in the Instrument folder,
             // or copied along; a place outside it means nothing there.
             const outside = (at: string) =>
-              !pathIsWithin(at, context.workspaceConfig.rootDir);
+              !pathIsWithin(at, workspacePlaces().rootDir);
             if (
               edits !== undefined ||
               picked !== undefined ||
@@ -469,7 +470,7 @@ const create = base
               files,
               folders,
               fromDraft,
-              rootDir: context.workspaceConfig.rootDir,
+              rootDir: workspacePlaces().rootDir,
             });
             const made = await newMessage({
               asks,
@@ -640,7 +641,7 @@ const create = base
               files,
               folders,
               fromDraft,
-              rootDir: context.workspaceConfig.rootDir,
+              rootDir: workspacePlaces().rootDir,
             });
             // Read before the message is written, while the draft still has
             // the request a guide wrote into it.

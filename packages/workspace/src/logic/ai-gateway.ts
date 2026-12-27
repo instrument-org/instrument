@@ -14,6 +14,7 @@ import { tellApp } from "../lib/agent-news";
 import { type HostedLeases, type WorkspaceConfig } from "../types";
 import { joinHostedLine } from "../lib/hosted-line";
 import { report } from "../lib/reporter";
+import { workspacePlaces } from "../lib/workspace-places";
 
 type Fetch = typeof globalThis.fetch;
 
@@ -46,7 +47,6 @@ export function aiGatewayFetchOf({
   aiGatewayApp: AIGatewayApp;
   workspaceConfig: Pick<
     WorkspaceConfig,
-    | "appVersion"
     | "getAIProviderConfigs"
     | "hostedLimiter"
     | "refreshExpiredCredentials"
@@ -86,7 +86,7 @@ export function aiGatewayFetchOf({
       clientArch: process.arch,
       clientName: APP_CLIENT_NAME_STUDIO,
       clientPlatform: process.platform,
-      clientVersion: workspaceConfig.appVersion,
+      clientVersion: workspacePlaces().appVersion,
     });
     await next();
   });

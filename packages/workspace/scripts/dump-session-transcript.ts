@@ -19,6 +19,7 @@ import {
   installChatRecords,
 } from "../src/lib/records/chat-records";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { workspacePlaces } from "../src/lib/workspace-places";
 import { ChatDirSchema } from "../src/schemas/paths";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { chatFolderInWorkspace } from "./lib/loose-chat-folder";
@@ -89,8 +90,8 @@ await loadChatIndex();
 // it opens; this script opens none, so it puts its own there. It only reads.
 installChatRecords(
   new ChatRecords({
-    app: workspaceConfig.appVersion,
-    device: workspaceConfig.deviceId,
+    app: workspacePlaces().appVersion,
+    device: workspacePlaces().deviceId,
     dirOf: chatDir,
   }),
 );

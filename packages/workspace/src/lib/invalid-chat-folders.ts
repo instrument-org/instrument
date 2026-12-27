@@ -14,6 +14,7 @@ import {
   forgetChat,
   sessionOfChat,
 } from "./record-folders";
+import { workspacePlaces } from "./workspace-places";
 
 interface InvalidChatFolder {
   /** The folder's name under `chats/`. */
@@ -81,7 +82,7 @@ export async function trashInvalidChatFolder(
   return ResultAsync.fromPromise(
     (async () => {
       const work = AbsolutePathSchema.parse(
-        path.join(workspaceConfig.workFoldersDir, name),
+        path.join(workspacePlaces().workFoldersDir, name),
       );
       if (await pathExists(work)) {
         await workspaceConfig.trashItem(work);

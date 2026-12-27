@@ -21,6 +21,7 @@ import { DeviceIdSchema } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 const WorkspaceDeviceSchema = z.object({
   device: z.string(),
@@ -109,9 +110,9 @@ async function* deviceChanges(
  */
 const live = base
   .output(eventIterator(WorkspaceDeviceSchema.array()))
-  .handler(async function* ({ context, signal }) {
+  .handler(async function* ({ signal }) {
     const { devicesDir } = runningDevicesFolder();
-    const device = context.workspaceConfig.deviceId;
+    const device = workspacePlaces().deviceId;
     yield* distinct(
       liveRead({
         changes: [deviceChanges(devicesDir, signal)],
@@ -189,9 +190,9 @@ const running = base
  */
 const notices = base
   .output(eventIterator(DeviceNoticeFromSchema.array()))
-  .handler(async function* ({ context, signal }) {
+  .handler(async function* ({ signal }) {
     const { devicesDir } = runningDevicesFolder();
-    const device = context.workspaceConfig.deviceId;
+    const device = workspacePlaces().deviceId;
     yield* distinct(
       liveRead({
         changes: [deviceChanges(devicesDir, signal)],
@@ -204,9 +205,9 @@ const notices = base
  * Whether another of the person's computers says they are using it now and
  * shows them this one's notices.
  */
-const inUseElsewhere = base.output(z.boolean()).handler(async ({ context }) => {
+const inUseElsewhere = base.output(z.boolean()).handler(async () => {
   const { devicesDir } = runningDevicesFolder();
-  const device = context.workspaceConfig.deviceId;
+  const device = workspacePlaces().deviceId;
   return (await listWorkspaceDevices({ device, devicesDir })).some(
     ({ state, thisDevice }) =>
       !thisDevice && state?.inUse === true && state.showsNotices,

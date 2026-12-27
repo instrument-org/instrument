@@ -5,6 +5,7 @@ import {
   instructionsFileIn,
 } from "../../lib/instructions-file";
 import { base } from "../base";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 /**
  * The workspace's instructions file, the one every chat follows: its
@@ -13,8 +14,8 @@ import { base } from "../base";
  */
 const fileRoute = base
   .output(z.object({ path: z.string().nullable() }))
-  .handler(async ({ context }) => ({
-    path: (await instructionsFileIn(context.workspaceConfig.rootDir)) ?? null,
+  .handler(async () => ({
+    path: (await instructionsFileIn(workspacePlaces().rootDir)) ?? null,
   }));
 
 /**
@@ -23,8 +24,8 @@ const fileRoute = base
  */
 const createRoute = base
   .output(z.object({ path: z.string() }))
-  .handler(async ({ context }) => ({
-    path: await createInstructionsFile(context.workspaceConfig.rootDir),
+  .handler(async () => ({
+    path: await createInstructionsFile(workspacePlaces().rootDir),
   }));
 
 export const instructions = { create: createRoute, file: fileRoute };

@@ -20,6 +20,7 @@ import { resolveWorkspaceFilePaths } from "../../src/lib/resolve-workspace-file-
 import { workDir } from "../../src/lib/work-dir";
 import { setWorkspaceRef } from "../../src/lib/workspace-ref";
 import { setWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type Workspace } from "../../src/lib/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./stub-workspace-config";
@@ -93,7 +94,7 @@ export async function readWorkspace({
   // In place of the chats of another workspace this process read.
   await loadChatIndex();
   const records = new ChatRecords({
-    app: config.appVersion,
+    app: workspacePlaces().appVersion,
     device: newDeviceId(),
     dirOf: chatDir,
   });

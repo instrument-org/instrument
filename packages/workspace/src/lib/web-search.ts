@@ -25,6 +25,7 @@ import { getCurrentDate } from "./get-current-date";
 import { cacheSessionFor } from "./fork-cache-session";
 import { searchKeyless } from "./keyless-web-search";
 import { report } from "./reporter";
+import { workspacePlaces } from "./workspace-places";
 
 export interface WebSearchFailure {
   errorMessage: string;
@@ -185,7 +186,7 @@ export async function* webSearch({
   // the gateway forwards no search tool, so a busy or failed endpoint falls
   // back to the keyless search, which reads real pages.
   if (ours) {
-    yield await searchWithKeyless({ prompt, signal, workspaceConfig });
+    yield await searchWithKeyless({ prompt, signal });
     return;
   }
 
@@ -232,14 +233,14 @@ export async function* webSearch({
         ? platformResult.error.refusal
         : undefined;
       if (refusal) {
-        yield (
-          await searchWithKeyless({ prompt, refusal, signal, workspaceConfig })
-        ).map((results) => ({ ...results, platformRefusal: refusal }));
+        yield (await searchWithKeyless({ prompt, refusal, signal })).map(
+          (results) => ({ ...results, platformRefusal: refusal }),
+        );
         return;
       }
       yield platformResult.isErr() &&
       platformResult.error.errorType === "not-authenticated"
-        ? await searchWithKeyless({ prompt, signal, workspaceConfig })
+        ? await searchWithKeyless({ prompt, signal })
         : platformResult;
       return;
     }
@@ -428,15 +429,13 @@ async function searchWithKeyless({
   prompt,
   refusal,
   signal,
-  workspaceConfig,
 }: {
   prompt: string;
   refusal?: PlatformSearchRefusal;
   signal: AbortSignal;
-  workspaceConfig: WorkspaceConfig;
 }): Promise<Result<WebSearchResults, WebSearchFailure>> {
   const result = await searchKeyless({
-    appVersion: workspaceConfig.appVersion,
+    appVersion: workspacePlaces().appVersion,
     query: prompt,
     signal,
   });

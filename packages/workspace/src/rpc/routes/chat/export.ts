@@ -9,6 +9,7 @@ import { writingChatRecords } from "../../../lib/records/chat-records";
 import { resolveChat } from "../../../lib/record-folders";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { base } from "../../base";
+import { workspacePlaces } from "../../../lib/workspace-places";
 
 /**
  * The chat as Markdown, for the person to save as a file, with the name the
@@ -17,7 +18,7 @@ import { base } from "../../base";
 export const chatMarkdown = base
   .input(z.object({ id: ChatIdSchema }))
   .output(z.object({ fileName: z.string(), markdown: z.string() }))
-  .handler(async ({ errors, input, context }) => {
+  .handler(async ({ errors, input }) => {
     const records = writingChatRecords();
     const markdown =
       records && resolveChat(input.id) !== undefined
@@ -25,7 +26,7 @@ export const chatMarkdown = base
             text: renderChatMarkdown({
               chat,
               id: input.id,
-              rootDir: context.workspaceConfig.rootDir,
+              rootDir: workspacePlaces().rootDir,
             }),
             title: chatTitleOf(chat),
           }))

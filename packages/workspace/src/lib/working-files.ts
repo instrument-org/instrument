@@ -17,6 +17,7 @@ import { resolveChat } from "./record-folders";
 import { rmrf, toTrash } from "./trash-chat";
 import { ownWorkFolder, workDir, workFoldersRoot } from "./work-dir";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { report } from "./reporter";
 
 /** Work folders sized at once. */
@@ -58,7 +59,7 @@ export async function listWorkingFiles(
   await trashLeftovers(workspaceConfig);
   let names: string[];
   try {
-    names = await fs.readdir(workspaceConfig.workFoldersDir);
+    names = await fs.readdir(workspacePlaces().workFoldersDir);
   } catch {
     return [];
   }

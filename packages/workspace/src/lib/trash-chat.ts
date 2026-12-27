@@ -25,6 +25,7 @@ import { closeChatTabs } from "./chat/tab-cap";
 import { forgetSessions } from "./tab-activity";
 import { STOP_FAILSAFE_MS } from "./chat/stop-failsafe";
 import { report } from "./reporter";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * How long the trash waits for the chat's sessions to end once told to
@@ -227,7 +228,7 @@ export async function putBackChat({
   // Sent whole to the workspace folder once its local copy is back.
   await putBackRecords({
     chat: id,
-    chatsDir: workspaceConfig.chatsDir,
+    chatsDir: workspacePlaces().chatsDir,
     copier: installedRecordsCopier(),
     moveBack: () => putBackFromTrash(records),
     onError: report,

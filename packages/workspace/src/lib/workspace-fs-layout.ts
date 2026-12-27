@@ -55,7 +55,6 @@ import {
 import { type KeepOriginal, originalKeepingFs } from "./original-keeping-fs";
 import { type WalkBudget } from "./walk-budget";
 import { skillSourceRoots } from "./skills";
-import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { workspaceMachineDir } from "./workspace-machine-dir";
@@ -762,7 +761,7 @@ function tempFolders(): AbsolutePath[] {
  * wholesale by the updater, so they are materialized once per machine instead.
  */
 function buildSkillMounts(): WorkspaceFsMount[] {
-  return skillSourceRoots(getWorkspaceConfig()).map(({ dir, readOnly }) => ({
+  return skillSourceRoots(workspacePlaces()).map(({ dir, readOnly }) => ({
     hostRoot: dir,
     shellRoot: shellPath(dir),
     readOnly,

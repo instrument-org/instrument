@@ -3,14 +3,14 @@ import path from "node:path";
 
 import { REGISTRY_FOLDER_NAMES } from "../constants";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
-import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
 import { pathExists } from "./path-exists";
 import { runtimeLayout } from "./runtime-dir";
 import { BUNDLED_SOURCE_IDS, getSkillSources } from "./skills";
+import { type WorkspacePlaces } from "./workspace-places";
 
-type PreparedSkillsConfig = Pick<
-  WorkspaceConfig,
+type PreparedSkillsPlaces = Pick<
+  WorkspacePlaces,
   "registryDir" | "rootDir" | "runtimeDir" | "systemSkillsDir"
 >;
 
@@ -50,10 +50,10 @@ const DEV_ONLY_NAMES = new Set([
  * wins, as it does when a task loads one.
  */
 export function prepareBundledSkills(
-  config: PreparedSkillsConfig,
+  places: PreparedSkillsPlaces,
 ): Promise<void> {
   // One at a time: two would build in the same staging folder.
-  const run = latest.catch(() => undefined).then(() => prepare(config));
+  const run = latest.catch(() => undefined).then(() => prepare(places));
   latest = run;
   return run;
 }
@@ -65,29 +65,29 @@ export function prepareBundledSkills(
  * undefined where it could not be made.
  */
 export async function preparedBundledSkill(
-  config: PreparedSkillsConfig,
+  places: PreparedSkillsPlaces,
   name: string,
 ): Promise<AbsolutePath | undefined> {
   const dir = AbsolutePathSchema.parse(
-    path.join(runtimeLayout(config.runtimeDir).skills, name),
+    path.join(runtimeLayout(places.runtimeDir).skills, name),
   );
   await latest.catch(() => undefined);
   if (!(await pathExists(absolutePathJoin(dir, "SKILL.md")))) {
-    await prepareBundledSkills(config).catch(() => undefined);
+    await prepareBundledSkills(places).catch(() => undefined);
   }
   return (await pathExists(dir)) ? dir : undefined;
 }
 
-async function prepare(config: PreparedSkillsConfig): Promise<void> {
-  const runtime = runtimeLayout(config.runtimeDir);
+async function prepare(places: PreparedSkillsPlaces): Promise<void> {
+  const runtime = runtimeLayout(places.runtimeDir);
   await copyFoldersSwapped(
     AbsolutePathSchema.parse(runtime.skills),
-    getSkillSources(config)
+    getSkillSources(places)
       .filter((source) => BUNDLED_SOURCE_IDS.has(source.id))
       .map((source) => source.dir),
   );
   await copyFoldersSwapped(AbsolutePathSchema.parse(runtime.sites), [
-    absolutePathJoin(config.registryDir, REGISTRY_FOLDER_NAMES.sites),
+    absolutePathJoin(places.registryDir, REGISTRY_FOLDER_NAMES.sites),
   ]);
 }
 

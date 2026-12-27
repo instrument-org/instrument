@@ -24,6 +24,7 @@ import {
   getWorkspaceConfig,
   hasWorkspaceConfig,
 } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import {
   LocatedPathSchema,
   locateComputerPath,
@@ -127,7 +128,7 @@ const places = base.output(ComputerPlacesSchema).handler(() => {
   const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
   return computerPlaces({
     driveNames: config?.driveNames,
-    knownFolders: config?.knownFolders,
+    knownFolders: config && workspacePlaces().knownFolders,
     outputDir: outputFolderPath(),
   });
 });

@@ -9,6 +9,7 @@ import { MountedFolder } from "../../schemas/mounted-folder";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { base } from "../base";
 import { report } from "../../lib/reporter";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 /**
  * Makes what the window opens on, the workspace folder every chat reaches,
@@ -28,7 +29,7 @@ const ensure = base
     // in hand is decorated: one it made just now, or the one the person
     // picked for their workspace, whose pick carries access with it. Any
     // other is left alone rather than asked about at startup.
-    if (made || context.workspaceConfig.outputDir !== undefined) {
+    if (made || workspacePlaces().outputDir !== undefined) {
       // Folder decoration must not prevent a conversation from opening.
       void context.workspaceConfig
         .ensureOutputFolderIcon?.(outputFolderPath())

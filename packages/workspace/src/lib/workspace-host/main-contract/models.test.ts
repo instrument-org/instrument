@@ -368,7 +368,7 @@ describe("a ChatGPT token the API refuses", () => {
     try {
       const gatewayFetch = aiGatewayFetchOf({
         aiGatewayApp,
-        workspaceConfig: { ...host, appVersion: "1.0.0" },
+        workspaceConfig: host,
       });
 
       const response = await gatewayFetch(

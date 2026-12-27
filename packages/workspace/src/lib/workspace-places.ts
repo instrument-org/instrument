@@ -13,6 +13,7 @@ import {
 import { absolutePathJoin } from "./absolute-path-join";
 import { localRecordsLayout } from "./local-records/local-layout";
 import { workspaceLayout } from "./workspace-layout";
+import { WorkspaceNotStartedError } from "./workspace-not-started-error";
 
 /**
  * Where this process's workspace is and what it runs with, fixed until the
@@ -196,11 +197,11 @@ export function installPlaces(places: WorkspacePlaces): void {
   installed = freeze(places);
 }
 
-/** This process's places; throws before `installPlaces`. */
+/** This process's places; throws `WorkspaceNotStartedError` before `installPlaces`. */
 export function workspacePlaces(): WorkspacePlaces {
   refuseInHost();
   if (!installed) {
-    throw new Error("The workspace's places have not been installed");
+    throw new WorkspaceNotStartedError();
   }
   return installed;
 }

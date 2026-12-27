@@ -463,8 +463,34 @@
       }
     },
     {
+      // The browser, and the channel a window reads a person's files through.
+      "files": [
+        "src/electron-main/browser-view/**",
+        "src/electron-main/lib/cloud-download.ts",
+        "src/electron-main/lib/computer-files.ts",
+        "src/electron-main/lib/file-thumbnails.ts",
+        "src/electron-main/lib/icloud-file.ts",
+        "src/electron-main/lib/listed-thumbnail.ts",
+        "src/electron-main/lib/picture-size.ts",
+        "src/electron-main/rpc/routes/files.ts"
+      ],
+      "rules": {
+        "studio/no-sync-file-check": [
+          "error",
+          {
+            // Checks from before the rule. A count only falls.
+            "src/electron-main/browser-view/browser-sites.ts": 1,
+            "src/electron-main/browser-view/downloads.ts": 1,
+            "src/electron-main/browser-view/extension-button-icon.ts": 1,
+            "src/electron-main/browser-view/history-store.ts": 1
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/*.test.*"],
       "rules": {
+        "studio/no-sync-file-check": "off",
         "studio/no-sync-write": "off"
       }
     },

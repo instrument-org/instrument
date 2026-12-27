@@ -284,6 +284,49 @@ new RuleTester({
   ],
 });
 
+const syncCheckRule = plugin.rules["no-sync-file-check"];
+if (!syncCheckRule) {
+  throw new Error("The plugin has no studio/no-sync-file-check rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-sync-file-check", syncCheckRule, {
+  invalid: [
+    {
+      code: `import { existsSync as isThere } from "node:fs"; isThere(file);`,
+      errors: [
+        {
+          data: { allowed: "0", count: "1", name: "existsSync" },
+          messageId: "syncCheck",
+        },
+      ],
+    },
+    {
+      code: `isDataless(file);`,
+      errors: [
+        {
+          data: { allowed: "0", count: "1", name: "isDataless" },
+          messageId: "syncCheck",
+        },
+      ],
+    },
+    {
+      code: `await fs.promises.stat(file);`,
+      errors: [{ data: { allowed: "1", count: "0" }, messageId: "fewer" }],
+      filename: "/repo/src/browser-view/list.ts",
+      options: [{ "browser-view/list.ts": 1 }],
+    },
+  ],
+  valid: [
+    {
+      code: `fs.statSync(file);`,
+      filename: "/repo/src/browser-view/list.ts",
+      options: [{ "browser-view/list.ts": 1 }],
+    },
+  ],
+});
+
 const junctionRule = plugin.rules["no-junction-following-fs"];
 if (!junctionRule) {
   throw new Error("The plugin has no studio/no-junction-following-fs rule");

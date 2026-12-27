@@ -1563,6 +1563,48 @@ const noSyncWrite = defineRule({
   },
 });
 
+/** Sync calls that ask the disk about a file, by the name `node:fs` gives them, and the app's wrappers over them. */
+const SYNC_FILE_CHECKS = new Set([
+  "existsSync",
+  "isDataless",
+  "lstatSync",
+  "presenceOfSync",
+  "statSync",
+]);
+
+/**
+ * The browser and the channel a window reads a person's files through are
+ * asked about files anywhere, and a check of one on a network share whose
+ * server is gone holds the calling thread for good. Checks from before the
+ * rule are counted by file in the package's `.oxlintrc.json`.
+ */
+const noSyncFileCheck = defineRule({
+  create(context) {
+    const names = fsCallNames();
+    const checks = ratchet(context, "no-sync-file-check");
+    return {
+      CallExpression(node) {
+        const name = names.nameOf(node);
+        if (name !== undefined && SYNC_FILE_CHECKS.has(name)) {
+          checks.add("syncCheck", node, { name });
+        }
+      },
+      ImportDeclaration: names.ImportDeclaration,
+      "Program:exit": checks.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} synchronous file checks where {{allowed}} are recorded. Lower its count under studio/no-sync-file-check in the package's .oxlintrc.json, or drop the entry at none.",
+      syncCheck:
+        "{{name}} asks the disk about a file on the main process's thread ({{count}} here, {{allowed}} recorded), and one that stopped answering, such as a network share whose server is gone, freezes every window. Use fs.promises, isDatalessAsync or presenceOf, and where something waits on the answer, wait only a moment (browser-view/download-files.ts). A file only ever on local disk, or a check that has to stay synchronous, takes `// oxlint-disable-next-line studio/no-sync-file-check -- <why>`.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
 /**
  * Whether an `rmSync` call's options may delete a folder's contents:
  * `recursive` set to anything but `false`, or options not written out
@@ -3403,6 +3445,7 @@ export default definePlugin({
     "no-silent-rpc": noSilentRpc,
     "no-stacked-doc-comments": noStackedDocComments,
     "no-sync-content-read": noSyncContentRead,
+    "no-sync-file-check": noSyncFileCheck,
     "no-sync-write": noSyncWrite,
     "no-title-under-tooltip": noTitleUnderTooltip,
     "no-transition-colors": noTransitionColors,

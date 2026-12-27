@@ -33,7 +33,7 @@ import { sleep } from "radashi";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { toast } from "@/client/lib/toast";
 
-import { type useAppTabs } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { type OpenAllTab, type OpenTabsTarget } from "./context";

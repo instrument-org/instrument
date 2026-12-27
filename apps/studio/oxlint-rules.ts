@@ -2066,9 +2066,12 @@ const chainOf = (node: ESTree.Node): string[] => {
   }
 };
 
+/** The window's clients: the one for everything, and the one for main alone. */
+const RPC_CLIENTS = ["mainClient", "rpcClient"];
+
 const isRpcCall = (node: ESTree.CallExpression) => {
   const chain = chainOf(node.callee);
-  return chain[0] === "rpcClient" && chain.at(-1) === "call";
+  return RPC_CLIENTS.includes(chain[0] ?? "") && chain.at(-1) === "call";
 };
 
 const isFunction = (

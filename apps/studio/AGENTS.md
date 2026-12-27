@@ -116,5 +116,5 @@ Outside the three projects, `vitest.smoke.config.ts` (`pnpm smoke-test`) runs th
 - **Client**: `src/client`, file routes in `src/client/routes/` (`_app/` = the app window's pathless layout).
 - **UI**: shadcn in `src/client/components/ui`; shared in `src/client/components/`.
 - **Debug**: `routes/debug/` and the Developer section of Settings (`components/settings/developer-section.tsx`): experimentation only.
-- **RPC**: main handlers in `src/electron-main/rpc/routes/`; client in `src/client/rpc/client.ts` (MessageChannel only).
+- **RPC**: main handlers in `src/electron-main/rpc/routes/`; client in `src/client/rpc/client.ts` (MessageChannel only). Its `rpcClient` asks main and the workspace's host; `mainClient` (`main-client.ts`) asks main alone, for code that runs while main waits on the window.
 - **Platform API**: main-process only, `src/electron-main/platform-api/`; UI reads via RPC (`user.live.me`, `plans.get`).

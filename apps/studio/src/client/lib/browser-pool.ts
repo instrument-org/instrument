@@ -33,7 +33,7 @@ import {
   nextLoad,
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import {
   BROWSER_GUEST_VIEWPORT,
   BROWSER_ZOOM_MAX,
@@ -492,7 +492,7 @@ export function takeSpareId({
       pooled.spare = false;
       delete pooled.container.dataset.spare;
       pooled.blankStart = loads;
-      rpcClient.browser.spareTaken
+      mainClient.browser.spareTaken
         .call({ targetId: pooled.targetId })
         .catch(() => {
           // Main only uses this to close a spare whose tab never opens;
@@ -573,7 +573,7 @@ export function initBrowserPool(): () => void {
         return;
       }
       try {
-        const subscription = await rpcClient.browser.live.targets.call(
+        const subscription = await mainClient.browser.live.targets.call(
           undefined,
           { signal },
         );
@@ -600,7 +600,7 @@ export function initBrowserPool(): () => void {
       }
       try {
         const subscription =
-          await rpcClient.browser.events.restoreHostFocus.call(undefined, {
+          await mainClient.browser.events.restoreHostFocus.call(undefined, {
             signal,
           });
         for await (const { taken } of subscription) {
@@ -622,7 +622,7 @@ export function initBrowserPool(): () => void {
         return;
       }
       try {
-        const subscription = await rpcClient.browser.events.pagePressed.call(
+        const subscription = await mainClient.browser.events.pagePressed.call(
           undefined,
           { signal },
         );
@@ -645,7 +645,7 @@ export function initBrowserPool(): () => void {
         return;
       }
       try {
-        const subscription = await rpcClient.browser.events.stepPage.call(
+        const subscription = await mainClient.browser.events.stepPage.call(
           undefined,
           { signal },
         );
@@ -669,7 +669,7 @@ export function initBrowserPool(): () => void {
       }
       try {
         const subscription =
-          await rpcClient.browser.events.zoomOutForAgent.call(undefined, {
+          await mainClient.browser.events.zoomOutForAgent.call(undefined, {
             signal,
           });
         for await (const { targetId } of subscription) {
@@ -692,7 +692,7 @@ export function initBrowserPool(): () => void {
       }
       try {
         const subscription =
-          await rpcClient.browser.events.setGuestSurface.call(undefined, {
+          await mainClient.browser.events.setGuestSurface.call(undefined, {
             signal,
           });
         for await (const { size, targetId } of subscription) {
@@ -725,7 +725,7 @@ export function initBrowserPool(): () => void {
   void keepListening({
     signal,
     start: (streamSignal) =>
-      rpcClient.browser.events.pageZoomed.call(undefined, {
+      mainClient.browser.events.pageZoomed.call(undefined, {
         signal: streamSignal,
       }),
     onEach: ({ targetId }) => {
@@ -866,7 +866,7 @@ export function setPaintHost(targetId: BrowserTargetId, owner: symbol) {
  * crop, used for the panel's device-preview menu so a device narrower or
  * shorter than the panel doesn't just flush its rendered content into a
  * corner. The guest's actual emulated layout (what the page inside thinks
- * its viewport is) is set separately via `rpcClient.browser.setEmulatedDevice`
+ * its viewport is) is set separately via `mainClient.browser.setEmulatedDevice`
  * (CDP, main-process side): Electron does not reliably re-layout an
  * already-loaded guest just because its host element was resized, so that
  * concern and this one are deliberately independent -- see device-emulation.ts.
@@ -1124,7 +1124,7 @@ function restoreOnceHidden(targetId: BrowserTargetId, hidden: boolean) {
       agentLayouts.delete(targetId);
       agentZooms.delete(targetId);
       applyPaintHost(pooled);
-      void safe(rpcClient.browser.rejoinSiteZoom.call({ targetId })).then(
+      void safe(mainClient.browser.rejoinSiteZoom.call({ targetId })).then(
         () => {
           pooled.webview.dispatchEvent(new Event("zoom-set"));
         },
@@ -1179,7 +1179,7 @@ function fitAgentLayout(
 }
 
 function zoomAlone(targetId: BrowserTargetId, factor: number) {
-  return rpcClient.browser.zoomGuestAlone.call({ factor, targetId });
+  return mainClient.browser.zoomGuestAlone.call({ factor, targetId });
 }
 
 /** The zoom the agent's side gave the target's page, while the person has not zoomed it themselves. */
@@ -1323,7 +1323,7 @@ function ensureWebview(
   // unreliable for `<webview>` guests, but focus/blur on the element itself
   // tracks the host document's activeElement correctly.
   webview.addEventListener("focus", () => {
-    void rpcClient.browser.syncFocus.call({
+    void mainClient.browser.syncFocus.call({
       byPerson: isPersonInPage(webview),
       focused: true,
       targetId,
@@ -1331,7 +1331,7 @@ function ensureWebview(
     keepKeyboardOnItsSide(targetId);
   });
   webview.addEventListener("blur", () => {
-    void rpcClient.browser.syncFocus.call({ focused: false, targetId });
+    void mainClient.browser.syncFocus.call({ focused: false, targetId });
   });
   // A key the page had no use for, for whoever walks what it is shown
   // beside; and whether something of the page's is open over it.
@@ -1526,7 +1526,7 @@ function guestHandle(
   const kept = () => guestStates.get(webContentsId);
   // Main clears it, and says what steps the guest has then.
   const clearHistory = () =>
-    safe(rpcClient.browser.clearHistory.call({ targetId }));
+    safe(mainClient.browser.clearHistory.call({ targetId }));
   const allowSound = () => {
     if (document.hasFocus()) {
       guard(() => {
@@ -1551,7 +1551,7 @@ function guestHandle(
     },
     leaveHistory: async (left) => {
       isLeaving = true;
-      await rpcClient.browser.keepHistory
+      await mainClient.browser.keepHistory
         .call({ ...left, leaving: true, targetId })
         .catch(clearHistory)
         .finally(() => {
@@ -1590,7 +1590,7 @@ function guestHandle(
     print: () => {
       // Main runs the dialog, on the Mac outside the app's process, since
       // Chromium's own stops every window until it closes.
-      void rpcClient.browser.page.print
+      void mainClient.browser.page.print
         .call({ webContentsId })
         .catch((error: unknown) => {
           toast.error("Couldn’t print the page", { cause: error });
@@ -1616,7 +1616,7 @@ function guestHandle(
       agentZooms.delete(targetId);
       agentLayouts.delete(targetId);
       // Main zooms it, as its site's zoom, which it remembers for the site.
-      void safe(rpcClient.browser.zoomGuest.call({ factor, targetId })).then(
+      void safe(mainClient.browser.zoomGuest.call({ factor, targetId })).then(
         () => {
           webview.dispatchEvent(new Event("zoom-set"));
         },
@@ -2008,7 +2008,7 @@ function reportEffectiveSurface(
     return;
   }
   pooled.lastReportedSurface = size;
-  void rpcClient.browser.syncGuestSurface.call({
+  void mainClient.browser.syncGuestSurface.call({
     height: size.height,
     targetId: pooled.targetId,
     width: size.width,
@@ -2024,14 +2024,14 @@ function reportShown(pooled: PooledWebview, shown: boolean) {
   }
   pooled.lastReportedShown = shown;
   notifyShown();
-  void rpcClient.browser.syncGuestShown.call({
+  void mainClient.browser.syncGuestShown.call({
     shown,
     targetId: pooled.targetId,
   });
 }
 
 function reportRasterBudget() {
-  void rpcClient.browser.syncRasterBudget.call(maxRasterSize());
+  void mainClient.browser.syncRasterBudget.call(maxRasterSize());
 }
 
 /**
@@ -2132,7 +2132,7 @@ function followMissedWheels(signal: AbortSignal) {
         missedWheelToldAt.set(pooled, event.timeStamp);
         const style = getComputedStyle(pooled.container);
         void safe(
-          rpcClient.browser.noteWheelMissedPage.call({
+          mainClient.browser.noteWheelMissedPage.call({
             asleep: pooled.asleep,
             opacity: style.opacity,
             over: onPage || !target ? undefined : describeElement(target),

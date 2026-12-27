@@ -16,7 +16,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeTabGroup } from "@/shared/tabs-model";
 
-import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
+import { useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type OpenAsk, pickAskOf } from "./open-ask";

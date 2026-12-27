@@ -1,6 +1,6 @@
 import { type Draft } from "@/shared/drafts";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import { type useAppTabs } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import { tabTitle } from "./tab-title";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { layoutReadOf } from "@/shared/window/group-awareness";

@@ -1,7 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import {
   type BrowserGuestTarget,
   type PopupEvent,
@@ -115,7 +115,7 @@ export function reconcilePopups(
 }
 
 async function adopt(targetId: BrowserTargetId, changed: () => void) {
-  const state = await rpcClient.browser.popup.state
+  const state = await mainClient.browser.popup.state
     .call({ targetId })
     .catch(() => {
       // A popup that closed before its state came is gone from main's
@@ -246,7 +246,7 @@ function tellMain(popup: Popup, bounds: Bounds | null) {
     ? `${bounds.x},${bounds.y},${bounds.width}x${bounds.height}`
     : "";
   toMain(
-    rpcClient.browser.popup.place.call({
+    mainClient.browser.popup.place.call({
       bounds,
       targetId: popup.targetId,
     }),
@@ -259,7 +259,7 @@ function reportShown(popup: Popup, shown: boolean) {
   }
   popup.shown = shown;
   toMain(
-    rpcClient.browser.syncGuestShown.call({
+    mainClient.browser.syncGuestShown.call({
       shown,
       targetId: popup.targetId,
     }),
@@ -338,7 +338,7 @@ function popupHandle(
       | "reloadIgnoringCache"
       | "stop",
   ) => {
-    toMain(rpcClient.browser.popup.act.call({ act: action, targetId }));
+    toMain(mainClient.browser.popup.act.call({ act: action, targetId }));
   };
   const state = () => current()?.state;
   return {
@@ -348,7 +348,7 @@ function popupHandle(
     canGoBack: () => state()?.canGoBack ?? false,
     canGoForward: () => state()?.canGoForward ?? false,
     capture: () =>
-      rpcClient.browser.popup.capture.call({ targetId }).catch(() => {
+      mainClient.browser.popup.capture.call({ targetId }).catch(() => {
         // No picture: the cover stays blank until the view comes back.
         return null;
       }),
@@ -358,13 +358,15 @@ function popupHandle(
     // A popup's history is its own, and stays with it.
     leaveHistory: () => Promise.resolve(),
     find: (text, options) => {
-      toMain(rpcClient.browser.popup.find.call({ ...options, targetId, text }));
+      toMain(
+        mainClient.browser.popup.find.call({ ...options, targetId, text }),
+      );
     },
     isLoading: () => state()?.loading ?? false,
     loadStage: () => current()?.load.stage ?? "idle",
     load: async (url) => {
       act("allowSound");
-      await rpcClient.browser.popup.load.call({ targetId, url });
+      await mainClient.browser.popup.load.call({ targetId, url });
     },
     on: (event, listener) => {
       const popup = current();
@@ -388,11 +390,11 @@ function popupHandle(
     reload: ({ ignoreCache = false } = {}) => {
       act(ignoreCache ? "reloadIgnoringCache" : "reload");
     },
-    run: (code) => rpcClient.browser.popup.run.call({ code, targetId }),
+    run: (code) => mainClient.browser.popup.run.call({ code, targetId }),
     // A popup's page has no preload of the app's to hear a channel.
     send: () => undefined,
     setZoom: (factor) => {
-      toMain(rpcClient.browser.popup.setZoom.call({ factor, targetId }));
+      toMain(mainClient.browser.popup.setZoom.call({ factor, targetId }));
     },
     step: (direction) => {
       const can =
@@ -408,7 +410,7 @@ function popupHandle(
       act("stop");
     },
     stopFind: (action) => {
-      toMain(rpcClient.browser.popup.stopFind.call({ action, targetId }));
+      toMain(mainClient.browser.popup.stopFind.call({ action, targetId }));
     },
     targetId,
     title: () => state()?.title ?? "",
@@ -452,7 +454,7 @@ export function initPopupPool(): () => void {
   async function run() {
     while (!controller.signal.aborted) {
       try {
-        const subscription = await rpcClient.browser.events.popupChanged.call(
+        const subscription = await mainClient.browser.events.popupChanged.call(
           undefined,
           { signal },
         );

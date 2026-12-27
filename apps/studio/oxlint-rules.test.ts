@@ -485,6 +485,7 @@ new RuleTester({
     unheard(`void ${CALL};`),
     unheard(`${CALL};`),
     unheard(`void (${CALL});`),
+    unheard(`void mainClient.files.paste.call({});`),
     unheard(`void rpcClient.files?.paste.call({});`),
     unheard(`void rpcClient.files.paste?.call({});`),
     unheard(`void rpcClient[area].paste.call({});`),

@@ -11,7 +11,8 @@ import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { skillHref } from "./tab-location";
-import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
+import { useAppTabs } from "./use-app-tabs";
 import { openLinkAddress } from "./open-link-address";
 import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 

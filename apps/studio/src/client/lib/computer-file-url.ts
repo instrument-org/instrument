@@ -1,7 +1,7 @@
 import { segmentsOf } from "@/shared/window/host-path";
 import { safe } from "@orpc/client";
 
-import { rpcClient } from "../rpc/client";
+import { mainClient } from "../rpc/main-client";
 import { captureException } from "./capture-exception";
 
 // The channel the person's viewers read a file on this computer through, by
@@ -152,7 +152,7 @@ export function hostPathOfComputerFileUrl(url: string): string | undefined {
 }
 
 export async function resolveComputerFileBase() {
-  const [error, data] = await safe(rpcClient.utils.computerFileBase.call());
+  const [error, data] = await safe(mainClient.utils.computerFileBase.call());
   if (error) {
     captureException(
       new Error("Failed to resolve the computer file channel at boot", {

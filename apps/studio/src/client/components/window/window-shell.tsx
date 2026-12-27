@@ -43,7 +43,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
+import { appTabsAtom, groupOfHref, placeOfHref } from "./app-tabs";
+import { useAppTabs } from "./use-app-tabs";
 import { addressOfTab } from "@/shared/bookmark-address";
 import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
 import { BookmarkAllTabs } from "./bookmark-all-tabs";

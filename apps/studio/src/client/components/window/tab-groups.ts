@@ -20,12 +20,8 @@ import { appTabCommand, INBOX_HREF } from "@/shared/window/app-tab-ops";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
 import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
-import {
-  appTabsAtom,
-  groupOfHref,
-  openInNewWindow,
-  useAppTabs,
-} from "./app-tabs";
+import { appTabsAtom, groupOfHref, openInNewWindow } from "./app-tabs";
+import { useAppTabs } from "./use-app-tabs";
 import {
   groupReturnAtom,
   type GroupReturns,

@@ -15,7 +15,7 @@ import {
   keyboardSide,
   pageOfSide,
 } from "@/client/lib/keyboard-place";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import {
   type BrowserTargetId,
   browserTargetOrNull,
@@ -213,7 +213,7 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   guest.removeEventListener("focus", hear);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the focus listener while focus() runs
   if (!isFocusHeard && document.activeElement === guest) {
-    rpcClient.browser.syncFocus
+    mainClient.browser.syncFocus
       .call({ byPerson: true, focused: true, targetId })
       .catch(() => {
         // Bookkeeping the person did not ask for: a lost report costs at
@@ -240,7 +240,7 @@ export function recordHostFocus(event: FocusEvent) {
   // sendCommand), and a page it last heard the person take is elsewhere to
   // any page mounted after it.
   if (pool.count() > 0) {
-    void rpcClient.browser.syncHostFocus.call();
+    void mainClient.browser.syncHostFocus.call();
   }
 }
 
@@ -456,7 +456,7 @@ export function askAfterKeyboard(guest: HTMLElement) {
     keeps();
     return;
   }
-  void rpcClient.browser.returnsKeyboard.call({ targetId }).then((returns) => {
+  void mainClient.browser.returnsKeyboard.call({ targetId }).then((returns) => {
     if (returns) {
       return;
     }
@@ -472,7 +472,7 @@ export function askAfterKeyboard(guest: HTMLElement) {
         keeps();
         return;
       }
-      void rpcClient.browser.syncHostFocus.call();
+      void mainClient.browser.syncHostFocus.call();
     }, PRESS_REPORT_WAIT_MS);
   }, keeps);
 }

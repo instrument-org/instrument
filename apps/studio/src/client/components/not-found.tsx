@@ -1,4 +1,4 @@
-import { useAppTabs } from "@/client/components/window/app-tabs";
+import { useAppTabs } from "@/client/components/window/use-app-tabs";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { askedAddressOf } from "@/shared/window/missing-page";
 import { useTabId } from "@/client/hooks/use-active-tab";

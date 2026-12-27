@@ -11,7 +11,8 @@ import { createStore, Provider } from "jotai";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { appTabsAtom, seedAppTabsAtom, useAppTabs } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
+import { useAppTabs } from "./use-app-tabs";
 
 const { otherWindows, showInOtherWindow } = vi.hoisted(() => ({
   /** What the other windows keep of their strips. */

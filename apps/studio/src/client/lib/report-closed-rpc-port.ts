@@ -1,5 +1,6 @@
 import { describeReport, errorReport } from "@/client/lib/problem-reports";
-import { CLOSED_PORT_TO_REPORT_KEY, rpcClient } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
+import { CLOSED_PORT_TO_REPORT_KEY } from "@/client/rpc/main-link";
 
 import { captureException } from "./capture-exception";
 

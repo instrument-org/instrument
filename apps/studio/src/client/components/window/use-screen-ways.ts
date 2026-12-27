@@ -4,7 +4,7 @@ import {
 } from "@/client/atoms/prompt-value";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
-import { type useAppTabs } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import { sideAcrossFromChatUp } from "@/shared/window/beside-chat";
 import { type WindowContextValue as Screens } from "./context";
 import { composerBeside, useStagedAskActions } from "./staged-asks";

@@ -1,5 +1,5 @@
 import { mainKeptAtom } from "@/client/lib/kept-state";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue, useSetAtom } from "jotai";
@@ -40,7 +40,7 @@ const groupsElsewhereAtom = atom<readonly string[] | undefined>(undefined);
  */
 export function useTabGroupsElsewhere(): readonly string[] | undefined {
   const { data } = useQuery(
-    rpcClient.window.live.tabGroupsElsewhere.experimental_liveOptions(),
+    mainClient.window.live.tabGroupsElsewhere.experimental_liveOptions(),
   );
   const setElsewhere = useSetAtom(groupsElsewhereAtom);
   useEffect(() => {

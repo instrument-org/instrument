@@ -8,7 +8,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { getGuest, goGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
-import { rpcClient } from "@/client/rpc/client";
+import { mainClient } from "@/client/rpc/main-client";
 import { expandHomePath } from "@instrument-org/shared";
 import {
   browserTargetOf,
@@ -287,7 +287,7 @@ function keepHistoryOf(id: string, target: BrowserTargetId, drawnIn: DrawnIn) {
     return;
   }
   const url = fileUrlOf(path);
-  void rpcClient.browser.keepHistory
+  void mainClient.browser.keepHistory
     .call({
       as: pageComingBack(drawnIn, url, id),
       leaving: false,

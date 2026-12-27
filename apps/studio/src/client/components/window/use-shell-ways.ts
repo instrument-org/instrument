@@ -13,7 +13,8 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
 import { type ComponentProps } from "react";
 import { ulid } from "ulid";
-import { type useAppTabs, type placeOfHref } from "./app-tabs";
+import { type placeOfHref } from "./app-tabs";
+import { type useAppTabs } from "./use-app-tabs";
 import {
   chatOfTab,
   draftOfTab,

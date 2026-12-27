@@ -122,20 +122,29 @@ describe("createMemoryPart", () => {
     expect(await build()).toBeUndefined();
   });
 
-  it("cuts a long memory and names the command that shows the rest", async () => {
-    // Past what a save allows, as only a file written by hand can be.
-    await fs.mkdir(memoryDir(), { recursive: true });
-    await fs.writeFile(path.join(memoryDir(), "roofer.md"), "a".repeat(2001));
-    expect(await build()).toMatchObject({
-      data: {
-        memories: [
-          {
-            text: `${"a".repeat(2000)}… [cut at 2,000 of 2,001 characters; \`instrument memory show roofer\` has the rest]`,
-          },
-        ],
-      },
-    });
-  });
+  it.each([
+    ["roofer", "roofer"],
+    ["Dale's number", String.raw`'Dale'\''s number'`],
+  ])(
+    "cuts a long memory and names the command that shows the rest of %s",
+    async (name, word) => {
+      // Past what a save allows, as only a file written by hand can be.
+      await fs.mkdir(memoryDir(), { recursive: true });
+      await fs.writeFile(
+        path.join(memoryDir(), `${name}.md`),
+        "a".repeat(2001),
+      );
+      expect(await build()).toMatchObject({
+        data: {
+          memories: [
+            {
+              text: `${"a".repeat(2000)}… [cut at 2,000 of 2,001 characters; \`instrument memory show ${word}\` has the rest]`,
+            },
+          ],
+        },
+      });
+    },
+  );
 
   it("tells only what was saved, corrected, or forgotten once the whole has been told", async () => {
     await saveMemory(memoryDir(), { name: "address", text: "Portland." });

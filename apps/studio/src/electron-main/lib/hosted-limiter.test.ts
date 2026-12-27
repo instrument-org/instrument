@@ -49,6 +49,21 @@ it("takes a request out of the queue when the lease it named is released", async
   expect(limiter.snapshot()).toMatchObject({ inFlight: 1, queued: 0 });
 });
 
+it("gives back a slot granted in the turn its lease is released", async () => {
+  const limiter = createHostedLimiter({
+    limits: { maxInFlight: 1, perMinute: 100 },
+  });
+  const leases = hostedLeases(limiter);
+  const { lease } = await leases.acquire({ key: "a" });
+  const waiting = leases.acquire({ key: "b", lease: "lease-b" });
+
+  leases.release({ lease });
+  leases.release({ lease: "lease-b" });
+
+  await expect(waiting).rejects.toThrow("released while it waited");
+  expect(limiter.snapshot()).toMatchObject({ inFlight: 0, queued: 0 });
+});
+
 it("releases every lease of a link when it closes, so a request waiting behind one goes ahead", async () => {
   const limiter = createHostedLimiter({
     limits: { maxInFlight: 1, perMinute: 100 },

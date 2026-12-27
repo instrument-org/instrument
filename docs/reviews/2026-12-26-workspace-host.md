@@ -17,90 +17,101 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### A. Cut-off workspace queries with custom query keys never refetch after a host restart
 
-- Status: open
+- Status: fixed `00c90929c5`
 - Severity: Important
 - Where: [host-link.ts:316](/apps/studio/src/client/rpc/host-link.ts#L316), [use-transcript-feed.ts:34](/apps/studio/src/client/components/transcript/use-transcript-feed.ts#L34)
 - What: `refetchCutOffQueries` gates refetches on `isWorkspaceRead(queryKey)` (`Array.isArray(path) && path[0] === "workspace"`). Custom-keyed queries that call `rpcClient.workspace.*` — `["transcript-feed", id, sessionId]` and `["activity", "timeline", until]` — have a string first element, so if the host ends while their initial `.call()` is in flight (before `#following` starts) or stops and later restarts, they stay stuck in `status: "error"` after the new port arrives until remount.
 - Fix: Drop `isWorkspaceRead` in `refetchCutOffQueries`; `link.hasOpenPortAfter(state.error)` already restricts to `LinkClosedError | WorkspaceStoppedError`, which only `HostLink` throws.
+- Note: the Activity page showed no model requests until it was opened again; a transcript, which tries once more by itself, only where a second run ended under that try too. Only the link to the host throws the two errors, so the key no longer decides.
 
 ### B. `HostLink.stop()` leaves the dead port in `#current`, misclassifying calls sent before `MessagePort` close as `LinkClosedError`
 
-- Status: open
+- Status: fixed `f83d431725`
 - Severity: Important
 - Where: [host-link.ts:135](/apps/studio/src/client/rpc/host-link.ts#L135), [host-link.ts:185](/apps/studio/src/client/rpc/host-link.ts#L185)
 - What: When the host stops for good, main sends `workspace-stopped` over Electron IPC while the port's `close` arrives over Mojo on a separate channel. `HostLink.stop()` sets `#stopped` and wakes waiters without aborting, closing, or clearing `#current`. Calls made in that window hit `#connection()`, dispatch onto the dead port, and fail with `LinkClosedError` instead of `WorkspaceStoppedError` (showing "This chat couldn’t open" + "Try again" instead of `<ChatsStopped />`), and `hasOpenPortAfter` still returns `true`.
 - Fix: Abort and close `this.#current` and clear `this.#current = undefined` inside `HostLink.stop()` before `#wakeWaiters()`.
+- Note: the window between the two is short, since both follow the process ending. The likelier way to the same wrong words was a read in flight as the last run ended: its port closed first, so it failed with `LinkClosedError`, and nothing made it again once main said no run follows. Such a read is now made again then, and fails as stopped.
 
 ### C. `ChatScreen` and `WindowShell` strand the user on a spinner or dead-end "Try again" when `chats.session` or `window.ensure` hits `WorkspaceStoppedError`
 
-- Status: open
+- Status: fixed `fc1c2c3775`
 - Severity: Important
 - Where: [chat-screen.tsx:99](/apps/studio/src/client/components/window/chat-screen.tsx#L99), [window-shell.tsx:516](/apps/studio/src/client/components/window/window-shell.tsx#L516)
 - What: After the host stops for good, opening a chat absent from `chatListOptions` (e.g. archived or deep-linked) fails `workspace.chats.session` with `WorkspaceStoppedError`, but `ChatScreen` never checks `chat.error` and renders `<Spinner />` forever. Likewise, if `workspace.window.ensure` rejects with `WorkspaceStoppedError` (crash loop at launch or new window after stop), `WindowShell` renders "Couldn’t open the chat" with a "Try again" button and no sidebar or Restart action.
 - Fix: Render `<ChatsStopped />` in `ChatScreen` when `chat.error instanceof WorkspaceStoppedError`, and inside `<WindowFrame>` in `WindowShell` when `ensure.error instanceof WorkspaceStoppedError`.
+- Note: a chat the list has already said so, through its details; these two did not. A window whose own answer fails for any other reason still offers "Try again", and a chat whose session read fails for one still shows a spinner.
 
 ### D. `untilAborted` hangs if `signal` is already aborted on entry
 
-- Status: open
+- Status: fixed `7cfad8c913`
 - Severity: Nit
 - Where: [keep-listening.ts:55](/apps/studio/src/client/lib/keep-listening.ts#L55)
 - What: `untilAborted` attaches an `"abort"` listener without checking `signal.aborted`. If `signal` aborts on the same tick `WorkspaceStoppedError` is caught, `"abort"` never fires and the promise waits for `portArrives`.
 - Fix: Return `Promise.resolve()` immediately when `signal.aborted` is true.
+- Note: nothing a person would see: a page whose signal has aborted gets the abort from `HostLink` before it could reach this wait, and what was left was one promise. The other waits on a signal that nothing else ends already look at it first.
 
 ### E. `HostSupervisor` still completes `hello`, links, and starts a workspace run after `quitting()` is called
 
-- Status: open
+- Status: fixed `55d1b41e74`
 - Severity: Important
 - Where: [workspace-host-supervisor.ts:326](/apps/studio/src/electron-main/lib/workspace-host-supervisor.ts#L326), [workspace-host-supervisor.ts:549](/apps/studio/src/electron-main/lib/workspace-host-supervisor.ts#L549), [create-workspace-actor.ts:634](/apps/studio/src/electron-main/lib/create-workspace-actor.ts#L634)
 - What: When quit begins while a forked host is still loading its script or awaiting control `start`, `HostSupervisor.quitting()` sets `#stopped = true` and clears `#restartTimer` without killing an un-greeted child. If the child answers `hello` during quit teardown, `connection.onMessage` checks only `endedFor` (not `#stopped`), binds the run, starts the workspace actor and heartbeat, and triggers `startBackgroundWork` (which does not check `isQuitUnderWay()`), launching skill prep, Python base install, and record-arrivals mid-teardown.
 - Fix: In `quitting()`, clear `#helloTimer` and kill `#connection` if `#greetedPid === undefined`. Bail on `this.#stopped` in the `hello` handler and `ask("start")` callback, and guard `startBackgroundWork` with `isQuitUnderWay()`.
+- Note: `quitting()` is called only as the teardown begins, which nothing withdraws, so a host that has not answered `hello` is ended there. A host that has answered may still start its workspace, which the quit then stops; the background work after that start is what checks for the quit. A person would have seen nothing: work started mid-quit and cut off with the app.
 
 ### F. `workspace-host.ts` files a Help crash report (`recordFault`) for host ends during quit
 
-- Status: open
+- Status: not a defect
 - Severity: Important
 - Where: [workspace-host.ts:183](/apps/studio/src/electron-main/lib/workspace-host.ts#L183)
 - What: During quit teardown, `ended(end)` receives `end.next === "quit"`. Line 177 excludes `end.next === "quit"` from `cutOff`, but line 183 checks `if (FAULTS.has(end.reason) || end.next === "none")` without excluding `end.next === "quit"`. When `workspaceHost.stop()` kills the host on Windows (`TerminateProcess(handle, 1)` -> `reason: "abnormal-exit"`, in `FAULTS`) or the host exits non-zero during quit, `recordFault(end)` records a spurious Help crash report.
 - Fix: Guard line 183 with `if (end.next !== "quit" && (FAULTS.has(end.reason) || end.next === "none"))`.
+- Note: no kill of the app's own is told as a fault. Electron ends the process on Windows with exit code 0, which Chromium reports as a clean exit, and elsewhere by signal, which it reports as `killed`; neither is in `FAULTS`. A host that shuts down when asked exits 0. A host that crashes during the quit is still told as crashed, and that report is wanted.
 
 ### G. `hostedLeases.acquire` still leaks a hosted limiter slot when aborted or released while `limiter.acquire` is resolving
 
-- Status: open
+- Status: fixed `57915d0df9`
 - Severity: Important
 - Where: [hosted-limiter.ts:66](/apps/studio/src/electron-main/lib/hosted-limiter.ts#L66), [hosted.ts:14](/packages/workspace/src/lib/workspace-host/main-contract/hosted.ts#L14)
 - What: After `await limiter.acquire({ ...request, signal })` resolves, line 66 checks only `if (closed?.aborted)`, not `if (signal.aborted)`. If the host aborts and sends `leases.release({ lease })` (aborting `released.signal`) or oRPC aborts `options?.signal` in the microtask between `limiter.acquire` resolving and line 66 resuming, `releases.get(lease)` is still `undefined` during `release()`, and line 70 then inserts `release` into `releases` while oRPC discards the return value. The slot remains leaked until the host exits. (Follow-up to second review Finding E, `dfae514ef`.)
 - Fix: Check `if (signal.aborted)` instead of `if (closed?.aborted)` at `hosted-limiter.ts:66`, calling `release()` and `signal.throwIfAborted()`.
+- Note: it needs the give-up to reach main in the very turn the slot is granted, which is rare, but each slot lost that way stays lost until the host ends, and once they are all lost every request on Instrument's AI waits forever. The other callers that acquire a slot release it in a `finally`, whatever their signal does.
 
 ### H. `mainStateInbox.mainState` never applies `followTimeZone` on the initial snapshot
 
-- Status: open
+- Status: fixed `30e75444b8`
 - Severity: Important
 - Where: [main-state.ts:8](/packages/workspace/src/lib/workspace-host/internal/inbox/main-state.ts#L8)
 - What: `mainStateInbox.mainStateChanged` calls `followTimeZone(message.changed.timeZone)`, but `mainStateInbox.mainState` only calls `mainState.set(message.state)`. If the system time zone changed before a host starts or restarts and main already holds the new zone, main never sends a `mainStateChanged` for it, leaving the host process stuck on V8/ICU's cached zone for its entire lifetime (affecting scheduled chats and date formatting).
 - Fix: Call `followTimeZone(message.state.timeZone)` inside `mainStateInbox.mainState`.
+- Note: the host has to have read its zone before the change and main to have sent its state after it, so the window is the seconds a host takes to start, as on a computer that changes zone on waking. Such a run kept the old zone until it ended: scheduled chats at the old hours, and dates and the shell's `TZ` in it.
 
 ### I. `heardUntil` in `main-contract/copier.ts` leaks a listener and unbounded publisher when `signal` is already aborted, and drops abort cleanup on `.return()`
 
-- Status: open
+- Status: not a defect
 - Severity: Important
 - Where: [copier.ts:23](/packages/workspace/src/lib/workspace-host/main-contract/copier.ts#L23)
 - What: If a copier stream call's `AbortSignal` is already aborted by the time `heardUntil` runs in main, line 32 registers `stop = listen(...)` on main's singleton `CopierClient` and line 35 calls `signal.addEventListener("abort", stop, { once: true })` (which never fires for an already-aborted signal). If oRPC aborts before pulling from the returned generator, `finally { stop(); }` never executes, permanently leaking the listener and its `maxBufferedEvents: Infinity` `EventPublisher`. On normal generator `.return()`, `finally` also omits `signal.removeEventListener("abort", stop)`.
 - Fix: Return an empty async generator immediately when `signal.aborted` is true at entry, and call `signal.removeEventListener("abort", stop)` in `finally`.
+- Note: oRPC's `EventPublisher.subscribe` throws for a signal that has already aborted before anything is listened to, so nothing is registered. A stream dropped before it was read is stopped by the abort listener, and the listener a normal end leaves on the signal goes with that call's signal.
 
 ### J. Wave 1 Nits (lifecycle & protocol)
 
-- Status: open
+- Status: declined
 - Severity: Nit
 - Where: [workspace-host-client.ts:576](/apps/studio/src/electron-main/lib/workspace-host-client.ts#L576), [quit-workspace.ts:158](/apps/studio/src/electron-main/lib/quit-workspace.ts#L158), [upgrade-workspace.ts:266](/apps/studio/src/electron-main/lib/upgrade-workspace.ts#L266), [control.ts:196](/packages/workspace/src/lib/workspace-host/internal/control.ts#L196), [shell-from-main.ts:145](/packages/workspace/src/lib/workspace-host/shell-from-main.ts#L145)
 - What: (1) `whenHostReady()` takes no `AbortSignal`, so aborted `hostChanges` subscribers leak entries in `startWaiters` while no host is running. (2) `stopAgents` and `closeBrowserSessions` arm `AbortSignal.timeout` with the exact same duration as XState's `after` timers, which can skip `reportAgentsStopTimeout`/`reportBrowserSessionsTimeout` on timer jitter. (3) `captureStepFailure` in `upgradeWorkspace` sends duplicate `WorkspaceNotStartedError`s to Sentry per step instead of rethrowing immediately when the host stopped for good. (4) `control.ts:196` calls `void startRecordArrivals(...)` without `.catch(...)`, turning startup failures into unhandled rejections instead of publishing `WireError` on the stream. (5) `startShell` leaks an already-granted shell port if `main.shell.start` rejects after the port arrives, and hangs `lastStart` if the port grant never arrives.
+- Declined because: only (1) is a fault, and it costs less than a fix. (1) leaves one small closure for each subscriber that stops while no host runs, all of them dropped as the next run starts. (2) is not a defect: the machine arms its timer first in the same turn, equal timers fire in the order they were set, and both reports arrived in every quit of a probe against the machine with real timers. (3) is not a defect: those captures are kept on this computer and collapse into one entry by fingerprint, and ending the upgrade early would skip main's own steps after it, which do not need a host. (4) is not a defect: `startRecordArrivals` handles the failure of each read and watch it starts, so it does not reject. (5) is not a defect: main grants the shell's port as the last thing before it answers, so the call fails after its grant only when the link, and the host with it, is gone.
 
 ### K. `describeFeedback` and `chatOfFeedback` call `hostClient()` outside their `isWorkspaceNotStarted` guards, breaking Send Feedback before a host starts
 
-- Status: open
+- Status: fixed `242fd0ccf7`
 - Severity: Important
 - Where: [problem-reports.ts:892](/apps/studio/src/electron-main/lib/problem-reports.ts#L892), [problem-reports.ts:951](/apps/studio/src/electron-main/lib/problem-reports.ts#L951)
 - What: Before setup places a workspace or on the missing Instrument folder screen, `hostClient()` throws `WorkspaceNotStartedError` synchronously (`!hostStartedOnce && !hostExpected`). Both `describeFeedback` (line 892, above its `.catch` on line 896) and `chatOfFeedback` (line 951, one line above its `try` on line 952) call `hostClient().internal` outside their `isWorkspaceNotStarted` handlers, so Send Feedback fails instead of falling back to `memories = []` / `chat = undefined`.
 - Fix: Move `hostClient()` inside the `try` block in `chatOfFeedback` and inside an async helper or `try/catch` for `memories` in `describeFeedback` (matching `reportKnownValues`, `chatModelOf`, `recentActions`, and `appAccounts`).
+- Note: real before setup has placed a workspace and where the Instrument folder is missing. The dialog still sends the words, but with no diagnostics. The same call sat outside its handler in the listener for the computer waking (`index.ts`), where it was an uncaught exception in main each time the computer woke with setup open; it is fixed with these.
 
 ### L. Held purged chats and unfinished trash notes are stranded across a workspace-host crash/restart
 
@@ -130,11 +141,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### O. Race between `schedules.runs` and `events.chatSettles` drops scheduled-run completion notifications when the app is in front
 
-- Status: open
+- Status: superseded `393d21fe07`
 - Severity: Important
 - Where: [agent-completion-notifications.ts:551](/apps/studio/src/electron-main/lib/agent-completion-notifications.ts#L551), [agent-completion-notifications.ts:624](/apps/studio/src/electron-main/lib/agent-completion-notifications.ts#L624), [start-schedules.ts:118](/apps/studio/src/electron-main/schedules/start-schedules.ts#L118)
 - What: On the host, `run-schedules.ts` hears `chatSettles` in-process and immediately publishes `{ type: "underWay", runs: [] }` on `schedules.runs` once `checkRun` resolves (fast for `"waiting"`/`"stalled"`). Main consumes `schedules.runs` and `events.chatSettles` on two independent IPC streams. If `{ type: "underWay", runs: [] }` arrives and clears `underWay` before `showNotification` calls `isScheduledRunUnderWay(id)`, `scheduled` reads `false` and `canShowAgentCompletionNotification` suppresses the notification when the app is in front.
 - Fix: Carry `scheduled: boolean` on the `chatSettles` event itself (captured in the host) instead of reading `isScheduledRunUnderWay(id)` from a separate IPC stream in main.
+- Note: the news of a chat settling carries `scheduledRun`, read in the host as the chat settles, so nothing in main reads it from another stream.
 
 ### P. `Page.startScreencast` resolving after the host link closes leaves `entry.screencasting = true` permanently
 

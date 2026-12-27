@@ -5,7 +5,7 @@ import { RPCHandler } from "@orpc/server/message-port";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HostLink, WorkspaceStoppedError } from "../rpc/host-link";
-import { keepListening } from "./keep-listening";
+import { keepListening, untilAborted } from "./keep-listening";
 
 vi.mock("@/client/lib/capture-exception", () => ({
   captureException: vi.fn(),
@@ -164,5 +164,13 @@ describe("keepListening", () => {
     controller.abort();
     await vi.advanceTimersByTimeAsync(5000);
     expect(opened()).toBe(1);
+  });
+});
+
+describe("untilAborted", () => {
+  it("settles at once for a signal aborted before it was asked", async () => {
+    await expect(
+      untilAborted(new Promise(() => undefined), AbortSignal.abort()),
+    ).resolves.toBeUndefined();
   });
 });

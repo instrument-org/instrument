@@ -6,7 +6,7 @@ import {
   DynamicLink,
 } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
-import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 
 /** What a call in flight on a port to the host meets when the port closes, as when the host's run ends. */
 export class LinkClosedError extends Error {
@@ -101,10 +101,7 @@ export class HostLink implements ClientLink<ClientContext> {
     this.#stopped = undefined;
     port.start();
     if (before) {
-      // Aborted here as well as on its `close` event: Chromium fires that
-      // only at the other end of a port closed with `close()`.
-      before.closed.abort(new LinkClosedError());
-      before.port.close();
+      this.#close(before);
     }
     this.#wakeWaiters();
     for (const listener of this.#portListeners) {
@@ -118,7 +115,7 @@ export class HostLink implements ClientLink<ClientContext> {
     return this.#current !== undefined && !this.#current.closed.signal.aborted;
   }
 
-  /** Calls `listener` where `isUp` may have changed; returns what stops that. */
+  /** Calls `listener` where `isUp` may have changed, and as main says no run follows; returns what stops that. */
   onUpChange(listener: () => void): () => void {
     this.#upListeners.add(listener);
     return () => {
@@ -141,19 +138,22 @@ export class HostLink implements ClientLink<ClientContext> {
   }
 
   /**
-   * Whether `error` is what a call met as its port closed or none followed
-   * (`LinkClosedError`, `WorkspaceStoppedError`), and a port that arrived
-   * since is open, so the call made again goes over that one.
+   * Whether a call that failed with `error` would meet something else made
+   * again now: it met its port closing (`LinkClosedError`) or none following
+   * (`WorkspaceStoppedError`), and a port that arrived since is open, or it
+   * met its port closing and main has said since that no run follows.
    */
-  hasOpenPortAfter(error: unknown): boolean {
-    return (
-      (error instanceof LinkClosedError ||
-        error instanceof WorkspaceStoppedError) &&
-      this.isUp
-    );
+  hasMovedOnFrom(error: unknown): boolean {
+    return error instanceof LinkClosedError
+      ? this.isUp || this.#stopped !== undefined
+      : error instanceof WorkspaceStoppedError && this.isUp;
   }
 
-  /** Main said no run of the host process follows: every call waiting for a port, and each one after, fails. */
+  /**
+   * Main said no run of the host process follows: every call waiting for a
+   * port, and each one after, fails. The last run's port is closed here,
+   * since main's word can arrive before the port's own `close`.
+   */
   stop(): void {
     if (!this.#stopped) {
       let settle: () => void = () => undefined;
@@ -162,7 +162,20 @@ export class HostLink implements ClientLink<ClientContext> {
       });
       this.#stopped = { portArrives, settle };
     }
+    if (this.#current) {
+      this.#close(this.#current);
+      this.#current = undefined;
+    }
     this.#wakeWaiters();
+    this.#tellUp();
+  }
+
+  /** Lets go of `connection`: a call in flight on it fails with `LinkClosedError`. */
+  #close({ closed, port }: Connection): void {
+    // Aborted here as well as on its `close` event: Chromium fires that
+    // only at the other end of a port closed with `close()`.
+    closed.abort(new LinkClosedError());
+    port.close();
   }
 
   #wakeWaiters(): void {
@@ -320,25 +333,23 @@ export class HostLink implements ClientLink<ClientContext> {
 }
 
 /**
- * Fetches again every workspace query on screen whose last read failed
- * because a run of the host ended under it (`LinkClosedError`) or none
+ * Fetches again every query on screen, whatever its key, whose last read
+ * failed because a run of the host ended under it (`LinkClosedError`) or none
  * followed (`WorkspaceStoppedError`), once a port to a later run is open:
  * the query's call was never made again, and a one-shot read would
- * otherwise stay failed until its next mount. That is each time a port
- * arrives, for the reads that failed before it, and each time a read's
- * failure is recorded after one did, as when the port that took the place
- * of an open one cut off a read whose error reaches the cache later. A
- * failure is followed once per query, and a mutation never again. Returns
- * what stops that.
+ * otherwise stay failed until its next mount. One a run ended under is
+ * fetched again too once none follows, so that it fails with
+ * `WorkspaceStoppedError`, which a screen shows as such. That is each time a
+ * port arrives or none follows, for the reads that failed before it, and
+ * each time a read's failure is recorded after one did, as when the port
+ * that took the place of an open one cut off a read whose error reaches the
+ * cache later. A failure is followed once per query, and a mutation never
+ * again. Returns what stops that.
  */
 export function refetchCutOffQueries(
   link: HostLink,
   queryClient: QueryClient,
 ): () => void {
-  const isWorkspaceRead = (queryKey: QueryKey) => {
-    const [path] = queryKey;
-    return Array.isArray(path) && path[0] === "workspace";
-  };
   /** The failure each query was last fetched again after. */
   const followed = new WeakMap<Query, unknown>();
   const refetch = (query: Query) => {
@@ -349,12 +360,10 @@ export function refetchCutOffQueries(
       type: "active",
     });
   };
-  const stopPorts = link.onPort(() => {
+  const stopFollowing = link.onUpChange(() => {
     for (const query of queryClient.getQueryCache().findAll({
-      predicate: ({ queryKey, state }) =>
-        isWorkspaceRead(queryKey) &&
-        state.status === "error" &&
-        link.hasOpenPortAfter(state.error),
+      predicate: ({ state }) =>
+        state.status === "error" && link.hasMovedOnFrom(state.error),
       type: "active",
     })) {
       refetch(query);
@@ -367,15 +376,14 @@ export function refetchCutOffQueries(
     const query = queryClient.getQueryCache().get(event.query.queryHash);
     if (
       query?.isActive() &&
-      isWorkspaceRead(query.queryKey) &&
       followed.get(query) !== query.state.error &&
-      link.hasOpenPortAfter(query.state.error)
+      link.hasMovedOnFrom(query.state.error)
     ) {
       refetch(query);
     }
   });
   return () => {
-    stopPorts();
+    stopFollowing();
     stopCache();
   };
 }

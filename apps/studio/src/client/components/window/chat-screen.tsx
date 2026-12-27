@@ -17,7 +17,6 @@ import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { createMessageOptions } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
 import { WorkspaceStoppedError } from "@/client/rpc/host-link";
-import { APP_NAME } from "@instrument-org/shared";
 import {
   type ChatId,
   type LayoutRead,
@@ -39,6 +38,7 @@ import { AskPills } from "./ask-pills";
 import { useGroupTab } from "./group-tab";
 import { trashedHere } from "./chat-actions";
 import { chatListOptions } from "./chat-list-query";
+import { ChatsStopped } from "./chats-stopped";
 import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
@@ -142,6 +142,9 @@ export function ChatScreen(props: ChatScreenProps) {
   useEffect(() => {
     goneElsewhere();
   }, [isGone]);
+  if (!sessionId && chat.error instanceof WorkspaceStoppedError) {
+    return <ChatsStopped />;
+  }
   if (!sessionId && (syncWait === "waiting" || syncWait === "not-synced")) {
     return <ChatAbsence onClose={props.onGone} stage={syncWait} />;
   }
@@ -362,46 +365,6 @@ function ChatScreenOfRecord({
           </FileOpenContext>
         </WindowContext>
       </div>
-    </div>
-  );
-}
-
-/**
- * In a chat's place once no run of the workspace's host process follows,
- * so no chat opens until the app restarts: the words of Help's notice for
- * it (`chatsStoppedNotice`), and its restart where Help offers one, which a
- * build that cannot restart itself does not.
- */
-function ChatsStopped() {
-  const { data: notices = [] } = useQuery(
-    rpcClient.notices.live.list.experimental_liveOptions(),
-  );
-  const canRestart = notices.some(
-    ({ action }) => action !== undefined && "restart" in action,
-  );
-  return (
-    <div className="flex h-full items-center justify-center p-6">
-      <Alert className="max-w-md" variant="warning">
-        <AlertTitle>{APP_NAME} needs to restart</AlertTitle>
-        <AlertDescription className="flex flex-col gap-4">
-          <p>{`${APP_NAME} ran into a problem and can’t continue your chats until it restarts.`}</p>
-          {canRestart && (
-            <div className="flex gap-2">
-              <Button
-                onClick={() => {
-                  rpcClient.notices.restart.call().catch((error: unknown) => {
-                    toast.error(`Couldn’t restart ${APP_NAME}`, {
-                      cause: error,
-                    });
-                  });
-                }}
-              >
-                Restart
-              </Button>
-            </div>
-          )}
-        </AlertDescription>
-      </Alert>
     </div>
   );
 }

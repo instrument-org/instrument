@@ -601,7 +601,8 @@ function startBackgroundWork(started: Promise<boolean>): void {
       logger.warn("The workspace process stopped before the workspace started");
       return;
     }
-    if (backgroundStarted) {
+    // Under a quit's teardown there is no time for any of it.
+    if (backgroundStarted || isQuitUnderWay()) {
       return;
     }
     backgroundStarted = true;

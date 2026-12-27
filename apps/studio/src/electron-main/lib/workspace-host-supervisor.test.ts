@@ -321,6 +321,16 @@ describe("the workspace host's supervisor", () => {
     ]);
   });
 
+  it("ends a host that had not answered hello as the quit began, and starts no run on it", () => {
+    const { last, runs, supervisor } = fakeHosts();
+    supervisor.start();
+    supervisor.quitting();
+    expect(last().killed).toBe(true);
+    last().answerHello();
+    last().end({ exitCode: 0, reason: "killed" });
+    expect(runs).toEqual(["end 1 quit quit"]);
+  });
+
   it("tells the last end that no other host follows", () => {
     const { last, runs, supervisor } = fakeHosts();
     supervisor.start();

@@ -8,6 +8,7 @@ import { type MainState } from "../../protocol";
 export const mainStateInbox = {
   mainState: (message: { state: MainState }) => {
     mainState.set(message.state);
+    followTimeZone(message.state.timeZone);
     publisher.publish("models.changed", null);
     publisher.publish("defaultModel.changed", null);
   },

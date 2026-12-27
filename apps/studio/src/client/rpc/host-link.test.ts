@@ -153,6 +153,23 @@ describe("HostLink", () => {
     await expect(reading).rejects.toBeInstanceOf(WorkspaceStoppedError);
   });
 
+  it("fails a call made once main says no run follows, the last port's close not heard yet", async () => {
+    const link = new HostLink();
+    const client = clientOver(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const hanging = client.workspace.hang();
+    await expect.poll(() => first.run.calls).toEqual(["hang"]);
+
+    link.stop();
+
+    expect(link.isUp).toBe(false);
+    await expect(hanging).rejects.toBeInstanceOf(LinkClosedError);
+    await expect(client.workspace.echo("after")).rejects.toBeInstanceOf(
+      WorkspaceStoppedError,
+    );
+  });
+
   it("fails a call in flight when its port closes, and never makes it again", async () => {
     const link = new HostLink();
     const client = clientOver(link);
@@ -256,33 +273,45 @@ describe("HostLink", () => {
 });
 
 describe("refetchCutOffQueries", () => {
-  it("fetches a query again that failed as a run ended, once the next run's port arrives", async () => {
-    const link = new HostLink();
-    const queryClient = new QueryClient({ defaultOptions: LOCAL_RPC_DEFAULTS });
-    stops.push(refetchCutOffQueries(link, queryClient), () => {
-      queryClient.clear();
-    });
-    const utils = createTanstackQueryUtils(clientOver(link));
-    const sidebar = new QueryObserver(
-      queryClient,
-      utils.workspace.places.queryOptions(),
-    );
-    stops.push(sidebar.subscribe(() => undefined));
-    const first = hostRun(1);
-    link.usePort(first.pagePort);
-    await expect.poll(() => first.run.calls).toEqual(["places"]);
+  it.each([
+    { kind: "an RPC query", ownKey: undefined },
+    { kind: "a query with a key of its own", ownKey: ["places-seen"] },
+  ])(
+    "fetches $kind again that failed as a run ended, once the next run's port arrives",
+    async ({ ownKey }) => {
+      const link = new HostLink();
+      const queryClient = new QueryClient({
+        defaultOptions: LOCAL_RPC_DEFAULTS,
+      });
+      stops.push(refetchCutOffQueries(link, queryClient), () => {
+        queryClient.clear();
+      });
+      const client = clientOver(link);
+      const sidebar = new QueryObserver<{ run: number }>(
+        queryClient,
+        ownKey
+          ? { queryFn: () => client.workspace.places(), queryKey: ownKey }
+          : createTanstackQueryUtils(client).workspace.places.queryOptions(),
+      );
+      stops.push(sidebar.subscribe(() => undefined));
+      const first = hostRun(1);
+      link.usePort(first.pagePort);
+      await expect.poll(() => first.run.calls).toEqual(["places"]);
 
-    first.end();
-    await vi.waitFor(() => {
-      expect(sidebar.getCurrentResult().error).toBeInstanceOf(LinkClosedError);
-    });
-    const second = hostRun(2);
-    link.usePort(second.pagePort);
+      first.end();
+      await vi.waitFor(() => {
+        expect(sidebar.getCurrentResult().error).toBeInstanceOf(
+          LinkClosedError,
+        );
+      });
+      const second = hostRun(2);
+      link.usePort(second.pagePort);
 
-    await vi.waitFor(() => {
-      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
-    });
-  });
+      await vi.waitFor(() => {
+        expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+      });
+    },
+  );
 
   /** A query client following `link`, and a places read on screen over it. */
   function placesOnScreen(link: HostLink) {
@@ -316,6 +345,26 @@ describe("refetchCutOffQueries", () => {
 
     await vi.waitFor(() => {
       expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+  });
+
+  it("has a query the last run ended under fail as stopped, once no run follows", async () => {
+    const link = new HostLink();
+    const { sidebar } = placesOnScreen(link);
+    const last = hostRun(1);
+    link.usePort(last.pagePort);
+    await expect.poll(() => last.run.calls).toEqual(["places"]);
+    last.end();
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().error).toBeInstanceOf(LinkClosedError);
+    });
+
+    link.stop();
+
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().error).toBeInstanceOf(
+        WorkspaceStoppedError,
+      );
     });
   });
 

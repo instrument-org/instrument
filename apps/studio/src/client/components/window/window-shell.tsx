@@ -27,6 +27,7 @@ import { installUndoKey } from "@/client/lib/undo-toast";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { TabIdSchema, type Tab } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
+import { WorkspaceStoppedError } from "@/client/rpc/host-link";
 import { useExtensionKeys } from "./browser-extensions";
 import { useRestoredTabsWaiting } from "./use-restored-tabs-waiting";
 import { useForgetDismissedChips } from "./page-agent-overlay";
@@ -50,6 +51,7 @@ import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
 import { BookmarkAllTabs } from "./bookmark-all-tabs";
 import { tabTitle, useTabNames } from "./tab-title";
 import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
+import { ChatsStopped } from "./chats-stopped";
 import { type WindowContextValue as Screens } from "./context";
 import { tabNamed } from "@/shared/window/tab-model";
 import { closedTabsOf } from "@/shared/window/closed-entry";
@@ -541,6 +543,13 @@ export function WindowShell({
     setNewProject,
   });
 
+  if (ensure.error instanceof WorkspaceStoppedError) {
+    return (
+      <WindowFrame>
+        <ChatsStopped />
+      </WindowFrame>
+    );
+  }
   if (ensure.error) {
     return (
       <WindowFrame>

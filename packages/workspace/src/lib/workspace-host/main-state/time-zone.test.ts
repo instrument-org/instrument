@@ -19,10 +19,11 @@ afterEach(() => {
 });
 
 // With `TZ` set, the zone the system has is not the one this process reads.
-it.skipIf(process.env.TZ !== undefined)(
-  "takes the zone main reads where the host still reads the one before",
-  () => {
+it.skipIf(process.env.TZ !== undefined).each(["whole", "changed"] as const)(
+  "takes the zone main reads where the host still reads the one before, sent %s",
+  (sent) => {
     const system = zoneHere();
+    const ofMain = mainStateOf(getWorkspaceConfig());
     // The zone the host read as it started, before the system's changed.
     for (const zone of ["Asia/Tokyo", "Europe/Paris"]) {
       process.env.TZ = zone;
@@ -31,9 +32,17 @@ it.skipIf(process.env.TZ !== undefined)(
       }
     }
     expect(zoneHere().offset).not.toBe(system.offset);
-    mainStateInbox.mainState({ state: mainStateOf(getWorkspaceConfig()) });
 
-    mainStateInbox.mainStateChanged({ changed: { timeZone: system.timeZone } });
+    if (sent === "whole") {
+      mainStateInbox.mainState({ state: ofMain });
+    } else {
+      mainStateInbox.mainState({
+        state: { ...ofMain, timeZone: zoneHere().timeZone },
+      });
+      mainStateInbox.mainStateChanged({
+        changed: { timeZone: system.timeZone },
+      });
+    }
 
     expect(zoneHere()).toEqual(system);
   },

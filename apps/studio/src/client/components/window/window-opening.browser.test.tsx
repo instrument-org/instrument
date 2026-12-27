@@ -1,5 +1,8 @@
 // First: React reads the counter's hook as it loads.
 import "@/tests/render-count";
+import { sharedQueryClient } from "@/client/lib/tab-router";
+import { rpcClient } from "@/client/rpc/client";
+import { WorkspaceStoppedError } from "@/client/rpc/host-link";
 import { renderAppWindow } from "@/tests/app-window";
 import { LAUNCH_SHAPE_HTML, launchShapeCss } from "@/shared/launch-shape";
 import { afterEach, expect, it } from "vitest";
@@ -66,4 +69,18 @@ it("shows the window's shape, not a card of its own, until the window opens", as
   );
   expect(sidebar?.className).toBe("launch-shape");
   expect(card?.className).toBe("launch-shape-card");
+});
+
+it("says the app needs to restart when no run of the workspace is left to open it", async () => {
+  const screen = await renderAppWindow({ opened: false });
+  sharedQueryClient
+    .getQueryCache()
+    .find({ queryKey: rpcClient.workspace.window.ensure.queryKey() })
+    ?.setState({
+      error: new WorkspaceStoppedError(new Promise(() => undefined)),
+      status: "error",
+    });
+  await expect
+    .element(screen.getByText("Instrument needs to restart"))
+    .toBeVisible();
 });

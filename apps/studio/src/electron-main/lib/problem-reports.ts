@@ -893,16 +893,9 @@ export async function describeFeedback(
   chatId: ChatId | undefined,
   onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
-  const host = hostClient().internal;
   const [{ accounts, people }, memories, actions] = await Promise.all([
     reportAccounts(),
-    // None while chats are stopped, when a report is most likely about that.
-    host.activity.memories().catch((error: unknown) => {
-      if (isWorkspaceNotStarted(error)) {
-        return [];
-      }
-      throw error;
-    }),
+    memoriesOfFeedback(),
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();
@@ -947,13 +940,29 @@ export async function describeFeedback(
 }
 
 /**
+ * The workspace's memories, for the redactor to take out; none before setup
+ * places a workspace, or while chats are stopped, when a report is most
+ * likely about that.
+ */
+async function memoriesOfFeedback() {
+  try {
+    return await hostClient().internal.activity.memories();
+  } catch (error) {
+    if (isWorkspaceNotStarted(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
  * Where feedback finds the chat it is about; none while no run of the
  * workspace answers, as while chats are stopped, when the rest of the
  * report still goes.
  */
 async function chatOfFeedback(chatId: ChatId) {
-  const host = hostClient().internal;
   try {
+    const host = hostClient().internal;
     return {
       dir: await host.activity.chatDir({ chatId }),
       id: chatId,

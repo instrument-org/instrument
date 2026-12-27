@@ -62,11 +62,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### F. `workspace-host.ts` files a Help crash report (`recordFault`) for host ends during quit
 
-- Status: open
+- Status: not a defect
 - Severity: Important
 - Where: [workspace-host.ts:183](/apps/studio/src/electron-main/lib/workspace-host.ts#L183)
 - What: During quit teardown, `ended(end)` receives `end.next === "quit"`. Line 177 excludes `end.next === "quit"` from `cutOff`, but line 183 checks `if (FAULTS.has(end.reason) || end.next === "none")` without excluding `end.next === "quit"`. When `workspaceHost.stop()` kills the host on Windows (`TerminateProcess(handle, 1)` -> `reason: "abnormal-exit"`, in `FAULTS`) or the host exits non-zero during quit, `recordFault(end)` records a spurious Help crash report.
 - Fix: Guard line 183 with `if (end.next !== "quit" && (FAULTS.has(end.reason) || end.next === "none"))`.
+- Note: no kill of the app's own is told as a fault. Electron ends the process on Windows with exit code 0, which Chromium reports as a clean exit, and elsewhere by signal, which it reports as `killed`; neither is in `FAULTS`. A host that shuts down when asked exits 0. A host that crashes during the quit is still told as crashed, and that report is wanted.
 
 ### G. `hostedLeases.acquire` still leaks a hosted limiter slot when aborted or released while `limiter.acquire` is resolving
 
@@ -88,18 +89,20 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### I. `heardUntil` in `main-contract/copier.ts` leaks a listener and unbounded publisher when `signal` is already aborted, and drops abort cleanup on `.return()`
 
-- Status: open
+- Status: not a defect
 - Severity: Important
 - Where: [copier.ts:23](/packages/workspace/src/lib/workspace-host/main-contract/copier.ts#L23)
 - What: If a copier stream call's `AbortSignal` is already aborted by the time `heardUntil` runs in main, line 32 registers `stop = listen(...)` on main's singleton `CopierClient` and line 35 calls `signal.addEventListener("abort", stop, { once: true })` (which never fires for an already-aborted signal). If oRPC aborts before pulling from the returned generator, `finally { stop(); }` never executes, permanently leaking the listener and its `maxBufferedEvents: Infinity` `EventPublisher`. On normal generator `.return()`, `finally` also omits `signal.removeEventListener("abort", stop)`.
 - Fix: Return an empty async generator immediately when `signal.aborted` is true at entry, and call `signal.removeEventListener("abort", stop)` in `finally`.
+- Note: oRPC's `EventPublisher.subscribe` throws for a signal that has already aborted before anything is listened to, so nothing is registered. A stream dropped before it was read is stopped by the abort listener, and the listener a normal end leaves on the signal goes with that call's signal.
 
 ### J. Wave 1 Nits (lifecycle & protocol)
 
-- Status: open
+- Status: declined
 - Severity: Nit
 - Where: [workspace-host-client.ts:576](/apps/studio/src/electron-main/lib/workspace-host-client.ts#L576), [quit-workspace.ts:158](/apps/studio/src/electron-main/lib/quit-workspace.ts#L158), [upgrade-workspace.ts:266](/apps/studio/src/electron-main/lib/upgrade-workspace.ts#L266), [control.ts:196](/packages/workspace/src/lib/workspace-host/internal/control.ts#L196), [shell-from-main.ts:145](/packages/workspace/src/lib/workspace-host/shell-from-main.ts#L145)
 - What: (1) `whenHostReady()` takes no `AbortSignal`, so aborted `hostChanges` subscribers leak entries in `startWaiters` while no host is running. (2) `stopAgents` and `closeBrowserSessions` arm `AbortSignal.timeout` with the exact same duration as XState's `after` timers, which can skip `reportAgentsStopTimeout`/`reportBrowserSessionsTimeout` on timer jitter. (3) `captureStepFailure` in `upgradeWorkspace` sends duplicate `WorkspaceNotStartedError`s to Sentry per step instead of rethrowing immediately when the host stopped for good. (4) `control.ts:196` calls `void startRecordArrivals(...)` without `.catch(...)`, turning startup failures into unhandled rejections instead of publishing `WireError` on the stream. (5) `startShell` leaks an already-granted shell port if `main.shell.start` rejects after the port arrives, and hangs `lastStart` if the port grant never arrives.
+- Declined because: only (1) is a fault, and it costs less than a fix. (1) leaves one small closure for each subscriber that stops while no host runs, all of them dropped as the next run starts. (2) is not a defect: the machine arms its timer first in the same turn, equal timers fire in the order they were set, and both reports arrived in every quit of a probe against the machine with real timers. (3) is not a defect: those captures are kept on this computer and collapse into one entry by fingerprint, and ending the upgrade early would skip main's own steps after it, which do not need a host. (4) is not a defect: `startRecordArrivals` handles the failure of each read and watch it starts, so it does not reject. (5) is not a defect: main grants the shell's port as the last thing before it answers, so the call fails after its grant only when the link, and the host with it, is gone.
 
 ### K. `describeFeedback` and `chatOfFeedback` call `hostClient()` outside their `isWorkspaceNotStarted` guards, breaking Send Feedback before a host starts
 
@@ -136,11 +139,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### O. Race between `schedules.runs` and `events.chatSettles` drops scheduled-run completion notifications when the app is in front
 
-- Status: open
+- Status: superseded `393d21fe07`
 - Severity: Important
 - Where: [agent-completion-notifications.ts:551](/apps/studio/src/electron-main/lib/agent-completion-notifications.ts#L551), [agent-completion-notifications.ts:624](/apps/studio/src/electron-main/lib/agent-completion-notifications.ts#L624), [start-schedules.ts:118](/apps/studio/src/electron-main/schedules/start-schedules.ts#L118)
 - What: On the host, `run-schedules.ts` hears `chatSettles` in-process and immediately publishes `{ type: "underWay", runs: [] }` on `schedules.runs` once `checkRun` resolves (fast for `"waiting"`/`"stalled"`). Main consumes `schedules.runs` and `events.chatSettles` on two independent IPC streams. If `{ type: "underWay", runs: [] }` arrives and clears `underWay` before `showNotification` calls `isScheduledRunUnderWay(id)`, `scheduled` reads `false` and `canShowAgentCompletionNotification` suppresses the notification when the app is in front.
 - Fix: Carry `scheduled: boolean` on the `chatSettles` event itself (captured in the host) instead of reading `isScheduledRunUnderWay(id)` from a separate IPC stream in main.
+- Note: the news of a chat settling carries `scheduledRun`, read in the host as the chat settles, so nothing in main reads it from another stream.
 
 ### P. `Page.startScreencast` resolving after the host link closes leaves `entry.screencasting = true` permanently
 

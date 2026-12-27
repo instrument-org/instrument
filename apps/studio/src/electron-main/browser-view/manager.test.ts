@@ -1156,11 +1156,6 @@ describe("getBrowserViewManager", () => {
 
       // Long after its last command, what the agent did there is still there.
       vi.advanceTimersByTime(30_001);
-      console.log(
-        "DBG used2",
-        manager.isPageUsed([targetId]),
-        manager.getTargetsElsewhere(602),
-      );
       void manager.browser
         .createTarget(targetId, partition, {
           take: "parked",

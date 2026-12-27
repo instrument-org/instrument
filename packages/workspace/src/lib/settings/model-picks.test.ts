@@ -414,6 +414,9 @@ describe("a model somebody chose", () => {
       path.join(dir.path, MACHINE_STATE_FILE_NAME),
       JSON.stringify({ deviceId: DEVICE_A }),
     );
+    write("agentState", {
+      chatModel: { own: { at: PICKED_AT, by: "person", model: OPUS } },
+    });
     // As a second process over one workspace writes, for its launch only.
     await openStore(DEVICE_B);
     const picks = await launch(DEVICE_B);

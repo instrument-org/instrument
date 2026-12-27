@@ -16,7 +16,13 @@
  */
 import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 
-import { type BookmarkSide } from "../../src/schemas/bookmark-change";
+import {
+  type AgentBookmarks,
+  type BookmarkAsk,
+  type BookmarkChange,
+  type BookmarkSide,
+  type ListedBookmark,
+} from "../../src/schemas/bookmark-change";
 import { publisher } from "../../src/rpc/publisher";
 import {
   type LayoutRead,
@@ -42,8 +48,6 @@ import {
 import { type WindowLook } from "../../src/schemas/window-look";
 import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
-
-export type ListedBookmark = NonNullable<WindowTabAnswer["bookmarks"]>[number];
 
 /** The group of the window `window new` opens. */
 const NEW_WINDOW_GROUP = "group:stand-in-new-window";
@@ -123,8 +127,8 @@ export function createStandInWindow(chrome?: SharedChrome) {
 
   /** Makes a change to the bookmarks, but for their order within a place, which no case scores. */
   const changeBookmarks = (
-    change: Extract<WindowTabAction, { kind: "changeBookmarks" }>["change"],
-  ): Omit<WindowTabAnswer, "requestId"> => {
+    change: Exclude<BookmarkAsk, { type: "add" }>,
+  ): { changes: BookmarkChange[] } => {
     const before = new Map(
       bookmarks.map(({ id }) => [id, sideOfBookmark(id)] as const),
     );
@@ -191,7 +195,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
       ...bookmarks.map((each) => each.id),
     ]);
     return {
-      bookmarkChanges: [...ids].flatMap((id) => {
+      changes: [...ids].flatMap((id) => {
         const was = before.get(id) ?? null;
         const is = sideOfBookmark(id);
         return JSON.stringify(was) === JSON.stringify(is)
@@ -576,15 +580,6 @@ export function createStandInWindow(chrome?: SharedChrome) {
         ? { error: "the window is not on screen, so there is nothing to see." }
         : { look };
     }
-    if (action.kind === "bookmarks") {
-      return { bookmarks: structuredClone(bookmarks) };
-    }
-    if (action.kind === "addBookmark") {
-      return { error: "the stand-in window adds no bookmarks." };
-    }
-    if (action.kind === "changeBookmarks") {
-      return changeBookmarks(action.change);
-    }
     // A file a reply handed over comes up beside the chat: the agent's own
     // tab on it brought across from behind the chat, or a tab of its own.
     if (action.kind === "handOver") {
@@ -778,7 +773,19 @@ export function createStandInWindow(chrome?: SharedChrome) {
     pageShows: () => Promise.resolve(undefined),
   };
 
+  /** The case's bookmarks, as the app keeps the person's (`WorkspaceConfig.bookmarks`). */
+  const agentBookmarks: AgentBookmarks = {
+    change: (ask) =>
+      Promise.resolve(
+        ask.type === "add"
+          ? { refused: "the stand-in window adds no bookmarks." }
+          : changeBookmarks(ask),
+      ),
+    list: () => Promise.resolve({ bookmarks: structuredClone(bookmarks) }),
+  };
+
   return {
+    bookmarks: agentBookmarks,
     /** The pages with no tab, as the app keeps them (`WorkspaceConfig.tablessPages`). */
     tablessPages: tabless.tablessPages,
     /** The browser config with the window's page tabs live. */

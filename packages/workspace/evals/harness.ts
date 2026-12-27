@@ -112,10 +112,8 @@ import { serveGrokStandIn, type StandInPlan } from "./lib/grok-stand-in";
 import { withVideoStandIn } from "./lib/video-maker-stand-in";
 import { grokPlanSignedInHere } from "../src/lib/apps/x-app";
 import { type SignInCookieSite } from "../src/schemas/session/message-data-part";
-import {
-  createStandInWindow,
-  type ListedBookmark,
-} from "./lib/stand-in-window";
+import { type ListedBookmark } from "../src/schemas/bookmark-change";
+import { createStandInWindow } from "./lib/stand-in-window";
 import { systemTmpdir } from "./lib/eval-tmpdir";
 import { EVAL_MACHINE_DIR_NAME, recordRun } from "./lib/run-record";
 import { grantCaseFolders, startRun } from "./lib/start-run";
@@ -1241,6 +1239,7 @@ export async function buildEvalWorkspace(
               ?.approximateLocation,
           ),
       }),
+      bookmarks: standInWindow.bookmarks,
       windowCamera: standInWindow.camera,
       tablessPages: standInWindow.tablessPages,
       readPersonHistory: readSeededHistory,

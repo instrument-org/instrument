@@ -2,7 +2,7 @@ import { type WorkspaceInput } from "../../workspace";
 import { type FromMain } from "./from-main";
 
 /**
- * What the person did and where they are, as the host reaches them through
+ * What the person keeps and did, and where they are, as the host reaches them through
  * main. `readPersonHistory` is left out where main has no history to read
  * (`hasPersonHistory`), as main leaves it out of its own service.
  */
@@ -12,6 +12,7 @@ export function personDataFromMain({
 }: FromMain): Pick<
   WorkspaceInput,
   | "approximateLocation"
+  | "bookmarks"
   | "browserHasSiteData"
   | "readBrowserSites"
   | "readPersonHistory"

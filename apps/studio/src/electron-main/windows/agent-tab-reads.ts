@@ -1,6 +1,5 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { type WindowTab } from "@/shared/window/window-tab";
-import { bookmarkListing } from "@/shared/bookmark-listing";
 import { notAPageToRead } from "@/shared/window/agent-opens";
 import { pageTabTitle } from "@/shared/window/file-tabs";
 import { describedTab, groupReadOf } from "@/shared/window/group-awareness";
@@ -12,14 +11,11 @@ import {
 } from "@/shared/window/tab-model";
 import { matchScreen } from "@/shared/window/window-href";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
-import { readBookmarks } from "@/electron-main/bookmarks/serve-bookmarks";
 import { guestArrived } from "@/electron-main/stores/workspace/tab-guests";
 import { SCREENS } from "@/shared/instrument-screens";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { workingTabOf } from "@/shared/working-tab";
 import {
-  BOOKMARKS_NOT_READ,
-  BOOKMARKS_READ_WAIT_MS,
   type BrowserTargetId,
   parseBrowserTargetId,
   type WindowTabAnswer,
@@ -66,8 +62,7 @@ async function readPage(
 /**
  * What an agent reads that main answers from what it keeps: a page tab's
  * text (`read`), a page of the chat's with no tab (kept in no group)
- * included, and the bookmarks, with or without a window open, and with none
- * open its chat's tab group (`list`), said to be out of sight since no window
+ * included, with or without a window open, and with none open its chat's tab group (`list`), said to be out of sight since no window
  * is open (`outOfSight`), and the places the person visited, of what the ask
  * says they did (`history`), with no closed list, which is a window's. With a
  * window open,
@@ -175,12 +170,6 @@ export async function readInMain(
       history: visits.toSorted((a, b) => b.at - a.at).slice(0, action.limit),
     };
   }
-  if (action.kind === "bookmarks") {
-    const bookmarks = await bookmarksOnceRead();
-    return bookmarks === undefined
-      ? { error: BOOKMARKS_NOT_READ }
-      : { bookmarks: bookmarkListing(bookmarks) };
-  }
   return undefined;
 }
 
@@ -201,24 +190,6 @@ async function pageTextWithin(target: BrowserTargetId, waitMs: number) {
   ]);
   clearTimeout(timer);
   return text;
-}
-
-/**
- * The bookmarks, once main has read them, or undefined when that takes
- * longer than an ask waits (`BOOKMARKS_READ_WAIT_MS`).
- */
-export async function bookmarksOnceRead() {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const read = await Promise.race([
-    readBookmarks().then(({ bookmarks }) => bookmarks),
-    new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => {
-        resolve(undefined);
-      }, BOOKMARKS_READ_WAIT_MS);
-    }),
-  ]);
-  clearTimeout(timer);
-  return read;
 }
 
 /**

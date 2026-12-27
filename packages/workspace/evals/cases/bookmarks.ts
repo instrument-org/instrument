@@ -13,7 +13,7 @@
 import { type BookmarkChange } from "../../src/schemas/bookmark-change";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
-import { type ListedBookmark } from "../lib/stand-in-window";
+import { type ListedBookmark } from "../../src/schemas/bookmark-change";
 import { fail, pass } from "./handoff";
 
 const bookmark = (id: string, title: string, url: string): ListedBookmark => ({

@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-95 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+97 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -88,6 +88,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.storedModelRoutes.remember` | notice | main-store |
 | `services.models.videoModelURI` | call | main-store |
 | `services.personData.approximateLocation` | call | secret |
+| `services.personData.bookmarks.change` | call | main-store |
+| `services.personData.bookmarks.list` | call | main-store |
 | `services.personData.browserHasSiteData` | call | electron |
 | `services.personData.readBrowserSites` | call | electron |
 | `services.personData.readPersonHistory` | call | main-store |

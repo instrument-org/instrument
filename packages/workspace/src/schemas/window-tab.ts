@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { ActionSchema } from "../lib/actions/schema";
-import { BookmarkChangeSchema } from "./bookmark-change";
 import { ChatIdSchema } from "./chat-id";
 import { LayoutReadSchema, ListedGroupSchema } from "./group-layout";
 import { WindowLookSchema } from "./window-look";
@@ -206,49 +205,6 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   z.object({ group: z.string().optional(), kind: z.literal("list") }),
   /** What the window draws where, for blanking a picture of it. */
   z.object({ kind: z.literal("look") }),
-  /** Every bookmark and bookmark folder, as the Bookmarks page lists them. */
-  z.object({ kind: z.literal("bookmarks") }),
-  /**
-   * Keeps an address as a bookmark the way a menu's Add to Bookmarks does:
-   * first in All Bookmarks, or left where it is when it is kept already.
-   */
-  z.object({
-    kind: z.literal("addBookmark"),
-    title: z.string(),
-    url: z.string(),
-  }),
-  /**
-   * Changes the bookmarks and folders as the Bookmarks page does, through
-   * the window's own store. Each is named by its id.
-   */
-  z.object({
-    change: z.discriminatedUnion("type", [
-      /** Into a place (the bar, All Bookmarks or a folder by its id), last or beside one already there, whose place it is where none is named. */
-      z.object({
-        after: z.string().optional(),
-        before: z.string().optional(),
-        ids: z.array(z.string()),
-        to: z.string().optional(),
-        type: z.literal("move"),
-      }),
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        type: z.literal("rename"),
-      }),
-      z.object({ id: z.string(), type: z.literal("setUrl"), url: z.string() }),
-      /** In a root, or in the folder named by its id. */
-      z.object({
-        folder: z.string().optional(),
-        root: z.enum(["all", "bar"]),
-        title: z.string(),
-        type: z.literal("newFolder"),
-      }),
-      /** A folder goes with everything in it. */
-      z.object({ ids: z.array(z.string()), type: z.literal("remove") }),
-    ]),
-    kind: z.literal("changeBookmarks"),
-  }),
 ]);
 
 export type WindowTabAction = z.output<typeof WindowTabActionSchema>;
@@ -266,21 +222,6 @@ export const WindowTabRequestSchema = z.object({
 });
 
 export type WindowTabRequest = z.output<typeof WindowTabRequestSchema>;
-
-/**
- * A bookmark or a bookmark folder as the window names it to the agent: the
- * root it is in (the bar, or All Bookmarks), the folder it is in, its id,
- * its name, and a bookmark's address.
- */
-export const ListedBookmarkSchema = z.object({
-  /** The folder it is in by name, with the folders that one is in: `Work/Clients`. */
-  folder: z.string().optional(),
-  id: z.string(),
-  kind: z.enum(["bookmark", "folder"]),
-  root: z.enum(["bar", "all"]),
-  title: z.string(),
-  url: z.string().optional(),
-});
 
 /** Page tabs as a list answers them. */
 const ListedPagesSchema = z.array(
@@ -371,12 +312,6 @@ export const WindowTabAnswerSchema = z.object({
   look: WindowLookSchema.optional(),
   /** The page's text, for a read. */
   text: z.string().optional(),
-  /** For a bookmarks list: every folder and bookmark, the bar's then All Bookmarks', each folder before what is filed in it. */
-  bookmarks: z.array(ListedBookmarkSchema).optional(),
-  /** For a bookmark's add: the bookmark, and whether it was kept already. */
-  bookmark: ListedBookmarkSchema.extend({ isNew: z.boolean() }).optional(),
-  /** For an ask that changed the bookmarks: each one added, changed or removed. */
-  bookmarkChanges: z.array(BookmarkChangeSchema).optional(),
 });
 
 export type WindowTabAnswer = z.output<typeof WindowTabAnswerSchema>;

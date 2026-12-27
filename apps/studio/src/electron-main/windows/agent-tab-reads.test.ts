@@ -15,9 +15,6 @@ const pageLoaded = vi.fn<() => Promise<void>>();
 vi.mock("@/electron-main/browser-view/manager", () => ({
   getBrowserViewManager: () => ({ pageLoaded, readPageText }),
 }));
-vi.mock("@/electron-main/bookmarks/serve-bookmarks", () => ({
-  readBookmarks: vi.fn(),
-}));
 vi.mock("@/electron-main/stores/workspace/tab-guests", () => ({
   guestArrived: () => Promise.resolve(),
 }));

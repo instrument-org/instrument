@@ -66,6 +66,7 @@ export function servicesOfConfig(
     },
     personData: pick(config, [
       "approximateLocation",
+      "bookmarks",
       "browserHasSiteData",
       "readBrowserSites",
       "readPersonHistory",

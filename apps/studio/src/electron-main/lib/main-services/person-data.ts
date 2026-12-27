@@ -1,5 +1,6 @@
 import { type PersonDataService } from "@instrument-org/workspace/workspace-host-protocol";
 
+import { agentBookmarks } from "@/electron-main/bookmarks/agent-bookmarks";
 import {
   browserHasSiteData,
   browserSites,
@@ -7,10 +8,11 @@ import {
 import { personHistory } from "@/electron-main/browser-view/person-history";
 import { approximateLocation } from "@/electron-main/platform-api/location";
 
-/** What the app knows of the person: their history, sites, and location. */
+/** What the app knows of the person: their bookmarks, history, sites, and location. */
 export function personDataService(): PersonDataService {
   return {
     approximateLocation,
+    bookmarks: agentBookmarks,
     readBrowserSites: browserSites,
     browserHasSiteData,
     readPersonHistory: async (range) => personHistory(range),

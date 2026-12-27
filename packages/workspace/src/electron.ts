@@ -269,6 +269,7 @@ export {
   resolveThroughAliases,
 } from "./lib/chat/finder-entries";
 export { type ChatId, ChatIdSchema } from "./schemas/chat-id";
+export { type AgentBookmarks } from "./schemas/bookmark-change";
 export {
   type WindowTabAnswer,
   type WindowTabRequest,

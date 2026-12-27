@@ -3,7 +3,7 @@ import {
   type Bookmarks,
   OTHER_ROOT,
 } from "@/shared/bookmarks";
-import { type WindowTabAction } from "@instrument-org/workspace/client";
+import { type BookmarkAsk } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,7 +12,7 @@ import {
   undoBookmarkChanges,
 } from "./bookmark-agent-changes";
 
-type Change = Extract<WindowTabAction, { kind: "changeBookmarks" }>["change"];
+type Change = Exclude<BookmarkAsk, { type: "add" }>;
 
 const STATE = applyBookmarkOps(
   {

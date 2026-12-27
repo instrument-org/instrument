@@ -10,23 +10,24 @@ import {
   BOOKMARKS_ARE_THE_CHATS,
   BOOKMARKS_COMMAND,
   BOOKMARKS_NEED_A_TURN,
-  BOOKMARKS_READ_WAIT_MS,
+  BOOKMARKS_NOT_READ,
 } from "../../model-text/commands/bookmarks-command";
 import {
+  type AgentBookmarks,
+  type BookmarkAsk,
   type BookmarkChange,
   BookmarkChangeSchema,
   type BookmarkSide,
-} from "../../schemas/bookmark-change";
-import {
-  type WindowTabAction,
+  type ListedBookmark,
   ListedBookmarkSchema,
-} from "../../schemas/window-tab";
+} from "../../schemas/bookmark-change";
+import { type Refused } from "../../schemas/refused";
 import {
   bookmarkChangesAreShown,
   recordBookmarkChanges,
 } from "../bookmark-changes";
-import { askWindow, WINDOW_TAB_TIMEOUT_MS } from "../chat/window-tab";
 import { agentPathOfFileUrl, fileUrlOfHostPath } from "../local-page-address";
+import { getWorkspaceConfig } from "../workspace-config";
 import { hostPathOf } from "../workspace-fs-layout";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
 import {
@@ -47,18 +48,19 @@ const Listed = ListedBookmarkSchema.omit({ url: true }).extend({
 });
 type Listed = z.output<typeof Listed>;
 
-/**
- * Asks the app, which answers once it has read the bookmarks or
- * `BOOKMARKS_READ_WAIT_MS` has passed, so the wait for its answer covers
- * that.
- */
-function ask(action: WindowTabAction, ctx: CapabilityContext) {
-  return askWindow({
-    action,
-    askedBy: ctx.chatId,
-    group: ctx.chatId,
-    timeoutMs: BOOKMARKS_READ_WAIT_MS + WINDOW_TAB_TIMEOUT_MS,
-  });
+/** What the app answered `ask` with; throws the sentence it refused with, one with no bookmarks included. */
+async function answered<T extends object>(
+  ask: (bookmarks: AgentBookmarks) => Promise<Refused | T>,
+): Promise<T> {
+  const { bookmarks } = getWorkspaceConfig();
+  if (bookmarks === undefined) {
+    throw new Error(BOOKMARKS_NOT_READ);
+  }
+  const answer = await ask(bookmarks);
+  if ("refused" in answer) {
+    throw new Error(answer.refused);
+  }
+  return answer;
 }
 
 /**
@@ -75,22 +77,13 @@ function addressFor(url: string, ctx: CapabilityContext): string {
 /** How much of an id a list shows, enough to tell bookmarks apart. */
 const SHOWN_ID_LENGTH = 8;
 
-/** Every bookmark and folder, as the window lists them. */
-async function bookmarksNow(ctx: CapabilityContext) {
-  const answer = await ask({ kind: "bookmarks" }, ctx);
-  if (!answer) {
-    throw new Error("the window did not answer, so no bookmark was read.");
-  }
-  if (answer.error !== undefined) {
-    throw new Error(answer.error);
-  }
-  return answer.bookmarks ?? [];
+/** Every bookmark and folder, as the app lists them. */
+async function bookmarksNow(): Promise<ListedBookmark[]> {
+  return (await answered((app) => app.list())).bookmarks;
 }
 
-type FromWindow = Awaited<ReturnType<typeof bookmarksNow>>[number];
-
 /** The bookmark or folder an id names, whole or as the list shows it. */
-function withId(listed: readonly FromWindow[], id: string): FromWindow {
+function withId(listed: readonly ListedBookmark[], id: string): ListedBookmark {
   const exact = listed.find((each) => each.id === id);
   if (exact) {
     return exact;
@@ -113,8 +106,8 @@ function withId(listed: readonly FromWindow[], id: string): FromWindow {
   return only;
 }
 
-/** The place an argument names: the bar, All Bookmarks, or a folder by its id or name, as the window is asked for it. */
-function placeNamed(listed: readonly FromWindow[], named: string): string {
+/** The place an argument names: the bar, All Bookmarks, or a folder by its id or name, as the app is asked for it. */
+function placeNamed(listed: readonly ListedBookmark[], named: string): string {
   const words = named.toLowerCase();
   if (words === "bar" || words === "all") {
     return words;
@@ -139,27 +132,18 @@ function placeNamed(listed: readonly FromWindow[], named: string): string {
 }
 
 /**
- * Makes a change through the window's own store and records it for the card
+ * Makes a change in the bookmarks the app keeps and records it for the card
  * under the reply, which has Undo. Refused where no reply is being written,
  * so no bookmark changes without a card.
  */
 async function change(
-  action: Extract<WindowTabAction, { kind: "changeBookmarks" }>["change"],
+  ask: BookmarkAsk,
   ctx: CapabilityContext,
 ): Promise<BookmarkChange[]> {
   if (!bookmarkChangesAreShown()) {
     throw new CapabilityFailure(BOOKMARKS_NEED_A_TURN, "refused");
   }
-  const answer = await ask({ change: action, kind: "changeBookmarks" }, ctx);
-  if (!answer) {
-    throw new Error(
-      `the window did not answer, so check ${NAME} list for what changed.`,
-    );
-  }
-  if (answer.error !== undefined) {
-    throw new Error(answer.error);
-  }
-  const changes = answer.bookmarkChanges ?? [];
+  const { changes } = await answered((app) => app.change(ask));
   recordBookmarkChanges(changes);
   return changes.map((each) => ({
     ...each,
@@ -211,7 +195,7 @@ export const bookmarksList = defineCapability({
   name: "bookmarks.list",
   output: z.array(Listed),
   async run({ query }, ctx) {
-    const listed = (await bookmarksNow(ctx)).map(
+    const listed = (await bookmarksNow()).map(
       ({ url, ...each }): Listed => ({
         ...each,
         ...(url === undefined ? {} : { address: addressFor(url, ctx) }),
@@ -339,21 +323,17 @@ export const bookmarksAdd = defineCapability({
     if ("error" in kept) {
       throw new Error(kept.error);
     }
-    const answer = await ask(
-      {
-        kind: "addBookmark",
+    const answer = await answered((app) =>
+      app.change({
         title: title?.trim() || kept.title,
+        type: "add",
         url: kept.url,
-      },
-      ctx,
+      }),
     );
-    if (!answer) {
-      throw new Error("the window did not answer, so nothing was bookmarked.");
+    if (answer.bookmark === undefined) {
+      throw new Error("the window bookmarked nothing.");
     }
-    if (answer.error !== undefined || answer.bookmark === undefined) {
-      throw new Error(answer.error ?? "the window bookmarked nothing.");
-    }
-    recordBookmarkChanges(answer.bookmarkChanges ?? []);
+    recordBookmarkChanges(answer.changes);
     const { url: address, ...bookmark } = answer.bookmark;
     return {
       ...bookmark,
@@ -403,7 +383,7 @@ export const bookmarksMove = defineCapability({
         `move needs where they go: --to <bar|all|folder>, --before <id> or --after <id>.`,
       );
     }
-    const listed = await bookmarksNow(ctx);
+    const listed = await bookmarksNow();
     return change(
       {
         ids: ids.map((id) => withId(listed, id).id),
@@ -434,7 +414,7 @@ export const bookmarksRename = defineCapability({
   name: "bookmarks.rename",
   output: Changed,
   async run({ id, title }, ctx) {
-    const listed = await bookmarksNow(ctx);
+    const listed = await bookmarksNow();
     return change(
       { id: withId(listed, id).id, title: title.trim(), type: "rename" },
       ctx,
@@ -469,7 +449,7 @@ export const bookmarksAddress = defineCapability({
     if ("error" in kept) {
       throw new Error(kept.error);
     }
-    const listed = await bookmarksNow(ctx);
+    const listed = await bookmarksNow();
     return change(
       { id: withId(listed, id).id, type: "setUrl", url: kept.url },
       ctx,
@@ -500,7 +480,7 @@ export const bookmarksNewFolder = defineCapability({
   name: "bookmarks.newFolder",
   output: Changed,
   async run({ in: named, title }, ctx) {
-    const place = placeNamed(await bookmarksNow(ctx), named);
+    const place = placeNamed(await bookmarksNow(), named);
     return change(
       place === "bar" || place === "all"
         ? { root: place, title: title.trim(), type: "newFolder" }
@@ -532,7 +512,7 @@ export const bookmarksRemove = defineCapability({
   name: "bookmarks.remove",
   output: Changed,
   async run({ ids }, ctx) {
-    const listed = await bookmarksNow(ctx);
+    const listed = await bookmarksNow();
     return change(
       { ids: ids.map((id) => withId(listed, id).id), type: "remove" },
       ctx,

@@ -236,8 +236,10 @@ export { MountedFolder } from "./schemas/mounted-folder";
 export { RelativePathSchema } from "./schemas/paths";
 export { type SessionMessage } from "./schemas/session/message";
 export {
+  type BookmarkAsk,
   type BookmarkChange,
   type BookmarkSide,
+  type ListedBookmark,
 } from "./schemas/bookmark-change";
 export { type SessionMessageDataPart } from "./schemas/session/message-data-part";
 export {

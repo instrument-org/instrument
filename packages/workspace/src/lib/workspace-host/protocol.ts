@@ -82,7 +82,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 24;
+export const HOST_PROTOCOL_VERSION = 25;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -580,10 +580,11 @@ const modelsRows = {
   videoModelURI: "call",
 } as const satisfies RowTable<ModelsService>;
 
-/** What the app knows of the person: their history, sites and location. */
+/** What the app knows of the person: their bookmarks, history, sites and location. */
 export type PersonDataService = Pick<
   WorkspaceConfig,
   | "approximateLocation"
+  | "bookmarks"
   | "browserHasSiteData"
   | "readBrowserSites"
   | "readPersonHistory"
@@ -591,6 +592,7 @@ export type PersonDataService = Pick<
 
 const personDataRows = {
   approximateLocation: "call",
+  bookmarks: { change: "call", list: "call" },
   browserHasSiteData: "call",
   readBrowserSites: "call",
   readPersonHistory: "call",
@@ -908,7 +910,7 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   an ask in a window, or a permission the system asks on the app's
  *   behalf.
  * - `main-store`: it reads or writes a store main writes and its windows
- *   read: the preferences, the drafts, the history, the workspace's state
+ *   read: the preferences, the drafts, the bookmarks, the history, the workspace's state
  *   (the model routes the host keeps there among it), the workspace's
  *   layout marks, main's log.
  * - `shared-limit`: it is one thing the whole app keeps across runs of the
@@ -1005,6 +1007,8 @@ export const WHY_IN_MAIN = {
   "services.models.storedModelRoutes.remember": "main-store",
   "services.models.videoModelURI": "main-store",
   "services.personData.approximateLocation": "secret",
+  "services.personData.bookmarks.change": "main-store",
+  "services.personData.bookmarks.list": "main-store",
   "services.personData.browserHasSiteData": "electron",
   "services.personData.readBrowserSites": "electron",
   "services.personData.readPersonHistory": "main-store",

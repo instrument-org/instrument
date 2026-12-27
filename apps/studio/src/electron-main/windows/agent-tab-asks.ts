@@ -1,9 +1,3 @@
-import {
-  agentChangeOps,
-  allBookmarksAdd,
-  bookmarkChangesBetween,
-} from "@/shared/bookmark-agent-changes";
-import { listedBookmark } from "@/shared/bookmark-listing";
 import { freshTabId } from "@/shared/tab-actions";
 import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
@@ -11,7 +5,6 @@ import { visitIdOf } from "@/shared/window/tab-history";
 import { tabNamed } from "@/shared/window/tab-model";
 import { type TabOpValue } from "@/shared/window/tab-ops";
 import { newGroupKey } from "@/shared/window/window-href";
-import { applyBookmarkOpsFromMain } from "@/electron-main/bookmarks/serve-bookmarks";
 import { noteAgentWork } from "@/electron-main/browser-view/agent-work";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { isScheduledRunUnderWay } from "@/electron-main/lib/agent-facts";
@@ -41,7 +34,6 @@ import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import { rememberGivenGroup } from "@/electron-main/stores/workspace/tabless-pages";
 import {
-  bookmarksOnceRead,
   NO_WINDOW_OPEN,
   readInMain,
 } from "@/electron-main/windows/agent-tab-reads";
@@ -56,7 +48,6 @@ import {
 } from "@/electron-main/windows/app-window";
 import { pageHostId } from "@/electron-main/windows/page-host";
 import {
-  BOOKMARKS_NOT_READ,
   browserTargetOrNull,
   type ChatId,
   parseBrowserTargetId,
@@ -67,14 +58,13 @@ import {
 import { BrowserWindow, webContents } from "electron";
 
 /**
- * What an agent asks of the tabs, answered first here, from the tabs and
- * the bookmarks main keeps, whichever window shows them: a page tab's text
+ * What an agent asks of the tabs, answered first here, from the tabs main
+ * keeps, whichever window shows them: a page tab's text
  * (`readInMain`); a tab or a tab group closed (`agentTabClose`); a page
  * opened beside its chat's tab or into a group it named, and a page it made
  * given its tab there (`adopt`, `agentPageOpen`); a page tab's guest brought
  * back (`restore`); a close reopened, by the window whose closed list has
- * it; a group's sides joined, its pin or its name; and the bookmarks
- * listed, kept or changed. Main makes each page's guest, in the
+ * it; and a group's sides joined, its pin or its name. Main makes each page's guest, in the
  * window it picks (`hostWindowForGroup`).
  *
  * Undefined for every other ask, which goes to the window main names for
@@ -164,9 +154,6 @@ async function answerInMain(
       changeProjectWells(change.wells);
     }
     return {};
-  }
-  if (action.kind === "addBookmark" || action.kind === "changeBookmarks") {
-    return changeBookmarksForAgent(action);
   }
   if (action.kind === "restore") {
     const tab = namedTab(action.tabId);
@@ -312,54 +299,6 @@ function openInNamedGroup(
   return kept === undefined
     ? { error: "the window did not open a tab." }
     : { behind: open.behind, tabId: kept.id, targetId: made.id };
-}
-
-/**
- * A bookmark an agent keeps, as a menu's Add to Bookmarks keeps it
- * (`allBookmarksAdd`), or a change it asks of the bookmarks
- * (`agentChangeOps`), made in the bookmarks main keeps and answered with
- * what became of each.
- */
-async function changeBookmarksForAgent(
-  action: Extract<
-    WindowTabRequest["action"],
-    { kind: "addBookmark" | "changeBookmarks" }
-  >,
-): Promise<Omit<WindowTabAnswer, "requestId">> {
-  const before = await bookmarksOnceRead();
-  if (before === undefined) {
-    return { error: BOOKMARKS_NOT_READ };
-  }
-  const added =
-    action.kind === "addBookmark"
-      ? allBookmarksAdd(before, action, crypto.randomUUID())
-      : undefined;
-  const made =
-    action.kind === "changeBookmarks"
-      ? agentChangeOps(before, action.change)
-      : {
-          ops: added?.isNew
-            ? [{ bookmark: added.bookmark, type: "add" as const }]
-            : [],
-        };
-  if ("error" in made) {
-    return { error: made.error };
-  }
-  if (made.ops.length > 0) {
-    await applyBookmarkOpsFromMain(made.ops);
-  }
-  const after = (await bookmarksOnceRead()) ?? before;
-  return {
-    bookmarkChanges: bookmarkChangesBetween(before, after),
-    ...(added === undefined
-      ? {}
-      : {
-          bookmark: {
-            ...listedBookmark(after, added.bookmark),
-            isNew: added.isNew,
-          },
-        }),
-  };
 }
 
 /**

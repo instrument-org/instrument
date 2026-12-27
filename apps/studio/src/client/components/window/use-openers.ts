@@ -2325,10 +2325,7 @@ type ActAnswer = Omit<WindowTabAnswer, "requestId"> & { made?: string };
  * reach it.
  */
 const ANSWERED_IN_MAIN = [
-  "addBookmark",
   "adopt",
-  "bookmarks",
-  "changeBookmarks",
   "close",
   "closeGroup",
   "joinSides",

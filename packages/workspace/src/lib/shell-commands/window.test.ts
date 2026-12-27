@@ -562,11 +562,7 @@ function answeringWindow() {
                           action.entry === "tab_closed2"
                           ? {}
                           : { error: `nothing in History is ${action.entry}.` }
-                        : action.kind === "handOver" ||
-                            action.kind === "bookmarks" ||
-                            action.kind === "addBookmark" ||
-                            action.kind === "changeBookmarks" ||
-                            action.kind === "look"
+                        : action.kind === "handOver" || action.kind === "look"
                           ? {}
                           : action.kind === "show" &&
                               refusedShows.has(action.tabId)

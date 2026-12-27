@@ -1,10 +1,7 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { Dialog } from "@/client/components/ui/dialog";
-import { ZoomRoot } from "@/client/components/zoom-root";
 import { renderInBrowser } from "@/tests/render-browser";
 import { type FeedbackRequest } from "@/client/atoms/report-dialog";
 import { type FeedbackItem, MAX_REPORT_BYTES } from "@/shared/problem-reports";
-import { createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -95,31 +92,24 @@ afterEach(async () => {
 async function open({
   request = {},
   stuck = false,
-  zoom = 1,
 }: {
   request?: Partial<FeedbackRequest>;
   stuck?: boolean;
-  zoom?: number;
 } = {}) {
   rpc.stuck = stuck;
-  const store = createStore();
-  store.set(zoomAtom, zoom);
   const screen = await renderInBrowser(
-    <ZoomRoot>
-      <Dialog open>
-        <FeedbackDialogContent
-          onClose={() => {}}
-          onExitComplete={() => {}}
-          request={{
-            chatId: undefined,
-            kind: "feedback",
-            surface: "test",
-            ...request,
-          }}
-        />
-      </Dialog>
-    </ZoomRoot>,
-    { store },
+    <Dialog open>
+      <FeedbackDialogContent
+        onClose={() => {}}
+        onExitComplete={() => {}}
+        request={{
+          chatId: undefined,
+          kind: "feedback",
+          surface: "test",
+          ...request,
+        }}
+      />
+    </Dialog>,
   );
   if (!stuck) {
     await expect.element(screen.getByText("Diagnostics")).toBeVisible();
@@ -150,51 +140,48 @@ describe("FeedbackDialogContent in a browser", () => {
 
   // A first-run session on a short window had the whole form scrolling, the
   // tags and what goes with the note sliding away with a long note.
-  it.each([1, 1.5])(
-    "on a short window at %sx, scrolls only the note as it grows",
-    async (zoom) => {
-      await page.viewport(1280, 640 * zoom);
-      const screen = await open({ zoom });
-      const note = screen.getByRole("textbox", { name: "Your note" });
-      await userEvent.fill(note, "A line of what happened.\n".repeat(120));
+  it("on a short window, scrolls only the note as it grows", async () => {
+    await page.viewport(1280, 640);
+    const screen = await open();
+    const note = screen.getByRole("textbox", { name: "Your note" });
+    await userEvent.fill(note, "A line of what happened.\n".repeat(120));
 
-      const box = (selector: string) =>
-        document.querySelector(selector)?.getBoundingClientRect();
-      const body = document.querySelector("[data-slot='dialog-body']");
-      const dialog = box("[data-slot='dialog-content']");
-      const send = screen
-        .getByRole("button", { name: "Send" })
-        .element()
-        .getBoundingClientRect();
-      const dictate = screen
-        .getByRole("button", { name: "Dictate" })
-        .element()
-        .getBoundingClientRect();
-      const hint = screen
-        .getByText("Add images, or paste or drop them here")
-        .element()
-        .getBoundingClientRect();
-      const field = note.element();
-      expect({
-        bodyScrolls: body !== null && body.scrollHeight > body.clientHeight + 1,
-        dictateBesideHint:
-          dictate.top >= field.getBoundingClientRect().bottom &&
-          Math.abs(
-            (dictate.top + dictate.bottom) / 2 - (hint.top + hint.bottom) / 2,
-          ) < 4,
-        noteScrolls: field.scrollHeight > field.clientHeight,
-        sendOnScreen:
-          dialog !== undefined &&
-          send.bottom <= dialog.bottom &&
-          dialog.bottom <= globalThis.innerHeight,
-      }).toEqual({
-        bodyScrolls: false,
-        dictateBesideHint: true,
-        noteScrolls: true,
-        sendOnScreen: true,
-      });
-    },
-  );
+    const box = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect();
+    const body = document.querySelector("[data-slot='dialog-body']");
+    const dialog = box("[data-slot='dialog-content']");
+    const send = screen
+      .getByRole("button", { name: "Send" })
+      .element()
+      .getBoundingClientRect();
+    const dictate = screen
+      .getByRole("button", { name: "Dictate" })
+      .element()
+      .getBoundingClientRect();
+    const hint = screen
+      .getByText("Add images, or paste or drop them here")
+      .element()
+      .getBoundingClientRect();
+    const field = note.element();
+    expect({
+      bodyScrolls: body !== null && body.scrollHeight > body.clientHeight + 1,
+      dictateBesideHint:
+        dictate.top >= field.getBoundingClientRect().bottom &&
+        Math.abs(
+          (dictate.top + dictate.bottom) / 2 - (hint.top + hint.bottom) / 2,
+        ) < 4,
+      noteScrolls: field.scrollHeight > field.clientHeight,
+      sendOnScreen:
+        dialog !== undefined &&
+        send.bottom <= dialog.bottom &&
+        dialog.bottom <= globalThis.innerHeight,
+    }).toEqual({
+      bodyScrolls: false,
+      dictateBesideHint: true,
+      noteScrolls: true,
+      sendOnScreen: true,
+    });
+  });
 
   // The window's smallest size, with the agent's write-up and an image: the
   // card's text keeps one line and the dialog fits without scrolling.

@@ -542,16 +542,15 @@ const isForChipControl = (event: Event) =>
 
 /** Scrolls the caret's line out from under the fade at the box's edges (`scroll-padding`), before the editor brings it into view at all. */
 function keepClearOfFade(view: EditorView, scroller: HTMLElement) {
-  const zoom = scroller.currentCSSZoom || 1;
   const box = scroller.getBoundingClientRect();
-  const fade = Math.min(FADE_PX * zoom, box.height / 4);
+  const fade = Math.min(FADE_PX, box.height / 4);
   const caret = view.coordsAtPos(view.state.selection.head, 1);
   const above = box.top + fade - caret.top;
   const below = caret.bottom - (box.bottom - fade);
   if (above > 0) {
-    scroller.scrollTop -= above / zoom;
+    scroller.scrollTop -= above;
   } else if (below > 0) {
-    scroller.scrollTop += below / zoom;
+    scroller.scrollTop += below;
   }
 }
 

@@ -59,7 +59,6 @@ export function pickActiveHeading(
 /**
  * The index into `headings` of the section being read, tracked as
  * `scrollElement` scrolls and as its contents move; -1 while there are none.
- * `tolerance` is in on-screen px, like everything measured here.
  */
 export function useActiveHeading(
   headings: OutlineHeading[],
@@ -183,9 +182,7 @@ export function useMarkdownHeadings(
 }
 
 /**
- * The sizes the outline lays itself out against, all in layout px so they hold
- * under the app zoom: read off `offsetWidth` and `clientHeight` rather than a
- * bounding rect, which is on-screen px.
+ * The sizes the outline lays itself out against.
  *
  * `width` is the row's rather than the scroll container's, since the column
  * the answer decides on takes its share of the latter -- measured there, a

@@ -90,21 +90,17 @@ const reply = {
 describe("AssistantMessagesFooter at narrow widths", () => {
   // One row per step the row drops by, each the widest that takes it.
   it.each([
-    [428, 1, true, ["12s", "Claude", "ago", "Undo changes"]],
-    [388, 1, true, ["Claude", "ago", "Undo changes"]],
-    // The app's zoom puts rects in on-screen px and gaps and margins in layout
-    // px. Just under where the time taken fits, so the row's three gaps read
-    // unscaled would make room that isn't there.
-    [416, 1.5, true, ["Claude", "ago", "Undo changes"]],
+    [428, true, ["12s", "Claude", "ago", "Undo changes"]],
+    [388, true, ["Claude", "ago", "Undo changes"]],
     // Without Undo, when it was sent outlasts a column this narrow.
-    [160, 1, false, ["ago"]],
-    [268, 1, true, ["Undo changes"]],
-    [148, 1, true, []],
+    [160, false, ["ago"]],
+    [268, true, ["Undo changes"]],
+    [148, true, []],
   ] as const)(
-    "keeps the row one line at %ipx and zoom %d (Undo %s), showing %j",
-    async (width, zoom, withUndo, shown) => {
+    "keeps the row one line at %ipx (Undo %s), showing %j",
+    async (width, withUndo, shown) => {
       const screen = await renderInBrowser(
-        <div style={{ width, zoom }}>
+        <div style={{ width }}>
           <AssistantMessagesFooter
             alwaysVisible
             chatId={withUndo ? ("chat" as never) : undefined}

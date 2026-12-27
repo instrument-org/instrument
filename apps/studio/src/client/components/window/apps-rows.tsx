@@ -60,7 +60,7 @@ const TWO_ACROSS_WIDTH = 600;
 
 /**
  * What `read` makes of the width of the element `ref` holds, in layout pixels
- * (`offsetWidth`, so the app's zoom leaves it alone), followed as the width
+ * (`offsetWidth`), followed as the width
  * changes. A width that reads the same draws nothing again, so a count of
  * columns holds still while a rail slides. `read` gets zero until the element
  * is measured, and where nothing lays it out.

@@ -522,9 +522,8 @@ function PickerTabs({
   );
 }
 
-/** The room Radix finds for the panel, on-screen px taken to the layout px it is laid out in. */
-const PANEL_AVAILABLE_WIDTH =
-  "calc(var(--radix-popover-content-available-width) / var(--content-zoom))";
+/** The room Radix finds for the panel. */
+const PANEL_AVAILABLE_WIDTH = "var(--radix-popover-content-available-width)";
 
 /**
  * The panel the picker opens, at the size it asks for, or narrower while
@@ -1339,9 +1338,9 @@ function VirtualRows({
           : 36;
     },
     getScrollElement: () => scrollRef.current,
-    // `offsetHeight`, not `getBoundingClientRect()`: the picker sits inside CSS
-    // `zoom`, where the rect is the on-screen height while the row offsets and
-    // spacer height this feeds are layout px.
+    // `offsetHeight`, not `getBoundingClientRect()`: the picker scales as it
+    // opens, which a rect has in it and the row offsets and spacer height this
+    // feeds do not.
     measureElement: (element) => element.offsetHeight,
     // Same unit, for the scrollport this reads its visible range from.
     observeElementRect: (instance, callback) => {

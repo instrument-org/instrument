@@ -1,5 +1,4 @@
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import {
   autoUpdate,
   computePosition,
@@ -39,7 +38,6 @@ export function AskPopover({
   const [value, setValue] = useState(initial);
   // The field takes the caret once the card is placed and visible, since
   // a hidden element cannot hold focus.
-  const zoomStyle = useAppZoomStyle();
   // On the body, so out of sight only when it says so; what was typed is
   // still there when the tab is back.
   const isShown = useIsActiveTab();
@@ -57,7 +55,6 @@ export function AskPopover({
   }
 
   return createPortal(
-    // Placed in on-screen px by the outer box, and zoomed by the card in it.
     <div
       className="invisible fixed top-0 left-0 z-(--layer-menu)"
       ref={floating}
@@ -70,7 +67,6 @@ export function AskPopover({
           event.preventDefault();
           onSubmit(value.trim());
         }}
-        style={zoomStyle}
       >
         <div className="flex items-center gap-1.5 px-1 pb-1.5 text-xs">
           <span className="font-medium text-foreground">Comment</span>

@@ -181,19 +181,9 @@ export function useMarquee({
     }
     stopRef.current?.();
     const mode = selectionModeOf(event);
-    // Pointer coordinates are the window's; lengths inside are the zoomed
-    // layout's, so a point is divided by how much larger the view is drawn.
-    const scaleOf = () =>
-      viewport.offsetHeight > 0
-        ? viewport.getBoundingClientRect().height / viewport.offsetHeight
-        : 1;
     const toContent = (client: Point): Point => {
-      const scale = scaleOf();
       const box = container.getBoundingClientRect();
-      return {
-        x: (client.x - box.left) / scale,
-        y: (client.y - box.top) / scale,
-      };
+      return { x: client.x - box.left, y: client.y - box.top };
     };
     const origin = toContent({ x: event.clientX, y: event.clientY });
     const pressed = { x: event.clientX, y: event.clientY };
@@ -212,12 +202,11 @@ export function useMarquee({
       const box = boxBetween(origin, to);
       marquee.touch(hitTestRef.current(box, { from: origin, to }));
       if (shape === "run") return;
-      const scale = scaleOf();
       const containerBox = container.getBoundingClientRect();
       setDrawn({
         ...box,
-        x: box.x + (containerBox.left - bounds.left) / scale,
-        y: box.y + (containerBox.top - bounds.top) / scale,
+        x: box.x + containerBox.left - bounds.left,
+        y: box.y + containerBox.top - bounds.top,
       });
     };
     const scroll = () => {
@@ -229,7 +218,7 @@ export function useMarquee({
         top: bounds.top,
       });
       if (speed !== 0) {
-        viewport.scrollTop += speed / scaleOf();
+        viewport.scrollTop += speed;
       }
       frame = requestAnimationFrame(scroll);
     };

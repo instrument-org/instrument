@@ -1,5 +1,6 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
+import { inPage, pageZoom } from "@/client/lib/page-zoom";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type BrowserGuestTarget,
@@ -24,6 +25,7 @@ import type { GuestEventMap, GuestHandle } from "./guest-handle";
  * stands in its place.
  */
 
+/** In the window's px, as the pool of pages is (`browser-pool.ts`). */
 interface Bounds {
   height: number;
   width: number;
@@ -205,13 +207,14 @@ function visiblePart({ bounds, clip }: Claim): Bounds | null {
 }
 
 function overlaps(a: DOMRect, b: Bounds) {
+  const zoom = pageZoom();
   return (
     a.width > 0 &&
     a.height > 0 &&
-    a.left < b.x + b.width &&
-    a.right > b.x &&
-    a.top < b.y + b.height &&
-    a.bottom > b.y
+    a.left * zoom < b.x + b.width &&
+    a.right * zoom > b.x &&
+    a.top * zoom < b.y + b.height &&
+    a.bottom * zoom > b.y
   );
 }
 
@@ -274,10 +277,10 @@ function place(popup: Popup) {
     return;
   }
   Object.assign(popup.cover.style, {
-    height: `${bounds.height}px`,
-    left: `${bounds.x}px`,
-    top: `${bounds.y}px`,
-    width: `${bounds.width}px`,
+    height: inPage(bounds.height),
+    left: inPage(bounds.x),
+    top: inPage(bounds.y),
+    width: inPage(bounds.width),
     zIndex: String(claim?.layer ?? 0),
   } satisfies Partial<CSSStyleDeclaration>);
   const covered = claim?.takesPointer === false || isCovered(bounds);

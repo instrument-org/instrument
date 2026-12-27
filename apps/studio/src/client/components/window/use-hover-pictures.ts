@@ -1,4 +1,5 @@
 import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
+import { pageZoom } from "@/client/lib/page-zoom";
 import { isShownPageBlank, onShownPageLoaded } from "@/client/lib/browser-pool";
 import { isPointerHeld } from "@/client/lib/page-pointer";
 import { railSlides } from "@/client/lib/page-width-hold";
@@ -288,13 +289,16 @@ function pagesIn(element: Element, tabs: readonly WindowTab[]) {
   ];
 }
 
-/** What of `box` the row of sides shows, in whole px; a side scrolled mostly out of it has no picture. */
+/** What of `box` the row of sides shows, in the window's whole px, which main pictures it by; a side scrolled mostly out of it has no picture. */
 function seenOf(box: DOMRect, view: DOMRect) {
-  const x = Math.ceil(Math.max(box.left, view.left, 0));
-  const y = Math.ceil(Math.max(box.top, view.top, 0));
-  const width = Math.floor(Math.min(box.right, view.right, innerWidth)) - x;
-  const height = Math.floor(Math.min(box.bottom, view.bottom, innerHeight)) - y;
-  return width < 100 || height < 100 || width < box.width * 0.6
+  const zoom = pageZoom();
+  const x = Math.ceil(Math.max(box.left, view.left, 0) * zoom);
+  const y = Math.ceil(Math.max(box.top, view.top, 0) * zoom);
+  const width =
+    Math.floor(Math.min(box.right, view.right, innerWidth) * zoom) - x;
+  const height =
+    Math.floor(Math.min(box.bottom, view.bottom, innerHeight) * zoom) - y;
+  return width < 100 || height < 100 || width < box.width * zoom * 0.6
     ? undefined
     : { height, width, x, y };
 }

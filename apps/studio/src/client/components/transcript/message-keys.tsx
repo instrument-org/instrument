@@ -220,30 +220,21 @@ function stopsIn(content: Element): HTMLElement[][] {
 }
 
 /**
- * The window's zoom over `element`, as on-screen px per layout px: a rect is
- * on-screen px, and a length or scroll amount inside the zoom is layout px.
- */
-function scaleOf(element: HTMLElement, rect: DOMRect): number {
-  return element.offsetHeight > 0 ? rect.height / element.offsetHeight : 1;
-}
-
-/**
  * The box around every row of a stop, set off from them, where `content`
- * draws it. Layout px, as the window's zoom leaves the ring's own lengths.
+ * draws it.
  */
 function ringBoxOf(stop: HTMLElement[], content: HTMLElement): RingBox {
   const origin = content.getBoundingClientRect();
-  const scale = scaleOf(content, origin);
   const rects = stop.map((element) => element.getBoundingClientRect());
   const top = Math.min(...rects.map((rect) => rect.top));
   const bottom = Math.max(...rects.map((rect) => rect.bottom));
   const left = Math.min(...rects.map((rect) => rect.left));
   const right = Math.max(...rects.map((rect) => rect.right));
   return {
-    height: (bottom - top) / scale + RING_OFFSET * 2,
-    left: (left - origin.left) / scale - RING_OFFSET,
-    top: (top - origin.top) / scale - RING_OFFSET,
-    width: (right - left) / scale + RING_OFFSET * 2,
+    height: bottom - top + RING_OFFSET * 2,
+    left: left - origin.left - RING_OFFSET,
+    top: top - origin.top - RING_OFFSET,
+    width: right - left + RING_OFFSET * 2,
   };
 }
 
@@ -260,14 +251,11 @@ function bringIntoView(stop: HTMLElement[]) {
   if (!first || !last || !viewport) {
     return;
   }
-  // From the pane's top, in layout px, as scrolling takes them.
+  // From the pane's top.
   const pane = viewport.getBoundingClientRect();
-  const scale = scaleOf(viewport, pane);
   const height = viewport.offsetHeight;
-  const top =
-    (first.getBoundingClientRect().top - pane.top) / scale - EDGE_ROOM;
-  const bottom =
-    (last.getBoundingClientRect().bottom - pane.top) / scale + EDGE_ROOM;
+  const top = first.getBoundingClientRect().top - pane.top - EDGE_ROOM;
+  const bottom = last.getBoundingClientRect().bottom - pane.top + EDGE_ROOM;
   if (bottom - top > height || top < 0) {
     viewport.scrollBy({ top });
   } else if (bottom > height) {

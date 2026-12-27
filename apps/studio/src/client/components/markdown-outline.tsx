@@ -1,4 +1,3 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import {
   type OutlineHeading,
   type OutlineLayout,
@@ -16,7 +15,6 @@ import {
 import { cn } from "@/client/lib/utils";
 import { CaretLineLeftIcon } from "@phosphor-icons/react/CaretLineLeft";
 import { CaretLineRightIcon } from "@phosphor-icons/react/CaretLineRight";
-import { useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { MarkdownFind } from "./markdown-find";
@@ -187,13 +185,7 @@ function MarkdownOutline({
   scrollElement: HTMLElement | null;
   variant: "column" | "rail";
 }) {
-  const zoom = useAtomValue(zoomAtom);
-  const spied = useActiveHeading(
-    headings,
-    scrollElement,
-    // The hook measures in on-screen px.
-    ACTIVE_TOLERANCE * zoom,
-  );
+  const spied = useActiveHeading(headings, scrollElement, ACTIVE_TOLERANCE);
   // The entry just jumped to, held until the reader scrolls on their own. The
   // spy alone would mark the wrong entry after a jump to a heading near the
   // end: the document ends before that heading can reach the top, and at the
@@ -278,11 +270,10 @@ function MarkdownOutline({
     }
     const viewport = scrollElement.getBoundingClientRect();
     const rect = heading.element.getBoundingClientRect();
-    // The rect delta is on-screen px and `scrollTop` is layout px.
     const target = Math.max(
       0,
       scrollElement.scrollTop +
-        (rect.top - viewport.top) / zoom -
+        (rect.top - viewport.top) -
         HEADING_SCROLL_MARGIN,
     );
     setSelected(index);

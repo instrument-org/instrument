@@ -3,7 +3,6 @@ import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-contr
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { guestBottomCorners } from "@/client/lib/guest-bottom-radius";
 import { logger } from "@/client/lib/logger";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { type ReferenceElement } from "@floating-ui/dom";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -1449,10 +1448,7 @@ function HeaderCell({
         {sorted === "desc" && <CaretDownIcon className="size-3 shrink-0" />}
       </button>
       {/* Dragging the edge resizes; the handle is the full height of the
-          header so it can be grabbed without aiming. The drag is the grid's
-          own rather than the table's resize handler, which adds the
-          pointer's on-screen px to a width in layout px and so outruns the
-          pointer under the app's zoom. */}
+          header so it can be grabbed without aiming. */}
       <div
         className="absolute inset-y-0 right-0 w-1 cursor-col-resize touch-none hover:bg-brand-500/60"
         onDoubleClick={() => {
@@ -1463,11 +1459,10 @@ function HeaderCell({
           event.preventDefault();
           const handle = event.currentTarget;
           handle.setPointerCapture(event.pointerId);
-          const zoom = cssZoomOf(handle);
           const startX = event.clientX;
           const startSize = column.getSize();
           const move = (moved: PointerEvent) => {
-            onResize(startSize + (moved.clientX - startX) / zoom);
+            onResize(startSize + moved.clientX - startX);
           };
           const end = () => {
             handle.removeEventListener("pointermove", move);

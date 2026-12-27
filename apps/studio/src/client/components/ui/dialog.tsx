@@ -20,7 +20,7 @@ import {
   useDialogWindowHold,
   useDialogWindowState,
 } from "@/client/components/ui/dialog-window-hold";
-import { dialogMaxSize, useAppZoomStyle } from "@/client/hooks/use-app-zoom";
+import { dialogMaxSize } from "@/client/lib/window-max-size";
 import { useCoversGuests } from "@/client/hooks/use-covers-guests";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -153,11 +153,11 @@ function DialogContent({
           content.current = node;
           return rememberFocus(node, ref);
         }}
-        style={useAppZoomStyle({
+        style={{
           ...style,
           maxHeight: dialogMaxSize("height", maxHeight),
           maxWidth: dialogMaxSize("width", maxWidth),
-        })}
+        }}
         {...props}
       >
         <DialogCloseContext value={close}>{children}</DialogCloseContext>

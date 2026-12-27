@@ -32,6 +32,7 @@ import {
   type LoadState,
   nextLoad,
 } from "@/client/lib/load-stage";
+import { inPage, pageZoom } from "@/client/lib/page-zoom";
 import { rpcClient } from "@/client/rpc/client";
 import {
   BROWSER_GUEST_VIEWPORT,
@@ -70,7 +71,8 @@ const RECONNECT_DELAY_MS = 500;
 // nothing downstream can tell a cropped frame from a whole one. The exact bound
 // is `v + 2 * ceil(0.15 * v)`, never below `1.3v`, so flooring the product stays
 // under it and absorbs device-pixel rounding as well. The viewport it follows is
-// this window's, not the OS window's, which is why `innerWidth` is the input.
+// this window's, not the OS window's, which is why `innerWidth` is the input,
+// times the page's zoom as every size here is (see below).
 // See docs/findings/browser-guest-raster-cap.md.
 const GUEST_RASTER_BUDGET = 1.3;
 
@@ -97,7 +99,10 @@ const GUEST_RASTER_BUDGET = 1.3;
  * A host shows its guest only while its own surface is on screen (a task's
  * browser panel while its tab is the foreground tab, see use-active-tab) and
  * parks it otherwise; hosts on screen together each show their own, stacked
- * by the `layer` they hand showOverSlot. The main process owns guest existence
+ * by the `layer` they hand showOverSlot. Every size and place here is in the
+ * window's own px, which the guests are laid out in and main reads: the page's
+ * px times its zoom (`pageZoom`), which `inPage` writes as a style
+ * of the page's. The main process owns guest existence
  * via the desired-targets stream; the host slot only toggles paint-host vs
  * visible. Hiding/closing the slot never disposes a guest.
  */
@@ -520,9 +525,8 @@ export function getGuest(targetId: BrowserTargetId): GuestHandle | null {
 }
 
 /**
- * Where a point in a target's page, in the page's own pixels, stands in the
- * window, for an overlay keeping clear of the pointer: a page laid out wider
- * than its slot and zoomed out to fit draws its pixels smaller. Null while
+ * Where a point in a target's page, in the window's px from its corner,
+ * stands in this one, for an overlay keeping clear of the pointer. Null while
  * the target has no guest.
  */
 export function pagePointInWindow(
@@ -534,8 +538,8 @@ export function pagePointInWindow(
     return null;
   }
   const page = webview.getBoundingClientRect();
-  const scale = webview.offsetWidth > 0 ? page.width / webview.offsetWidth : 1;
-  return { x: page.left + point.x * scale, y: page.top + point.y * scale };
+  const zoom = pageZoom();
+  return { x: page.left + point.x / zoom, y: page.top + point.y / zoom };
 }
 
 /**
@@ -850,8 +854,8 @@ export function setPaintHost(targetId: BrowserTargetId, owner: symbol) {
 }
 
 /**
- * Show the guest over a host slot, sized to the slot's measured bounds so it
- * fills dynamically (no letterbox). Resizing/moving a painted guest keeps it
+ * Show the guest over a host slot, sized to the slot's bounds, in the window's
+ * px, so it fills dynamically (no letterbox). Resizing/moving a painted guest keeps it
  * alive, so this can fire freely on every resize. No-ops if the guest doesn't
  * exist (the main process owns creation via the desired-targets stream).
  * Records `owner`'s claim on the guest, which holds until setPaintHost
@@ -1220,7 +1224,7 @@ function applyPaintHost(pooled: PooledWebview) {
   Object.assign(container.style, {
     borderRadius: "",
     contain: "layout paint size style",
-    height: `${height}px`,
+    height: inPage(height),
     left: "0",
     opacity: PARKED_OPACITY,
     overflow: "hidden",
@@ -1231,7 +1235,7 @@ function applyPaintHost(pooled: PooledWebview) {
     // A sleeping guest is hidden outright, which stops it drawing; main has
     // turned its background throttling back on to go with it.
     visibility: pooled.asleep ? "hidden" : "visible",
-    width: `${width}px`,
+    width: inPage(width),
     willChange: "transform",
     zIndex: String(WINDOW_LAYERS.parked),
   } satisfies Partial<CSSStyleDeclaration>);
@@ -1243,13 +1247,13 @@ function applyPaintHost(pooled: PooledWebview) {
 
   Object.assign(webview.style, {
     borderRadius: "",
-    height: `${height}px`,
+    height: inPage(height),
     left: "",
     position: "",
     top: "",
     transform: "",
     transformOrigin: "",
-    width: `${width}px`,
+    width: inPage(width),
   } satisfies Partial<CSSStyleDeclaration>);
 }
 
@@ -1651,11 +1655,12 @@ function guestHandle(
   };
 }
 
-/** The largest guest, in CSS px, this window can rasterize in full. */
+/** The largest guest this window can rasterize in full. */
 function maxRasterSize() {
+  const zoom = pageZoom();
   return {
-    height: Math.floor(window.innerHeight * GUEST_RASTER_BUDGET),
-    width: Math.floor(window.innerWidth * GUEST_RASTER_BUDGET),
+    height: Math.floor(window.innerHeight * zoom * GUEST_RASTER_BUDGET),
+    width: Math.floor(window.innerWidth * zoom * GUEST_RASTER_BUDGET),
   };
 }
 
@@ -1778,9 +1783,10 @@ function clipInset(bounds: Bounds, clip: Bounds): string {
   const left = Math.max(0, clip.x - bounds.x);
   const bottom = Math.max(0, bounds.y + bounds.height - (clip.y + clip.height));
   const right = Math.max(0, bounds.x + bounds.width - (clip.x + clip.width));
-  return top + left + bottom + right === 0
+  // Under a hundredth is what a zoom's rounding leaves of none.
+  return top + left + bottom + right < 0.01
     ? ""
-    : `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+    : `inset(${[top, right, bottom, left].map(inPage).join(" ")})`;
 }
 
 /** Puts the guest in the frontmost slot asking for it, or parks it when none is. */
@@ -1866,16 +1872,16 @@ function placeGuest(targetId: BrowserTargetId) {
     borderRadius: corners,
     clipPath: clip === undefined ? "" : clipInset(bounds, clip),
     contain: "layout paint size style",
-    height: `${bounds.height}px`,
-    left: `${bounds.x}px`,
+    height: inPage(bounds.height),
+    left: inPage(bounds.x),
     opacity: pooled.blankStart ? PARKED_OPACITY : "1",
     overflow: "hidden",
     pointerEvents: takesPointer ? "auto" : "none",
     position: "fixed",
-    top: `${bounds.y}px`,
+    top: inPage(bounds.y),
     transform: "",
     visibility: "visible",
-    width: `${bounds.width}px`,
+    width: inPage(bounds.width),
     willChange: "",
     zIndex: String(layer),
   } satisfies Partial<CSSStyleDeclaration>);
@@ -1883,24 +1889,24 @@ function placeGuest(targetId: BrowserTargetId) {
   if (renderedSize) {
     Object.assign(webview.style, {
       borderRadius: "",
-      height: `${renderedSize.height}px`,
-      left: `${(bounds.width - renderedSize.width) / 2}px`,
+      height: inPage(renderedSize.height),
+      left: inPage((bounds.width - renderedSize.width) / 2),
       position: "absolute",
-      top: `${(bounds.height - renderedSize.height) / 2}px`,
+      top: inPage((bounds.height - renderedSize.height) / 2),
       transform: "",
       transformOrigin: "",
-      width: `${renderedSize.width}px`,
+      width: inPage(renderedSize.width),
     } satisfies Partial<CSSStyleDeclaration>);
   } else {
     Object.assign(webview.style, {
       borderRadius: corners,
-      height: `${bounds.height}px`,
+      height: inPage(bounds.height),
       left: "",
       position: "",
       top: "",
       transform: "",
       transformOrigin: "",
-      width: `${bounds.width}px`,
+      width: inPage(bounds.width),
     } satisfies Partial<CSSStyleDeclaration>);
   }
 }

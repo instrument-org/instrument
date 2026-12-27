@@ -1,5 +1,4 @@
-import { zoomedRadius } from "@/client/lib/guest-bottom-radius";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
+import { pageZoom } from "@/client/lib/page-zoom";
 import { setPaintHost, showOverSlot } from "@/client/lib/browser-pool";
 import {
   slotTakesPointer,
@@ -17,8 +16,18 @@ interface DeviceEmulation {
   width: number;
 }
 
-/** A box in the window's on-screen px. */
+/** A box in the page's px. */
 type ClipBox = Record<"height" | "width" | "x" | "y", number>;
+
+/** A box of the page's in the window's px, which the pool places pages in. */
+function inWindow({ height, width, x, y }: ClipBox, zoom: number): ClipBox {
+  return {
+    height: height * zoom,
+    width: width * zoom,
+    x: x * zoom,
+    y: y * zoom,
+  };
+}
 
 /**
  * What of a slot shows, where it is inside a scroller that moves it
@@ -141,18 +150,19 @@ export function useBrowserSlot({
     let placed = "";
     let takesPointer = true;
     const measure = () => {
-      const rect = slot.getBoundingClientRect();
+      const zoom = pageZoom();
+      const bounds = inWindow(slot.getBoundingClientRect(), zoom);
       // Looked up at each measure, since the panel around the slot is moved
       // from one host to another without being drawn again.
       const seen = guestClipOf(slot);
-      if (rect.width > 0 && rect.height > 0) {
+      if (bounds.width > 0 && bounds.height > 0) {
         const device =
           emulatedDeviceWidth && emulatedDeviceHeight
             ? {
                 height: emulatedDeviceHeight,
                 scale: Math.min(
-                  rect.width / emulatedDeviceWidth,
-                  rect.height / emulatedDeviceHeight,
+                  bounds.width / emulatedDeviceWidth,
+                  bounds.height / emulatedDeviceHeight,
                   1,
                 ),
                 width: emulatedDeviceWidth,
@@ -161,14 +171,12 @@ export function useBrowserSlot({
         const style = getComputedStyle(slot);
         // A frame around the slot says how round its bottom corners are
         // through `--guest-bottom-radius`; unsaid, the pool's own default.
-        // The guest is on the body, outside the zoom the frame is drawn at.
-        const radius = zoomedRadius(
-          style.getPropertyValue("--guest-bottom-radius"),
-          cssZoomOf(slot),
-        );
+        const radius =
+          style.getPropertyValue("--guest-bottom-radius").trim() || undefined;
         takesPointer = slotTakesPointer(slot);
         const place = JSON.stringify([
-          rect,
+          zoom,
+          bounds,
           seen,
           device,
           radius,
@@ -180,12 +188,7 @@ export function useBrowserSlot({
         placed = place;
         showOverSlot(
           targetId,
-          {
-            height: rect.height,
-            width: rect.width,
-            x: rect.x,
-            y: rect.y,
-          },
+          bounds,
           slotOwner,
           device
             ? {
@@ -195,9 +198,7 @@ export function useBrowserSlot({
             : null,
           layer,
           radius,
-          seen
-            ? { height: seen.height, width: seen.width, x: seen.x, y: seen.y }
-            : undefined,
+          seen && inWindow(seen, zoom),
           layoutWidth,
           takesPointer,
         );

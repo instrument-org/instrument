@@ -25,15 +25,13 @@ const seen = () => {
   return { selectedId, tabs: tabs.map((tab) => tab.id) };
 };
 
-/** Lays the strip's tabs out 100px wide each, as the layout has them, at a zoom. */
-function layOutStrip(ids: string[], zoom = 1) {
+/** Lays the strip's tabs out 100px wide each, as the layout has them. */
+function layOutStrip(ids: string[]) {
   document.body.innerHTML = `<div data-app-tab-strip><div role="tablist">${ids
     .map((id) => `<div data-tab-key="${id}"></div>`)
     .join("")}</div></div>`;
   const list = document.querySelector("[role=tablist]") as HTMLElement;
-  Object.defineProperty(list, "offsetWidth", { value: 1000 });
-  list.getBoundingClientRect = () =>
-    ({ left: 0, width: 1000 * zoom }) as DOMRect;
+  list.getBoundingClientRect = () => ({ left: 0, width: 1000 }) as DOMRect;
   document.querySelectorAll("[data-tab-key]").forEach((element, index) => {
     Object.defineProperty(element, "offsetLeft", { value: index * 100 });
     Object.defineProperty(element, "offsetWidth", { value: 100 });
@@ -131,12 +129,6 @@ describe("where a held tab stands along a strip", () => {
     );
   });
 
-  it("reads the pointer in on-screen px, at any zoom", () => {
-    layOutStrip(["a", "b", "c"], 2);
-    expect(stripIndexAt(110, store.get(appTabsAtom).tabs, asId("a"))).toBe(0);
-    expect(stripIndexAt(120, store.get(appTabsAtom).tabs, asId("a"))).toBe(1);
-  });
-
   it("takes the tabs where a row that scrolls has moved them", () => {
     document.body.innerHTML = `<div data-app-tab-strip><div role="tablist"><div data-strip-scroller>${[
       "a",
@@ -146,7 +138,6 @@ describe("where a held tab stands along a strip", () => {
       .map((id) => `<div data-tab-key="${id}"></div>`)
       .join("")}</div></div></div>`;
     const list = document.querySelector("[role=tablist]") as HTMLElement;
-    Object.defineProperty(list, "offsetWidth", { value: 150 });
     list.getBoundingClientRect = () => ({ left: 0, width: 150 }) as DOMRect;
     const scroller = document.querySelector(
       "[data-strip-scroller]",

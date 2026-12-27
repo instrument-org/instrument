@@ -11,7 +11,7 @@ const ZOOM_LADDER_PERCENTS = [
 /**
  * The next zoom factor when stepping in/out from `factor`, snapping to the
  * neighboring ladder rung within [min, max] and clamping at the ends. Works in
- * factor units (1 = 100%) to match CSS `zoom` and Electron's `setZoomFactor`.
+ * factor units (1 = 100%) to match Electron's `setZoomFactor`.
  */
 export function steppedZoom({
   direction,

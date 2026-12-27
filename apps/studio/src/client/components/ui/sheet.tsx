@@ -1,4 +1,3 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useCoversGuests } from "@/client/hooks/use-covers-guests";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -31,9 +30,6 @@ function SheetContent({
       <SheetPrimitive.Content
         className={cn(
           "fixed z-(--layer-menu) flex flex-col gap-4 bg-background shadow-float-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
-          // `w-3/4` is a percentage, so it already resolves in the panel's own
-          // zoomed units and keeps it on-screen at any zoom; the max-width is an
-          // intrinsic size and stays undivided (see useAppZoomStyle).
           side === "right" &&
             "inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-96",
           side === "left" &&
@@ -45,7 +41,7 @@ function SheetContent({
           className,
         )}
         data-slot="sheet-content"
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       >
         {children}

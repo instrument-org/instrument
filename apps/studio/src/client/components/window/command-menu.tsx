@@ -2464,7 +2464,7 @@ function CommandMenuBody({
             value={search}
           />
           <CommandMenuList
-            className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
+            className="max-h-[min(30rem,calc(100vh-132px))]"
             held={held}
             isBang={isBang}
             itemClassName="py-2"
@@ -2516,7 +2516,6 @@ function ResultRows({
     getScrollElement: () => parentRef.current,
     // Rows on the first render, before the scroller is measured.
     initialRect: { height: 512, width: 0 },
-    // Layout px, not the on-screen rect: the menu sits inside CSS `zoom`.
     measureElement: (el) => el.offsetHeight,
     overscan: 8,
   });

@@ -1,5 +1,4 @@
 import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -38,11 +37,7 @@ function SelectContent({
       <SelectPrimitive.Content
         align={align}
         className={cn(
-          // Radix measures `--radix-*` sizing vars in already-zoomed rendered
-          // pixels; this content self-applies CSS `zoom` (useAppZoomStyle), so
-          // divide them by `--content-zoom` to cancel the double-count (otherwise
-          // the max-height is scaled twice and the list overflows off-screen).
-          "relative z-(--layer-menu) max-h-[calc(var(--radix-select-content-available-height)/var(--content-zoom))] min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover text-popover-foreground shadow-float-sm scroll-fade-none",
+          "relative z-(--layer-menu) max-h-(--radix-select-content-available-height) min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover text-popover-foreground shadow-float-sm scroll-fade-none",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className,
@@ -54,7 +49,7 @@ function SelectContent({
         }}
         position={position}
         ref={(element) => rememberFocus(element, ref)}
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       >
         <SelectScrollUpButton />
@@ -62,7 +57,7 @@ function SelectContent({
           className={cn(
             "p-1",
             position === "popper" &&
-              "h-[calc(var(--radix-select-trigger-height)/var(--content-zoom))] w-full min-w-[calc(var(--radix-select-trigger-width)/var(--content-zoom))] scroll-my-1",
+              "h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1",
           )}
         >
           {children}

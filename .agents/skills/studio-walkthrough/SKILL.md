@@ -89,7 +89,7 @@ node $W check ~/walkthroughs/my-feature/video/walkthrough-clip.mp4
 | length | 9 s | the whole clip |
 | text | 8.5 px | Studio's body text as shown, wherever the hand or a key acts |
 
-A clip has to say where in the app it is without its title, and a frame cropped to the feature's box never does. Text shows at 14 × UI zoom × camera zoom × 448 ÷ window width, so a clip opens wide and pushes in only as far as the text needs:
+A clip has to say where in the app it is without its title, and a frame cropped to the feature's box never does. Text shows at 14 × UI zoom × camera zoom × 448 ÷ window width, and a box is in the page's px, which the UI zoom divides the window by (826 across at 1.5 in a 1240-pixel window), so a clip opens wide and pushes in only as far as the text needs:
 
 - **Raise the app's UI zoom** before the take: `await uiZoom(app, 1.5)`. Use 1.25 where 1.5 truncates the thing being shown.
 - **Open wide, then push in.** `recordClip` opens on the whole window (or `wide`, a box or target), holds 0.4 s, and pushes in on `close` as the hand sets off; the hand acts once the push lands, so the text check measures the framing the viewer reads. `close` is the side or pane the feature is in, and the sidebar when that is where it lives, never the feature's box alone: at UI zoom 1.5 in a 1240-pixel window a push of 1.2x to 1.5x reads at 9 to 11 px, and a push past 2x crops away where you are.
@@ -101,8 +101,8 @@ A clip has to say where in the app it is without its title, and a frame cropped 
     const row = await settled(app, `...`); // what the framing depends on
     return recordClip(app, args, {
       title: "Name a tab group",
-      close: { x: 0, y: row.y - 220, w: 760, h: 507 }, // the sidebar around the row
-      pointer: { x: row.x + 150, y: row.y + 90 },     // where the hand waits
+      close: { x: 0, y: row.y - 150, w: 507, h: 338 }, // the sidebar around the row
+      pointer: { x: row.x + 100, y: row.y + 60 },     // where the hand waits
     }, async (act) => {
       await act.click({ selector: "[data-group-row]" }, { right: true });
       // ...

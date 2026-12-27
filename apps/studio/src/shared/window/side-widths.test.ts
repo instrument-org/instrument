@@ -133,14 +133,13 @@ describe("scrollToShow", () => {
 });
 
 describe("pushedRails", () => {
-  // A row from 240 sharing 1000 at zoom 1: the left side stops at 560 and
+  // A row from 240 sharing 1000: the left side stops at 560 and
   // pushes at 500, the right side stops at 920 and pushes at 980.
   const pushes = gutterPushesAt({
     leftRail: 320,
     rightRail: 264,
     room: 1000,
     rowLeft: 240,
-    zoom: 1,
   });
 
   it("plays a drag left past the push and back", () => {
@@ -188,7 +187,6 @@ describe("pushedRails", () => {
       rightRail: undefined,
       room: 1000,
       rowLeft: 0,
-      zoom: 1,
     });
     expect(pushedRails(leftOnly, 2000, { left: false, right: false })).toEqual({
       left: false,
@@ -199,24 +197,11 @@ describe("pushedRails", () => {
       rightRail: 264,
       room: 600,
       rowLeft: 0,
-      zoom: 1,
     });
     expect(pushedRails(narrow, -1000, { left: false, right: false })).toEqual({
       left: false,
       right: false,
     });
-  });
-
-  it("measures the floor and the push in layout px at a zoom", () => {
-    expect(
-      gutterPushesAt({
-        leftRail: 320,
-        rightRail: undefined,
-        room: 1000,
-        rowLeft: 100,
-        zoom: 2,
-      }).left,
-    ).toEqual({ push: 620, stop: 740, width: 320 });
   });
 });
 
@@ -226,7 +211,6 @@ describe("gutterSettledAt", () => {
     rightRail: 264,
     room: 1000,
     rowLeft: 240,
-    zoom: 1,
   });
 
   it.each([

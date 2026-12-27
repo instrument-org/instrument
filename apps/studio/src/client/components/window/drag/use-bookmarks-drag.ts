@@ -174,13 +174,10 @@ function bookmarkIndexAt(
 
 /**
  * The marks of a row other than what is held, each where it starts, and how
- * far along the row a point is, all in layout px.
+ * far along the row a point is.
  */
 function marksOf(point: Point, row: HTMLElement, held: readonly string[]) {
-  const bounds = row.getBoundingClientRect();
-  // On screen px from layout px, which differ by the window's zoom.
-  const zoom = row.offsetWidth > 0 ? bounds.width / row.offsetWidth : 1;
-  const along = (point.x - bounds.left) / zoom;
+  const along = point.x - row.getBoundingClientRect().left;
   return { along, marks: marksBesides(row, held) };
 }
 

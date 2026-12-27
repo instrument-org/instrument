@@ -67,7 +67,7 @@ const SETTLE_MAX_MS = 4000;
  * reader's input, a send, or a command (`policy.ts`).
  *
  * Positions are read from layout offsets rather than rects, so a transform on
- * the content (the send's slide) and the window's zoom never enter them.
+ * the content (the send's slide) never enters them.
  */
 export class ScrollOwner {
   private mode: ScrollMode = { kind: "follow" };

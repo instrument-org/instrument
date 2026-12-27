@@ -458,7 +458,6 @@ function useSkim({
       return undefined;
     }
     const frame = event.currentTarget.getBoundingClientRect();
-    // On-screen px both, so the share across is the same at any zoom.
     return (
       Math.round(
         skimTime({
@@ -491,7 +490,6 @@ function useSkim({
         return;
       }
       const frame = event.currentTarget;
-      // Layout px, which the frame's background is drawn in at any zoom.
       setBox({ height: frame.offsetHeight, width: frame.offsetWidth });
       setTime(at);
       window.clearTimeout(restTimer.current);

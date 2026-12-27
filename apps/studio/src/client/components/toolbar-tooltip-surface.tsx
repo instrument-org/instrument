@@ -1,9 +1,7 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { showsFocusRing } from "@/client/lib/focus-ring";
 import { cn } from "@/client/lib/utils";
-import { useAtomValue } from "jotai";
 import {
   createContext,
   type ReactNode,
@@ -341,16 +339,12 @@ export function useSharedTooltipTrigger(
 }
 
 /**
- * The tooltip itself, portalled with the window's other floating content. Its
- * position is on-screen px, since the portal target cancels the window's zoom,
- * and the box inside carries the zoom, so its width is its own layout px.
- * Placed by its left edge with an explicit width, so moving the edge and the
+ * The tooltip itself, portalled with the window's other floating content. Placed by its left edge with an explicit width, so moving the edge and the
  * width over the same time keeps a centered one centered under the control
  * all the way. Its height follows what it shows at once.
  */
 function SharedTooltipSurface({ shown }: { shown: Shown }) {
   const container = usePortalContainer();
-  const zoom = useAtomValue(zoomAtom);
   const { top: bandDepth } = useChromeCollisionPadding();
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -369,37 +363,32 @@ function SharedTooltipSurface({ shown }: { shown: Shown }) {
     const placeBox = () => {
       // The box is border-box, so its width has its border in it.
       const width = content.offsetWidth + box.offsetWidth - box.clientWidth;
-      const onScreenWidth = width * zoom;
-      const onScreenHeight =
-        (content.offsetHeight + box.offsetHeight - box.clientHeight) * zoom;
+      const height = content.offsetHeight + box.offsetHeight - box.clientHeight;
       const control = shown.trigger.getBoundingClientRect();
       const fitX = (left: number) =>
-        Math.min(
-          Math.max(left, EDGE),
-          window.innerWidth - EDGE - onScreenWidth,
-        );
+        Math.min(Math.max(left, EDGE), window.innerWidth - EDGE - width);
       let x: number;
       let y: number;
       if (shown.look.side === "right") {
         x = fitX(control.right + SIDE_OFFSET);
         const wantedTop =
           shown.look.align === "center"
-            ? control.top + control.height / 2 - onScreenHeight / 2
+            ? control.top + control.height / 2 - height / 2
             : control.top;
         y = Math.max(
           bandDepth,
-          Math.min(wantedTop, window.innerHeight - EDGE - onScreenHeight),
+          Math.min(wantedTop, window.innerHeight - EDGE - height),
         );
       } else {
         x = fitX(
           shown.look.align === "center"
-            ? control.left + control.width / 2 - onScreenWidth / 2
+            ? control.left + control.width / 2 - width / 2
             : control.left,
         );
         const below = control.bottom + SIDE_OFFSET;
         y =
-          below + onScreenHeight > window.innerHeight - EDGE
-            ? Math.max(bandDepth, control.top - SIDE_OFFSET - onScreenHeight)
+          below + height > window.innerHeight - EDGE
+            ? Math.max(bandDepth, control.top - SIDE_OFFSET - height)
             : below;
       }
       setPlace((before) =>
@@ -417,7 +406,7 @@ function SharedTooltipSurface({ shown }: { shown: Shown }) {
     return () => {
       observer.disconnect();
     };
-  }, [shown, zoom, bandDepth]);
+  }, [shown, bandDepth]);
 
   const glides =
     shown.glides &&
@@ -445,7 +434,6 @@ function SharedTooltipSurface({ shown }: { shown: Shown }) {
         style={{
           transition: glides ? `width ${GLIDE}` : FADE_IN,
           width: place?.width,
-          zoom: zoom === 1 ? undefined : zoom,
         }}
       >
         <div className="w-max max-w-80" ref={contentRef}>

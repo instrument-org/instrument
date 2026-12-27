@@ -684,8 +684,7 @@ export function flashTabOnceDrawn(tab: { id: string }) {
 /**
  * Scrolls a tab's place in the row (from `tabStripLayout`) clear of its ends
  * and of their fades, which are there only where the row goes on: at its very
- * end the scroll stops short, with the padding's room left. Offsets are layout
- * px, which is what scrollLeft is in under the window's zoom.
+ * end the scroll stops short, with the padding's room left.
  */
 function showTab(
   list: HTMLElement | null,
@@ -1168,8 +1167,7 @@ function TabTooltipCard({
 }
 
 /**
- * How far a tab moves, in the layout px a transform is in, for its left edge to
- * stand at an on-screen point, or as near as the row, which cuts off anything past
+ * How far a tab moves for its left edge to stand at a point across the window, or as near as the row, which cuts off anything past
  * its ends, lets it. `place` is where the row has it this frame, which its
  * offset, drawn the frame before, would trail while it moves.
  */
@@ -1183,15 +1181,13 @@ function offsetToStandAt(
     return 0;
   }
   const { left: listLeft, width } = list.getBoundingClientRect();
-  // On screen px from layout px, which differ by the window's zoom.
-  const zoom = width / list.offsetWidth;
   // In a row that scrolls, where the scroll has moved it, which its offset
   // leaves out.
   const scroller = element.closest<HTMLElement>("[data-strip-scroller]");
   const scrolled =
     scroller && list.contains(scroller) ? scroller.scrollLeft : 0;
   const box = leftInList(element, list) - element.offsetLeft;
-  const standsAt = listLeft + (box + place.left - scrolled) * zoom;
-  const farthest = listLeft + width - place.width * zoom;
-  return (clamp(left, listLeft, farthest) - standsAt) / zoom;
+  const standsAt = listLeft + box + place.left - scrolled;
+  const farthest = listLeft + width - place.width;
+  return clamp(left, listLeft, farthest) - standsAt;
 }

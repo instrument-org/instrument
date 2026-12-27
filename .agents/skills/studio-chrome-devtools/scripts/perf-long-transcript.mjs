@@ -483,10 +483,7 @@ const PAGE_HELPERS = String.raw`(() => {
       };
     },
     setZoom(zoom) {
-      const root = [...document.querySelectorAll("div[style]")].find((element) =>
-        element.style.getPropertyValue("--app-zoom"),
-      );
-      root?.style.setProperty("--app-zoom", String(zoom));
+      window.api.keptState.set("view", "zoom.v1", zoom);
     },
     async toEnd() {
       const view = viewport();

@@ -78,8 +78,8 @@ function flyFrom(before: HTMLElement, root: HTMLElement) {
     const own = piece.getBoundingClientRect();
     const to = boxOf(root, name, piece);
     const from = boxOf(before, name, source);
-    // Rects are on-screen px; the piece moves in its own layout px, which a
-    // scaled picture or the window's zoom make different.
+    // Rects are as drawn; the piece moves in its own layout px, which a
+    // scaled picture makes different.
     const perScreenPx = piece.offsetWidth / own.width;
     const dx = (from.x + from.width / 2 - (to.x + to.width / 2)) * perScreenPx;
     const dy =

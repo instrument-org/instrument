@@ -116,9 +116,7 @@ function loadMath(): Promise<Pele.MathResolver> {
  *
  * MathML rather than KaTeX's HTML, because MathML needs no stylesheet: the
  * label ends up inside an SVG, and the large panel shows that SVG in an `img`,
- * where none of the page's CSS reaches. Measured in a probe on the body, which
- * sits outside the app's zoom, so the size is in the same units pele lays out
- * in.
+ * where none of the page's CSS reaches. Measured in a probe on the body.
  */
 function typesetLabel(
   typeset: typeof renderToString,

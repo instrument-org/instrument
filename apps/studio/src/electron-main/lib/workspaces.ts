@@ -732,7 +732,9 @@ export function workspaceDbFileOf(machineDir: string): string {
 export function writeJsonAtomic(filePath: string, value: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const temporary = `${filePath}.tmp-${process.pid.toString()}`;
-  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, {
+    flush: true,
+  });
   fs.renameSync(temporary, filePath);
 }
 

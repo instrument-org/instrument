@@ -383,7 +383,10 @@ export function sealedFile(log: { error: (...data: unknown[]) => void }): {
       const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
       await fs.promises.mkdir(path.dirname(file), { recursive: true });
       try {
-        await fs.promises.writeFile(temporary, text, { mode: 0o600 });
+        await fs.promises.writeFile(temporary, text, {
+          flush: true,
+          mode: 0o600,
+        });
         if (write !== latest) {
           return false;
         }

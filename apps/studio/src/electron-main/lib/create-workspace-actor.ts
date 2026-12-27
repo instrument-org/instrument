@@ -134,7 +134,6 @@ import { noop } from "radashi";
 import { createActor, fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
-import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookies } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { pagePictures, pdfOfPage } from "./print-preview";
@@ -578,10 +577,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // thread stuck, the quit watchdog ends main and the host's own
           // watch on main ends it.
           workspaceHost?.kill();
-          // app.exit skips everything after it, so what the windows wrote in
-          // the last moments goes to disk here: the tab groups and status
-          // too, where the teardown ran out before the copier's last send.
-          flushKeptState();
+          // app.exit skips everything after it, so what is still waiting goes
+          // to disk here: the tab groups and status too, where the teardown
+          // ran out before the copier's last send.
           saveUnsavedDrafts();
           writeTabGroupsFileNow();
           writeDeviceStatusClosed();

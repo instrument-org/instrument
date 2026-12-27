@@ -180,12 +180,12 @@ const WRITE_DELAY_MS = 1000;
  * The tabs' histories kept on this computer across launches, in the
  * workspace's browser folder. Read once, as the first tab comes back; written
  * a beat after a page settles, off the main thread and replaced by rename, so
- * a crash mid-write leaves the last whole file. `writeNow` writes at once,
- * for a quit. A file there that the read could not open (another program
- * holding it, a folder that refuses) is never written over, since what this
- * launch would write lacks every history in it. A damaged one is copied aside
- * (`copyUnreadable`) before the first write over it, but where the person
- * keeps no history, which takes the copies made before too.
+ * a crash or a power loss mid-write leaves the last whole file. `writeNow`
+ * writes at once, for a quit. A file there that the read could not open
+ * (another program holding it, a folder that refuses) is never written over,
+ * since what this launch would write lacks every history in it. A damaged one
+ * is copied aside (`copyUnreadable`) before the first write over it, but where
+ * the person keeps no history, which takes the copies made before too.
  */
 export function createSavedHistories({
   fileOf,
@@ -254,6 +254,7 @@ export function createSavedHistories({
           await fs.promises.writeFile(
             temporary,
             savedHistoriesText(histories()),
+            { flush: true },
           );
           if (write === writes) {
             fs.renameSync(temporary, file);
@@ -278,7 +279,9 @@ export function createSavedHistories({
         const temporary = temporaryOf(file);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         // oxlint-disable-next-line studio/no-sync-write -- the quit's last write, which has to land before the process exits
-        fs.writeFileSync(temporary, savedHistoriesText(histories));
+        fs.writeFileSync(temporary, savedHistoriesText(histories), {
+          flush: true,
+        });
         fs.renameSync(temporary, file);
       } catch (error) {
         log.warn(`Could not write the tabs' histories: ${String(error)}`);

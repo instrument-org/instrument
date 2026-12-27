@@ -91,7 +91,7 @@ const WRITE_DELAY_MS = 250;
  * the folder `dirOf` names for it. Read whole on first use; a write lands in memory
  * at once and on disk a beat later, off the main thread, each file replaced by
  * rename so a crash mid-write leaves the old file rather than half of the new
- * one. `flush` writes at once, for a quit.
+ * one. `flush` writes at once, for the process's exit.
  */
 export function createKeptStateStore(
   dirOf: (file: KeptFile) => string,
@@ -238,13 +238,14 @@ function keptFileName(file: KeptFile): string {
 }
 
 /**
- * A kept file written whole, replaced by rename so a crash mid-write leaves
- * the old file rather than half of the new one.
+ * A kept file written whole, on disk before the rename that replaces it, so a
+ * crash or a power loss mid-write leaves the old file rather than half of the
+ * new one.
  */
 function writeObject(target: string, keys: Record<string, unknown>) {
   const temporary = temporaryOf(target);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(temporary, `${JSON.stringify(keys)}\n`);
+  fs.writeFileSync(temporary, `${JSON.stringify(keys)}\n`, { flush: true });
   fs.renameSync(temporary, target);
 }
 
@@ -261,7 +262,7 @@ async function writeObjectLater(
   const text = `${JSON.stringify(keys)}\n`;
   const temporary = temporaryOf(target);
   await fs.promises.mkdir(path.dirname(target), { recursive: true });
-  await fs.promises.writeFile(temporary, text);
+  await fs.promises.writeFile(temporary, text, { flush: true });
   if (isLatest()) {
     fs.renameSync(temporary, target);
   } else {
@@ -1316,13 +1317,17 @@ export function isGroupWaitingForWindow(group: string): boolean {
   );
 }
 
-/** Writes what is still waiting, at once. The quit calls it on its way out. */
+/** Writes what is still waiting, at once. The process's exit runs it. */
 export function flushKeptState() {
   STORE?.flush();
   for (const store of windowStores.values()) {
     store.flush();
   }
 }
+
+// On process exit rather than in the quit's teardown, which a launch that
+// failed ends the app without.
+process.on("exit", flushKeptState);
 
 /**
  * The tabs a window's ask applies to, as they are kept now: the groups every

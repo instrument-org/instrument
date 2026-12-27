@@ -311,6 +311,22 @@ afterEach(() => {
   vi.doUnmock("electron");
 });
 
+it("writes what a window kept a moment before the process exits, however it ends", async () => {
+  const before = process.listeners("exit");
+  const { setKeptState, setWindowKeptState } = await launch();
+  setKeptState("view", "zoom.v1", 1.25);
+  setWindowKeptState("open", "sidebar.v1", 240);
+
+  for (const listener of process.listeners("exit")) {
+    if (!before.includes(listener)) {
+      listener(0);
+    }
+  }
+
+  expect(read("view.json")).toMatchObject({ "zoom.v1": 1.25 });
+  expect(read("windows/open.json")).toMatchObject({ "sidebar.v1": 240 });
+});
+
 it("moves no kept file's tabs when working out another's move fails", async () => {
   fs.mkdirSync(path.join(dir, "windows"));
   fs.writeFileSync(

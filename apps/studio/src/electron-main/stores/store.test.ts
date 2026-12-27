@@ -89,8 +89,7 @@ describe("remembering reads", () => {
 
   it("reads a file again that was refused, and saves over none of it", () => {
     const store = open();
-    store.set("name", "kept");
-    flushStoreWrites();
+    fs.writeFileSync(store.path, '{"name":"kept"}');
     const refused = vi.spyOn(fs, "readFileSync").mockImplementation(() => {
       throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
     });
@@ -101,6 +100,53 @@ describe("remembering reads", () => {
     store.set("list", ["a"]);
     flushStoreWrites();
     expect(open().store).toEqual({ list: ["a"], name: "kept" });
+    expect(copies()).toEqual([]);
+  });
+
+  /** Has the next read of `file` refused, as when another program holds it. */
+  const refuseNextRead = (file: string) => {
+    const read = fs.readFileSync;
+    const spy = vi.spyOn(fs, "readFileSync").mockImplementation(((
+      ...args: Parameters<typeof read>
+    ) => {
+      if (args[0] !== file) {
+        return read(...args);
+      }
+      spy.mockRestore();
+      throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
+    }) as typeof read);
+  };
+
+  it("saves over what it last wrote when the read a set makes is refused", () => {
+    const store = open();
+    store.set("name", "kept");
+    flushStoreWrites();
+
+    refuseNextRead(store.path);
+    store.set("list", ["a"]);
+    flushStoreWrites();
+
+    expect(open().store).toEqual({ list: ["a"], name: "kept" });
+    expect(copies()).toEqual([]);
+  });
+
+  it("leaves a whole file as it is when what was set was set over a refused read of it", () => {
+    const store = open();
+    fs.writeFileSync(store.path, '{"name":"from elsewhere"}');
+
+    refuseNextRead(store.path);
+    store.set("list", ["a"]);
+    const heard = vi.fn();
+    store.onDidChange("name", heard);
+    flushStoreWrites();
+
+    expect(fs.readFileSync(store.path, "utf8")).toBe(
+      '{"name":"from elsewhere"}',
+    );
+    expect(heard).toHaveBeenCalledWith("from elsewhere", "first");
+    store.set("list", ["b"]);
+    flushStoreWrites();
+    expect(open().store).toEqual({ list: ["b"], name: "from elsewhere" });
     expect(copies()).toEqual([]);
   });
 
@@ -220,6 +266,21 @@ describe("remembering reads", () => {
       await landed(store, { name: "second" });
 
       expect(copies()).toEqual(["damaged"]);
+    });
+
+    it("drops what was set over a refused read of a whole file, a beat later", async () => {
+      const store = open();
+      fs.writeFileSync(store.path, '{"name":"from elsewhere"}');
+
+      refuseNextRead(store.path);
+      store.set("list", ["a"]);
+      expect(store.store).toEqual({ list: ["a"], name: "first" });
+      vi.advanceTimersByTime(STORE_WRITE_DELAY_MS);
+
+      await vi.waitFor(() => {
+        expect(store.store).toEqual({ list: [], name: "from elsewhere" });
+      });
+      expect(copies()).toEqual([]);
     });
 
     it("writes nothing over a damaged file it could not copy, until it can", async () => {

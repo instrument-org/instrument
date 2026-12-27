@@ -603,7 +603,7 @@ function textIn(record: JsonRecord, field: string): string | undefined {
 }
 
 /** A file of the machine folder, empty where it is not there, failing where it cannot be read. */
-async function recordIn(file: string): Promise<JsonRecord> {
+export async function recordIn(file: string): Promise<JsonRecord> {
   const read = await readJsonRecord(file);
   if (read.kind === "unreadable") {
     throw new Error(`${path.basename(file)} could not be read`, {

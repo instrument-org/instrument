@@ -6,9 +6,9 @@ import ms from "ms";
 import path from "node:path";
 
 import { publisher } from "../../rpc/publisher";
-import { readJsonRecord, updateJsonRecord } from "../json-record-file";
+import { updateJsonRecord } from "../json-record-file";
 import { report } from "../reporter";
-import { modelPicks } from "../settings/model-picks";
+import { modelPicks, recordIn } from "../settings/model-picks";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import {
@@ -60,6 +60,9 @@ export function startMovingDefaultModel({
     getWorkspaceConfig().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.agentState,
   );
+  /** The sign-in or sign-out last followed, as `agent-state.json` has it, once that is read. */
+  let kept: undefined | { at: number | undefined };
+  /** The one last followed, kept yet or not. */
   let followed: number | undefined;
   let isClaudeKnown = false;
   let isDue = false;
@@ -75,22 +78,24 @@ export function startMovingDefaultModel({
     at,
     to,
   }: NonNullable<HostedState["hosted"]["signInChange"]>): Promise<boolean> => {
-    if (followed === undefined) {
-      const read = await readJsonRecord(file);
-      const kept = read.kind === "read" ? read.record[FIELD] : undefined;
-      followed = typeof kept === "number" ? kept : undefined;
+    if (!kept) {
+      const last = (await recordIn(file))[FIELD];
+      kept = { at: typeof last === "number" ? last : undefined };
+      followed = kept.at;
     }
-    if (at === followed) {
-      return true;
+    if (at !== followed) {
+      const isMade = await setDefaultModel({
+        replacing: to === "signed-in" ? "nothing" : "ours",
+      });
+      if (!isMade) {
+        return false;
+      }
+      followed = at;
     }
-    const isMade = await setDefaultModel({
-      replacing: to === "signed-in" ? "nothing" : "ours",
-    });
-    if (!isMade) {
-      return false;
+    if (at !== kept.at) {
+      await updateJsonRecord(file, () => ({ [FIELD]: at }));
+      kept = { at };
     }
-    followed = at;
-    await updateJsonRecord(file, () => ({ [FIELD]: at }));
     return true;
   };
 

@@ -19,6 +19,8 @@ type Provider = "claude-account" | "instrument" | "openrouter";
 const state = vi.hoisted(() => ({
   connected: [] as string[],
   failing: [] as string[],
+  isMarkUnreadable: false,
+  isMarkUnwritable: false,
   isPlatformSilent: false,
   /** The connections whose list was asked for and failed. */
   refused: [] as string[],
@@ -31,6 +33,20 @@ vi.mock(import("../reporter"), async (importOriginal) => ({
     state.reported.push(error);
   },
 }));
+vi.mock(import("../json-record-file"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    readJsonRecord: (file) =>
+      state.isMarkUnreadable
+        ? Promise.resolve({ cause: new Error("Held"), kind: "unreadable" })
+        : original.readJsonRecord(file),
+    updateJsonRecord: (file, change) =>
+      state.isMarkUnwritable && "defaultModelSignInChange" in (change({}) ?? {})
+        ? Promise.reject(new Error("Held"))
+        : original.updateJsonRecord(file, change),
+  };
+});
 vi.mock(import("../check-account"), async (importOriginal) => ({
   ...(await importOriginal()),
   checkAccountWithRequest: () => Promise.resolve({ state: "ready" as const }),
@@ -125,6 +141,8 @@ const previous = getWorkspaceConfig();
 beforeEach(async () => {
   state.connected = [];
   state.failing = [];
+  state.isMarkUnreadable = false;
+  state.isMarkUnwritable = false;
   state.isPlatformSilent = false;
   state.refused = [];
   state.reported = [];
@@ -382,6 +400,51 @@ describe("what moves the default model", () => {
     start();
     await moved();
     expect(defaultURI()).toBe(keyModel.uri);
+  });
+
+  it("follows a sign-out once where that couldn't be written the first time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await defaultIs("person", auto.uri);
+    state.connected = ["openrouter"];
+    hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+    state.isMarkUnwritable = true;
+    start();
+    await vi.waitFor(() => {
+      expect(state.reported).toHaveLength(1);
+    });
+    expect(defaultURI()).toBe(keyModel.uri);
+    await new Promise(setImmediate);
+
+    // The person goes back to Instrument's before the next try.
+    state.isMarkUnwritable = false;
+    await defaultIs("person", auto.uri);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await moved();
+    expect(defaultURI()).toBe(auto.uri);
+
+    start();
+    await moved();
+    expect(defaultURI()).toBe(auto.uri);
+  });
+
+  it("follows no sign-out again while it can't read which it followed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    state.connected = ["openrouter"];
+    hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+    start();
+    await moved();
+    await defaultIs("person", auto.uri);
+
+    state.isMarkUnreadable = true;
+    start();
+    await vi.waitFor(() => {
+      expect(state.reported).toHaveLength(1);
+    });
+    state.isMarkUnreadable = false;
+    await new Promise(setImmediate);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await moved();
+    expect(defaultURI()).toBe(auto.uri);
   });
 
   it("makes a move it couldn't save once it can, saying so once", async () => {

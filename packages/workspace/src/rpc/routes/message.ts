@@ -337,7 +337,7 @@ const create = base
           }
           if (fromDraft !== undefined) {
             try {
-              context.workspaceConfig.draftSent?.({
+              await context.workspaceConfig.draftSent?.({
                 carried: sending.sent,
                 draftId: fromDraft,
                 messageId: message.id,
@@ -578,7 +578,7 @@ const create = base
           // so its end always finds the draft sent.
           if (fromDraft !== undefined) {
             try {
-              context.workspaceConfig.draftSent?.({
+              await context.workspaceConfig.draftSent?.({
                 carried: sending.sent,
                 draftId: fromDraft,
                 messageId: message.id,

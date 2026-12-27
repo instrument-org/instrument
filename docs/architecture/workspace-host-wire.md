@@ -76,7 +76,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.copier.takeIn` | call | shared-limit |
 | `services.copier.takeInOwn` | call | shared-limit |
 | `services.drafts.draftReleased` | notice | main-store |
-| `services.drafts.draftSent` | notice | main-store |
+| `services.drafts.draftSent` | call | main-store |
 | `services.files.driveNames` | call | studio-code |
 | `services.files.ensureOutputFolderIcon` | call | studio-code |
 | `services.files.macAppAccess` | call | person |

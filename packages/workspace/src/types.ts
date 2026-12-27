@@ -999,13 +999,14 @@ export interface WorkspaceConfig {
   /**
    * Told the moment a message from a draft is written, before the turn it
    * starts: the draft, the message, and what of the draft's folder the
-   * message carried. The host, which keeps the drafts, marks the draft sent.
+   * message carried. The host, which keeps the drafts, marks the draft sent,
+   * and answers once it has: a turn that ended first would leave the draft.
    */
   draftSent?: (sent: {
     carried: SentFromDraft;
     draftId: string;
     messageId: StoreId.Message;
-  }) => void;
+  }) => Promise<void>;
   /**
    * Told when a draft claimed for a message that was to send once the
    * agent's turn ended will not be sent: a stop let it go unwritten. The

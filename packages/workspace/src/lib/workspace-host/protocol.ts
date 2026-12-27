@@ -79,7 +79,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 11;
+export const HOST_PROTOCOL_VERSION = 12;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -538,7 +538,7 @@ export type DraftsService = Pick<
 
 const draftsRows = {
   draftReleased: "notice",
-  draftSent: "notice",
+  draftSent: "call",
 } as const satisfies RowTable<DraftsService>;
 
 /**

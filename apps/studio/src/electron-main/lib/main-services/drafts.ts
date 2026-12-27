@@ -7,6 +7,7 @@ export function draftsService(): DraftsService {
   return {
     draftSent: ({ carried, draftId, messageId }) => {
       applyDraftOpsInMain([{ carried, id: draftId, messageId, type: "sent" }]);
+      return Promise.resolve();
     },
     draftReleased: (draftId) => {
       applyDraftOpsInMain([{ id: draftId, type: "release" }]);

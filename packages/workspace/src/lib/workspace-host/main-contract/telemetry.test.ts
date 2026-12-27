@@ -2,7 +2,6 @@ import { type CaptureContext } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
 import { configOverPort } from "../../../test/helpers/config-over-port";
-import { StoreId } from "../../../schemas/store-id";
 import { DocumentChangedError } from "../../document-changed-error";
 
 /** An error of a class no registry knows, with a field of its own. */
@@ -89,7 +88,6 @@ describe("what the host tells main about errors and drafts", () => {
   });
 
   it("tells main of drafts and errors in the order the host said them", async () => {
-    const messageId = StoreId.newMessageId();
     const told: string[] = [];
     const served = configOverPort({
       captureException: (error) => {
@@ -98,19 +96,12 @@ describe("what the host tells main about errors and drafts", () => {
       draftReleased: (draftId) => {
         told.push(`released ${draftId}`);
       },
-      draftSent: ({ draftId, messageId: sentAs }) => {
-        told.push(`sent ${draftId} as ${sentAs}`);
-      },
       reportPlatformRefusal: ({ code }) => {
         told.push(`refused ${code}`);
       },
     });
 
-    served.draftSent?.({
-      carried: { files: ["notes.md"], folders: [] },
-      draftId: "draft-1",
-      messageId,
-    });
+    served.draftReleased?.("draft-1");
     served.captureException(new Error("lost the turn"));
     await Promise.resolve();
     served.reportPlatformRefusal?.({
@@ -125,7 +116,7 @@ describe("what the host tells main about errors and drafts", () => {
     await expect
       .poll(() => told)
       .toEqual([
-        `sent draft-1 as ${messageId}`,
+        "released draft-1",
         "captured lost the turn",
         "refused no_plan",
         "released draft-2",

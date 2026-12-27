@@ -2,8 +2,9 @@ import { type WorkspaceInput } from "../../workspace";
 import { type FromMain } from "./from-main";
 
 /**
- * Drafts sent and let go of, as the host tells main: notices on the link's
- * one lane, so main settles a draft in the order the host said it.
+ * Drafts sent and let go of, as the host tells main. A draft sent is
+ * answered, since the turn its message starts waits for it; one let go of is
+ * a notice.
  */
 export function draftsFromMain({
   client,

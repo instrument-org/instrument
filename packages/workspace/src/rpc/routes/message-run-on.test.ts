@@ -214,7 +214,10 @@ it("carries folders in the Instrument folder and in the draft's folder, and refu
   const carried: unknown[] = [];
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    draftSent: (draft) => carried.push(draft.carried),
+    draftSent: (draft) => {
+      carried.push(draft.carried);
+      return Promise.resolve();
+    },
   });
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), "outside-"));
   const send = (folder: string, fromDraft?: string) =>

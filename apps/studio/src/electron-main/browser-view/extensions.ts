@@ -107,7 +107,7 @@ import {
   fetchStorePackages,
 } from "./extension-store-updates";
 import { setExtensionMenuItems } from "./guest-interactions";
-import { guests } from "./guest-registry";
+import { guests, hostOfGuest } from "./guest-registry";
 import { log } from "./log";
 import { notePageOpenedTab } from "./workspace-browser";
 
@@ -1679,8 +1679,15 @@ function closeWindowAsked(window: BaseWindow): void {
     return;
   }
   extensionWindows.delete(window);
-  for (const { besideId, targetId } of tabs.values()) {
-    publisher.publish("browser.popup-closed", { openerId: besideId, targetId });
+  for (const [guest, { besideId, targetId }] of tabs) {
+    const host = hostOfGuest(guest);
+    if (host) {
+      publisher.publish("browser.popup-closed", {
+        hostId: host.id,
+        openerId: besideId,
+        targetId,
+      });
+    }
   }
   window.destroy();
 }

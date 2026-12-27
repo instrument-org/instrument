@@ -135,9 +135,11 @@ interface PublisherEvents {
     targetId: BrowserTargetId;
   };
   // A page's popup closed itself, or an extension closed a window it opened,
-  // which takes that window's tabs. The window closes the tab, putting the
-  // tab it opened beside up if this one was.
+  // which takes that window's tabs. The window showing the tab closes it,
+  // putting the tab it opened beside up if this one was.
   "browser.popup-closed": {
+    /** The app window showing the tab, by its web contents: the page has gone by the time a window hears of it, and its opener may have before. */
+    hostId: number;
     openerId: BrowserTargetId;
     targetId: BrowserTargetId;
   };

@@ -781,7 +781,7 @@ function createBrowserViewManager(): BrowserViewManager {
       !closingHosts.has(hostId) &&
       [...liveHosts].some((host) => host.id === hostId)
     ) {
-      publisher.publish("browser.popup-closed", { openerId, targetId });
+      publisher.publish("browser.popup-closed", { hostId, openerId, targetId });
     }
   };
   const registerPageTab = (entry: BrowserEntry, guest: WebContents) =>

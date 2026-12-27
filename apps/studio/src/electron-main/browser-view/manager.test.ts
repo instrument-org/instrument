@@ -1251,11 +1251,24 @@ describe("getBrowserViewManager", () => {
         }
 
         expect(wasInWindow).toEqual([closing !== "window"]);
+        // Told to the window it is in, which is not the one it opened from.
         expect(
           vi
             .mocked(publisher.publish)
-            .mock.calls.filter(([event]) => event === "browser.popup-closed"),
-        ).toHaveLength(closing ? 0 : 1);
+            .mock.calls.flatMap(([event, sent]) =>
+              event === "browser.popup-closed" ? [sent] : [],
+            ),
+        ).toEqual(
+          closing
+            ? []
+            : [
+                {
+                  hostId: openedIn + 1,
+                  openerId: expect.any(String),
+                  targetId: popupId,
+                },
+              ],
+        );
       },
     );
 
@@ -1279,7 +1292,10 @@ describe("getBrowserViewManager", () => {
 
       closedItself?.(besideId);
       expect(closings()).toEqual([
-        ["browser.popup-closed", { openerId: besideId, targetId }],
+        [
+          "browser.popup-closed",
+          { hostId: 1287, openerId: besideId, targetId },
+        ],
       ]);
 
       void manager.closePagesOfWindow(1287);

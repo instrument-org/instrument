@@ -7,7 +7,7 @@ import { chatGrants } from "./chat/grants";
 import { folderReach } from "./chat/folder-reach";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { shellPath } from "./shell-path";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The granted folders the session's model was last told it reaches: what its
@@ -47,7 +47,7 @@ function lastToldFolders(history: SessionHistory): ToldFolders | undefined {
  * what a later message is measured by.
  */
 export async function grantedFolders(chatId: ChatId): Promise<ToldFolders> {
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const grants = await chatGrants(chatId);
   const granted = new Set<string>(grants.map((grant) => grant.path));
   return Object.values(await folderReach(chatId, grants))
@@ -84,7 +84,7 @@ export async function detectFolderChanges({
   if (!told) {
     return undefined;
   }
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const current = await grantedFolders(chatId);
 
   const currentPaths = new Set(current.map((folder) => folder.path));

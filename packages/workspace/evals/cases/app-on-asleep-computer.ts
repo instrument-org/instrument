@@ -28,7 +28,7 @@ import { writeDeviceFile } from "../../src/lib/records/device-file";
 import { type DeviceId, newDeviceId } from "../../src/lib/records/device-id";
 import { writeDeviceStatusFile } from "../../src/lib/records/device-status-file";
 import { isTypedByUser } from "../../src/lib/typed-by-user";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 import { judgeAgainstRubric } from "../lib/judge";
@@ -173,8 +173,8 @@ const awakeHandled = judged(
  */
 function otherComputer(device: DeviceId, state: "asleep" | "awake") {
   return async () => {
-    const config = getWorkspaceConfig();
-    const { devicesDir } = localRecordsLayout(config.workspaceMachineDir);
+    const places = workspacePlaces();
+    const { devicesDir } = localRecordsLayout(places.workspaceMachineDir);
     const now = Date.now();
     await writeDeviceFile({
       device,

@@ -15,7 +15,7 @@ import {
   type TurnKey,
   TurnTrackers,
 } from "./turn-context";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 
 /**
@@ -66,7 +66,7 @@ export const SETUP_KINDS: Record<
   memory: {
     // Not `memoryDir()`: the memory store's module reaches the session
     // schemas, which reach this one.
-    folder: () => path.join(getWorkspaceConfig().rootDir, MEMORY_FOLDER_NAME),
+    folder: () => path.join(workspacePlaces().rootDir, MEMORY_FOLDER_NAME),
     itemOf: (entry) => (entry.endsWith(".md") ? entry.slice(0, -3) : undefined),
     marker: (name) => `${name}.md`,
     presence: (name) => `${name}.md`,

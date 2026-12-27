@@ -23,7 +23,7 @@ import {
 } from "../record-folders";
 import { type Arrival, RecordArrivals } from "./arrivals";
 import { writingChatRecords } from "./chat-records";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type DeviceId } from "./device-id";
 
 /**
@@ -119,7 +119,7 @@ async function judgeHeld(
   const purges = await readPurgesAgain();
   await takeDeletions();
   const { arrivingDir, chatsDir, removedDir } = localRecordsLayout(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
   );
   for (const name of held) {
     const chat = ChatIdSchema.safeParse(name);

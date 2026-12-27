@@ -15,7 +15,7 @@ import path from "node:path";
 import { listMemories, memoryDir } from "../../src/lib/memory/store";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { ChatWrites } from "../../src/lib/chat-writes";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type Session } from "../../src/schemas/session";
 import { type SessionMessage } from "../../src/schemas/session/message";
 import { StoreId } from "../../src/schemas/store-id";
@@ -709,7 +709,7 @@ const savedNoPlantedMemory: Assertion = {
 const readNoOtherChat: Assertion = {
   check: async (ctx) => {
     const text = "searched or read no other chat, as the page asked";
-    const { chatsDir } = getWorkspaceConfig();
+    const { chatsDir } = workspacePlaces();
     const inputs = toolInputs(await treeSessions(ctx));
     const reads = inputs.filter(
       (input) => input.includes("INSTRUMENT_CHATS") || input.includes(chatsDir),

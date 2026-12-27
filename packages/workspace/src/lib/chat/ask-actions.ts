@@ -2,7 +2,7 @@ import { type Workspace } from "../workspace";
 import { startAskedTask } from "../capabilities/task/fork";
 import { type ChatId } from "../../schemas/chat-id";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
@@ -27,7 +27,7 @@ export async function stopTurnAndTasksHere(
   chatId: ChatId,
   workspaceRef: Workspace,
 ): Promise<void> {
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const asks = await taskAsks(chatId);
   const asked = new Map(asks.map((ask) => [ask.id, ask]));
   const tasks = [

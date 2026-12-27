@@ -11,6 +11,7 @@ import {
 } from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { tailHash } from "../records/record-writer";
@@ -55,7 +56,7 @@ function activityFolders(): { copy?: DevicesCopy; devicesDir: string } {
   const copy = recordsCopyOf(runningPlace());
   return copy
     ? { copy, devicesDir: copy.localDir }
-    : { devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir };
+    : { devicesDir: workspaceLayout(workspacePlaces().rootDir).devicesDir };
 }
 
 const COLUMNS = {
@@ -347,7 +348,8 @@ function totalOf(entry: ActivityEntry): null | number {
  * request it describes.
  */
 export function insertActivity(entry: ActivityEntry): void {
-  const { deviceId, mayKeepHistory } = getWorkspaceConfig();
+  const { mayKeepHistory } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   if (mayKeepHistory?.() !== true) {
     return;
   }
@@ -463,7 +465,7 @@ export async function clearOwnActivity(
   since?: number,
 ): Promise<{ removed: number }> {
   await takeInOwnFiles();
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const from = since ?? Number.NEGATIVE_INFINITY;
   const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device, file }) => device === deviceId && monthEndOf(file) > from,
@@ -517,7 +519,7 @@ export async function removeOwnActivity(
     return { removed: 0 };
   }
   await takeInOwnFiles();
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const gone = new Set(ids);
   const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device }) => device === deviceId,
@@ -552,7 +554,7 @@ export async function countOwnActivity(since?: number): Promise<number> {
     ?.prepare(
       "SELECT count(*) AS count FROM activity WHERE device = ? AND started_at >= ?",
     )
-    .get(getWorkspaceConfig().deviceId, since ?? Number.MIN_SAFE_INTEGER);
+    .get(workspacePlaces().deviceId, since ?? Number.MIN_SAFE_INTEGER);
   return Number(row?.count ?? 0);
 }
 

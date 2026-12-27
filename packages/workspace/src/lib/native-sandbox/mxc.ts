@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { hostPathWithin } from "../host-path";
 import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type Disk,
   type DiskProof,
@@ -26,7 +26,7 @@ import { appExecPath } from "../app-exec-path";
  * gave no answer is "failed" and runs again for the next command.
  */
 export function mxcState(): ProbeResult {
-  const exec = getWorkspaceConfig().mxcExecPath;
+  const exec = workspacePlaces().mxcExecPath;
   if (
     process.platform !== "win32" ||
     appEnv.INSTRUMENT_MXC === "0" ||
@@ -580,7 +580,7 @@ function withTempRestored(
   env: Record<string, string | undefined>,
   verbatim = false,
 ): readonly string[] {
-  const uutilsDir = getWorkspaceConfig().uutilsDir;
+  const uutilsDir = workspacePlaces().uutilsDir;
   const uutils = uutilsDir && path.join(uutilsDir, "coreutils.exe");
   const restored = (["TEMP", "TMP"] as const).flatMap((name) =>
     env[name] === undefined ? [] : [`${name}=${env[name]}`],

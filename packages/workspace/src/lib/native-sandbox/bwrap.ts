@@ -13,7 +13,7 @@ import { hostPathWithin } from "../host-path";
 import { removeEntrySync } from "../move-entry";
 import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { dotEntriesIn } from "./disk";
 import {
   appEnv,
@@ -404,7 +404,7 @@ export function bwrapArgs(
  */
 function unreadableFile(): string {
   const file = path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox,
+    runtimeLayout(workspacePlaces().runtimeDir).sandbox,
     "closed-file",
   );
   let found: Stats | undefined;

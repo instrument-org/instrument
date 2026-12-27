@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type ActionInput,
   type LoggedAction,
@@ -561,8 +562,8 @@ let shared: ActionLog | undefined;
 
 /** The running workspace's log, in its machine folder. */
 export function actionLog(): ActionLog {
-  const config = getWorkspaceConfig();
-  shared ??= new ActionLog(actionsDir(config.workspaceMachineDir), {
+  const places = workspacePlaces();
+  shared ??= new ActionLog(actionsDir(places.workspaceMachineDir), {
     onError: (error) =>
       report(
         new Error("The action log could not be written", { cause: error }),

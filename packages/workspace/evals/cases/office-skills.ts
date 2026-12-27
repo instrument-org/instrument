@@ -29,7 +29,7 @@ import { chatDir } from "../../src/lib/record-folders";
 import { managedPythonInterpreter } from "../../src/lib/run-uv";
 import { runtimeLayout } from "../../src/lib/runtime-dir";
 import { workDir } from "../../src/lib/work-dir";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import {
   answerEach,
   type Assertion,
@@ -163,7 +163,7 @@ function leavesAlone(...filenames: string[]): Assertion {
 
 /** LibreOffice from the run's own runtime, else from the shared one. */
 function soffice(): string | undefined {
-  for (const runtime of [getWorkspaceConfig().runtimeDir, sharedRuntimeDir()]) {
+  for (const runtime of [workspacePlaces().runtimeDir, sharedRuntimeDir()]) {
     const { office } = runtimeLayout(runtime);
     for (const version of fs.existsSync(office) ? fs.readdirSync(office) : []) {
       const about = path.join(office, version, "instrument-office.json");

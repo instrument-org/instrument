@@ -59,6 +59,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../src/lib/workspace-config";
+import { workspacePlaces } from "../src/lib/workspace-places";
 import { setUpSkill } from "../src/tools/load-skill";
 import { claimWorkFolders } from "../src/lib/work-folders";
 import { workspaceLayout } from "../src/lib/workspace-layout";
@@ -257,8 +258,8 @@ await loadChatIndex();
 // it opens, which `instrument chats` reads other chats by.
 installChatRecords(
   new ChatRecords({
-    app: getWorkspaceConfig().appVersion,
-    device: getWorkspaceConfig().deviceId,
+    app: workspacePlaces().appVersion,
+    device: workspacePlaces().deviceId,
     dirOf: recordChatDir,
   }),
 );

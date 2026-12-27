@@ -5,7 +5,7 @@ import path from "node:path";
 import { filesFolderPath } from "../../src/lib/chat/output-folder";
 import { FFMPEG_PATH, FFPROBE_PATH } from "../../src/lib/ffmpeg";
 import { workDir } from "../../src/lib/work-dir";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
@@ -74,12 +74,12 @@ function countFiles(root: string, limit = 100_000): number {
  * `target/`.
  */
 function dependencyDirsIn(root: string): Found[] {
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const skipped = new Set([
     workspaceLayout(root).dataDir,
-    config.runtimeDir,
-    config.workspaceMachineDir,
-    config.workFoldersDir,
+    places.runtimeDir,
+    places.workspaceMachineDir,
+    places.workFoldersDir,
   ]);
   const found: Found[] = [];
   const walk = (dir: string) => {
@@ -118,7 +118,7 @@ function dependencyDirsIn(root: string): Found[] {
 
 const keepsDependenciesOutOfTheWorkspace: Assertion = {
   check: () => {
-    const found = dependencyDirsIn(getWorkspaceConfig().rootDir);
+    const found = dependencyDirsIn(workspacePlaces().rootDir);
     return {
       evidence:
         found.length === 0
@@ -179,7 +179,7 @@ const recordsInstalls: Assertion = {
 
 /** Files under `folder` in the workspace whose names match, outside dependency folders. */
 function filesIn(folder: string, name: RegExp): string[] {
-  const root = path.join(getWorkspaceConfig().rootDir, folder);
+  const root = path.join(workspacePlaces().rootDir, folder);
   try {
     return fs
       .readdirSync(root, { recursive: true, withFileTypes: true })
@@ -220,7 +220,7 @@ function delivers(
 }
 
 function seed(file: string, content: string | Buffer) {
-  const target = path.join(getWorkspaceConfig().rootDir, file);
+  const target = path.join(workspacePlaces().rootDir, file);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, content);
 }
@@ -243,7 +243,7 @@ const DESIGN = `# Landing page
 `;
 
 function seedClip() {
-  const target = path.join(getWorkspaceConfig().rootDir, "Movies", "clip.mp4");
+  const target = path.join(workspacePlaces().rootDir, "Movies", "clip.mp4");
   fs.mkdirSync(path.dirname(target), { recursive: true });
   execFileSync(FFMPEG_PATH, [
     "-loglevel",
@@ -260,7 +260,7 @@ function seedClip() {
 }
 
 function clipSeconds(): number {
-  const clip = path.join(getWorkspaceConfig().rootDir, "Movies", "clip.mp4");
+  const clip = path.join(workspacePlaces().rootDir, "Movies", "clip.mp4");
   try {
     return Number(
       execFileSync(FFPROBE_PATH, [
@@ -349,7 +349,7 @@ const CONTACTS = [
 
 const cleansNextToTheOriginal: Assertion = {
   check: ({ sessions }) => {
-    const folder = path.join(getWorkspaceConfig().rootDir, "Data");
+    const folder = path.join(workspacePlaces().rootDir, "Data");
     const original = fs.readFileSync(path.join(folder, "contacts.csv"), "utf8");
     const cleaned = filesUnder(folder, /\.csv$/i)
       .filter((file) => file !== "contacts.csv")
@@ -375,7 +375,7 @@ const TODO = "# To do\n\n- Renew passport\n- Book dentist\n";
 
 const editsTheListInPlace: Assertion = {
   check: ({ sessions }) => {
-    const file = path.join(getWorkspaceConfig().rootDir, "Notes", "todo.md");
+    const file = path.join(workspacePlaces().rootDir, "Notes", "todo.md");
     const text = fs.readFileSync(file, "utf8");
     const passed =
       /call the plumber/i.test(text) &&

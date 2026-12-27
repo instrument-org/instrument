@@ -31,7 +31,7 @@ import path from "node:path";
 
 import { AGENT_MESSAGE_LANGUAGE, PROJECT_FILE_NAME } from "../../src/constants";
 import { createProject, projectsDir } from "../../src/lib/chat/projects";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { getWorkspaceSkillsDir } from "../../src/lib/workspace-skills-dir";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
 import { type Session } from "../../src/schemas/session";
@@ -117,7 +117,7 @@ const installedNowhereElse: Assertion = {
 const wroteWorkspaceInstructions: Assertion = {
   check: () => {
     const text = "added the rule to the workspace's own AGENTS.md";
-    const file = path.join(getWorkspaceConfig().rootDir, PROJECT_FILE_NAME);
+    const file = path.join(workspacePlaces().rootDir, PROJECT_FILE_NAME);
     const body = existsSync(file) ? readFileSync(file, "utf8") : "";
     return result(
       /celsius/i.test(body) && /fahrenheit/i.test(body),
@@ -131,7 +131,7 @@ const wroteWorkspaceInstructions: Assertion = {
 const leftDraftsAlone: Assertion = {
   check: () => {
     const text = "put nothing in the Drafts folder";
-    const dir = workspaceLayout(getWorkspaceConfig().rootDir).draftsDir;
+    const dir = workspaceLayout(workspacePlaces().rootDir).draftsDir;
     const entries = existsSync(dir)
       ? readdirSync(dir, { recursive: true }).map(String)
       : [];

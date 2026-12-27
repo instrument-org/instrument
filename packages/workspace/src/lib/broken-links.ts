@@ -23,6 +23,7 @@ import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { SKILL_NAMES } from "./skill-names";
 import { findSkill } from "./skills";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /** A link in a reply that opens nothing, as the reply wrote it, and why. */
 interface BrokenLink {
@@ -271,7 +272,7 @@ async function guideNames(
   const reference = await fs
     .readFile(
       path.join(
-        getWorkspaceConfig().systemSkillsDir,
+        workspacePlaces().systemSkillsDir,
         SKILL_NAMES.instrumentGuide,
         "reference.md",
       ),

@@ -14,7 +14,7 @@ import {
   wrapNativeCommand,
 } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { windowsSystemProgram } from "../windows-system-program";
 import { downloadPinned } from "../pinned-download";
 import {
@@ -69,7 +69,7 @@ const WARM_UP_TIMEOUT_MS = 10 * 60 * 1000;
 const OTHER_IDLE_MS = 20 * 60 * 1000;
 
 function officeRoot(): string {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).office;
+  return runtimeLayout(workspacePlaces().runtimeDir).office;
 }
 
 function versionDir(version = OFFICE_VERSION) {
@@ -585,7 +585,7 @@ export async function removeOffice(): Promise<OfficeFailure | undefined> {
   await fs.rm(root, { force: true, maxRetries: 3, recursive: true });
   // The `soffice` wrapper names what is gone; a LibreOffice of the
   // person's gets it again at its next call.
-  const bin = runtimeLayout(getWorkspaceConfig().runtimeDir).bin;
+  const bin = runtimeLayout(workspacePlaces().runtimeDir).bin;
   for (const name of ["soffice", "soffice.cmd"]) {
     await fs.rm(path.join(bin, name), { force: true });
   }

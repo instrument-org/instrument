@@ -10,7 +10,8 @@ import path from "node:path";
 
 import { FILES_FOLDER_NAME } from "../../constants";
 import { homeFolder, testCopy } from "../test-copy";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { hasWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 /** Creates the output folder if it is not there yet, answering whether it made it now. */
 export async function ensureOutputFolder(): Promise<boolean> {
@@ -78,7 +79,7 @@ export function setOutputFolderHere(dir: string): void {
 export function outputFolderPath(): string {
   return (
     outputDirHere ??
-    (hasWorkspaceConfig() ? getWorkspaceConfig().outputDir : undefined) ??
+    (hasWorkspaceConfig() ? workspacePlaces().outputDir : undefined) ??
     instrumentFolderUnchosen()
   );
 }

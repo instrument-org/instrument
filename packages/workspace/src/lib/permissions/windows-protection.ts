@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { APP_NAME } from "@instrument-org/shared";
 
 import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 import {
   windowsPowerShell,
@@ -238,7 +238,7 @@ export function isOurProgram(
 export async function awaitOurBlocks({
   path,
   ran,
-  runtimeDir = getWorkspaceConfig().runtimeDir,
+  runtimeDir = workspacePlaces().runtimeDir,
   since,
   waitMs = BLOCK_EVENT_WAIT_MS,
 }: {

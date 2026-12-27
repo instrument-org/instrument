@@ -14,7 +14,7 @@ import {
   updateJsonRecord,
 } from "./json-record-file";
 import { recordChanged } from "./record-changes";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * Where this device left off *inside* a chat, `state.<device>.json` in its
@@ -99,5 +99,5 @@ function stateFrom(raw: JsonRecord): ChatState {
 }
 
 function statePath(dir: ChatDir): AbsolutePath {
-  return chatStatePath(dir, getWorkspaceConfig().deviceId);
+  return chatStatePath(dir, workspacePlaces().deviceId);
 }

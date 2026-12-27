@@ -8,7 +8,7 @@ import { AbsolutePathSchema } from "../schemas/paths";
 import { reachOf } from "./permissions/rules";
 import { PNPM_NAME, runPnpmCommand, runPnpmOutsideSandbox } from "./run-pnpm";
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import {
   classifyHostPath,
   type WorkspaceFsLayout,
@@ -637,7 +637,7 @@ function pnpmOutOfReach(layout: WorkspaceFsLayout): boolean {
   let runtime: string;
   try {
     pnpmRoot = path.dirname(
-      path.dirname(realpathSync.native(getWorkspaceConfig().pnpmBinPath)),
+      path.dirname(realpathSync.native(workspacePlaces().pnpmBinPath)),
     );
     runtime = path.dirname(realpathSync.native(appExecPath()));
   } catch {
@@ -715,7 +715,7 @@ export function outsidePlan({
 /** The install folders' store, as `.modules.yaml` names it. */
 function installStore(): string {
   return path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).installCaches,
+    runtimeLayout(workspacePlaces().runtimeDir).installCaches,
     "pnpm-store",
   );
 }

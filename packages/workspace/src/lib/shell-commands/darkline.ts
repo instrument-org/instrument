@@ -6,7 +6,7 @@ import {
 import { type ChatId } from "../../schemas/chat-id";
 import { DARKLINE_PATH } from "../darkline";
 import { shellSpelledOutput } from "../filter-shell-output";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
@@ -43,7 +43,7 @@ export function createDarklineCommand(chatId: ChatId) {
       hostPathArgs(args),
       {
         cwd: hostCwd,
-        env: { ...getWorkspaceConfig().nodeExecEnv, ...env },
+        env: { ...workspacePlaces().nodeExecEnv, ...env },
       },
       (result) => ({
         exitCode: result.exitCode ?? 1,

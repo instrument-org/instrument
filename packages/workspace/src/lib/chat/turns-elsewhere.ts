@@ -43,6 +43,7 @@ import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { findModel } from "../model-access/find-model";
 import { claudeAccountsRead } from "../model-access/model-list";
 import { report } from "../reporter";
@@ -103,7 +104,7 @@ export async function askTurnElsewhere({
   const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
     at: await laterThanAskedOf(chatId, message),
     device,
-    from: getWorkspaceConfig().deviceId,
+    from: workspacePlaces().deviceId,
     id,
     kind: "turn",
     turn: {
@@ -188,7 +189,7 @@ export async function onlyEarlierTurnsElsewhereRepliedSince({
   const replied = turns.value.filter(({ replies }) =>
     replies.some(({ id }) => since.has(id)),
   );
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   return (
     replied.length > 0 &&
     replied.every((turn) => turn.device !== here && !since.has(turn.message)) &&
@@ -235,7 +236,7 @@ export async function giveUpTurnAsks(
   chatId: ChatId,
   now = getCurrentDate(),
 ): Promise<void> {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   let open = false;
   for (const { ask, state } of await turnAskStates(chatId)) {
     if (ask.from !== here || state.status !== "pending") {
@@ -393,7 +394,7 @@ async function askedTurnElsewhere(
   if (chatSessionId === undefined) {
     return undefined;
   }
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   const asks = await turnAskStates(chatId);
   const newestFromHere = asks.findLast(({ ask }) => ask.from === here);
   if (!newestFromHere) {
@@ -591,7 +592,7 @@ async function askStop(
   const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
     at: getCurrentDate(),
     device,
-    from: getWorkspaceConfig().deviceId,
+    from: workspacePlaces().deviceId,
     id,
     kind: "stop",
     stop: { ...stop, session: chatSessionId },
@@ -616,7 +617,7 @@ async function turnToMove(
     }
   | undefined
 > {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   const history = await ChatReads.history({ chatId, sessionId: chatSessionId });
   const opener = history.isOk()
     ? history.value.messages.findLast(startsTurn)
@@ -653,7 +654,7 @@ async function turnToMove(
 function takenFromOutside(
   message: SessionMessage.WithParts,
 ): string | undefined {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   return message.parts
     .flatMap((part) =>
       part.type === "data-attachments"
@@ -707,7 +708,7 @@ export async function moveTurn({
   ) {
     return false;
   }
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   let after: string | undefined;
   if (isWorking(chatId, chatSessionId)) {
     await stopHere();
@@ -917,7 +918,7 @@ async function movedFrom(
 async function newestTurnAskFromHere(
   chatId: ChatId,
 ): Promise<{ ask: TurnAsk; state: DeviceAskState } | undefined> {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   return (await turnAskStates(chatId)).findLast(({ ask }) => ask.from === here);
 }
 

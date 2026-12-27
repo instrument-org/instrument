@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { SKILLS_FOLDER_NAME } from "../constants";
 import { AbsolutePathSchema } from "../schemas/paths";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The workspace's own writable skills directory, at the top level of the
@@ -14,6 +14,6 @@ import { getWorkspaceConfig } from "./workspace-config";
  */
 export function getWorkspaceSkillsDir() {
   return AbsolutePathSchema.parse(
-    path.join(getWorkspaceConfig().rootDir, SKILLS_FOLDER_NAME),
+    path.join(workspacePlaces().rootDir, SKILLS_FOLDER_NAME),
   );
 }

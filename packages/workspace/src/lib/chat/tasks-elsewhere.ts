@@ -36,7 +36,7 @@ import {
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { type SessionTurn, startsAgain } from "../records/session-turns";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { isWorking, ownMessages } from "./activity";
 import { logPhoneRequest } from "./log-phone-request";
@@ -109,7 +109,7 @@ export async function runsElsewhere(
   sessionId: StoreId.Session,
 ): Promise<TaskAsk | undefined> {
   const ask = await askForTask(chatId, sessionId);
-  return ask && ask.device !== getWorkspaceConfig().deviceId ? ask : undefined;
+  return ask && ask.device !== workspacePlaces().deviceId ? ask : undefined;
 }
 
 /**
@@ -148,7 +148,7 @@ export async function askedFromElsewhere(
   sessionId: StoreId.Session,
 ): Promise<TaskAsk | undefined> {
   const ask = await askForTask(chatId, sessionId);
-  return ask && ask.from !== getWorkspaceConfig().deviceId ? ask : undefined;
+  return ask && ask.from !== workspacePlaces().deviceId ? ask : undefined;
 }
 
 /**
@@ -458,7 +458,7 @@ export async function newsOfAsks(
   if (!chatId || chatSessionId === undefined) {
     return [];
   }
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   const states = (await deviceAskStates(chatId, chatSessionId)).filter(
     ({ ask }) => ask.from === here,
   );
@@ -743,7 +743,7 @@ export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
 
 /** The asks of a chat this computer made. */
 async function asksMadeHere(chatId: ChatId): Promise<TaskAsk[]> {
-  const here = getWorkspaceConfig().deviceId;
+  const here = workspacePlaces().deviceId;
   return (await taskAsks(chatId)).filter(({ from }) => from === here);
 }
 
@@ -1292,7 +1292,7 @@ export async function askStopElsewhere(
       const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
         at: getCurrentDate(),
         device,
-        from: getWorkspaceConfig().deviceId,
+        from: workspacePlaces().deviceId,
         id: ulid(),
         kind: "stop",
         stop: { by, message: begun.message, session: sessionId },
@@ -1316,7 +1316,7 @@ export async function askStopElsewhere(
     const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
       at: getCurrentDate(),
       device: task.device,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
       id: ulid(),
       kind: "stop",
       stop: { ask: task.ask, by, session: sessionId },

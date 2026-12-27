@@ -7,7 +7,7 @@ import {
 } from "../local-records/held-copies";
 import { type DevicesCopy } from "../local-records/records-copy";
 import { type DeviceId } from "../records/device-id";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { type SyncedDomain } from "./domains";
 import {
@@ -43,7 +43,7 @@ export function refuseHeldStoresHere(): void {
  * workspace is up names its own.
  */
 export function runningPlace(): WorkspacePlace {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   return { device: deviceId, rootDir };
 }
 

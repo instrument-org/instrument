@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { type DeviceId } from "../../schemas/device-id";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { accountLabel } from "./account";
 import {
   type AccountLook,
@@ -352,6 +353,7 @@ function directoryIcons(dir: string | undefined) {
 /** The apps the workspace lists, as every window draws them. */
 export async function readAppList(): Promise<AppList> {
   const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const [{ apps, invalid }, ways] = await Promise.all([listApps(), listWays()]);
   const connections = await connectionsAsMacosSays(
     apps,
@@ -361,7 +363,7 @@ export async function readAppList(): Promise<AppList> {
   const elsewhere = connectedElsewhereClauses(computers);
   const looks = await accountLooks(apps);
   const icons = {
-    directoryIcons: await directoryIcons(config.directoryIconsDir),
+    directoryIcons: await directoryIcons(places.directoryIconsDir),
     macIconStyle: config.macIconStyle?.(),
   };
   const nextColor = nextIconColor(looks.values());

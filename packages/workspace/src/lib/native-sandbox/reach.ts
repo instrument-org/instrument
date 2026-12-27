@@ -7,7 +7,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type AppService } from "../permissions/apps";
 import { placePaths } from "../permissions/places";
 import { reachOf, type Rule, type Rules } from "../permissions/rules";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 /** What a native command spawned for a chat is held to. */
 export interface NativeReach {
@@ -75,7 +75,7 @@ export function currentReach(): NativeReach | undefined {
 export function appNativeReach(
   readWrite: readonly string[] = [],
 ): NativeReach | undefined {
-  if (!getWorkspaceConfig().nativeSandbox) {
+  if (!workspacePlaces().nativeSandbox) {
     return undefined;
   }
   const home = os.homedir();

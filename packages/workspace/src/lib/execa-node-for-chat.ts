@@ -17,7 +17,7 @@ import {
   type NativeReach,
   wrapNativeCommand,
 } from "./native-sandbox";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workDir } from "./work-dir";
 import { appExecPath } from "./app-exec-path";
 
@@ -55,7 +55,7 @@ export function execaNodeForChat<
       // that shells out to `git` gets the same isolation the agent does. Takes
       // the env ffmpeg just built so both binary dirs survive on PATH.
       ...gitSubprocessEnv(baseEnv),
-      ...getWorkspaceConfig().nodeExecEnv,
+      ...workspacePlaces().nodeExecEnv,
     }),
   );
   const launch = launchNative(spawned, { cwd: workingDir, env });

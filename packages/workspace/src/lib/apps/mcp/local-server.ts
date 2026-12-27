@@ -13,7 +13,7 @@ import { commandLineToolsEnv } from "../../command-line-tools-env";
 import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
 import { programEnv, programSearchPath } from "../../program-search-path";
-import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
 import { splitWay } from "../app-ways";
@@ -98,7 +98,7 @@ export async function prepareLocalServer({
   if (manifest.runtime === "python") {
     return ok({
       args: ["tool", "run", manifest.package, ...(manifest.args ?? [])],
-      command: getWorkspaceConfig().uvBinPath,
+      command: workspacePlaces().uvBinPath,
       env: uvEnv(),
     });
   }
@@ -113,7 +113,7 @@ export async function prepareLocalServer({
     args: [installed.value, ...(manifest.args ?? [])],
     command: appExecPath(),
     env: {
-      ...getWorkspaceConfig().nodeExecEnv,
+      ...workspacePlaces().nodeExecEnv,
       ...(searchPath ? { PATH: searchPath } : {}),
     },
   });
@@ -129,7 +129,7 @@ function bundledLaunch(
   manifest: LocalMcpAppManifest,
 ): Result<LocalServerLaunch, string> {
   const app = macAppNamed(manifest.package);
-  const { macAppsServer, macHelperBinPath, nodeExecEnv } = getWorkspaceConfig();
+  const { macAppsServer, macHelperBinPath, nodeExecEnv } = workspacePlaces();
   if (
     app === undefined ||
     macAppsServer === undefined ||
@@ -273,7 +273,7 @@ async function installNodePackage({
     `${JSON.stringify({ name: `instrument-app-server`, private: true, version: "0.0.0" }, null, 2)}\n`,
   );
 
-  const { nodeExecEnv, pnpmBinPath, runtimeDir } = getWorkspaceConfig();
+  const { nodeExecEnv, pnpmBinPath, runtimeDir } = workspacePlaces();
   // pnpm ships as a script for node to run, and the node that runs it is the
   // app's own program (`appExecPath`): the same way every other install in
   // the app goes out (see run-pnpm.ts), and the reason no `node` has to be on
@@ -348,7 +348,7 @@ function message(error: unknown): string {
  * week and reads none of the person's pip settings, as every other install.
  */
 function uvEnv(): Record<string, string> {
-  const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const { runtimeDir, uvBinPath } = workspacePlaces();
   const searchPath = programSearchPath();
   return {
     ...commandLineToolsEnv(),

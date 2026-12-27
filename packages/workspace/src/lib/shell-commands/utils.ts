@@ -11,7 +11,7 @@ import { RG_DISK_PATH } from "../ripgrep";
 import { foundManagedPython } from "../run-uv";
 import { runtimeLayout } from "../runtime-dir";
 import { uvSubprocessEnv } from "../uv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { hostPathOf } from "../workspace-fs-layout";
 
@@ -117,7 +117,7 @@ export function resolveCommandContext(
     path.dirname(RG_DISK_PATH),
     ...(managedPython
       ? [
-          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          runtimeLayout(workspacePlaces().runtimeDir).bin,
           path.dirname(managedPython),
         ]
       : []),

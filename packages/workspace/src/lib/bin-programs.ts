@@ -15,7 +15,7 @@ import {
   venvPython,
   venvSitePackages,
 } from "./uv";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /** The names the shell answers with `pnpm dlx`. */
 const DLX_PROGRAMS = ["npm", "npx", "pnpx", "pnx"] as const;
@@ -78,8 +78,7 @@ interface ProgramSettings {
  * differs, and never failing the command they are written for.
  */
 export async function ensureBinPrograms(): Promise<void> {
-  const { nodeExecEnv, pnpmBinPath, runtimeDir, uvBinPath } =
-    getWorkspaceConfig();
+  const { nodeExecEnv, pnpmBinPath, runtimeDir, uvBinPath } = workspacePlaces();
   const { bin } = runtimeLayout(runtimeDir);
   const script = path.join(bin, SCRIPT_FILE);
   const venv = AbsolutePathSchema.parse(path.resolve("venv"));

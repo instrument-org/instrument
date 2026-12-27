@@ -7,7 +7,7 @@ import { type NativeReach, reachesSshKeys } from "./native-sandbox";
 import { programEnv } from "./program-search-path";
 import { runtimeLayout } from "./runtime-dir";
 import { lastKnownInstalledProxyFor } from "./system-proxy";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * What a native command inherits from the app's own environment: the
@@ -193,7 +193,7 @@ function systemCertificatesFile(): string | undefined {
     return certificatesWritten;
   }
   const file = path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).preload,
+    runtimeLayout(workspacePlaces().runtimeDir).preload,
     "certificates.pem",
   );
   try {

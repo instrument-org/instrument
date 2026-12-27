@@ -10,7 +10,7 @@ import {
   type Rule,
   ruleRank,
 } from "../permissions/rules";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   appEnv,
   depthOf,
@@ -566,7 +566,7 @@ function underProfile(
   /** Replaces the profile's `RUN_TAG_PLACEHOLDER`, so its refusals name this run. */
   tag?: string,
 ): { args: string[]; file: string } {
-  const helper = getWorkspaceConfig().seatbeltHelperPath;
+  const helper = workspacePlaces().seatbeltHelperPath;
   const bytecode = helper ? compiledProfile(helper, profile) : undefined;
   return helper && bytecode
     ? {

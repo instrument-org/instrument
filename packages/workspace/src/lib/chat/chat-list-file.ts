@@ -7,7 +7,7 @@ import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { whenWorkspaceHasPhone } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
 import { report } from "../reporter";
@@ -188,9 +188,9 @@ export function startChatListFile({
   whenPhone?: typeof whenWorkspaceHasPhone;
   writeAfterMs?: number;
 } = {}): void {
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const { devicesDir } = runningDevicesFolder();
-  const ownFile = path.posix.join(config.deviceId, CHAT_LIST_FILE_NAME);
+  const ownFile = path.posix.join(places.deviceId, CHAT_LIST_FILE_NAME);
   const file = path.join(devicesDir, ownFile);
   // Unread until the live list first answers, which it is followed for only
   // once a phone has used the workspace; until then a turn's end has nothing
@@ -231,7 +231,7 @@ export function startChatListFile({
       return;
     }
     const contents = chatListFile(latest, {
-      device: config.deviceId,
+      device: places.deviceId,
       writtenAt: new Date(),
     });
     const isAsWritten =

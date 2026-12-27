@@ -18,7 +18,7 @@ import {
 } from "../skill-environments";
 import { getUvBinPath, nearestVenv, withPythonVersionNote } from "../uv";
 import { venvToInstallInto } from "../venv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand, type RunProgram } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
@@ -303,7 +303,7 @@ export async function runUv({
     {
       cwd: hostCwd,
       // `node` on the PATH is the app, which runs as Node only with these.
-      env: { ...getWorkspaceConfig().nodeExecEnv, ...env },
+      env: { ...workspacePlaces().nodeExecEnv, ...env },
     },
     (result) => ({
       exitCode: result.exitCode ?? 1,

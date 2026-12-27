@@ -10,6 +10,7 @@ import { updateJsonRecord } from "../json-record-file";
 import { report } from "../reporter";
 import { modelPicks, recordIn } from "../settings/model-picks";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import {
   endDefaultModelStandIn,
@@ -61,7 +62,7 @@ export function startMovingDefaultModel({
   state: { current(): HostedState };
 }): { stop: () => Promise<void> } {
   const file = path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.agentState,
   );
   /** The sign-in or sign-out last followed, as `agent-state.json` has it, once that is read. */

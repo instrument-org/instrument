@@ -7,7 +7,7 @@ import { recordChatChange } from "../chat-changes";
 import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { checkScheduleRule } from "../schedule/check-schedule";
 import { nextRunTimes } from "../schedule/run-times";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { defineCapability } from "./define";
 
 /** How many coming runs the command lists. */
@@ -29,7 +29,7 @@ function runTime(ms: number, timeZone: string): string {
 
 /** The schedule as the command shows it: its name, its state, its next runs and its rule. */
 function scheduleText(schedule: Schedule, nowMs: number): string {
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const runs = nextRunTimes(schedule.rule, nowMs, RUNS_LISTED);
   const where =
     schedule.runsOn === deviceId
@@ -137,7 +137,7 @@ export const chatsSchedule = defineCapability({
       name: scheduleName,
       paused: false,
       rule: checked.rule,
-      runsOn: getWorkspaceConfig().deviceId,
+      runsOn: workspacePlaces().deviceId,
     };
     return set(after, `Scheduled this chat.\n${scheduleText(after, now)}`);
   },

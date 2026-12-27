@@ -33,6 +33,7 @@ import {
 import { sessionToolFs, type ToolFs } from "../tool-fs";
 import { getWorkspaceRef } from "../workspace-ref";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { enqueueWake, type WakePart } from "./wake-queue";
 
@@ -574,7 +575,7 @@ function record(
 
 function jobsFile() {
   return path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.videoJobs,
   );
 }

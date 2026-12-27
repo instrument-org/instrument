@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { INSTRUMENT_NODE_PRELOAD } from "./capabilities/node-runtime";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The preload's first part: Node reading past a package.json it may not read.
@@ -183,7 +183,7 @@ const NODE_PRELOAD = `${PACKAGE_SCOPE_PRELOAD}${INSTRUMENT_NODE_PRELOAD}${ELECTR
  */
 export async function nodePreloadUrl(): Promise<string> {
   const file = path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).preload,
+    runtimeLayout(workspacePlaces().runtimeDir).preload,
     "preload.mjs",
   );
   await writeRuntimeFile(file, NODE_PRELOAD);

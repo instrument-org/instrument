@@ -7,7 +7,7 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { listChatBackgroundProcesses } from "../background-processes";
 import { resolveChat } from "../record-folders";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 
 /**
@@ -52,7 +52,7 @@ export function startWorkDirReap(workspaceRef: Workspace): void {
 export function reapWorkDirs(workspaceRef: Workspace): void {
   let names: string[];
   try {
-    names = readdirSync(getWorkspaceConfig().workFoldersDir);
+    names = readdirSync(workspacePlaces().workFoldersDir);
   } catch {
     return;
   }

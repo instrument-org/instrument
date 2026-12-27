@@ -4,6 +4,7 @@ import { workspaceHasOtherDevice } from "./records/device-file";
 import { type ListedModel } from "./records/device-models-file";
 import { listWorkspaceDevices } from "./records/workspace-devices";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The person's computers using this workspace, as each says in its own
@@ -45,7 +46,7 @@ type ComputerState =
 export async function listComputers({
   devicesDir = defaultDevicesDir(),
   now = new Date(),
-  thisDevice = getWorkspaceConfig().deviceId,
+  thisDevice = workspacePlaces().deviceId,
 }: {
   devicesDir?: string;
   now?: Date;
@@ -111,8 +112,7 @@ export function findComputer(
 }
 
 function defaultDevicesDir(): string {
-  return localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
-    .devicesDir;
+  return localRecordsLayout(workspacePlaces().workspaceMachineDir).devicesDir;
 }
 
 /** Set once another device is seen using the workspace, which stays so. */
@@ -125,7 +125,7 @@ let otherDeviceSeen = false;
  */
 export async function otherDeviceUsesWorkspace({
   devicesDir = defaultDevicesDir(),
-  thisDevice = getWorkspaceConfig().deviceId,
+  thisDevice = workspacePlaces().deviceId,
 }: {
   devicesDir?: string;
   thisDevice?: DeviceId;

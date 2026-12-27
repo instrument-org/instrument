@@ -17,7 +17,7 @@ import { validateFolderName } from "../project-folder-name";
 import { replaceTextFile } from "../rewrite-file";
 import { type SyncedStore } from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { tellApp } from "../agent-news";
 import { report } from "../reporter";
 import {
@@ -329,7 +329,7 @@ type NamedRecord = ProjectRecord & { name: string };
 
 /** Every project with a name, in list order, each with its instructions and other folders. */
 async function namedProjects(store: SyncedStore): Promise<ListedProject[]> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const folders = await readProjectFolders();
   const projects = await Promise.all(
     [...projectRecords(store)].flatMap(([id, record]) => {
@@ -351,7 +351,7 @@ async function namedProjects(store: SyncedStore): Promise<ListedProject[]> {
  * follows, read without opening any project's files.
  */
 export async function projectPrimaryFolders(): Promise<Map<string, string>> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const [store, folders] = await Promise.all([
     projectsStore(),
     readProjectFolders(),
@@ -507,7 +507,7 @@ export function projectName(raw: string): string {
  * Instrument folder in their home folder.
  */
 export function projectsDir(): AbsolutePath {
-  const { outputDir, rootDir } = getWorkspaceConfig();
+  const { outputDir, rootDir } = workspacePlaces();
   return AbsolutePathSchema.parse(
     path.join(outputDir ?? rootDir, PROJECTS_FOLDER_NAME),
   );
@@ -658,7 +658,7 @@ async function createProjectNow(
     name: string;
   },
 ): Promise<MadeProject> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const wanted = checkedProjectName(name);
   const instructions = asked?.trim();
   await store.caughtUp();
@@ -924,7 +924,7 @@ async function updateProjectNow(
   change: ProjectChange,
 ): Promise<{ head: string | undefined; id: string } | undefined> {
   await store.caughtUp();
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const records = projectRecords(store);
   const projectId = projectAliases(records).get(asked) ?? asked;
   const record = records.get(projectId);

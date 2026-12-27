@@ -21,7 +21,7 @@ import { macosRefusalNote } from "../chat/asks";
 import { reachOf } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathOf,
   otherFolders,
@@ -656,7 +656,7 @@ function coreutilsLinks(): string | null {
     return linksDir;
   }
   const dir = nodePath.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+    runtimeLayout(workspacePlaces().runtimeDir).bin,
     "uutils-links",
   );
   try {
@@ -693,7 +693,7 @@ function startingProgramsEnv(
   env: Record<string, string>,
 ): Record<string, string> {
   const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH");
-  const dirs = [coreutilsLinks(), getWorkspaceConfig().uutilsDir].filter(
+  const dirs = [coreutilsLinks(), workspacePlaces().uutilsDir].filter(
     (dir) => dir !== null && dir !== undefined,
   );
   return pathSeparatorEnv({
@@ -962,9 +962,7 @@ function isDataTool(binary: NativeTextRoute["binary"]): binary is DataTool {
 
 /** The bundled program for a route, when this build carries it. */
 function bundledProgram(binary: DataTool | UutilsBinary): string | undefined {
-  const dir = isDataTool(binary)
-    ? DATA_TOOLS_DIR
-    : getWorkspaceConfig().uutilsDir;
+  const dir = isDataTool(binary) ? DATA_TOOLS_DIR : workspacePlaces().uutilsDir;
   if (dir === undefined) {
     return undefined;
   }
@@ -1174,7 +1172,7 @@ function unsandboxedRun(
     (route.binary !== "coreutils" &&
       route.binary !== "grep" &&
       route.binary !== "sed") ||
-    getWorkspaceConfig().uutilsOutsideSandbox !== true
+    workspacePlaces().uutilsOutsideSandbox !== true
   ) {
     return undefined;
   }

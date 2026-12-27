@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import { Worker } from "node:worker_threads";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type DocumentText } from "./extract";
 import { type DocumentWorkerData, type DocumentWorkerJob } from "./worker";
 
@@ -16,7 +16,7 @@ const MAX_WORKERS = 4;
 export type ReadDocument = DocumentText | { state: "too-slow" };
 
 function startWorker(): Worker {
-  const built = getWorkspaceConfig().documentReader;
+  const built = workspacePlaces().documentReader;
   const worker = new Worker(
     built?.workerPath ?? new URL("worker.ts", import.meta.url),
     {

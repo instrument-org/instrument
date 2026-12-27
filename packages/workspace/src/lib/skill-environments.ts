@@ -20,7 +20,7 @@ import {
   venvSitePackages,
 } from "./uv";
 import { hasUsableVenv, type VenvError } from "./venv";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 
 /**
@@ -117,7 +117,7 @@ del _layer
 
 function environmentsDir(): AbsolutePath {
   return AbsolutePathSchema.parse(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).environments,
+    runtimeLayout(workspacePlaces().runtimeDir).environments,
   );
 }
 
@@ -171,7 +171,7 @@ export async function pythonEnvironmentOf(
  * declared installs unasked.
  */
 export function trustedSkillFolder(hostPath: string): AbsolutePath | undefined {
-  const runtime = runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const runtime = runtimeLayout(workspacePlaces().runtimeDir);
   for (const root of [
     runtime.skills,
     runtime.environments,
@@ -193,7 +193,7 @@ export function trustedSkillFolder(hostPath: string): AbsolutePath | undefined {
  * are, into environments of their own.
  */
 function shippedSkill(skillDir: string): boolean {
-  const runtime = runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const runtime = runtimeLayout(workspacePlaces().runtimeDir);
   if (folderWithin(runtime.skills, skillDir)) {
     return true;
   }
@@ -443,7 +443,7 @@ async function isLongUnused(environment: AbsolutePath) {
 async function installedSkillEnvironments(): Promise<Set<AbsolutePath>> {
   const environments = new Set([siteLayerDir()]);
   for (const root of [
-    runtimeLayout(getWorkspaceConfig().runtimeDir).skills,
+    runtimeLayout(workspacePlaces().runtimeDir).skills,
     getWorkspaceSkillsDir(),
   ]) {
     // A folder that is there and can't be read fails the whole cleanup,

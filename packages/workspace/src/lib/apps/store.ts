@@ -14,6 +14,7 @@ import {
 import { type SyncedOp } from "../synced-store/synced-record";
 import { macAppNamed } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { publisher } from "../../rpc/publisher";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { macAppGuide } from "../../model-text/guides/mac-app-guide";
@@ -155,7 +156,7 @@ const localStores = new Map<string, Promise<SyncedStore>>();
  * it and no other reads it, so nothing in it is watched.
  */
 export function localAppsStore(): Promise<SyncedStore> {
-  const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
+  const { deviceId, workspaceMachineDir } = workspacePlaces();
   const devicesDir = path.join(
     workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.localApps,

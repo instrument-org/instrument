@@ -21,13 +21,15 @@ import {
 import { ChatReads } from "./chat-reads";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 type ToldApp = ToldApps[string];
 type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
 /** The workspace's apps as a chat's agent is told about them: each one's name and whether it is connected on this computer, its further ways with it. */
 export async function currentChatApps(): Promise<ToldApps> {
-  const { apps: config, deviceId } = getWorkspaceConfig();
+  const { apps: config } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const { apps } = await listApps();
   const everyWay = await withWays(apps);
   const waysOf = waysByApp(everyWay);

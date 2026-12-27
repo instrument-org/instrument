@@ -2,7 +2,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { FFPROBE_PATH } from "../ffmpeg";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
@@ -26,7 +26,7 @@ export function createFfprobeCommand(
       {
         cwd: hostCwd,
         env: {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
         },
       },

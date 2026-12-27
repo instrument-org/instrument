@@ -29,7 +29,7 @@ import { isToolPart } from "../is-tool-part";
 import { publisher } from "../../rpc/publisher";
 import { recordChanged, recordMessageChanged } from "../record-changes";
 import { chatDir } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { isArriving } from "./arriving";
 import { blobPath, readBlobPromptly, writeBlob } from "./blobs";
 import { type DeviceId } from "./device-id";
@@ -2131,17 +2131,17 @@ export function chatRecords(): ChatRecords {
   if (installed) {
     return installed;
   }
-  const config = getWorkspaceConfig();
-  if (made?.device !== config.deviceId) {
+  const places = workspacePlaces();
+  if (made?.device !== places.deviceId) {
     made?.dispose().catch(report);
     made = new ChatRecords({
-      app: config.appVersion,
-      device: config.deviceId,
+      app: places.appVersion,
+      device: places.deviceId,
       dirOf: chatDir,
       onError: (error) => {
         report(error);
       },
-      workspaceRoot: config.rootDir,
+      workspaceRoot: places.rootDir,
     });
   }
   return made;

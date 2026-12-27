@@ -12,6 +12,7 @@ import { type NativeReach } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { readablePermissionSettings, type Rules, rulesFor } from "./rules";
 import { appExecPath } from "../app-exec-path";
@@ -122,7 +123,7 @@ export function nativeReachFor(
   rules: Rules,
   layout: WorkspaceFsLayout,
 ): NativeReach {
-  const runtime = runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const runtime = runtimeLayout(workspacePlaces().runtimeDir);
   const appBundle = runningAppBundle();
   return {
     readOnly: [

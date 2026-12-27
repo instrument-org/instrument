@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { hasWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { hasReporter, report } from "./reporter";
 
 /**
@@ -76,7 +77,7 @@ export function openWorkspaceDb(
  */
 function workspaceDb(
   file: string | undefined = hasWorkspaceConfig()
-    ? getWorkspaceConfig().workspaceDbFile
+    ? workspacePlaces().workspaceDbFile
     : undefined,
 ): DatabaseSync | undefined {
   if (!file) {

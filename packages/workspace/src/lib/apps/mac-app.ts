@@ -10,7 +10,7 @@ import {
   macosAppCard,
   noteMacAppAnswer,
 } from "../permissions/macos";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { bundledMacApp, macosRefusalError } from "./bundled-mac-app";
 import type { AppConnection } from "./connection";
 import { type AppManifest } from "./manifest";
@@ -23,7 +23,7 @@ import { type AppManifest } from "./manifest";
 export function bundledMacAppHere(
   bundleId: string,
 ): MacAppDefinition | undefined {
-  const { macAppsServer, macHelperBinPath } = getWorkspaceConfig();
+  const { macAppsServer, macHelperBinPath } = workspacePlaces();
   if (process.platform !== "darwin" || macAppsServer === undefined) {
     return undefined;
   }

@@ -15,6 +15,7 @@ import { TypedError } from "./errors";
 import { claudeAccountsRead } from "./model-access/model-list";
 import { sessionOfChat } from "./record-folders";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The model a chat's sessions run on, its tasks' included: the one the
@@ -53,7 +54,7 @@ export function readChatModelURI(
     const parsed = AIGatewayModelURI.Schema.safeParse(model?.value);
     const uri = parsed.success ? parsed.data : undefined;
     return ResultAsync.fromSafePromise(
-      uri === undefined || model?.device === getWorkspaceConfig().deviceId
+      uri === undefined || model?.device === workspacePlaces().deviceId
         ? Promise.resolve(uri)
         : isReachableHere(uri).then((isReachable) =>
             isReachable ? uri : defaultModelOr(uri),

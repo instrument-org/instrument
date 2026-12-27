@@ -135,7 +135,7 @@ import {
   protectionBlocks,
   reportBlocks,
 } from "./permissions/windows-protection";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 import {
   createPip3Command,
@@ -715,7 +715,7 @@ const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),
     [NODE_COMMAND.name]: () => appExecPath(),
-    [PNPM_COMMAND.name]: () => getWorkspaceConfig().pnpmBinPath,
+    [PNPM_COMMAND.name]: () => workspacePlaces().pnpmBinPath,
     [PYTHON_COMMAND.name]: pythonProgram,
     [PYTHON3_COMMAND.name]: pythonProgram,
     [RG_COMMAND.name]: () => RG_DISK_PATH,

@@ -13,6 +13,7 @@ import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { openAsksUntil } from "./open-asks";
 
@@ -27,7 +28,7 @@ export const RATING_CARD_GAP_MS = ms("3 days");
 
 function cardsFile() {
   return path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.ratingCards,
   );
 }

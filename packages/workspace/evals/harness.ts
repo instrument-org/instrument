@@ -91,7 +91,7 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../src/test/helpers/mac-apps-launch";
-import { getWorkspaceConfig } from "../src/lib/workspace-config";
+import { workspacePlaces } from "../src/lib/workspace-places";
 import { setAdminRunner } from "../src/lib/permissions/run-as-admin";
 import { ActionLog, actionsDir } from "../src/lib/actions/log";
 import { type Action, type HistoryAction } from "../src/lib/actions/schema";
@@ -515,10 +515,9 @@ function writeActions(
   { after, sentAt }: { after?: number; sentAt: number },
 ) {
   let now = 0;
-  const log = new ActionLog(
-    actionsDir(getWorkspaceConfig().workspaceMachineDir),
-    { now: () => now },
-  );
+  const log = new ActionLog(actionsDir(workspacePlaces().workspaceMachineDir), {
+    now: () => now,
+  });
   const oldestFirst = actions.toSorted((a, b) => b.ago - a.ago);
   for (const [index, { ago, ...action }] of oldestFirst.entries()) {
     now = Math.max(

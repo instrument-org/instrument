@@ -484,7 +484,7 @@ describe("main's side of each run of the host process", () => {
       "Chat records are written and read in the workspace's host process",
     );
     await expect(main.workspace.listApps()).rejects.toThrow(
-      "The workspace's config is read in its host process",
+      "The workspace's places are read in its host process",
     );
   });
 

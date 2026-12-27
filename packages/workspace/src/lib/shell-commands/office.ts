@@ -21,7 +21,7 @@ import { ZipPackage } from "../office/zip";
 import { askForPythonBaseRefresh, pythonBaseDir } from "../python-base";
 import { managedPythonInterpreter } from "../run-uv";
 import { shellPath } from "../shell-path";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { hostPathOf } from "../workspace-fs-layout";
 // oxlint-disable-next-line studio/native-command-helper -- the page render reads a PDF by path and is never piped anything
 import { execShim } from "./exec-shim";
@@ -250,7 +250,7 @@ class OfficeRun {
     private readonly out: Output,
   ) {
     const context = resolveCommandContext(chatId, ctx);
-    this.env = { ...getWorkspaceConfig().nodeExecEnv, ...context.env };
+    this.env = { ...workspacePlaces().nodeExecEnv, ...context.env };
     this.hostCwd = context.hostCwd;
   }
 
@@ -712,7 +712,7 @@ export function createSofficeCommand(chatId: ChatId) {
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     const result = await runSoffice(install, hostPathArgs(args), {
       cwd: hostCwd,
-      env: { ...getWorkspaceConfig().nodeExecEnv, ...env },
+      env: { ...workspacePlaces().nodeExecEnv, ...env },
       signal: ctx.signal,
       // The app copies the profile there as itself, outside the chat's
       // rules, so not where the agent set `TMPDIR`.

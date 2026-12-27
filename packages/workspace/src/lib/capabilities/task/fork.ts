@@ -22,6 +22,7 @@ import {
 import { newMessage } from "../../new-message";
 import { getWorkspaceRef } from "../../workspace-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
@@ -219,7 +220,7 @@ async function askElsewhere({
     ...(callPartId && { call: callPartId }),
     device: computer.device,
     forkedAt: await forkPoint({ callPartId, chatId, chatSessionId }),
-    from: getWorkspaceConfig().deviceId,
+    from: workspacePlaces().deviceId,
     id: StoreId.newSessionId(),
     title,
   });

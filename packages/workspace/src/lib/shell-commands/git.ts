@@ -6,7 +6,7 @@ import { shellSpelledOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
 import { newHomeFolder } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathOf,
   otherFolders,
@@ -302,7 +302,7 @@ export function createGitCommand({
         // A hook that runs `node` finds the app on the PATH, which runs as
         // Node only with `nodeExecEnv`.
         env: {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
           ...(findSubcommand(args)?.name === "clone" && {
             GIT_CONFIG_GLOBAL: "",

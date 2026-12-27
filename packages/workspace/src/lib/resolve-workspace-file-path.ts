@@ -37,7 +37,7 @@ import {
   shellPath,
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import {
   isInWorkspacePath,
   workspaceHostPath,
@@ -192,7 +192,7 @@ async function chatHistoryPaths(
   chatId: ChatId,
   filePaths: readonly string[],
 ): Promise<ChatHistoryPaths> {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const here = shellPath(rootDir);
   const home = shellPath(os.homedir());
   const chats = shellPath(path.join(rootDir, CHATS_FOLDER_NAME));
@@ -434,10 +434,7 @@ function storedPathOnDisk(
   // A file kept by its place in the workspace is under the workspace's root
   // here, wherever that root was when the message was written.
   if (isInWorkspacePath(trimmed)) {
-    const inWorkspace = workspaceHostPath(
-      trimmed,
-      getWorkspaceConfig().rootDir,
-    );
+    const inWorkspace = workspaceHostPath(trimmed, workspacePlaces().rootDir);
     if (inWorkspace === null) {
       return null;
     }
@@ -521,7 +518,7 @@ function inWorkspaceRoot(
   layout: WorkspaceFsLayout,
   relative: string,
 ): AbsolutePath | null {
-  const inRoot = path.join(getWorkspaceConfig().rootDir, relative);
+  const inRoot = path.join(workspacePlaces().rootDir, relative);
   if (![inRoot, ...nameVariants(inRoot)].some((each) => existsSync(each))) {
     return null;
   }
@@ -594,7 +591,7 @@ function relativeOnDisk(
   }
   const inFiles = movedOutputOf({
     chatId,
-    machineDir: getWorkspaceConfig().workspaceMachineDir,
+    machineDir: workspacePlaces().workspaceMachineDir,
     relative,
   });
   if (inFiles !== undefined && existsSync(inFiles)) {

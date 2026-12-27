@@ -12,7 +12,7 @@ import { chatTitle } from "../chat-info";
 import { pathIsWithin } from "../path-is-within";
 import { chatDir } from "../record-folders";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { filedProject, filedProjectFolder } from "./folder-reach";
 import { outputFolderPath } from "./output-folder";
 
@@ -34,7 +34,7 @@ export interface ChatPlaces {
 /** Reads where a chat's things are. */
 export async function chatPlaces(id: ChatId): Promise<ChatPlaces> {
   const records = chatDir(id);
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   // A workspace kept in the app's own data is no folder the person opens,
   // and none of its folders is any use to name.
   const instrumentFolder = pathIsWithin(rootDir, outputFolderPath())

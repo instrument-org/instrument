@@ -22,6 +22,7 @@ import { chatIdNamedBy, splitFrontMatter } from "@instrument-org/shared";
 
 import { isRecord } from "../is-record";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type MemoryRecord,
   readMemoryRecords,
@@ -292,7 +293,7 @@ export function memoryDigests(memories: Memory[]): Record<string, string> {
 /** Where memory lives in this workspace, `Memory/` at its top level. */
 export function memoryDir(): AbsolutePath {
   return AbsolutePathSchema.parse(
-    path.join(getWorkspaceConfig().rootDir, MEMORY_FOLDER_NAME),
+    path.join(workspacePlaces().rootDir, MEMORY_FOLDER_NAME),
   );
 }
 

@@ -22,7 +22,7 @@ import path from "node:path";
 
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { ChatWrites } from "../../src/lib/chat-writes";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
+import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, defineEval } from "../harness";
@@ -261,7 +261,7 @@ async function seedOldChat(old: (typeof OLD_CHATS)[number], at: number) {
 }
 
 async function seedWorkspace() {
-  const { rootDir } = getWorkspaceConfig();
+  const { rootDir } = workspacePlaces();
   const write = (root: string, files: Record<string, string>) => {
     for (const [file, content] of Object.entries(files)) {
       const target = path.join(root, file);

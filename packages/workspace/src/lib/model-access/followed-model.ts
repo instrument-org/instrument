@@ -15,6 +15,7 @@ import { mayDeviceBeInUse } from "../records/device-file";
 import { type FollowedModel, modelPicks } from "../settings/model-picks";
 import { type ModelKind } from "../settings/settings-store";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { chatGPTAccountPlan, chatGPTAccountsStatus } from "./chatgpt-account";
 import { grokAccountsStatus } from "./grok-account";
 import { fetchModels, imageModels, videoModels } from "./model-list";
@@ -57,7 +58,7 @@ export async function followedModel(
     await picks.readElsewhere();
   }
   const last = picks.followed(kind);
-  const { workspaceMachineDir } = getWorkspaceConfig();
+  const { workspaceMachineDir } = workspacePlaces();
   const { devicesDir } = localRecordsLayout(workspaceMachineDir);
   for (const { at, device, pick } of picks.pickedElsewhere(kind)) {
     if (last && at.getTime() <= last.at) {

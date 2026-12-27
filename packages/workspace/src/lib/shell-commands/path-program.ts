@@ -23,7 +23,7 @@ import {
 import { heldNativeReach, withNativeReach } from "../native-sandbox";
 import { nodeToolsEnv } from "../tool-isolation";
 import { uvSubprocessEnv } from "../uv";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathOf,
   noteFoundProgram,
@@ -312,7 +312,7 @@ function createPathProgramCommand(
           ),
         )
       : {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
           // A program that builds or installs packages uses the app's own npm
           // config, store and node-gyp headers, never the person's.

@@ -14,7 +14,7 @@ import { chatDir, sessionOfChat } from "./record-folders";
 import { DeviceIdSchema } from "./records/device-id";
 import { cutText } from "./cut-note";
 import { noFollowFlag, nonBlockFlag } from "./open-flags";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 
 /**
@@ -51,7 +51,7 @@ function ownNotesPath(
   return handoffNotesPath(
     chatDir(chatId),
     sessionId,
-    getWorkspaceConfig().deviceId,
+    workspacePlaces().deviceId,
   );
 }
 

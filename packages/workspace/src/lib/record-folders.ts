@@ -25,7 +25,7 @@ import { parseRecordFileName } from "./records/file-names";
 import { TypedError } from "./errors";
 import { recordChanged } from "./record-changes";
 import { shellPath } from "./shell-path";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 import { keptByNameOnly, readHead, readText } from "./workspace-files";
 
@@ -167,7 +167,7 @@ export function chatIdTaken(id: string): boolean {
 
 /** Whether 1.x left a task under this id, in a workspace that kept its tasks. */
 function legacyTaskTaken(id: ChatId): boolean {
-  const { legacyTasksDir } = getWorkspaceConfig();
+  const { legacyTasksDir } = workspacePlaces();
   return (
     legacyTasksDir !== undefined && fs.existsSync(path.join(legacyTasksDir, id))
   );
@@ -200,7 +200,7 @@ export function chatOfSession(sessionId: StoreId.Session): ChatId | undefined {
 
 /** The folder every chat is in. */
 export function chatsDir(): AbsolutePath {
-  return getWorkspaceConfig().chatsDir;
+  return workspacePlaces().chatsDir;
 }
 
 /**
@@ -211,13 +211,13 @@ export function chatsDir(): AbsolutePath {
 export function chatsCopy():
   | { folder: AbsolutePath; local: AbsolutePath }
   | undefined {
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const folder = AbsolutePathSchema.parse(
-    workspaceLayout(config.rootDir).chatsDir,
+    workspaceLayout(places.rootDir).chatsDir,
   );
-  return path.resolve(folder) === path.resolve(config.chatsDir)
+  return path.resolve(folder) === path.resolve(places.chatsDir)
     ? undefined
-    : { folder, local: config.chatsDir };
+    : { folder, local: places.chatsDir };
 }
 
 /** {@link chatsCopy} as the agent's shell spells it, for the notes the model reads (`ModelNoteOptions.chatsCopy`). */

@@ -4,7 +4,7 @@ import { PROJECT_FILE_NAME } from "../constants";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { readInstructionsFile } from "./instructions-file";
 import { instructionsInContext } from "./instructions-in-context";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { isWorkspaceThere } from "./workspace-files";
 import { shellPath } from "./workspace-fs-layout";
 import { report } from "./reporter";
@@ -21,14 +21,14 @@ import { report } from "./reporter";
 export async function readWorkspaceInstructions(): Promise<
   SessionMessageDataPart.WorkspaceInstructionsDataPart | undefined
 > {
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   try {
-    const found = await readInstructionsFile(config.rootDir);
+    const found = await readInstructionsFile(places.rootDir);
     if (found === undefined) {
-      if (!(await isWorkspaceThere(config.rootDir))) {
+      if (!(await isWorkspaceThere(places.rootDir))) {
         return undefined;
       }
-      return { file: shellPath(path.join(config.rootDir, PROJECT_FILE_NAME)) };
+      return { file: shellPath(path.join(places.rootDir, PROJECT_FILE_NAME)) };
     }
     const file = shellPath(found.file);
     if ("notAtHand" in found) {

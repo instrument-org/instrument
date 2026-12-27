@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   bwrapAvailable,
   bwrapCommand,
@@ -101,7 +102,7 @@ export function nativeCommandsSandboxed(): boolean {
     currentReach() !== undefined &&
     (seatbeltAvailable() ||
       bwrapAvailable() ||
-      (mxcState() === "works" && Boolean(getWorkspaceConfig().mxcExecPath)))
+      (mxcState() === "works" && Boolean(workspacePlaces().mxcExecPath)))
   );
 }
 
@@ -214,7 +215,7 @@ function wrap(
   if (failed && !runsAnyway) {
     throw new NativeSandboxUnavailableError(file);
   }
-  const mxcExec = getWorkspaceConfig().mxcExecPath;
+  const mxcExec = workspacePlaces().mxcExecPath;
   if (mxc === "works" && mxcExec) {
     return {
       argv: [file, ...args],

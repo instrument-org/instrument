@@ -39,7 +39,7 @@ import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { TOOL_NAMES } from "../../tools/name";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
@@ -164,7 +164,7 @@ function askWriter(chatId: ChatId) {
  * its records are written as.
  */
 export function thisDevice(): DeviceId {
-  return writingChatRecords()?.device ?? getWorkspaceConfig().deviceId;
+  return writingChatRecords()?.device ?? workspacePlaces().deviceId;
 }
 
 /**
@@ -606,7 +606,7 @@ export async function computerName(device: DeviceId): Promise<string> {
   const name = await readDeviceName({
     device,
     // The local copy, which the copier takes each device's file into.
-    devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+    devicesDir: localRecordsLayout(workspacePlaces().workspaceMachineDir)
       .devicesDir,
   });
   if (name === undefined) {

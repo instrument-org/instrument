@@ -15,7 +15,7 @@ import {
 } from "../capabilities/stub";
 import { nodePreloadUrl } from "../node-preload";
 import { nodeToolsEnv } from "../tool-isolation";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand, type RunProgram } from "./pipe-stage";
 import {
@@ -65,7 +65,7 @@ export async function execNode(
         ...(scriptChannel && { scriptChannel }),
         cwd: cwd ?? workDir(chatId),
         env: {
-          ...getWorkspaceConfig().nodeExecEnv,
+          ...workspacePlaces().nodeExecEnv,
           ...env,
           // A script that installs or builds a native addon uses the app's own
           // npm config, store and node-gyp headers, never the person's.

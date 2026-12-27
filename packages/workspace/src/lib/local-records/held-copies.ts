@@ -1,7 +1,8 @@
 import path from "node:path";
 
 import { type DeviceId } from "../records/device-id";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { hasWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { type RecordsCopier } from "./copier-client";
 import { DEVICES_KINDS } from "./device-files";
@@ -91,14 +92,14 @@ export function recordsCopyOf({
   if (!hasWorkspaceConfig()) {
     return undefined;
   }
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   if (
-    path.resolve(config.rootDir) !== path.resolve(rootDir) ||
-    device !== config.deviceId
+    path.resolve(places.rootDir) !== path.resolve(rootDir) ||
+    device !== places.deviceId
   ) {
     return undefined;
   }
-  const local = localDevicesDir(config.workspaceMachineDir);
+  const local = localDevicesDir(places.workspaceMachineDir);
   const key = `${path.resolve(rootDir)}\0${local}\0${device}`;
   let held = copies.get(key);
   if (!held) {
@@ -141,7 +142,7 @@ export function runningDevicesFolder(): {
   copy?: DevicesCopy;
   devicesDir: string;
 } {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   const copy = recordsCopyOf({ device: deviceId, rootDir });
   return copy
     ? { copy, devicesDir: copy.localDir }

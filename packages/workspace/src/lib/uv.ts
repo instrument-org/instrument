@@ -11,7 +11,7 @@ import {
   uvToolsEnvFor,
 } from "./tool-isolation-env";
 import { programSearchPath } from "./program-search-path";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workDir } from "./work-dir";
 
 export const VENV_DIR_NAME = ".venv";
@@ -27,7 +27,7 @@ export const MANAGED_PYTHON_VERSION = "3.12";
 const isWindows = process.platform === "win32";
 
 export function getUvBinPath(): AbsolutePath {
-  return getWorkspaceConfig().uvBinPath;
+  return workspacePlaces().uvBinPath;
 }
 
 /**
@@ -113,7 +113,7 @@ export function uvSubprocessEnv({
   /** The command's working folder, on the host. */
   cwd: string;
 }): Record<string, string> {
-  const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const { runtimeDir, uvBinPath } = workspacePlaces();
   const venvDir = nearestVenv(chatId, cwd);
   const searchPath = programSearchPath();
 
@@ -146,7 +146,7 @@ export function uvSubprocessEnv({
  * folders and nothing of a chat's, no virtualenv and no model caches.
  */
 export function uvBuildSubprocessEnv(): Record<string, string> {
-  const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const { runtimeDir, uvBinPath } = workspacePlaces();
   const searchPath = programSearchPath();
   return {
     ...(process.env.HOME ? { HOME: process.env.HOME } : {}),

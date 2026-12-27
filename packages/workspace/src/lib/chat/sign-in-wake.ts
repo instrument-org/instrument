@@ -9,7 +9,7 @@ import { readDismissals } from "../dismissals";
 import { isTypedByUser } from "../typed-by-user";
 import { imageOfferKey, isUnmadeImage } from "../unmade-image";
 import { isUnmadeVideo, videoOfferKey } from "../unmade-video";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { enqueueWake } from "./wake-queue";
 
@@ -162,7 +162,7 @@ async function stillWants(
   const writers = await ChatReads.writers({ chatId });
   return (
     writers.isOk() &&
-    writers.value.get(call.messageId) === getWorkspaceConfig().deviceId
+    writers.value.get(call.messageId) === workspacePlaces().deviceId
   );
 }
 

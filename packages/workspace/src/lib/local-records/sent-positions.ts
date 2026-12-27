@@ -1,6 +1,6 @@
 import { type DatabaseSync } from "node:sqlite";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import * as reporter from "../reporter";
 import {
   openWorkspaceDb,
@@ -247,9 +247,9 @@ const TAKEN_IN = {
  * scripts).
  */
 function servedTable(which: "sent" | "takenIn") {
-  const dbFile = getWorkspaceConfig().workspaceDbFile;
+  const dbFile = workspacePlaces().workspaceDbFile;
   return () =>
-    getWorkspaceConfig().workspaceDbFile === dbFile
+    workspacePlaces().workspaceDbFile === dbFile
       ? tables()?.[which]
       : undefined;
 }

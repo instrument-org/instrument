@@ -56,6 +56,7 @@ import { type KeepOriginal, originalKeepingFs } from "./original-keeping-fs";
 import { type WalkBudget } from "./walk-budget";
 import { skillSourceRoots } from "./skills";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { workspaceMachineDir } from "./workspace-machine-dir";
 export { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -293,7 +294,7 @@ export async function buildBashFs(
         name,
       })),
       {
-        folder: getWorkspaceConfig().rootDir,
+        folder: workspacePlaces().rootDir,
         kind: "instructions" as const,
         name: WORKSPACE_INSTRUCTIONS,
       },
@@ -418,7 +419,7 @@ export function buildWorkspaceFsLayout({
   /** The chat's record folder; none for the window. */
   recordHostRoot?: ChatDir;
 }): WorkspaceFsLayout {
-  const chatsHostRoot = getWorkspaceConfig().chatsDir;
+  const chatsHostRoot = workspacePlaces().chatsDir;
   const mounts: WorkspaceFsMount[] = Object.values(folders ?? {}).map(
     (folder) => ({
       hostRoot: folder.path,
@@ -455,16 +456,14 @@ export function buildWorkspaceFsLayout({
       },
     }),
     temp: [
-      ...(getWorkspaceConfig().tempFolders ?? tempFolders()).map(
-        (hostRoot) => ({
-          hostRoot,
-          shellRoot: shellPath(hostRoot),
-          readOnly: false,
-        }),
-      ),
+      ...(workspacePlaces().tempFolders ?? tempFolders()).map((hostRoot) => ({
+        hostRoot,
+        shellRoot: shellPath(hostRoot),
+        readOnly: false,
+      })),
       // Git Bash's `/tmp` on Windows, where no drive holds a `/tmp`.
       ...(process.platform === "win32" &&
-      getWorkspaceConfig().tempFolders === undefined
+      workspacePlaces().tempFolders === undefined
         ? [
             {
               hostRoot: AbsolutePathSchema.parse(HOST_TMPDIR),
@@ -514,11 +513,11 @@ export function effectiveFolderAccess(folder: {
   if (folder.access !== "read-write") {
     return "read-only";
   }
-  const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const folderPath = canonicalizeThroughMissing(folder.path);
-  const userData = canonicalizeThroughMissing(config.userDataDir);
+  const userData = canonicalizeThroughMissing(places.userDataDir);
   const workspaceData = canonicalizeThroughMissing(
-    workspaceLayout(config.rootDir).dataDir,
+    workspaceLayout(places.rootDir).dataDir,
   );
   const home = homeDataLayout(os.homedir());
   const homeData = canonicalizeThroughMissing(home.dataDir);
@@ -551,7 +550,7 @@ export function effectiveFolderAccess(folder: {
  */
 export function folderHoldsAppData(folderPath: string): boolean {
   const resolved = canonicalizeThroughMissing(folderPath);
-  const userData = canonicalizeThroughMissing(getWorkspaceConfig().userDataDir);
+  const userData = canonicalizeThroughMissing(workspacePlaces().userDataDir);
   return (
     resolved !== null &&
     userData !== null &&
@@ -936,16 +935,16 @@ function layoutRules(
     path,
     source: "system",
   });
-  const config = getWorkspaceConfig();
-  const memoryDir = nodePath.join(config.rootDir, MEMORY_FOLDER_NAME);
-  const runtime = runtimeLayout(config.runtimeDir);
+  const places = workspacePlaces();
+  const memoryDir = nodePath.join(places.rootDir, MEMORY_FOLDER_NAME);
+  const runtime = runtimeLayout(places.runtimeDir);
   const programs =
     process.platform === "win32" ? windowsProgramFolders(given.home) : [];
-  const workspaceData = workspaceLayout(config.rootDir).dataDir;
+  const workspaceData = workspaceLayout(places.rootDir).dataDir;
   const appData: Rule[] = [
-    config.userDataDir,
+    places.userDataDir,
     workspaceMachineDir(),
-    config.runtimeDir,
+    places.runtimeDir,
     workspaceData,
     homeDataLayout(given.home).dataDir,
     ...appUpdateCaches(given.home),
@@ -986,7 +985,7 @@ function layoutRules(
     // chat's. They are the app's own data again, so a search of every chat's
     // records leaves them out (`appDataBounds`) rather than failing at each.
     ...deletedChats().flatMap((chat) =>
-      [config.chatsDir, config.workFoldersDir].map(
+      [places.chatsDir, places.workFoldersDir].map(
         (dir): Rule => ({
           appData: true,
           deletedChat: chat,
@@ -1006,7 +1005,7 @@ function layoutRules(
     // The person's drafts, readable and never changed: a draft can ask a
     // computer to send it (its `send`), so one the agent wrote would start a
     // turn nobody asked for.
-    system("readOnly", workspaceLayout(config.rootDir).draftsDir),
+    system("readOnly", workspaceLayout(places.rootDir).draftsDir),
     system("allow", runtime.caches),
     system("allow", runtime.config),
     ...[

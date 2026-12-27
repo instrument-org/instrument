@@ -9,6 +9,7 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { commandSignInFor } from "./command-sign-ins";
 import { type AppEvent, appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
@@ -483,7 +484,8 @@ async function givenBefore(name: string, at: Date): Promise<boolean> {
  * before or meanwhile, says nothing of the app once it ends.
  */
 async function clearStored(name: string): Promise<void> {
-  const { apps, deviceId } = getWorkspaceConfig();
+  const { apps } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   endPendingSignIn(name);
   noteSignInReplaced(name);
   try {
@@ -630,8 +632,9 @@ function startingStatus(manifest: AppManifest): AppConnectionStatus {
  */
 export async function publishAppSignIns(): Promise<void> {
   const config = getWorkspaceConfig();
-  for (const slug of await signInsPublishedBy(config.deviceId)) {
-    await unpublishSignIn(config.deviceId, slug);
+  const places = workspacePlaces();
+  for (const slug of await signInsPublishedBy(places.deviceId)) {
+    await unpublishSignIn(places.deviceId, slug);
   }
   const connections = await config.apps.connections.list();
   const { apps } = await listApps();
@@ -679,7 +682,7 @@ async function publishStanding(
   if (appSlug.success && (await isLocalApp(appSlug.data))) {
     return;
   }
-  await publishSignIn(getWorkspaceConfig().deviceId, slug, {
+  await publishSignIn(workspacePlaces().deviceId, slug, {
     ...(connection.account === undefined
       ? {}
       : { account: connection.account }),

@@ -3,6 +3,7 @@ import { mayDeviceBeInUse } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AppInfo,
   type PublishedSignIn,
@@ -31,10 +32,10 @@ export async function computersConnectedOn(
   apps: AppInfo[],
   now = Date.now(),
 ): Promise<Map<string, ConnectedOn[]>> {
-  const config = getWorkspaceConfig();
-  const elsewhere = await signInsElsewhere(config.deviceId);
+  const places = workspacePlaces();
+  const elsewhere = await signInsElsewhere(places.deviceId);
   // The local copy, which the copier takes each device's file into.
-  const { devicesDir } = localRecordsLayout(config.workspaceMachineDir);
+  const { devicesDir } = localRecordsLayout(places.workspaceMachineDir);
   const inUse = new Map<DeviceId, Promise<boolean>>();
   const isInUse = (device: DeviceId) => {
     let answer = inUse.get(device);
@@ -99,10 +100,11 @@ export function connectedElsewhereClauses(
  */
 export async function namedAppAccounts(): Promise<string[]> {
   const config = getWorkspaceConfig();
+  const places = workspacePlaces();
   const [{ apps }, connections, elsewhere] = await Promise.all([
     listApps(),
     config.apps.connections.list(),
-    signInsElsewhere(config.deviceId),
+    signInsElsewhere(places.deviceId),
   ]);
   const accounts = [
     ...(await withWays(apps)).map(({ manifest }) => manifest.account),
@@ -130,7 +132,7 @@ export async function signInsOn(
 ): Promise<Map<string, PublishedSignIn>> {
   const on = new Map<string, PublishedSignIn>();
   for (const [slug, standings] of await signInsElsewhere(
-    getWorkspaceConfig().deviceId,
+    workspacePlaces().deviceId,
   )) {
     const standing = standings.find((each) => each.device === device);
     if (standing) {

@@ -31,7 +31,7 @@ import {
   uvSubprocessEnv,
   withPythonVersionNote,
 } from "./uv";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workDir } from "./work-dir";
 
 export async function runUvCommand({
@@ -78,7 +78,7 @@ export async function runUvCommand({
   // `.pth` files beside it, is the chat's to change.
   const reach = await chatNativeReach(chatId);
   const opened = buildFolders
-    ? [...writable, runtimeLayout(getWorkspaceConfig().runtimeDir).buildCaches]
+    ? [...writable, runtimeLayout(workspacePlaces().runtimeDir).buildCaches]
     : writable;
   let spawned: ReturnType<typeof wrapNativeCommand>;
   try {
@@ -168,7 +168,7 @@ let keptInterpreter: string | undefined;
  */
 function keptInterpreterFile(): string {
   return path.join(
-    runtimeLayout(getWorkspaceConfig().runtimeDir).preload,
+    runtimeLayout(workspacePlaces().runtimeDir).preload,
     `managed-python-${MANAGED_PYTHON_VERSION}`,
   );
 }
@@ -189,7 +189,7 @@ function keptManagedPython(): string | undefined {
   } catch {
     return undefined;
   }
-  const pythons = runtimeLayout(getWorkspaceConfig().runtimeDir).python;
+  const pythons = runtimeLayout(workspacePlaces().runtimeDir).python;
   keptInterpreter =
     kept !== "" && pathIsWithin(kept, pythons) && existsSync(kept)
       ? kept
@@ -222,7 +222,7 @@ export async function managedPythonInterpreter(): Promise<
   if (managedInterpreter !== undefined && existsSync(managedInterpreter)) {
     return { path: managedInterpreter };
   }
-  const { runtimeDir } = getWorkspaceConfig();
+  const { runtimeDir } = workspacePlaces();
   const spawned = withInstallerClosed(getUvBinPath(), [
     "python",
     "find",
@@ -312,7 +312,7 @@ async function runPythonInstallFrom(
     env: withSystemCertificates(
       withSystemProxy({
         ...inheritedEnv(),
-        ...uvBuildEnvFor(getWorkspaceConfig().runtimeDir),
+        ...uvBuildEnvFor(workspacePlaces().runtimeDir),
         ...mirror,
       }),
     ),

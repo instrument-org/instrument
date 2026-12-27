@@ -6,7 +6,7 @@ import { appNameFromId } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { pathIsWithin } from "../path-is-within";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 const execFileAsync = promisify(execFile);
 
@@ -54,7 +54,7 @@ let lastGranted: ICloudAppFolders | undefined;
 export function iCloudAppFolders(): Promise<ICloudAppFolders> {
   const binPath =
     process.platform === "darwin"
-      ? getWorkspaceConfig().macHelperBinPath
+      ? workspacePlaces().macHelperBinPath
       : undefined;
   if (
     appFolders &&

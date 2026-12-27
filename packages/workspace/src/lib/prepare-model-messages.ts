@@ -83,7 +83,7 @@ import {
 import { timeNoticeDue } from "./time-check";
 import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * The session with a verdict for `model` on its rollover boundary, recorded
@@ -807,7 +807,7 @@ export async function prepareModelMessages({
         model: modelHere,
       }),
       shellPath,
-      workspaceRoot: getWorkspaceConfig().rootDir,
+      workspaceRoot: workspacePlaces().rootDir,
     },
   );
 

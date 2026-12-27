@@ -38,6 +38,7 @@ import {
   truncateSkillContent,
 } from "../lib/skills";
 import { getWorkspaceConfig } from "../lib/workspace-config";
+import { workspacePlaces } from "../lib/workspace-places";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { type ChatId } from "../schemas/chat-id";
 import { type AbsolutePath } from "../schemas/paths";
@@ -96,6 +97,7 @@ const loadSkillCapability = defineCapability({
   `.trim(),
       execute: async ({ input, sessionId, signal, chatId }) => {
         const workspaceConfig = getWorkspaceConfig();
+        const places = workspacePlaces();
         const all = offeredSkills(await chatSkills(chatId, workspaceConfig));
         const resolved = resolveSkillName(all, input.name);
 
@@ -137,7 +139,7 @@ const loadSkillCapability = defineCapability({
 
         const body = truncateSkillContent(
           origin === APP_NAME_SLUG && skill.name === SKILL_NAMES.instrumentGuide
-            ? `${skill.content}\n\n${thisBuildText(workspaceConfig.appVersion)}`
+            ? `${skill.content}\n\n${thisBuildText(places.appVersion)}`
             : skill.content,
         );
 
@@ -362,9 +364,10 @@ export async function setUpSkill({
   skillDir: AbsolutePath;
 }> {
   const workspaceConfig = getWorkspaceConfig();
+  const places = workspacePlaces();
   const provenance = getSkillProvenance(
     skill,
-    await getWritableSkillsRoot(workspaceConfig.rootDir),
+    await getWritableSkillsRoot(places.rootDir),
   );
   const folder =
     (BUNDLED_SOURCE_IDS.has(skill.sourceId)

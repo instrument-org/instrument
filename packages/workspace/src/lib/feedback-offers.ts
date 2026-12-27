@@ -3,7 +3,7 @@ import ms from "ms";
 import path from "node:path";
 
 import { readJsonRecord, updateJsonRecord } from "./json-record-file";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /** The least time between two offers, across every chat of the workspace on this computer. */
 export const FEEDBACK_OFFER_GAP_MS = ms("3 days");
@@ -13,7 +13,7 @@ export type FeedbackOfferRefusal = "off" | "recent";
 
 function offersFile() {
   return path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.feedbackOffers,
   );
 }

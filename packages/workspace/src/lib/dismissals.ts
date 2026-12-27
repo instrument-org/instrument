@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { heldStore } from "./synced-store/held-stores";
 import { withUnknownFieldsOf } from "./synced-store/synced-record";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * What the person dismissed, declined or was already shown, in a synced
@@ -26,7 +26,7 @@ export type Dismissal = z.output<typeof DismissalSchema>;
 
 /** The running workspace's store of dismissals. */
 function dismissalsStore() {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   return heldStore("dismissals", { device: deviceId, rootDir });
 }
 

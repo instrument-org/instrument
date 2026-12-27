@@ -1,5 +1,5 @@
 import { nodeToolsEnvFor } from "./tool-isolation-env";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * pnpm, npm and node-gyp pinned to the app's own store and caches (the
@@ -8,5 +8,5 @@ import { getWorkspaceConfig } from "./workspace-config";
  * store, so ours and theirs never share a byte in either direction.
  */
 export function nodeToolsEnv(): Record<string, string> {
-  return nodeToolsEnvFor(getWorkspaceConfig().runtimeDir);
+  return nodeToolsEnvFor(workspacePlaces().runtimeDir);
 }

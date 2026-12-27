@@ -428,6 +428,9 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     listener: () => void,
   ) => () => void;
+  // Whether the window a target is in is still there: false as the window
+  // ends the page of a popup it shows, true as the popup closes itself.
+  isInWindow: (targetId: BrowserTargetId) => boolean;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -745,6 +748,8 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return [...liveHosts].find((host) => host.id === id) ?? null;
   };
+  const isHostLive = (id: null | number) =>
+    [...liveHosts].some((host) => host.id === id);
   const liveGuestOf = (targetId: BrowserTargetId) => {
     const guest = entries.get(targetId)?.webContents;
     return guest && !guest.isDestroyed() ? guest : null;
@@ -1955,10 +1960,13 @@ function createBrowserViewManager(): BrowserViewManager {
     ensureDebuggerAttached(entry);
     forwardPopupEvents(targetId, popup);
     popup.once("destroyed", () => {
-      publisher.publish("browser.popup-closed", {
-        openerId: opener.targetId,
-        targetId,
-      });
+      // Ended with its window, its tab stays for when the window comes back.
+      if (isHostLive(entry.hostId)) {
+        publisher.publish("browser.popup-closed", {
+          openerId: opener.targetId,
+          targetId,
+        });
+      }
     });
     notifyEntriesChanged();
     if (place) {
@@ -3355,6 +3363,7 @@ function createBrowserViewManager(): BrowserViewManager {
       };
     },
     onTargetDestroyed,
+    isInWindow: (targetId) => hostOf(targetId) !== null,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {

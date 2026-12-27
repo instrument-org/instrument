@@ -302,8 +302,15 @@ function openBehindTab(
     { host: guestHostOf(group, openedBy) },
   );
   if (isLoaded) {
-    getBrowserViewManager().onTargetDestroyed(browserTargetOf(tabId), () => {
-      if (getAppWindows().length === 0 && !isQuitApproved()) {
+    const { isInWindow, onTargetDestroyed } = getBrowserViewManager();
+    const popup = browserTargetOf(tabId);
+    onTargetDestroyed(popup, () => {
+      // A popup that ends with the last window keeps its tab, as any page does.
+      if (
+        isInWindow(popup) &&
+        getAppWindows().length === 0 &&
+        !isQuitApproved()
+      ) {
         askTabsInMain({ args: [tabId, opener], op: "popupClosed" });
       }
     });

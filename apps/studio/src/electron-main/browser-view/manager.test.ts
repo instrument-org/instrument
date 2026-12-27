@@ -918,7 +918,8 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(true);
     });
 
-    it("closes a popup's hung page with its tab, after the window it opened in has gone", async () => {
+    /** A popup shown as a tab, taken from the window that opened it by another. */
+    const popupInAnotherWindow = (openedIn: number, takenBy: number) => {
       const windowOf = (hostId: number) => {
         const state = { isDestroyed: false };
         const useView = () => {
@@ -944,16 +945,21 @@ describe("getBrowserViewManager", () => {
           host,
         };
       };
-      const opening = windowOf(1261);
-      windowOf(1262);
+      const opening = windowOf(openedIn);
+      const taking = windowOf(takenBy);
       const manager = getBrowserViewManager();
       const openerId = browserTargetOf(StoreId.newTabId());
       void manager.browser
-        .createTarget(openerId, partition, { webContentsId: 1261 })
+        .createTarget(openerId, partition, { webContentsId: openedIn })
         .catch(() => undefined);
-      const { guest: opener } = attachGuest(opening.host, openerId, 12610);
+      const { guest: opener } = attachGuest(
+        opening.host,
+        openerId,
+        openedIn * 10,
+      );
       guests.track(opener as unknown as WebContents, "webview");
       const close = vi.fn();
+      let isGone = false;
       const popup = new Proxy(
         Object.assign(new EventEmitter(), {
           close,
@@ -961,9 +967,9 @@ describe("getBrowserViewManager", () => {
             isAttached: () => true,
             sendCommand: () => Promise.resolve(answersAnything()),
           },
-          id: 12611,
+          id: openedIn * 10 + 1,
           isCrashed: () => false,
-          isDestroyed: () => false,
+          isDestroyed: () => isGone,
           navigationHistory: {
             canGoBack: () => false,
             canGoForward: () => false,
@@ -987,13 +993,32 @@ describe("getBrowserViewManager", () => {
         url: "https://accounts.example.com/authorize",
       });
       answer.createWindow({ webContents: popup });
-      const popupId = idsIn(1261).find((id) => id !== openerId);
+      const popupId = idsIn(openedIn).find((id) => id !== openerId);
       expect(popupId).toBeDefined();
 
-      manager.handOffGuestsOf(1261, 1262, []);
-      expect(idsIn(1262)).toContain(popupId);
+      manager.handOffGuestsOf(openedIn, takenBy, []);
+      expect(idsIn(takenBy)).toContain(popupId);
+      return {
+        close,
+        /** What the popup's page does as it goes. */
+        end: () => {
+          isGone = true;
+          popup.emit("destroyed");
+        },
+        manager,
+        opening,
+        popupId: popupId as BrowserTargetId,
+        taking,
+      };
+    };
+
+    it("closes a popup's hung page with its tab, after the window it opened in has gone", async () => {
+      const { close, manager, opening, popupId } = popupInAnotherWindow(
+        1261,
+        1262,
+      );
       opening.close();
-      const closed = manager.browser.closeTarget(popupId as BrowserTargetId);
+      const closed = manager.browser.closeTarget(popupId);
       expect(close).toHaveBeenLastCalledWith({ waitForBeforeUnload: true });
       // The page never answers that, so what is left is the close that does not ask.
       await vi.advanceTimersByTimeAsync(60_000);
@@ -1001,6 +1026,38 @@ describe("getBrowserViewManager", () => {
 
       expect(close).toHaveBeenLastCalledWith();
     });
+
+    it.each([
+      ["closing itself", 1271, false],
+      ["ended by its window closing", 1281, true],
+    ])(
+      "tells whether a popup's window is still there: %s",
+      (_label, openedIn, isWindowClosing) => {
+        const { close, end, manager, popupId, taking } = popupInAnotherWindow(
+          openedIn,
+          openedIn + 1,
+        );
+        close.mockImplementation(end);
+        const wasInWindow: boolean[] = [];
+        manager.onTargetDestroyed(popupId, () => {
+          wasInWindow.push(manager.isInWindow(popupId));
+        });
+        vi.mocked(publisher.publish).mockClear();
+
+        if (isWindowClosing) {
+          taking.close();
+        } else {
+          end();
+        }
+
+        expect(wasInWindow).toEqual([!isWindowClosing]);
+        expect(
+          vi
+            .mocked(publisher.publish)
+            .mock.calls.filter(([event]) => event === "browser.popup-closed"),
+        ).toHaveLength(isWindowClosing ? 0 : 1);
+      },
+    );
 
     it("tells the workspace once of a burst of the person's scrolling in a page, and again once it opens anew", () => {
       const host = hostWith(1401);

@@ -1,14 +1,14 @@
 import { browserPartition } from "@/shared/browser";
 import { fileUrlOf } from "@/shared/file-url";
 import { pathAfterMove } from "@/shared/window/host-path";
+import { DocumentChangedError } from "@instrument-org/workspace/browser";
 import {
   type AbsolutePath,
   type BrowserTargetId,
   browserTargetOf,
   ChatIdSchema,
-  DocumentChangedError,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { type HandlerDetails, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";

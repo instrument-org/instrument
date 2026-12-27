@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { type PageToOpen } from "@instrument-org/workspace/workspace-host-protocol";
 
 /** How many pages' sessions are kept; the ones opened longest ago go first past it. */

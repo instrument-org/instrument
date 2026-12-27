@@ -1,17 +1,4 @@
-import {
-  convertChatSettingsFiles,
-  convertWorkspaceChats,
-  migrateWorkspaceLayout,
-  moveMemoriesToFolder,
-  moveSkillsToFolder,
-  moveProjectsToFolder,
-  convertProjectsToProjectFiles,
-  newDeviceId,
-  renameChatDatabases,
-  settleDrafts,
-  settleWorkspaceDb,
-  makeHeldLegacyProjects,
-} from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -22,7 +9,20 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
 import { workspaceLayoutMarks } from "@instrument-org/workspace/launch";
-import { convertChatRecords } from "@instrument-org/workspace/upgrade";
+import {
+  convertChatRecords,
+  convertChatSettingsFiles,
+  convertWorkspaceChats,
+  migrateWorkspaceLayout,
+  moveMemoriesToFolder,
+  moveSkillsToFolder,
+  moveProjectsToFolder,
+  convertProjectsToProjectFiles,
+  renameChatDatabases,
+  settleDrafts,
+  settleWorkspaceDb,
+  makeHeldLegacyProjects,
+} from "@instrument-org/workspace/upgrade";
 
 /**
  * The launch migrations, run against a copy of a real install.

@@ -1,4 +1,8 @@
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import {
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+} from "@instrument-org/workspace/schemas";
 import {
   getDesiredGuestSurfaces,
   recordEffectiveGuestSurface,
@@ -71,10 +75,6 @@ import {
   type AdBlockingReport,
   type BrowserGuestTarget,
 } from "@/shared/browser";
-import {
-  type BrowserTargetId,
-  BrowserTargetIdSchema,
-} from "@instrument-org/workspace/electron";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { log } from "@/electron-main/browser-view/log";
 import { app, Menu, nativeTheme } from "electron";

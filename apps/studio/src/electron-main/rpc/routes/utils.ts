@@ -1,5 +1,7 @@
 import { WINDOW_CARD_GAP } from "@/shared/constants";
-import { ChatIdSchema, liveRead } from "@instrument-org/workspace/electron";
+import { getMimeType } from "@instrument-org/workspace/files";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
 import { downloadToRead } from "@/electron-main/lib/cloud-download";
@@ -47,7 +49,6 @@ import { setTrafficLightsShown } from "@/electron-main/windows/traffic-lights";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "@/shared/third-party-licenses";
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
-import { getMimeType } from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
 import {
   app,

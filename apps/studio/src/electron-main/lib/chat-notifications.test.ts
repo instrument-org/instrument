@@ -1,4 +1,4 @@
-import { ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { expect, it, vi } from "vitest";
 
 import { createChatNotifications } from "./chat-notifications";

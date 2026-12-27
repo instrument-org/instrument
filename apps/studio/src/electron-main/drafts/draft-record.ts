@@ -5,7 +5,7 @@ import {
   type DraftContextItem,
   type DraftSend,
 } from "@/shared/drafts";
-import { ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import {
   contextEntryOf,
   contextLineOf,

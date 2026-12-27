@@ -1,8 +1,8 @@
+import { type ChatAtWork } from "@instrument-org/workspace/chats";
 import {
   type BrowserTargetId,
-  type ChatAtWork,
   type ChatId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { type AgentFacts } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { lastAgentWork } from "../browser-view/agent-work";

@@ -7,7 +7,7 @@ import {
 import { logger } from "@/electron-main/lib/electron-logger";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
-import { type HistoryAction } from "@instrument-org/workspace/electron";
+import { type HistoryAction } from "@instrument-org/workspace/actions";
 import { EventPublisher } from "@orpc/server";
 import fs from "node:fs";
 import path from "node:path";

@@ -3,7 +3,8 @@ import {
   TAB_GROUPS_FILE_FORMAT,
   TAB_GROUPS_FILE_NAME,
 } from "@/shared/tab-groups-file";
-import { CopierClient, newDeviceId } from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
+import { CopierClient } from "@instrument-org/workspace/local-records";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";

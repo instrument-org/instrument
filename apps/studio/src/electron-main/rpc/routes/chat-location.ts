@@ -1,11 +1,10 @@
 import { base, devOnly } from "@/electron-main/rpc/base";
 import {
-  ChatIdSchema,
   chatDeveloperDetailsText,
   chatForAgentText,
-  osName,
-  StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/chats";
+import { osName } from "@instrument-org/workspace/device";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/schemas";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app, clipboard } from "electron";
 import os from "node:os";

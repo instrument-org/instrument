@@ -69,21 +69,23 @@ import { askWindowTabs } from "@/electron-main/windows/ask-window-tabs";
 import { pageHostId } from "@/electron-main/windows/page-host";
 import {
   AbsolutePathSchema,
-  type AgentTabs,
   browserTargetOf,
   browserTargetOrNull,
   type BrowserTargetId,
   type ChatId,
-  NO_WINDOW_OPEN,
   parseBrowserTargetId,
   StoreId,
   type Refused,
+} from "@instrument-org/workspace/schemas";
+import {
+  type AgentTabs,
+  NO_WINDOW_OPEN,
   type TabAct,
   type TabAsk,
   type TabRead,
   WINDOW_DID_NOT_ANSWER,
   type WindowTabAnswer,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/tabs";
 import { type TablessPage } from "@instrument-org/workspace/workspace-host-protocol";
 import { BrowserWindow, type WebContents, webContents } from "electron";
 import { noop } from "radashi";

@@ -1,10 +1,10 @@
 import { type WindowTabs } from "@/shared/window/tab-model";
+import { type Action } from "@instrument-org/workspace/actions";
 import {
-  type Action,
   browserTargetOf,
   ChatIdSchema,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PAGE_TEXT_WAIT_MS, readInMain } from "./agent-tab-reads";

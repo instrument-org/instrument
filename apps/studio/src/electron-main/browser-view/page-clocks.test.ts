@@ -2,7 +2,7 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import ms from "ms";
 import { noop } from "radashi";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

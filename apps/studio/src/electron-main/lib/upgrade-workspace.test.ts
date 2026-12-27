@@ -2,11 +2,7 @@ import {
   loadWorkspaceFixture,
   seedWorkspace,
 } from "@instrument-org/workspace/fixture-workspaces";
-import {
-  newDeviceId,
-  projectFoldersAdopted,
-  WORKSPACE_LAYOUT_VERSION,
-} from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
 import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
@@ -33,6 +29,7 @@ import {
 import {
   upgradeWorkspace,
   upgradeWorkspaceStores,
+  projectFoldersAdopted,
 } from "@instrument-org/workspace/upgrade";
 import {
   againOnNextRun,
@@ -49,6 +46,7 @@ import { beginWorkspaceRun } from "./workspace-run";
 import {
   readWorkspaceIdentity,
   writeWorkspaceIdentity,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
 
 /**

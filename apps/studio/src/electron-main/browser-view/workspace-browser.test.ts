@@ -1,4 +1,4 @@
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { expect, it, vi } from "vitest";
 
 import { type followHost } from "../lib/follow-host";

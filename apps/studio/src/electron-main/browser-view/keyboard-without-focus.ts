@@ -1,7 +1,7 @@
 import type { Protocol } from "devtools-protocol";
 import type { KeyboardInputEvent, WebContents } from "electron";
 
-import { CdpCommandTimeoutError } from "@instrument-org/workspace/electron";
+import { CdpCommandTimeoutError } from "@instrument-org/workspace/browser";
 
 import type { BrowserEntry } from "./entry";
 

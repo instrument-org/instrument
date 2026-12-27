@@ -86,7 +86,7 @@ import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
 import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway/electron";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
-import { closeAgentBrowserSessionsOfEndedApps } from "@instrument-org/workspace/electron";
+import { closeAgentBrowserSessionsOfEndedApps } from "@instrument-org/workspace/programs";
 import {
   BrowserWindow,
   app,

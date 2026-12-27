@@ -1,7 +1,7 @@
 import {
   type AppCatalogEntry,
   catalogEntryOfferedAt,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/apps";
 
 /**
  * The service the banner over a page offers to add, when it offers one:

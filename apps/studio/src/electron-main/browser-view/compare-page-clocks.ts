@@ -1,4 +1,4 @@
-import { type PageReading } from "@instrument-org/workspace/electron";
+import { type PageReading } from "@instrument-org/workspace/browser";
 import { type BrowserService } from "@instrument-org/workspace/workspace-host-protocol";
 import { noop } from "radashi";
 

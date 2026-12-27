@@ -1,6 +1,7 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import { type Ask, type ChatId } from "@instrument-org/workspace/electron";
+import { type Ask } from "@instrument-org/workspace/chats";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { app, BrowserWindow, nativeImage, type NativeImage } from "electron";
 
 import { cardToAnswer } from "./agent-completion-notifications";

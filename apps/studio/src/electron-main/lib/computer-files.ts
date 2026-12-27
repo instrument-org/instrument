@@ -3,7 +3,7 @@ import {
   readRefusalOf,
   resolveThroughAliases,
   serveStaticFile,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/files";
 import { type Context, Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";

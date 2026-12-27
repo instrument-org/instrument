@@ -1,4 +1,5 @@
-import { ChatIdSchema, liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import {
   clearPendingProblem,

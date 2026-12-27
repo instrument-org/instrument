@@ -1,5 +1,4 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { WORKSPACE_LAYOUT_VERSION } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import childProcess, { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -27,6 +26,7 @@ import {
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
 
 const WORKSPACE_ID = "01K0000000000000000000MOVE";

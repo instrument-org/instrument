@@ -1,11 +1,11 @@
+import { BROWSER_FOLDER_NAMES } from "@instrument-org/workspace/browser";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
 import {
-  BROWSER_FOLDER_NAMES,
-  type CopierClient,
-  type DeviceId,
   storeFoldersInCopy,
   type SyncedDomain,
   type SyncedStoreOptions,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import path from "node:path";
 
 import { workspaceBrowserDir } from "./get-workspace-folder";

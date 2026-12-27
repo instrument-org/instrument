@@ -14,7 +14,7 @@ import {
   type Action,
   ActionSchema,
   LoggedActionSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/actions";
 import { app, dialog } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";

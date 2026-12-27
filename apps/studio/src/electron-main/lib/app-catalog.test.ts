@@ -19,7 +19,7 @@ vi.mock("@/electron-main/platform-api/headers", () => ({
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   getSessionStore: () => ({ onDidChange: vi.fn() }),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/apps", () => ({
   applyServedAppCatalog: apply,
 }));
 vi.mock("./tell-host", () => ({ postToHost: posted }));

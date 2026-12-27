@@ -4,7 +4,7 @@ import { noop } from "radashi";
 
 import { publisher } from "@/electron-main/rpc/publisher";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 /** What the window shows of a popup's page: its address, title, history and load. */
 export function popupState(page: WebContents): PopupState {

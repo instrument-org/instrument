@@ -1,4 +1,4 @@
-import { GRANTED_PORT_ARGUMENT } from "@instrument-org/workspace/electron";
+import { GRANTED_PORT_ARGUMENT } from "@instrument-org/workspace/workspace-host-main";
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

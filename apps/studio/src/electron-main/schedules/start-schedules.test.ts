@@ -1,8 +1,6 @@
-import {
-  type ChatId,
-  type DeviceId,
-  type RunUnderWay,
-} from "@instrument-org/workspace/electron";
+import { type RunUnderWay } from "@instrument-org/workspace/chats";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   overPort,

@@ -10,7 +10,7 @@ import {
 import {
   type SyncedOp,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import fs from "node:fs";
 import { isEqual, omit } from "radashi";
 import { z } from "zod";

@@ -3,7 +3,7 @@ import {
   processExists,
   terminateProcess,
   terminateSubprocessTree,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/programs";
 import { type HostTree } from "@instrument-org/workspace/workspace-host-protocol";
 import { type UtilityProcess } from "electron";
 

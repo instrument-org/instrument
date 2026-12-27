@@ -1,9 +1,9 @@
+import { watch } from "@instrument-org/workspace/files";
 import {
   type LocalNetworkAccess,
   LOCAL_NETWORK_RULES_PATH,
   readLocalNetworkAccess,
-  watch,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/permissions";
 import { APP_BUNDLE_ID } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
 import { createSocket } from "node:dgram";

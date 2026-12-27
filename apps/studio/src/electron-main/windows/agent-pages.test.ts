@@ -5,7 +5,7 @@ import {
   browserTargetOf,
   ChatIdSchema,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { EventEmitter } from "node:events";
 import {
   afterEach,

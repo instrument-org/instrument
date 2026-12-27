@@ -30,7 +30,7 @@ import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import {
   BaseWindow,
   BrowserWindow,

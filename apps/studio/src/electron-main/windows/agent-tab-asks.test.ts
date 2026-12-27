@@ -8,13 +8,15 @@ import { type TabCommand } from "@/shared/window/tab-ops";
 import {
   browserTargetOf,
   ChatIdSchema,
-  NO_WINDOW_OPEN,
   StoreId,
+} from "@instrument-org/workspace/schemas";
+import {
+  NO_WINDOW_OPEN,
   type TabAct,
   type TabAsk,
   WINDOW_DID_NOT_ANSWER,
   type WindowTabAction,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/tabs";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

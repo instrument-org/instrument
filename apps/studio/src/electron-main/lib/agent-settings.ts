@@ -26,7 +26,7 @@ import { APP_NAME_SLUG } from "@instrument-org/shared";
 import {
   type AppSetting,
   type AppSettings,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-main";
 
 type Value = AppSetting["value"];
 

@@ -1,5 +1,5 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { isReportableRPCError } from "@instrument-org/workspace/electron";
+import { isReportableRPCError } from "@instrument-org/workspace/rpc";
 import { RPCHandler } from "@orpc/server/message-port";
 import { ipcMain, type MessagePortMain, type WebContents } from "electron";
 import { EventEmitter } from "node:events";

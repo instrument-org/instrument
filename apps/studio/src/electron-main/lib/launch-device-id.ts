@@ -6,7 +6,7 @@ import {
   readComputerForm,
   readComputerName,
   writeDeviceFile,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
 import { type HeldDevice } from "@instrument-org/workspace/launch";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import os from "node:os";

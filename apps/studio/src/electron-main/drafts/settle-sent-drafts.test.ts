@@ -4,11 +4,11 @@ import {
   type DraftOp,
   type DraftsSnapshot,
 } from "@/shared/drafts";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import {
-  type ChatId,
   type DraftToSettle,
   type SentDraftsSettled,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/upgrade";
 import { describe, expect, it } from "vitest";
 
 import { settleSends } from "./settle-sent-drafts";

@@ -1,7 +1,7 @@
 import { renameExclusive } from "@/electron-main/lib/exclusive-rename";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { shownName, APP_NAME } from "@instrument-org/shared";
-import { type ActionInput } from "@instrument-org/workspace/electron";
+import { type ActionInput } from "@instrument-org/workspace/actions";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";

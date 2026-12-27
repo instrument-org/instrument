@@ -15,10 +15,12 @@ import { projectWellCommand } from "@/shared/project-wells";
 import {
   type DeviceId,
   DeviceIdSchema,
-  openSyncedStore,
   readDeviceFile,
+} from "@instrument-org/workspace/device";
+import {
+  openSyncedStore,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import {
   mainDevicesFolder,
   mainStoreFolders,

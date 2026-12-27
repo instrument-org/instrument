@@ -34,7 +34,7 @@ import {
   isLowOnSpace,
   isOutOfSpace,
 } from "@instrument-org/workspace/disk-space";
-import { type SandboxOff } from "@instrument-org/workspace/electron";
+import { type SandboxOff } from "@instrument-org/workspace/permissions";
 import { app } from "electron";
 import fs from "node:fs";
 

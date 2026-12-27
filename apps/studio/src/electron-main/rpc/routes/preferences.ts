@@ -1,5 +1,5 @@
 import { forgetClosedPictures } from "@/electron-main/windows/closed-pictures";
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { showAgentCompletionTestNotification } from "@/electron-main/lib/agent-completion-notifications";
 import {
   notificationSettingsTarget,

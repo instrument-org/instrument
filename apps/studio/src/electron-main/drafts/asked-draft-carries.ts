@@ -6,7 +6,7 @@ import { type Draft, type DraftContextItem } from "@/shared/drafts";
 import {
   type ChatId,
   type SessionMessageDataPart,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { draftsFolderDir } from "@instrument-org/workspace/drafts";
 import fs from "node:fs";
 import path from "node:path";

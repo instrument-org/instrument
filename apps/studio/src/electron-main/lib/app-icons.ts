@@ -5,10 +5,7 @@ import {
   OWN_APP_ICON_HOST,
   PUBLIC_PICTURE_HOST,
 } from "@instrument-org/shared/app-icon";
-import {
-  AppSlugSchema,
-  pictureVersion,
-} from "@instrument-org/workspace/electron";
+import { AppSlugSchema, pictureVersion } from "@instrument-org/workspace/apps";
 import { net } from "electron";
 
 import { storeFileOpenIcon, storeFileOpenSvgIcon } from "./app-protocol";

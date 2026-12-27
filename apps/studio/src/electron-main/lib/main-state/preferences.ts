@@ -5,7 +5,7 @@ import {
   getWorkspaceFeatures,
   workspaceChoice,
 } from "@/electron-main/stores/workspace/preferences";
-import { preferencesStateOf } from "@instrument-org/workspace/electron";
+import { preferencesStateOf } from "@instrument-org/workspace/workspace-host-main";
 import {
   type MainStateSource,
   type PreferencesState,

@@ -1,4 +1,4 @@
-import { type SyncedStore } from "@instrument-org/workspace/electron";
+import { type SyncedStore } from "@instrument-org/workspace/synced-stores";
 import { z } from "zod";
 
 /**

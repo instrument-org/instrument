@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 import { publisher } from "../rpc/publisher";
 import { log } from "./log";

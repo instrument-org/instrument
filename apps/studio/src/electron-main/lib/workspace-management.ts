@@ -1,5 +1,4 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { WORKSPACE_LAYOUT_VERSION } from "@instrument-org/workspace/electron";
 import {
   removeEntrySync,
   pathKey,
@@ -20,6 +19,7 @@ import {
   writeJsonAtomic,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";

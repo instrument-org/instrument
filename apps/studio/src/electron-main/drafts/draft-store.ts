@@ -33,7 +33,7 @@ import {
   writeDraftFile,
 } from "@instrument-org/workspace/drafts";
 import { isStorageFullError } from "@instrument-org/workspace/disk-space";
-import { watchFolder } from "@instrument-org/workspace/electron";
+import { watchFolder } from "@instrument-org/workspace/files";
 import { isWorkspaceThereSync } from "@instrument-org/workspace/workspace-files";
 import ms from "ms";
 import { createHash } from "node:crypto";

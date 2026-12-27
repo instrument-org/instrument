@@ -1,4 +1,4 @@
-import { type Action } from "@instrument-org/workspace/electron";
+import { type Action } from "@instrument-org/workspace/actions";
 import { describe, expect, it } from "vitest";
 
 import { activityExportCsv } from "./activity-csv";

@@ -69,6 +69,8 @@ import {
   WorkspaceIdentitySchema,
   workspaceMachineDirOf,
   samePath,
+  instrumentFolderUnchosen,
+  removeIfEmptySync,
 } from "@instrument-org/workspace/launch";
 import { LostReasonSchema } from "@/shared/setup";
 import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
@@ -79,10 +81,6 @@ import {
   platformApiOrigin,
 } from "@/electron-main/platform-api/base-url";
 import { readBearerTokensIn } from "@/electron-main/stores/workspace/session";
-import {
-  instrumentFolderUnchosen,
-  removeIfEmptySync,
-} from "@instrument-org/workspace/electron";
 import { isStillSyncing } from "@/electron-main/lib/workspace-refusal";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { HOME_FOLDERS } from "@instrument-org/shared";

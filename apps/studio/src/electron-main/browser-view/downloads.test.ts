@@ -1,14 +1,12 @@
-import type {
-  AbsolutePath,
-  BrowserTargetId,
-} from "@instrument-org/workspace/electron";
-import type { Session, WebContents } from "electron";
-
 import {
+  type AbsolutePath,
+  type BrowserTargetId,
   browserTargetOf,
   ChatIdSchema,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
+import type { Session, WebContents } from "electron";
+
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";

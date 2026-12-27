@@ -1,11 +1,13 @@
 import {
-  type BrowserTargetId,
-  browserTargetOf,
-  StoreId,
   createPageClocks,
   type MemoryLevel,
   type PageReading,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import {
+  type BrowserTargetId,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import ms from "ms";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { noop } from "radashi";

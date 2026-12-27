@@ -19,10 +19,12 @@ import {
   type BrowserTargetId,
   parseBrowserTargetId,
   type Refused,
+} from "@instrument-org/workspace/schemas";
+import {
   type TabAsk,
   type TabRead,
   type WindowTabAnswer,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/tabs";
 
 /** How long a read waits for a page just opened to load before reading what it has. */
 const READ_WAIT_MS = 10_000;

@@ -1,7 +1,5 @@
-import {
-  computerPlaces,
-  instrumentFolderUnchosen,
-} from "@instrument-org/workspace/electron";
+import { computerPlaces } from "@instrument-org/workspace/files";
+import { instrumentFolderUnchosen } from "@instrument-org/workspace/launch";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";

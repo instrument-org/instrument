@@ -4,7 +4,7 @@ import {
   type AgentTabAsk,
   type AgentTabTold,
 } from "@/shared/window/agent-tab-ask";
-import { WindowTabAnswerSchema } from "@instrument-org/workspace/electron";
+import { WindowTabAnswerSchema } from "@instrument-org/workspace/tabs";
 import { ipcMain, type WebContents } from "electron";
 import { z } from "zod";
 

@@ -8,7 +8,7 @@ import {
 } from "@/electron-main/lib/hosted-features";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { lastSignInChange } from "@/electron-main/stores/workspace/session";
-import { hostedStateOf } from "@instrument-org/workspace/electron";
+import { hostedStateOf } from "@instrument-org/workspace/workspace-host-main";
 import { type HostedState } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { readOnChange } from "./read-on-change";

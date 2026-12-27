@@ -1,4 +1,4 @@
-import { copierServiceOf } from "@instrument-org/workspace/electron";
+import { copierServiceOf } from "@instrument-org/workspace/local-records";
 import { type CopierService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { mainDevicesFolder } from "../main-place";

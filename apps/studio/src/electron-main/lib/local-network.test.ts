@@ -11,9 +11,11 @@ const watched = vi.hoisted(() => ({
   folder: undefined as string | undefined,
   listener: undefined as Listener | undefined,
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/permissions", () => ({
   LOCAL_NETWORK_RULES_PATH: "/Library/Preferences/rules/network.plist",
   readLocalNetworkAccess: vi.fn(),
+}));
+vi.mock("@instrument-org/workspace/files", () => ({
   watch: (folder: string, listener: Listener) => {
     watched.folder = folder;
     watched.listener = listener;

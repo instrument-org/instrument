@@ -3,10 +3,8 @@ import {
   type BookmarkOpBatch,
   type BookmarksSnapshot,
 } from "@/shared/bookmarks";
-import {
-  newDeviceId,
-  openSyncedStore,
-} from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
+import { openSyncedStore } from "@instrument-org/workspace/synced-stores";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

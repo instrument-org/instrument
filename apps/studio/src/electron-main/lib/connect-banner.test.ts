@@ -1,4 +1,4 @@
-import { getAppCatalog } from "@instrument-org/workspace/electron";
+import { getAppCatalog } from "@instrument-org/workspace/apps";
 import { describe, expect, it } from "vitest";
 
 import {

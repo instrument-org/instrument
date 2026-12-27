@@ -30,9 +30,9 @@ const shell = vi.hoisted(() => {
 const posted = vi.hoisted((): unknown[] => []);
 
 vi.mock("electron", () => ({}));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
+vi.mock("@instrument-org/workspace/programs", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@instrument-org/workspace/electron")
+    typeof import("@instrument-org/workspace/programs")
   >()),
   loginShellAnswered: () => shell.answered,
   programSearchPath: () => shell.path,

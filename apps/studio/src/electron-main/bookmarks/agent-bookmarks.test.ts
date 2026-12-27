@@ -2,7 +2,7 @@ import {
   applyBookmarkOpsFromMain,
   readBookmarks,
 } from "@/electron-main/bookmarks/serve-bookmarks";
-import { BOOKMARKS_NOT_READ } from "@instrument-org/workspace/electron";
+import { BOOKMARKS_NOT_READ } from "@instrument-org/workspace/tabs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { agentBookmarks } from "./agent-bookmarks";

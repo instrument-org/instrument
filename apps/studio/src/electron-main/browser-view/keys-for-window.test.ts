@@ -1,6 +1,6 @@
 import type { Input, KeyboardInputEvent } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createKeysForWindow, windowKeyEvents } from "./keys-for-window";

@@ -3,7 +3,7 @@ import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
 import { APP_NAME } from "@instrument-org/shared";
-import { type ActionInput } from "@instrument-org/workspace/electron";
+import { type ActionInput } from "@instrument-org/workspace/actions";
 import path from "node:path";
 import { z } from "zod";
 

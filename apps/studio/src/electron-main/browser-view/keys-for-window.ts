@@ -1,7 +1,7 @@
 import type { Protocol } from "devtools-protocol";
 import type { Input, KeyboardInputEvent, WebContents } from "electron";
 
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 import {
   ALT,

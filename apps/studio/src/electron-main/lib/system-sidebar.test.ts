@@ -23,8 +23,10 @@ const { computer, running, stored } = vi.hoisted(() => ({
   /** The machine preferences, in memory. */
   stored: new Map<string, unknown>(),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/files", () => ({
   computerPlaces: () => Promise.resolve(computer),
+}));
+vi.mock("@instrument-org/workspace/launch", () => ({
   instrumentFolderUnchosen: () => "/nowhere/Instrument",
 }));
 vi.mock("./workspace-run", () => ({

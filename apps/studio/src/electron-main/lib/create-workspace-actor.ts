@@ -26,11 +26,9 @@ import { keepsOffScreen } from "@/electron-main/windows/on-screen";
 import { comeBack } from "@/electron-main/tray/tray";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
 import { is } from "@electron-toolkit/utils";
-import {
-  type DeviceId,
-  fromWireError,
-  STOP_AGENTS_FOR_QUIT_MS,
-} from "@instrument-org/workspace/electron";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { STOP_AGENTS_FOR_QUIT_MS } from "@instrument-org/workspace/programs";
+import { fromWireError } from "@instrument-org/workspace/workspace-host-main";
 import {
   upgradeWorkspace,
   upgradeWorkspaceStores,

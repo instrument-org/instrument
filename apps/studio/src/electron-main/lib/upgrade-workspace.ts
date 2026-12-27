@@ -3,13 +3,13 @@ import {
   noteStartedOver,
 } from "@/electron-main/lib/notices";
 import { isQuitUnderWay } from "@/electron-main/lib/quit";
-import {
-  chatsOnDatabaseAlone,
-  type DeviceId,
-  settleDrafts,
-} from "@instrument-org/workspace/electron";
+import { type DeviceId } from "@instrument-org/workspace/device";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
-import { type LaunchUpgrades } from "@instrument-org/workspace/upgrade";
+import {
+  type LaunchUpgrades,
+  chatsOnDatabaseAlone,
+  settleDrafts,
+} from "@instrument-org/workspace/upgrade";
 import { app } from "electron";
 import path from "node:path";
 

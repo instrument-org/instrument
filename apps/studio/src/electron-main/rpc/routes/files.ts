@@ -91,11 +91,14 @@ import { getRuntimeDir } from "@/electron-main/lib/runtime-dir";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
+  getMimeType,
+  resolveThroughAliases,
+} from "@instrument-org/workspace/files";
+import {
   allowThroughProtection as allowProgramsThroughProtection,
   confirmedBlock,
-  getMimeType,
   isOurProgram,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/permissions";
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import { copyName, newFolderName, osOf } from "@/shared/os-conventions";
 import {
@@ -104,7 +107,6 @@ import {
   SYSTEM_FOLDER_REASON,
 } from "@/shared/instrument-folders";
 import { StoryboardSchema } from "@/shared/video-storyboard";
-import { resolveThroughAliases } from "@instrument-org/workspace/electron";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { clipboard, ClipboardItem, shell, webContents } from "electron";

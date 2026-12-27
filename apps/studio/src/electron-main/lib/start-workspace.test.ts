@@ -54,12 +54,13 @@ vi.mock("../browser-view/page-guides", () => ({
 vi.mock("../bookmarks/serve-bookmarks", () => ({
   openBookmarks: counted("openBookmarks", () => Promise.resolve()),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
-  localRecordsLayout: () => ({ chatsDir: "chats" }),
+vi.mock("@instrument-org/workspace/upgrade", () => ({
   settleSentDrafts: (options: (typeof settling.rule)[number]) => {
     settling.rule.push(options);
     return Promise.resolve({ finished: [], left: [], released: [] });
   },
+}));
+vi.mock("@instrument-org/workspace/schemas", () => ({
   StoreId: { newSessionId: () => "ses_1" },
 }));
 vi.mock("@instrument-org/workspace/layout", () => ({
@@ -179,6 +180,7 @@ vi.mock("@instrument-org/workspace/launch", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@instrument-org/workspace/launch")
   >()),
+  localRecordsLayout: () => ({ chatsDir: "chats" }),
   chooseLaunchDeviceId: counted("chooseLaunchDeviceId", () =>
     Promise.resolve("dev_7Q2M4K9X"),
   ),

@@ -1,4 +1,4 @@
-import type { MemoryLevel } from "@instrument-org/workspace/electron";
+import { type MemoryLevel } from "@instrument-org/workspace/browser";
 
 /** How long after a window's page comes up, or its spare goes, the next spare starts. */
 export const SPARE_DELAY_MS = 4000;

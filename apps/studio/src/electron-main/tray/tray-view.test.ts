@@ -1,9 +1,9 @@
 import {
   type Chat,
-  DeviceIdSchema,
   type Schedule,
   trayChatsOf,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/chats";
+import { DeviceIdSchema } from "@instrument-org/workspace/device";
 import { Temporal } from "temporal-polyfill";
 import { describe, expect, it, vi } from "vitest";
 

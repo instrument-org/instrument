@@ -1,7 +1,7 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { systemCountry } from "@/electron-main/lib/system-country";
 import { getToken } from "@/electron-main/platform-api/utils";
-import { type PlatformSearchRequest } from "@instrument-org/workspace/electron";
+import { type PlatformSearchRequest } from "@instrument-org/workspace/schemas";
 
 import { getPlatformApiHeaders } from "./headers";
 

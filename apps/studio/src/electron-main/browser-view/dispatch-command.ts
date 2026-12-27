@@ -4,13 +4,13 @@ import { type NativeImage, type WebContents } from "electron";
 
 import {
   type Bitmap,
-  type BrowserTargetId,
   CdpCommandTimeoutError,
   type CdpMethod,
   isKnownCdpMethod,
   runningScriptAskedFor,
   scriptStillRunningMessage,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { noop } from "radashi";
 
 import type { BrowserEntry } from "./entry";

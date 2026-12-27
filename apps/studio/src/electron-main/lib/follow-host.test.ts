@@ -1,4 +1,4 @@
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

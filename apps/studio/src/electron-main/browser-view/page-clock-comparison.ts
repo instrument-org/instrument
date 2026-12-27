@@ -1,5 +1,4 @@
 import {
-  type BrowserTargetId,
   DISCARD_CHECK_MS,
   type MemoryLevel,
   nextPageState,
@@ -7,7 +6,8 @@ import {
   type PageReading,
   pagesToClose,
   SLEEP_RECHECK_MS,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import ms from "ms";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { pick } from "radashi";

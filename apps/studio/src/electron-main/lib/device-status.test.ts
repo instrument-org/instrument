@@ -1,7 +1,5 @@
-import {
-  type CopierClient,
-  DeviceIdSchema,
-} from "@instrument-org/workspace/electron";
+import { DeviceIdSchema } from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -23,9 +21,9 @@ vi.mock(
       },
     }) as never,
 );
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
+vi.mock("@instrument-org/workspace/device", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@instrument-org/workspace/electron")
+    typeof import("@instrument-org/workspace/device")
   >()),
   readDarkWake: () => Promise.resolve(undefined),
 }));

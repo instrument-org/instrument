@@ -4,7 +4,7 @@ import {
   signedOutProviderConfigIds,
 } from "@/electron-main/lib/get-ai-provider-configs";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { modelsStateOf } from "@instrument-org/workspace/electron";
+import { modelsStateOf } from "@instrument-org/workspace/workspace-host-main";
 import { type ModelsState } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { readOnChange } from "./read-on-change";

@@ -2,12 +2,9 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  type Ask,
-  type ChatAtWork,
-  ChatIdSchema,
-  newDeviceId,
-} from "@instrument-org/workspace/electron";
+import { type Ask, type ChatAtWork } from "@instrument-org/workspace/chats";
+import { newDeviceId } from "@instrument-org/workspace/device";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { type AgentNews } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { type KnownFacts } from "./agent-facts";

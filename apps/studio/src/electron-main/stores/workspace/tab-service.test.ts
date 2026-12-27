@@ -1,5 +1,5 @@
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
-import { VisitIdSchema } from "@instrument-org/workspace/electron";
+import { VisitIdSchema } from "@instrument-org/workspace/schemas";
 import { type WindowTabs } from "@/shared/window/tab-model";
 import {
   type TabsAsk,

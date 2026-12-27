@@ -12,7 +12,7 @@ import {
   type AgentBookmarks,
   BOOKMARKS_NOT_READ,
   BOOKMARKS_READ_WAIT_MS,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/tabs";
 
 /**
  * The bookmarks main keeps, as an agent lists and changes them

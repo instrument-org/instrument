@@ -2,7 +2,7 @@ import { FINISH_BEFORE_LEAVING_MS } from "@/electron-main/windows/finish-before-
 import {
   BACKGROUND_PROCESS_TEARDOWN_MS,
   STOP_AGENTS_FOR_QUIT_MS,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/programs";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 

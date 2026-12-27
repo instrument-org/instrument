@@ -1,15 +1,15 @@
-import type {
-  AbsolutePath,
-  BrowserTargetId,
-} from "@instrument-org/workspace/electron";
-import type { WebContents } from "electron";
-
 import {
   CdpCommandTimeoutError,
   cdpMethodsHandled,
+} from "@instrument-org/workspace/browser";
+import {
+  type AbsolutePath,
+  type BrowserTargetId,
   browserTargetOf,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
+import type { WebContents } from "electron";
+
 import { runInNewContext } from "node:vm";
 import { noop } from "radashi";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";

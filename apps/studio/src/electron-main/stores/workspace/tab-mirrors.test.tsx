@@ -50,7 +50,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
+import { type ChatId, StoreId } from "@instrument-org/workspace/schemas";
 
 import { workingTabOf } from "@/shared/working-tab";
 

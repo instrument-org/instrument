@@ -1,5 +1,5 @@
 import { isFreshAsk, SEND_FRESH_MS } from "@instrument-org/shared";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 import {
   claimTook,

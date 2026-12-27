@@ -6,7 +6,7 @@ import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { NetworkStatusSchema } from "@/shared/network-status";
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 

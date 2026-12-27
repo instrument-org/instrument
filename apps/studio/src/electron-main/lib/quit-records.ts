@@ -1,4 +1,4 @@
-import { type CopierClient } from "@instrument-org/workspace/electron";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
 
 /**
  * The quit's end of the workspace's records: this device's last whole files

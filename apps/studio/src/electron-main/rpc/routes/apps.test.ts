@@ -5,7 +5,7 @@ import {
   applyServedAppCatalog,
   getAppCatalog,
   wayOfApp,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/apps";
 
 import { type InitialRPCContext } from "../context";
 
@@ -66,9 +66,9 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: mocks.captureServerException,
 }));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+vi.mock("@instrument-org/workspace/apps", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+    await importOriginal<typeof import("@instrument-org/workspace/apps")>();
   return {
     ...actual,
     catalogOtherWays: (

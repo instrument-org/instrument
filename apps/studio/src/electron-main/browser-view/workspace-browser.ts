@@ -1,9 +1,7 @@
-import {
-  applyMapChanges,
-  type BrowserTargetId,
-  ownFolder,
-  type PagePicker,
-} from "@instrument-org/workspace/electron";
+import { type PagePicker } from "@instrument-org/workspace/browser";
+import { ownFolder } from "@instrument-org/workspace/files";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
+import { applyMapChanges } from "@instrument-org/workspace/workspace-host-main";
 import {
   type HostClient,
   type MapChanges,

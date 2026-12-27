@@ -37,13 +37,13 @@ import {
   type GuideStagedFile,
   type GuideSteps,
 } from "@/shared/guides";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type SessionMessageDataPart } from "@instrument-org/workspace/schemas";
 import {
-  type DeviceId,
-  type SessionMessageDataPart,
   isSyncedFileName,
   openSyncedStore,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import { mainStoreFolders } from "@/electron-main/lib/main-place";
 import { withoutUnseen } from "@instrument-org/shared";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";

@@ -4,7 +4,7 @@ import {
   type DraftOp,
   type DraftsSnapshot,
 } from "@/shared/drafts";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 import { ASK_FRESH_MS, SEND_FRESH_MS } from "@instrument-org/shared";

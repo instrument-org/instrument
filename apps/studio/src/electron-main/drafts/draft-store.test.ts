@@ -4,7 +4,7 @@ import {
   type DraftsSnapshot,
   isLeftEmpty,
 } from "@/shared/drafts";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

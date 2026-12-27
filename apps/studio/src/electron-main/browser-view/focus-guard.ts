@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 // Tail after a guarded command acknowledges during which guest focus changes
 // are still attributed to the agent: Chromium can deliver the focus transfer

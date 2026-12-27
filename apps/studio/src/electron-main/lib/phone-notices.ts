@@ -1,4 +1,4 @@
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 /** How long without a key or the pointer before the person counts as away from a computer. */
 export const AWAY_AFTER_SECONDS = 2 * 60;

@@ -1,4 +1,4 @@
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 import { captureServerException } from "./capture-server-exception";
 import { isWorkspaceNotStarted, whenHostReady } from "./workspace-host-client";

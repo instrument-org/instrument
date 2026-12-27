@@ -4,8 +4,8 @@
 import {
   isReportableRPCError,
   RPC_ERROR_CODES,
-  WorkspaceNotStartedError,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/rpc";
+import { WorkspaceNotStartedError } from "@instrument-org/workspace/workspace-host-main";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { ORPCError, ValidationError } from "@orpc/server";
 import fs from "node:fs";

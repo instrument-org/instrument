@@ -21,12 +21,8 @@ import {
   forgetClosedSince,
 } from "@/electron-main/windows/app-window";
 import { pickLogSchema } from "@/shared/remembered-picks";
-import {
-  distinct,
-  getAppCatalog,
-  liveRead,
-  where,
-} from "@instrument-org/workspace/electron";
+import { getAppCatalog } from "@instrument-org/workspace/apps";
+import { distinct, liveRead, where } from "@instrument-org/workspace/rpc";
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 

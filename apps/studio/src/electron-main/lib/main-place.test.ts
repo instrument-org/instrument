@@ -1,9 +1,9 @@
+import { DeviceIdSchema } from "@instrument-org/workspace/device";
 import {
   CopierClient,
-  DeviceIdSchema,
   installRecordsCopier,
-  storeFolders,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/local-records";
+import { storeFolders } from "@instrument-org/workspace/synced-stores";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs/promises";
 import os from "node:os";

@@ -4,7 +4,7 @@ import {
   DIRECTORY_ICON_FILE_PATTERN,
   DIRECTORY_ICONS_DIR_NAME,
   readDirectoryIcons,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/apps";
 import { app } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";

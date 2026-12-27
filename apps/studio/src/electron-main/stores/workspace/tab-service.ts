@@ -10,7 +10,7 @@ import {
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
 import os from "node:os";
-import { VisitIdSchema } from "@instrument-org/workspace/electron";
+import { VisitIdSchema } from "@instrument-org/workspace/schemas";
 import { z } from "zod";
 
 /**

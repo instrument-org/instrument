@@ -26,7 +26,7 @@ import {
   type DeviceId,
   DeviceIdSchema,
   readDeviceFile,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import fs from "node:fs";
 import os from "node:os";

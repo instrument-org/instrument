@@ -1,11 +1,11 @@
 import { splitTabGroups } from "@/shared/window/tab-members";
 import { WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { takeRestored } from "@/electron-main/browser-view/history-intents";
+import { CdpCommandTimeoutError } from "@instrument-org/workspace/browser";
 import {
   browserTargetOf,
-  CdpCommandTimeoutError,
   VisitIdSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const PAGE = vi.hoisted(() => ({

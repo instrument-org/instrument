@@ -1,4 +1,4 @@
-import { type AbsolutePath } from "@instrument-org/workspace/electron";
+import { type AbsolutePath } from "@instrument-org/workspace/schemas";
 import { type BrowserConfig } from "@instrument-org/workspace/workspace-host-protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,4 +1,4 @@
-import type { BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import type { AuthInfo, Certificate, WebContents } from "electron";
 
 import type { GuestCertificateRequest, GuestSignIn } from "@/shared/browser";

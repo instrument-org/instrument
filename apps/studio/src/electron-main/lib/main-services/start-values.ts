@@ -1,5 +1,5 @@
 import { PACKAGED_RESOURCES } from "@instrument-org/shared";
-import { type DeviceId } from "@instrument-org/workspace/electron";
+import { type DeviceId } from "@instrument-org/workspace/device";
 import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { app } from "electron";
 import path from "node:path";

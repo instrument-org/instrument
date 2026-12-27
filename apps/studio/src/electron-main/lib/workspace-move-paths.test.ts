@@ -1,10 +1,9 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+import { newDeviceId } from "@instrument-org/workspace/device";
 import {
-  newDeviceId,
   openSyncedStore,
   type storeFolders,
-  WORKSPACE_LAYOUT_VERSION,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
@@ -30,6 +29,7 @@ import {
   WORKSPACE_FORMAT_VERSION,
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
 
 const main = vi.hoisted(() => ({ folder: "", machineDir: "" }));

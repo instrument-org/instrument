@@ -5,7 +5,7 @@ import {
   readWorkspace,
   seedWorkspace,
 } from "@instrument-org/workspace/fixture-workspaces";
-import { newDeviceId } from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

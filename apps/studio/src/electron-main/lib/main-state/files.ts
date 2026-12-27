@@ -7,7 +7,7 @@ import {
 } from "@/electron-main/lib/mac-native";
 import { filesService } from "@/electron-main/lib/main-services/files";
 import { trashService } from "@/electron-main/lib/main-services/trash";
-import { filesStateOf } from "@instrument-org/workspace/electron";
+import { filesStateOf } from "@instrument-org/workspace/workspace-host-main";
 import {
   type FilesState,
   type MainStateSource,

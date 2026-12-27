@@ -9,14 +9,14 @@ import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { onHostStarted } from "@/electron-main/lib/workspace-host-runs";
 import { isHostRunStarted, postToHost } from "@/electron-main/lib/tell-host";
 import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
+import { CdpCommandTimeoutError } from "@instrument-org/workspace/browser";
 import {
   AbsolutePathSchema,
   type BrowserTargetId,
   browserTargetOrNull,
-  CdpCommandTimeoutError,
   parseBrowserTargetId,
   type VisitId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import ms from "ms";
 
 import { logger } from "../../lib/electron-logger";

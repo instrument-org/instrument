@@ -1,4 +1,4 @@
-import { newDeviceId } from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";

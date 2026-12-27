@@ -1,4 +1,4 @@
-import { timeZoneStateOf } from "@instrument-org/workspace/electron";
+import { timeZoneStateOf } from "@instrument-org/workspace/workspace-host-main";
 import { type TimeZoneState } from "@instrument-org/workspace/workspace-host-protocol";
 import { app, powerMonitor } from "electron";
 

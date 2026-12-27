@@ -6,7 +6,7 @@ import {
   type WindowTabs,
 } from "@/shared/window/tab-model";
 import { applyTabCommand, type TabOpValue } from "@/shared/window/tab-ops";
-import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
+import { type ChatId, StoreId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it } from "vitest";
 
 import {

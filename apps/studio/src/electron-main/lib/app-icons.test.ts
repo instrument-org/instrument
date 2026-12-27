@@ -5,7 +5,7 @@ import {
   ownAppIconUrl,
   publicPictureUrl,
 } from "@instrument-org/shared/app-icon";
-import { pictureVersion } from "@instrument-org/workspace/electron";
+import { pictureVersion } from "@instrument-org/workspace/apps";
 import { beforeEach, expect, it, vi } from "vitest";
 
 interface Picture {

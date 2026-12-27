@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
-import { type MemoryLevel } from "@instrument-org/workspace/electron";
+import { type MemoryLevel } from "@instrument-org/workspace/browser";
 import { app } from "electron";
 
 const run = promisify(execFile);

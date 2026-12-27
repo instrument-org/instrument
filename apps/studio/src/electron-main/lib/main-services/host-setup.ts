@@ -1,9 +1,9 @@
 import {
-  installedRouteAnswer,
   loginShellAnswered,
   programSearchPath,
   shellPathReady,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/programs";
+import { installedRouteAnswer } from "@instrument-org/workspace/system-proxy";
 import {
   type HostSetupService,
   type StartValues,

@@ -1,5 +1,5 @@
 import { phoneRequestLine } from "@instrument-org/shared";
-import { StoreId } from "@instrument-org/workspace/electron";
+import { StoreId } from "@instrument-org/workspace/schemas";
 import { z } from "zod";
 
 import { logger } from "./electron-logger";

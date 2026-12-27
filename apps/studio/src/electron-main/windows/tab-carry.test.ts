@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { type Tab, type TabId } from "@/shared/tabs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

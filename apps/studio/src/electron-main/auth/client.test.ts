@@ -1,4 +1,4 @@
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/schemas";
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ base: "https://api.instrument.work" }));

@@ -2,7 +2,7 @@ import type { DownloadItem } from "electron";
 
 import { publisher } from "@/electron-main/rpc/publisher";
 import { pageAddress } from "@instrument-org/shared";
-import { type HistoryAction } from "@instrument-org/workspace/electron";
+import { type HistoryAction } from "@instrument-org/workspace/actions";
 import {
   type BrowserDownload,
   getDownloadsStore,

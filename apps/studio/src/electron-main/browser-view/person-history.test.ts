@@ -1,4 +1,4 @@
-import { type HistoryAction } from "@instrument-org/workspace/electron";
+import { type HistoryAction } from "@instrument-org/workspace/actions";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { personHistory } from "./person-history";

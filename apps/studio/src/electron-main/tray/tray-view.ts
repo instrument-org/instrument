@@ -1,10 +1,7 @@
 import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
 import { runTimeWords } from "@/shared/run-time-words";
-import {
-  type DeviceId,
-  nextRunTimes,
-  type TrayChat,
-} from "@instrument-org/workspace/electron";
+import { nextRunTimes, type TrayChat } from "@instrument-org/workspace/chats";
+import { type DeviceId } from "@instrument-org/workspace/device";
 import { alphabetical, sort } from "radashi";
 
 /** How many chats at work the menu lists before it says how many more. */

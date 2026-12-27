@@ -25,10 +25,8 @@ import {
   ExtensionMenuItemSchema,
   ExtensionSidePanelSchema,
 } from "@/shared/browser-extensions";
-import {
-  BrowserTargetIdSchema,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/schemas";
 import { eventIterator } from "@orpc/server";
 import { webContents } from "electron";
 import { z } from "zod";

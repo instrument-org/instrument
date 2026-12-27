@@ -2,10 +2,8 @@ import {
   loadWorkspaceFixture,
   seedWorkspace,
 } from "@instrument-org/workspace/fixture-workspaces";
-import {
-  localRecordsLayout,
-  newDeviceId,
-} from "@instrument-org/workspace/electron";
+import { newDeviceId } from "@instrument-org/workspace/device";
+import { localRecordsLayout } from "@instrument-org/workspace/launch";
 import {
   legacyProjectsDir,
   workspaceLayout,

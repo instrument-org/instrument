@@ -1,6 +1,10 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type MenuActionId } from "@/shared/menu-actions";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import {
+  type ChatId,
+  type BrowserTargetId,
+  type StoreId,
+} from "@instrument-org/workspace/schemas";
 import { type BillingStatus } from "@/electron-main/lib/billing-status";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
@@ -14,10 +18,6 @@ import {
   type Tab,
   type TabCarryView,
 } from "@/shared/tabs";
-import {
-  type BrowserTargetId,
-  type StoreId,
-} from "@instrument-org/workspace/electron";
 import { EventPublisherWithDropAlarm } from "@instrument-org/workspace/event-publisher";
 
 interface PublisherEvents {

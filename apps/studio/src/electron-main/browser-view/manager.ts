@@ -25,9 +25,6 @@ import {
   targetIdFromPartition,
 } from "@/shared/browser";
 import {
-  type AbsolutePath,
-  type BrowserTargetId,
-  BrowserTargetIdSchema,
   createEventStream,
   DocumentChangedError,
   emptyLeftOnPage,
@@ -36,10 +33,15 @@ import {
   type LeftOnPage,
   noteLeftOnPage,
   noteSetting,
-  StoreId,
   undoLeftOnPage,
   USE_MARK_RETRY_MS,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import {
+  type AbsolutePath,
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import {
   type BrowserConfig,
   type BrowserEvent,

@@ -14,12 +14,9 @@ import {
   localNetworkRuleChanges,
 } from "@/electron-main/lib/local-network";
 import { base } from "@/electron-main/rpc/base";
-import {
-  appBundleId,
-  distinct,
-  getMimeType,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { getMimeType } from "@instrument-org/workspace/files";
+import { appBundleId } from "@instrument-org/workspace/permissions";
+import { distinct, liveRead } from "@instrument-org/workspace/rpc";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";

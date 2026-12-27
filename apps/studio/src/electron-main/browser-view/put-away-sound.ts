@@ -1,5 +1,5 @@
 import { alarms } from "@instrument-org/shared/alarms";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 /** How long after closing a page for its sound the alarm looks again. */
 export const STRAY_SOUND_CHECK_MS = 10_000;

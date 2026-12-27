@@ -1,8 +1,28 @@
 import { APP_NAME } from "@instrument-org/shared";
 import {
   appCatalogChanges,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+  AppSlugSchema,
+  catalogEntryIconApp,
+  isDesktopAppOnly,
+  isOfferedOn,
+  catalogEntriesFromBrowser,
+  catalogEntriesOnThisMac,
+  catalogEntryForApp,
+  catalogEntryOfferedAt,
+  catalogMacBundleIds,
+  getAppCatalog,
+  catalogSignInKind,
+  catalogWayIn,
+  offersAnotherAccount,
+  catalogEntryLocalServer,
+  catalogOtherWays,
+  directoryKeyWay,
+  wayOfApp,
+  isWebAppAddress,
+} from "@instrument-org/workspace/apps";
+import { cloudServiceFolders } from "@instrument-org/workspace/files";
+import { liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openExternal } from "@/electron-main/lib/open-external";
@@ -29,28 +49,6 @@ import {
   connectBannerEntry,
   connectBannerHostsOffering,
 } from "@/electron-main/lib/connect-banner";
-import {
-  AppSlugSchema,
-  catalogEntryIconApp,
-  isDesktopAppOnly,
-  isOfferedOn,
-  catalogEntriesFromBrowser,
-  catalogEntriesOnThisMac,
-  cloudServiceFolders,
-  catalogEntryForApp,
-  catalogEntryOfferedAt,
-  catalogMacBundleIds,
-  getAppCatalog,
-  catalogSignInKind,
-  catalogWayIn,
-  offersAnotherAccount,
-  catalogEntryLocalServer,
-  catalogOtherWays,
-  directoryKeyWay,
-  wayOfApp,
-  ChatIdSchema,
-  isWebAppAddress,
-} from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";

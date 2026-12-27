@@ -1,8 +1,5 @@
-import {
-  type Chat,
-  type DeviceId,
-  nextRunTimes,
-} from "@instrument-org/workspace/electron";
+import { type Chat, nextRunTimes } from "@instrument-org/workspace/chats";
+import { type DeviceId } from "@instrument-org/workspace/device";
 
 /**
  * When a chat runs next on its schedule: nothing for a chat with none, one

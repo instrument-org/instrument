@@ -1,9 +1,9 @@
 import {
-  type CopierClient,
   DeviceIdSchema,
   newDeviceId,
   whenWorkspaceHasPhone,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -32,9 +32,9 @@ vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 // The real look, watched for the folder it is given.
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+vi.mock("@instrument-org/workspace/device", async (importOriginal) => {
   const real =
-    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+    await importOriginal<typeof import("@instrument-org/workspace/device")>();
   return {
     ...real,
     whenWorkspaceHasPhone: vi.fn(real.whenWorkspaceHasPhone),

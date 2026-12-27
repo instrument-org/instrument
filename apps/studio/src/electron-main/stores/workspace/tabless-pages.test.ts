@@ -1,5 +1,5 @@
 import { type TabCommand } from "@/shared/window/tab-ops";
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/schemas";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { outcomeOfAsk, tabMembersIn } from "./tab-service";

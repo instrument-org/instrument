@@ -1,8 +1,8 @@
+import { type DeviceId } from "@instrument-org/workspace/device";
 import {
   CopierClient,
-  type DeviceId,
   spawnCopier,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/local-records";
 import { APP_NAME } from "@instrument-org/shared";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";

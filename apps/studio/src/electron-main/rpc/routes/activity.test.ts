@@ -1,4 +1,4 @@
-import { type Action } from "@instrument-org/workspace/electron";
+import { type Action } from "@instrument-org/workspace/actions";
 import { call, os } from "@orpc/server";
 import { expect, it, vi } from "vitest";
 

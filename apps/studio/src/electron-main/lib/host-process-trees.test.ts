@@ -17,9 +17,9 @@ vi.mock("./capture-server-exception", () => ({
   },
 }));
 // The real one closes the daemons of every app on this computer that ended.
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
+vi.mock("@instrument-org/workspace/programs", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@instrument-org/workspace/electron")
+    typeof import("@instrument-org/workspace/programs")
   >()),
   closeAgentBrowserSessionsOfEndedApps: closeEnded,
 }));

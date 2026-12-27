@@ -158,7 +158,7 @@ import {
   type BrowserTargetId,
   browserTargetOrNull,
   type ChatId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { app, BrowserWindow, powerMonitor, type WebContents } from "electron";
 import { statSync } from "node:fs";
 

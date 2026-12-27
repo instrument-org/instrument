@@ -5,7 +5,7 @@ import {
   type GuestState,
   type GuestStateMessage,
 } from "@/shared/guest-state";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 /**
  * The guest events after which its state may read differently: every event

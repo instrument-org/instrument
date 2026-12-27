@@ -1,7 +1,10 @@
-import type { AbsolutePath } from "@instrument-org/workspace/electron";
+import {
+  type AbsolutePath,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/schemas";
 import type { WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type BrowserEntry, createEntry } from "./entry";

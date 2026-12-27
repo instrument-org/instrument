@@ -17,10 +17,8 @@ import {
 } from "@/electron-main/lib/notices";
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
-import {
-  ChatIdSchema,
-  leftOutNotice,
-} from "@instrument-org/workspace/electron";
+import { leftOutNotice } from "@instrument-org/workspace/chats";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
   DEV_INSTANCE_COLORS,

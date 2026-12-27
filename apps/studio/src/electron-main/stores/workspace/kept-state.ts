@@ -1,4 +1,4 @@
-import type { VisitId } from "@instrument-org/workspace/electron";
+import { type VisitId } from "@instrument-org/workspace/schemas";
 import { visitIdOf } from "@/shared/window/visit-id";
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";

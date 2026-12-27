@@ -8,7 +8,7 @@ import {
   type ExceptionEvent,
 } from "@instrument-org/shared/exceptions";
 
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 import {
   actionsFeedback,

@@ -1,4 +1,4 @@
-import { type HistoryAction } from "@instrument-org/workspace/electron";
+import { type HistoryAction } from "@instrument-org/workspace/actions";
 
 import { downloadsBetween } from "./download-list";
 import { getHistoryStore } from "./history-store";

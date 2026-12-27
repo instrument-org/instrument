@@ -20,11 +20,9 @@ import {
 } from "@/electron-main/windows/on-screen";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
-import {
-  type ChatId,
-  type DeviceId,
-  type TrayChat,
-} from "@instrument-org/workspace/electron";
+import { type TrayChat } from "@instrument-org/workspace/chats";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import {
   app,
   BrowserWindow,

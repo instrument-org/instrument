@@ -2,8 +2,8 @@ import {
   addressOnThisComputer,
   type DeviceId,
   newDeviceId,
-  openSyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
+import { openSyncedStore } from "@instrument-org/workspace/synced-stores";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";

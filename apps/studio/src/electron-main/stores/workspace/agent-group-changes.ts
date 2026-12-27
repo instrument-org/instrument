@@ -5,7 +5,8 @@ import {
   type ProjectWellCommand,
 } from "@/shared/project-wells";
 import { plainGroupName } from "@instrument-org/shared";
-import { type Refused, type TabAct } from "@instrument-org/workspace/electron";
+import { type Refused } from "@instrument-org/workspace/schemas";
+import { type TabAct } from "@instrument-org/workspace/tabs";
 
 /**
  * The change an agent asks of a tab group's own record, read from the tabs

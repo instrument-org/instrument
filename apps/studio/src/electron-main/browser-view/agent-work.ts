@@ -1,4 +1,4 @@
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
 /** How many pages' last work is kept; the ones worked in longest ago go first past it. */
 const KEPT = 256;

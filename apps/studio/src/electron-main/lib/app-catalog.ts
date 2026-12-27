@@ -1,7 +1,7 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { getSessionStore } from "@/electron-main/stores/workspace/session";
-import { applyServedAppCatalog } from "@instrument-org/workspace/electron";
+import { applyServedAppCatalog } from "@instrument-org/workspace/apps";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";

@@ -1,10 +1,10 @@
+import { type DeviceId } from "@instrument-org/workspace/device";
 import {
-  closeHeldStores,
   CopierClient,
   copierInThisProcess,
-  type DeviceId,
   installRecordsCopier,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/local-records";
+import { closeHeldStores } from "@instrument-org/workspace/synced-stores";
 import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
 import {
   upgradeWorkspace,

@@ -1,4 +1,4 @@
-import { rowBeingAnswered } from "@instrument-org/workspace/electron";
+import { rowBeingAnswered } from "@instrument-org/workspace/workspace-host-main";
 import { app } from "electron";
 
 import { captureServerException } from "./capture-server-exception";

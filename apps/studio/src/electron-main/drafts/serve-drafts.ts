@@ -17,7 +17,7 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import {
   type DeviceId,
   whenWorkspaceHasPhone,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import {
   type HeldBatch,

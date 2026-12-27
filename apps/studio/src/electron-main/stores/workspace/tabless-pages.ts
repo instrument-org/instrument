@@ -7,7 +7,7 @@ import {
   type ChatId,
   ChatIdSchema,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import {
   type TablessPage,
   type WorkspaceConfig,

@@ -1,9 +1,9 @@
 import {
-  type BrowserTargetId,
   createPageClocks,
   type PageClocks,
   type PageClocksInput,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/browser";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { noop } from "radashi";
 
 import { isAgentAtWorkIn } from "../lib/agent-facts";

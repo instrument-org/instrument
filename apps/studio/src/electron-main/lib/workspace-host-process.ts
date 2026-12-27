@@ -1,7 +1,7 @@
 import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
+import { instrumentFolderUnchosen } from "@instrument-org/workspace/launch";
 import {
   fromWireError,
-  instrumentFolderUnchosen,
   refuseChatRecordsHere,
   refuseHeldStoresHere,
   refuseWorkspaceConfigHere,
@@ -12,7 +12,7 @@ import {
   stampInboxSeq,
   throwWireErrors,
   type WorkspaceInput,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-main";
 import { setFileChecksHere } from "@instrument-org/workspace/workspace-files";
 import {
   overPort,

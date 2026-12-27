@@ -1,9 +1,5 @@
-import {
-  ChatIdSchema,
-  distinct,
-  liveRead,
-  StoreId,
-} from "@instrument-org/workspace/electron";
+import { distinct, liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/schemas";
 import {
   cancelSignInSocial,
   signInSocial as signInSocialFn,

@@ -1,4 +1,4 @@
-import { DeviceIdSchema } from "@instrument-org/workspace/electron";
+import { DeviceIdSchema } from "@instrument-org/workspace/device";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A window of the app's, as the icon reads it: up or not, with its events. */

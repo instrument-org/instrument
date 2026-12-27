@@ -1,7 +1,7 @@
 import {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/launch";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import { promisify } from "node:util";

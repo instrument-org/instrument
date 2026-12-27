@@ -1,4 +1,4 @@
-import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/electron";
+import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -37,11 +37,9 @@ import {
   type ExceptionEvent,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import {
-  type Action,
-  type ChatId,
-  connectedAccountsIn,
-} from "@instrument-org/workspace/electron";
+import { type Action } from "@instrument-org/workspace/actions";
+import { connectedAccountsIn } from "@instrument-org/workspace/apps";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

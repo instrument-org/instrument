@@ -11,8 +11,8 @@ import {
   type ChatId,
   type Refused,
   StoreId,
-  type TabAct,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
+import { type TabAct } from "@instrument-org/workspace/tabs";
 
 /** A page's place beside its chat's tab: the change that puts it there, and its group. */
 interface PagePlace {

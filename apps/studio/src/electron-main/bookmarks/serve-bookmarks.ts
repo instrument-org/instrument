@@ -22,11 +22,13 @@ import {
   type ComputerPlaces,
   DEVICE_FILE_NAME,
   type DeviceId,
-  openSyncedStore,
   readOtherDevicePlaces,
-  type SyncedStore,
   watchDevices,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
+import {
+  openSyncedStore,
+  type SyncedStore,
+} from "@instrument-org/workspace/synced-stores";
 import {
   mainDevicesFolder,
   mainStoreFolders,

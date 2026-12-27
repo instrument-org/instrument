@@ -8,7 +8,7 @@ import {
   whenWorkspaceHasPhone,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { app, powerMonitor } from "electron";
 

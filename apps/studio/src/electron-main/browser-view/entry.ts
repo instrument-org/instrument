@@ -3,7 +3,7 @@ import type { NavigationEntry, WebContents, WebContentsView } from "electron";
 import {
   type AbsolutePath,
   type BrowserTargetId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { noop } from "radashi";
 
 import { clearGuestSurface } from "./guest-surface";

@@ -1,12 +1,12 @@
 import { type Draft, type DraftsSnapshot } from "@/shared/drafts";
 import { type GuideProgress } from "@/shared/guides";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import {
-  type ChatId,
-  type CopierClient,
-  type DeviceId,
   openSyncedStore,
   type SyncedStore,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/synced-stores";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,9 +28,11 @@ vi.mock("@/electron-main/stores/workspace/preferences", () => ({
 const workspace = { dir: "" };
 // The real store, unwatched, so each one a test opens is closed after it.
 const opened = vi.hoisted((): SyncedStore[] => []);
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+vi.mock("@instrument-org/workspace/synced-stores", async (importOriginal) => {
   const real =
-    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+    await importOriginal<
+      typeof import("@instrument-org/workspace/synced-stores")
+    >();
   return {
     ...real,
     openSyncedStore: vi.fn(async (options) => {

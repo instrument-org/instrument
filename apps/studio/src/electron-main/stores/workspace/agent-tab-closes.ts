@@ -18,12 +18,8 @@ import { groupHref } from "@/shared/window/window-href";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { type TabCommand } from "@/shared/window/tab-ops";
 import { type AgentClosed } from "@/shared/kept-state";
-import {
-  type Refused,
-  type TabAct,
-  type TabAsk,
-  type VisitId,
-} from "@instrument-org/workspace/electron";
+import { type Refused, type VisitId } from "@instrument-org/workspace/schemas";
+import { type TabAct, type TabAsk } from "@instrument-org/workspace/tabs";
 
 /**
  * An agent's close of a tab or a whole tab group, read from the tabs main

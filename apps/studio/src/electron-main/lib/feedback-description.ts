@@ -1,6 +1,7 @@
 import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
 // Types alone: the worker must not load the running workspace.
-import type { Action, ChatId } from "@instrument-org/workspace/electron";
+import { type Action } from "@instrument-org/workspace/actions";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import { parseRecordFileName } from "@instrument-org/workspace/record-file-names";
 import { outlineSessionLog } from "@instrument-org/workspace/report-outline";
 import fs from "node:fs";

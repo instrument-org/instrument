@@ -4,11 +4,11 @@ import {
   type DraftsSnapshot,
   isOnItsWay,
 } from "@/shared/drafts";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 import {
-  type ChatId,
   type DraftToSettle,
   type SentDraftsSettled,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/upgrade";
 
 /** The chat a draft is pointed at: the one it is on its way into, else the one a reply is for. */
 function chatOf(draft: Draft): ChatId | undefined {

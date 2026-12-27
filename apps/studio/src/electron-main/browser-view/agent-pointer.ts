@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 
-import { isPageWork } from "@instrument-org/workspace/electron";
+import { isPageWork } from "@instrument-org/workspace/browser";
 import { isAgentAtWorkIn } from "@/electron-main/lib/agent-facts";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { osConventionsFor } from "@/shared/os-conventions";

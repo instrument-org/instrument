@@ -1,4 +1,7 @@
-import { createLoopbackSignIn } from "@instrument-org/workspace/electron";
+import {
+  createLoopbackSignIn,
+  type MediaSession,
+} from "@instrument-org/workspace/apps";
 import { getAuthServerPort } from "@/electron-main/auth/state";
 import {
   closeWebsiteWait,
@@ -31,7 +34,6 @@ import {
   type WebsiteWaitPlace,
 } from "@/shared/website-wait";
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
-import { type MediaSession } from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
 import { createHash, randomBytes } from "node:crypto";

@@ -1,4 +1,4 @@
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId } from "@instrument-org/workspace/schemas";
 
 interface Shown {
   close: () => void;

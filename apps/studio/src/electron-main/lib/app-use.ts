@@ -13,7 +13,7 @@ import {
   appSiteFor,
   type ChatAppUse,
   getAppCatalog,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/apps";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_DAYS = 30;

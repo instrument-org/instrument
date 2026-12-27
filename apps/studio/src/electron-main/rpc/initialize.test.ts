@@ -26,7 +26,7 @@ vi.mock("@orpc/server/message-port", () => ({
 vi.mock("@/electron-main/lib/electron-logger", () => ({
   logger: { scope: () => ({ error: vi.fn(), info: vi.fn() }) },
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/rpc", () => ({
   isReportableRPCError: () => false,
 }));
 vi.mock("../lib/actions", () => ({ recordPersonAction: vi.fn() }));

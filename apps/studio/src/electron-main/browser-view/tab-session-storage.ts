@@ -1,7 +1,7 @@
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { type WebContents, type WebFrameMain } from "electron";
 import fs from "node:fs";
 import { z } from "zod";

@@ -2,7 +2,7 @@ import type { WebContents } from "electron";
 
 import { randomBytes } from "node:crypto";
 
-import { type PagePicker } from "@instrument-org/workspace/electron";
+import { type PagePicker } from "@instrument-org/workspace/browser";
 
 import type { BrowserEntry } from "./entry";
 

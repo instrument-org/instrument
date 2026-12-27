@@ -5,7 +5,7 @@ import {
   iconDataUri,
 } from "@/electron-main/lib/directory-icons";
 import { lookOfIcon, measureIconLooks } from "@/electron-main/lib/icon-looks";
-import { type SignInPage } from "@instrument-org/workspace/electron";
+import { type SignInPage } from "@instrument-org/workspace/apps";
 
 type SignInService = Extract<SignInPage, { service: unknown }>["service"];
 

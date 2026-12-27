@@ -1,13 +1,13 @@
 import { writeGuidesAs } from "../browser-view/page-guides";
 import { openBookmarks } from "../bookmarks/serve-bookmarks";
+import { type DeviceId } from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
+import { StoreId } from "@instrument-org/workspace/schemas";
+import { settleSentDrafts } from "@instrument-org/workspace/upgrade";
 import {
-  type CopierClient,
-  type DeviceId,
+  chooseLaunchDeviceId,
   localRecordsLayout,
-  settleSentDrafts,
-  StoreId,
-} from "@instrument-org/workspace/electron";
-import { chooseLaunchDeviceId } from "@instrument-org/workspace/launch";
+} from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import {

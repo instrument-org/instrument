@@ -10,18 +10,21 @@ import {
 } from "@instrument-org/shared";
 import {
   type Ask,
-  type ChatId,
-  ChatIdSchema,
-  type DeviceId,
-  askTargetName,
-  dropOldDeviceNotices,
-  isInPasswordsPlace,
-  NOTICE_FRESH_MS,
   notificationLine,
   settleIsNews,
-  siteOf,
+} from "@instrument-org/workspace/chats";
+import {
+  type DeviceId,
+  dropOldDeviceNotices,
+  NOTICE_FRESH_MS,
   writeDeviceNotice,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/device";
+import {
+  askTargetName,
+  isInPasswordsPlace,
+  siteOf,
+} from "@instrument-org/workspace/permissions";
+import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/schemas";
 import {
   type AgentNews,
   type HostClient,

@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { EventEmitter } from "node:events";
 import { expect, it } from "vitest";
 

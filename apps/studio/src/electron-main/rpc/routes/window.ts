@@ -57,11 +57,8 @@ import { SlowChatOpenSchema } from "@/shared/slow-chat-open";
 import { SlowFramesSchema } from "@/shared/slow-frames";
 import { LayoutShiftsSchema } from "@/shared/layout-shifts";
 import { SlowInteractionsSchema } from "@/shared/slow-interactions";
-import {
-  ChatIdSchema,
-  distinct,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { distinct, liveRead } from "@instrument-org/workspace/rpc";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import {
   menuBarRowsOf,
   noteDrawsMenuBar,

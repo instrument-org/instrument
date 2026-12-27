@@ -34,15 +34,17 @@ import {
 } from "@/electron-main/windows/app-window";
 import { firstVisitOf } from "@/shared/window/tab-history";
 import {
+  loadInNewTab,
+  onFirstAddress,
+  whyNoPage,
+} from "@instrument-org/workspace/browser";
+import {
   AbsolutePathSchema,
   type BrowserTargetId,
   browserTargetOf,
-  loadInNewTab,
-  NO_PAGE_OPENED,
-  onFirstAddress,
   type StoreId,
-  whyNoPage,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
+import { NO_PAGE_OPENED } from "@instrument-org/workspace/tabs";
 import { type AgentPages } from "@instrument-org/workspace/workspace-host-protocol";
 import { noop, sleep } from "radashi";
 

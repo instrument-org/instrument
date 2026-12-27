@@ -1,5 +1,5 @@
 import { createAlarmGate } from "@instrument-org/shared/alarms";
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { expect, it, vi } from "vitest";
 
 import { createPutAwaySound, STRAY_SOUND_CHECK_MS } from "./put-away-sound";

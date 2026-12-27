@@ -1,4 +1,4 @@
-import { runtimeLayout } from "@instrument-org/workspace/electron";
+import { runtimeLayout } from "@instrument-org/workspace/launch";
 import { rgPath } from "@vscode/ripgrep";
 import { app } from "electron";
 import { existsSync } from "node:fs";

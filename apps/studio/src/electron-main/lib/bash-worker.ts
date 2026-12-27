@@ -3,7 +3,7 @@ import {
   GRANTED_PORT_ARGUMENT,
   type ShellPortGrant,
   type ToWorker,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-main";
 import {
   app,
   type MessagePortMain,

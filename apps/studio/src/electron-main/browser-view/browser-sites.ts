@@ -1,7 +1,5 @@
-import {
-  type BrowserSiteRead,
-  type UsedAddress,
-} from "@instrument-org/workspace/electron";
+import { type UsedAddress } from "@instrument-org/workspace/apps";
+import { type BrowserSiteRead } from "@instrument-org/workspace/browser";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";

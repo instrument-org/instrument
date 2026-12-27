@@ -1,8 +1,5 @@
 import { settleSignIn } from "@/electron-main/browser-view/history-intents";
-import {
-  type SignInPage,
-  signInOfState,
-} from "@instrument-org/workspace/electron";
+import { type SignInPage, signInOfState } from "@instrument-org/workspace/apps";
 
 /** A sign-in to an app the host waits on, by the id its page's address carries. */
 interface ListeningSignIn {

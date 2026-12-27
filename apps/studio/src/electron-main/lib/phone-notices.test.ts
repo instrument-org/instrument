@@ -1,4 +1,4 @@
-import { ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

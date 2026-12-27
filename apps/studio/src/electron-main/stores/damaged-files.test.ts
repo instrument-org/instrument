@@ -1,7 +1,7 @@
 // land: every landing. It reads source as text to find the modules that make a
 // store, which `vitest related` cannot trace to a store just added.
 // turn end: apps/studio/src/electron-main/** with defineStore
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import type { Cookie, Session } from "electron";
 import fs from "node:fs";
 import os from "node:os";

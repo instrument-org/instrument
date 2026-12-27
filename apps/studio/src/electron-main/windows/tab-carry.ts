@@ -42,7 +42,7 @@ import {
   type TabsModel,
   type TabStanding,
 } from "@/shared/tabs";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import { BrowserWindow, screen, webContents } from "electron";
 
 import {

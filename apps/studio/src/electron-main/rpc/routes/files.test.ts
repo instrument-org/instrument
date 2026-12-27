@@ -113,9 +113,11 @@ const protection = vi.hoisted(() => ({
   // Each list of programs Windows was asked to let through.
   letThrough: [] as string[][],
 }));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+vi.mock("@instrument-org/workspace/permissions", async (importOriginal) => {
   const real =
-    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+    await importOriginal<
+      typeof import("@instrument-org/workspace/permissions")
+    >();
   return {
     ...real,
     allowThroughProtection: (programs: readonly string[]) => {

@@ -1,4 +1,4 @@
-import { FFMPEG_PATH } from "@instrument-org/workspace/electron";
+import { FFMPEG_PATH } from "@instrument-org/workspace/programs";
 import { app, nativeImage, type NativeImage } from "electron";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";

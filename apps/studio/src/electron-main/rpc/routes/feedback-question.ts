@@ -9,7 +9,7 @@ import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { FEEDBACK_ANSWERS, MISSED_PARTS } from "@/shared/feedback-question";
 import { REPORT_NOTE_MAX_LENGTH } from "@/shared/problem-reports";
-import { liveRead } from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { z } from "zod";
 
 const live = {

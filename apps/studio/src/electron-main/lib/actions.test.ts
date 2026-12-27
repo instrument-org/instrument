@@ -36,7 +36,7 @@ vi.mock("./workspace-host-client", async (original) => ({
 
 vi.mock("./dev-file-logger", () => ({ writeDevLogEntry: () => {} }));
 
-import { WorkspaceNotStartedError } from "@instrument-org/workspace/electron";
+import { WorkspaceNotStartedError } from "@instrument-org/workspace/workspace-host-main";
 
 import {
   noteInstalledUpdate,

@@ -1,4 +1,4 @@
-import { FFPROBE_PATH } from "@instrument-org/workspace/electron";
+import { FFPROBE_PATH } from "@instrument-org/workspace/programs";
 import fs from "node:fs/promises";
 import { z } from "zod";
 

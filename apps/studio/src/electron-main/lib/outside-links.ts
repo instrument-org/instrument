@@ -12,7 +12,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import type { listProjects } from "@instrument-org/workspace/electron";
+import { type listProjects } from "@instrument-org/workspace/chats";
 import { folderHref, missingPathHref } from "@/shared/computer-href";
 
 import {

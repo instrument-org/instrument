@@ -1,4 +1,3 @@
-import { WORKSPACE_LAYOUT_VERSION } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
@@ -27,6 +26,7 @@ import {
   updateRegistry,
   writeWorkspaceIdentity,
   WORKSPACE_FORMAT_VERSION,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
 
 let userDataDir: string;

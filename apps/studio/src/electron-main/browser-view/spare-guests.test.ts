@@ -1,4 +1,4 @@
-import type { MemoryLevel } from "@instrument-org/workspace/electron";
+import { type MemoryLevel } from "@instrument-org/workspace/browser";
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 

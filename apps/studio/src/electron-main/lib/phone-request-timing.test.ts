@@ -1,4 +1,4 @@
-import { StoreId } from "@instrument-org/workspace/electron";
+import { StoreId } from "@instrument-org/workspace/schemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startPhoneRequestTiming } from "./phone-request-timing";

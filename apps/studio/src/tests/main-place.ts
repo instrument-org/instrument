@@ -1,8 +1,8 @@
+import { type DeviceId } from "@instrument-org/workspace/device";
 import {
   CopierClient,
   copierInThisProcess,
-  type DeviceId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/local-records";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import path from "node:path";
 

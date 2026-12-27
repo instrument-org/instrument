@@ -1,8 +1,5 @@
-import {
-  browserTargetOf,
-  StoreId,
-  type PageReading,
-} from "@instrument-org/workspace/electron";
+import { type PageReading } from "@instrument-org/workspace/browser";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { type BrowserService } from "@instrument-org/workspace/workspace-host-protocol";
 import { expect, it, vi } from "vitest";
 

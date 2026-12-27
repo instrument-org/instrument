@@ -1,4 +1,4 @@
-import { WorkspaceNotStartedError } from "@instrument-org/workspace/electron";
+import { WorkspaceNotStartedError } from "@instrument-org/workspace/workspace-host-main";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import {
   type MainState,

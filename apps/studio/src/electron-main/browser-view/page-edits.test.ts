@@ -3,7 +3,7 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   StoreId,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -29,8 +29,16 @@ const fullState = {
 // As themselves, but loaded once for the whole file: a mocked module is kept
 // across `vi.resetModules`, and the package adds a listener to the process
 // each time it loads. The file reads share the one the package loaded.
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original<typeof import("@instrument-org/workspace/electron")>()),
+vi.mock("@instrument-org/workspace/apps", async (original) => ({
+  ...(await original<typeof import("@instrument-org/workspace/apps")>()),
+}));
+vi.mock("@instrument-org/workspace/launch", async (original) => ({
+  ...(await original<typeof import("@instrument-org/workspace/launch")>()),
+}));
+vi.mock("@instrument-org/workspace/workspace-host-main", async (original) => ({
+  ...(await original<
+    typeof import("@instrument-org/workspace/workspace-host-main")
+  >()),
 }));
 vi.mock(
   import("@instrument-org/workspace/workspace-files"),
@@ -88,8 +96,10 @@ async function freshMain(
   const served = await import("./workspace-host-process");
   const client = await import("./workspace-host-client");
   const { isHostRunStarted } = await import("./tell-host");
-  const { chatRecords, listApps, placePaths } =
-    await import("@instrument-org/workspace/electron");
+  const { listApps } = await import("@instrument-org/workspace/apps");
+  const { placePaths } = await import("@instrument-org/workspace/launch");
+  const { chatRecords } =
+    await import("@instrument-org/workspace/workspace-host-main");
   const files = await import("@instrument-org/workspace/workspace-files");
   served.prepareMainForHostProcess(input);
   return {

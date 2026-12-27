@@ -3,7 +3,7 @@ import {
   keptApproximateLocation,
 } from "@/electron-main/platform-api/location";
 import { base } from "@/electron-main/rpc/base";
-import { ApproximateLocationSchema } from "@instrument-org/workspace/electron";
+import { ApproximateLocationSchema } from "@instrument-org/workspace/schemas";
 import { z } from "zod";
 
 /**

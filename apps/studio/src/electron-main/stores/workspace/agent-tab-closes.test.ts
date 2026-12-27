@@ -5,7 +5,7 @@ import {
   type ChatId,
   type VisitId,
   VisitIdSchema,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/schemas";
 import { describe, expect, it } from "vitest";
 
 import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";

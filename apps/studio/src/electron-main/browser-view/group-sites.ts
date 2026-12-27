@@ -1,4 +1,4 @@
-import type { BrowserSiteRead } from "@instrument-org/workspace/electron";
+import { type BrowserSiteRead } from "@instrument-org/workspace/browser";
 import { getDomain } from "tldts";
 
 /** Where a site keeps data in the browser profile besides its cookies. */

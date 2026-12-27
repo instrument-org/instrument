@@ -14,7 +14,7 @@ import {
   PAGE_CAPTURE_PAUSE_CHANNEL,
   PAGE_CAPTURE_STOP_CHANNEL,
 } from "@/shared/browser-guest-channels";
-import { type BrowserTargetId } from "@instrument-org/workspace/electron";
+import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 import {
   app,
   BrowserWindow,

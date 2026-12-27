@@ -1,9 +1,6 @@
-import {
-  type CopierClient,
-  DeviceIdSchema,
-  newDeviceId,
-  openSyncedStore,
-} from "@instrument-org/workspace/electron";
+import { DeviceIdSchema, newDeviceId } from "@instrument-org/workspace/device";
+import { type CopierClient } from "@instrument-org/workspace/local-records";
+import { openSyncedStore } from "@instrument-org/workspace/synced-stores";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

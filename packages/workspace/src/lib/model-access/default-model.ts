@@ -12,8 +12,6 @@ import {
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 
-import { publisher } from "../../rpc/publisher";
-import { type WorkspaceConfig } from "../../types";
 import { recordAction } from "../actions/log";
 import { modelWords } from "../actions/model-words";
 import { modelPicks } from "../settings/model-picks";
@@ -38,21 +36,6 @@ function stored() {
 /** What was chosen for the default as it is stored. */
 export function defaultModelChoice(): ModelChoice | undefined {
   return stored()?.choice;
-}
-
-/** Tells main the model kept as the default, now and each time it is another. */
-export function tellMainDefaultModel(
-  note: WorkspaceConfig["noteDefaultModel"],
-): void {
-  let told = stored()?.model;
-  note?.(told);
-  publisher.subscribe("defaultModel.changed", () => {
-    const now = stored()?.model;
-    if (now !== told) {
-      told = now;
-      note?.(now);
-    }
-  });
 }
 
 /**

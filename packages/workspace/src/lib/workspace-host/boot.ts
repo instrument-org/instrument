@@ -41,17 +41,13 @@ import { setAsideDamagedConnections } from "../apps/stored-connections";
 import { loadAppKeys } from "../apps/stored-keys";
 import { loadAppSignIns } from "../apps/stored-sign-ins";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
-import { tellMainDefaultModel } from "../model-access/default-model";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { setFirstMediaModels } from "../model-access/media-model";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
 import { startMovingDefaultModel } from "../model-access/move-default-model";
-import {
-  loadProviderConnections,
-  tellMainConnections,
-} from "../model-access/provider-connections";
+import { loadProviderConnections } from "../model-access/provider-connections";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
 
@@ -187,7 +183,6 @@ export async function startInHost(): Promise<void> {
     setAsideDamagedConnections(values.workspaceMachineDir),
     loadModelRoutes(fromMain.storedModelRoutes, console),
   ]);
-  tellMainConnections(fromMain.noteConnections);
   setHostContext(
     await startWorkspace({
       aiGatewayApp,
@@ -195,7 +190,6 @@ export async function startInHost(): Promise<void> {
       launchedAt: start.launchedAt,
     }),
   );
-  tellMainDefaultModel(fromMain.noteDefaultModel);
   startMovingDefaultModel({ setupAsks, state: mainState });
   void setFirstMediaModels();
   // Once the workspace can report, which a shell that fails to start does.

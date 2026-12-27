@@ -123,7 +123,6 @@ STORE.onDidAnyChange(() => {
   publisher.publish("connections.changed", null);
   publisher.publish("models.changed", null);
   publisher.publish("defaultModel.changed", null);
-  noteSignedOutAccounts();
 });
 
 const signIns = createLoopbackSignIn<ChatGPTSignInResult>({
@@ -216,6 +215,21 @@ export function chatGPTAccountPeople(): AccountPerson[] {
         ]
       : [],
   );
+}
+
+/**
+ * The accounts signed out without the person asking: signing out forgets an
+ * account, so one kept without its tokens is one whose session ended.
+ */
+export function signedOutChatGPTAccounts() {
+  const all = registrations();
+  return all
+    .filter((registration) => !registration.refreshToken)
+    .map((registration) => ({
+      id: registration.id,
+      ...(all.length > 1 && { label: labelFor(registration, all) }),
+      type: CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
+    }));
 }
 
 export function chatGPTAccountsStatus(): ChatGPTAccountsStatus {
@@ -359,37 +373,14 @@ function getStore() {
   return STORE;
 }
 
-/** Where the accounts signed out without the person asking are told (`noteSignedOut`). */
-let tellSignedOut: WorkspaceConfig["noteSignedOut"];
-
 /**
  * Reads the accounts from their key file, through main, and keeps every
  * account's token fresh from then on; called once as the host starts.
  */
 export async function loadChatGPTAccounts({
   keyFiles,
-  noteSignedOut,
-}: Pick<WorkspaceConfig, "keyFiles" | "noteSignedOut">): Promise<void> {
-  tellSignedOut = noteSignedOut;
+}: Pick<WorkspaceConfig, "keyFiles">): Promise<void> {
   await STORE.load(keyFiles);
-}
-
-/**
- * Tell the notices which accounts are signed out. Signing out forgets an
- * account, so one kept without its tokens is one whose session ended
- * without the person asking.
- */
-function noteSignedOutAccounts() {
-  const all = registrations();
-  tellSignedOut?.(
-    CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
-    all
-      .filter((registration) => !registration.refreshToken)
-      .map((registration) => ({
-        id: registration.id,
-        ...(all.length > 1 && { label: labelFor(registration, all) }),
-      })),
-  );
 }
 
 function hostId(): string {

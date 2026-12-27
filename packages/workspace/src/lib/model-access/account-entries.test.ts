@@ -52,7 +52,7 @@ it.each([
         (JSON.parse(json) as { registrations: object }).registrations,
       );
     vi.spyOn(console, "error").mockReturnValue();
-    await load({ keyFiles, noteSignedOut: undefined });
+    await load({ keyFiles });
     expect(accounts().map(({ id }) => id)).toEqual(["ours"]);
 
     await signOut({ accountId: "ours" });
@@ -62,6 +62,6 @@ it.each([
 
     await signOut({ accountId: "newer" });
     expect(kept()).toEqual([]);
-    await load({ keyFiles: undefined, noteSignedOut: undefined });
+    await load({ keyFiles: undefined });
   },
 );

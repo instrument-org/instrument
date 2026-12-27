@@ -148,6 +148,52 @@ describe("the models service over a port", () => {
     });
   });
 
+  it("adds the accounts the host keeps: one signed out is unavailable, and one signed in is who the person is where main has nobody", async () => {
+    const account = (id: string, session: object) => ({
+      [id]: {
+        addedAt: 1,
+        clientId: "client-1",
+        email: `${id}@example.com`,
+        expiresAt: Date.now() + 86_400_000,
+        id,
+        scopes: ["openid", "chatgpt.tokens.use.direct"],
+        subject: id,
+        ...session,
+      },
+    });
+    const { config } = makeConfig();
+    const { host } = linked({
+      ...config,
+      getUser: () => Promise.resolve(undefined),
+      keyFiles: {
+        canSave: () => Promise.resolve(true),
+        read: () =>
+          Promise.resolve({
+            json: JSON.stringify({
+              registrations: {
+                ...account("ended", {}),
+                ...account("home", {
+                  accessToken: "access",
+                  refreshToken: "refresh",
+                }),
+              },
+            }),
+            kind: "read",
+          }),
+        write: () => Promise.resolve({ saved: true }),
+      },
+    });
+    await loadChatGPTAccounts(host);
+    try {
+      expect(host.modelRoutes?.unavailable()).toEqual(
+        new Set(["chatgpt-signed-out", "ended"]),
+      );
+      expect(await host.getUser?.()).toEqual({ email: "home@example.com" });
+    } finally {
+      await loadChatGPTAccounts({});
+    }
+  });
+
   it("searches the web from the host, asking main only what the request is sent with", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
@@ -317,11 +363,7 @@ describe("a ChatGPT token the API refuses", () => {
         return Promise.resolve({ saved: true });
       },
     };
-    const { host } = linked({
-      ...config,
-      keyFiles,
-      noteSignedOut: () => undefined,
-    });
+    const { host } = linked({ ...config, keyFiles });
     await loadChatGPTAccounts(host);
     try {
       const gatewayFetch = aiGatewayFetchOf({

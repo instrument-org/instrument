@@ -2,11 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  AIGatewayModel,
-  AIGatewayModelURI,
-} from "@instrument-org/ai-gateway/schemas";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
-import {
   afterEach,
   beforeAll,
   beforeEach,
@@ -802,14 +797,22 @@ describe("notices", () => {
     });
   });
   describe("accounts signed out without the person asking", () => {
-    const claudeOpus = AIGatewayModelURI.fromModel({
-      author: "anthropic",
-      canonicalId: AIGatewayModel.CanonicalIdSchema.parse("claude-opus-5.5"),
-      params: {
-        provider: "claude-account",
-        providerConfigId: AIProviderConfigIdSchema.parse("claude-account"),
-      },
-    });
+    /** The workspace says new chats run on the Claude account. */
+    const newChatsRunOnClaude = async () => {
+      const { takeAgentFacts } = await import("./agent-facts");
+      takeAgentFacts({
+        atWork: { chats: [], pages: [] },
+        connections: {
+          accounts: [],
+          disabled: [],
+          keys: [],
+          newChatsRunOn: { id: "claude-account", model: "Claude Opus 5.5" },
+          people: [],
+          signedOut: [],
+        },
+        schedules: { any: false, underWay: [] },
+      });
+    };
 
     it("asks loudly when new chats start on the account, and quietly otherwise", async () => {
       const notices = await load();
@@ -824,7 +827,7 @@ describe("notices", () => {
         { id: "01J0000000000000000000000A", label: "me@example.com" },
       ]);
       vi.useRealTimers();
-      notices.noteDefaultModel(claudeOpus);
+      await newChatsRunOnClaude();
 
       expect(
         (await notices.listNotices()).map(
@@ -863,7 +866,7 @@ describe("notices", () => {
 
     it("toasts the loud one", async () => {
       const notices = await load();
-      notices.noteDefaultModel(claudeOpus);
+      await newChatsRunOnClaude();
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
 
       expect(

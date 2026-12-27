@@ -2,6 +2,10 @@ import { type BrowserTargetId } from "../types";
 import { type ChatAtWork, chatsAtWorkOf } from "./chat/chats-at-work";
 import { pagesWorkedIn } from "./chat/driven-tabs";
 import { liveChatListAsRead } from "./chat/live-chat-list";
+import {
+  type ConnectionFacts,
+  connectionFacts,
+} from "./model-access/connection-facts";
 import { report } from "./reporter";
 import { hasScheduledChat } from "./schedule/has-scheduled-chats";
 import { runsUnderWay } from "./schedule/runs-under-way";
@@ -19,6 +23,7 @@ export interface AgentFacts {
     /** The pages an agent with a turn running has worked in (`pagesWorkedIn`). */
     pages: BrowserTargetId[];
   };
+  connections: ConnectionFacts;
   schedules: {
     /**
      * Whether the workspace has a scheduled chat, paused ones included. None
@@ -44,6 +49,7 @@ export const CHATS_NOT_READ: ChatFacts = { any: "not read", chats: "not read" };
 export function agentFacts(read: ChatFacts): AgentFacts {
   return {
     atWork: { chats: read.chats, pages: pagesWorkedIn() },
+    connections: connectionFacts(),
     schedules: { any: read.any, underWay: runsUnderWay() },
   };
 }

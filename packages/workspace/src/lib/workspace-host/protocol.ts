@@ -87,7 +87,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 33;
+export const HOST_PROTOCOL_VERSION = 34;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -539,9 +539,6 @@ export type ModelsService = Pick<
   WorkspaceConfig,
   | "getUser"
   | "keyFiles"
-  | "noteConnections"
-  | "noteDefaultModel"
-  | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
   | "storedModelRoutes"
@@ -555,9 +552,6 @@ const modelsRows = {
   claudeAccount: { status: "call", statusKnown: "call", usage: "call" },
   getUser: "call",
   keyFiles: { canSave: "call", read: "call", write: "call" },
-  noteConnections: "notice",
-  noteDefaultModel: "notice",
-  noteSignedOut: "notice",
   planSignIns: {
     chatGPTRedirectURI: "call",
     focusApp: "notice",
@@ -974,9 +968,6 @@ export const WHY_IN_MAIN = {
   "services.models.keyFiles.canSave": "electron",
   "services.models.keyFiles.read": "electron",
   "services.models.keyFiles.write": "electron",
-  "services.models.noteConnections": "main-store",
-  "services.models.noteDefaultModel": "main-store",
-  "services.models.noteSignedOut": "main-store",
   "services.models.planSignIns.chatGPTRedirectURI": "electron",
   "services.models.planSignIns.focusApp": "electron",
   "services.models.planSignIns.openPage": "electron",

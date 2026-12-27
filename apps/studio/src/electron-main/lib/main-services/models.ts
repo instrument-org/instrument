@@ -1,9 +1,7 @@
 import { type ModelsService } from "@instrument-org/workspace/workspace-host-protocol";
 
-import { noteHostConnections } from "@/electron-main/lib/get-ai-provider-configs";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
 import { readAccountState } from "@/electron-main/lib/hosted-features";
-import { noteDefaultModel, noteSignedOut } from "@/electron-main/lib/notices";
 import { platformSearchRequest } from "@/electron-main/platform-api/web-search";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 
@@ -15,17 +13,13 @@ import { claudeAccount, planSignIns } from "./plan-sign-ins";
  * in the workspace's state, the account, the key files the host keeps the
  * saved keys and the ChatGPT and Grok accounts in, sealed here, what their
  * sign-ins need of main, Claude Code's sign-ins, and what a web search
- * through the platform is sent with, and what the notices follow of the
- * host's: the accounts signed out and the default model.
+ * through the platform is sent with.
  */
 export function modelsService(): ModelsService {
   return {
     accountState: { read: readAccountState },
     claudeAccount,
     keyFiles,
-    noteConnections: noteHostConnections,
-    noteDefaultModel,
-    noteSignedOut,
     planSignIns,
     getUser: getSignedInUser,
     platformSearchRequest,

@@ -107,9 +107,6 @@ describe("the host in a worker thread", () => {
       browserHasSiteData: () => Promise.resolve(false),
       getUser: () => Promise.resolve(undefined),
       modelCache: noopModelCache,
-      noteConnections: () => undefined,
-      noteDefaultModel: () => undefined,
-      noteSignedOut: () => undefined,
       readBrowserSites: () => Promise.resolve([]),
       trashItem: () => Promise.resolve(),
     } satisfies MainAsConfig;

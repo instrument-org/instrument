@@ -8,7 +8,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type ActionInput } from "../actions/schema";
@@ -28,7 +27,6 @@ import {
   setAccountDefaultModel,
   setDefaultModel,
   storedDefaultModelURI,
-  tellMainDefaultModel,
 } from "./default-model";
 
 const state = vi.hoisted(() => ({
@@ -568,14 +566,4 @@ describe("a fill of the default", () => {
     expect(defaultURI()).toBeUndefined();
     expect(fs.readFileSync(file, "utf8")).toBe('{"chatModel":');
   });
-});
-
-it("is told to main as it is, and then only as another model", async () => {
-  await defaultSetBy("app");
-  const note = vi.fn();
-  tellMainDefaultModel(note);
-  expect(note.mock.calls).toEqual([[auto.uri]]);
-  publisher.publish("defaultModel.changed", null);
-  await saveDefaultModelAsPerson(gpt.uri);
-  expect(note.mock.calls).toEqual([[auto.uri], [gpt.uri]]);
 });

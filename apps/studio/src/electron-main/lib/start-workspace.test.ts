@@ -161,6 +161,9 @@ vi.mock("./follow-agent", () => ({
     followed.push(readers.map(({ what }) => what));
   },
 }));
+vi.mock("./connections-reader", () => ({
+  connectionsReader: { what: "connections" },
+}));
 vi.mock("./platform-refusals", () => ({
   platformRefusalsReader: { what: "refusals" },
 }));
@@ -280,7 +283,14 @@ describe("the workspace's start in main", () => {
       writeGuidesAs: 1,
     });
     expect(followed).toEqual([
-      ["drafts", "notifications", "schedules", "link titles", "refusals"],
+      [
+        "drafts",
+        "notifications",
+        "schedules",
+        "connections",
+        "link titles",
+        "refusals",
+      ],
     ]);
   });
 

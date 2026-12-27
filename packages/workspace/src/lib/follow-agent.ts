@@ -50,6 +50,8 @@ export function followAgent(signal: AbortSignal | undefined) {
     }),
     onTabActsChange(moved),
     onRunsUnderWayChange(moved),
+    publisher.subscribe("connections.changed", moved),
+    publisher.subscribe("defaultModel.changed", moved),
     publisher.subscribe("record.changed", ({ kind }) => {
       if (kind === "agent") {
         moved();

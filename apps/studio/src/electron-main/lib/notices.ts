@@ -1,5 +1,3 @@
-import { publisher } from "@/electron-main/rpc/publisher";
-import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
@@ -24,10 +22,6 @@ import {
   WINDOWS_SANDBOX_OFF_COPY,
 } from "@/shared/sandbox-off";
 import {
-  modelNameFromURI,
-  readModelURI,
-} from "@instrument-org/ai-gateway/electron";
-import {
   shownName,
   APP_FLAVOR,
   APP_NAME,
@@ -44,6 +38,7 @@ import { type SandboxOff } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
 
+import { hostConnections } from "./agent-facts";
 import { createScopedLogger } from "./electron-logger";
 import { hostClientNow, isWorkspaceNotStarted } from "./workspace-host-client";
 import { gpuFallbackAt } from "./gpu-drawing";
@@ -559,9 +554,6 @@ export async function describeCondition(condition: Condition): Promise<{
   }
 }
 
-/** The model new chats start on, as the workspace last told of it. */
-let defaultURI: AIGatewayModelURI.Type | undefined;
-
 /**
  * The notice for a ChatGPT, Claude or Grok account signed out without the person
  * asking, which the app makes itself. Critical when new chats start on one of
@@ -580,15 +572,13 @@ function signedOutNotice({
   type,
 }: SignedOutAccount): Omit<BellNotice, "seen"> {
   const name = SIGN_IN_ACCOUNT_NAMES[type];
-  const isDefault =
-    defaultURI !== undefined &&
-    readModelURI(defaultURI)?.providerConfigId === id;
-  const model = defaultURI && isDefault ? modelNameFromURI(defaultURI) : null;
+  const newChatsRunOn = hostConnections()?.newChatsRunOn;
+  const isDefault = newChatsRunOn?.id === id;
   const signIn = label ? `Sign in to ${label} again` : "Sign in again";
   return {
     action: { label: "Sign in again", setting: type, settings: "Providers" },
     body: isDefault
-      ? `${signIn} to keep using ${model ?? `${name}’s models`}.`
+      ? `${signIn} to keep using ${newChatsRunOn.model ?? `${name}’s models`}.`
       : `${signIn} to use ${label ? "its" : `${name}’s`} models.`,
     id: `signed-out-${id}-${at.toString()}`,
     kind: "account",
@@ -596,16 +586,6 @@ function signedOutNotice({
     severity: isDefault ? "critical" : "info",
     title: `You’re signed out of ${name}`,
   };
-}
-
-/** Takes in the model the workspace keeps as the default, for how loud a signed-out account's notice is. */
-export function noteDefaultModel(
-  modelURI: AIGatewayModelURI.Type | undefined,
-): void {
-  if (modelURI !== defaultURI) {
-    defaultURI = modelURI;
-    publisher.publish("notices.updated", null);
-  }
 }
 
 /** The accounts signed out without the person asking, first seen first. */

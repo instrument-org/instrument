@@ -8,6 +8,7 @@ import { setWorkspaceRef } from "../../workspace-ref";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
 import { runsUnderWay } from "../../schedule/runs-under-way";
+import { loadModelPicks } from "../../settings/model-picks";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
@@ -85,6 +86,7 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
 });
 
 it("tells main whether anything is scheduled, paused included, as schedules come and go", async () => {
+  await loadModelPicks(getWorkspaceConfig());
   const { deviceId } = getWorkspaceConfig();
   for (const chat of await listChats()) {
     if (chat.schedule) {

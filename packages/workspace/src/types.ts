@@ -489,9 +489,6 @@ export type KeyFileRead =
   | { kind: "none" }
   | { kind: "unreadable" };
 
-/** A connection as main is told of it: everything but its key. */
-type KeylessConnection = Omit<AIGatewayProviderConfig.Type, "apiKey">;
-
 /** Someone a ChatGPT or Grok account kept here names, as main is told of them. */
 export interface AccountPerson {
   email: string;
@@ -646,32 +643,6 @@ export interface WorkspaceConfig {
     read(name: KeyFileName): Promise<KeyFileRead>;
     write(name: KeyFileName, json: string): Promise<{ saved: boolean }>;
   };
-  /**
-   * Tells main the saved keys' connections, without their keys, and the
-   * connections turned off, for what main shows of them: setup, the image
-   * and video model settings, and the model list a window shows first.
-   */
-  noteConnections?: (connections: {
-    /** The ChatGPT and Grok accounts with a session, without their tokens. */
-    accounts: KeylessConnection[];
-    disabled: string[];
-    keys: KeylessConnection[];
-    /** In the order the accounts were first signed in to, ChatGPT's first. */
-    people: AccountPerson[];
-  }) => void;
-  /**
-   * Tells main the model kept as the default, or that none is, for how loud
-   * its notice of a signed-out account is.
-   */
-  noteDefaultModel?: (modelURI: AIGatewayModelURI.Type | undefined) => void;
-  /**
-   * Tells main which of an account type's accounts are signed out without
-   * the person asking, for its notices: all of them, each time.
-   */
-  noteSignedOut?: (
-    type: "chatgpt-account" | "grok-account",
-    accounts: { id: string; label?: string }[],
-  ) => void;
   /**
    * What a ChatGPT or Grok sign-in needs of main: the page opened where
    * `opensIn` says, the app's window brought to the front after a sign-in

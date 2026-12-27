@@ -141,6 +141,13 @@ it("keeps a page an agent worked in as long after the host crashed as it would h
   noteAgentWork(worked);
   takeAgentFacts({
     atWork: { chats: [], pages: [worked] },
+    connections: {
+      accounts: [],
+      disabled: [],
+      keys: [],
+      people: [],
+      signedOut: [],
+    },
     schedules: { any: false, underWay: [] },
   });
   // The run that was driving it ends, and with it the turn.

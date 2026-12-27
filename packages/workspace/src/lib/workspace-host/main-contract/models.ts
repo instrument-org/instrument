@@ -1,11 +1,14 @@
 import { effectiveDefaultModelURI } from "../../model-access/default-model";
 import {
+  chatGPTAccountPeople,
   refreshExpiredTokens,
   replaceRefusedToken,
+  signedOutChatGPTAccounts,
 } from "../../model-access/chatgpt-account";
 import {
   refreshExpiredGrokTokens,
   replaceRefusedGrokToken,
+  signedOutGrokAccounts,
 } from "../../model-access/grok-account";
 import { mediaModelURIForUse } from "../../model-access/media-model";
 import { modelRoutes } from "../../model-access/model-routes";
@@ -42,9 +45,6 @@ export function modelsFromMain(
   | "imageModelURI"
   | "keyFiles"
   | "modelRoutes"
-  | "noteConnections"
-  | "noteDefaultModel"
-  | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
@@ -79,7 +79,13 @@ export function modelsFromMain(
         ...keyConnections(),
       ].filter(({ id }) => !disabled.has(id));
     },
-    getUser: rows.getUser,
+    // Without an Instrument account, the first ChatGPT account signed in for
+    // a plan answers, from what its ID token said.
+    getUser: async () => {
+      const user = await rows.getUser();
+      const person = chatGPTAccountPeople().find(({ signedIn }) => signedIn);
+      return user ?? (person && { email: person.email, name: person.name });
+    },
     imageModelURI: () => mediaModelURIForUse("image-model"),
     keyFiles: rows.keyFiles,
     modelRoutes: {
@@ -88,16 +94,10 @@ export function modelsFromMain(
         new Set([
           ...disabledConnectionIds(),
           ...main.state.current().unavailableProviders,
+          ...[...signedOutChatGPTAccounts(), ...signedOutGrokAccounts()].map(
+            ({ id }) => id,
+          ),
         ]),
-    },
-    noteConnections: (connections) => {
-      void rows.noteConnections(connections);
-    },
-    noteDefaultModel: (modelURI) => {
-      void rows.noteDefaultModel(modelURI);
-    },
-    noteSignedOut: (type, accounts) => {
-      void rows.noteSignedOut(type, accounts);
     },
     planSignIns: {
       ...rows.planSignIns,

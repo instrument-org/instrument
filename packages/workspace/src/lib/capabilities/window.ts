@@ -88,7 +88,7 @@ import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
 import { pageIsDownloadModelText } from "../../model-text/commands/page-is-download-model-text";
 import { liveTabTitles } from "../chat/tab-page";
-import { noteTabCommand, pageOfTab } from "../tab-activity";
+import { notePageOpener, noteTabCommand, pageOfTab } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import { windowJustSentFrom } from "../chat/window-sends";
@@ -1181,6 +1181,9 @@ async function replace(
   // The window answers with the id agents name the tab by, which is the one
   // to use next where the agent named it by its page's id.
   const now = answer.tabId ?? tabId;
+  if (target.kind === "page") {
+    notePageOpener(now, { chatId: ctx.chatId, sessionId: ctx.sessionId });
+  }
   const place = await placeOf(now, ctx);
   return {
     failed: false,

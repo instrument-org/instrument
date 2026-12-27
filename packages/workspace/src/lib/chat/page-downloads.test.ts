@@ -10,6 +10,7 @@ import {
 import { browserTargetOf } from "../../types";
 import { shellPath } from "../shell-path";
 import {
+  notePageOpener,
   noteTabCommand,
   noteTabPages,
   owePopup,
@@ -191,5 +192,51 @@ describe("a file that was all there was at a page's address, whose tab closes", 
 
     expect(told(by.sessionId)).not.toContain(tab);
     expect(takePopups(by.sessionId)).toEqual([]);
+  });
+});
+
+describe("a file that was all there was at the address a tab was sent to, which shows what it did before", () => {
+  const download = {
+    opening: "https://example.com/latest",
+    path: "/w/downloads/report.csv",
+  };
+
+  it("names the tab once", () => {
+    const tab = newTab();
+    const by = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+
+    notePageDownload(tab, "d1", {
+      by,
+      ...download,
+      keptTab: tab,
+      state: "running",
+    });
+    // Ended before the session's next result.
+    notePageDownload(tab, "d1", { by, ...download, state: "completed" });
+    const first = told(by.sessionId);
+    notePageDownload(tab, "d1", { by, ...download, state: "completed" });
+
+    expect(first).toBe(
+      `https://example.com/latest downloaded report.csv to /w/downloads/report.csv. Tab ${tab} shows what it did before.\n`,
+    );
+    expect(told(by.sessionId)).not.toContain("shows what it did before");
+    expect(forgotten).not.toContain(tab);
+  });
+
+  it("is told to the session that sent the tab there, whichever acted in it last", () => {
+    const tab = newTab();
+    const sender = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+    const other = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+    notePageOpener(tab, sender);
+    noteTabCommand({ tabId: tab, targetId: tab }, other);
+
+    notePageDownload(tab, "d1", {
+      ...download,
+      keptTab: tab,
+      state: "running",
+    });
+
+    expect(told(sender.sessionId)).toContain("report.csv");
+    expect(told(other.sessionId)).toBeUndefined();
   });
 });

@@ -131,19 +131,22 @@ it.each([
   },
 );
 
-it("sends the session a page is opened for, and its chat's downloads folder, with the ask to open it", async () => {
+it("sends the session that opens a page, or puts one in a tab, and its chat's downloads folder, with the ask", async () => {
   const sessionId = StoreId.newSessionId();
   const asking = { askedBy: chatId, group: chatId, sessionId };
   const target = { kind: "page", url: "https://example.com/menu.pdf" } as const;
 
   await actOnTabs({ ...asking, action: { kind: "open", show: true, target } });
   await actOnTabs({ ...asking, action: { kind: "replace", tabId, target } });
+  await actOnTabs({ ...asking, action: { kind: "close", tabId } });
 
-  expect(asked.map(({ opensFor }) => opensFor)).toEqual([
-    {
-      by: { chatId, sessionId },
-      downloadsTo: path.join(chatId, "downloads"),
-    },
+  const opensFor = {
+    by: { chatId, sessionId },
+    downloadsTo: path.join(chatId, "downloads"),
+  };
+  expect(asked.map((ask) => ask.opensFor)).toEqual([
+    opensFor,
+    opensFor,
     undefined,
   ]);
 });

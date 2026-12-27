@@ -1555,10 +1555,12 @@ describe("a page an agent asked for at an address", () => {
   function opened({
     address = ADDRESS,
     becameDownload,
+    goBack,
     isShown = false,
   }: {
     address?: string;
     becameDownload?: (ended: Promise<void>) => void;
+    goBack?: () => string | undefined;
     isShown?: boolean;
   } = {}) {
     const folder = path.join(home.dir, "work", "chat", "downloads");
@@ -1567,6 +1569,7 @@ describe("a page an agent asked for at an address", () => {
     notePageOpening(entry.targetId, {
       address,
       ...(becameDownload === undefined ? {} : { becameDownload }),
+      ...(goBack === undefined ? {} : { goBack }),
     });
     if (isShown) {
       notePageShown(entry.targetId);
@@ -1631,6 +1634,26 @@ describe("a page an agent asked for at an address", () => {
       { closedTab: true, opening: ADDRESS, path: savedAt, state: "running" },
       { opening: ADDRESS, path: savedAt, state: "completed" },
     ]);
+  });
+
+  it("keeps a tab that went back to what it showed before, and says so", () => {
+    const { agentTabBecameDownload, noted, savedAt } = opened({
+      goBack: () => "tab-1",
+    });
+
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
+    expect(noted).toEqual([
+      { keptTab: "tab-1", opening: ADDRESS, path: savedAt, state: "running" },
+    ]);
+  });
+
+  it("closes a tab that had nothing to go back to", () => {
+    const { agentTabBecameDownload, noted } = opened({
+      goBack: () => undefined,
+    });
+
+    expect(agentTabBecameDownload).toHaveBeenCalledOnce();
+    expect(noted).toEqual([expect.objectContaining({ closedTab: true })]);
   });
 
   it("is named by the file's address where a page opened it blank and sent it on", () => {

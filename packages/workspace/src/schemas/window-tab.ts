@@ -239,7 +239,7 @@ export interface TabAsk<Action extends WindowTabAction = WindowTabAction> {
   deadline: number;
   /** Where the path the action names is; absent for one that names none, or one with no place here. */
   file?: TabFile;
-  /** For an open of a page: the session it is for, and where what it downloads goes, which its address can be. */
+  /** For a page opened or put in a tab: the session it is for, and where what it downloads goes, which its address can be. */
   opensFor?: Pick<PageToOpen, "by" | "downloadsTo">;
   /** The window to ask, by its web contents, in place of the chat's. */
   window?: number;

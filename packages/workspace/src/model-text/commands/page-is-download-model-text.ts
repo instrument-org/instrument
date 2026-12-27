@@ -14,3 +14,12 @@ export function pageIsDownloadModelText(url: string): string {
 export function tabOfDownloadClosedModelText(tabId: string): string {
   return `Tab ${tabId} closed, since it had nothing else to show.`;
 }
+
+/**
+ * What an agent is told after a download's line where it sent a tab that
+ * showed something to the file (`window show --in`), having heard that the
+ * tab now shows that address.
+ */
+export function tabOfDownloadKeptModelText(tabId: string): string {
+  return `Tab ${tabId} shows what it did before.`;
+}

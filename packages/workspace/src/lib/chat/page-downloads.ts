@@ -3,14 +3,17 @@ import { type StoreId } from "../../schemas/store-id";
 import { type AgentSession, type BrowserTargetId } from "../../types";
 import { getDownloadsDir } from "../chat-dir-utils";
 import { shellPath } from "../shell-path";
-import { tabOfDownloadClosedModelText } from "../../model-text/commands/page-is-download-model-text";
+import {
+  tabOfDownloadClosedModelText,
+  tabOfDownloadKeptModelText,
+} from "../../model-text/commands/page-is-download-model-text";
 import { report } from "../reporter";
 import {
   actsIn,
   forgetTab,
   isPopupOwed,
+  pageOpenerOf,
   pagesOfActedTabs,
-  sessionOfPopup,
   tabOfPage,
 } from "../tab-activity";
 import { workDir } from "../work-dir";
@@ -20,6 +23,8 @@ import { forgetOpenedTabs } from "./chat-tabs";
 interface PageDownload {
   /** The tab that closed with nothing but the file to show, where the session may know of it. */
   closedTab?: string;
+  /** The tab the session sent to the file, which shows what it did before. */
+  keptTab?: string;
   /** The tab whose page started it, by the id agents name it by where a command or list named it, else the page's. */
   from: string;
   /** The address of a page that is not kept, the file being all there was at it: what its line names in place of the tab. */
@@ -81,7 +86,8 @@ export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
  * `opening` is the address of a page that is not kept
  * (`PageDownload.opening`), whose tab, where it had one, closes
  * (`closedTab`): it is named as it closes, unless it is a popup's the session
- * was not told of, which it no longer is.
+ * was not told of, which it no longer is. `keptTab` is the tab the page was put
+ * in, by its id, where it shows what it did before.
  */
 export function notePageDownload(
   from: BrowserTargetId,
@@ -89,19 +95,26 @@ export function notePageDownload(
   {
     by,
     closedTab = false,
+    keptTab,
     opening,
     path,
     state,
   }: {
     by?: AgentSession;
     closedTab?: boolean;
+    keptTab?: string;
     opening?: string;
     path: string;
     state: PageDownload["state"];
   },
 ): void {
   const tabId = tabOfPage(from);
-  const driver = actsIn(tabId)[0] ?? sessionOfPopup(tabId) ?? by;
+  // A file that was all there was at an address is the work of the session
+  // that sent the page there, whichever acted in the tab since.
+  const [lastIn] = actsIn(tabId);
+  const opener = pageOpenerOf(keptTab ?? tabId) ?? by;
+  const driver =
+    opening === undefined ? (lastIn ?? opener) : (opener ?? lastIn);
   if (!driver) {
     return;
   }
@@ -113,10 +126,13 @@ export function notePageDownload(
   const downloads =
     owed.get(driver.sessionId) ?? new Map<string, PageDownload>();
   // Told once with the rest, so kept as the file ends before it was.
-  const closed = isTabKnown ? tabId : downloads.get(id)?.closedTab;
+  const before = downloads.get(id);
+  const closed = isTabKnown ? tabId : before?.closedTab;
+  const kept = keptTab ?? before?.keptTab;
   downloads.set(id, {
     ...(closed === undefined ? {} : { closedTab: closed }),
     from: tabId,
+    ...(kept === undefined ? {} : { keptTab: kept }),
     ...(opening === undefined ? {} : { opening }),
     path: shellPath(path),
     state,
@@ -142,10 +158,16 @@ export function pageDownloadsNote({
   return `${downloads.map((download) => pageDownloadLine(download)).join("\n")}\n`;
 }
 
-/** A download's line, and that its page's tab closed, where it did. */
+/** A download's line, and what became of its page's tab, where the file was all there was. */
 function pageDownloadLine(download: PageDownload): string {
-  const { closedTab } = download;
-  return `${downloadedLine(download)}${closedTab === undefined ? "" : ` ${tabOfDownloadClosedModelText(closedTab)}`}`;
+  const { closedTab, keptTab } = download;
+  return [
+    downloadedLine(download),
+    ...(closedTab === undefined
+      ? []
+      : [tabOfDownloadClosedModelText(closedTab)]),
+    ...(keptTab === undefined ? [] : [tabOfDownloadKeptModelText(keptTab)]),
+  ].join(" ");
 }
 
 /** What became of a download, its page named by the id agents name its tab by (`from`), or by its address where it is not kept. */

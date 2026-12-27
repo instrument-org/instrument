@@ -439,23 +439,26 @@ export function isPopupOwed(tabId: string): boolean {
   );
 }
 
-/** The session each popup is the work of, by its tab's id, oldest first. */
-const popupSessions = new Map<string, AgentSession>();
+/**
+ * The session whose work the page up in a tab is, by the tab's id, for a
+ * popup and for a page put in a tab that was there already: oldest first.
+ */
+const pageOpeners = new Map<string, AgentSession>();
 
-/** Keeps the session a popup is the work of, whatever becomes of its tab. */
-export function notePopupSession(tabId: string, session: AgentSession): void {
-  popupSessions.set(tabId, session);
-  for (const oldest of popupSessions.keys()) {
-    if (popupSessions.size <= KEPT) {
+/** Keeps the session that opened a tab's page, whatever becomes of the tab. */
+export function notePageOpener(tabId: string, session: AgentSession): void {
+  pageOpeners.set(tabId, session);
+  for (const oldest of pageOpeners.keys()) {
+    if (pageOpeners.size <= KEPT) {
       break;
     }
-    popupSessions.delete(oldest);
+    pageOpeners.delete(oldest);
   }
 }
 
-/** The session a popup is the work of; none for any other tab. */
-export function sessionOfPopup(tabId: string): AgentSession | undefined {
-  return popupSessions.get(tabId);
+/** The session that opened a tab's page, for a popup or a page put in the tab; none for any other. */
+export function pageOpenerOf(tabId: string): AgentSession | undefined {
+  return pageOpeners.get(tabId);
 }
 
 /** The popup tabs the session has not been told of, taken: each is told once. */
@@ -503,9 +506,9 @@ export function forgetSessions(sessionIds: readonly StoreId.Session[]): void {
     for (const acts of actsByTab.values()) {
       acts.delete(sessionId);
     }
-    for (const [tabId, session] of popupSessions) {
+    for (const [tabId, session] of pageOpeners) {
       if (session.sessionId === sessionId) {
-        popupSessions.delete(tabId);
+        pageOpeners.delete(tabId);
       }
     }
   }

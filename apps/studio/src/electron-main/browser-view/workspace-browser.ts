@@ -13,7 +13,7 @@ import path from "node:path";
 import { followHost } from "../lib/follow-host";
 import { workspaceWorkFoldersDir } from "../lib/get-workspace-folder";
 import { postToHost } from "../lib/tell-host";
-import { sessionOfPage } from "./page-sessions";
+import { openingOfPage, sessionOfPage } from "./page-sessions";
 
 /**
  * What the in-app browser tells and asks the running workspace of the
@@ -59,9 +59,13 @@ export function followAgentDownloadsFolders(): void {
 export function agentDownloadsFolderNamed(
   targetId: BrowserTargetId,
 ): string | undefined {
-  return (
-    agentDownloadsFolders.get(targetId) ?? sessionOfPage(targetId)?.downloadsTo
-  );
+  const openedTo = sessionOfPage(targetId)?.downloadsTo;
+  const actedIn = agentDownloadsFolders.get(targetId);
+  // A page still on its way is that of the session that sent it there,
+  // whichever acted in the tab before.
+  return openingOfPage(targetId) === undefined
+    ? (actedIn ?? openedTo)
+    : (openedTo ?? actedIn);
 }
 
 /**
@@ -128,13 +132,14 @@ export function notePageOpenedTab(
  * A download a page an agent drives started at `path`, or ended; `id` ties
  * its end to its beginning. `opening` is the address the page was asked for
  * at, where the file is all there was at it; `closedTab` that it has a tab,
- * which closes.
+ * which closes, and `keptTab` one that shows what it did before.
  */
 export function notePageDownload(
   from: BrowserTargetId,
   id: string,
   download: {
     closedTab?: true;
+    keptTab?: string;
     opening?: string;
     path: string;
     state: "canceled" | "completed" | "failed" | "running";

@@ -4,7 +4,7 @@ import {
   parseBrowserTargetId,
 } from "../../types";
 import { report } from "../reporter";
-import { actsIn, notePopupSession, owePopup, tabOfPage } from "../tab-activity";
+import { actsIn, notePageOpener, owePopup, tabOfPage } from "../tab-activity";
 import { noteOpenedTab } from "./chat-tabs";
 import { startPageClock } from "./open-tabless-page";
 import { closeTabsOverCap } from "./tab-cap";
@@ -36,7 +36,7 @@ export function notePageOpenedTab(
     return;
   }
   owePopup(opener.sessionId, { from: fromTab, tabId, url });
-  notePopupSession(tabId, {
+  notePageOpener(tabId, {
     chatId: opener.chatId,
     sessionId: opener.sessionId,
   });

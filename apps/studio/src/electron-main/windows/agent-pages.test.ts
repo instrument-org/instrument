@@ -520,22 +520,6 @@ describe("a page an agent opened that was a file to download", () => {
     expect(pagesUp()).toEqual([]);
   });
 
-  it("goes back to what its tab showed before, where it showed anything", async () => {
-    main.groups = withTabs([
-      chatTab,
-      {
-        ...pageTab,
-        past: [{ href: "/settings", kind: "screen", visitId: "settings" }],
-      },
-    ]);
-
-    await becomesDownload();
-
-    expect(chatsTabs()).toEqual(["chat-tab", tabId]);
-    expect(JSON.stringify(main.groups)).toContain('"href":"/settings"');
-    expect(JSON.stringify(main.groups)).not.toContain(FILE_AT);
-  });
-
   it("is kept until its window gives it the tab that closes", async () => {
     main.groups = withTabs([chatTab]);
 

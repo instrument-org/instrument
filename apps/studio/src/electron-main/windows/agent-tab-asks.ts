@@ -86,6 +86,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { type TablessPage } from "@instrument-org/workspace/workspace-host-protocol";
 import { BrowserWindow, type WebContents, webContents } from "electron";
+import { noop } from "radashi";
 
 /**
  * What an agent asks of the tabs (`WorkspaceConfig.tabs`), answered here,
@@ -213,11 +214,89 @@ async function actOnTabs(
   if (contents === undefined) {
     return { refused: WINDOW_DID_NOT_ANSWER };
   }
+  const comesBackAt = unloadedPageAt(ask.action);
   const answer = await askWindowTabs(contents, askOf(ask, contents), signal);
   if (answer === undefined) {
     return { noAnswer: true };
   }
-  return "refused" in answer ? answer : { answer };
+  if ("refused" in answer) {
+    return answer;
+  }
+  noteSentInPlace(ask, answer, { comesBackAt });
+  return { answer };
+}
+
+/** The address of the page of a tab an agent sends elsewhere (`replace`), where the page is unloaded. */
+function unloadedPageAt(action: TabAct): string | undefined {
+  const tab = action.kind === "replace" ? namedTab(action.tabId) : undefined;
+  const page =
+    tab?.kind === "page" ? browserTargetOrNull(visitIdOf(tab)) : null;
+  return tab?.kind === "page" &&
+    page !== null &&
+    getBrowserViewManager().browser.getTargetMeta(page) === null
+    ? tab.url
+    : undefined;
+}
+
+/**
+ * Notes the page a window sent to an address in a tab that was there already
+ * (`replace`) as its session's, on its way there, as `openInMain` notes one in
+ * a tab of its own. The window answers as it sends the page, before anything
+ * can come back from the address.
+ */
+function noteSentInPlace(
+  { action, opensFor }: TabAsk<TabAct>,
+  { targetId, workedIn }: WindowTabAnswer,
+  { comesBackAt }: { comesBackAt: string | undefined },
+) {
+  const page = parseBrowserTargetId(targetId ?? "");
+  if (
+    action.kind !== "replace" ||
+    action.target.kind !== "page" ||
+    action.target.url === undefined ||
+    opensFor === undefined ||
+    workedIn !== undefined ||
+    page === null
+  ) {
+    return;
+  }
+  notePageSession(page, opensFor);
+  notePageOpening(page, {
+    address: action.target.url,
+    goBack: () => showBefore(page, { comesBackAt }),
+  });
+}
+
+/**
+ * Has the tab a page was sent in, where the address was a file to download,
+ * show what it did before: the page still up in it, that page loaded again
+ * where it was unloaded (`comesBackAt`), or the step before it in the tab.
+ * Answers the tab's id; nothing where the tab had shown nothing.
+ */
+function showBefore(
+  page: BrowserTargetId,
+  { comesBackAt }: { comesBackAt: string | undefined },
+): string | undefined {
+  const tab = tabShowing(page);
+  if (tab === undefined) {
+    return undefined;
+  }
+  const manager = getBrowserViewManager();
+  const shown = manager.browser.getTargetAddress(page);
+  const isUp = shown !== undefined && shown !== "" && shown !== "about:blank";
+  const address = isUp ? shown : comesBackAt;
+  if (address !== undefined) {
+    askTabsInMain({ args: [tab.id, address], op: "pageNavigated" });
+    if (!isUp) {
+      manager.loadPage(page, address).catch(noop);
+    }
+    return tab.id;
+  }
+  if (!tab.past?.length) {
+    return undefined;
+  }
+  askTabsInMain({ args: [page], op: "pageBecameDownload" });
+  return tab.id;
 }
 
 /** Something read from the tabs, by main or by a window. */
@@ -681,23 +760,15 @@ function closeOf(
 
 /**
  * Closes the tab showing a page that has nothing to show, as an agent's close
- * does but for the closed list, which it is not put on. A tab that showed
- * something before goes back to it. Answers whether a tab had the page up.
+ * does but for the closed list, which it is not put on. Answers whether a tab
+ * had the page up.
  */
 export function closeTabOfPage(page: BrowserTargetId): boolean {
-  const state = keptGroups();
-  const tab = state.tabs.find(
-    (each) =>
-      each.kind === "page" && browserTargetOrNull(visitIdOf(each)) === page,
-  );
+  const tab = tabShowing(page);
   if (tab === undefined) {
     return false;
   }
-  if (tab.past?.length) {
-    askTabsInMain({ args: [page], op: "pageBecameDownload" });
-    return true;
-  }
-  const close = closeOf(state, {
+  const close = closeOf(keptGroups(), {
     action: { anyway: true, kind: "close", tabId: tab.id },
   });
   for (const command of close !== undefined && "commands" in close
@@ -750,6 +821,14 @@ function keptGroups() {
 /** The tabs of the groups every window shares, as main keeps them. */
 function keptGroupsTabs() {
   return keptGroups().tabs;
+}
+
+/** The tab that has a page up. */
+function tabShowing(page: BrowserTargetId) {
+  return keptGroupsTabs().find(
+    (tab) =>
+      tab.kind === "page" && browserTargetOrNull(visitIdOf(tab)) === page,
+  );
 }
 
 /** The tab an id an agent holds names. */

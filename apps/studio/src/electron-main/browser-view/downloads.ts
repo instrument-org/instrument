@@ -434,6 +434,7 @@ export function routeGuestDownloads(
     // up since is what was there, and what it downloads as it loads is its
     // own.
     const opening = openingOfPage(entry.targetId);
+    const keptTab = opening?.goBack?.();
     const agentStartedIt =
       opening !== undefined ||
       (Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
@@ -470,6 +471,7 @@ export function routeGuestDownloads(
     } else if (owner === "agent-page" && agentFolder !== undefined) {
       saveForAgentPage(entry, item, {
         folder: agentFolder,
+        keptTab,
         noteAgentDownload,
         opening,
         origin,
@@ -486,7 +488,7 @@ export function routeGuestDownloads(
           });
         }),
       );
-    } else if (opening) {
+    } else if (opening && keptTab === undefined) {
       agentTabBecameDownload(entry.targetId);
     }
   });
@@ -518,11 +520,14 @@ function saveForAgentPage(
   item: DownloadItem,
   {
     folder,
+    keptTab,
     noteAgentDownload,
     opening,
     origin,
   }: {
     folder: string;
+    /** The page's tab, where it went back to what it showed before. */
+    keptTab: string | undefined;
     noteAgentDownload: typeof notePageDownload;
     /** Where the page was sent, where this file is all there was. */
     opening: ReturnType<typeof openingOfPage>;
@@ -556,9 +561,11 @@ function saveForAgentPage(
   };
   noteAgentDownload(entry.targetId, id, {
     ...download,
-    ...(opening !== undefined && opening.becameDownload === undefined
-      ? { closedTab: true }
-      : {}),
+    ...(keptTab !== undefined
+      ? { keptTab }
+      : opening !== undefined && opening.becameDownload === undefined
+        ? { closedTab: true }
+        : {}),
     state: "running",
   });
   item.once("done", (_event, state) => {

@@ -50,6 +50,12 @@ interface PageOpening {
    * tab closed (`browser.agent-tab-became-download`).
    */
   becameDownload?: (ended: Promise<void>) => void;
+  /**
+   * Called as the file starts where the page was sent in a tab that was there
+   * already: has the tab show what it did before, and answers its id, or
+   * nothing where it had shown nothing, whose tab closes as a new one does.
+   */
+  goBack?: () => string | undefined;
 }
 
 /** The pages sent to an address that have shown nothing yet, longest ago first. */

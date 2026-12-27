@@ -22,8 +22,8 @@ import { type Asking, askOf } from "./window-tab";
  * was not done, or that no answer came in time (`noAnswer`), when a window
  * may have done it all the same. The path an open or a file handed over
  * names goes with it as the place it has on this computer (`fileOf`), so no
- * window asks for it, and a page opened for a session (`sessionId`) with that
- * session and its chat's downloads folder (`opensFor`).
+ * window asks for it, and a page a session (`sessionId`) opens or puts in a
+ * tab with that session and its chat's downloads folder (`opensFor`).
  */
 export async function actOnTabs({
   sessionId,
@@ -43,7 +43,7 @@ export async function actOnTabs({
       ...askOf(asking),
       ...(file === undefined ? {} : { file }),
       ...(sessionId !== undefined &&
-      action.kind === "open" &&
+      (action.kind === "open" || action.kind === "replace") &&
       action.target.kind === "page"
         ? {
             opensFor: {

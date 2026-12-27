@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { withResolvers } from "radashi";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { guests } from "./guest-registry";
@@ -21,13 +22,19 @@ import {
   refuseLocalFilesIn,
 } from "./local-file-policy";
 
-const { downloads, liveFrames, userData } = vi.hoisted(() => ({
+const { downloads, downloadToRead, liveFrames, userData } = vi.hoisted(() => ({
   /** The person's Downloads folder, where a page reaches only itself. */
   downloads: { dir: "/mock/downloads" },
+  /** The wait for a file kept by name only, which every file here is not. */
+  downloadToRead: vi.fn<(file: string) => Promise<boolean>>(() =>
+    Promise.resolve(false),
+  ),
   liveFrames: new Set<string>(),
   /** Electron's userData, this computer's folder. */
   userData: { dir: "/mock/user/data" },
 }));
+
+vi.mock("@/electron-main/lib/cloud-download", () => ({ downloadToRead }));
 
 vi.mock("electron", () => ({
   app: {
@@ -423,6 +430,47 @@ describe("a symlink beside the page", () => {
       });
     expect(await read(at("site/data.json"))).toEqual({});
     expect(await read(at("site/leak/secret.txt"))).toEqual({ cancel: true });
+  });
+
+  it("gives a page a picture only in iCloud once it is here, still where it was", async () => {
+    const g = guest();
+    const main = g.frame();
+    g.load(main, at("site/page.html"));
+    const readWhile = async (whileDownloading: () => Promise<void>) => {
+      const name = "site/evicted.png";
+      await fs.writeFile(path.join(root, name), "");
+      const download = withResolvers<boolean>();
+      downloadToRead.mockReturnValueOnce(download.promise);
+      let answer: unknown;
+      const answered = localFileResponse({
+        frame: main as unknown as WebFrameMain,
+        resourceType: "image",
+        url: at(name),
+        webContentsId: g.contents.id,
+      }).then((response) => {
+        answer = response;
+      });
+      await vi.waitFor(() => {
+        expect(downloadToRead).toHaveBeenLastCalledWith(path.join(root, name));
+      });
+      expect(answer).toBeUndefined();
+      await whileDownloading();
+      download.resolve(true);
+      await answered;
+      return answer;
+    };
+
+    expect(await readWhile(() => Promise.resolve())).toEqual({});
+    downloadToRead.mockClear();
+    expect(
+      await readWhile(async () => {
+        await fs.rm(path.join(root, "site/evicted.png"));
+        await fs.symlink(
+          path.join(root, "elsewhere/secret.txt"),
+          path.join(root, "site/evicted.png"),
+        );
+      }),
+    ).toEqual({ cancel: true });
   });
 
   it("reaches only where it really leads", async () => {

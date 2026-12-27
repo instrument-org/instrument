@@ -24,6 +24,14 @@ Before the quit, the same 16 threads held were why nothing loaded: every file op
 
 Every read the window waits on (a chat's logs, its blobs, the chat list's first update, drafts, the synced stores) goes to `.instrument/` in the workspace, through iCloud when that folder is in iCloud Drive. As free space fell, macOS evicted files there, and with iCloud thousands of uploads behind, a read of one waited in the kernel indefinitely. Several readers waited on all of a set (the list's first update on every chat, a message on every blob it names), so a few evicted files filled the 8 reads `workspace-files.ts` allows at once and Node's 16 threads.
 
+## The person's own files
+
+A person's file in iCloud Drive can be evicted too, and moving the records out of the workspace does nothing for it. A Markdown note with 24 evicted pictures asked the file channel for all of them, each `createReadStream` held one of the 16 threads, and no other file opened until iCloud delivered (checked in the app with named pipes behind the reads; the finding above is the same state reached through the records).
+
+Every read of a person's file for a window or a page waits its turn first (`downloadToRead` in `cloud-download.ts`), so at most four are asked for at once and the rest wait holding no thread: the file channel's GET, the `files` routes that read a whole file, a picture's size, and a `file:` request from a page in the browser (`localFileResponse`). A request waits rather than being turned away, so a viewer that asks once is answered when the file lands and needs no retry of its own. A picture in a note asks with a HEAD after half a second and says it is downloading until then.
+
+What this leaves: four downloads iCloud never makes hold the four turns, so no other evicted file shows until one ends, while files on the disk still open. A file evicted between the check and the read holds a thread as before.
+
 ## What this changes
 
 Earlier rounds ([async-workspace-file-access.md](../plans/async-workspace-file-access.md), the sandboxd cap) each made one kind of read safe, and the next kind found the gap. An app whose live records sit in a folder a sync service owns depends on that service for every read. The apps that keep a folder of the person's files (Obsidian, Logseq's file graphs) keep their own state outside it, and the ones that sync (Bear, Things, Day One) keep a local database and sync it. Hence [the local records plan](../plans/local-workspace-records.md).

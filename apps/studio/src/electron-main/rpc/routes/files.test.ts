@@ -161,6 +161,15 @@ vi.mock(import("@/electron-main/lib/dataless"), async (importOriginal) => {
   };
 });
 
+// The wait for a file kept by name only, which a test stands in for once.
+const downloadToRead = vi.hoisted(() =>
+  vi.fn<(file: string) => Promise<boolean>>(() => Promise.resolve(false)),
+);
+vi.mock(import("@/electron-main/lib/cloud-download"), async (load) => ({
+  ...(await load()),
+  downloadToRead,
+}));
+
 // The folder the workspace is kept in, which a test sets.
 const workspace = vi.hoisted(() => ({ folder: "/nowhere/workspace" }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -468,6 +477,32 @@ it("writes a binary edit only over the version it read", async () => {
   );
   expect(written.ok).toBe(true);
   expect([...(await fs.readFile(file))]).toEqual([9]);
+});
+
+it("reads, versions and writes over a file only in iCloud once it has downloaded", async () => {
+  const file = path.join(dir, "plan.md");
+  const evict = async () => {
+    await fs.writeFile(file, "");
+    downloadToRead.mockImplementationOnce(async () => {
+      await fs.writeFile(file, "the plan");
+      return true;
+    });
+  };
+  await evict();
+  const read = await call(files.read, { path: file }, options);
+  expect(read.content).toBe("the plan");
+
+  const version = await call(files.bytesVersion, { path: file }, options);
+  await evict();
+  expect(await call(files.bytesVersion, { path: file }, options)).toBe(version);
+
+  await evict();
+  const written = await call(
+    files.write,
+    { baseVersion: read.version, content: "the new plan", path: file },
+    options,
+  );
+  expect(written.ok).toBe(true);
 });
 
 // "café" in Windows-1252: the é is one byte, 0xE9, which is not UTF-8.

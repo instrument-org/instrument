@@ -13,7 +13,9 @@ vi.mock("electron", () => ({
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
 }));
-vi.mock("./dataless", () => ({ isDataless: () => false }));
+vi.mock("./dataless", () => ({
+  isDatalessAsync: () => Promise.resolve(false),
+}));
 vi.mock("./mac-native", () => ({
   fileIcon: vi.fn(),
   resolveAlias: () => Promise.resolve(undefined),

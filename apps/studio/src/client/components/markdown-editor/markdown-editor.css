@@ -115,6 +115,13 @@
   color: var(--muted-foreground);
   font-size: 0.875em;
 }
+/* One on its way from a cloud service is nothing gone wrong. */
+.md-editor .md-image.md-image-broken > .md-image-missing,
+.md-editor .md-html-image-missing {
+  &[data-absence]:not([data-absence="missing"]) {
+    border-color: var(--border);
+  }
+}
 .md-editor .ProseMirror p:has(> .md-image:only-child) {
   margin-block: 1.25em;
 }

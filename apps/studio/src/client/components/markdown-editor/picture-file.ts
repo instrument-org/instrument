@@ -1,3 +1,4 @@
+import { SPINNER_DELAY_MS } from "@/client/components/file-loading";
 import {
   getComputerFileAddress,
   getComputerFileUrl,
@@ -28,11 +29,13 @@ export function pictureFileOf(src: string): string | undefined {
 
 /**
  * Loads `img` at each version of the file at `hostPath` until the returned
- * function is called. When it doesn't load, `onAbsence` hears why the file
+ * function is called. While it hasn't loaded, `onAbsence` hears why the file
  * isn't here (`fileAbsenceAt`) and the service it is on its way from, and
  * again as that changes while it is on its way, which is asked after every
- * few seconds and loaded once it lands; it hears nothing once the picture
- * loads.
+ * few seconds; it hears nothing once the file is here and once the picture
+ * loads. A file only in the cloud has its load held until it is here, so a
+ * load that takes longer than a moment is asked about as a failed one is;
+ * the held one draws it, and one that failed is loaded again.
  */
 export function followPictureFile(
   img: HTMLImageElement,
@@ -45,17 +48,25 @@ export function followPictureFile(
   let recheck: ReturnType<typeof setTimeout> | undefined;
   // When the file was first found on its way, for saying it hasn't synced.
   let waitingSince: number | undefined;
+  let hasFailed = false;
   const lookAgain = () => {
     clearTimeout(recheck);
+    if (!hasFailed && img.complete) {
+      return;
+    }
     void fileAbsenceAt(getComputerFileAddress(hostPath), controller.signal)
       .then((found) => {
         if (controller.signal.aborted) {
           return;
         }
+        if (!hasFailed && found === undefined) {
+          onAbsence(undefined);
+          return;
+        }
         if (found === undefined && waitingSince !== undefined) {
           // Landed: loaded afresh, since the window keeps the failed load.
           waitingSince = undefined;
-          img.src = getComputerFileUrl({ hostPath, version: Date.now() });
+          load(getComputerFileUrl({ hostPath, version: Date.now() }));
           return;
         }
         if (found === undefined || found.absence === "missing") {
@@ -77,7 +88,24 @@ export function followPictureFile(
         // Stopped.
       });
   };
-  img.addEventListener("error", lookAgain, { signal: controller.signal });
+  const lookIfSlow = () => {
+    hasFailed = false;
+    clearTimeout(recheck);
+    recheck = setTimeout(lookAgain, SPINNER_DELAY_MS);
+  };
+  const load = (url: string) => {
+    img.src = url;
+    lookIfSlow();
+  };
+  lookIfSlow();
+  img.addEventListener(
+    "error",
+    () => {
+      hasFailed = true;
+      lookAgain();
+    },
+    { signal: controller.signal },
+  );
   img.addEventListener(
     "load",
     () => {
@@ -99,7 +127,7 @@ export function followPictureFile(
             ? undefined
             : getComputerFileUrl({ hostPath, version: info.modifiedAt });
         if (url !== undefined && img.getAttribute("src") !== url) {
-          img.src = url;
+          load(url);
         }
       }
     } catch {

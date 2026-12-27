@@ -842,23 +842,29 @@ export function createHtmlView({
         "md-html-image-missing",
         pictureAbsenceLabel("missing", name),
       );
-      img.addEventListener("error", () => {
+      const showMissing = () => {
         img.hidden = true;
         img.after(missing);
-      });
-      img.addEventListener("load", () => {
+      };
+      const showPicture = () => {
         img.hidden = false;
         missing.remove();
-      });
+      };
+      img.addEventListener("error", showMissing);
+      img.addEventListener("load", showPicture);
       following.push(
         followPictureFile(img, hostPath, (absent) => {
-          if (absent !== undefined) {
-            missing.textContent = pictureAbsenceLabel(
-              absent.absence,
-              name,
-              absent.service,
-            );
+          if (absent === undefined) {
+            showPicture();
+            return;
           }
+          missing.dataset.absence = absent.absence;
+          missing.textContent = pictureAbsenceLabel(
+            absent.absence,
+            name,
+            absent.service,
+          );
+          showMissing();
         }),
       );
     }

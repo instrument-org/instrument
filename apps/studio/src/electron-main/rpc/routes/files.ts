@@ -80,10 +80,11 @@ import {
   cloudDownloads,
   downloadFromCloud,
   downloadOpened,
+  downloadToRead,
   onCloudDownloadsChange,
 } from "@/electron-main/lib/cloud-download";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
-import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
+import { isDatalessAsync, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage, findLinked } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
@@ -1046,6 +1047,12 @@ function versionOf(text: string) {
   return createHash("sha1").update(text).digest("hex").slice(0, 16);
 }
 
+/** A file's bytes, read once it is here: one kept in the cloud waits its turn to download (`downloadToRead`). */
+async function readWhole(filePath: string) {
+  await downloadToRead(filePath);
+  return fs.readFile(filePath);
+}
+
 /**
  * Writes a file whole or not at all: into a new file beside it, then renamed
  * over it, so a crash or a full disk mid-write leaves the old text rather
@@ -1137,6 +1144,7 @@ const write = base
     }
     try {
       return await oneWriterAt(filePath, async () => {
+        await downloadToRead(filePath);
         // A write with no version to check creates the file when it is not
         // there; one with a version needs the file it edited.
         const bytes =
@@ -1199,7 +1207,7 @@ const bytesVersion = base
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
     }
-    const bytes = await fs.readFile(filePath).catch((error: unknown) => {
+    const bytes = await readWhole(filePath).catch((error: unknown) => {
       if (
         error instanceof Error &&
         "code" in error &&
@@ -1244,7 +1252,7 @@ const writeBytes = base
     const bytes = new Uint8Array(await input.data.arrayBuffer());
     try {
       return await oneWriterAt(filePath, async () => {
-        const disk = bytesVersionOf(await fs.readFile(filePath));
+        const disk = bytesVersionOf(await readWhole(filePath));
         if (disk !== input.baseVersion) {
           return { ok: false as const, version: disk };
         }
@@ -1287,7 +1295,7 @@ const read = base
     if (await isTooLargeToReadWhole(filePath)) {
       throw errors.TOO_LARGE();
     }
-    const bytes = await fs.readFile(filePath).catch((error: unknown) => {
+    const bytes = await readWhole(filePath).catch((error: unknown) => {
       if (
         error instanceof Error &&
         "code" in error &&
@@ -1314,7 +1322,10 @@ const storyboard = base
   .handler(async ({ input, signal }) => {
     const filePath = await followAliases(input.path);
     // A video kept by name only would be downloaded whole to draw it.
-    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
+    if (
+      (await isClosed(input.path, filePath)) ||
+      (await isDatalessAsync(filePath))
+    ) {
       return null;
     }
     return videoStoryboard(filePath, videoStoryboardDeps(), signal);
@@ -1374,7 +1385,10 @@ const probeMediaRoute = base
     const filePath = await followAliases(input.path);
     // A file kept by name only would be downloaded, the whole of a video,
     // to read its length and shape.
-    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
+    if (
+      (await isClosed(input.path, filePath)) ||
+      (await isDatalessAsync(filePath))
+    ) {
       return null;
     }
     return probeMedia(filePath, signal).catch(() => null);

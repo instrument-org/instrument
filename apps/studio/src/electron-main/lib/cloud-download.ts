@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 
-import { isDataless } from "./dataless";
+import { isDatalessAsync } from "./dataless";
 import { downloadPercent, requestDownload } from "./mac-native";
 
 /**
@@ -15,27 +15,47 @@ const AT_ONCE = 4;
 
 let downloading = 0;
 const waiting: (() => void)[] = [];
-const asked = new Map<string, Promise<boolean>>();
+/** The files being downloaded or waiting their turn, each asked for once however many read it. */
+const downloads = new Map<string, Promise<void>>();
 
 /**
  * Downloads a file a cloud service keeps on this computer by name only
  * (`dataless.ts`), so reading it later costs nothing: a tab opened behind
  * another asks for its file this way, and the second or so iCloud takes is
- * spent before the person comes to the tab rather than after. Reading the
- * first byte is what makes the service download the whole file. A file
+ * spent before the person comes to the tab rather than after. A file
  * already here, one past {@link CLOUD_DOWNLOAD_MAX_BYTES}, or one that is not
  * a file is left alone. Whether it downloaded.
  */
-export function downloadFromCloud(filePath: string): Promise<boolean> {
-  const running = asked.get(filePath);
-  if (running) {
-    return running;
+export async function downloadFromCloud(filePath: string): Promise<boolean> {
+  const stats = await fs.stat(filePath).catch(() => null);
+  if (
+    !stats?.isFile() ||
+    stats.size > CLOUD_DOWNLOAD_MAX_BYTES ||
+    !(await isDatalessAsync(filePath))
+  ) {
+    return false;
   }
-  const download = downloadIfDataless(filePath).finally(() => {
-    asked.delete(filePath);
-  });
-  asked.set(filePath, download);
-  return download;
+  return download(filePath).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Resolves once a file can be read without its read waiting on a cloud
+ * service: at once for one already here, and once it has downloaded, in its
+ * turn, for one kept by name only, however large. Every read of a person's
+ * file for a window or a page waits for this first, since a read of a file
+ * kept by name only holds one of the few threads all files are read on until
+ * the service delivers it. Rejects as the read would where the file can't be
+ * downloaded. Whether it had to be.
+ */
+export async function downloadToRead(filePath: string): Promise<boolean> {
+  if (!(await isDatalessAsync(filePath))) {
+    return false;
+  }
+  await download(filePath);
+  return true;
 }
 
 /**
@@ -56,7 +76,7 @@ export async function downloadOpened(filePath: string): Promise<boolean> {
   if (
     stats?.isFile() !== true ||
     stats.size <= CLOUD_DOWNLOAD_MAX_BYTES ||
-    !isDataless(filePath)
+    !(await isDatalessAsync(filePath))
   ) {
     return downloadFromCloud(filePath);
   }
@@ -76,15 +96,21 @@ export function forgetOpenedPastCap(filePath: string): void {
   openedPastCap.delete(filePath);
 }
 
-async function downloadIfDataless(filePath: string): Promise<boolean> {
-  const stats = await fs.stat(filePath).catch(() => null);
-  if (
-    !stats?.isFile() ||
-    stats.size > CLOUD_DOWNLOAD_MAX_BYTES ||
-    !isDataless(filePath)
-  ) {
-    return false;
+/** Downloads a file in its turn, or joins its download under way. */
+function download(filePath: string): Promise<void> {
+  const running = downloads.get(filePath);
+  if (running) {
+    return running;
   }
+  const started = readFirstByte(filePath).finally(() => {
+    downloads.delete(filePath);
+  });
+  downloads.set(filePath, started);
+  return started;
+}
+
+/** Reads a file's first byte in its turn, which is what makes its service download the whole file. */
+async function readFirstByte(filePath: string): Promise<void> {
   await takeTurn();
   track(filePath);
   try {
@@ -94,9 +120,6 @@ async function downloadIfDataless(filePath: string): Promise<boolean> {
     } finally {
       await handle.close();
     }
-    return true;
-  } catch {
-    return false;
   } finally {
     endTurn();
     untrack(filePath);
@@ -200,7 +223,7 @@ async function follow() {
       [...followed.keys()].map(async (filePath) => {
         // One asked for past the cap is done once it is here, which nothing
         // else here waits on.
-        if (!isDataless(filePath)) {
+        if (!(await isDatalessAsync(filePath))) {
           forgetOpenedPastCap(filePath);
           untrack(filePath);
           return false;

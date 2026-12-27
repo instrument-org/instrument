@@ -13,7 +13,7 @@ import {
   hostPathOfComputerFileUrl,
 } from "./computer-files";
 import { fileThumbnail } from "./file-thumbnails";
-import { isDataless } from "./dataless";
+import { isDatalessAsync } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { listedThumbnail } from "./listed-thumbnail";
 import { resolveAlias } from "./mac-native";
@@ -23,7 +23,9 @@ vi.mock("./listed-thumbnail", () => ({ listedThumbnail: vi.fn() }));
 vi.mock("./mac-native", () => ({
   resolveAlias: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
+vi.mock("./dataless", () => ({
+  isDatalessAsync: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock(import("./picture-size"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, pictureSize: vi.fn(original.pictureSize) };
@@ -243,12 +245,12 @@ describe("handleComputerFileRequest", () => {
   });
 
   it("leaves the head of a file kept by name only unread, however large", async () => {
-    vi.mocked(isDataless).mockReturnValue(true);
+    vi.mocked(isDatalessAsync).mockResolvedValue(true);
     vi.mocked(pictureSize).mockClear();
     const response = await request(urlFor(file), { method: "HEAD" });
     expect(response.status).toBe(200);
     expect(pictureSize).not.toHaveBeenCalled();
-    vi.mocked(isDataless).mockReturnValue(false);
+    vi.mocked(isDatalessAsync).mockResolvedValue(false);
     await request(urlFor(file), { method: "HEAD" });
     expect(pictureSize).toHaveBeenCalled();
   });

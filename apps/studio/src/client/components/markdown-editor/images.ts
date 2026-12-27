@@ -427,7 +427,9 @@ export function imageView(
           watch = {
             hostPath,
             stop: followPictureFile(img, hostPath, (absent) => {
+              frame.classList.toggle("md-image-broken", absent !== undefined);
               if (absent !== undefined) {
+                missing.dataset.absence = absent.absence;
                 missing.textContent = pictureAbsenceLabel(
                   absent.absence,
                   name ?? "",
@@ -463,6 +465,7 @@ export function imageView(
       // Kept while the picture is the same, which may say it is on its way.
       if (shownName !== name) {
         name = shownName;
+        delete missing.dataset.absence;
         missing.textContent = pictureAbsenceLabel("missing", name);
       }
       if (src === "" && isWebImageSource(raw)) {

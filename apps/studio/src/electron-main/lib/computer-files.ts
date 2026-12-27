@@ -13,8 +13,8 @@ import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
-import { downloadFromCloud } from "./cloud-download";
-import { isDataless } from "./dataless";
+import { downloadFromCloud, downloadToRead } from "./cloud-download";
+import { isDatalessAsync } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { listedThumbnail } from "./listed-thumbnail";
 import { resolveAlias } from "./mac-native";
@@ -303,13 +303,30 @@ app.all("/*", async (c) => {
     if (cloud.state === "downloading") {
       void downloadFromCloud(hostPath);
     }
-  } else if (c.req.method === "HEAD" && !isDataless(hostPath)) {
+  } else if (c.req.method === "HEAD" && !(await isDatalessAsync(hostPath))) {
     // A file kept by name only too large to download before it is opened
     // (`CLOUD_DOWNLOAD_MAX_BYTES`) has its head left unread, which would
     // wait on the download.
     const size = await pictureSize(hostPath);
     if (size) {
       c.header(PICTURE_SIZE_HEADER, `${size.width}x${size.height}`);
+    }
+  }
+  // A GET of a file kept by name only is answered once the file has had its
+  // turn to download, so whoever asked for it needs no asking again, and a
+  // page of them leaves the threads other files are read on free. One that
+  // can't be downloaded now is a 503 that says where it stands.
+  if (c.req.method === "GET") {
+    try {
+      await downloadToRead(hostPath);
+    } catch {
+      const state = await iCloudFileState(hostPath);
+      if (state !== undefined) {
+        c.header(ICLOUD_FILE_HEADER, state.state);
+        c.header(CLOUD_SERVICE_HEADER, state.service);
+      }
+      c.header("Cache-Control", "no-store");
+      return c.body(null, 503);
     }
   }
   const result = await serveStaticFile(c, {

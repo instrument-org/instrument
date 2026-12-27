@@ -145,6 +145,12 @@ export interface BrowserConfig {
      * behind it.
      */
     restoreUrl?: string,
+    /**
+     * The downloads folder of the chat a page is made for, where a download
+     * its first address starts goes: that can start before the host has said
+     * who drives the page.
+     */
+    downloadsFolder?: string,
   ) => Promise<void>;
   /** Closes a tab's guest while its tab stays, to come back as it is next shown. */
   discardTarget: (targetId: BrowserTargetId) => Promise<void>;

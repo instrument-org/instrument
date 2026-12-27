@@ -279,7 +279,7 @@ export function routeGuestDownloads(
       publisher.publish("browser.page-became-download", { targetId });
     },
   }: {
-    agentFolderOf?: (targetId: BrowserEntry["targetId"]) => string | undefined;
+    agentFolderOf?: typeof agentDownloadsFolder;
     /**
      * Where a download asked to be saved as goes, through a question a run
      * driven off screen holds for its script; undefined when this run is not
@@ -426,7 +426,7 @@ export function routeGuestDownloads(
       Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
       (record?.userInputAt ?? 0) <= entry.lastAgentCommandAt;
     const agentFolder = agentStartedIt
-      ? agentFolderOf(entry.targetId)
+      ? agentFolderOf(entry.targetId, entry.downloadsFolder)
       : undefined;
     const owner =
       asked === "saveAs"

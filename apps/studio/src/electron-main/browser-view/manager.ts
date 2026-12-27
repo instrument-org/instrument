@@ -2345,6 +2345,7 @@ function createBrowserViewManager(): BrowserViewManager {
     partitionDir: AbsolutePath,
     host?: { take?: "always" | "parked"; webContentsId: number },
     restoreUrl?: string,
+    downloadsFolder?: string,
   ): Promise<void> {
     const existing = entries.get(targetId);
     if (existing) {
@@ -2382,6 +2383,7 @@ function createBrowserViewManager(): BrowserViewManager {
       noteRestored(targetId, returnUrl);
     }
     const entry = createEntry({
+      downloadsFolder: downloadsFolder ?? null,
       hostId: host?.webContentsId ?? null,
       partitionDir,
       returnTo,
@@ -2971,10 +2973,7 @@ function createBrowserViewManager(): BrowserViewManager {
       closeTarget: (targetId) => answered(browser.closeTarget(targetId)),
       contentBlocking: (targets, blocking) =>
         answered(browser.contentBlocking(targets, blocking)),
-      createTarget: (targetId, partitionDir, host, restoreUrl) =>
-        answered(
-          browser.createTarget(targetId, partitionDir, host, restoreUrl),
-        ),
+      createTarget: (...page) => answered(browser.createTarget(...page)),
       discardTarget: (targetId) => answered(browser.discardTarget(targetId)),
       events: (targetId, signal, options) =>
         browser.events(targetId, AbortSignal.any([signal, closed]), options),

@@ -111,6 +111,8 @@ export interface BrowserEntry {
   // or detach). Each disposer must be idempotent-safe; it will be called at
   // most once because the set is cleared after draining.
   disposers: Set<() => void>;
+  /** The downloads folder of the chat the guest was made for, by an agent; null for any other. */
+  downloadsFolder: null | string;
   /** Downloads the guest started that have not finished, which keep it from being discarded. */
   downloadsRunning: number;
   /** Every event of the guest's debugger; `frameSession` names the frame session one came from, and is absent on the page's own. */
@@ -201,12 +203,14 @@ interface AttachSignal {
 }
 
 export function createEntry({
+  downloadsFolder = null,
   hostId = null,
   partitionDir,
   returnTo = null,
   spare = false,
   targetId,
 }: {
+  downloadsFolder?: null | string;
   hostId?: null | number;
   partitionDir: AbsolutePath;
   returnTo?: BrowserEntry["returnTo"];
@@ -225,6 +229,7 @@ export function createEntry({
     destructionListeners: new Set(),
     detachListeners: new Set(),
     disposers: new Set(),
+    downloadsFolder,
     downloadsRunning: 0,
     eventListeners: new Set(),
     focusEmulated: false,

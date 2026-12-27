@@ -10,6 +10,7 @@ import {
   keepOpenedPage,
   openTablessPage,
 } from "../../../lib/chat/open-tabless-page";
+import { chatDownloadsFolder } from "../../../lib/chat/page-downloads";
 import { sessionLayout } from "../../../lib/session-layout";
 import { chatPageTabs, forgetOpenedTabs } from "../../../lib/chat/chat-tabs";
 import { liveTabTitles, tabPage } from "../../../lib/chat/tab-page";
@@ -311,7 +312,13 @@ export function handleTaskCdpClient(
     const tabId = StoreId.newTabId();
     const targetId = browserTargetOf(tabId);
     const made = await browser
-      .createTarget(targetId, getBrowserSessionDir())
+      .createTarget(
+        targetId,
+        getBrowserSessionDir(),
+        undefined,
+        undefined,
+        chatDownloadsFolder(chatId),
+      )
       .then(() => true)
       .catch(() => false);
     if (!made) {

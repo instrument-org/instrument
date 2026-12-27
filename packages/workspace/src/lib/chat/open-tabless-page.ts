@@ -13,11 +13,12 @@ import {
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { watchBrowserEvents } from "../browser-events";
 import { getBrowserSessionDir } from "../chat-dir-utils";
-import { noteTabCommand } from "../tab-activity";
+import { forgetTab, noteTabCommand } from "../tab-activity";
 import { getWorkspaceRef } from "../workspace-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { noteOpenedTab } from "./chat-tabs";
+import { chatDownloadsFolder } from "./page-downloads";
 import { closeTabsOverCap } from "./tab-cap";
 
 /**
@@ -27,7 +28,9 @@ import { closeTabsOverCap } from "./tab-cap";
  * (`keepOpenedPage`). Answers the
  * page, by the id agents name it by, once it has loaded, or why it did not
  * open: a page left blank would answer every later command with an empty
- * page the agent takes for the one it asked for, so it is closed.
+ * page the agent takes for the one it asked for, so it is closed. The page
+ * is the session's, and made with the chat's downloads folder, before it
+ * loads, since an address can be a download.
  */
 export async function openTablessPage({
   chatId,
@@ -42,20 +45,25 @@ export async function openTablessPage({
   const tabId = StoreId.newTabId();
   const targetId = browserTargetOf(tabId);
   const host = windowForChat?.(chatId);
+  noteTabCommand({ tabId, targetId }, { chatId, sessionId });
   const made = await browser
     .createTarget(
       targetId,
       getBrowserSessionDir(),
       host === undefined ? undefined : { webContentsId: host },
+      undefined,
+      chatDownloadsFolder(chatId),
     )
     .then(() => true)
     .catch(() => false);
   if (!made) {
+    forgetTab(tabId);
     return "The browser did not open a page. Try again.";
   }
   const refused = await loadInNewTab(browser, targetId, url);
   if (refused !== undefined) {
     await browser.closeTarget(targetId).catch(() => undefined);
+    forgetTab(tabId);
     return `${url} did not open: ${refused}`;
   }
   await keepOpenedPage({ chatId, sessionId, tabId, targetId });

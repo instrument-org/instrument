@@ -24,6 +24,15 @@ interface PageDownload {
 /** Per session, the downloads its pages started that it has not been told of, by the app's id for each. */
 const owed = new Map<StoreId.Session, Map<string, PageDownload>>();
 
+/** The folder a chat's downloads go in; none for a chat gone from the workspace. */
+export function chatDownloadsFolder(chatId: ChatId): string | undefined {
+  try {
+    return getDownloadsDir(workDir(chatId));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The downloads folder of the chat whose session last acted in a tab, by
  * each page that may draw one an agent acted in, where a download the
@@ -41,14 +50,7 @@ export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
       return undefined;
     }
     if (!ofChat.has(driver.chatId)) {
-      let folder: string | undefined;
-      try {
-        folder = getDownloadsDir(workDir(driver.chatId));
-      } catch {
-        // A chat gone from the workspace has no folder to download to.
-        folder = undefined;
-      }
-      ofChat.set(driver.chatId, folder);
+      ofChat.set(driver.chatId, chatDownloadsFolder(driver.chatId));
     }
     return ofChat.get(driver.chatId);
   };

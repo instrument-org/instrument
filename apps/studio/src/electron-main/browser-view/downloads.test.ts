@@ -1268,6 +1268,32 @@ describe("a download right after an agent's command, in the folder the workspace
     );
   });
 
+  it("lands in the folder the page was made with, before the workspace names one", () => {
+    const folder = path.join(home.dir, "work", "chat", "downloads");
+    const entry = createEntry({
+      downloadsFolder: folder,
+      partitionDir: "/tmp/partition" as AbsolutePath,
+      targetId: browserTargetOf(StoreId.newTabId()),
+    });
+    entry.webContents = { id: ++webContentsCounter } as WebContents;
+    entry.lastAgentCommandAt = Date.now();
+    const { session, trigger } = makeSession();
+    routeGuestDownloads(
+      session,
+      lookupIn(new Map([[entry.targetId, entry]]), [
+        recordOf(entry, { committed: false }),
+      ]),
+      { noteAgentDownload: () => undefined },
+    );
+
+    const item = makeFakeItem();
+    trigger(item, entry);
+
+    expect(item.setSavePath).toHaveBeenCalledWith(
+      path.join(folder, "report.pdf"),
+    );
+  });
+
   it("is the person's when a link stands where the chat's downloads folder goes", async () => {
     const { agentTab, folder, trigger } = await bothClicked();
     const elsewhere = path.join(home.dir, "elsewhere");

@@ -136,7 +136,8 @@
 // it, so it counts as development to the app and stays off screen. Copy the
 // `out` folder somewhere first, since a dev boot of the checkout writes over
 // its main and preload. Main and the renderer are fixed at the build's bytes,
-// and nothing restarts it when the app asks to (a workspace switch).
+// and nothing restarts it when the app asks to (a workspace switch). `stop`
+// deletes the copy it ran from, not the folder passed here.
 //
 //   node studio-drive.mjs boot --purpose "release feel" --workspace documents --as release --built <out folder>
 //
@@ -2039,7 +2040,7 @@ async function cmdBoot(
   // restarts itself (a workspace switch), so this pid stays the instance's
   // across one and the CDP port comes back on the same number.
   const builtDir = built
-    ? assembleBuilt(built, path.join(WORKSPACE_CACHE_ROOT, `${INSTANCE ?? "dev"}-built`))
+    ? assembleBuilt(built, builtCopyDir())
     : undefined;
   const child = spawn(
     builtDir ? electronBinary() : process.execPath,
@@ -2218,6 +2219,11 @@ async function cmdBoot(
   }
 }
 
+/** Where this instance's copy of a build goes. */
+function builtCopyDir() {
+  return path.join(WORKSPACE_CACHE_ROOT, `${INSTANCE ?? "dev"}-built`);
+}
+
 /**
  * The folder Electron runs a built `out` from: a clone of it with this
  * checkout's package.json, dependencies and resources beside it, as in
@@ -2329,6 +2335,10 @@ async function cmdStop() {
     await settled(5000);
   }
   rmSync(sessionFile(INSTANCE), { force: true });
+  if (!treeAlive(session.pid)) {
+    // A build from another volume is a full copy, 250 MB of it.
+    rmSync(builtCopyDir(), { force: true, recursive: true });
+  }
   const portFree = !(await isPortLive(session.port));
   return {
     port: session.port,

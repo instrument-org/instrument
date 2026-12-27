@@ -130,6 +130,10 @@ describe("ensureManagedPython", () => {
     );
     // Outside any chat's reach, with downloads on for this one install.
     expect(wrapNativeCommand).not.toHaveBeenCalled();
+    if (process.platform !== "linux") {
+      // A company network's own root is only in the computer's list.
+      expect(run?.env.SSL_CERT_FILE).toContain("certificates.pem");
+    }
     expect(run?.env).toMatchObject({
       UV_PYTHON_DOWNLOADS: "automatic",
       UV_PYTHON_INSTALL_DIR: path.join(

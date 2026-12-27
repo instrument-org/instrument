@@ -18,6 +18,9 @@ import { Result } from "typescript-result";
 import { z } from "zod";
 
 const log = createScopedLogger("claude-code-download");
+
+/** How long the server may send nothing before the download is given up on. */
+const STALL_MS = 60_000;
 const run = promisify(execFile);
 
 /** Where the copies we install live, one folder per Claude Code version. */
@@ -133,6 +136,7 @@ function stage<T>(
  */
 export function downloadClaudeCode(
   onProgress: (progress: DownloadProgress) => void,
+  { stallMs = STALL_MS }: { stallMs?: number } = {},
 ) {
   return Result.gen(async function* () {
     const release = wantedRelease();
@@ -162,11 +166,12 @@ export function downloadClaudeCode(
         "Couldn't find Claude Code on npm.",
         async () =>
           RegistryVersionSchema.parse(
-            await (
-              await fetchOk(
+            await withinStall(
+              fetchOk(
                 `https://registry.npmjs.org/${release.packageName.replace("/", "%2f")}/${release.packageVersion}`,
-              )
-            ).json(),
+              ).then((response) => response.json()),
+              stallMs,
+            ),
           ),
       );
 
@@ -182,6 +187,7 @@ export function downloadClaudeCode(
             algorithm ?? "sha512",
             release.size,
             onProgress,
+            stallMs,
           ),
       );
       if (digest !== expected) {
@@ -255,8 +261,9 @@ async function downloadTo(
   algorithm: string,
   expectedSize: number,
   onProgress: (progress: DownloadProgress) => void,
+  stallMs: number,
 ) {
-  const response = await fetchOk(url);
+  const response = await withinStall(fetchOk(url), stallMs);
   const total = Number(response.headers.get("content-length")) || expectedSize;
   if (!response.body) {
     throw new Error("The download came back empty.");
@@ -267,7 +274,13 @@ async function downloadTo(
   let received = 0;
   let lastReport = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await withinStall(reader.read(), stallMs).catch(
+      (error: unknown) => {
+        void reader.cancel().catch(() => undefined);
+        out.destroy();
+        throw error;
+      },
+    );
     if (done) {
       break;
     }
@@ -285,6 +298,23 @@ async function downloadTo(
   await finished(out);
   onProgress({ received, total });
   return hash.digest("base64");
+}
+
+/** `answer`, or a failure once the server has sent nothing for `stallMs`. */
+async function withinStall<T>(answer: Promise<T>, stallMs: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const stalled = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new Error(`Nothing arrived for ${Math.round(stallMs / 1000)} seconds.`),
+      );
+    }, stallMs);
+  });
+  try {
+    return await Promise.race([answer, stalled]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchOk(url: string) {

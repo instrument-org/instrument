@@ -122,6 +122,31 @@ describe("downloadClaudeCode", () => {
   );
 });
 
+it("gives up on a server that stops sending, leaving nothing behind", async () => {
+  userData.dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-userdata-"));
+  const tarball = packTarball("real binary");
+  serve(tarball, sha512(tarball));
+  const answer = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (url) =>
+    url.endsWith(".tgz")
+      ? new Response(
+          new ReadableStream({
+            start: (stream) => {
+              stream.enqueue(new Uint8Array(tarball.subarray(0, 10)));
+            },
+          }),
+        )
+      : // Set by `serve` just above.
+        answer!(url),
+  );
+
+  const result = await downloadClaudeCode(() => {}, { stallMs: 20 });
+
+  expect(result.error).toMatchObject({ failedStage: "download" });
+  expect(fs.readdirSync(root())).toEqual([]);
+  fs.rmSync(userData.dir, { force: true, recursive: true });
+});
+
 describe("installedCopy", () => {
   beforeEach(() => {
     userData.dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-userdata-"));

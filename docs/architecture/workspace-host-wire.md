@@ -188,7 +188,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-87 procedures only main may call, and the 229 of the window port below.
+88 procedures only main may call, and the 229 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -257,6 +257,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.control.start.ensurePythonBase` | call |
 | `internal.control.start.linkOfficeIfInstalled` | call |
 | `internal.control.start.prepareBundledSkills` | call |
+| `internal.control.start.removeUnusedSkillEnvironments` | call |
 | `internal.control.start.startRecordArrivals` | stream |
 | `internal.debug.crash` | call |
 | `internal.debug.hold` | call |

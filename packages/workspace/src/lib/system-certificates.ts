@@ -6,9 +6,9 @@ import tls from "node:tls";
  * process, so its requests get through a company network that inspects TLS
  * with its own root, as Chromium's already do. Node otherwise trusts only
  * its bundled list, and every model call there fails with
- * `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. Main and the workspace's host process
- * each call it, before their first connection. Reading the system store takes
- * about 12 ms.
+ * `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. Main, the workspace's host process and
+ * the shell's process each call it, before their first connection. Reading the
+ * system store takes about 12 ms.
  *
  * Expired ones are left out. Windows keeps them in its store, and Electron's
  * TLS can build a site's chain through one where a current certificate would

@@ -1,6 +1,6 @@
 # How late the main thread runs under a quarter second
 
-**Status:** open · **Check after:** when the laptop's main log can next be read · **Last checked:** 2026-12-24, on the primary Mac only
+**Status:** closed 2026-12-27: an agent working makes the thread late more often, but well under 1% of the time on both Macs · **Last checked:** 2026-12-27
 
 ## What we're waiting to learn
 
@@ -20,4 +20,8 @@ Add up `n` and `n × over16` per part across the lines of a day of real use, on 
 
 ## Result
 
-The primary Mac, 2026-12-09 to 2026-12-24, 2,391 lines weighted by `n`: `over16` is 0.64% with an agent working (709,995 samples) and 0.13% without (8,705,954). That is about five times as much, but far under a few percent, so this Mac gives no evidence for the process split. The laptop, the slower computer this asks about first, is still to read.
+The primary Mac, 2026-12-09 to 2026-12-24, 2,391 lines weighted by `n`: `over16` is 0.64% with an agent working (709,995 samples) and 0.13% without (8,705,954). That is about five times as much, but far under a few percent, so this Mac gives no evidence for the process split.
+
+The laptop, 2026-12-06 to 2026-12-27, 2,044 lines weighted by `n`: `over16` is 0.26% with an agent working (222,924 samples) and 0.09% without (8,785,564). Of its 186 minutes with enough agent samples, 26 had a share of 1% or more and two had 3% or more, the highest 3.9%.
+
+An agent working makes a late sample three to five times as likely, but the share stays far under the few percent that would show in a page, so frames are no evidence for the process split. Stalls of a quarter second and more are a separate question, still open in [main-thread-stalls](main-thread-stalls.md). The Windows and Linux hosts were not read.

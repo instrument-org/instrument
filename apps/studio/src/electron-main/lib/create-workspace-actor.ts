@@ -622,8 +622,8 @@ function startBackgroundWork(started: Promise<boolean>): void {
     // skills appear in the shell for the first command after this lands. What
     // the runtime folder replaced goes once its skills are in place, the `bin`
     // links having been made before the workspace started.
-    start
-      .prepareBundledSkills()
+    const skillsPrepared = start.prepareBundledSkills();
+    skillsPrepared
       .catch((error: unknown) => {
         logger.warn("Could not prepare the bundled skills", error);
       })
@@ -631,6 +631,15 @@ function startBackgroundWork(started: Promise<boolean>): void {
       .catch((error: unknown) => {
         logger.warn("Could not remove the former runtime folders", error);
       });
+    // Only where they were prepared: a skill missing from the folder would
+    // read as one no longer installed.
+    skillsPrepared.then(
+      () =>
+        start.removeUnusedSkillEnvironments().catch((error: unknown) => {
+          logger.warn("Could not remove unused skill environments", error);
+        }),
+      () => undefined,
+    );
     installPythonBaseInEachRun();
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.

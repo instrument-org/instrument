@@ -37,6 +37,7 @@ import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
 import { spillLargeOutput } from "../shell-output-spill";
 import { setSubprocessTreeObserver } from "../subprocess-tree";
+import { trustSystemCertificates } from "../system-certificates";
 import {
   createProxyRoutes,
   installProxyDispatcher,
@@ -93,6 +94,8 @@ let channel: undefined | WorkerChannel = waitsForPort ? undefined : parent;
 /** What the worker told its client before main granted the port to it. */
 const held: FromWorker[] = [];
 keepRecordsOnMain();
+// What it downloads itself, such as LibreOffice. A trust list is per process.
+trustSystemCertificates({ info: () => undefined, warn: console.warn });
 
 // A worker's copy of the environment matches names by case, even on Windows,
 // which spells the search path `Path`. Every reader here asks for `PATH`, and

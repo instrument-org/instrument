@@ -35,6 +35,7 @@ import {
   moveProjectsToFolder,
 } from "../../projects-move";
 import { ensurePythonBase } from "../../python-base";
+import { removeUnusedSkillEnvironments } from "../../skill-environments";
 import { type PathMove, registerStoredPaths } from "../../rewrite-stored-paths";
 import { withholdChats } from "../../record-folders";
 import { convertChatSettingsFiles } from "../../records/convert/convert-chat-settings";
@@ -191,6 +192,9 @@ const start = {
   linkOfficeIfInstalled: base.handler(() => linkOfficeIfInstalled()),
   prepareBundledSkills: base.handler(({ context }) =>
     prepareBundledSkills(context.workspaceConfig),
+  ),
+  removeUnusedSkillEnvironments: base.handler(() =>
+    removeUnusedSkillEnvironments(),
   ),
   /**
    * Starts noticing another device's chat records (`startRecordArrivals`),

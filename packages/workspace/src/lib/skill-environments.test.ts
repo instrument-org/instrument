@@ -13,6 +13,7 @@ import {
   ensurePythonEnvironment,
   pythonEnvironmentOf,
   pythonLayerEnv,
+  removeUnusedSkillEnvironments,
   skillPythonToRun,
   trustedSkillFolder,
 } from "./skill-environments";
@@ -454,6 +455,85 @@ describe("ensureNodeEnvironment", () => {
     expect(
       vi.mocked(runPnpmCommand).mock.calls.map(([call]) => call.buildFolders),
     ).toEqual([true, false]);
+  });
+});
+
+describe("removeUnusedSkillEnvironments", () => {
+  const lastUsed = (dir: string, days: number) => {
+    const date = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    fs.utimesSync(dir, date, date);
+  };
+  const build = async (skillDir: ReturnType<typeof shippedSkill>) => {
+    const built = await ensurePythonEnvironment({ chatId, skillDir });
+    if (!("venv" in built)) {
+      throw new Error(built.error.output);
+    }
+    return built.venv;
+  };
+
+  it("removes what no installed skill uses once two weeks pass without a use", async () => {
+    const { runPnpmCommand } = await import("./run-pnpm");
+    vi.mocked(runPnpmCommand).mockResolvedValue({
+      command: "pnpm install --prod",
+      exitCode: 0,
+      stderr: "",
+      stdout: "",
+    });
+    const pdf = shippedSkill("pdf", {
+      ...PYTHON_SKILL,
+      "uv.lock": "version = 1\n# old\n",
+    });
+    const former = await build(pdf);
+    write(path.join(pdf, "uv.lock"), "version = 1\n# recent\n");
+    const recent = await build(pdf);
+    write(path.join(pdf, "uv.lock"), "version = 1\n# current\n");
+    const current = await build(pdf);
+    const own = await build(workspaceSkill("mine", PYTHON_SKILL));
+    const node = await ensureNodeEnvironment({
+      chatId,
+      skillDir: shippedSkill("sharp-images", { "package.json": "{}" }),
+    });
+    if (!("dir" in node)) {
+      throw new Error(node.error.output);
+    }
+    const unknown = path.join(runtime().environments, "someone-elses");
+    fs.mkdirSync(unknown);
+    // The site layer, which every Python environment runs behind, is among
+    // them.
+    for (const name of fs.readdirSync(runtime().environments)) {
+      lastUsed(path.join(runtime().environments, name), 15);
+    }
+    lastUsed(recent, 13);
+    const before = fs.readdirSync(runtime().environments);
+
+    await removeUnusedSkillEnvironments();
+
+    const after = fs.readdirSync(runtime().environments);
+    expect(before.filter((name) => !after.includes(name))).toEqual([
+      path.basename(former),
+    ]);
+    expect(after).toEqual(
+      expect.arrayContaining(
+        [recent, current, own, node.dir, unknown].map((dir) =>
+          path.basename(dir),
+        ),
+      ),
+    );
+  });
+
+  it("counts a run in an environment already built as a use", async () => {
+    const skillDir = shippedSkill("pdf", PYTHON_SKILL);
+    const venv = await build(skillDir);
+    lastUsed(venv, 15);
+    await build(skillDir);
+    fs.rmSync(skillDir, { recursive: true });
+
+    await removeUnusedSkillEnvironments();
+    expect(fs.existsSync(venv)).toBe(true);
+
+    lastUsed(venv, 15);
+    await removeUnusedSkillEnvironments();
+    expect(fs.existsSync(venv)).toBe(false);
   });
 });
 

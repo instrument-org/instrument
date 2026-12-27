@@ -4,11 +4,13 @@ import {
   workspaceWindowDir,
 } from "@/electron-main/lib/get-workspace-folder";
 import {
+  type Draft,
   DRAFTS_CHANNEL,
   type DraftOp,
   type DraftsSnapshot,
   type DraftStageRequest,
   type DraftUnstageRequest,
+  draftUpdateOf,
 } from "@/shared/drafts";
 import {
   type DeviceId,
@@ -16,6 +18,7 @@ import {
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/electron";
 import { BrowserWindow, ipcMain } from "electron";
+import path from "node:path";
 
 import { logger } from "../lib/electron-logger";
 import { trashAndLocate } from "../lib/trash-journaled";
@@ -136,6 +139,52 @@ export function watchDrafts(
 export function applyDraftOpsInMain(ops: DraftOp[]): void {
   mainSeq += 1;
   getStore().apply({ client: MAIN_CLIENT, ops, seq: mainSeq });
+}
+
+/**
+ * Puts each file and folder that goes with a draft where `where` says it is
+ * now, once what else changed in the drafts' folder has been read. The
+ * drafts stay as new as they were.
+ */
+export async function moveDraftPaths(
+  where: (hostPath: string) => string,
+): Promise<void> {
+  const store = getStore();
+  await store.reconcile();
+  const ops = store
+    .snapshot()
+    .drafts.flatMap(
+      (draft) => draftUpdateOf(draft, draftAfterMove(draft, where), null) ?? [],
+    );
+  if (ops.length > 0) {
+    applyDraftOpsInMain(ops);
+  }
+}
+
+function draftAfterMove(
+  draft: Draft,
+  where: (hostPath: string) => string,
+): Draft {
+  const { asks, attached, context } = draft;
+  return {
+    ...draft,
+    ...(asks && {
+      asks: asks.map((ask) => ({ ...ask, path: where(ask.path) })),
+    }),
+    ...(attached && {
+      attached: attached.map((item) => {
+        const moved = where(item.path);
+        return item.kind === "folder" || moved === item.path
+          ? { ...item, path: moved }
+          : { ...item, name: path.basename(moved), path: moved };
+      }),
+    }),
+    ...(context && {
+      context: context.map((item) =>
+        "path" in item ? { ...item, path: where(item.path) } : item,
+      ),
+    }),
+  };
 }
 
 /**

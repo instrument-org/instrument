@@ -15,6 +15,7 @@ import {
   openBookmarks,
 } from "../bookmarks/serve-bookmarks";
 import { allDownloads } from "../browser-view/download-list";
+import { openDrafts } from "../drafts/serve-drafts";
 import { getHistoryStore } from "../browser-view/history-store";
 import { getMachinePreferences } from "../stores/machine/preferences";
 import { getDownloadsStore } from "../stores/workspace/downloads";
@@ -26,6 +27,7 @@ const main = vi.hoisted(() => ({ folder: "", machineDir: "" }));
 vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: () => undefined, on: () => undefined },
+  shell: {},
 }));
 vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
   ...(await importOriginal<
@@ -82,6 +84,26 @@ it("carries everything kept by path along with a project's renamed folder", asyn
   }
   fs.mkdirSync(from, { recursive: true });
   fs.writeFileSync(was, "beds");
+  const draft = path.join(
+    workspaceLayout(main.folder).draftsDir,
+    "2026-10-16",
+    "DRAFT.md",
+  );
+  fs.mkdirSync(path.dirname(draft), { recursive: true });
+  fs.writeFileSync(
+    draft,
+    `---
+id: "d1"
+created: 2026-10-16T00:00:00Z
+updated: 2026-10-16T00:00:00Z
+context:
+  - "workspace:/Projects/Garden/beds.pdf"
+---
+
+Is there room for peas?
+`,
+  );
+  openDrafts(newDeviceId(), { onDiskFull: () => undefined });
   getHistoryStore().addFileOpen({ at: 1, path: was, via: "tab" });
   getMachinePreferences().set(
     "favoriteChanges",
@@ -119,5 +141,11 @@ it("carries everything kept by path along with a project's renamed folder", asyn
   expect(movePages).toHaveBeenCalledOnce();
   await vi.waitFor(() => {
     expect(bookmarkedUrls()).toEqual([fileAddressOf(is)]);
+  });
+  await vi.waitFor(() => {
+    const text = fs.readFileSync(draft, "utf8");
+    expect(text).toContain("workspace:/Projects/Yard/beds.pdf");
+    // Written for the move alone, so the draft keeps its place in the list.
+    expect(text).toContain("updated: 2026-10-16T00:00:00Z");
   });
 });

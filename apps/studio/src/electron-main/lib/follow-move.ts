@@ -1,5 +1,6 @@
 import { moveBookmarks } from "../bookmarks/serve-bookmarks";
 import { moveDownloads } from "../browser-view/download-list";
+import { moveDraftPaths } from "../drafts/serve-drafts";
 import { getHistoryStore } from "../browser-view/history-store";
 import { getBrowserViewManager } from "../browser-view/manager";
 import { getMachinePreferences } from "../stores/machine/preferences";
@@ -13,7 +14,7 @@ import { logger } from "./electron-logger";
 /**
  * What the app keeps by path, carried along with a file or folder it renamed
  * or moved while it runs, in the stores as they are open: the recents,
- * downloads, Favorites and bookmarks. A move made at launch, before they
+ * downloads, Favorites, drafts and bookmarks. A move made at launch, before they
  * open, is written into their files instead (`registerAppStoredPaths`). The
  * tabs are left alone, since the Files tab a rename is made in follows it
  * itself (`files-step.ts`). The file has moved by now, so a store that fails
@@ -31,6 +32,9 @@ export function followMove(from: string, to: string) {
       "favoriteChanges",
       moveFavorites(preferences.get("favoriteChanges"), where),
     );
+  });
+  void moveDraftPaths(where).catch((error: unknown) => {
+    couldNotFollow("drafts", error);
   });
   follow("bookmarks", () => {
     void moveBookmarks({ from, to });
@@ -55,6 +59,10 @@ function follow(what: string, move: () => void) {
   try {
     move();
   } catch (error) {
-    logger.error(`Could not write the ${what} where a folder went`, error);
+    couldNotFollow(what, error);
   }
+}
+
+function couldNotFollow(what: string, error: unknown) {
+  logger.error(`Could not write the ${what} where a folder went`, error);
 }

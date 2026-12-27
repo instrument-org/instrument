@@ -552,7 +552,7 @@ export async function runAppTest({
             {
               name: "credential",
               ...failure(
-                "The app was disconnected, or given another key or sign-in, while this test ran, so its result was dropped.",
+                "This app was disconnected or connected again during the test. Test it again.",
               ),
             },
           ],

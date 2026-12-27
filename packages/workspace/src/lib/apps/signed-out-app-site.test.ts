@@ -89,11 +89,12 @@ describe("signedOutAppNoteFor", () => {
       ["slack", "connected"],
       ["slack.tools", "needs-sign-in"],
     ] as const) {
-      await connections.set(slug, {
-        manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+      const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
+      await connections.change(slug, () => ({
+        manifestHash,
         status,
         updatedAt: 0,
-      });
+      }));
     }
     const sessionId = StoreId.newSessionId();
     const note = () =>

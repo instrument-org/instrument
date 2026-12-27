@@ -21,6 +21,7 @@ import {
 import { withAppMcpClient } from "./mcp/run";
 import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { checkAppSignIns, noteSignInLost, signInLost } from "./sign-in-lost";
+import { noteSignInReplaced, watchSignIn } from "./sign-in-watch";
 import { appsStore, loadApp, writeApp } from "./store";
 
 vi.mock("./mcp/run", () => ({ withAppMcpClient: vi.fn() }));
@@ -99,7 +100,7 @@ describe("noteSignInLost", () => {
   it("moves a connected app to needing its sign-in and keeps when it connected", async () => {
     await writeConnectedApp("notion", oauthMcp);
 
-    await noteSignInLost("notion");
+    await noteSignInLost("notion", watchSignIn("notion"));
 
     expect(
       await getWorkspaceConfig().apps.connections.get("notion"),
@@ -113,7 +114,7 @@ describe("noteSignInLost", () => {
   it("leaves an app that was never connected as it stands", async () => {
     await recordConnection("notion", { status: "declined" });
 
-    await noteSignInLost("notion");
+    await noteSignInLost("notion", watchSignIn("notion"));
 
     expect(
       await getWorkspaceConfig().apps.connections.get("notion"),
@@ -153,6 +154,21 @@ describe("checkAppSignIns", () => {
     expect(
       vi.mocked(withAppMcpClient).mock.calls.map(([call]) => call.slug),
     ).toEqual(["refused", "unreachable"]);
+  });
+
+  it("leaves an app signed in again while the service refused the sign-in before", async () => {
+    await writeConnectedApp("refused", oauthMcp);
+    vi.mocked(withAppMcpClient).mockImplementationOnce(() => {
+      noteSignInReplaced("refused");
+      return Promise.resolve(
+        err({ message: "refused", reason: "unauthorized" as const }),
+      );
+    });
+
+    expect(await checkAppSignIns()).toEqual([]);
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("refused"))?.status,
+    ).toBe("connected");
   });
 
   it("finds a further connection's lapsed sign-in, and publishes it as its own", async () => {

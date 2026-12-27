@@ -5,16 +5,14 @@ import {
   disconnectWholeApp,
   forgetAccount,
   forgetAppsAsRemoved,
+  type ConnectionPatch,
   publishAppSignIns,
   recordConnection,
   recordHostsAnswered,
 } from "../../apps/connection";
 import { namedAppAccounts } from "../../apps/elsewhere";
 import { type AppSlug } from "../../apps/manifest";
-import {
-  completeMcpOAuth,
-  pendingMcpOAuthSlug,
-} from "../../apps/mcp/oauth-flow";
+import { completeMcpOAuth } from "../../apps/mcp/oauth-flow";
 import { checkAppSignIns } from "../../apps/sign-in-lost";
 import { toWireError, type WireError } from "../../bash-worker/protocol";
 import { base } from "../../../rpc/base";
@@ -28,19 +26,18 @@ export const appConnections = {
    * Finishes the parked sign-in `state` names with the code the provider
    * sent back: the app signed in, or why it could not be, or `expired` where
    * no sign-in waits on `state` (an old tab, or a second callback for one
-   * another callback already took).
+   * another callback already took), or the app was disconnected or signed in
+   * again meanwhile.
    */
   completeMcpOAuth: base
     .input(type<{ code: string; state: string }>())
     .handler(async ({ input }) => {
-      // Read and taken in the same tick: the first of two callbacks at once
-      // takes the sign-in, and the other finds none.
-      if (pendingMcpOAuthSlug(input.state) === undefined) {
-        return { expired: true as const };
-      }
       const result = await completeMcpOAuth(input);
       if (result.isOk()) {
         return { connected: result.value };
+      }
+      if (result.error.reason === "expired") {
+        return { expired: true as const };
       }
       // What the connection threw stays here: main reads only the message.
       const { message, reason } = result.error;
@@ -99,7 +96,7 @@ export const appConnections = {
   recordConnection: base
     .input(
       type<{
-        patch: Parameters<typeof recordConnection>[1];
+        patch: ConnectionPatch;
         slug: string;
       }>(),
     )

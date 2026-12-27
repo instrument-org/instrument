@@ -113,11 +113,11 @@ describe("a web app's connection at launch", () => {
 
   async function connectedOn(manifestHash: string) {
     await seedApp(inbox, { name: "Inbox", setup });
-    await getWorkspaceConfig().apps.connections.set(inbox, {
+    await getWorkspaceConfig().apps.connections.change(inbox, () => ({
       manifestHash,
       status: "connected",
       updatedAt: 0,
-    });
+    }));
     await publishAppSignIns();
     const connection = await getWorkspaceConfig().apps.connections.get(inbox);
     return connection?.manifestHash;
@@ -150,11 +150,11 @@ describe("a command's connection at launch", () => {
       },
     });
     // What builds before 3.0.8 recorded for this setup.
-    await getWorkspaceConfig().apps.connections.set(obsidian, {
+    await getWorkspaceConfig().apps.connections.change(obsidian, () => ({
       manifestHash: "ba82dff5bd725e6b3e120041e9257a21",
       status: "connected",
       updatedAt: 0,
-    });
+    }));
     await publishAppSignIns();
 
     expect(
@@ -576,7 +576,10 @@ describe("each computer's sign-ins", () => {
     await publishSignIn(other, "drafts", { ...standing, status: "failed" });
     // One this computer still has a record for.
     await publishSignIn(deviceId, "held", standing);
-    await apps.connections.set("held", { ...standing, status: "connected" });
+    await apps.connections.change("held", () => ({
+      ...standing,
+      status: "connected",
+    }));
 
     await publishAppSignIns();
     await apps.connections.remove("held");
@@ -603,7 +606,10 @@ describe("each computer's sign-ins", () => {
     });
     // Recorded by a build that published neither.
     for (const name of ["drafts", "drafts.api"]) {
-      await apps.connections.set(name, { ...standing, status: "connected" });
+      await apps.connections.change(name, () => ({
+        ...standing,
+        status: "connected",
+      }));
     }
 
     await publishAppSignIns();

@@ -2,7 +2,6 @@ import type { WorkspaceInput } from "../workspace";
 import type {
   BrowserConfig,
   BrowserTargetId,
-  WorkspaceAppsConfig,
   WorkspaceConfig,
 } from "../../types";
 import type { PagePicker } from "../chat/page-pickers";
@@ -79,7 +78,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 15;
+export const HOST_PROTOCOL_VERSION = 16;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -451,16 +450,9 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
 
 /*
  * Main's services: what the host asks of main, each with its rows. The
- * twelve the workspace config is built of take the config's own names for
+ * eleven the workspace config is built of take the config's own names for
  * their functions.
  */
-
-/** Where each app stands on this computer. */
-export type AppCredentialsService = Pick<WorkspaceAppsConfig, "connections">;
-
-const appCredentialsRows = {
-  connections: { get: "call", list: "call", remove: "call", set: "call" },
-} as const satisfies RowTable<AppCredentialsService>;
 
 /**
  * The in-app browser: all of `BrowserConfig` but its synchronous reads,
@@ -831,7 +823,6 @@ export interface ShellService {
 
 /** What the host asks of main, one service each. */
 export interface MainServices {
-  appCredentials: AppCredentialsService;
   browser: BrowserService;
   copier: CopierService;
   drafts: DraftsService;
@@ -857,7 +848,6 @@ export interface MainServices {
  */
 export const MAIN_ROWS = {
   services: {
-    appCredentials: appCredentialsRows,
     browser: browserRows,
     copier: {
       changes: "stream",
@@ -944,10 +934,6 @@ export type WhyInMain =
 
 /** Why each row main serves the host lives in main (`WhyInMain`). */
 export const WHY_IN_MAIN = {
-  "services.appCredentials.connections.get": "main-store",
-  "services.appCredentials.connections.list": "main-store",
-  "services.appCredentials.connections.remove": "main-store",
-  "services.appCredentials.connections.set": "main-store",
   "services.browser.capture.frame": "electron",
   "services.browser.capture.hold": "electron",
   "services.browser.capture.printToPDF": "electron",
@@ -1057,7 +1043,7 @@ export const WHY_IN_MAIN = {
  */
 
 /**
- * Where the rows of the twelve services the workspace config is built of
+ * Where the rows of the eleven services the workspace config is built of
  * sit in that config, by the config's own names.
  */
 export const ROWS_IN_CONFIG = {
@@ -1070,7 +1056,6 @@ export const ROWS_IN_CONFIG = {
   ...tabHostRows,
   ...telemetryRows,
   ...trashRows,
-  apps: appCredentialsRows,
   browser: browserRows,
   printing: printingRows,
 } as const satisfies RowTable<WorkspaceConfig>;
@@ -1086,6 +1071,10 @@ export const ROWS_IN_CONFIG = {
 export const ANSWERED_IN_HOST = {
   "accountState.lastRead": "mirror",
   allAIProviderConfigs: "mirror",
+  "apps.connections.change": "host",
+  "apps.connections.get": "host",
+  "apps.connections.list": "host",
+  "apps.connections.remove": "host",
   "apps.forget": "host",
   "apps.getCredentials": "host",
   "apps.oauth.redirectUrl": "mirror",

@@ -196,11 +196,16 @@ async function setUp({ further, own, slug }: Setting) {
   for (const [name, standing] of names) {
     const record = STANDINGS[standing];
     if (record !== undefined) {
-      await getWorkspaceConfig().apps.connections.set(name, {
-        manifestHash: valueOf(await loadApp(name)).manifestHash,
-        updatedAt: 1,
-        ...record,
-      } as AppConnection);
+      const manifestHash = valueOf(await loadApp(name)).manifestHash;
+      await getWorkspaceConfig().apps.connections.change(
+        name,
+        () =>
+          ({
+            manifestHash,
+            updatedAt: 1,
+            ...record,
+          }) as AppConnection,
+      );
     }
   }
 }

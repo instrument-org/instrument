@@ -12,6 +12,7 @@ import {
   createMemoryAppsConfig,
   createMemoryOAuthStore,
 } from "../../apps/memory-config";
+import { storedConnections } from "../../apps/stored-connections";
 import { loadAppKeys } from "../../apps/stored-keys";
 import { loadAppSignIns } from "../../apps/stored-sign-ins";
 import { createSnapshot } from "../../snapshot";
@@ -242,7 +243,7 @@ it("leaves an app connected, and says so, where disconnecting it can't be saved"
     }),
   };
   const main = { ...createMemoryAppsConfig(), oauth: signInsAt(() => 1) };
-  await main.connections.set("notes", CONNECTED);
+  await storedConnections.change("notes", () => CONNECTED);
   const apps = await launch({ canSave: () => hasKeyring, files, main });
   hasKeyring = false;
 
@@ -256,7 +257,7 @@ it("leaves an app connected, and says so, where disconnecting it can't be saved"
   ).rejects.toThrow("keyring");
   expect(await apps.oauth?.store.getTokens("tasks")).toBeUndefined();
   // One with nothing in a key file needs no keyring to disconnect.
-  await main.connections.set("site", CONNECTED);
+  await storedConnections.change("site", () => CONNECTED);
   await apps.forget("site");
   expect(await apps.connections.get("site")).toBeUndefined();
 });

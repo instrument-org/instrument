@@ -57,10 +57,10 @@ export {
 export {
   type AppConnection,
   AppConnectionSchema,
-  type AppConnectionStore,
-  isConnected,
   type SignInEnd,
-} from "./lib/apps/connection";
+} from "./lib/apps/connection-record";
+export { isConnected } from "./lib/apps/connection";
+export { connectedAccountsIn } from "./lib/apps/stored-connections";
 export { accountLabel } from "./lib/apps/account";
 export {
   ACCOUNT_NAME_MAX_LENGTH,

@@ -220,11 +220,11 @@ beforeAll(async () => {
   expect(created.stderr).toBe("");
   expect(created.exitCode).toBe(0);
   const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await getWorkspaceConfig().apps.connections.change(slug, () => ({
     manifestHash,
     status: "connected",
     updatedAt: 1,
-  });
+  }));
 });
 
 afterAll(async () => {
@@ -523,11 +523,11 @@ describe("a first call that only reads", () => {
     }
     await seedApp(name, { guide: guideText, name, setup: manifest });
     const { manifestHash } = (await loadApp(name))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set(name, {
+    await getWorkspaceConfig().apps.connections.change(name, () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
   }
 
   it("goes out, with the guide beside the answer and counted as read once however many calls are made", async () => {
@@ -603,11 +603,11 @@ describe("a further server beside an app's own API", () => {
     );
     expect(made.stderr).toBe("");
     const { manifestHash } = (await loadApp("ledger.tools"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set("ledger.tools", {
+    await getWorkspaceConfig().apps.connections.change("ledger.tools", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     guide.handedOver = "ledger";
     const call = await app("call", "ledger", "prose");

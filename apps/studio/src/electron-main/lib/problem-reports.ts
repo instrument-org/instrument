@@ -13,7 +13,6 @@ import { getMachinePreferences } from "@/electron-main/stores/machine/preference
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { appsReady } from "@/electron-main/lib/apps";
-import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
   FEEDBACK_ACTIONS_MS,
   FEEDBACK_TOO_LARGE,
@@ -38,7 +37,11 @@ import {
   type ExceptionEvent,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import { type Action, type ChatId } from "@instrument-org/workspace/electron";
+import {
+  type Action,
+  type ChatId,
+  connectedAccountsIn,
+} from "@instrument-org/workspace/electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -46,6 +49,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
+import { workspaceMachineDir } from "./get-workspace-folder";
 import { mainDevicesFolder } from "./main-place";
 import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
 import { workspaceCloudService } from "./workspace-cloud";
@@ -994,7 +998,7 @@ let lastNamedAppAccounts: string[] = [];
  * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
  * While no run of the host answers, as while chats are stopped, the ones it
- * last named and this computer's own sign-ins, which main keeps.
+ * last named and this computer's own, read from the host's file.
  */
 async function appAccounts(): Promise<{
   names: string[];
@@ -1008,13 +1012,10 @@ async function appAccounts(): Promise<{
     accounts = await hostClient().internal.appConnections.namedAppAccounts();
     lastNamedAppAccounts = accounts;
   } catch {
-    const here = await appConnectionStore.list().catch(() => ({}));
     accounts = [
       ...new Set([
         ...lastNamedAppAccounts,
-        ...Object.values(here).flatMap(({ account }) =>
-          account === undefined ? [] : [account],
-        ),
+        ...(await connectedAccountsIn(workspaceMachineDir())),
       ]),
     ];
   }

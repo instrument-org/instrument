@@ -82,8 +82,8 @@ type HostCaches = Pick<
 
 /**
  * `host` with what the host keeps of its own taken from `config` in
- * process: the model caches, its files, the apps' keys and sign-ins, whose
- * addresses are still read as the host reads them, and the routes, which it reads
+ * process: the model caches, its files, the apps' keys, connections and
+ * sign-ins, whose addresses are still read as the host reads them, and the routes, which it reads
  * from main once a run (`loadModelRoutes`), with the accounts unavailable
  * still read as the host reads them.
  */
@@ -99,6 +99,7 @@ function ownOf<
     apps: {
       ...hostApps,
       ...pick(config.apps, [
+        "connections",
         "forget",
         "getCredentials",
         "saveCredentials",

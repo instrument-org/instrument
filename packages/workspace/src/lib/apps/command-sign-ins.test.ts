@@ -64,11 +64,11 @@ async function connection(
 ) {
   await setUpCommand(signIn);
   const { manifestHash, slug } = (await loadApp(signIn.slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await getWorkspaceConfig().apps.connections.change(slug, () => ({
     manifestHash,
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 beforeEach(async () => {
@@ -295,11 +295,11 @@ describe.skipIf(process.platform === "win32")(
       ).toBe(false);
       expect(await status()).toBe("needs-approval");
 
-      await getWorkspaceConfig().apps.connections.set(slug, {
+      await getWorkspaceConfig().apps.connections.change(slug, () => ({
         approvedManifestHash: manifestHash,
         status: "needs-approval",
         updatedAt: Date.now(),
-      });
+      }));
       expect(
         (await runAppTest({ signal: AbortSignal.timeout(30_000), slug }))
           .passed,

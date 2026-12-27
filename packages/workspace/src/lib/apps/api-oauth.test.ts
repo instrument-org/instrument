@@ -20,8 +20,9 @@ import {
   completeMcpOAuth,
 } from "./mcp/oauth-flow";
 import { addWay, setUpFromDirectory } from "./set-up";
-import { recordConnection } from "./connection";
+import { disconnectApp, recordConnection } from "./connection";
 import { type ApiAppManifest, AppSlugSchema } from "./manifest";
+import { noteSignInReplaced, watchSignIn } from "./sign-in-watch";
 import { loadApp, readAppGuide, writeApp } from "./store";
 
 const MICROSOFT_CLIENT_ID = "eb827d4c-f05a-4857-be47-496124fa5c50";
@@ -203,11 +204,14 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       }
     `);
 
+    const isStill = watchSignIn(slug);
     const completed = await completeMcpOAuth({
       code: "the-code",
       state: begun.state,
     });
     expect(completed._unsafeUnwrap()).toEqual({ opensIn: "app", slug });
+    // What a call made before it finds says nothing of the new sign-in.
+    expect(isStill()).toBe(false);
     expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
       { signedInFrom: "app", status: "connected" },
     );
@@ -260,6 +264,42 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     `);
   });
 
+  it("connects nothing when the app is disconnected as its new sign-in is tested", async () => {
+    serveMicrosoft();
+    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    if (setUp.kind !== "set-up") {
+      throw new Error("Expected Outlook to be set up from the directory");
+    }
+    const { slug } = setUp;
+    const begun = (
+      await beginMcpOAuth({
+        redirectUrl: LOOPBACK,
+        relayRedirectUrl,
+        relayTokenUrl,
+        slug,
+        store,
+      })
+    )._unsafeUnwrap();
+    if (begun.alreadyConnected) {
+      throw new Error("Expected a sign-in to start");
+    }
+    const serve = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input) === "https://graph.microsoft.com/v1.0/me") {
+        await disconnectApp(slug);
+      }
+      return serve?.(input, init) ?? new Response(null, { status: 404 });
+    });
+
+    const completed = await completeMcpOAuth({
+      code: "the-code",
+      state: begun.state,
+    });
+
+    expect(completed._unsafeUnwrapErr().reason).toBe("expired");
+    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
   it("asks for a new sign-in once Microsoft refuses the refresh token", async () => {
     // A refresh token no other test spends, since fetchForMcp shares a
     // successful refresh of one token for a minute.
@@ -299,18 +339,26 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
   /**
    * `app request` from `role` to a connected Outlook whose API refuses the
-   * access token both before and after a refresh, and what it threw.
+   * access token both before and after a refresh, and what it threw, with
+   * `whileOut` run while the refresh is out. `name` keeps each test's app and
+   * refresh token its own.
    */
-  async function requestRefusedAfterRefresh(role: "chat" | "task") {
+  async function requestRefusedAfterRefresh(
+    role: "chat" | "task",
+    {
+      name = role,
+      whileOut = () => {},
+    }: { name?: string; whileOut?: (slug: string) => void } = {},
+  ) {
     const microsoft = serveMicrosoft();
     microsoft.graph.accepts = "at-none";
-    // A refresh token for this role alone, since fetchForMcp shares a
-    // successful refresh of one token for a minute.
-    microsoft.refreshTokens.set(`rt-refused-${role}`, {
-      access_token: `at-refused-${role}`,
-      refresh_token: `rt-after-${role}`,
+    // fetchForMcp shares a successful refresh of one token for a minute.
+    microsoft.refreshTokens.set(`rt-refused-${name}`, {
+      access_token: `at-refused-${name}`,
+      refresh_token: `rt-after-${name}`,
     });
-    const slug = AppSlugSchema.parse(`outlook-refused-${role}`);
+    const held = microsoft.hold(`rt-refused-${name}`);
+    const slug = AppSlugSchema.parse(`outlook-refused-${name}`);
     await writeApp({
       guide: "Mail and calendar.",
       manifest: {
@@ -334,11 +382,11 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       origin: "https://graph.microsoft.com",
       value: {
         access_token: "at-1",
-        refresh_token: `rt-refused-${role}`,
+        refresh_token: `rt-refused-${name}`,
         token_type: "Bearer",
       },
     });
-    const failure = await appsRequest
+    const failing = appsRequest
       .run(
         {
           app: slug,
@@ -358,14 +406,26 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         )(),
       )
       .catch((error: unknown) => error);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "needs-sign-in" },
-    );
-    return String(failure);
+    await held.reached;
+    whileOut(slug);
+    held.release();
+    const failure = String(await failing);
+    const connection = await getWorkspaceConfig().apps.connections.get(slug);
+    return { failure, status: connection?.status };
   }
 
+  it("keeps an app signed in again meanwhile connected when the API refuses the sign-in before", async () => {
+    const { status } = await requestRefusedAfterRefresh("chat", {
+      name: "replaced",
+      whileOut: noteSignInReplaced,
+    });
+    expect(status).toBe("connected");
+  });
+
   it("tells the chat the sign-in is gone when the API refuses a refreshed token", async () => {
-    expect(await requestRefusedAfterRefresh("chat")).toMatchInlineSnapshot(`
+    const { failure, status } = await requestRefusedAfterRefresh("chat");
+    expect(status).toBe("needs-sign-in");
+    expect(failure).toMatchInlineSnapshot(`
       "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
       {"error":{"code":"InvalidAuthenticationToken"}}
       "outlook-refused-chat" has no API connected: its sign-in lapsed.
@@ -375,7 +435,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   });
 
   it("hands a sign-in the API refuses after a refresh to the chat from a task", async () => {
-    expect(await requestRefusedAfterRefresh("task")).toMatchInlineSnapshot(
+    const { failure, status } = await requestRefusedAfterRefresh("task");
+    expect(status).toBe("needs-sign-in");
+    expect(failure).toMatchInlineSnapshot(
       `
       "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
       {"error":{"code":"InvalidAuthenticationToken"}}
@@ -436,10 +498,13 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         ...config.apps,
         connections: {
           ...config.apps.connections,
-          set: (slug, connection) =>
-            connection.ended === "expired"
-              ? Promise.reject(refused)
-              : config.apps.connections.set(slug, connection),
+          change: async (slug, change) => {
+            const next = change(await config.apps.connections.get(slug));
+            if (next?.ended === "expired") {
+              throw refused;
+            }
+            return config.apps.connections.change(slug, () => next);
+          },
         },
       },
       captureException,

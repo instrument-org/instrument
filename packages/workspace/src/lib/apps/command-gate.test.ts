@@ -31,11 +31,11 @@ it("holds an app's command line until the app is connected", async () => {
   });
 
   const app = (await loadApp("obsidian"))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set("obsidian", {
+  await getWorkspaceConfig().apps.connections.change("obsidian", () => ({
     manifestHash: app.manifestHash,
     status: "connected",
     updatedAt: Date.now(),
-  });
+  }));
   expect(await appCommandGate("obsidian")).toBeUndefined();
 });
 
@@ -53,11 +53,11 @@ it("offers a service's own connection before its command line's", async () => {
     },
   });
   const app = (await loadApp("github"))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set("github", {
+  await getWorkspaceConfig().apps.connections.change("github", () => ({
     manifestHash: app.manifestHash,
     status: "connected",
     updatedAt: Date.now(),
-  });
+  }));
 
   expect(await appCommandGate("gh")).toMatchObject({
     refusal: expect.stringContaining("`instrument app tools github`"),

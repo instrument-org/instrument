@@ -24,14 +24,17 @@ export function createMemoryAppsConfig({
   const connections = new Map<string, AppConnection>();
   return {
     connections: {
+      change: (slug, change) => {
+        const next = change(connections.get(slug));
+        if (next !== undefined) {
+          connections.set(slug, next);
+        }
+        return Promise.resolve(next);
+      },
       get: (slug) => Promise.resolve(connections.get(slug)),
       list: () => Promise.resolve(Object.fromEntries(connections)),
       remove: (slug) => {
         connections.delete(slug);
-        return Promise.resolve();
-      },
-      set: (slug, connection) => {
-        connections.set(slug, connection);
         return Promise.resolve();
       },
     },

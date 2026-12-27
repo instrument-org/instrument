@@ -118,11 +118,12 @@ afterEach(async () => {
 });
 
 async function connect(slug: string) {
-  await getWorkspaceConfig().apps.connections.set(slug, {
-    manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+  const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
+  await getWorkspaceConfig().apps.connections.change(slug, () => ({
+    manifestHash,
     status: "connected",
     updatedAt: 1,
-  });
+  }));
 }
 
 async function app(...args: string[]) {

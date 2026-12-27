@@ -3,7 +3,14 @@ import { ORPCError, type } from "@orpc/server";
 import { base } from "../../../rpc/base";
 import { appSteps, stepUndoneAfterFailedCall } from "../../apps/app-steps";
 import { searchAppCatalogByMeaning } from "../../apps/catalog";
-import { recordSiteSeen, nameAppAccount } from "../../apps/connection";
+import {
+  type ConnectionPatch,
+  nameAppAccount,
+  recordConnection,
+  recordSiteSeen,
+} from "../../apps/connection";
+import { noteSignInReplaced, watchSignIn } from "../../apps/sign-in-watch";
+import { getWorkspaceConfig } from "../../workspace-config";
 import {
   AccountLookRefused,
   accountLooks,
@@ -88,9 +95,12 @@ function crossingConnectionError({
 
 /**
  * Runs `run` on a client of an MCP app for the inspector, with the keys it
- * holds: what it answered, or why it could not, for main to tell the window
- * and to settle the app's connection by. `slug` in an answer is the app's
- * own, as its store reads it.
+ * holds: what it answered, or why it could not, for main to tell the window.
+ * An app whose key is gone, or whose server refuses the key or sign-in it
+ * still has, is recorded as needing one, so its page asks again instead of
+ * reading as connected with nothing working behind it; no chat hears of it
+ * until someone writes. `slug` in an answer is the app's own, as its store
+ * reads it.
  */
 async function withInspectorClient<T>({
   run,
@@ -112,6 +122,14 @@ async function withInspectorClient<T>({
       message: `${slug} is not an MCP app.`,
     };
   }
+  const isStill = watchSignIn(slug);
+  const recordNeeded = (
+    status: "needs-key" | "needs-sign-in",
+    message: string,
+  ) =>
+    recordConnection(slug, (): ConnectionPatch | undefined =>
+      isStill() ? { error: message.slice(0, 300), status } : undefined,
+    );
   let keys: Awaited<ReturnType<typeof requireAppKeys>>;
   try {
     keys = await requireAppKeys(slug, manifest);
@@ -122,7 +140,8 @@ async function withInspectorClient<T>({
     // A key that is gone from the store, or held for another address than
     // the manifest names now, leaves the app needing a key.
     const message = error instanceof Error ? error.message : String(error);
-    return { kind: "needs-key" as const, message, slug };
+    await recordNeeded("needs-key", message);
+    return { kind: "needs-key" as const, message };
   }
   const result = await withAppMcpClient({
     keys,
@@ -133,8 +152,13 @@ async function withInspectorClient<T>({
     slug,
   });
   if (result.isErr()) {
+    if (result.error.reason === "unauthorized") {
+      await recordNeeded(
+        manifest.auth.kind === "oauth" ? "needs-sign-in" : "needs-key",
+        result.error.message,
+      );
+    }
     return {
-      authKind: manifest.auth.kind,
       error: crossingConnectionError(result.error),
       kind: "failed" as const,
       slug,
@@ -295,15 +319,14 @@ export const apps = {
   computersConnectedOn: base
     .input(type<{ apps: Parameters<typeof computersConnectedOn>[0] }>())
     .handler(({ input }) => computersConnectedOn(input.apps)),
-  connectionsAsMacosSays: base
-    .input(
-      type<{
-        apps: Parameters<typeof connectionsAsMacosSays>[0];
-        connections: Parameters<typeof connectionsAsMacosSays>[1];
-      }>(),
-    )
-    .handler(({ input }) =>
-      connectionsAsMacosSays(input.apps, input.connections),
+  /** Where each app stands on this computer, by slug, as macOS has it for one of the Mac's own (`connectionsAsMacosSays`). */
+  connections: base
+    .input(type<{ apps: Parameters<typeof connectionsAsMacosSays>[0] }>())
+    .handler(async ({ input }) =>
+      connectionsAsMacosSays(
+        input.apps,
+        await getWorkspaceConfig().apps.connections.list(),
+      ),
     ),
   dropServiceToSetUp: base
     .input(type<{ service: string }>())
@@ -425,6 +448,7 @@ export const apps = {
           savedAt,
         })),
       );
+      noteSignInReplaced(slug);
     }),
   searchAppCatalogByMeaning: base
     .input(

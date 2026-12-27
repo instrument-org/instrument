@@ -13,6 +13,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
+  type ConnectionPatch,
   readConnection,
   recordConnection,
 } from "./connection";
@@ -52,6 +53,7 @@ import {
   commandSignInFor,
   commandStanding,
 } from "./command-sign-ins";
+import { watchSignIn } from "./sign-in-watch";
 import { isTakenOnTrust, stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
 import { type AppInfo, loadApp, readAppGuide, readAppSetup } from "./store";
@@ -99,7 +101,8 @@ export function formatAppTestReport(report: AppTestReport): string {
  * setup and guide for leaked secrets, and reach the service for real (an MCP app
  * connects and lists its tools; an API app hits its canary path). A pass
  * records the connection, pinned to this manifest; a failure records why, so
- * the card and the page can say.
+ * the card and the page can say. A result about a key or sign-in the app no
+ * longer has is not recorded, and the report says so.
  *
  * The only way an app becomes connected apart from finishing a sign-in (for
  * a web app, the user saying on the card that they are signed in), and it
@@ -133,6 +136,7 @@ export async function runAppTest({
     return report();
   };
 
+  const isStill = watchSignIn(slug);
   const loaded = await loadApp(slug);
   if (loaded.isErr()) {
     checks.push({
@@ -406,11 +410,7 @@ export async function runAppTest({
           ),
         });
         const texts = new Set(doubted.map((step) => step.text));
-        return finishSteps(report(), {
-          stepsTaken: (await readConnection(slug))?.stepsTaken?.filter(
-            (text) => !texts.has(text),
-          ),
-        });
+        return finishSteps(report(), texts);
       }
       checks.push({
         name: "canary",
@@ -537,13 +537,37 @@ export async function runAppTest({
     return way?.steps.slice(0, way.before).filter(isTakenOnTrust) ?? [];
   }
 
-  /** A command is connected by its steps alone; any app waits on the ones not done. */
+  /** Records what the test found, and answers `result`, or that it was dropped. */
+  async function recorded(
+    result: AppTestReport,
+    patch: (current?: AppConnection) => ConnectionPatch,
+  ): Promise<AppTestReport> {
+    const connection = await recordConnection(slug, (current) =>
+      isStill() ? patch(current) : undefined,
+    );
+    return connection === undefined
+      ? {
+          checks: [
+            ...result.checks,
+            {
+              name: "credential",
+              ...failure(
+                "The app was disconnected, or given another key or sign-in, while this test ran, so its result was dropped.",
+              ),
+            },
+          ],
+          passed: false,
+          slug,
+        }
+      : result;
+  }
+
+  /** A command is connected by its steps alone; any app waits on the ones not done, `doubted` among them. */
   async function finishSteps(
     result: AppTestReport,
-    patch: { stepsTaken?: string[] | undefined } = {},
+    doubted: ReadonlySet<string> = new Set(),
   ) {
-    await recordConnection(
-      slug,
+    return recorded(result, (current) =>
       result.passed
         ? {
             connectedAt: Date.now(),
@@ -551,9 +575,13 @@ export async function runAppTest({
             manifestHash: app.manifestHash,
             status: "connected",
           }
-        : { ...patch, status: "needs-steps" },
+        : {
+            stepsTaken: current?.stepsTaken?.filter(
+              (text) => !doubted.has(text),
+            ),
+            status: "needs-steps",
+          },
     );
-    return result;
   }
 
   /**
@@ -584,7 +612,7 @@ export async function runAppTest({
             },
     );
     const result = report();
-    await recordConnection(slug, {
+    return recorded(result, () => ({
       ...(standing.kind === "signed-in" && { account: standing.account }),
       ...(result.passed
         ? { connectedAt: Date.now(), manifestHash: app.manifestHash }
@@ -594,22 +622,18 @@ export async function runAppTest({
         : cannot === undefined
           ? "needs-approval"
           : "failed",
-    });
-    return result;
+    }));
   }
 
   async function finishWeb(result: AppTestReport) {
-    if (!result.passed) {
-      const firstFailure = result.checks.find(
-        (check) => check.status === "fail",
-      );
-      await recordConnection(slug, {
-        error: firstFailure?.detail.split("\n")[0]?.slice(0, 300),
-        status:
-          firstFailure?.name === "credential" ? "needs-sign-in" : "failed",
-      });
+    if (result.passed) {
+      return result;
     }
-    return result;
+    const firstFailure = result.checks.find((check) => check.status === "fail");
+    return recorded(result, () => ({
+      error: firstFailure?.detail.split("\n")[0]?.slice(0, 300),
+      status: firstFailure?.name === "credential" ? "needs-sign-in" : "failed",
+    }));
   }
 
   async function finish(tested: AppTestReport, toolCount?: number) {
@@ -622,21 +646,20 @@ export async function runAppTest({
       return result;
     }
     if (result.passed) {
-      // A name the person or a chat gave stays; a key tried in another's place
-      // is not the app's until its caller keeps it.
-      const named = trying ?? (await readConnection(slug))?.account;
-      await recordConnection(slug, {
-        ...(named === undefined && account !== undefined && { account }),
+      return recorded(result, (current) => ({
+        // A name the person or a chat gave stays; a key tried in another's
+        // place is not the app's until its caller keeps it.
+        ...((trying ?? current?.account) === undefined &&
+          account !== undefined && { account }),
         connectedAt: Date.now(),
         error: undefined,
         manifestHash: app.manifestHash,
         status: "connected",
         ...(toolCount === undefined ? {} : { toolCount }),
-      });
-      return result;
+      }));
     }
     const firstFailure = result.checks.find((check) => check.status === "fail");
-    await recordConnection(slug, {
+    return recorded(result, () => ({
       error: firstFailure?.detail.split("\n")[0]?.slice(0, 300),
       ...(keyRefused && { keyRefused }),
       status:
@@ -647,8 +670,7 @@ export async function runAppTest({
             : missing === "approval"
               ? "needs-approval"
               : "failed",
-    });
-    return result;
+    }));
   }
 }
 

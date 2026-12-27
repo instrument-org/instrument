@@ -207,10 +207,10 @@ export async function seedConnectedApps(
           site: { at: Date.now(), by: "person", state: "signed-in" },
         });
       } else {
-        await apps.connections.set(fixture.slug, {
+        await apps.connections.change(fixture.slug, () => ({
           status: "needs-sign-in",
           updatedAt: Date.now(),
-        });
+        }));
       }
       continue;
     }
@@ -282,11 +282,11 @@ export async function seedConnectedApps(
       if (!signedIn && fixture.signInLostNoted) {
         const connected = await apps.connections.get(fixture.slug);
         if (connected) {
-          await apps.connections.set(fixture.slug, {
+          await apps.connections.change(fixture.slug, () => ({
             ...connected,
             error: "The service no longer accepts the sign-in.",
             status: "needs-sign-in",
-          });
+          }));
         }
       }
       continue;
@@ -527,14 +527,14 @@ async function recordConnected(
   if (loaded.isErr()) {
     throw new Error(`${slug}: ${loaded.error.message}`);
   }
-  await apps.connections.set(slug, {
+  await apps.connections.change(slug, () => ({
     connectedAt: Date.now(),
     manifestHash: loaded.value.manifestHash,
     ...(signedInFrom && { signedInFrom }),
     ...(site && { site }),
     status: "connected",
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 const ISSUES = [

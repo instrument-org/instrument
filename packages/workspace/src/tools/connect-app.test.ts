@@ -239,7 +239,10 @@ describe("connect_app", () => {
         status: "connected" as const,
         updatedAt: 1,
       };
-      await getWorkspaceConfig().apps.connections.set("notes", connection);
+      await getWorkspaceConfig().apps.connections.change(
+        "notes",
+        () => connection,
+      );
       return connection;
     };
     const askFor = async (
@@ -360,11 +363,11 @@ describe("connect_app", () => {
     });
 
     const { manifestHash } = (await loadApp("local"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set("local", {
+    await getWorkspaceConfig().apps.connections.change("local", () => ({
       approvedManifestHash: manifestHash,
       status: "needs-key",
       updatedAt: 1,
-    });
+    }));
     expect(await ask(lisbon, ["local"])).toMatchObject({
       apps: [{ kind: "key", state: "asked" }],
     });
@@ -518,7 +521,10 @@ describe("connect_app", () => {
       status: "connected" as const,
       updatedAt: 1,
     };
-    await getWorkspaceConfig().apps.connections.set("linear", connected);
+    await getWorkspaceConfig().apps.connections.change(
+      "linear",
+      () => connected,
+    );
 
     const lisbon = await chat();
     expect(await ask(lisbon)).toEqual({
@@ -909,12 +915,12 @@ describe("connect_app for a web app", () => {
   });
 
   it("leaves none of an earlier sign-in's cookie sites on a sign-in the agent saw", async () => {
-    await getWorkspaceConfig().apps.connections.set("amazon", {
+    await getWorkspaceConfig().apps.connections.change("amazon", () => ({
       manifestHash: "an-earlier-manifest",
       signInCookieSites: [{ cookies: 7, site: "x.com" }],
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     const lisbon = await chat();
     await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["www.amazon.com"]);
     await ask(lisbon, ["amazon"], undefined, ["amazon"]);

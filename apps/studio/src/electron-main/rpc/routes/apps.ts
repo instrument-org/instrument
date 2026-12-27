@@ -26,7 +26,6 @@ import { captureServerException } from "@/electron-main/lib/capture-server-excep
 import { hostChanges } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
-import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import {
   forgetConnectBannerHosts,
@@ -506,10 +505,7 @@ const list = base.output(AppListSchema).handler(async () => {
     host.appStore.listApps(),
     host.appStore.listWays(),
   ]);
-  const connections = await host.apps.connectionsAsMacosSays({
-    apps,
-    connections: await appConnectionStore.list(),
-  });
+  const connections = await host.apps.connections({ apps });
   const computers = await host.apps.computersConnectedOn({ apps });
   const elsewhere = connectedElsewhereClauses(computers);
   const looks = await host.apps.accountLooks({ apps });
@@ -1255,7 +1251,7 @@ type InspectorAnswer = Awaited<
 
 /**
  * What an MCP app answered the inspector, or the error the window hears for
- * why it could not, with the app's connection settled to match.
+ * why it could not.
  */
 async function inspectorAnswer<A extends InspectorAnswer>({
   answer,
@@ -1278,26 +1274,14 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       throw errors.NOT_FOUND({ message: answer.message });
     }
     case "needs-key": {
-      // A key that is gone from the store, or held for another address than
-      // the manifest names now, leaves the app needing a key: the page asks
-      // for one, and nothing is captured as a fault.
-      await settleConnection(answer.slug, {
-        error: answer.message.slice(0, 300),
-        status: "needs-key",
-      });
+      // The page asks for one, and nothing is captured as a fault.
       throw errors.UNAUTHORIZED({ message: answer.message });
     }
     case "failed": {
       const { error, slug } = answer;
-      // A server that refuses the sign-in or key the app holds has
-      // disconnected it (an expired or revoked sign-in), so the app says so
-      // and its page asks again, instead of reading as connected with nothing
-      // working behind it. No chat hears of it until someone writes.
+      // The host recorded that the app needs its sign-in or key, and its page
+      // asks for it.
       if (error.reason === "unauthorized") {
-        await settleConnection(slug, {
-          error: error.message.slice(0, 300),
-          status: answer.authKind === "oauth" ? "needs-sign-in" : "needs-key",
-        });
         throw errors.UNAUTHORIZED({ message: error.message });
       }
       // A server that knows who is asking and refuses anyway (HTTP 403) is

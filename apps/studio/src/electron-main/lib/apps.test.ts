@@ -24,9 +24,6 @@ vi.mock("@/electron-main/lib/icon-looks", () => ({
   lookOfIcon: vi.fn(),
   measureIconLooks: vi.fn(),
 }));
-vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
-  appConnectionStore: { get: () => Promise.resolve(undefined) },
-}));
 vi.mock("@/electron-main/browser-view/history-intents", () => ({
   settleSignIn: (slug: string) => mocks.calls.push(["settleSignIn", slug]),
 }));
@@ -66,6 +63,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         mocks.calls.push(["appChanged", slug, happened]);
         return Promise.resolve();
       },
+      readConnection: () => Promise.resolve(undefined),
     },
   };
   return {

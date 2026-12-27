@@ -66,6 +66,7 @@ import {
   noteSignInLost,
   signInLost,
 } from "../apps/sign-in-lost";
+import { watchSignIn } from "../apps/sign-in-watch";
 import { bearerKey, type PlacedKey } from "../apps/keys";
 import {
   type AppRequestBody,
@@ -791,6 +792,7 @@ export const appsCall = defineCapability({
             );
           })
       : args;
+    const isStill = watchSignIn(app.slug);
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
     const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
@@ -866,7 +868,7 @@ export const appsCall = defineCapability({
           `${redact(result.error.message)}${result.error.cause instanceof AppPausedError ? "" : `\n${TOO_MANY_HINT}`}`,
         );
       }
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
       const again = await needsUserAgain(app, ctx.role, result.error);
       if (again !== undefined) {
         throw again;
@@ -1041,6 +1043,7 @@ export const appsTools = defineCapability({
         "refused",
       );
     }
+    const isStill = watchSignIn(app.slug);
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
@@ -1058,7 +1061,7 @@ export const appsTools = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
       throw (
         (await needsUserAgain(app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
@@ -1440,6 +1443,7 @@ export const appsRequest = defineCapability({
     }
     const { manifest } = app;
     const { body, headers } = await requestBody(sent, ctx);
+    const isStill = watchSignIn(app.slug);
     const origins = await keyOrigins(app.slug, manifest);
     const { keys, refused, result } = await atPaceOf(
       app,
@@ -1476,7 +1480,7 @@ export const appsRequest = defineCapability({
           ...request,
           slug: app.slug,
         }).catch(async (error: unknown) => {
-          await noteIfSignInLost(app.slug, manifest, { cause: error });
+          await noteIfSignInLost(app.slug, manifest, { cause: error }, isStill);
           throw (
             (await needsUserAgain(app, ctx.role, { cause: error })) ?? error
           );
@@ -1486,7 +1490,7 @@ export const appsRequest = defineCapability({
         const turnedAway =
           signed.result.isOk() && signed.result.value.status === 401;
         if (turnedAway) {
-          await noteSignInLost(app.slug);
+          await noteSignInLost(app.slug, isStill);
         }
         return {
           keys: [bearerKey(signed.token)],
@@ -1654,6 +1658,7 @@ export const appsResources = defineCapability({
         "refused",
       );
     }
+    const isStill = watchSignIn(app.slug);
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
@@ -1671,7 +1676,7 @@ export const appsResources = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
       throw (
         (await needsUserAgain(app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
@@ -1758,6 +1763,7 @@ export const appsRead = defineCapability({
         "refused",
       );
     }
+    const isStill = watchSignIn(app.slug);
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
@@ -1775,7 +1781,7 @@ export const appsRead = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error);
+      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
       throw (
         (await needsUserAgain(app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))

@@ -8,7 +8,6 @@ import {
   iconDataUri,
 } from "@/electron-main/lib/directory-icons";
 import { lookOfIcon, measureIconLooks } from "@/electron-main/lib/icon-looks";
-import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import { settleSignIn } from "@/electron-main/browser-view/history-intents";
 import { settleConnection } from "@/electron-main/lib/app-connection";
 import { APP_DOMAIN, PORTS } from "@instrument-org/shared";
@@ -39,8 +38,9 @@ const DEFAULT_PORT =
 
 /** Tell the window and the chat that a sign-in just went through. */
 export async function announceConnected(slug: string) {
-  const connection = await appConnectionStore.get(slug);
-  await hostClient().internal.appStore.appChanged({
+  const { appStore } = hostClient().internal;
+  const connection = await appStore.readConnection({ slug });
+  await appStore.appChanged({
     happened: {
       ...(connection?.toolCount === undefined
         ? {}

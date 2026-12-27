@@ -65,7 +65,7 @@ async function storing({
 }) {
   const config = createMemoryAppsConfig({ credentials });
   for (const [slug, connection] of Object.entries(connections)) {
-    await config.connections.set(slug, connection);
+    await config.connections.change(slug, () => connection);
   }
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps: config });
 }

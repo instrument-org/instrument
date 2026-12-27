@@ -3,6 +3,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import http from "node:http";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -19,6 +20,7 @@ import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
 import { resetServedAppCatalog } from "../../apps/catalog";
 import { appChanged } from "../../apps/changed";
+import { readConnection, recordConnection } from "../../apps/connection";
 import { AppSlugSchema } from "../../apps/manifest";
 import {
   createMemoryAppsConfig,
@@ -142,15 +144,16 @@ describe("the inspector's calls to an MCP app", () => {
     });
   });
 
-  it("says an app whose key is gone needs one, by the app's own slug", async () => {
+  it("records that an app whose key is gone needs one, by the app's own slug", async () => {
     await seedApp("keyed", {
       name: "Keyed",
       setup: { auth: { kind: "bearer" }, type: "mcp", url },
     });
 
-    await expect(host().listMcpTools({ slug: "keyed" })).resolves.toMatchObject(
-      { kind: "needs-key", slug: "keyed" },
-    );
+    await expect(
+      host().listMcpTools({ slug: "keyed.tools" }),
+    ).resolves.toMatchObject({ kind: "needs-key" });
+    expect((await readConnection("keyed"))?.status).toBe("needs-key");
   });
 
   it("says an app that is not here, or not an MCP app, is not found", async () => {
@@ -213,6 +216,80 @@ it("ends an app's test that never answers once its timeout passes, though the ca
       stuck.close(() => resolve());
     });
   }
+});
+
+describe("an app's key the service refuses", () => {
+  let refusing: http.Server;
+  /** Runs as the service refuses a request, before its answer. */
+  let whileRefused = () => Promise.resolve();
+  let refusal: number;
+  let origin: string;
+
+  beforeEach(async () => {
+    refusal = 401;
+    whileRefused = () => Promise.resolve();
+    refusing = http.createServer((_req, res) => {
+      void whileRefused().then(() => {
+        res.writeHead(refusal);
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => {
+      refusing.listen(0, "127.0.0.1", resolve);
+    });
+    const address = refusing.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected a TCP address");
+    }
+    origin = `http://127.0.0.1:${address.port}`;
+    await seedApp("keyed", {
+      guide: "Lists the person's notes.",
+      name: "Keyed",
+      setup: { auth: { kind: "bearer" }, type: "mcp", url: `${origin}/mcp` },
+    });
+    await giveKey("first");
+    await recordConnection("keyed", { status: "connected" });
+  });
+
+  afterEach(async () => {
+    refusing.closeAllConnections();
+    await new Promise<void>((resolve) => {
+      refusing.close(() => resolve());
+    });
+  });
+
+  const giveKey = (value: string) =>
+    host().saveKeys({ hosts: [], keys: [{ value }], origin, slug: "keyed" });
+
+  const refusals = [
+    ["the inspector's look", () => host().listMcpTools({ slug: "keyed" })],
+    ["a test", () => host().runAppTest({ slug: "keyed", timeoutMs: 10_000 })],
+  ] as const;
+
+  it.each(refusals)("takes the app off connected, from %s", async (_, look) => {
+    await look();
+
+    expect((await readConnection("keyed"))?.status).not.toBe("connected");
+  });
+
+  it("leaves an app the inspector is only forbidden connected", async () => {
+    refusal = 403;
+
+    await host().listMcpTools({ slug: "keyed" });
+
+    expect((await readConnection("keyed"))?.status).toBe("connected");
+  });
+
+  it.each(refusals)(
+    "says nothing of a key given meanwhile, from %s",
+    async (_, look) => {
+      whileRefused = () => giveKey("second");
+
+      await look();
+
+      expect((await readConnection("keyed"))?.status).toBe("connected");
+    },
+  );
 });
 
 it("refuses a name an app cannot have as a bad request", async () => {

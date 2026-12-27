@@ -70,11 +70,11 @@ describe("appChanged", () => {
           url: "https://api.tella.com/mcp",
         },
       });
-      await getWorkspaceConfig().apps.connections.set("tella", {
+      await getWorkspaceConfig().apps.connections.change("tella", () => ({
         signedInFrom: "external",
         status: "connected",
         updatedAt: 0,
-      });
+      }));
       const event = await appEventOf("tella", { event: "connected" });
       expect(event.signedInFrom).toBe(from);
     },
@@ -145,12 +145,12 @@ describe("appChanged", () => {
     await seedApp("notion-4", notion());
     for (const slug of ["notion", "notion-2", "notion-3"]) {
       const loaded = (await loadApp(slug))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.set(slug, {
+      await getWorkspaceConfig().apps.connections.change(slug, () => ({
         account: loaded.manifest.account,
         manifestHash: loaded.manifestHash,
         status: "connected",
         updatedAt: 0,
-      });
+      }));
     }
     const event = await appEventOf("notion-2", { event: "connected" });
     expect(event.unnamedSiblings).toEqual(["notion"]);

@@ -159,12 +159,14 @@ describe("detectChatAppChanges", () => {
         url: "https://app.asana.com/api/1.0",
       },
     });
-    await getWorkspaceConfig().apps.connections.set("asana.api", {
+    const manifestHash = (await loadApp("asana.api"))._unsafeUnwrap()
+      .manifestHash;
+    await getWorkspaceConfig().apps.connections.change("asana.api", () => ({
       account: "sam@example.com",
-      manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
+      manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const detect = async () =>
       detectChatAppChanges({
@@ -270,11 +272,12 @@ describe("appWakeNote", () => {
     }
     const hashOf = async (slug: string) =>
       (await loadApp(slug))._unsafeUnwrap().manifestHash;
-    await apps.connections.set("wake-linear", {
-      manifestHash: await hashOf("wake-linear"),
+    const linearHash = await hashOf("wake-linear");
+    await apps.connections.change("wake-linear", () => ({
+      manifestHash: linearHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     await ChatWrites.saveMessageWithParts(
       baseline(sessionId, await currentChatApps()),
       chatId,
@@ -282,11 +285,12 @@ describe("appWakeNote", () => {
     // Linear is disconnected in Settings, which wakes nobody; then the user
     // signs in to Notion from the chat's card.
     await apps.connections.remove("wake-linear");
-    await apps.connections.set("wake-notion", {
-      manifestHash: await hashOf("wake-notion"),
+    const notionHash = await hashOf("wake-notion");
+    await apps.connections.change("wake-notion", () => ({
+      manifestHash: notionHash,
       status: "connected",
       updatedAt: 2,
-    });
+    }));
 
     const note = await appWakeNote({
       chatId,
@@ -319,11 +323,13 @@ describe("appWakeNote", () => {
       name: "Linear",
       slug: AppSlugSchema.parse("wake-linear"),
     });
-    await apps.connections.set("wake-linear", {
-      manifestHash: (await loadApp("wake-linear"))._unsafeUnwrap().manifestHash,
+    const manifestHash = (await loadApp("wake-linear"))._unsafeUnwrap()
+      .manifestHash;
+    await apps.connections.change("wake-linear", () => ({
+      manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     await ChatWrites.saveMessageWithParts(
       baseline(sessionId, await currentChatApps()),
       chatId,

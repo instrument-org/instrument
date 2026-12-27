@@ -1,17 +1,20 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
   AccessDeniedError,
   ServerError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import http from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { disconnectApp } from "../connection";
 import { AppSlugSchema } from "../manifest";
 import {
   createMemoryAppsConfig,
   createMemoryOAuthStore,
 } from "../memory-config";
+import { watchSignIn } from "../sign-in-watch";
 import { writeApp } from "../store";
 import {
   beginMcpOAuth,
@@ -98,6 +101,7 @@ describe("trying a sign-in again", () => {
   let server: http.Server | undefined;
 
   afterEach(() => {
+    vi.restoreAllMocks();
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
     server?.closeAllConnections();
     server?.close();
@@ -118,29 +122,78 @@ describe("trying a sign-in again", () => {
       name: "Refuses",
       slug: AppSlugSchema.parse(slug),
     });
-    return async () => {
-      const begun = (
-        await beginMcpOAuth({
-          redirectUrl: "http://127.0.0.1:1/auth/callback/app",
-          relayRedirectUrl: (service) =>
-            `https://api.example/oauth/${service}/callback`,
-          relayTokenUrl: (service) =>
-            `https://api.example/oauth/${service}/token`,
-          slug,
-          store,
-        })
-      )._unsafeUnwrap();
-      if (begun.alreadyConnected) {
-        throw new Error("Expected a sign-in to start");
-      }
-      return begun;
+    return {
+      begin: async () => {
+        const begun = (
+          await beginMcpOAuth({
+            redirectUrl: "http://127.0.0.1:1/auth/callback/app",
+            relayRedirectUrl: (service) =>
+              `https://api.example/oauth/${service}/callback`,
+            relayTokenUrl: (service) =>
+              `https://api.example/oauth/${service}/token`,
+            slug,
+            store,
+          })
+        )._unsafeUnwrap();
+        if (begun.alreadyConnected) {
+          throw new Error("Expected a sign-in to start");
+        }
+        return begun;
+      },
+      store,
     };
   };
 
-  it("says the sign-in worked, and asks for a new one on the next try", async () => {
-    const begin = await setUp();
+  it.each([
+    ["works", () => ({ tools: [] })],
+    [
+      "is refused",
+      () => {
+        throw new Error("refused");
+      },
+    ],
+  ])(
+    "connects nothing, and records no failure, when the app is disconnected as its new sign-in %s",
+    async (_, answer) => {
+      const { begin } = await setUp();
+      const { state } = await begin();
+      vi.spyOn(Client.prototype, "connect").mockResolvedValue();
+      vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
+        await disconnectApp(slug);
+        return answer();
+      });
+
+      const completed = await completeMcpOAuth({ code: "the-code", state });
+
+      expect(completed._unsafeUnwrapErr().reason).toBe("expired");
+      expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    },
+  );
+
+  it("asks for a new sign-in when the app is disconnected as the one it has is tried", async () => {
+    const { begin, store } = await setUp();
     const { state } = await begin();
+    await completeMcpOAuth({ code: "the-code", state });
+    vi.spyOn(Client.prototype, "connect").mockResolvedValue();
+    vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
+      await disconnectApp(slug);
+      await store.clearTokens(slug);
+      return { tools: [] };
+    });
+
+    const { authorizationUrl } = await begin();
+
+    expect(new URL(authorizationUrl).pathname).toBe("/authorize");
+    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
+  it("says the sign-in worked, and asks for a new one on the next try", async () => {
+    const { begin } = await setUp();
+    const { state } = await begin();
+    const isStill = watchSignIn(slug);
     const completed = await completeMcpOAuth({ code: "the-code", state });
+    // What a call made before it finds says nothing of the new sign-in.
+    expect(isStill()).toBe(false);
     expect(completed._unsafeUnwrapErr().message).toMatchInlineSnapshot(
       `"Signed in, but using the app then failed: HTTP 401: Streamable HTTP error: Server returned 401 after successful authentication"`,
     );
@@ -151,7 +204,7 @@ describe("trying a sign-in again", () => {
 
   // An account whose plan leaves the server out signs in and is refused.
   it("asks for a new sign-in after one the server forbids", async () => {
-    const begin = await setUp(403);
+    const { begin } = await setUp(403);
     const { state } = await begin();
     const completed = await completeMcpOAuth({ code: "the-code", state });
     expect(completed._unsafeUnwrapErr().message).toContain("HTTP 403");
@@ -163,7 +216,7 @@ describe("trying a sign-in again", () => {
   // A service may drop a client nobody finished a sign-in with, and only its
   // own page says so.
   it("registers again when the last sign-in was never finished", async () => {
-    const begin = await setUp();
+    const { begin } = await setUp();
     const clientOf = ({ authorizationUrl }: { authorizationUrl: string }) =>
       new URL(authorizationUrl).searchParams.get("client_id");
 

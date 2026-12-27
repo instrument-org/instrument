@@ -266,11 +266,11 @@ describe("app request and the app's guide", () => {
     expect(made.stderr).toBe("");
     expect(made.exitCode).toBe(0);
     const loaded = (await loadApp(slug))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set(slug, {
+    await getWorkspaceConfig().apps.connections.change(slug, () => ({
       manifestHash: loaded.manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     return loaded;
   }
 

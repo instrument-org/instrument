@@ -1611,10 +1611,10 @@ describe("listChats", () => {
       },
     });
     const connections = getWorkspaceConfig().apps.connections;
-    await connections.set("apple-reminders", {
+    await connections.change("apple-reminders", () => ({
       status: "needs-approval",
       updatedAt: 1,
-    });
+    }));
     const sessionId = await session(chatId, "Dentist");
     await userSays(chatId, sessionId, "remind me to call the dentist", 1);
     const messageId = StoreId.newMessageId();
@@ -1682,10 +1682,10 @@ describe("listChats", () => {
     });
 
     // What the app's event does once the person allows it.
-    await connections.set("apple-reminders", {
+    await connections.change("apple-reminders", () => ({
       status: "connected",
       updatedAt: 2,
-    });
+    }));
     await refreshSignIn(
       await chatFor(sessionId),
       partId,
@@ -1695,10 +1695,10 @@ describe("listChats", () => {
     expect((await listChats())[0]?.status).toBe("idle");
 
     // Asked again, then written past.
-    await connections.set("apple-reminders", {
+    await connections.change("apple-reminders", () => ({
       status: "needs-approval",
       updatedAt: 1,
-    });
+    }));
     await recordSignIn(
       {
         chatId: await chatFor(sessionId),
@@ -1728,10 +1728,13 @@ describe("listChats", () => {
         type: "mcp-local",
       },
     });
-    await getWorkspaceConfig().apps.connections.set("apple-reminders", {
-      status: "needs-approval",
-      updatedAt: 1,
-    });
+    await getWorkspaceConfig().apps.connections.change(
+      "apple-reminders",
+      () => ({
+        status: "needs-approval",
+        updatedAt: 1,
+      }),
+    );
     const sessionId = await session(chatId, "Dentist");
     await userSays(chatId, sessionId, "remind me to call the dentist", 1);
     const messageId = StoreId.newMessageId();

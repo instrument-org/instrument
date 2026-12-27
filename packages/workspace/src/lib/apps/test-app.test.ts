@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { err } from "neverthrow";
+import { err, ok as answered } from "neverthrow";
 import http from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +14,7 @@ import {
   createMemoryAppsConfig,
   createMemoryOAuthStore,
 } from "./memory-config";
+import { disconnectApp } from "./connection";
 import { beginMcpOAuth } from "./mcp/oauth-flow";
 import { withAppMcpClient } from "./mcp/run";
 import { loadApp, writeApp } from "./store";
@@ -214,6 +215,24 @@ describe("an API app's key", () => {
     expect(await connections.get(slug)).toEqual(before);
   });
 
+  it("connects nothing when the app is disconnected while its test runs", async () => {
+    const manifest: AppManifest = {
+      auth: { kind: "bearer" },
+      type: "mcp",
+      url: `${approved.origin}/mcp`,
+    };
+    await putApp(slug, "Keyed", manifest);
+    vi.mocked(withAppMcpClient).mockImplementationOnce(async () => {
+      await disconnectApp(slug);
+      return answered([]);
+    });
+
+    const report = await testApp(slug);
+
+    expect(report.passed).toBe(false);
+    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+  });
+
   it("is not sent once the manifest points at another origin", async () => {
     await putApp(slug, "Keyed", manifestAt(elsewhere.origin));
 
@@ -296,11 +315,11 @@ describe("the account an API's test names", () => {
   });
 
   it("leaves a name already given", async () => {
-    await getWorkspaceConfig().apps.connections.set(slug, {
+    await getWorkspaceConfig().apps.connections.change(slug, () => ({
       account: "The garden's",
       status: "needs-key",
       updatedAt: 1,
-    });
+    }));
     await testApp(slug);
     expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
       { account: "The garden's", status: "connected" },
@@ -483,12 +502,12 @@ describe("a web app", () => {
     const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);
     const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-    await apps.connections.set(slug, {
+    await apps.connections.change(slug, () => ({
       connectedAt: 1,
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const report = await testApp(slug);
 
@@ -510,11 +529,11 @@ describe("a web app", () => {
   it("asks again once the manifest moves to another site", async () => {
     const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);
-    await apps.connections.set(slug, {
+    await apps.connections.change(slug, () => ({
       manifestHash: "an-older-manifest",
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const report = await testApp(slug);
 

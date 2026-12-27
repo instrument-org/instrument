@@ -48,11 +48,11 @@ async function writeApp(name: string, id: string, instructions: string) {
 /** Records the app as connected on the manifest its file holds. */
 async function connect(id: string) {
   const app = (await loadApp(id))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(id, {
+  await getWorkspaceConfig().apps.connections.change(id, () => ({
     manifestHash: app.manifestHash,
     status: "connected",
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 describe("the apps a session starts with", () => {
@@ -113,10 +113,10 @@ describe("the apps a session starts with", () => {
       name: "Shopify",
       setup: { type: "web", url: "https://admin.shopify.com" },
     });
-    await getWorkspaceConfig().apps.connections.set("shopify", {
+    await getWorkspaceConfig().apps.connections.change("shopify", () => ({
       status: "needs-sign-in",
       updatedAt: Date.now(),
-    });
+    }));
 
     const lines = (await buildAppsContextText()).split("\n");
     expect(lines).toContain(
@@ -263,13 +263,13 @@ describe("the apps a session starts with", () => {
         },
       });
       const app = (await loadApp("tella"))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.set("tella", {
+      await getWorkspaceConfig().apps.connections.change("tella", () => ({
         manifestHash: app.manifestHash,
         ...(signedInFrom && { signedInFrom }),
         status: "connected",
         toolCount: 202,
         updatedAt: 0,
-      });
+      }));
 
       expect((await buildAppsContextText()).split("\n")).toContain(
         `- tella (Tella, mcp, account not named): ${standing}`,
@@ -294,12 +294,12 @@ describe("the apps a session starts with", () => {
         },
       });
       const app = (await loadApp("tella"))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.set("tella", {
+      await getWorkspaceConfig().apps.connections.change("tella", () => ({
         ...connection,
         manifestHash: app.manifestHash,
         status: "connected",
         updatedAt: 0,
-      });
+      }));
 
       expect(await buildAppsContextText()).not.toContain("account not named");
     },
@@ -322,12 +322,13 @@ describe("the apps a session starts with", () => {
     await seed();
     for (const slug of Object.keys(sites)) {
       // Connected by the person's Connect on the site.
-      await getWorkspaceConfig().apps.connections.set(slug, {
-        manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+      const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
+      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+        manifestHash,
         site: { at: 0, by: "person", state: "signed-in" },
         status: "connected",
         updatedAt: 0,
-      });
+      }));
     }
     const list = async () =>
       (await buildAppsContextText()).split("\nThe directory")[0];
@@ -367,12 +368,13 @@ describe("the apps a session starts with", () => {
         name: slug,
         setup: { ...(account && { account }), type: "web", url },
       });
-      await getWorkspaceConfig().apps.connections.set(slug, {
-        manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+      const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
+      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+        manifestHash,
         site: { at: 0, by: "person", state: "signed-in" },
         status: "connected",
         updatedAt: 0,
-      });
+      }));
     };
     const list = async () =>
       (await buildAppsContextText()).split("\nThe directory")[0];
@@ -412,13 +414,13 @@ describe("the apps a session starts with", () => {
       },
     });
     const lapsed = async (site?: "signed-in" | "signed-out") => {
-      await getWorkspaceConfig().apps.connections.set("slack", {
+      await getWorkspaceConfig().apps.connections.change("slack", () => ({
         connectedAt: 1,
         error: "The service no longer accepts the sign-in.",
         ...(site && { site: { at: 2, by: "chat", state: site } }),
         status: "needs-sign-in",
         updatedAt: 3,
-      });
+      }));
       return (await buildAppsContextText())
         .split("\n")
         .find((line) => line.startsWith("- slack"));
@@ -447,11 +449,11 @@ describe("the apps a session starts with", () => {
     await writeApp("Linear", "linear", "");
     if (status) {
       // Connected on another manifest than the app has, so it wants testing.
-      await getWorkspaceConfig().apps.connections.set("linear", {
+      await getWorkspaceConfig().apps.connections.change("linear", () => ({
         manifestHash: "another",
         status,
         updatedAt: 0,
-      });
+      }));
     }
 
     const row = (await buildAppsContextText())
@@ -471,11 +473,11 @@ describe("the apps a session starts with", () => {
         url: "https://api.tella.com/mcp",
       },
     });
-    await getWorkspaceConfig().apps.connections.set("tella", {
+    await getWorkspaceConfig().apps.connections.change("tella", () => ({
       signedInFrom: "external",
       status: "needs-sign-in",
       updatedAt: 0,
-    });
+    }));
 
     expect(await buildAppsContextText()).not.toContain("signed in from");
   });
@@ -491,12 +493,12 @@ async function seedConnection(
   await seedApp(slug, { name, setup });
   if (connection) {
     const app = (await loadApp(slug))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set(slug, {
+    await getWorkspaceConfig().apps.connections.change(slug, () => ({
       manifestHash: app.manifestHash,
       status: "connected",
       updatedAt: 0,
       ...connection,
-    });
+    }));
   }
 }
 

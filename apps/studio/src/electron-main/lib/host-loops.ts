@@ -56,7 +56,7 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
   {
     endsWithStep: 4,
     file: "lib/apps.ts",
-    why: "The apps' stores the host is served share a file with the sign-ins that come back to main, which ask the host. No store asks it.",
+    why: "The sign-in addresses in main's state share a file with the sign-ins that come back to main, which ask the host. No address asks it.",
   },
   {
     endsWithStep: "stays",

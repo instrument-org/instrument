@@ -15,14 +15,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-103 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+99 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
-| `services.appCredentials.connections.get` | call | main-store |
-| `services.appCredentials.connections.list` | call | main-store |
-| `services.appCredentials.connections.remove` | call | main-store |
-| `services.appCredentials.connections.set` | call | main-store |
 | `services.browser.capture.frame` | call | electron |
 | `services.browser.capture.hold` | call | electron |
 | `services.browser.capture.printToPDF` | call | electron |
@@ -131,6 +127,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | --- | --- |
 | `accountState.lastRead` | mirror |
 | `allAIProviderConfigs` | mirror |
+| `apps.connections.change` | host |
+| `apps.connections.get` | host |
+| `apps.connections.list` | host |
+| `apps.connections.remove` | host |
 | `apps.forget` | host |
 | `apps.getCredentials` | host |
 | `apps.oauth.redirectUrl` | mirror |
@@ -248,7 +248,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.beginMcpOAuth` | call |
 | `internal.apps.callMcpTool` | call |
 | `internal.apps.computersConnectedOn` | call |
-| `internal.apps.connectionsAsMacosSays` | call |
+| `internal.apps.connections` | call |
 | `internal.apps.dropServiceToSetUp` | call |
 | `internal.apps.forgetSharedLook` | call |
 | `internal.apps.keyHosts` | call |

@@ -17,13 +17,10 @@ import {
   startApiSignIn,
 } from "../api-oauth";
 import { catalogApiSignInClient, catalogEndpointNeedsClient } from "../catalog";
-import {
-  readConnection,
-  recordConnection,
-  type SignInOpensIn,
-} from "../connection";
+import { recordConnection, type SignInOpensIn } from "../connection";
 import { type ApiAppManifest } from "../manifest";
 import { boundTo, credentialOrigin } from "../origin-bound";
+import { noteSignInReplaced, watchSignIn } from "../sign-in-watch";
 import { loadApp } from "../store";
 import { runAppTest } from "../test-app";
 import { describeMcpFailure, type McpConnectionError } from "./client";
@@ -206,6 +203,7 @@ export async function beginMcpOAuth({
   // connected on the strength of it. A token counts only for the server it
   // was obtained from: one saved for another origin is a sign-in the user
   // gave somewhere else, so this server gets a sign-in of its own.
+  const isStill = watchSignIn(slug);
   const signedIn = boundTo(await store.getTokens(slug), origin) !== undefined;
   if (!signedIn) {
     // A client registered for a sign-in nobody finished may be gone by now:
@@ -221,13 +219,20 @@ export async function beginMcpOAuth({
       // A valid token from an earlier sign-in connects outright.
       const tools = await client.listTools();
       await client.close().catch(noop);
-      await recordConnection(slug, {
-        connectedAt: now,
-        manifestHash,
-        status: "connected",
-        toolCount: tools.tools.length,
-      });
-      return ok({ alreadyConnected: true });
+      const connection = await recordConnection(slug, () =>
+        isStill()
+          ? {
+              connectedAt: now,
+              manifestHash,
+              status: "connected",
+              toolCount: tools.tools.length,
+            }
+          : undefined,
+      );
+      if (connection !== undefined) {
+        return ok({ alreadyConnected: true });
+      }
+      // Disconnected meanwhile, so it asks for a new one.
     }
     // The server let the client in without asking, so the 401 that would
     // have started the authorization is never coming: ask for it outright.
@@ -336,6 +341,7 @@ async function beginApiOAuth({
     });
   }
   const origin = credentialOrigin(manifest);
+  const isStill = watchSignIn(slug);
   if (boundTo(await store.getTokens(slug), origin) !== undefined) {
     const probe = await performSignedInRequest({
       body: manifest.test.body,
@@ -348,12 +354,15 @@ async function beginApiOAuth({
     }).catch(noop);
     const status = probe?.result.isOk() ? probe.result.value.status : 0;
     if (status >= 200 && status < 300) {
-      await recordConnection(slug, {
-        connectedAt: now,
-        manifestHash,
-        status: "connected",
-      });
-      return ok({ alreadyConnected: true });
+      const connection = await recordConnection(slug, () =>
+        isStill()
+          ? { connectedAt: now, manifestHash, status: "connected" }
+          : undefined,
+      );
+      if (connection !== undefined) {
+        return ok({ alreadyConnected: true });
+      }
+      // Disconnected meanwhile, so it asks for a new one.
     }
   }
   let started: Awaited<ReturnType<typeof startApiSignIn>>;
@@ -420,6 +429,21 @@ export async function cancelSignInOf(slug: string): Promise<boolean> {
   return waiting.length > 0;
 }
 
+/**
+ * Why a sign-in could not be finished. `expired` where there is none to
+ * finish: none waits on the callback's state, or the app was disconnected or
+ * signed in again before the sign-in connected it.
+ */
+type SignInFailure =
+  | McpConnectionError
+  | { message: string; reason: "expired" };
+
+/** A sign-in the app no longer has by the time it would connect it. */
+const SIGN_IN_GONE: SignInFailure = {
+  message: "The app was disconnected or signed in again meanwhile.",
+  reason: "expired",
+};
+
 export async function completeMcpOAuth({
   code,
   state,
@@ -429,15 +453,17 @@ export async function completeMcpOAuth({
 }): Promise<
   Result<
     { opensIn: SignInOpensIn; slug: string; toolCount?: number },
-    McpConnectionError
+    SignInFailure
   >
 > {
+  // Read and taken in the same tick: the first of two callbacks at once
+  // takes the sign-in, and the other finds none.
   const flow = forget(state);
   if (!flow) {
     return err({
       message:
         "No pending sign-in matches this callback (it may have expired or been superseded).",
-      reason: "unauthorized",
+      reason: "expired",
     });
   }
   return flow.kind === "api"
@@ -451,7 +477,7 @@ async function completeHostedMcpOAuth(
 ): Promise<
   Result<
     { opensIn: SignInOpensIn; slug: string; toolCount?: number },
-    McpConnectionError
+    SignInFailure
   >
 > {
   // finishAuth on the original transport exchanges the code for tokens (saved
@@ -463,10 +489,12 @@ async function completeHostedMcpOAuth(
     authProvider: flow.provider,
     fetch: fetchForMcp,
   });
-  let signedIn = false;
+  let isStill: (() => boolean) | undefined;
   try {
     await flow.transport.finishAuth(code);
-    signedIn = true;
+    noteSignInReplaced(flow.slug);
+    const isSignedIn = watchSignIn(flow.slug);
+    isStill = isSignedIn;
     await client.connect(transport);
     const tools = await client.listTools();
     const loaded = await loadApp(flow.slug);
@@ -490,25 +518,35 @@ async function completeHostedMcpOAuth(
     }
     // The connect and the list prove the app works, so it is connected now:
     // the user should not have to wait on a separate test after signing in.
-    await recordConnection(flow.slug, {
-      account: undefined,
-      connectedAt: Date.now(),
-      manifestHash: loaded.value.manifestHash,
-      signedInFrom: flow.opensIn,
-      status: "connected",
-      toolCount: tools.tools.length,
-    });
+    const connection = await recordConnection(flow.slug, () =>
+      isSignedIn()
+        ? {
+            account: undefined,
+            connectedAt: Date.now(),
+            manifestHash: loaded.value.manifestHash,
+            signedInFrom: flow.opensIn,
+            status: "connected",
+            toolCount: tools.tools.length,
+          }
+        : undefined,
+    );
+    if (connection === undefined) {
+      return err(SIGN_IN_GONE);
+    }
     return ok({
       opensIn: flow.opensIn,
       slug: flow.slug,
       toolCount: tools.tools.length,
     });
   } catch (error) {
+    if (isStill?.() === false) {
+      return err(SIGN_IN_GONE);
+    }
     // A service can give a sign-in and then refuse to be used with it, so the
     // message says which of the two failed.
     return err({
       cause: error,
-      message: signedIn
+      message: isStill
         ? `Signed in, but using the app then failed: ${describeMcpFailure(error)}`
         : describeMcpFailure(error),
       reason: "unauthorized",
@@ -561,9 +599,7 @@ export function describeSignInFailure(
 async function completeApiOAuth(
   flow: PendingApiFlow,
   code: string,
-): Promise<
-  Result<{ opensIn: SignInOpensIn; slug: string }, McpConnectionError>
-> {
+): Promise<Result<{ opensIn: SignInOpensIn; slug: string }, SignInFailure>> {
   try {
     await flow.redeem(code);
   } catch (error) {
@@ -575,17 +611,28 @@ async function completeApiOAuth(
   } finally {
     await flow.store.clearTransient(flow.slug).catch(noop);
   }
+  noteSignInReplaced(flow.slug);
+  const isStill = watchSignIn(flow.slug);
   // Before the test, whose passing is what readers of the connection wait for.
-  const connection = await readConnection(flow.slug);
-  await recordConnection(flow.slug, {
-    account: undefined,
-    signedInFrom: flow.opensIn,
-    status: connection?.status === "connected" ? "connected" : "needs-sign-in",
-  });
-  const report = await runAppTest({
-    signal: AbortSignal.timeout(API_PROBE_TIMEOUT_MS),
-    slug: flow.slug,
-  });
+  const connection = await recordConnection(flow.slug, (current) =>
+    isStill()
+      ? {
+          account: undefined,
+          signedInFrom: flow.opensIn,
+          status:
+            current?.status === "connected" ? "connected" : "needs-sign-in",
+        }
+      : undefined,
+  );
+  const report =
+    connection &&
+    (await runAppTest({
+      signal: AbortSignal.timeout(API_PROBE_TIMEOUT_MS),
+      slug: flow.slug,
+    }));
+  if (report === undefined || !isStill()) {
+    return err(SIGN_IN_GONE);
+  }
   if (!report.passed) {
     const failed = report.checks.find((check) => check.status === "fail");
     return err({
@@ -658,16 +705,16 @@ async function lapse(state: string): Promise<void> {
   }
   await closeFlow(flow);
   await flow.store.clearTransient(flow.slug).catch(noop);
-  const connection = await readConnection(flow.slug);
-  if (connection?.status === "connected") {
-    return;
-  }
   // Nothing went wrong and nobody is told: the app is back to needing its
   // sign-in, with a line on its row saying the last one timed out.
-  await recordConnection(flow.slug, {
-    ended: "expired",
-    error:
-      "The sign-in page was left open without finishing, and the sign-in lapsed.",
-    status: "needs-sign-in",
-  });
+  await recordConnection(flow.slug, (current) =>
+    current?.status === "connected"
+      ? undefined
+      : {
+          ended: "expired",
+          error:
+            "The sign-in page was left open without finishing, and the sign-in lapsed.",
+          status: "needs-sign-in",
+        },
+  );
 }

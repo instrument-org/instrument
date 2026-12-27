@@ -221,10 +221,10 @@ function groupOfChats() {
 }
 
 async function setAppStatus(status: AppConnectionStatus) {
-  await getWorkspaceConfig().apps.connections.set(APP, {
+  await getWorkspaceConfig().apps.connections.change(APP, () => ({
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 /** A chat with one of everything the readers read. */

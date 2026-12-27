@@ -1,12 +1,13 @@
 import { getWorkspaceConfig } from "../workspace-config";
 import { performSignedInRequest } from "./api-oauth";
-import { isConnected, readConnection, recordConnection } from "./connection";
+import { isConnected, recordConnection } from "./connection";
 import { type AppManifest } from "./manifest";
 import { listMcpTools } from "./mcp/client";
 import { withAppMcpClient } from "./mcp/run";
 import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { mcpAuthProviderForCommand } from "./mcp/tool-auth";
 import { SignInNeededError } from "./sign-in-needed-error";
+import { watchSignIn } from "./sign-in-watch";
 import { signsInDirectly } from "./site";
 import { listApps, withWays } from "./store";
 
@@ -45,17 +46,20 @@ export function signInLost(
  * chat read it without anyone running a test. Only a connected app moves: a
  * record already waiting on something keeps what it waits on, and the
  * `connectedAt` the record keeps is how a reader tells a sign-in that was
- * lost from one that was never made.
+ * lost from one that was never made. Nor does one with another sign-in than
+ * the one refused, which `isStill`, taken before the call, says
+ * (`watchSignIn`). Answers whether it moved.
  */
-export async function noteSignInLost(slug: string): Promise<void> {
-  const connection = await readConnection(slug);
-  if (connection?.status !== "connected") {
-    return;
-  }
-  await recordConnection(slug, {
-    error: SIGN_IN_LOST,
-    status: "needs-sign-in",
-  });
+export async function noteSignInLost(
+  slug: string,
+  isStill: () => boolean,
+): Promise<boolean> {
+  const recorded = await recordConnection(slug, (current) =>
+    current?.status === "connected" && isStill()
+      ? { error: SIGN_IN_LOST, status: "needs-sign-in" }
+      : undefined,
+  );
+  return recorded !== undefined;
 }
 
 /**
@@ -66,9 +70,10 @@ export async function noteIfSignInLost(
   slug: string,
   manifest: AppManifest,
   failure: { cause?: unknown; reason?: string },
+  isStill: () => boolean,
 ): Promise<void> {
   if (signInLost(manifest, failure)) {
-    await noteSignInLost(slug);
+    await noteSignInLost(slug, isStill);
   }
 }
 
@@ -101,6 +106,7 @@ export async function checkAppSignIns({
     ) {
       continue;
     }
+    const isStill = watchSignIn(slug);
     const deadline = AbortSignal.timeout(CHECK_TIMEOUT_MS);
     const checkSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const why = await whySignInLost({
@@ -109,11 +115,9 @@ export async function checkAppSignIns({
       signal: checkSignal,
       slug,
     });
-    if (why === undefined) {
-      continue;
+    if (why !== undefined && (await noteSignInLost(slug, isStill))) {
+      lost.push({ slug, why });
     }
-    await noteSignInLost(slug);
-    lost.push({ slug, why });
   }
   return lost;
 }

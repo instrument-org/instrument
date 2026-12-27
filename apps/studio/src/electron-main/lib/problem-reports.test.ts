@@ -24,7 +24,6 @@ let reports: typeof import("./problem-reports");
 
 const {
   appAccounts,
-  appConnections,
   chats,
   electronApp,
   preferences,
@@ -36,8 +35,6 @@ const {
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
-  // This computer's sign-ins to apps, which main keeps, by slug.
-  appConnections: {} as Record<string, { account?: string }>,
   // The workspace's chats, the deleted ones apart, and the record folder `chatDir` gives for any of them.
   chats: {
     deleted: [] as string[],
@@ -121,8 +118,8 @@ function stoppedHost(): unknown {
 }
 
 // `now` is who is known without asking, `later` who asking adds.
-vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
-  appConnectionStore: { list: () => Promise.resolve({ ...appConnections }) },
+vi.mock("./get-workspace-folder", () => ({
+  workspaceMachineDir: () => userData.dir,
 }));
 vi.mock("@/electron-main/lib/apps", () => ({
   appsReady: () => appAccounts.length > 0,
@@ -240,9 +237,6 @@ describe("problem reports", () => {
     electronApp.isPackaged = true;
     return () => {
       appAccounts.length = 0;
-      for (const slug of Object.keys(appConnections)) {
-        delete appConnections[slug];
-      }
       chats.stopped = false;
       signedIn.later = [];
       signedIn.unknownAccount = false;
@@ -735,8 +729,16 @@ describe("problem reports", () => {
     {
       name: "this computer's sign-ins",
       before: () => {
-        appConnections.slack = { account: "robin-handle" };
-        appConnections.gmail = { account: "ops@acme.example" };
+        fs.mkdirSync(path.join(userData.dir, "keys"));
+        fs.writeFileSync(
+          path.join(userData.dir, "keys", "app-connections.json"),
+          JSON.stringify({
+            connections: {
+              slack: { account: "robin-handle", status: "connected" },
+              gmail: { account: "ops@acme.example", status: "connected" },
+            },
+          }),
+        );
         return Promise.resolve();
       },
     },

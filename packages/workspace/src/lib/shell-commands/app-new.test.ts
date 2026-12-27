@@ -975,11 +975,11 @@ describe("app new --web", () => {
   it("refuses a call, saying how a web app is worked", async () => {
     await app("new", "zoom-call", "--name", "Zoom", "--web", "https://zoom.us");
     const { manifestHash } = (await loadApp("zoom-call"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.set("zoom-call", {
+    await getWorkspaceConfig().apps.connections.change("zoom-call", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     const result = await app("call", "zoom-call", "list_meetings");
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatchInlineSnapshot(`
@@ -1314,11 +1314,12 @@ describe("app account", () => {
     );
 
     // Connected, it can be asked who it is signed in as now.
-    await getWorkspaceConfig().apps.connections.set("notion", {
-      manifestHash: (await appOf("notion")).manifestHash,
+    const manifestHash = (await appOf("notion")).manifestHash;
+    await getWorkspaceConfig().apps.connections.change("notion", () => ({
+      manifestHash,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
     const named = await app("account", "notion-2", "Acme");
     expect(named.stdout).toMatchInlineSnapshot(`
       "notion-2 is Notion 2 (Acme) wherever it appears now. notion names no account yet: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
@@ -1366,12 +1367,13 @@ describe("app account", () => {
     );
     // Connected by the person's Connect on its site, as no chat named it.
     const site = { at: 1, by: "person", state: "signed-in" } as const;
-    await getWorkspaceConfig().apps.connections.set("gmail-work", {
-      manifestHash: (await appOf("gmail-work")).manifestHash,
+    const manifestHash = (await appOf("gmail-work")).manifestHash;
+    await getWorkspaceConfig().apps.connections.change("gmail-work", () => ({
+      manifestHash,
       site,
       status: "connected",
       updatedAt: 1,
-    });
+    }));
 
     const named = await app("account", "gmail-work", "name@example.com");
     const after = await appOf("gmail-work");

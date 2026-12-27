@@ -229,12 +229,12 @@ async function chatWithCard({
 
 async function setStatus(slug: string, status: AppConnectionStatus) {
   const was = await readConnection(slug);
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await getWorkspaceConfig().apps.connections.change(slug, () => ({
     ...was,
     ...(status === "connected" ? { account: "you@example.com" } : {}),
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 /** The user answers one row, the way the host app records and then says it. */
@@ -437,11 +437,11 @@ describe("a card asking for several apps", () => {
   it("names the cookie sites of sign-ins made on the card, and none from before it asked", async () => {
     const { chatId } = await chatWithCard();
     const signIn = async (slug: string, updatedAt: number) => {
-      await getWorkspaceConfig().apps.connections.set(slug, {
+      await getWorkspaceConfig().apps.connections.change(slug, () => ({
         signInCookieSites: [{ cookies: 7, site: `${slug}-other.example` }],
         status: "connected",
         updatedAt,
-      });
+      }));
       publisher.publish("app.event", { event: "connected", name: slug, slug });
       await new Promise((resolve) => setTimeout(resolve, 20));
     };

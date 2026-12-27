@@ -3,7 +3,6 @@ import {
   type StartValues,
 } from "@instrument-org/workspace/workspace-host-protocol";
 
-import { appCredentialsService } from "./app-credentials";
 import { browserService } from "./browser";
 import { copierService } from "./copier";
 import { draftsService } from "./drafts";
@@ -36,7 +35,6 @@ export function mainServices({
   startValues: () => StartValues;
 }): MainServices {
   return {
-    appCredentials: appCredentialsService(),
     browser: browserService(closed),
     copier: copierService(),
     drafts: draftsService(),

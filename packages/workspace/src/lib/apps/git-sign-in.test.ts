@@ -61,11 +61,11 @@ async function run(command: string) {
 async function connection(status: AppConnection["status"]) {
   await setUpCommand(gh);
   const { manifestHash, slug } = (await loadApp(gh.slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.set(slug, {
+  await getWorkspaceConfig().apps.connections.change(slug, () => ({
     manifestHash,
     status,
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 async function writeGh(token: string) {

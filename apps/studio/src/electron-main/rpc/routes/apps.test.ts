@@ -109,19 +109,6 @@ vi.mock("@/electron-main/lib/key-file", () => ({
 vi.mock("@/electron-main/auth/server", () => ({
   startAuthCallbackServer: () => Promise.resolve(),
 }));
-vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
-  appConnectionStore: {
-    list: () =>
-      Promise.resolve(
-        Object.fromEntries(
-          [...mocks.standing].map(([slug, status]) => [
-            slug,
-            { manifestHash: `hash-of-${slug}`, status, updatedAt: 1 },
-          ]),
-        ),
-      ),
-  },
-}));
 // The in-app browser's cookies, which this test has no browser for.
 vi.mock("@/electron-main/browser-view/sign-in-cookies", () => ({
   dropSignInCookies: vi.fn(),
@@ -297,8 +284,15 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
             ]),
           ),
         ),
-      connectionsAsMacosSays: ({ connections }: { connections: object }) =>
-        Promise.resolve(connections),
+      connections: () =>
+        Promise.resolve(
+          Object.fromEntries(
+            [...mocks.standing].map(([slug, status]) => [
+              slug,
+              { manifestHash: `hash-of-${slug}`, status, updatedAt: 1 },
+            ]),
+          ),
+        ),
       keyHosts: async ({ apps: asked }: { apps: { slug: string }[] }) => {
         const given = await mocks.otherKeyHosts();
         return new Map(
@@ -908,7 +902,6 @@ describe("inspect", () => {
 
   it("asks for the sign-in again when the server refuses it, without reading as a fault", async () => {
     mocks.inspectorAnswer.mockResolvedValue({
-      authKind: "oauth",
       error: { message: "needs sign-in", reason: "unauthorized" },
       kind: "failed",
       slug: "signed-in",
@@ -917,31 +910,21 @@ describe("inspect", () => {
     await expect(
       call(apps.inspect, { slug: "signed-in" }, options),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    expect(mocks.recordConnection).toHaveBeenCalledWith("signed-in", {
-      error: "needs sign-in",
-      status: "needs-sign-in",
-    });
   });
 
   it("asks for a key when the stored one is gone, without reading as a fault", async () => {
     mocks.inspectorAnswer.mockResolvedValueOnce({
       kind: "needs-key",
       message: "no key",
-      slug: "keyed-mcp",
     });
 
     await expect(
       call(apps.inspect, { slug: "keyed-mcp" }, options),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    expect(mocks.recordConnection).toHaveBeenCalledWith("keyed-mcp", {
-      error: "no key",
-      status: "needs-key",
-    });
   });
 
   it("keeps the sign-in when the server refuses a permission", async () => {
     mocks.inspectorAnswer.mockResolvedValue({
-      authKind: "oauth",
       error: { message: "HTTP 403: no API access", reason: "forbidden" },
       kind: "failed",
       slug: "signed-in",
@@ -953,12 +936,10 @@ describe("inspect", () => {
       code: "FORBIDDEN",
       message: "HTTP 403: no API access",
     });
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
   });
 
   it("leaves a server that cannot be reached connected, and has its steps looked at", async () => {
     mocks.inspectorAnswer.mockResolvedValue({
-      authKind: "oauth",
       error: { message: "down", reason: "connect" },
       kind: "failed",
       slug: "signed-in",
@@ -967,7 +948,6 @@ describe("inspect", () => {
     await expect(
       call(apps.inspect, { slug: "signed-in" }, options),
     ).rejects.toMatchObject({ code: "API_ERROR" });
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
     expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith({
       reason: "connect",
       slug: "signed-in",
@@ -976,7 +956,6 @@ describe("inspect", () => {
 
   it("keeps a connection the network refused, whose cause crossed from the host, out of the faults", async () => {
     mocks.inspectorAnswer.mockResolvedValue({
-      authKind: "oauth",
       error: {
         cause: {
           links: [

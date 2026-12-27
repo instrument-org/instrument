@@ -10,6 +10,7 @@ import { StoreId } from "../schemas/store-id";
 import { WorkspaceDirSchema } from "../schemas/paths";
 import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { applyContextRollover } from "./apply-context-rollover";
 import { ChatReads } from "./chat-reads";
@@ -41,6 +42,7 @@ beforeEach(async () => {
     rootDir: WorkspaceDirSchema.parse(root),
     captureException: vi.fn(),
   });
+  await writeWorkspaceRecord(root);
   await initializeTestChat({ chatId });
   const own = sessionOfChat(chatId);
   if (!own) throw new Error("missing chat session");
@@ -89,6 +91,16 @@ describe("workspace AGENTS.md", () => {
       file: shellPath(file),
       notAtHand: true,
     });
+  });
+
+  it("says nothing of the instructions while the workspace is away", async () => {
+    await fs.writeFile(file, "Use metric units.");
+    await fs.rename(root, `${root}-away`);
+    try {
+      expect(await readWorkspaceInstructions()).toBeUndefined();
+    } finally {
+      await fs.rename(`${root}-away`, root);
+    }
   });
 
   it("reads CLAUDE.md where there is no AGENTS.md, and AGENTS.md alone where there are both", async () => {

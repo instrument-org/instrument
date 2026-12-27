@@ -17,7 +17,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### A. Cut-off workspace queries with custom query keys never refetch after a host restart
 
-- Status: fixed
+- Status: fixed `00c90929c5`
 - Severity: Important
 - Where: [host-link.ts:316](/apps/studio/src/client/rpc/host-link.ts#L316), [use-transcript-feed.ts:34](/apps/studio/src/client/components/transcript/use-transcript-feed.ts#L34)
 - What: `refetchCutOffQueries` gates refetches on `isWorkspaceRead(queryKey)` (`Array.isArray(path) && path[0] === "workspace"`). Custom-keyed queries that call `rpcClient.workspace.*` — `["transcript-feed", id, sessionId]` and `["activity", "timeline", until]` — have a string first element, so if the host ends while their initial `.call()` is in flight (before `#following` starts) or stops and later restarts, they stay stuck in `status: "error"` after the new port arrives until remount.
@@ -26,7 +26,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### B. `HostLink.stop()` leaves the dead port in `#current`, misclassifying calls sent before `MessagePort` close as `LinkClosedError`
 
-- Status: fixed
+- Status: fixed `f83d431725`
 - Severity: Important
 - Where: [host-link.ts:135](/apps/studio/src/client/rpc/host-link.ts#L135), [host-link.ts:185](/apps/studio/src/client/rpc/host-link.ts#L185)
 - What: When the host stops for good, main sends `workspace-stopped` over Electron IPC while the port's `close` arrives over Mojo on a separate channel. `HostLink.stop()` sets `#stopped` and wakes waiters without aborting, closing, or clearing `#current`. Calls made in that window hit `#connection()`, dispatch onto the dead port, and fail with `LinkClosedError` instead of `WorkspaceStoppedError` (showing "This chat couldn’t open" + "Try again" instead of `<ChatsStopped />`), and `hasOpenPortAfter` still returns `true`.
@@ -35,7 +35,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### C. `ChatScreen` and `WindowShell` strand the user on a spinner or dead-end "Try again" when `chats.session` or `window.ensure` hits `WorkspaceStoppedError`
 
-- Status: fixed
+- Status: fixed `fc1c2c3775`
 - Severity: Important
 - Where: [chat-screen.tsx:99](/apps/studio/src/client/components/window/chat-screen.tsx#L99), [window-shell.tsx:516](/apps/studio/src/client/components/window/window-shell.tsx#L516)
 - What: After the host stops for good, opening a chat absent from `chatListOptions` (e.g. archived or deep-linked) fails `workspace.chats.session` with `WorkspaceStoppedError`, but `ChatScreen` never checks `chat.error` and renders `<Spinner />` forever. Likewise, if `workspace.window.ensure` rejects with `WorkspaceStoppedError` (crash loop at launch or new window after stop), `WindowShell` renders "Couldn’t open the chat" with a "Try again" button and no sidebar or Restart action.
@@ -44,7 +44,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### D. `untilAborted` hangs if `signal` is already aborted on entry
 
-- Status: fixed
+- Status: fixed `7cfad8c913`
 - Severity: Nit
 - Where: [keep-listening.ts:55](/apps/studio/src/client/lib/keep-listening.ts#L55)
 - What: `untilAborted` attaches an `"abort"` listener without checking `signal.aborted`. If `signal` aborts on the same tick `WorkspaceStoppedError` is caught, `"abort"` never fires and the promise waits for `portArrives`.
@@ -53,7 +53,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### E. `HostSupervisor` still completes `hello`, links, and starts a workspace run after `quitting()` is called
 
-- Status: fixed
+- Status: fixed `55d1b41e74`
 - Severity: Important
 - Where: [workspace-host-supervisor.ts:326](/apps/studio/src/electron-main/lib/workspace-host-supervisor.ts#L326), [workspace-host-supervisor.ts:549](/apps/studio/src/electron-main/lib/workspace-host-supervisor.ts#L549), [create-workspace-actor.ts:634](/apps/studio/src/electron-main/lib/create-workspace-actor.ts#L634)
 - What: When quit begins while a forked host is still loading its script or awaiting control `start`, `HostSupervisor.quitting()` sets `#stopped = true` and clears `#restartTimer` without killing an un-greeted child. If the child answers `hello` during quit teardown, `connection.onMessage` checks only `endedFor` (not `#stopped`), binds the run, starts the workspace actor and heartbeat, and triggers `startBackgroundWork` (which does not check `isQuitUnderWay()`), launching skill prep, Python base install, and record-arrivals mid-teardown.
@@ -71,7 +71,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### G. `hostedLeases.acquire` still leaks a hosted limiter slot when aborted or released while `limiter.acquire` is resolving
 
-- Status: fixed
+- Status: fixed `57915d0df9`
 - Severity: Important
 - Where: [hosted-limiter.ts:66](/apps/studio/src/electron-main/lib/hosted-limiter.ts#L66), [hosted.ts:14](/packages/workspace/src/lib/workspace-host/main-contract/hosted.ts#L14)
 - What: After `await limiter.acquire({ ...request, signal })` resolves, line 66 checks only `if (closed?.aborted)`, not `if (signal.aborted)`. If the host aborts and sends `leases.release({ lease })` (aborting `released.signal`) or oRPC aborts `options?.signal` in the microtask between `limiter.acquire` resolving and line 66 resuming, `releases.get(lease)` is still `undefined` during `release()`, and line 70 then inserts `release` into `releases` while oRPC discards the return value. The slot remains leaked until the host exits. (Follow-up to second review Finding E, `dfae514ef`.)
@@ -80,7 +80,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### H. `mainStateInbox.mainState` never applies `followTimeZone` on the initial snapshot
 
-- Status: fixed
+- Status: fixed `30e75444b8`
 - Severity: Important
 - Where: [main-state.ts:8](/packages/workspace/src/lib/workspace-host/internal/inbox/main-state.ts#L8)
 - What: `mainStateInbox.mainStateChanged` calls `followTimeZone(message.changed.timeZone)`, but `mainStateInbox.mainState` only calls `mainState.set(message.state)`. If the system time zone changed before a host starts or restarts and main already holds the new zone, main never sends a `mainStateChanged` for it, leaving the host process stuck on V8/ICU's cached zone for its entire lifetime (affecting scheduled chats and date formatting).
@@ -106,7 +106,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### K. `describeFeedback` and `chatOfFeedback` call `hostClient()` outside their `isWorkspaceNotStarted` guards, breaking Send Feedback before a host starts
 
-- Status: fixed
+- Status: fixed `242fd0ccf7`
 - Severity: Important
 - Where: [problem-reports.ts:892](/apps/studio/src/electron-main/lib/problem-reports.ts#L892), [problem-reports.ts:951](/apps/studio/src/electron-main/lib/problem-reports.ts#L951)
 - What: Before setup places a workspace or on the missing Instrument folder screen, `hostClient()` throws `WorkspaceNotStartedError` synchronously (`!hostStartedOnce && !hostExpected`). Both `describeFeedback` (line 892, above its `.catch` on line 896) and `chatOfFeedback` (line 951, one line above its `try` on line 952) call `hostClient().internal` outside their `isWorkspaceNotStarted` handlers, so Send Feedback fails instead of falling back to `memories = []` / `chat = undefined`.

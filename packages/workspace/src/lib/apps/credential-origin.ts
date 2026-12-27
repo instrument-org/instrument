@@ -8,6 +8,7 @@ import { appKeySlots, type GivenKey, type PlacedKey } from "./keys";
 import { boundTo, credentialOrigin, type StoredAppKey } from "./origin-bound";
 import { redactCredential, redactKeys } from "./request";
 import { onSameSite } from "./same-site";
+import { noteSignInReplaced } from "./sign-in-watch";
 
 /**
  * The words that send the agent back to the user when a secret is stored for
@@ -148,6 +149,27 @@ export async function shownAppKeys(
       };
     }),
   };
+}
+
+/** Keeps the keys a person gave an app, for `origin` and the further `hosts` they were shown. */
+export async function saveGivenKeys(
+  slug: string,
+  {
+    hosts,
+    keys,
+    origin,
+  }: { hosts: string[]; keys: GivenKey[]; origin: string },
+): Promise<void> {
+  const savedAt = Date.now();
+  await getWorkspaceConfig().apps.saveCredentials(slug, () =>
+    keys.map((key) => ({
+      ...key,
+      ...(hosts.length > 0 && { hosts }),
+      origin,
+      savedAt,
+    })),
+  );
+  noteSignInReplaced(slug);
 }
 
 /**

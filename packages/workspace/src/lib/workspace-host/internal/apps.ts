@@ -8,7 +8,7 @@ import {
   nameAppAccount,
   recordConnection,
 } from "../../apps/connection";
-import { noteSignInReplaced, watchSignIn } from "../../apps/sign-in-watch";
+import { watchSignIn } from "../../apps/sign-in-watch";
 import { getWorkspaceConfig } from "../../workspace-config";
 import {
   AccountLookRefused,
@@ -17,7 +17,6 @@ import {
   setAccountLook,
 } from "../../apps/account-look";
 import {
-  allowKeyHosts,
   keyOrigins,
   otherKeyHosts,
   requireAppKeys,
@@ -25,7 +24,6 @@ import {
   shownAppKeys,
 } from "../../apps/credential-origin";
 import { credentialOrigin } from "../../apps/origin-bound";
-import { type GivenKey } from "../../apps/keys";
 import { KeyFileError } from "../../model-access/key-store";
 import { keyBase } from "../../../rpc/key-base";
 import { computersConnectedOn, signInsOn } from "../../apps/elsewhere";
@@ -191,22 +189,6 @@ export const apps = {
   addWay: base
     .input(type<{ id: string; slug: string }>())
     .handler(({ input, signal }) => addWay(input.slug, input.id, { signal })),
-  /**
-   * Lets an app's saved keys go to further addresses (`allowKeyHosts`),
-   * answering false where it sends none to `origin`.
-   */
-  allowKeyHosts: keyBase
-    .input(
-      type<{
-        hosts: string[];
-        manifest: AppInfo["manifest"];
-        origin: string;
-        slug: string;
-      }>(),
-    )
-    .handler(({ input: { manifest, slug, ...allowed } }) =>
-      allowKeyHosts(slug, manifest, allowed),
-    ),
   /**
    * Fires each time the workspace's apps change, until the call's signal
    * aborts. Subscribed as it is called, so a read made after the call
@@ -386,28 +368,6 @@ export const apps = {
     .handler(({ input: { timeoutMs, ...test }, signal }) =>
       runAppTest({ ...test, signal: untilSignalOrTimeout(signal, timeoutMs) }),
     ),
-  /** Keeps the keys a person gave an app, for `origin` and the further `hosts` they were shown. */
-  saveKeys: keyBase
-    .input(
-      type<{
-        hosts: string[];
-        keys: GivenKey[];
-        origin: string;
-        slug: string;
-      }>(),
-    )
-    .handler(async ({ context, input: { hosts, keys, origin, slug } }) => {
-      const savedAt = Date.now();
-      await context.workspaceConfig.apps.saveCredentials(slug, () =>
-        keys.map((key) => ({
-          ...key,
-          ...(hosts.length > 0 && { hosts }),
-          origin,
-          savedAt,
-        })),
-      );
-      noteSignInReplaced(slug);
-    }),
   searchAppCatalogByMeaning: base
     .input(
       type<

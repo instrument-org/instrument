@@ -194,7 +194,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-134 procedures only main may call, and the 208 of the window port below.
+130 procedures only main may call, and the 211 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -218,9 +218,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.disconnectApp` | call |
 | `internal.appConnections.disconnectWholeApp` | call |
-| `internal.appConnections.forgetAccount` | call |
 | `internal.appConnections.namedAppAccounts` | call |
-| `internal.appConnections.recordHostsAnswered` | call |
 | `internal.appSignIns.start` | call |
 | `internal.appSignIns.stop` | call |
 | `internal.appStore.appChanged` | call |
@@ -234,7 +232,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.addAppToWorkspace` | call |
 | `internal.apps.addServicesToSetUp` | call |
 | `internal.apps.addWay` | call |
-| `internal.apps.allowKeyHosts` | call |
 | `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
 | `internal.apps.callMcpTool` | call |
@@ -250,7 +247,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.removeLocalServer` | call |
 | `internal.apps.renameApp` | call |
 | `internal.apps.runAppTest` | call |
-| `internal.apps.saveKeys` | call |
 | `internal.apps.searchAppCatalogByMeaning` | call |
 | `internal.apps.setAccountLook` | call |
 | `internal.apps.setUpAgainIfUnreachable` | call |
@@ -359,14 +355,17 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-208 procedures, served to each window on a port of its own and to main on the host port.
+211 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
 | `workspace.activity.byId` | call |
 | `workspace.activity.list` | call |
 | `workspace.apps.allow` | call |
+| `workspace.apps.allowKeyHosts` | call |
 | `workspace.apps.dismiss` | call |
+| `workspace.apps.replaceCredential` | call |
+| `workspace.apps.setCredential` | call |
 | `workspace.apps.setUp` | call |
 | `workspace.bookmarks.markUndone` | call |
 | `workspace.browser.close` | call |

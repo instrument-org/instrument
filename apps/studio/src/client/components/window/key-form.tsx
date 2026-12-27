@@ -47,7 +47,7 @@ export function KeyForm({
   const [values, setValues] = useState<Record<string, string>>({});
   const fields = useRef(new Map<string, HTMLInputElement>());
   const setCredential = useMutation(
-    rpcClient.apps.setCredential.mutationOptions({
+    rpcClient.workspace.apps.setCredential.mutationOptions({
       onError: (error) => {
         toast.error(
           keys.length > 1 ? "Couldn’t save the keys" : "Couldn’t save the key",

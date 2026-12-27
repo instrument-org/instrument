@@ -25,6 +25,7 @@ import { serveRegisteredClient } from "../../../test/helpers/serve-registered-cl
 import { resetServedAppCatalog } from "../../apps/catalog";
 import { appChanged } from "../../apps/changed";
 import { readConnection, recordConnection } from "../../apps/connection";
+import { saveGivenKeys } from "../../apps/credential-origin";
 import { AppSlugSchema } from "../../apps/manifest";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
@@ -260,7 +261,7 @@ describe("an app's key the service refuses", () => {
   });
 
   const giveKey = (value: string) =>
-    host().saveKeys({ hosts: [], keys: [{ value }], origin, slug: "keyed" });
+    saveGivenKeys("keyed", { hosts: [], keys: [{ value }], origin });
 
   const refusals = [
     ["the inspector's look", () => host().listMcpTools({ slug: "keyed" })],

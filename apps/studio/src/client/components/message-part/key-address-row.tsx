@@ -97,7 +97,7 @@ export function KeyAddressRow({
   const askedIn = useContext(WindowContext)?.chatId;
   const app = findApp(apps.data, row.slug);
   const allow = useMutation(
-    rpcClient.apps.allowKeyHosts.mutationOptions({
+    rpcClient.workspace.apps.allowKeyHosts.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t allow ${hostsInWords(row.hosts)}`, {
           cause: error,

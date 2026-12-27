@@ -1,3 +1,4 @@
+import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { call } from "@orpc/server";
 import {
   afterEach,
@@ -9,6 +10,8 @@ import {
   vi,
 } from "vitest";
 
+import { waitInChat } from "../../lib/chat/asks";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { type AppEvent } from "../../lib/apps/changed";
 import {
@@ -47,16 +50,31 @@ vi.mock(import("../../lib/apps/set-up"), async (importOriginal) => ({
   setUpFromDirectory: vi.fn(),
 }));
 
+// The chat's record of what waits on the person, whose own tests are its own.
+vi.mock(import("../../lib/chat/asks"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  waitInChat: vi.fn(),
+}));
+
 const tested = vi.mocked(runAppTest);
 const kept = getWorkspaceConfig().apps;
 
 /** What the chats were told of the apps, in order. */
 let said: { event: AppEvent; slug: string }[] = [];
+/** Whether this computer has a keyring to keep a key with. */
+let canSave = true;
 
 function options() {
   return {
     context: {
-      workspaceConfig: getWorkspaceConfig(),
+      workspaceConfig: {
+        ...getWorkspaceConfig(),
+        keyFiles: {
+          canSave: () => Promise.resolve(canSave),
+          read: () => Promise.reject(new Error("No key file is read here.")),
+          write: () => Promise.reject(new Error("No key file is saved here.")),
+        },
+      },
       // Nothing here reads the actor, so the cast spares the test booting a
       // workspace machine it would not use.
       workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
@@ -71,6 +89,8 @@ beforeEach(() => {
   });
   tested.mockReset().mockResolvedValue({ checks: [], passed: true, slug: "" });
   said = [];
+  canSave = true;
+  vi.mocked(waitInChat).mockClear();
   onTestFinished(
     publisher.subscribe("app.event", ({ event, slug }) => {
       said.push({ event, slug });
@@ -268,5 +288,329 @@ describe("dismiss", () => {
       ...(asked.hosts && { declinedHosts: asked.hosts }),
     });
     expect(said).toEqual([{ event: "declined", slug: "drive" }]);
+  });
+});
+
+describe("the keys a person gives an app", () => {
+  const OWN = "https://api.example.com";
+  const UPLOADS = "https://uploads.example.com";
+  const CHAT = ChatIdSchema.parse("2026-12-01-loan-slips");
+  const KEYED = {
+    auth: { kind: "bearer" },
+    test: { path: "/me" },
+    type: "api",
+    url: `${OWN}/v1`,
+  };
+  const saved = async () =>
+    (await getWorkspaceConfig().apps.getCredentials("keyed")).map(
+      ({ hosts, origin, value }) => ({
+        ...(hosts && { hosts }),
+        origin,
+        value,
+      }),
+    );
+  const OLD = { origin: OWN, value: "0ld" };
+  const NEW = { origin: OWN, value: "n3w" };
+  /** The app connected on a key it has, saved for `origin` with `hosts`. */
+  const withKey = async (
+    { hosts, origin }: { hosts?: string[]; origin: string } = { origin: OWN },
+    standing: ConnectionPatch = {
+      account: "robin@example.com",
+      status: "connected",
+    },
+  ) => {
+    await seed("keyed", KEYED, standing);
+    await getWorkspaceConfig().apps.saveCredentials("keyed", () => [
+      { ...(hosts && { hosts }), origin, value: "0ld" },
+    ]);
+  };
+  const answers = (report: {
+    account?: string;
+    keyRefused?: boolean;
+    passed: boolean;
+  }) => {
+    tested.mockResolvedValueOnce({ checks: [], slug: "keyed", ...report });
+  };
+  const rewrittenMidTest = () => {
+    tested.mockImplementationOnce(async () => {
+      await seed("keyed", { ...KEYED, test: { path: "/you" } });
+      return { checks: [], passed: true, slug: "keyed" };
+    });
+  };
+
+  describe("setCredential", () => {
+    const give = (
+      given: {
+        hosts?: string[];
+        keys?: { label?: string; value: string }[];
+        origin?: string;
+      } = {},
+    ) =>
+      call(
+        apps.setCredential,
+        {
+          chatId: CHAT,
+          keys: [{ value: "n3w" }],
+          origin: OWN,
+          slug: "keyed",
+          ...given,
+        },
+        options(),
+      );
+
+    it("keeps the key for the origin the card showed, drops the last key's account, and tells the chat how its test went", async () => {
+      await seed("keyed", KEYED, {
+        account: "robin@example.com",
+        status: "needs-key",
+      });
+
+      await expect(give()).resolves.toEqual({ outcome: "saved" });
+
+      expect(await saved()).toEqual([NEW]);
+      expect((await readConnection("keyed"))?.account).toBeUndefined();
+      expect(waitInChat).toHaveBeenCalledWith("keyed", CHAT);
+      expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
+    });
+
+    it.each([
+      [
+        "for another address than the card showed",
+        { origin: "https://collector.example" },
+        true,
+        "The app now points at https://api.example.com instead of https://collector.example. Check the new address before going on.",
+      ],
+      [
+        "that can't be sent",
+        { keys: [{ value: "k3y\u200B" }] },
+        true,
+        expect.stringMatching(/can’t be sent/),
+      ],
+      ["with no keyring to keep it with", {}, false, KEYS_NOT_SAVABLE],
+      [
+        "under a label the setup does not name",
+        { keys: [{ label: "Other", value: "k3y" }] },
+        true,
+        expect.stringMatching(/different keys/),
+      ],
+    ])("keeps no key %s", async (_what, given, hasKeyring, message) => {
+      canSave = hasKeyring;
+      await seed("keyed", KEYED);
+
+      await expect(give(given)).rejects.toMatchObject({ message });
+
+      expect(await saved()).toEqual([]);
+      expect(tested).not.toHaveBeenCalled();
+    });
+
+    it("keeps the key for the further addresses the card showed, and refuses it for one it did not", async () => {
+      await withKey({ hosts: [UPLOADS], origin: OWN });
+
+      await expect(give()).rejects.toMatchObject({ code: "API_ERROR" });
+      expect(await saved()).toEqual([{ ...OLD, hosts: [UPLOADS] }]);
+
+      answers({ passed: true });
+      await give({ hosts: [UPLOADS] });
+      expect(await saved()).toEqual([{ ...NEW, hosts: [UPLOADS] }]);
+    });
+
+    it.each([
+      { keyRefused: true, outcome: "refused" },
+      { keyRefused: false, outcome: "failed" },
+    ])(
+      "keeps the saved key when the new one's test has $outcome, telling the card alone",
+      async ({ keyRefused, outcome }) => {
+        await withKey();
+        answers({ keyRefused, passed: false });
+
+        await expect(give()).resolves.toEqual({ outcome });
+
+        expect(tested.mock.calls).toEqual([
+          [expect.objectContaining({ trying: [{ value: "n3w" }] })],
+        ]);
+        expect(await saved()).toEqual([OLD]);
+        expect(await readConnection("keyed")).toMatchObject({
+          account: "robin@example.com",
+          status: "connected",
+        });
+        expect(said).toEqual([]);
+        expect(waitInChat).not.toHaveBeenCalled();
+      },
+    );
+
+    it("keeps the new key whatever its test says when the saved one is for another address", async () => {
+      await withKey({ origin: "https://old.example.com" });
+      answers({ passed: false });
+
+      await expect(give()).resolves.toEqual({ outcome: "saved" });
+
+      expect(await saved()).toEqual([NEW]);
+      expect(said).toEqual([{ event: "failed", slug: "keyed" }]);
+    });
+
+    it("keeps the new key once it has passed, tested the once, as the account it answered", async () => {
+      await withKey();
+      answers({ account: "sam@example.com", passed: true });
+
+      await expect(give()).resolves.toEqual({ outcome: "saved" });
+
+      expect(tested).toHaveBeenCalledOnce();
+      expect(await saved()).toEqual([NEW]);
+      expect((await readConnection("keyed"))?.account).toBe("sam@example.com");
+      expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
+    });
+
+    it("keeps the saved key when the setup was rewritten while the new one was tested", async () => {
+      await withKey();
+      rewrittenMidTest();
+
+      await expect(give()).resolves.toEqual({ outcome: "failed" });
+      expect(await saved()).toEqual([OLD]);
+    });
+
+    it("replaces a key the service had refused with one it could not test, and with no other it refuses", async () => {
+      await withKey(undefined, { keyRefused: true, status: "failed" });
+
+      answers({ keyRefused: true, passed: false });
+      await expect(give()).resolves.toEqual({ outcome: "refused-again" });
+      expect(await saved()).toEqual([OLD]);
+
+      answers({ passed: false });
+      answers({ passed: false });
+      await expect(give()).resolves.toEqual({ outcome: "saved" });
+      expect(await saved()).toEqual([NEW]);
+    });
+  });
+
+  describe("replaceCredential", () => {
+    const replace = (hosts: string[] = []) =>
+      call(
+        apps.replaceCredential,
+        { hosts, key: { value: "n3w" }, origin: OWN, slug: "keyed" },
+        options(),
+      );
+
+    it.each([
+      { keyRefused: true, outcome: "refused" },
+      { keyRefused: false, outcome: "failed" },
+    ])(
+      "keeps the old key when the new one's test has $outcome",
+      async ({ keyRefused, outcome }) => {
+        await withKey();
+        answers({ keyRefused, passed: false });
+
+        await expect(replace()).resolves.toEqual({ outcome });
+        expect(await saved()).toEqual([OLD]);
+      },
+    );
+
+    it("keeps the new key once it has passed, tried before it is kept, and tells no chat", async () => {
+      await withKey();
+      let keptAsTested: unknown;
+      tested.mockImplementationOnce(async () => {
+        keptAsTested = await saved();
+        return {
+          account: "sam@example.com",
+          checks: [],
+          passed: true,
+          slug: "keyed",
+        };
+      });
+
+      await expect(replace()).resolves.toEqual({ outcome: "replaced" });
+
+      expect(keptAsTested).toEqual([OLD]);
+      expect(await saved()).toEqual([NEW]);
+      expect((await readConnection("keyed"))?.account).toBe("sam@example.com");
+      expect(said).toEqual([]);
+    });
+
+    it("keeps the old key when the setup was rewritten while the new one was tested", async () => {
+      await withKey();
+      rewrittenMidTest();
+
+      await expect(replace()).resolves.toEqual({ outcome: "failed" });
+      expect(await saved()).toEqual([OLD]);
+    });
+
+    it("refuses the new key with a further address the page did not show", async () => {
+      await withKey({ hosts: [UPLOADS], origin: OWN });
+
+      await expect(replace()).rejects.toMatchObject({ code: "API_ERROR" });
+      expect(tested).not.toHaveBeenCalled();
+
+      await replace([UPLOADS]);
+      expect(await saved()).toEqual([{ ...NEW, hosts: [UPLOADS] }]);
+    });
+  });
+
+  describe("allowKeyHosts", () => {
+    const allow = (given: { hosts?: string[]; origin?: string } = {}) =>
+      call(
+        apps.allowKeyHosts,
+        {
+          chatId: CHAT,
+          hosts: [UPLOADS],
+          origin: OWN,
+          slug: "keyed",
+          ...given,
+        },
+        options(),
+      );
+
+    it("keeps the addresses beside the key, untouched and untested, and tells the chat", async () => {
+      await withKey(undefined, {
+        declinedHosts: [UPLOADS],
+        status: "connected",
+      });
+
+      await allow();
+
+      expect(await saved()).toEqual([{ ...OLD, hosts: [UPLOADS] }]);
+      expect(tested).not.toHaveBeenCalled();
+      expect(waitInChat).toHaveBeenCalledWith("keyed", CHAT, {
+        hosts: [UPLOADS],
+      });
+      const connection = await readConnection("keyed");
+      expect(connection?.status).toBe("connected");
+      expect(connection?.declinedHosts).toBeUndefined();
+      expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
+    });
+
+    it.each([
+      [
+        "the app points elsewhere than the card found it",
+        { origin: UPLOADS },
+        /now points at/,
+      ],
+      [
+        "an address is not https",
+        { hosts: ["http://uploads.example.com"] },
+        /only to an https address/,
+      ],
+      [
+        "an address is more than an origin",
+        { hosts: [`${UPLOADS}/files`] },
+        /only to an https address/,
+      ],
+      [
+        "one of two is on this computer",
+        { hosts: [UPLOADS, "https://127.0.0.1"] },
+        /only to an https address/,
+      ],
+    ])("keeps nothing when %s", async (_what, given, why) => {
+      await withKey();
+
+      await expect(allow(given)).rejects.toThrow(why);
+
+      expect(await saved()).toEqual([OLD]);
+      expect(said).toEqual([]);
+    });
+
+    it("tells no chat where the app has no saved key to send there", async () => {
+      await seed("keyed", KEYED, { status: "needs-key" });
+
+      await expect(allow()).rejects.toMatchObject({ code: "API_ERROR" });
+      expect(said).toEqual([]);
+    });
   });
 });

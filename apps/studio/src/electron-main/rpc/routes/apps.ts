@@ -20,7 +20,6 @@ import {
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
 import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
-import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { hostChanges } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
@@ -40,9 +39,7 @@ import {
 import {
   AppConnectionSchema,
   appHomeFor,
-  appKeySlots,
   credentialOrigin,
-  keyAddress,
   appSiteFor,
   appOffers,
   AppSlugSchema,
@@ -81,7 +78,6 @@ import {
   shownAppName,
   DeviceIdSchema,
   splitWay,
-  unsendableKey,
   ChatIdSchema,
   type AppManifest,
   commandSignInFor,
@@ -1427,315 +1423,6 @@ const cancelOAuth = base
     await hostClient().internal.appSignIns.stop({ slug: input.slug });
   });
 
-/** A key as the user gives it, under its label where the app takes several. */
-const GivenKeySchema = z.object({
-  label: z.string().optional(),
-  value: z.string().min(1),
-});
-
-/** Refuses keys the app does not take, that cannot be sent, or that cannot be kept. */
-function requireKeepable(
-  manifest: AppManifest,
-  given: z.output<typeof GivenKeySchema>[],
-) {
-  const slots = appKeySlots(manifest);
-  for (const { label, value } of given) {
-    const slot = slots.find((entry) => entry.label === label);
-    if (slot === undefined) {
-      throw new ORPCError("BAD_REQUEST", {
-        message:
-          "The app asks for different keys than it did. Check which ones before going on.",
-      });
-    }
-    const unsendable = unsendableKey(slot.placement, value);
-    if (unsendable !== undefined) {
-      throw new ORPCError("BAD_REQUEST", { message: unsendable });
-    }
-  }
-  if (!canSaveKeys()) {
-    throw new ORPCError("BAD_REQUEST", { message: KEYS_NOT_SAVABLE });
-  }
-}
-
-/**
- * Refuses keys whose card or page did not name every address they would go
- * to beside the app's own, and answers those it did, to be kept with them.
- */
-async function requireShownHosts({
-  errors,
-  manifest,
-  shown,
-  slug,
-}: {
-  errors: { API_ERROR: (options: { message: string }) => Error };
-  manifest: AppManifest;
-  shown: string[];
-  slug: AppSlug;
-}): Promise<string[]> {
-  const host = hostClient().internal;
-  const keyHosts = await host.apps.keyHosts({ apps: [{ manifest, slug }] });
-  const asked = keyHosts.get(slug)?.given ?? [];
-  if (asked.some((address) => !shown.includes(address))) {
-    await host.appStore.appChanged({ slug });
-    throw errors.API_ERROR({
-      message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
-    });
-  }
-  return asked;
-}
-
-/**
- * An app's keys, straight into the encrypted store, then the test: the agent
- * wrote the manifest and asked, and a green test is what turns the keys into
- * a connection. The agent hears the outcome, never a key. A key left out
- * stays the one already saved.
- *
- * One given over a key already saved is tested first, and a key the service
- * refuses replaces nothing, so a bad paste leaves the app as it was and only
- * the card or page it was pasted on says so.
- */
-const setCredential = base
-  .input(
-    z.object({
-      /** The chat whose card this was answered on, which hears the answer. */
-      chatId: ChatIdSchema.optional(),
-      keys: z.array(GivenKeySchema).min(1),
-      /** The service's other addresses the card told the user they would go to. */
-      hosts: z.array(z.string()).default([]),
-      /** Where the card told the user the keys would go. */
-      origin: z.string().min(1),
-      slug: AppSlugSchema,
-    }),
-  )
-  .output(
-    z.object({
-      /**
-       * `refused` and `failed` kept the saved key in place of the one given,
-       * and `refused-again` is the first of them where the service had
-       * refused the saved one too. `saved` keeps the one given, whether or
-       * not its test connected the app, which the app's connection says.
-       */
-      outcome: z.enum(["failed", "refused", "refused-again", "saved"]),
-    }),
-  )
-  .handler(async ({ errors, input, signal }) => {
-    // A key is approved for the origin the card showed, and goes nowhere
-    // else: a manifest pointed elsewhere later asks again.
-    await requireShownOrigin({
-      errors,
-      origin: input.origin,
-      slug: input.slug,
-    });
-    const host = hostClient().internal;
-    const loaded = await host.appStore.loadApp({ slug: input.slug });
-    if (loaded.app === undefined) {
-      throw errors.NOT_FOUND({ message: loaded.error.message });
-    }
-    const { manifest, manifestHash } = loaded.app;
-    requireKeepable(manifest, input.keys);
-    const hosts = await requireShownHosts({
-      errors,
-      manifest,
-      shown: input.hosts,
-      slug: input.slug,
-    });
-    // One saved for another address goes nowhere from here, so there is none to keep.
-    const shown = await host.apps.shownKeys({
-      apps: [{ manifest, slug: input.slug }],
-    });
-    const replaces = shown
-      .get(input.slug)
-      ?.keys.some(
-        (saved) =>
-          saved.isSaved &&
-          input.keys.some(({ label }) => label === saved.label),
-      );
-    const tried = replaces
-      ? await host.apps.runAppTest(
-          { slug: input.slug, timeoutMs: 60_000, trying: input.keys },
-          { signal },
-        )
-      : undefined;
-    if (tried !== undefined) {
-      const wasRefused =
-        (await host.appStore.readConnection({ slug: input.slug }))
-          ?.keyRefused === true;
-      if (tried.keyRefused) {
-        return { outcome: wasRefused ? "refused-again" : "refused" } as const;
-      }
-      // One that could not be tested replaces only a key known not to work.
-      // The test took a moment, and the manifest is the agent's to rewrite.
-      const now = await host.appStore.loadApp({ slug: input.slug });
-      if (
-        (!tried.passed && !wasRefused) ||
-        now.app === undefined ||
-        now.app.manifestHash !== manifestHash
-      ) {
-        return { outcome: "failed" } as const;
-      }
-    }
-    if (input.chatId !== undefined) {
-      await host.chatInfo.waitInChat({
-        chatId: input.chatId,
-        slug: input.slug,
-      });
-    }
-    await host.apps.saveKeys({
-      hosts,
-      keys: input.keys,
-      origin: input.origin,
-      slug: input.slug,
-    });
-    await host.appConnections.forgetAccount({
-      answered: tried?.account,
-      slug: input.slug,
-    });
-    const report = tried?.passed
-      ? tried
-      : await host.apps.runAppTest(
-          { slug: input.slug, timeoutMs: 60_000 },
-          { signal },
-        );
-    if (report.passed) {
-      await host.appStore.appChanged({
-        happened: {
-          detail: "the key was tested and works",
-          event: "connected",
-        },
-        slug: input.slug,
-      });
-      return { outcome: "saved" } as const;
-    }
-    const failure = report.checks.find((check) => check.status === "fail");
-    await host.appStore.appChanged({
-      happened: {
-        detail: failure?.detail.split("\n")[0],
-        event: "failed",
-      },
-      slug: input.slug,
-    });
-    return { outcome: "saved" } as const;
-  });
-
-/**
- * The user lets an app's saved key go to further addresses of its service,
- * from the card that named them. Each is kept beside every key the app sends,
- * for the origin the card showed, so a new key asks again and a setup pointed
- * elsewhere sends to none of them. The key itself is untouched, and nothing
- * is asked of the service.
- */
-const allowKeyHosts = base
-  .input(
-    z.object({
-      /** The chat whose card this was answered on, which hears the answer. */
-      chatId: ChatIdSchema.optional(),
-      /** The further addresses the card named. */
-      hosts: z.array(z.string()).min(1),
-      /** Where the card found the key going already. */
-      origin: z.string().min(1),
-      slug: AppSlugSchema,
-    }),
-  )
-  .handler(async ({ errors, input }) => {
-    const { chatId, hosts, origin, slug } = input;
-    if (hosts.some((host) => keyAddress(host) !== host)) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: "A key goes only to an https address on another computer.",
-      });
-    }
-    await requireShownOrigin({ errors, origin, slug });
-    const {
-      appConnections,
-      apps: hostApps,
-      appStore,
-      chatInfo,
-    } = hostClient().internal;
-    if (chatId !== undefined) {
-      await chatInfo.waitInChat({ chatId, hosts, slug });
-    }
-    const loaded = await appStore.loadApp({ slug });
-    if (loaded.app === undefined) {
-      throw errors.NOT_FOUND({ message: loaded.error.message });
-    }
-    if (
-      !(await hostApps.allowKeyHosts({
-        hosts,
-        manifest: loaded.app.manifest,
-        origin,
-        slug,
-      }))
-    ) {
-      await appStore.appChanged({ slug });
-      throw errors.API_ERROR({
-        message: `${loaded.app.name} has no saved key to send there.`,
-      });
-    }
-    await appConnections.recordHostsAnswered({
-      answer: "allowed",
-      hosts,
-      slug,
-    });
-    await appStore.appChanged({
-      happened: { event: "connected", hosts },
-      slug,
-    });
-  });
-
-/**
- * A new key for a connected app, kept only once it passes the app's test:
- * until then the app goes on using the old one, so a bad paste disconnects
- * nothing. No chat hears of it, since nothing it uses has changed.
- */
-const replaceCredential = base
-  .input(
-    z.object({
-      key: GivenKeySchema,
-      /** The service's other addresses the page told the user it would go to. */
-      hosts: z.array(z.string()).default([]),
-      /** Where the page told the user the key would go. */
-      origin: z.string().min(1),
-      slug: AppSlugSchema,
-    }),
-  )
-  .output(
-    z.object({
-      outcome: z.enum(["failed", "refused", "replaced"]),
-    }),
-  )
-  .handler(async ({ errors, input, signal }) => {
-    const { key, origin, slug } = input;
-    await requireShownOrigin({ errors, origin, slug });
-    const host = hostClient().internal;
-    const loaded = await host.appStore.loadApp({ slug });
-    if (loaded.app === undefined) {
-      throw errors.NOT_FOUND({ message: loaded.error.message });
-    }
-    const { manifestHash, manifest } = loaded.app;
-    requireKeepable(manifest, [key]);
-    const hosts = await requireShownHosts({
-      errors,
-      manifest,
-      shown: input.hosts,
-      slug,
-    });
-    const report = await host.apps.runAppTest(
-      { slug, timeoutMs: 60_000, trying: [key] },
-      { signal },
-    );
-    if (!report.passed) {
-      return { outcome: report.keyRefused ? "refused" : "failed" } as const;
-    }
-    // The test took a moment, and the manifest is the agent's to rewrite.
-    const now = await host.appStore.loadApp({ slug });
-    if (now.app === undefined || now.app.manifestHash !== manifestHash) {
-      return { outcome: "failed" } as const;
-    }
-    await host.apps.saveKeys({ hosts, keys: [key], origin, slug });
-    await host.appConnections.forgetAccount({ answered: report.account, slug });
-    await host.appStore.appChanged({ slug });
-    return { outcome: "replaced" } as const;
-  });
-
 /**
  * A web app's site opened in a tab of the window's browser for its sign-in,
  * or that tab shown again: the browser's cookies are read now, unless the
@@ -2233,7 +1920,6 @@ export const apps = {
   addConnection,
   addSite,
   addToSetUp,
-  allowKeyHosts,
   cancelOAuth,
   catalogByMeaning,
   connectBannerAt,
@@ -2259,8 +1945,6 @@ export const apps = {
   remove,
   rename,
   setLook,
-  replaceCredential,
-  setCredential,
   siteNameAt,
   startOAuth,
   startWebSignIn,

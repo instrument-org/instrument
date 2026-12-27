@@ -65,7 +65,6 @@ vi.mock("@/client/rpc/client", async () => ({
         ),
       },
       markWebSignedIn: mutation(mocks.markWebSignedIn),
-      setCredential: mutation(() => Promise.resolve()),
       startOAuth: mutation(() =>
         Promise.resolve({ status: "started", url: "https://login.example" }),
       ),
@@ -73,6 +72,7 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     workspace: {
       apps: {
+        setCredential: mutation(() => Promise.resolve()),
         allow: mutation(() => Promise.resolve()),
         dismiss: mutation(() => Promise.resolve()),
       },

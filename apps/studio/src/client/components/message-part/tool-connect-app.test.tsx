@@ -60,12 +60,6 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      allowKeyHosts: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.allowKeyHosts,
-        }),
-      },
       cancelOAuth: mutation(),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
@@ -92,12 +86,6 @@ vi.mock("@/client/rpc/client", async () => ({
           queryKey: ["packagePublished"],
         }),
       },
-      setCredential: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: mocks.setCredential,
-        }),
-      },
       startOAuth: {
         mutationOptions: (options: object) => ({
           ...options,
@@ -108,6 +96,18 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     workspace: {
       apps: {
+        allowKeyHosts: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.allowKeyHosts,
+          }),
+        },
+        setCredential: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: mocks.setCredential,
+          }),
+        },
         allow: {
           mutationOptions: (options: object) => ({
             ...options,

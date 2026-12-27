@@ -27,6 +27,7 @@ import { openStepFacts, settleStepFacts } from "../../transcript/step-facts";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { setMainServicesOverPort } from "../../../test/helpers/main-services-over-port";
+import { usePlaces } from "../../../test/helpers/use-places";
 import { withRecordsInPlace } from "../../../test/helpers/with-test-records";
 
 // The 1.x tasks' adoption into chats is the sweep's step a test makes fail.
@@ -35,13 +36,9 @@ vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
   migrateLegacyTasks: vi.fn(),
 }));
 
-function control(chatsDir?: string) {
-  const config = getWorkspaceConfig();
+function control() {
   const context: WorkspaceRPCContext = {
-    workspaceConfig:
-      chatsDir === undefined
-        ? config
-        : { ...config, chatsDir: AbsolutePathSchema.parse(chatsDir) },
+    workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
@@ -148,11 +145,12 @@ describe("the layout upgrade", () => {
 it("tells main of each error noticing another device's chat records meets", async () => {
   const file = path.join(tempDir(), "a-file");
   fs.writeFileSync(file, "");
+  usePlaces({ chatsDir: AbsolutePathSchema.parse(path.join(file, "chats")) });
   const stop = new AbortController();
 
-  const errors = await control(
-    path.join(file, "chats"),
-  ).start.startRecordArrivals(undefined, { signal: stop.signal });
+  const errors = await control().start.startRecordArrivals(undefined, {
+    signal: stop.signal,
+  });
   const first = await errors.next();
   stop.abort();
 

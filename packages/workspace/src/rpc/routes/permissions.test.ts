@@ -71,6 +71,7 @@ import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
+import { usePlaces } from "../../test/helpers/use-places";
 import { message } from "./message";
 import { permissions } from "./permissions";
 import {
@@ -249,14 +250,12 @@ it("keeps in History each rule changed, and what a chat was refused before a res
   ]);
 });
 
-it("names the chats folder of the workspace the call is served for", async () => {
+it("names the workspace's chats folder", async () => {
   const chatsDir = AbsolutePathSchema.parse(
-    path.join(os.tmpdir(), "served-workspace", "chats"),
+    path.join(os.tmpdir(), "a-workspace", "chats"),
   );
-  const context = {
-    ...createContext(),
-    workspaceConfig: { ...getWorkspaceConfig(), chatsDir },
-  };
+  usePlaces({ chatsDir });
+  const context = createContext();
 
   const { alwaysOpen } = await call(permissions.get, undefined, { context });
 

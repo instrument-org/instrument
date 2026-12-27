@@ -29,9 +29,9 @@ vi.mock("node:child_process", async (importOriginal) => ({
   execFileSync,
 }));
 
-// Each case reloads the module and so a fresh config holder; a config with
-// no Seatbelt launcher keeps every wrapped command on sandbox-exec. Before the
-// workspace starts there is none, and reading it throws.
+// Each case reloads the module and so a fresh config holder; places with no
+// Seatbelt launcher keep every wrapped command on sandbox-exec. Before the
+// workspace starts there is no config and no places, and reading them throws.
 const config = vi.hoisted(() => ({
   isAllowed: false as "not read" | boolean,
   programsWithoutSandbox: () => config.isAllowed,
@@ -47,6 +47,15 @@ vi.mock("../workspace-config", () => ({
   },
   hasWorkspaceConfig: () => config.started,
   setWorkspaceConfig: () => undefined,
+}));
+
+vi.mock("../workspace-places", () => ({
+  workspacePlaces: () => {
+    if (!config.started) {
+      throw new Error("No workspace places");
+    }
+    return {};
+  },
 }));
 
 const reach: NativeReach = {

@@ -141,7 +141,9 @@ describe("copying part of a reply", () => {
   });
 
   it("leaves out a picture that is not on the web", async () => {
-    await show("One ![pond](data:image/gif;base64,R0lGODlhAQABAAAAACw=) two.");
+    await show(
+      "One ![pond](data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=) two.",
+    );
     expect(document.querySelector("img")).not.toBeNull();
 
     select("One", "two");

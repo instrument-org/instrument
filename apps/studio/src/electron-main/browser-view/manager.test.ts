@@ -1464,6 +1464,29 @@ describe("getBrowserViewManager", () => {
       expect(preventDefault).toHaveBeenCalled();
     });
 
+    it("mounts no page again once a quit closes them", async () => {
+      const host = hostWith(653);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 653 })
+        .catch(() => undefined);
+      const mount = () => {
+        const preventDefault = vi.fn();
+        host.emit(
+          "will-attach-webview",
+          { preventDefault },
+          {},
+          { partition: browserPartition(targetId), src: "about:blank" },
+        );
+        return preventDefault;
+      };
+
+      void manager.closePagesForQuit();
+
+      expect(mount()).toHaveBeenCalled();
+    });
+
     it("drops a discarded tab's page without its leave handlers", async () => {
       const host = hostWith(641);
       const manager = getBrowserViewManager();

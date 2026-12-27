@@ -717,8 +717,9 @@ function createBrowserViewManager(): BrowserViewManager {
   // (`page-host.ts`): the front host only while no other is live, and any
   // window showing one of its pages takes it without asking.
   const hiddenHosts = new Set<number>();
-  // Windows whose pages are closing as the window does (`closePagesOfWindow`),
-  // which mount no page again before they go.
+  // Windows whose pages are closing as the window does (`closePagesOfWindow`)
+  // or the app quits (`closePagesForQuit`), which mount no page again before
+  // they go.
   const closingHosts = new Set<number>();
   // Called when a page has no window to go to (`whenNoHost`).
   let openHost: (() => void) | undefined;
@@ -2090,8 +2091,9 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       if (closingHosts.has(host.id)) {
-        // The window is closing, its pages already gone the way a closed
-        // tab's go; one mounted now would go with the window unasked.
+        // The window is closing or the app quitting, its pages already gone
+        // the way a closed tab's go; one mounted now would go with the window
+        // unasked.
         log.info(
           `rejected browser webview attach (window closing) targetId=${targetId}`,
         );
@@ -3663,6 +3665,10 @@ function createBrowserViewManager(): BrowserViewManager {
         : keptSessionStorage.forgetSavedOrigins(isForgotten));
     },
     closePagesForQuit: async () => {
+      // A window still up asks for its page again as it goes.
+      for (const { id } of liveHosts) {
+        closingHosts.add(id);
+      }
       // A popup left in a window of its own has no entry, and closes too.
       const popupWindows = [...guests.records()].flatMap((record) =>
         record.role === "popup" &&

@@ -14,6 +14,7 @@ import {
   retryDownload,
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
+import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import { passCommandMenuChordToPage } from "@/electron-main/menus/app-window";
 import { menuAnswerFor } from "@/electron-main/menus/menu-chord";
 import { configureGuestSession } from "@/electron-main/browser-view/guest-session";
@@ -125,6 +126,10 @@ const open = base
         webContentsId: context.webContentsId,
       },
     }).catch((error: unknown) => {
+      // A quit closes every page while the window is up to ask for it again.
+      if (isQuitUnderWay()) {
+        return;
+      }
       throw errors.BROWSER_OPEN_FAILED({
         message: error instanceof Error ? error.message : "Unknown error",
       });

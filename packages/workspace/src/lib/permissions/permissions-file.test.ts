@@ -49,6 +49,7 @@ beforeEach(async () => {
   home = path.join(root, "home");
   const machine = path.join(root, "machine");
   vi.stubEnv("HOME", home);
+  vi.stubEnv("USERPROFILE", home);
   const rootDir = path.join(root, "workspace");
   setWorkspaceConfig({
     ...getWorkspaceConfig(),

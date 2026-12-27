@@ -2,6 +2,7 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import {
   type PathMove,
   readJsonRecordSync,
+  setAsideDamagedRecordSync,
   updateJsonRecordSync,
 } from "@instrument-org/workspace/launch";
 import fs from "node:fs";
@@ -41,14 +42,21 @@ function notedIn(record: unknown): NotedMoves[] {
   return read.success ? read.data.noted : [];
 }
 
-/** Notes moves for the bookmarks to follow; answers nothing, since none is written yet. */
+/**
+ * Notes moves for the bookmarks to follow; answers nothing, since none is
+ * written yet. A note a power cut left damaged is set aside first, or no
+ * later move could be noted: main is its one writer, so the host, which sets
+ * its own files aside at its start, leaves this one.
+ */
 export function noteBookmarkMoves(
   machineDir: string,
   moves: readonly PathMove[],
   { madeAt }: { madeAt?: number } = {},
 ): string[] {
+  const file = fileOf(machineDir);
+  setAsideDamagedRecordSync(file);
   // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is on local disk, and a move at launch is synchronous
-  updateJsonRecordSync(fileOf(machineDir), (held) => ({
+  updateJsonRecordSync(file, (held) => ({
     noted: [
       ...notedIn(held),
       { ...(madeAt === undefined ? {} : { madeAt }), moves: [...moves] },

@@ -68,6 +68,7 @@ export {
 } from "./lib/launch/workspaces";
 export {
   readJsonRecordSync,
+  setAsideDamagedRecordSync,
   updateJsonRecordSync,
 } from "./lib/json-record-file";
 export {

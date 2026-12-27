@@ -15,6 +15,7 @@ import { hostPathWithin } from "./host-path";
 import {
   type JsonRecord,
   readJsonRecordSync,
+  setAsideDamagedRecordSync,
   updateJsonRecordSync,
 } from "./json-record-file";
 import { rewriteMovedOutputsSync } from "./moved-outputs";
@@ -131,7 +132,8 @@ export function rewriteStoredPaths({
 /**
  * Says moves a step is about to make, before it makes them, on this
  * computer's list (`storedPathMoves`) that the next `rewriteStoredPaths`
- * writes and takes them off. Answers what went wrong, where the list could
+ * writes and takes them off. A list a power cut left damaged is set aside
+ * and started again. Answers what went wrong, where the list could
  * not be written: the step then moves anyway, and its own rewrite after
  * still writes the paths unless the launch is cut off in between.
  */
@@ -144,6 +146,7 @@ export function noteMovesAhead(
   }
   const file = movesAheadFile(machineDir);
   try {
+    setAsideDamagedRecordSync(file);
     updateJsonRecordSync(file, (held) => {
       const noted = movesIn(held);
       return {

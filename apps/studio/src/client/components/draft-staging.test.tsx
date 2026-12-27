@@ -281,10 +281,10 @@ describe("a box following its draft's folder", () => {
       current: { mergeItems, snapshot: () => ({ items: held, prompt: "" }) },
     };
     const hook = renderHook(
-      ({ draft }: { draft: Draft }) => {
+      ({ draft }: { draft: Draft | undefined }) => {
         useFolderItems({ draft, input, staging: { forget, knows } });
       },
-      { initialProps: { draft: withFolder(["a.png"]) } },
+      { initialProps: { draft: withFolder(["a.png"]) as Draft | undefined } },
     );
     return { hook, mergeItems };
   }
@@ -304,6 +304,25 @@ describe("a box following its draft's folder", () => {
       added: [],
       gone: ["/ws/Drafts/d/a.png"],
     });
+  });
+
+  it("empties as its draft goes, sent from another window, and has it all again should the draft come back", () => {
+    const quote = { ...file("quote.png"), path: "/Users/sam/quote.png" };
+    const held = [fromDisk("f", quote.path), pasted("i1", "a.png")];
+    const { hook, mergeItems } = follow({ held });
+    hook.rerender({ draft: undefined });
+    expect(mergeItems).toHaveBeenLastCalledWith({
+      added: [],
+      gone: [quote.path, "i1"],
+    });
+
+    held.length = 0;
+    hook.rerender({ draft: { ...withFolder(["a.png"]), attached: [quote] } });
+    expect(
+      mergeItems.mock.lastCall?.[0].added.map(
+        (item) => "path" in item && item.path,
+      ),
+    ).toEqual([quote.path, "/ws/Drafts/d/a.png"]);
   });
 
   it("leaves out a paste the box already shows by its bytes", () => {

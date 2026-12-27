@@ -258,6 +258,10 @@ export function useDraftStaging({
  * draft, what the folder has that the box does not show is added, since a
  * box put back from where it was put away shows what it had then. After
  * that only changes count, so what the person took out stays out.
+ *
+ * A draft that goes while the box still shows what it had, sent from another
+ * window or deleted, takes that out of the box, and puts it back should the
+ * draft come back. A send from this box has emptied it by then.
  */
 export function useFolderItems({
   draft,
@@ -275,6 +279,8 @@ export function useFolderItems({
   const seen = useRef<{ id: string; paths: Set<string> } | undefined>(
     undefined,
   );
+  /** The draft whose items left the box as it went. */
+  const emptiedOf = useRef<string>(undefined);
   const inFolder = draft?.inFolder;
   const id = draft?.id;
   const follow = useEffectEvent(() => {
@@ -285,6 +291,14 @@ export function useFolderItems({
         ? undefined
         : { id, paths: new Set(now.map((item) => item.path)) };
     if (id === undefined) {
+      const held = input.current?.snapshot().items ?? [];
+      if (was !== undefined && held.length > 0) {
+        emptiedOf.current = was.id;
+        input.current?.mergeItems({
+          added: [],
+          gone: held.map((item) => ("path" in item ? item.path : item.id)),
+        });
+      }
       return;
     }
     if (was === undefined || was.id !== id) {
@@ -292,6 +306,11 @@ export function useFolderItems({
       if (box === null) {
         // Not seen yet: the next look, with the box there, starts over.
         seen.current = was;
+        return;
+      }
+      if (emptiedOf.current === id) {
+        emptiedOf.current = undefined;
+        box.mergeItems({ added: itemsOf(draft), gone: [] });
         return;
       }
       // What a restore just handed the box is not in its snapshot until it

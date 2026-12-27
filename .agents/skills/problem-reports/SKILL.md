@@ -1,6 +1,6 @@
 ---
 name: problem-reports
-description: Read problem reports people send from the app (feedback, crashes, hangs, errors) and tie fixes to them. Use when reading a report or a #customers card, writing back to the person who sent one, recording what you learned about one, tying a commit to a report or a Slack thread, including one that went out without its line, or when the person pastes or relays an ask from someone outside the app (a text, an email, a DM), which can be filed as a report.
+description: "Read problem reports people send from the app (feedback, crashes, hangs, errors) and tie fixes to them. Use when reading a report or a #customers card, writing back to the person who sent one, recording what you learned about one, tying a commit to a report or a Slack thread, including one that went out without its line, or when the person pastes or relays an ask from someone outside the app (a text, an email, a DM), which can be filed as a report."
 ---
 
 # Problem reports

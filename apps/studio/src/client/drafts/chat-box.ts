@@ -181,6 +181,14 @@ export const makeReplyAtom = atom(
   },
 );
 
+/** The reply a chat's box writes into, by its id, made where it writes into none. */
+export const boxReplyAtom = atom(
+  null,
+  (get, set, chatId: ChatId): string =>
+    replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId)?.id ??
+    set(makeReplyAtom, { chatId }),
+);
+
 /**
  * Writes what is in a chat's box into the reply it is writing into. A reply
  * is made where the box was writing into none and there is something to

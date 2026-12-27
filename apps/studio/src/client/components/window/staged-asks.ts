@@ -6,6 +6,7 @@ import {
 // Instrument, held in memory until a composer sends them, with the hooks each
 // surface uses to stage, list, move and reveal them.
 import { type ChatId } from "@instrument-org/workspace/client";
+import { boxReplyAtom } from "@/client/drafts/chat-box";
 import { draftsAtom, updateDraftAtom } from "@/client/drafts/store";
 import { type Draft, type DraftAsk, isOnItsWay } from "@/shared/drafts";
 import {
@@ -29,28 +30,28 @@ import {
   type WindowTabs,
 } from "@/shared/window/tab-model";
 
-/** The composer a staged ask was moved into: a chat's, or a draft's. */
-export type AskDestination =
-  | { draftId: string; kind: "draft" }
-  | { chatId: ChatId; kind: "chat" };
+/** The draft a staged ask was moved into: a new chat's, or a reply in a chat. */
+export interface AskDestination {
+  draftId: string;
+}
 
 /**
  * One place in a file the person marked for Instrument, waiting to be sent:
  * the file, where in it as a reader would say it, what is there, and what
  * they typed for it. It waits on its file's Ask until moved into a composer,
- * where it is a pill until that composer sends. One moved into a new chat's
- * draft is kept with the draft, so it comes back with it after a quit and
+ * where it is a pill until that composer sends. One moved into a composer is
+ * kept with the draft it writes, so it comes back with it after a quit and
  * shows in every window; the rest are held in memory for the window alone.
  */
 export interface StagedAsk extends DraftAsk {
-  /** The composer it was moved into; absent while it waits on its file's Ask. */
+  /** The draft it was moved into; absent while it waits on its file's Ask. */
   destination?: AskDestination;
 }
 
 /** The longest excerpt carried with an ask; past it the excerpt is cut, since the agent reads the file itself. */
 const EXCERPT_MAX = 1500;
 
-/** The asks this window holds in memory: waiting on their files, or moved into a chat's composer. */
+/** The asks this window holds in memory: waiting on their files. */
 const heldAsksAtom = atom<StagedAsk[]>([]);
 
 /**
@@ -72,10 +73,9 @@ export const stagedAsksAtom = atom(
     const next = typeof update === "function" ? update(before) : update;
     set(
       heldAsksAtom,
-      next.filter((ask) => ask.destination?.kind !== "draft"),
+      next.filter((ask) => ask.destination === undefined),
     );
-    const draftOf = (ask: StagedAsk) =>
-      ask.destination?.kind === "draft" ? ask.destination.draftId : undefined;
+    const draftOf = (ask: StagedAsk) => ask.destination?.draftId;
     const touched = new Set(
       [...before, ...next].flatMap((ask) => draftOf(ask) ?? []),
     );
@@ -100,7 +100,7 @@ export const stagedAsksAtom = atom(
 function asksMovedInto(draft: Draft): StagedAsk[] {
   return (draft.asks ?? []).map((ask) => ({
     ...ask,
-    destination: { draftId: draft.id, kind: "draft" },
+    destination: { draftId: draft.id },
   }));
 }
 
@@ -127,10 +127,12 @@ export function numbered(asks: readonly StagedAsk[]) {
   });
 }
 
-/** The asks moved into a composer, which it shows as pills and sends. */
-export function useComposerAsks(destination: AskDestination) {
+/** The asks moved into the draft a composer writes, which it shows as pills and sends. */
+export function useComposerAsks({ draftId }: { draftId: string | undefined }) {
   const asks = useAtomValue(stagedAsksAtom);
-  return asks.filter((ask) => isFor(ask, destination));
+  return draftId === undefined
+    ? []
+    : asks.filter((ask) => ask.destination?.draftId === draftId);
 }
 
 /** A file's staged asks, oldest first, wherever they wait: their order is their number. */
@@ -175,7 +177,7 @@ export function useStagedAskActions() {
     returnTo: (destination: AskDestination) => {
       setAsks((current) =>
         current.map((ask) => {
-          if (!isFor(ask, destination)) {
+          if (ask.destination?.draftId !== destination.draftId) {
             return ask;
           }
           const { destination: _moved, ...waiting } = ask;
@@ -197,14 +199,6 @@ function clipExcerpt(text: string) {
   return trimmed.length > EXCERPT_MAX
     ? `${trimmed.slice(0, EXCERPT_MAX)}…`
     : trimmed;
-}
-
-/** Whether an ask was moved into this composer. */
-function isFor(ask: StagedAsk, destination: AskDestination) {
-  const at = ask.destination;
-  return destination.kind === "draft"
-    ? at?.kind === "draft" && at.draftId === destination.draftId
-    : at?.kind === "chat" && at.chatId === destination.chatId;
 }
 
 /**
@@ -261,13 +255,15 @@ export function useMoveAsks(from?: string) {
     canMove: Boolean(canMove),
     /** The button's words for `count` comments: "Add 3 comments to chat". */
     label: (count: number) =>
-      `Add ${commentCount(count)} to ${beside?.destination.kind === "chat" ? "chat" : "new chat"}`,
+      `Add ${commentCount(count)} to ${beside?.box.scope === "chat" ? "chat" : "new chat"}`,
     move: (ids: string[]) => {
       if (beside === undefined) {
         appWindow?.moveAsksToDraft?.(ids, { from });
         return;
       }
-      moveTo(ids, beside.destination);
+      moveTo(ids, {
+        draftId: beside.draftId ?? store.set(boxReplyAtom, beside.chatId),
+      });
       const editor = store.get(promptDraftRefAtom(beside.box));
       editor?.focus();
       editor?.moveCaretToEnd();
@@ -282,7 +278,8 @@ export function useMoveAsks(from?: string) {
  */
 function useComposerBeside():
   | undefined
-  | { box: PromptDraftKey; destination: AskDestination } {
+  | { box: PromptDraftKey; chatId: ChatId; draftId?: undefined }
+  | { box: PromptDraftKey; draftId: string } {
   const group = useAtomValue(groupOnScreenAtom);
   const state = useAtomValue(useTabsAtom());
   if (group === undefined) {
@@ -290,17 +287,14 @@ function useComposerBeside():
   }
   const chatId = chatUpIn(state, group);
   if (chatId !== undefined) {
-    return {
-      box: { chatId, scope: "chat" },
-      destination: { chatId, kind: "chat" },
-    };
+    return { box: { chatId, scope: "chat" }, chatId };
   }
   const draft = draftUpIn(state, group);
   return draft === undefined
     ? undefined
     : {
         box: { scope: "newChat", tabId: draft.tabId },
-        destination: { draftId: draft.draftId, kind: "draft" },
+        draftId: draft.draftId,
       };
 }
 

@@ -95,7 +95,6 @@ export function useScreenWays({
     moveAsksToDraft: (askIds, { from } = {}) => {
       moveAsks(askIds, {
         draftId: draftWith("", { show: showDraftFrom(from) }),
-        kind: "draft",
       });
     },
     openAll,

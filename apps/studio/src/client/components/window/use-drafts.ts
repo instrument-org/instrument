@@ -259,7 +259,7 @@ export function useDrafts({
    */
   const deleteDraft = (id: string) => {
     // What was marked for it goes back to its file's Ask, to be sent another way.
-    returnAsks({ draftId: id, kind: "draft" });
+    returnAsks({ draftId: id });
     return removeDraft(id);
   };
   /**
@@ -360,10 +360,7 @@ export function useDrafts({
     // The model chosen for the chat is the one the next draft opens with.
     saveDefaultModelURI(send.modelURI, send.modelChoice);
     // What was marked in files and moved to this draft goes as its asks.
-    const marked = stagedAsks.filter(
-      (ask) =>
-        ask.destination?.kind === "draft" && ask.destination.draftId === id,
-    );
+    const marked = stagedAsks.filter((ask) => ask.destination?.draftId === id);
     const asks = asksPart(marked, folders);
     void (async () => {
       // The chat's record is made first, so the window never shows a chat

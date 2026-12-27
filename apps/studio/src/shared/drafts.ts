@@ -79,9 +79,9 @@ export interface DraftAsk {
  */
 export interface Draft {
   /**
-   * The places marked in files and moved into the draft with "Add to new
-   * chat", which go with its message as its asks. Its file writes them as
-   * `asks`, so they come back with the draft after a relaunch.
+   * The places marked in files and moved into the draft with "Add to chat"
+   * or "Add to new chat", which go with its message as its asks. Its file
+   * writes them as `asks`, so they come back with the draft after a relaunch.
    */
   asks?: DraftAsk[];
   /** What the composer was given that has a place on disk, so it comes back after a relaunch. */

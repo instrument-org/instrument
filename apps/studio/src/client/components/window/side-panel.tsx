@@ -804,7 +804,6 @@ function useLayoutHeight(ref: RefObject<HTMLElement | null>) {
       return;
     }
     let settle: ReturnType<typeof setTimeout> | undefined;
-    // Layout px, as the rows are measured in, at any zoom.
     const measure = () => {
       const height = element.offsetHeight;
       setSize((was) =>
@@ -1467,8 +1466,6 @@ function useVirtualLines({
   scroller: HTMLDivElement | null;
 }) {
   "use no memo";
-  // Measured in layout px: inside the window's CSS `zoom` the defaults read
-  // the on-screen rect.
   // oxlint-disable-next-line react/incompatible-library -- kept to this "use no memo" hook, which hands out plain values
   const virtualizer = useVirtualizer({
     count,

@@ -6,8 +6,6 @@ import {
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
 } from "@/client/atoms/tab-groups";
-import { zoomAtom } from "@/client/atoms/zoom";
-import { layoutMoveInZoom } from "@/client/lib/motion";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
 import { type RailBounds } from "@/client/components/studio-sidebar-rail";
 import {
@@ -61,7 +59,6 @@ import {
   useState,
 } from "react";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
@@ -1022,12 +1019,10 @@ function useGroupUpInView(
       }
       const shown = list.getBoundingClientRect();
       const at = row.getBoundingClientRect();
-      // On-screen px from the rects, layout px for scrollTop.
-      const zoom = cssZoomOf(list);
       if (at.top < shown.top) {
-        list.scrollTop -= (shown.top - at.top) / zoom;
+        list.scrollTop -= shown.top - at.top;
       } else if (at.bottom > shown.bottom) {
-        list.scrollTop += (at.bottom - shown.bottom) / zoom;
+        list.scrollTop += at.bottom - shown.bottom;
       }
     });
     return () => {
@@ -1113,7 +1108,6 @@ function ListItem({
 }) {
   const isPresent = useIsPresent();
   const isReduced = useReducedMotion() === true;
-  const zoom = useAtomValue(zoomAtom);
   return (
     <motion.div
       // The gap above it opens and closes with it, so nothing moves by the
@@ -1140,7 +1134,6 @@ function ListItem({
       inert={!isPresent}
       layout="position"
       layoutDependency={pinnedKey}
-      {...(zoom === 1 ? {} : { transformTemplate: layoutMoveInZoom(zoom) })}
       // The room opens here, and the row fades in on its own inner box
       // (`chat-arrive`): the two on one box would fight over its opacity,
       // and the row would dip back as the room finished opening.

@@ -7,7 +7,6 @@ import { ErrorCardShell } from "./error-card-shell";
 import { ErrorDetails } from "./error-details";
 import { ReportErrorButton } from "./report-error-button";
 import { Button } from "./ui/button";
-import { ZoomRoot } from "./zoom-root";
 
 /**
  * Top-level fallback for the app window's `CatchBoundary`. Rendered when the
@@ -19,13 +18,13 @@ import { ZoomRoot } from "./zoom-root";
  * It takes the whole window, so it keeps the band the window's bar normally
  * draws: a drag region under the system's window buttons. Without it a
  * frameless window cannot be moved until it reloads. The boundary sits
- * inside the window's query client, theme and tooltip providers but outside its
- * zoom root and icon context, so this brings its own of those two.
+ * inside the window's query client, theme and tooltip providers but outside the
+ * box that fills the window and its icon context, so this brings its own.
  */
 export function AppErrorFallback({ error }: { error: unknown }) {
   return (
     <IconContext.Provider value={ICON_CONTEXT_VALUE}>
-      <ZoomRoot>
+      <div className="relative h-screen w-screen overflow-hidden">
         <ChromeInsetProvider top={TOOLBAR_HEIGHT}>
           <div className="flex h-full flex-col">
             <div
@@ -41,7 +40,7 @@ export function AppErrorFallback({ error }: { error: unknown }) {
             </div>
           </div>
         </ChromeInsetProvider>
-      </ZoomRoot>
+      </div>
     </IconContext.Provider>
   );
 }

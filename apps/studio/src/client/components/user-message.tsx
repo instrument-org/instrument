@@ -218,8 +218,7 @@ export function MessageBubble({
             <div className="relative">
               {/* Opened, a message shows whole up to about eighty lines, so
                   only a pasted log or file scrolls inside the transcript's own
-                  scroll. A fixed length rather than a share of the viewport,
-                  which the window's zoom would throw off. */}
+                  scroll. */}
               <div
                 className={cn(
                   // A quote's card sits past the words on both sides, and

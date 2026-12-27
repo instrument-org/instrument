@@ -2,7 +2,6 @@ import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { guestClipOf } from "@/client/hooks/use-browser-slot";
 import { cn, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -167,8 +166,7 @@ function PageDialogSheet({
  * over the box it is placed in, so the page stays in view under it. A page
  * a screen draws (Files) sits in the screen's own stack (`Bare` in
  * `group-item.tsx`) while the page itself is drawn over the window, so
- * anything in the screen's stack would be under it. Out of `ZoomRoot`, it
- * takes the window's zoom itself, and covers only what shows of the page
+ * anything in the screen's stack would be under it. It covers only what shows of the page
  * where a scroller cuts it. Shown only while its panel is (`isVisible`).
  *
  * In a floating host (Quick Look) it is drawn in place instead. The host is a
@@ -193,7 +191,6 @@ export function OverPage({
     top: number;
     width: number;
   }>(null);
-  const zoomStyle = useAppZoomStyle();
   useLayoutEffect(() => {
     if (!place || !isVisible || inFloatingHost) {
       return;
@@ -258,9 +255,7 @@ export function OverPage({
               width: box.width,
             }}
           >
-            <div className="absolute inset-0" style={zoomStyle}>
-              {children}
-            </div>
+            {children}
           </div>,
           document.body,
         )}

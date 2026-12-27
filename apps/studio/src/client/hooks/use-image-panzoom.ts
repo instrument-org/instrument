@@ -87,7 +87,7 @@ export function useImagePanzoom({
     let view = FIT_VIEW;
 
     const boxNow = (): PictureBox => {
-      const actual = img && getActualScale(img, viewport);
+      const actual = img && getActualScale(img);
       return {
         imageHeight: img?.clientHeight ?? 0,
         imageWidth: img?.clientWidth ?? 0,
@@ -124,18 +124,17 @@ export function useImagePanzoom({
       show(next, "none", true);
     };
 
-    /** On-screen px to layout px, from the pane's center. */
+    /** A point in the window, from the pane's center. */
     const pointIn = ({ clientX, clientY }: PointLike) => {
       const rect = viewport.getBoundingClientRect();
-      const appZoom = rect.width / viewport.offsetWidth || 1;
       return {
-        x: (clientX - rect.left - rect.width / 2) / appZoom,
-        y: (clientY - rect.top - rect.height / 2) / appZoom,
+        x: clientX - rect.left - rect.width / 2,
+        y: clientY - rect.top - rect.height / 2,
       };
     };
 
     const stepScale = (direction: "in" | "out") => {
-      const actual = img && getActualScale(img, viewport);
+      const actual = img && getActualScale(img);
       const stepped =
         direction === "in" ? view.scale * ZOOM_STEP : view.scale / ZOOM_STEP;
       // A step across the actual size stops on it.
@@ -157,7 +156,7 @@ export function useImagePanzoom({
     };
     controlsRef.current = {
       actualSize: () => {
-        const actual = img && getActualScale(img, viewport);
+        const actual = img && getActualScale(img);
         if (actual) {
           show(
             zoomedAt(view, actual, { x: 0, y: 0 }, boxNow()),
@@ -217,7 +216,7 @@ export function useImagePanzoom({
     let lastImageWidth = 0;
     const readSizes = () => {
       lastImageWidth = img?.clientWidth ?? 0;
-      setActualScale(img && getActualScale(img, viewport));
+      setActualScale(img && getActualScale(img));
       setMaxScale(boxNow().maxScale);
       show(view);
     };
@@ -290,7 +289,7 @@ export function useImagePanzoom({
         fit();
         return;
       }
-      const actual = img && getActualScale(img, viewport);
+      const actual = img && getActualScale(img);
       if (!img || !actual || actual <= ZOOMED_IN_THRESHOLD) {
         return;
       }
@@ -508,14 +507,11 @@ export function useImagePanzoom({
 type PointLike = Pick<MouseEvent, "clientX" | "clientY">;
 
 // One image pixel per device pixel, which is what a screenshot looks like where
-// it was taken. The viewport's two widths give the app's own zoom, since it is
-// never transformed itself and `clientWidth` is the image's layout size at fit.
-function getActualScale(img: HTMLImageElement, viewport: HTMLElement) {
-  if (!img.naturalWidth || !img.clientWidth || !viewport.offsetWidth) {
+// it was taken. `clientWidth` is the image's layout size at fit, and
+// `devicePixelRatio` has the app's own zoom in it.
+function getActualScale(img: HTMLImageElement) {
+  if (!img.naturalWidth || !img.clientWidth) {
     return null;
   }
-  const appZoom = viewport.getBoundingClientRect().width / viewport.offsetWidth;
-  return (
-    img.naturalWidth / (img.clientWidth * appZoom * window.devicePixelRatio)
-  );
+  return img.naturalWidth / (img.clientWidth * window.devicePixelRatio);
 }

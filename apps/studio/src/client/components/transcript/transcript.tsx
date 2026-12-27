@@ -571,8 +571,7 @@ const OlderTurns = memo(function OlderTurns({
 
 /**
  * How tall the room above the turns held is for `count` more turns: from its
- * foot to the last turn's, over the `held` turns there, times `count`. Layout
- * px, as the window's zoom leaves offsets.
+ * foot to the last turn's, over the `held` turns there, times `count`.
  */
 function roomFor(
   element: HTMLElement,

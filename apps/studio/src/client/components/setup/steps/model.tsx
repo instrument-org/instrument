@@ -524,7 +524,6 @@ function useModelLines({
     estimateSize,
     getItemKey,
     getScrollElement: () => scrollRef.current,
-    // Layout px, as the lines' offsets are, under setup's CSS `zoom`.
     observeElementRect: (instance, callback) => {
       const element = instance.scrollElement;
       if (!element) {

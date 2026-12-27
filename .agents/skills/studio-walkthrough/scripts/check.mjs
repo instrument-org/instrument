@@ -118,7 +118,7 @@ export async function checkClip(file, { actions = [], appZoom = 1, fps = 30, sca
   }
   if (scales.length && measured.textPx < LIMITS.textPx) {
     const where = smallest ? ` at the ${smallest.kind} at ${at(smallest.p)}` : "";
-    fails.push(`FAIL text: body text shows at ${measured.textPx}px${where} in What's new (limit ${LIMITS.textPx}px) -> push the camera in to about ${round1((LIMITS.textPx * viewportWidth) / (BODY_TEXT * appZoom * DISPLAY_WIDTH))}x there, framing ${Math.round((BODY_TEXT * appZoom * DISPLAY_WIDTH) / LIMITS.textPx)} of the window's pixels across at most, or raise the app's UI zoom`);
+    fails.push(`FAIL text: body text shows at ${measured.textPx}px${where} in What's new (limit ${LIMITS.textPx}px) -> push the camera in to about ${round1((LIMITS.textPx * viewportWidth) / (BODY_TEXT * appZoom * DISPLAY_WIDTH))}x there, framing ${Math.round((BODY_TEXT * appZoom * DISPLAY_WIDTH) / LIMITS.textPx)} of the page's px across at most, or raise the app's UI zoom`);
   }
   if (strip) await writeStrip(file, strip, { textAt: scales.length ? textAt : null });
   return { fails, measured, ...(strip && { strip }) };

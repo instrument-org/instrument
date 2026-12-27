@@ -123,6 +123,7 @@ import {
   takeEarlyWindow,
 } from "@/electron-main/windows/early-window";
 import { syncCaptionOverlay } from "@/electron-main/windows/caption-buttons";
+import { followAppZoom } from "@/electron-main/windows/app-zoom";
 import { setTrafficLightForZoom } from "@/electron-main/windows/traffic-lights";
 import {
   otherStripShowing,
@@ -1556,9 +1557,13 @@ function createAppWindow(
     commandWindow(window, { key: { type: "blur" }, type: "pageKey" });
   });
 
-  // Center the lights in the window bar for the zoom the renderer last
-  // reported, so they are in place for the first paint instead of jumping once
-  // this window mounts and syncs its own. Set here rather than through the
+  followAppZoom(window, (zoom) => {
+    setTrafficLightForZoom(window, zoom, WINDOW_CARD_GAP);
+    syncCaptionOverlay(window, zoom);
+  });
+
+  // Center the lights in the window bar for the app's zoom, so they are in
+  // place for the first paint. Set here rather than through the
   // `trafficLightPosition` option, which only applies to frameless windows; this
   // one keeps its macOS frame.
   setTrafficLightForZoom(window, getAppZoom(), WINDOW_CARD_GAP);

@@ -30,7 +30,6 @@ import {
   launchShapeCss,
   WINDOW_UP_SELECTOR,
 } from "@/shared/launch-shape";
-import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import {
   DRAFTS_CHANNEL,
   type DraftOpBatch,
@@ -43,10 +42,11 @@ import {
   WINDOW_CLOSE_CHANNEL,
   type WindowCloseAnswer,
 } from "@/shared/window-close";
+import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { type SetupState } from "@/shared/setup";
 import { WORKSPACE_PORT_ARGUMENT } from "@/shared/workspace-port";
 import { electronAPI } from "@electron-toolkit/preload";
-import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
 import os from "node:os";
 
@@ -269,12 +269,14 @@ function drawLaunchShape() {
   if (isLaunchPage || initialSetupState?.facts.hasWorkspace === false) {
     return;
   }
-  const zoom = keptInitial.view?.[APP_ZOOM_KEY];
+  // Read as it is kept, since the page's own (`webFrame`) is not yet set here.
+  const kept = keptInitial.view?.[APP_ZOOM_KEY];
+  const zoom = typeof kept === "number" ? clampZoom(kept) : 1;
   const style = document.createElement("style");
   style.textContent = launchShapeCss({
     insets: keptCardInsetsOf(keptInitial.window?.[CARD_INSETS_KEY]),
     isMac: process.platform === "darwin",
-    zoom: typeof zoom === "number" ? clampZoom(zoom) : 1,
+    zoom,
   });
   // Gone for good once the window frame is up, whose own band drags, so no
   // screen drawn later (the crash screen) has the shape behind it.
@@ -434,6 +436,7 @@ const api: Window["api"] = {
       ipcRenderer.send(KEPT_STATE_CHANNEL.set, file, key, value);
     },
   },
+  pageZoom: () => webFrame.getZoomFactor(),
   // Sent, not invoked: nothing waits on the action log, and the main process
   // checks what it is told before recording it.
   recordAction: (action) => {

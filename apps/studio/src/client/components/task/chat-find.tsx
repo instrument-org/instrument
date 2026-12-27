@@ -649,9 +649,7 @@ function isLoaded(content: HTMLElement, id: string) {
  * already: the message item at or above it, and the margin above that item
  * which puts the match at the middle. Made through the scroller, not by
  * setting `scrollTop`, so the scroller holds the view there when turns load
- * above it rather than putting back where the reader was before. Rects are
- * on-screen px and margins layout px, so distances are divided by the zoom
- * the viewport is drawn at.
+ * above it rather than putting back where the reader was before.
  */
 export function centeringJump(
   range: Range,
@@ -679,11 +677,9 @@ export function centeringJump(
   if (!item || messageId === undefined) {
     return undefined;
   }
-  const scale =
-    viewport.offsetHeight > 0 ? view.height / viewport.offsetHeight : 1;
-  const offset = (rect.top - item.getBoundingClientRect().top) / scale;
+  const offset = rect.top - item.getBoundingClientRect().top;
   return {
-    margin: viewport.clientHeight / 2 - offset - rect.height / scale / 2,
+    margin: viewport.clientHeight / 2 - offset - rect.height / 2,
     messageId,
   };
 }

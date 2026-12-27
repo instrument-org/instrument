@@ -23,7 +23,6 @@ type ColumnPlace = { left: number; width: number };
  * address field of the pane it is in (`data-address-field` in the pane's
  * `data-tab-pane`), as wide as the field, kept within the page's sides.
  * Undefined where the pane has no field.
- * Measured in layout px, so it lands where it should at any window zoom.
  */
 function columnPlaceIn(root: HTMLElement): ColumnPlace | undefined {
   const field = root
@@ -37,17 +36,14 @@ function columnPlaceIn(root: HTMLElement): ColumnPlace | undefined {
   if (rootBox.width === 0 || fieldBox.width === 0) {
     return undefined;
   }
-  // `getBoundingClientRect` is in on-screen px and a length inside the zoom
-  // root in layout px; the root's own two widths give the ratio between.
-  const scale = root.offsetWidth / rootBox.width;
   const room = root.clientWidth;
   const width = Math.max(
-    Math.min(fieldBox.width * scale, MAX_WIDTH),
+    Math.min(fieldBox.width, MAX_WIDTH),
     Math.min(MIN_WIDTH, room - 2 * GUTTER),
   );
   const left = Math.max(
     GUTTER,
-    Math.min((fieldBox.left - rootBox.left) * scale, room - GUTTER - width),
+    Math.min(fieldBox.left - rootBox.left, room - GUTTER - width),
   );
   return { left: Math.round(left), width: Math.round(width) };
 }

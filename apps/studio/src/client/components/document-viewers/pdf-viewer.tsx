@@ -1,4 +1,3 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { PDFIUM_WASM_URL } from "@/client/lib/document-viewers";
 import { cn } from "@/client/lib/utils";
 import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
@@ -68,7 +67,6 @@ import {
   useState,
 } from "react";
 
-import { useAtomValue } from "jotai";
 import { FileLoading } from "../file-loading";
 import { useAskSelection } from "./ask-selection-context";
 import { useCopyShortcut } from "./use-copy-shortcut";
@@ -739,21 +737,15 @@ function PdfPage({
   page: PageLayout;
 }) {
   const documentScale = useDocumentState(documentId)?.scale ?? 1;
-  const appZoom = useAtomValue(zoomAtom);
   return (
     <div
       className="bg-white shadow-sm"
       style={{ height: page.height, width: page.width }}
     >
-      {/* The provider maps a pointer from on-screen px, measured against the
-          page's on-screen box, back to the page by dividing by `scale`. On
-          screen a page point is the document's scale times the app's zoom,
-          so the scale it is handed includes both; its own box size is set by
-          `style`. */}
       <PagePointerProvider
         documentId={documentId}
         pageIndex={page.pageIndex}
-        scale={documentScale * appZoom}
+        scale={documentScale}
         style={{ height: page.height, position: "relative", width: page.width }}
       >
         {/* A full-page bitmap paints first, then tiles refine the visible

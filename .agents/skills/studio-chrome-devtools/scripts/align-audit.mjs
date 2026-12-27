@@ -46,7 +46,7 @@ import {
   releaseNotesHref,
   taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
-import { sleep } from "./studio-app.mjs";
+import { clipOf, sleep } from "./studio-app.mjs";
 import { firstChat } from "./sweep-screens.mjs";
 
 /** An offset smaller than this is under what a person sees at 1x. */
@@ -60,8 +60,8 @@ const CROP_PAD_PX = 16;
 /** How many popups and hovers one screen opens, past the ones already seen. */
 const OPENS_PER_SCREEN = 12;
 
-/** The app's UI zoom, from the custom property its zoom root sets. */
-const APP_ZOOM = `parseFloat([...document.querySelectorAll("[style]")].find((e) => e.style.getPropertyValue("--app-zoom"))?.style.getPropertyValue("--app-zoom")) || 1`;
+/** The app's UI zoom, from the custom property the page says it in. */
+const APP_ZOOM = `parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1`;
 
 /** Helpers every in-page measurement shares. */
 const HELPERS = `
@@ -82,14 +82,13 @@ const HELPERS = `
   };
 `;
 
-const MEASURE = ({ threshold, zoom }) => `(() => {
+const MEASURE = ({ threshold }) => `(() => {
   const threshold = ${threshold};
-  const zoom = ${zoom};
   ${HELPERS}
   const isMark = (element) => {
     const box = element.getBoundingClientRect();
-    if (box.width < 12 * zoom || box.width > 32 * zoom || box.height < 12 * zoom || box.height > 32 * zoom) return false;
-    if (Math.abs(box.width - box.height) > 3 * zoom) return false;
+    if (box.width < 12 || box.width > 32 || box.height < 12 || box.height > 32) return false;
+    if (Math.abs(box.width - box.height) > 3) return false;
     const text = element.textContent.trim();
     if (text.length === 0 || text.length > 3 || element.children.length > 1) return false;
     return filledOrRinged(getComputedStyle(element));
@@ -101,7 +100,7 @@ const MEASURE = ({ threshold, zoom }) => `(() => {
     for (let depth = 0; at && depth < 2; depth++, at = at.parentElement) {
       if (at.textContent.trim() || at.querySelectorAll("svg,img").length > 1) return null;
       const box = at.getBoundingClientRect();
-      if (box.width > 56 * zoom || box.height > 56 * zoom) return null;
+      if (box.width > 56 || box.height > 56) return null;
       if (filledOrRinged(getComputedStyle(at))) return at;
     }
     return null;
@@ -109,7 +108,7 @@ const MEASURE = ({ threshold, zoom }) => `(() => {
   const found = new Set();
   for (const svg of document.querySelectorAll("svg")) {
     const box = svg.getBoundingClientRect();
-    if (box.width < 8 * zoom || box.width > 40 * zoom || box.height < 8 * zoom || box.height > 40 * zoom) continue;
+    if (box.width < 8 || box.width > 40 || box.height < 8 || box.height > 40) continue;
     if (svg.parentElement?.closest("svg")) continue;
     found.add(tileOf(svg) ?? svg);
   }
@@ -166,7 +165,7 @@ const MEASURE = ({ threshold, zoom }) => `(() => {
         if (rects.length === 0) continue;
         const first = rects[0];
         const gap = first.left >= iconBox.right ? first.left - iconBox.right : iconBox.left >= first.right ? iconBox.left - first.right : -1;
-        if (gap < 0 || gap > 24 * zoom) continue;
+        if (gap < 0 || gap > 24) continue;
         if (first.bottom < iconBox.top || first.top > iconBox.bottom) continue;
         if (!onTop(first, parent)) continue;
         if (!best || gap < best.gap) best = { gap, first, rects, node, parent };
@@ -218,8 +217,8 @@ const MEASURE = ({ threshold, zoom }) => `(() => {
     if (Math.abs(offset) < threshold) continue;
     const after = partner.first.left >= iconBox.right;
     // A crop takes in only the part of a long label next to the icon.
-    const textRight = after ? Math.min(partner.first.right, partner.first.left + ${TEXT_CROP_PX} * zoom) : partner.first.right;
-    const textLeft = after ? partner.first.left : Math.max(partner.first.left, partner.first.right - ${TEXT_CROP_PX} * zoom);
+    const textRight = after ? Math.min(partner.first.right, partner.first.left + ${TEXT_CROP_PX}) : partner.first.right;
+    const textLeft = after ? partner.first.left : Math.max(partner.first.left, partner.first.right - ${TEXT_CROP_PX});
     const pad = ${CROP_PAD_PX};
     const crop = {
       left: Math.min(iconBox.left, textLeft) - pad,
@@ -295,7 +294,7 @@ const MEASURE = ({ threshold, zoom }) => `(() => {
     const rows = [...container.children].filter((child) => {
       if (!visible(child)) return false;
       const rect = child.getBoundingClientRect();
-      return rect.height >= 14 * zoom && rect.height <= 90 * zoom && rect.width >= 80 * zoom;
+      return rect.height >= 14 && rect.height <= 90 && rect.width >= 80;
     });
     if (rows.length < 3) continue;
     const [rowLeft, rowCount] = modeOf(rows.map((row) => row.getBoundingClientRect().left));
@@ -324,16 +323,16 @@ const MEASURE = ({ threshold, zoom }) => `(() => {
         if (count < 3 || count < group.length / 2) continue;
         counts.edgesMeasured += group.length;
         for (const each of group) {
-          const offset = (each.thing.x - edge) / zoom;
+          const offset = (each.thing.x - edge);
           if (Math.abs(offset) < threshold || Math.abs(offset) > ${EDGE_LIMIT_PX}) continue;
           const rowBox = each.row.getBoundingClientRect();
           const neighbor = group.find((other) => other !== each && Math.abs(other.thing.x - edge) < 0.5);
           const neighborBox = neighbor.row.getBoundingClientRect();
           const left = Math.min(edge, each.thing.x);
           const crop = {
-            left: left - 40 * zoom,
+            left: left - 40,
             top: Math.min(rowBox.top, neighborBox.top) - 6,
-            right: Math.min(Math.max(rowBox.right, neighborBox.right), left + 260 * zoom),
+            right: Math.min(Math.max(rowBox.right, neighborBox.right), left + 260),
             bottom: Math.max(rowBox.bottom, neighborBox.bottom) + 6,
           };
           findings.push({
@@ -422,7 +421,10 @@ export default async (app, args = {}) => {
     const top = Math.max(0, rect.top);
     const { data } = await app.cdp.send("Page.captureScreenshot", {
       captureBeyondViewport: true,
-      clip: { height: rect.bottom - top, scale: 3, width: rect.right - left, x: left, y: top },
+      clip: {
+        ...(await clipOf(app.cdp, { height: rect.bottom - top, width: rect.right - left, x: left, y: top })),
+        scale: 3,
+      },
       format: "png",
       fromSurface: true,
     });
@@ -461,7 +463,7 @@ export default async (app, args = {}) => {
     })()`);
 
   const measure = async (place, screen) => {
-    const result = await app.eval(MEASURE({ threshold, zoom }));
+    const result = await app.eval(MEASURE({ threshold }));
     for (const [key, value] of Object.entries(result.counts)) {
       counts[key] += value;
     }

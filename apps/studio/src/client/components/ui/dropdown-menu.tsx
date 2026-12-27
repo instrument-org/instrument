@@ -1,4 +1,3 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -61,13 +60,11 @@ function DropdownMenuContent({
     <DropdownMenuPrimitive.Portal container={container}>
       <DropdownMenuPrimitive.Content
         className={cn(
-          // `--content-zoom` divisor cancels Radix's zoomed-px available-height
-          // against this content's self-applied CSS `zoom` (see select.tsx).
           // It carries no enter or exit animation: a menu is there on the
           // frame after the press and gone on the frame after a pick. A long
           // menu fades through `MenuScrollArea`, since a mask here would fade
           // the menu's own surface.
-          "z-(--layer-menu) max-h-[calc(var(--radix-dropdown-menu-content-available-height)/var(--content-zoom))] min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
+          "z-(--layer-menu) max-h-(--radix-dropdown-menu-content-available-height) min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
           className,
         )}
         collisionPadding={chromeCollisionPadding}
@@ -77,7 +74,7 @@ function DropdownMenuContent({
         }}
         ref={(element) => rememberFocus(element, ref)}
         sideOffset={sideOffset}
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>
@@ -238,7 +235,7 @@ function DropdownMenuSubContent({
         )}
         collisionPadding={chromeCollisionPadding}
         data-slot="dropdown-menu-sub-content"
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>

@@ -18,9 +18,8 @@ import { scrollTopOf } from "./layout-top";
  * still), and the reader holds nothing in it: the selection, the keyboard
  * focus, or an open menu.
  *
- * Heights are layout px, read from the rows' boxes as the resize observer
- * reports them, never from a rect: the window is scaled with CSS `zoom`, and
- * a rect is on-screen px. A far row keeps its own style and holds one empty
+ * Heights are read from the rows' boxes as the resize observer reports
+ * them, which asks for no layout as reading a rect would. A far row keeps its own style and holds one empty
  * box as tall as its content was, so a row the browser anchors the view on
  * never changes its own height style as it is drawn again, which would stop
  * the browser keeping the view where it is for that layout. When a box's

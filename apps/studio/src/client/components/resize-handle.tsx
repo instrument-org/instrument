@@ -15,8 +15,6 @@ const GRIP_HEIGHT = 36;
  * - A drag holds pointer capture, and ends the same way whether the pointer
  *   is released, canceled, or loses capture without either arriving, so the
  *   handle never follows a pointer merely passing over it afterwards.
- * - Widths are layout px: the pointer's travel is divided by the zoom the
- *   handle is under, read per move since it can change mid-drag.
  * - Dragged under `collapse.below`, the drag lets go and the caller closes
  *   what it resizes.
  * - Double-click resets; with a `label`, it is a focusable WAI-ARIA window
@@ -78,20 +76,17 @@ export function ResizeHandle({
 }) {
   const toward = grows === "right" ? 1 : -1;
   const isGrip = variant === "grip";
-  /** Where the grip stands, in layout px from the handle's top; kept while it fades out. */
+  /** Where the grip stands, in px from the handle's top; kept while it fades out. */
   const [grip, setGrip] = useState<{ isShown: boolean; y: number } | null>(
     null,
   );
   const gripTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(gripTimer.current), []);
 
-  /** The pointer's height on the handle in layout px, clamped so the grip stays whole. */
+  /** The pointer's height on the handle, clamped so the grip stays whole. */
   function gripYAt(event: React.PointerEvent<HTMLDivElement>) {
     const handle = event.currentTarget;
-    const rect = handle.getBoundingClientRect();
-    const zoom =
-      handle.offsetHeight > 0 ? rect.height / handle.offsetHeight : 1;
-    const y = (event.clientY - rect.top) / zoom;
+    const y = event.clientY - handle.getBoundingClientRect().top;
     return Math.min(
       Math.max(y, GRIP_HEIGHT / 2),
       Math.max(handle.offsetHeight - GRIP_HEIGHT / 2, GRIP_HEIGHT / 2),
@@ -141,15 +136,10 @@ export function ResizeHandle({
     };
 
     const widthAt = (clientX: number) => {
-      // On-screen px over layout px: the zoom this handle is under.
-      const zoom =
-        handle.offsetWidth > 0
-          ? handle.getBoundingClientRect().width / handle.offsetWidth
-          : 1;
       const from = anchor?.();
       return from === undefined
-        ? startWidth + (toward * (clientX - startX)) / zoom
-        : (toward * (clientX - from)) / zoom;
+        ? startWidth + toward * (clientX - startX)
+        : toward * (clientX - from);
     };
 
     const handleMove = (move: PointerEvent) => {

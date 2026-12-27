@@ -62,6 +62,10 @@ const main = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/client/lib/page-zoom", () => ({
+  inPage: (length: number) => `${length}px`,
+  pageZoom: () => 1,
+}));
 vi.mock("@/client/lib/browser-host", () => ({ WINDOW_BROWSER_HOST: "main" }));
 vi.mock("@/client/lib/capture-exception", () => ({
   captureException: vi.fn(),

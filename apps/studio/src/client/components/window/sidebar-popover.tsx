@@ -30,8 +30,6 @@ export function SidebarPopoverAnchor({ side }: { side: "bottom" | "top" }) {
 
 /**
  * The width of the sidebar's rows, for a popover that opens from a
- * `SidebarPopoverAnchor`. Radix measures the anchor in on-screen px, and the
- * content applies the zoom to its own units.
+ * `SidebarPopoverAnchor`. Radix measures the anchor.
  */
-export const SIDEBAR_POPOVER_WIDTH =
-  "calc(var(--radix-popover-trigger-width) / var(--content-zoom))";
+export const SIDEBAR_POPOVER_WIDTH = "var(--radix-popover-trigger-width)";

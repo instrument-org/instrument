@@ -24,9 +24,9 @@ const rows: CellValue[][] = [
  * The grid in a box the size of a viewer, since both virtualizers draw only
  * what fits in their scroll element.
  */
-async function renderGrid(zoom = 1) {
+async function renderGrid() {
   return renderInBrowser(
-    <div className="flex h-96 w-[48rem] flex-col" style={{ zoom }}>
+    <div className="flex h-96 w-[48rem] flex-col">
       <DataGrid columns={columns} rows={rows} />
     </div>,
   );
@@ -87,28 +87,23 @@ it("hides a column from the column menu and shows it unchecked", async () => {
     .toBe(1);
 });
 
-// The pointer's coordinates are on-screen px while a column's width is layout
-// px, so at 2x a drag that wasn't divided by the zoom outran the pointer.
-it.each([1, 2])(
-  "resizes a column by dragging its header's edge at %sx",
-  async (zoom) => {
-    await renderGrid(zoom);
+it("resizes a column by dragging its header's edge", async () => {
+  await renderGrid();
 
-    const cell = header("name");
-    const before = cell.getBoundingClientRect().width;
-    const handle = cell.lastElementChild;
-    if (!(handle instanceof HTMLElement)) {
-      throw new Error("No resize handle");
-    }
-    await pressOn(page.elementLocator(handle));
-    await moveBy(60, 0);
-    await letGo();
+  const cell = header("name");
+  const before = cell.getBoundingClientRect().width;
+  const handle = cell.lastElementChild;
+  if (!(handle instanceof HTMLElement)) {
+    throw new Error("No resize handle");
+  }
+  await pressOn(page.elementLocator(handle));
+  await moveBy(60, 0);
+  await letGo();
 
-    await expect
-      .poll(() => header("name").getBoundingClientRect().width)
-      .toBeCloseTo(before + 60, 0);
-  },
-);
+  await expect
+    .poll(() => header("name").getBoundingClientRect().width)
+    .toBeCloseTo(before + 60, 0);
+});
 
 it("types after a line break in a cell where the break is", async () => {
   const nothing = () => {

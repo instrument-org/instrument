@@ -61,13 +61,11 @@ describe("pptx viewer theming", () => {
   });
 });
 
-// The deck measures where it stands when its panel is resized, which only
-// tells on-screen px from layout px once it has scrolled.
-it("lands a search on its slide, drawn, after a resize partway down at an app zoom", async () => {
+it("lands a search on its slide, drawn, after a resize partway down", async () => {
   const { getByRole, getByTestId } = await renderInBrowser(
     <div
       data-testid="panel"
-      style={{ height: 500, overflow: "hidden", width: 700, zoom: 1.5 }}
+      style={{ height: 500, overflow: "hidden", width: 700 }}
     >
       <PptxViewer filename="thirty-slides.pptx" url={deckUrl} />
     </div>,

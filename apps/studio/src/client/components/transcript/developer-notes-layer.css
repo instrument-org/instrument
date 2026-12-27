@@ -141,7 +141,7 @@
   max-width: 360px;
   /* Layout px, so it grows with the words under zoom until the window stops it,
      with room above and below for the band and for --dn-card-up's offset. */
-  max-height: min(400px, calc(100vh / var(--app-zoom, 1) - 80px));
+  max-height: min(400px, calc(100vh - 80px));
   padding: 0 12px 8px;
   overflow: auto;
   overscroll-behavior: contain;

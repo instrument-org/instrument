@@ -34,11 +34,6 @@ it.each([
     ["icon-button-accessible-name.test.ts", "product-guide-places.test.tsx"],
   ],
   [
-    "apps/studio/src/client/components/toolbar.tsx",
-    "h-[80vh]",
-    ["product-guide-places.test.tsx", "use-app-zoom.test.tsx"],
-  ],
-  [
     "apps/studio/src/electron-main/rpc/routes/a.ts",
     "throw errors.GONE()",
     ["report-policy.test.ts", "startup-imports.test.ts"],

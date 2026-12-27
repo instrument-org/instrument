@@ -1,9 +1,7 @@
-import { zoomAtom } from "@/client/atoms/zoom";
-import { useAtomValue } from "jotai";
 import { createContext, type ReactNode, useContext } from "react";
 
 /**
- * Layout px of window chrome across the top of the window that floating content
+ * Px of window chrome across the top of the window that floating content
  * has to stay out of.
  *
  * Zero unless a window says otherwise: a component rendered on its own in a
@@ -21,7 +19,7 @@ export function ChromeInsetProvider({
   return <ChromeInsetContext value={top}>{children}</ChromeInsetContext>;
 }
 
-/** Layout px every floating primitive keeps from each edge of the window. */
+/** Px every floating primitive keeps from each edge of the window. */
 const WINDOW_EDGE_MARGIN = 8;
 
 type CollisionPadding = number | Partial<Record<CollisionSide, number>>;
@@ -43,22 +41,17 @@ type CollisionSide = "top" | "right" | "bottom" | "left";
  * and no exception for the composer menus, which turn Radix's collision
  * handling off and lean on that cap alone.
  *
- * On-screen px, the space Radix does its collision arithmetic in, so the band's
- * and the margin's layout px are scaled by the zoom the window is drawn at --
- * the same product the main process positions the traffic lights by.
- *
  * A caller's own `padding` raises a side, never lowers it below the window's.
  */
 export function useChromeCollisionPadding(
   padding?: CollisionPadding,
 ): Record<CollisionSide, number> {
   const top = useContext(ChromeInsetContext);
-  const zoom = useAtomValue(zoomAtom);
-  const edge = WINDOW_EDGE_MARGIN * zoom;
+  const edge = WINDOW_EDGE_MARGIN;
   const own = (side: CollisionSide) =>
     (typeof padding === "number" ? padding : padding?.[side]) ?? 0;
   return {
-    top: Math.max(top * zoom, edge, own("top")),
+    top: Math.max(top, edge, own("top")),
     right: Math.max(edge, own("right")),
     bottom: Math.max(edge, own("bottom")),
     left: Math.max(edge, own("left")),

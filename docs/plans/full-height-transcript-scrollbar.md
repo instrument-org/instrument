@@ -85,7 +85,7 @@ Test first. This is layout and scroll behavior, so jsdom cannot see any of it: t
 
 If step 3 goes red for a reason that cannot be fixed without touching the scroller, render a synthetic scrollbar instead: hide the native one on the viewport and paint a thumb in an element spanning the full pane, positioned from `scrollTop` / `scrollHeight`.
 
-This reads scroll state and never writes back into layout, so there is no feedback loop and it is structurally incapable of affecting the scroller. The cost is owning a scrollbar widget: drag, wheel, hover, hide-when-not-scrollable, and a look that will not match the platform's own across macOS overlay scrollbars, Windows, and CSS `zoom`. Real cost, but bounded, which is what makes attempting the sticky version safe.
+This reads scroll state and never writes back into layout, so there is no feedback loop and it is structurally incapable of affecting the scroller. The cost is owning a scrollbar widget: drag, wheel, hover, hide-when-not-scrollable, and a look that will not match the platform's own across macOS overlay scrollbars and Windows. Real cost, but bounded, which is what makes attempting the sticky version safe.
 
 ## Risks / open questions
 

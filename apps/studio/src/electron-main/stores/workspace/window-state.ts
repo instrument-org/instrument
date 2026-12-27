@@ -1,4 +1,5 @@
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
+import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { screen } from "electron";
 import Store from "@/electron-main/stores/store";
 
@@ -80,14 +81,14 @@ function getStore(): Store<StoredWindowState> {
 const learnedWorkAreas = new Map<number, { height: number; width: number }>();
 
 /**
- * The app's UI zoom, as the windows keep it (`zoomAtom`), read here so a
- * window can place its macOS traffic lights for the zoomed toolbar height at
- * creation, rather than waiting for the renderer to mount and report it.
+ * The app's zoom, as the windows keep it (`zoomAtom`): what every window's
+ * page is zoomed to (`app-zoom.ts`), and what a length in a page is times on
+ * screen, for what works in window coordinates.
  */
 export function getAppZoom() {
-  const zoom = getKeptState("view", "zoom.v1");
-  return typeof zoom === "number" && Number.isFinite(zoom) && zoom > 0
-    ? zoom
+  const zoom = getKeptState("view", APP_ZOOM_KEY);
+  return typeof zoom === "number" && Number.isFinite(zoom)
+    ? clampZoom(zoom)
     : 1;
 }
 

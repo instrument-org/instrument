@@ -286,7 +286,10 @@ export const MarkdownCodeBlock = ({
         {/* Drawn on the block's own background rather than in a chip of its
             own: it says what the block is, and nothing about it is a control. */}
         {label && (
-          <span className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 text-xs text-muted-foreground">
+          <span
+            className="flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 text-xs text-muted-foreground"
+            data-slot="code-label"
+          >
             {filename && (
               <FileTypeIcon className="size-3.5 shrink-0" fileName={filename} />
             )}

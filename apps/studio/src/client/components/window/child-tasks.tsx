@@ -22,6 +22,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { type ReactNode } from "react";
+import { copyTranscriptSelection } from "@/client/lib/clean-html";
 import { toast } from "@/client/lib/toast";
 
 import { useWindow } from "./context";
@@ -77,6 +78,7 @@ export function ChildTranscript({
           <MessageScrollerViewport
             className="@container/transcript"
             data-transcript
+            onCopy={copyTranscriptSelection}
           >
             {/* No composer below, so the last turn gets more room above the
                 pane's edge than a chat's does. */}

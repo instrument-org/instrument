@@ -1,3 +1,4 @@
+import { MARKDOWN_COPY_MARK } from "@/client/lib/clean-html";
 import {
   getFaviconUrl,
   markIconlessThisSession,
@@ -170,13 +171,16 @@ export function linkSelectionToPasted(
  * for character: each link's words are found in it in the order the
  * formatted copy has them, and only words found are linked. Only links to
  * web pages count, and words that are their own address stay as they are.
- * Parsing the copy runs nothing in it: a parsed document has no scripts
- * running and loads nothing.
+ * A reply's own copy has its links written that way already. Parsing the
+ * copy runs nothing in it: a parsed document has no scripts running and
+ * loads nothing.
  */
 export function withCopiedLinks(text: string, html: string): string {
-  const anchors = new DOMParser()
-    .parseFromString(html, "text/html")
-    .querySelectorAll("a[href]");
+  const page = new DOMParser().parseFromString(html, "text/html");
+  if (page.querySelector(`[${MARKDOWN_COPY_MARK}]`)) {
+    return text;
+  }
+  const anchors = page.querySelectorAll("a[href]");
   let out = "";
   let at = 0;
   for (const anchor of anchors) {

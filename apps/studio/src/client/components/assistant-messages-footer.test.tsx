@@ -34,18 +34,45 @@ function assistantMessage(
   };
 }
 
+/** The clipboard, which jsdom has none of. */
+function stubClipboard({ refusesFormatted = false } = {}) {
+  let last: Record<string, string> | undefined;
+  const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
+  vi.stubGlobal(
+    "ClipboardItem",
+    class {
+      constructor(readonly parts: Record<string, Blob | Promise<Blob>>) {}
+    },
+  );
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      write: async ([item]: [
+        { parts: Record<string, Blob | Promise<Blob>> },
+      ]) => {
+        if (refusesFormatted) {
+          throw new Error("refused");
+        }
+        const read: Record<string, string> = {};
+        for (const [type, part] of Object.entries(item.parts)) {
+          read[type] = await (await part).text();
+        }
+        last = read;
+      },
+      writeText,
+    },
+  });
+  return { copied: () => last, writeText };
+}
+
 // A turn's prose brackets its tool work: one message per step, so the text
 // arrives as separate parts and is drawn as separate blocks. The copy has to
 // keep them apart too, or the paste reads "plan:Done." where the screen showed
 // a paragraph break.
 test("copies a turn's text parts as the separate blocks they are drawn as", async () => {
-  const writeText = vi.fn<(text: string) => Promise<void>>(() =>
-    Promise.resolve(),
-  );
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: { writeText },
-  });
+  const { copied } = stubClipboard();
 
   renderWithProviders(
     <AssistantMessagesFooter
@@ -64,9 +91,27 @@ test("copies a turn's text parts as the separate blocks they are drawn as", asyn
   fireEvent.click(screen.getByRole("button", { name: "Copy" }));
 
   await waitFor(() => {
-    expect(writeText).toHaveBeenCalledWith(
-      "Here is the plan:\n\nDone. Open output/report.md.",
-    );
+    expect(copied()).toEqual({
+      "text/html":
+        '<div data-plain-text-is-markdown=""><p>Here is the plan:</p><p>Done. Open output/report.md.</p></div>',
+      "text/plain": "Here is the plan:\n\nDone. Open output/report.md.",
+    });
+  });
+});
+
+test("copies the Markdown alone where the formatted copy is refused", async () => {
+  const { writeText } = stubClipboard({ refusesFormatted: true });
+  renderWithProviders(
+    <AssistantMessagesFooter
+      alwaysVisible
+      messages={[assistantMessage("**Done.**")]}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+  await waitFor(() => {
+    expect(writeText).toHaveBeenCalledWith("**Done.**");
   });
 });
 

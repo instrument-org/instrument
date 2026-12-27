@@ -11,6 +11,7 @@ import { useMemo, useRef, useState } from "react";
 import { useDropToFit } from "../hooks/use-drop-to-fit";
 
 import { formatDuration } from "../lib/format-time";
+import { logger } from "../lib/logger";
 import { useSameIconSites } from "../lib/same-icon-sites";
 import { modelsAnswering } from "../lib/models-answered";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "../lib/styles";
@@ -23,6 +24,7 @@ import { CopyButton } from "./copy-button";
 import { Favicon } from "./favicon";
 import { ModelUsageChip, TooltipRow } from "./model-usage-chip";
 import { RelativeTime } from "./relative-time";
+import { replyHtml } from "./reply-html";
 import { SourceLink } from "./source-link";
 import { useReleaseAutoScroll } from "./transcript-scroll-context";
 import { Button } from "./ui/button";
@@ -154,7 +156,21 @@ export function AssistantMessagesFooter({
     }, [messages]);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(messageText);
+    // Written within the press, its HTML to follow: a clipboard write that
+    // waits for anything first is no longer the person's.
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": replyHtml(messageText).then(
+            (html) => new Blob([html], { type: "text/html" }),
+          ),
+          "text/plain": new Blob([messageText], { type: "text/plain" }),
+        }),
+      ]);
+    } catch (error) {
+      logger.error("Copying the reply as formatted text failed", error);
+      await navigator.clipboard.writeText(messageText);
+    }
   };
 
   // The message that recorded the files the reply handed over, which Undo

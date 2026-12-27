@@ -42,6 +42,10 @@ Decided while the Markdown is parsed and switched by CSS container queries on th
 - **Charts** turn their bars sideways when narrow. **Options** become records at a phone's width.
 - **Diagrams** draw with [pele](https://github.com/obsidianmd/pele) ([mermaid.ts](../../apps/studio/src/client/lib/mermaid.ts)), which turns a left-to-right flowchart too wide for any chat column vertical (`directionBreakpoint`) rather than shrinking its labels.
 
+## Copying it out
+
+A selection in the transcript and the Copy button under a reply both write HTML with no styles beside the plain text, so a paste takes the receiving app's colors ([clean-html.ts](../../apps/studio/src/client/lib/clean-html.ts)). A selection is read off the page. The Copy button's HTML is made from the reply's Markdown ([reply-html.tsx](../../apps/studio/src/client/components/reply-html.tsx)), where every block says what it copies as: a chart is its table, a message its words, a files block the files' names. Only web, mail and phone links keep their address, so nothing names a place on this computer or in the app. The plain text is Chromium's own for a selection, and the Markdown for the button.
+
 ## Colors
 
 A swatch opens a card with the color large and its value as hex, RGB, HSL and OKLCH, each copied by a click; the conversions and the contrast math are in [css-color.ts](../../apps/studio/src/client/lib/css-color.ts). A palette's pairs show the WCAG 2 ratio the app works out, floored to two decimals so no pair shows as passing a threshold it misses, and its grade: AAA, AA, AA Large (3:1 to 4.5:1, enough only for large text) or Fails. The agent is told to leave the ratio to the app, since models' contrast arithmetic is unreliable.

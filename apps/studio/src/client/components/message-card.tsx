@@ -1430,6 +1430,7 @@ function CopyableAddress({ address }: { address: string }) {
       <TooltipTrigger asChild>
         <button
           className="font-medium text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2"
+          data-slot="message-address"
           onClick={() => {
             void navigator.clipboard.writeText(address).then(trigger);
           }}

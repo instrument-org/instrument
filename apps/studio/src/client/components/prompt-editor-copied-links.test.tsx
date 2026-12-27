@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
 
+import { MARKDOWN_COPY_MARK } from "@/client/lib/clean-html";
+
 import { withCopiedLinks } from "./prompt-editor-links";
 
 // What a copy from a page or a document puts on the clipboard: its plain
 // words, and the same words as HTML with the links in them.
 describe("withCopiedLinks", () => {
+  it("leaves a reply's own copy, whose words are Markdown already", () => {
+    const text = "See [the **map**](https://a.com).";
+    expect(
+      withCopiedLinks(
+        text,
+        `<div ${MARKDOWN_COPY_MARK}=""><p>See <a href="https://a.com">the <strong>map</strong></a>.</p></div><a href="https://a.com">See</a>`,
+      ),
+    ).toBe(text);
+  });
+
   it.each([
     [
       "a link in a sentence",

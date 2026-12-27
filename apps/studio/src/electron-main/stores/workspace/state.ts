@@ -11,6 +11,23 @@ import { type ModelRoutes } from "@instrument-org/ai-gateway/electron";
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 
+/** A chat's notification still up when the app quit (`kept-notifications.ts`). */
+const KeptNotificationSchema = z.object({
+  /** The card it told of, which it stands for until that is answered. */
+  askId: z.string().optional(),
+  body: z.string().optional(),
+  chat: z.string(),
+  id: z.string(),
+  /** Whether it said the chat needs the person, rather than that it finished. */
+  needsYou: z.boolean(),
+  /** About a scheduled run. */
+  run: z.boolean(),
+  subtitle: z.string().optional(),
+  title: z.string(),
+});
+
+export type KeptNotification = z.output<typeof KeptNotificationSchema>;
+
 /**
  * What the app remembers about this workspace on this computer, which holds
  * only with this computer's keys. Kept in the workspace's machine folder;
@@ -63,6 +80,9 @@ export const WorkspaceStateSchema = z.object({
    * before it reads them whether the app runs in the background.
    */
   hasScheduledChats: z.boolean().catch(false),
+  // The chats' notifications to put back at the next launch, on macOS.
+  // Notification Center is this computer's, so they stay here.
+  keptNotifications: z.array(KeptNotificationSchema).catch([]),
 });
 
 type WorkspaceState = z.output<typeof WorkspaceStateSchema>;
@@ -219,6 +239,15 @@ export function readHasScheduledChats(): boolean {
 /** Remembers whether the workspace has a scheduled chat, as its chats are read. */
 export function writeHasScheduledChats(has: boolean): void {
   getWorkspaceState().set("hasScheduledChats", has);
+}
+
+/** The chats' notifications the last quit kept, oldest first. */
+export function readKeptNotifications(): KeptNotification[] {
+  return getWorkspaceState().get("keptNotifications");
+}
+
+export function writeKeptNotifications(kept: KeptNotification[]): void {
+  getWorkspaceState().set("keptNotifications", kept);
 }
 
 /** Calls `listener` each time whether the workspace has a scheduled chat changes. */

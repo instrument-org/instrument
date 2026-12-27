@@ -59,10 +59,26 @@ vi.mock("./follow-host", () => ({
     electron.followed.set(what, each);
   },
 }));
+/** The last quit's notifications: what asks whether one still stands, and the chat it is of. */
+const kept = vi.hoisted(() => ({
+  asks: [] as unknown[],
+  chat: undefined as undefined | { status: string; unread: boolean },
+  stands: undefined as ((one: object) => Promise<boolean>) | undefined,
+}));
+vi.mock("./kept-notifications", () => ({
+  noteNotificationUp: () => () => undefined,
+  putNotificationsBack: ({ stands }: { stands: typeof kept.stands }) => {
+    kept.stands = stands;
+    return Promise.resolve();
+  },
+}));
 vi.mock("./workspace-host-client", () => ({
   hostClient: () => {
     electron.asked += 1;
-    throw new Error("The host was asked");
+    return {
+      internal: { chats: { openAsks: () => Promise.resolve(kept.asks) } },
+      workspace: { chats: { byId: () => Promise.resolve(kept.chat) } },
+    };
   },
 }));
 vi.mock("@/electron-main/windows/app-in-front", () => ({
@@ -593,6 +609,71 @@ describe("a notice of another computer's chat", () => {
       "Weather: No rain today.",
     ]);
   });
+});
+
+describe("a notification the last quit kept", () => {
+  const UNREAD = { status: "done", unread: true };
+  const READ = { status: "done", unread: false };
+  it.each([
+    { chat: UNREAD, stands: true, when: "its chat is unread" },
+    { chat: READ, stands: false, when: "its chat was read" },
+    { chat: undefined, stands: false, when: "its chat is gone" },
+    {
+      asks: [folderAsk()],
+      askId: "ask-1",
+      chat: READ,
+      stands: true,
+      when: "its card is still open",
+    },
+    {
+      askId: "ask-1",
+      chat: UNREAD,
+      stands: false,
+      when: "its card was answered",
+    },
+    {
+      chat: UNREAD,
+      mode: "never" as const,
+      stands: false,
+      when: "notifications are off",
+    },
+    {
+      chat: UNREAD,
+      mode: "needs-you" as const,
+      stands: false,
+      when: "a finished chat is not to be told of",
+    },
+    {
+      chat: { status: "failed", unread: true },
+      mode: "needs-you" as const,
+      stands: true,
+      when: "only chats that need them are told of and its broke off",
+    },
+    {
+      chat: UNREAD,
+      mode: "needs-you" as const,
+      needsYou: true,
+      stands: true,
+      when: "only chats that need them are told of and it said so",
+    },
+  ])(
+    "stands: $stands when $when",
+    async ({ asks = [], askId, chat, mode, needsYou = false, stands }) => {
+      electron.mode = mode ?? "unfocused";
+      kept.asks = asks;
+      kept.chat = chat;
+      startAgentCompletionNotifications({
+        canRevealChat: () => true,
+        deviceId: newDeviceId(),
+        onFinished: () => undefined,
+        revealChat: () => undefined,
+        whenOtherDevice: () => Promise.resolve(false),
+        whenPhone: () => Promise.resolve(false),
+      });
+      const one = { askId, chat: "2026-12-23-flights", needsYou };
+      expect(await kept.stands?.(one)).toBe(stands);
+    },
+  );
 });
 
 describe("shouldShowAgentCompletionNotification", () => {

@@ -124,6 +124,13 @@ interface MacCalls {
   notificationStatus: [];
   openWithApps: [path: string];
   pasteboardFiles: [];
+  postQuietNotification: [
+    id: string,
+    chat: string,
+    title: string,
+    subtitle: string,
+    body: string,
+  ];
   preventActivation: [windowNumber: number];
   promptOnScreen: [];
   renameExclusive: [from: string, to: string];
@@ -988,6 +995,40 @@ export async function setFileIcon(
  */
 export function isDataless(filePath: string): boolean {
   return loadModule()?.isDataless(filePath) ?? false;
+}
+
+/**
+ * Puts a notification straight in Notification Center, with no banner and no
+ * sound while the app is not active. Clicks on it reach the objects
+ * `Notification.getHistory` answers, and it outlives the app's quit. False
+ * off macOS and in a build without the module.
+ */
+export async function postQuietNotification({
+  body = "",
+  chat,
+  id,
+  subtitle = "",
+  title,
+}: {
+  body?: string;
+  chat: string;
+  id: string;
+  subtitle?: string;
+  title: string;
+}): Promise<boolean> {
+  const answer = await ask(
+    "postQuietNotification",
+    orFailed(z.object({ posted: z.literal(true) })),
+    id,
+    chat,
+    title,
+    subtitle,
+    body,
+  );
+  if (answer !== undefined && "error" in answer) {
+    throw new Error(answer.error);
+  }
+  return answer !== undefined;
 }
 
 const SavedNoticeSchema = z.union([

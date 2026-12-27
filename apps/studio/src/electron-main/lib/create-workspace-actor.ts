@@ -5,6 +5,7 @@ import {
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
 import { saveUnsavedDrafts } from "@/electron-main/drafts/serve-drafts";
+import { keepNotificationsForQuit } from "@/electron-main/lib/kept-notifications";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import {
@@ -478,6 +479,7 @@ function handleWorkspaceQuit(
         closePages: fromPromise(() => browserViewManager.closePagesForQuit()),
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();
+          void keepNotificationsForQuit();
           return finishBeforeLeaving(
             getAppWindows().map((window) => window.webContents),
           );

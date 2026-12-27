@@ -135,8 +135,8 @@ static napi_value bundleIdentifier(napi_env env, napi_callback_info info) {
 
 /// The call's string arguments, in order; nil for one that is not a string.
 static NSArray *stringArguments(napi_env env, napi_callback_info info, size_t count) {
-  napi_value argv[4];
-  size_t argc = count < 4 ? count : 4;
+  napi_value argv[5];
+  size_t argc = count < 5 ? count : 5;
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
   NSMutableArray *strings = [NSMutableArray array];
   for (size_t i = 0; i < argc; i++) {
@@ -1037,6 +1037,33 @@ static napi_value watchKeyValueStore(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/// Puts a notification in Notification Center from its id, the id of the
+/// chat whose notifications the system stacks together, its title, subtitle
+/// and body, as a passive one: macOS lists it with no banner and no sound,
+/// which no option of Electron's asks for.
+static napi_value postQuietNotification(napi_env env, napi_callback_info info) {
+  NSArray *arguments = stringArguments(env, info, 5);
+  return answer(env, ^(Done done) {
+    if (!inAppBundle() || arguments.count < 5) {
+      done(@{@"error" : @"expected the app itself, and a notification's five strings"});
+      return;
+    }
+    UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+    content.threadIdentifier = arguments[1];
+    content.title = arguments[2];
+    content.subtitle = arguments[3];
+    content.body = arguments[4];
+    content.interruptionLevel = UNNotificationInterruptionLevelPassive;
+    [UNUserNotificationCenter.currentNotificationCenter
+        addNotificationRequest:[UNNotificationRequest requestWithIdentifier:arguments[0]
+                                                                    content:content
+                                                                    trigger:nil]
+         withCompletionHandler:^(NSError *error) {
+           done(error != nil ? @{@"error" : error.localizedDescription} : @{@"posted" : @YES});
+         }];
+  });
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -1066,6 +1093,7 @@ static const struct {
     {"resolveAlias", resolveAlias},
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
+    {"postQuietNotification", postQuietNotification},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},
     {"deleteNotice", deleteNotice},

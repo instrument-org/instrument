@@ -11,6 +11,7 @@ import {
 import {
   type Ask,
   type ChatId,
+  ChatIdSchema,
   type DeviceId,
   askTargetName,
   dropOldDeviceNotices,
@@ -34,10 +35,12 @@ import {
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { unique } from "radashi";
 
+import { type KeptNotification } from "../stores/workspace/state";
 import { createChatNotifications } from "./chat-notifications";
 import { type KnownFacts } from "./agent-facts";
 import { type AgentReader } from "./follow-agent";
 import { followHost } from "./follow-host";
+import { noteNotificationUp, putNotificationsBack } from "./kept-notifications";
 import { hostClient } from "./workspace-host-client";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
@@ -611,7 +614,12 @@ export function startAgentCompletionNotifications({
         actions: folderActions({ askId: card.id, id }),
       }),
       body: notice.body,
-      chat: { id, overApp: inFront, run: scheduled },
+      chat: {
+        ...(card && { askId: card.id }),
+        id,
+        overApp: inFront,
+        run: scheduled,
+      },
       onClick: () => {
         revealChat(id);
       },
@@ -676,7 +684,7 @@ export function startAgentCompletionNotifications({
         actions: folderActions({ askId, id }),
       }),
       body: notice.line,
-      chat: { id, overApp: inFront },
+      chat: { askId, id, overApp: inFront },
       onClick: () => {
         revealChat(id);
       },
@@ -734,6 +742,66 @@ export function startAgentCompletionNotifications({
         .warn("Failed to read the chat for notification", error);
       return undefined;
     }
+  }
+
+  /**
+   * Whether the person still has a notification the last quit kept to hear
+   * of, under the setting as it is now: the card it told of is still open,
+   * or its chat is still unread. Not one of a chat that is gone.
+   */
+  async function stillStands(one: KeptNotification) {
+    if (
+      !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+    ) {
+      return false;
+    }
+    const host = hostClient();
+    const id = ChatIdSchema.parse(one.chat);
+    const chat = await host.workspace.chats.byId({ id });
+    if (!chat) {
+      return false;
+    }
+    if (one.askId !== undefined) {
+      const asks = await host.internal.chats.openAsks({ chatId: id });
+      return cardsAtRest(asks).some(
+        (ask) => ask.id === one.askId && cardNotice(ask) !== undefined,
+      );
+    }
+    const onlyNeedsYou =
+      getWorkspacePreferences().get("agentCompletionNotifications") ===
+      "needs-you";
+    return (
+      chat.unread &&
+      (!onlyNeedsYou ||
+        one.needsYou ||
+        chat.status === "failed" ||
+        chat.status === "limited")
+    );
+  }
+
+  /** Puts back the notifications the last quit kept, quietly, as live ones. */
+  function putKeptBack() {
+    void putNotificationsBack({
+      show: (one) => {
+        const chat = ChatIdSchema.parse(one.chat);
+        const noteGone = noteNotificationUp(one, {
+          click: () => {
+            noteGone();
+            forget();
+            revealChat(chat);
+          },
+        });
+        const forget = chatNotifications.add(chat, {
+          close: () => {
+            noteGone();
+            Notification.remove(one.id);
+          },
+          overApp: false,
+          run: one.run,
+        });
+      },
+      stands: stillStands,
+    });
   }
 
   const startedAt = Date.now();
@@ -802,6 +870,8 @@ export function startAgentCompletionNotifications({
       what: "the notices of the person's other computers",
     },
   );
+  putKeptBack();
+  app.on("did-resign-active", putKeptBack);
   app.on("browser-window-focus", (_event, window) => {
     chatNotifications.windowFocused(window);
   });
@@ -907,9 +977,9 @@ function presentNotification({
   /**
    * The chat it is about, whether the app was in front as it went up, and
    * whether it is about a scheduled run, which takes the place of the chat's
-   * earlier run's (`createChatNotifications`).
+   * earlier run's (`createChatNotifications`), and the card it tells of.
    */
-  chat?: { id: ChatId; overApp: boolean; run?: boolean };
+  chat?: { askId?: string; id: ChatId; overApp: boolean; run?: boolean };
   onClick?: () => void;
   /** Which sound a Mac plays; other systems play their own. */
   sound: keyof typeof NOTIFICATION_SOUNDS;
@@ -928,6 +998,34 @@ function presentNotification({
     title,
   });
   liveNotifications.add(notification);
+  const gone = () => {
+    liveNotifications.delete(notification);
+    noteGone?.();
+    forget?.();
+  };
+  const click = () => {
+    gone();
+    onClick?.();
+  };
+  const action = (index: number) => {
+    gone();
+    actions?.onAction(index);
+  };
+  const noteGone = chat
+    ? noteNotificationUp(
+        {
+          askId: chat.askId,
+          body,
+          chat: chat.id,
+          id: notification.id,
+          needsYou: sound === "ask",
+          run: chat.run === true,
+          subtitle,
+          title,
+        },
+        { action, click },
+      )
+    : undefined;
   const forget = chat
     ? chatNotifications.add(chat.id, {
         close: () => {
@@ -937,16 +1035,10 @@ function presentNotification({
         ...(chat.run === true && { run: true }),
       })
     : undefined;
-  notification.once("click", () => {
-    liveNotifications.delete(notification);
-    forget?.();
-    onClick?.();
-  });
+  notification.once("click", click);
   if (actions) {
     notification.once("action", ({ actionIndex }) => {
-      liveNotifications.delete(notification);
-      forget?.();
-      actions.onAction(actionIndex);
+      action(actionIndex);
     });
   }
   notification.on("close", ({ reason }) => {
@@ -955,8 +1047,7 @@ function presentNotification({
     if (reason === "timedOut") {
       return;
     }
-    liveNotifications.delete(notification);
-    forget?.();
+    gone();
   });
   notification.show();
 }

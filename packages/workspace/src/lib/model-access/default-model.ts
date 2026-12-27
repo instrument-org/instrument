@@ -279,8 +279,9 @@ type DefaultReplacing = "anything" | "nothing" | "ours" | "unset";
  * all the same (`effectiveDefaultModelURI`). `accountState` is that account's
  * state where the caller knows it, and the platform is asked for it
  * otherwise. `atLaunch` leaves more app-set defaults where they are, and
- * `leavesUnset` a workspace with none stored. Fails where the one it picks is
- * not saved.
+ * `leavesUnset` a workspace with none stored. Answers false where it found
+ * none and another try may, as what is stored or a connection's models
+ * couldn't be read, and fails where the one it picks is not saved.
  */
 export async function setDefaultModel({
   accountState,
@@ -292,9 +293,9 @@ export async function setDefaultModel({
   atLaunch?: boolean;
   leavesUnset?: boolean;
   replacing: DefaultReplacing;
-}): Promise<void> {
+}): Promise<boolean> {
   if (!modelPicks().isRead(KIND)) {
-    return;
+    return false;
   }
   const existingDefault = stored()?.model;
   if (
@@ -303,13 +304,13 @@ export async function setDefaultModel({
     (replacing === "nothing" &&
       (await isDefaultModelChosen(atLaunch ? "launch" : "connecting")))
   ) {
-    return;
+    return true;
   }
 
   if (existingDefault && replacing === "ours") {
     const parsed = AIGatewayModelURI.parse(existingDefault);
     if (!parsed.ok || parsed.value.author !== OUR_MODELS.author) {
-      return;
+      return true;
     }
   }
 
@@ -319,7 +320,7 @@ export async function setDefaultModel({
     stateNow !== undefined &&
     stateNow !== "signed-out" &&
     !holdsBackModels({ state: stateNow });
-  const { models } = await fetchModels(config);
+  const { hasFailed, models } = await fetchModels(config);
   const selectedModel = pickDefaultModel(
     canRunOurs
       ? models
@@ -327,9 +328,11 @@ export async function setDefaultModel({
     { replacingOurs: replacing === "ours" },
   );
 
-  if (selectedModel) {
-    await setDefaultModelAsApp(selectedModel.uri, { instead: existingDefault });
+  if (!selectedModel) {
+    return !hasFailed;
   }
+  await setDefaultModelAsApp(selectedModel.uri, { instead: existingDefault });
+  return true;
 }
 
 /**

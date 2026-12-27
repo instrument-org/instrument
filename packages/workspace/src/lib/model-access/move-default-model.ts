@@ -17,7 +17,7 @@ import {
   setAccountDefaultModel,
   setDefaultModel,
 } from "./default-model";
-import { claudeStatusKnown, fetchModels } from "./model-list";
+import { claudeStatusKnown } from "./model-list";
 
 /**
  * Its field in the machine folder's `agent-state.json`: when the sign-in or
@@ -43,11 +43,11 @@ const RETRY_MS = ms("1 minute");
  *   (`setupAsks`), which chooses as each account connects.
  *
  * It works from the account as `state` has it and not from what happened, so
- * a change that came while this process was down, or that couldn't be saved,
- * is still followed. A sign-in or sign-out is followed once, which
- * `agent-state.json` keeps, so a process started again doesn't move a model
- * picked since. The accounts signed in to here move it as they connect
- * (`connectAccount`). `stop` settles once the move under way is made.
+ * a change that came while this process was down, or whose move couldn't be
+ * worked out or saved, is still followed. A sign-in or sign-out is followed
+ * once, which `agent-state.json` keeps, so a process started again doesn't
+ * move a model picked since. The accounts signed in to here move it as they
+ * connect (`connectAccount`). `stop` settles once the move under way is made.
  */
 export function startMovingDefaultModel({
   setupAsks,
@@ -70,23 +70,28 @@ export function startMovingDefaultModel({
   let reported: string | undefined;
   let timer: NodeJS.Timeout | undefined;
 
+  /** Makes the move of a sign-in or sign-out not followed yet, answering whether none is left to try again. */
   const followSignInChange = async ({
     at,
     to,
-  }: NonNullable<HostedState["hosted"]["signInChange"]>) => {
+  }: NonNullable<HostedState["hosted"]["signInChange"]>): Promise<boolean> => {
     if (followed === undefined) {
       const read = await readJsonRecord(file);
       const kept = read.kind === "read" ? read.record[FIELD] : undefined;
       followed = typeof kept === "number" ? kept : undefined;
     }
     if (at === followed) {
-      return;
+      return true;
     }
-    await setDefaultModel({
+    const isMade = await setDefaultModel({
       replacing: to === "signed-in" ? "nothing" : "ours",
     });
+    if (!isMade) {
+      return false;
+    }
     followed = at;
     await updateJsonRecord(file, () => ({ [FIELD]: at }));
+    return true;
   };
 
   const fillAtStart = async () => {
@@ -109,28 +114,23 @@ export function startMovingDefaultModel({
       return false;
     }
     const { account, signInChange } = state.current().hosted;
-    if (signInChange) {
-      await followSignInChange(signInChange);
-    }
+    const isFollowed =
+      !signInChange || (await followSignInChange(signInChange));
     if (account) {
       await endDefaultModelStandIn(account);
     }
-    const runsInstrumentModels = account && !holdsBackModels(account);
-    if (runsInstrumentModels) {
-      await setDefaultModel({
+    const isFilled =
+      !account ||
+      holdsBackModels(account) ||
+      (await setDefaultModel({
         accountState: account.state,
         replacing: "unset",
-      });
-    }
+      }));
     if (isClaudeKnown && !isStartFilled) {
       await fillAtStart();
       isStartFilled = true;
     }
-    return (
-      !runsInstrumentModels ||
-      modelPicks().inUse("chat-model") !== undefined ||
-      !(await fetchModels(getWorkspaceConfig())).hasFailed
-    );
+    return isFollowed && isFilled;
   };
 
   const moveWhileDue = async () => {

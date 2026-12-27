@@ -19,7 +19,7 @@ import { providerConfig } from "./provider-config";
 const mocks = vi.hoisted(() => ({
   forgetMediaModelsOf: vi.fn(() => Promise.resolve()),
   grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
-  setDefaultModel: vi.fn(() => Promise.resolve()),
+  setDefaultModel: vi.fn(() => Promise.resolve(true)),
   verifyAPIKey: vi.fn(),
 }));
 

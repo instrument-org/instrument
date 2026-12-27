@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   connected: [] as string[],
   failing: [] as string[],
   isPlatformSilent: false,
+  /** The connections whose list was asked for and failed. */
+  refused: [] as string[],
   reported: [] as unknown[],
 }));
 
@@ -39,16 +41,18 @@ vi.mock(
     ...(await importOriginal()),
     fetchModelResultsForProviders: ((configs: { type: string }[]) =>
       Promise.resolve(
-        configs.map((config) =>
-          state.failing.includes(config.type)
-            ? { error: { config, message: "unreachable" }, ok: false }
-            : {
-                ok: true,
-                value: [auto, sonnet, keyModel].filter(
-                  ({ params }) => params.provider === config.type,
-                ),
-              },
-        ),
+        configs.map((config) => {
+          if (state.failing.includes(config.type)) {
+            state.refused.push(config.type);
+            return { error: { config, message: "unreachable" }, ok: false };
+          }
+          return {
+            ok: true,
+            value: [auto, sonnet, keyModel].filter(
+              ({ params }) => params.provider === config.type,
+            ),
+          };
+        }),
       )) as never,
   }),
 );
@@ -122,6 +126,7 @@ beforeEach(async () => {
   state.connected = [];
   state.failing = [];
   state.isPlatformSilent = false;
+  state.refused = [];
   state.reported = [];
   hosted = { available: {}, searchForEveryModel: false };
   const claudeRead = new Promise<void>((resolve) => {
@@ -418,6 +423,26 @@ describe("what moves the default model", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => {
       expect(defaultURI()).toBe(auto.uri);
+    });
+  });
+
+  it("makes a sign-out's move once another connection's models can be listed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await defaultIs("person", auto.uri);
+    state.connected = ["instrument", "openrouter"];
+    state.failing = ["openrouter"];
+    start();
+    signOut();
+    await vi.waitFor(() => {
+      expect(state.refused).toEqual(["openrouter"]);
+    });
+    await new Promise(setImmediate);
+    expect(defaultURI()).toBe(auto.uri);
+
+    state.failing = [];
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => {
+      expect(defaultURI()).toBe(keyModel.uri);
     });
   });
 });

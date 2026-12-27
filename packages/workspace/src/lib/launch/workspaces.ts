@@ -160,6 +160,13 @@ const MoveLeftFields = {
    * whole there may have been used on another computer since.
    */
   waitedForDisk: z.literal(true).optional().catch(undefined),
+  /**
+   * Set once the person picked the workspace's folder themselves after the
+   * move (`entryPlacedAt`): the originals the move renamed aside in `from`
+   * may be newer than what is in that folder (a copy restored from a backup,
+   * say), so they are never deleted.
+   */
+  keepsAsides: z.literal(true).optional().catch(undefined),
 };
 
 const RegistryEntrySchema = z.object({
@@ -498,6 +505,72 @@ export function resolveWorkspace({
   }
 }
 
+/** The moves of an entry whose records have arrived and whose old folders still have files to bring. */
+export function movesLeft({ path: at, pendingMove }: RegistryEntry) {
+  if (!pendingMove) {
+    return [];
+  }
+  const {
+    earlier = [],
+    from,
+    keepsAsides,
+    leftAside,
+    to,
+    waitedForDisk,
+  } = pendingMove;
+  return path.resolve(at) === path.resolve(to)
+    ? [{ from, keepsAsides, leftAside, waitedForDisk }, ...earlier]
+    : earlier;
+}
+
+/** Whether `dir` holds the workspace `entry` is of, by the id both have. */
+export function holdsWorkspaceOf(
+  entry: Pick<RegistryEntry, "workspaceId">,
+  dir: string,
+): boolean {
+  return (
+    entry.workspaceId !== undefined &&
+    readWorkspaceIdentity(dir).id === entry.workspaceId
+  );
+}
+
+/**
+ * A registry entry with its workspace in `dir`, a folder the person picked
+ * for it rather than one the app moved it to. The files its moves still have
+ * to bring follow to a folder holding the same workspace, but the records
+ * left in those old folders stay there, since the ones picked may be older.
+ * Any other move is dropped: one to the folder the workspace was in before,
+ * or one whose workspace is not the one in `dir`.
+ */
+export function entryPlacedAt(
+  { pendingMove, ...entry }: RegistryEntry,
+  dir: string,
+): RegistryEntry {
+  const folder = path.resolve(dir);
+  const [next, ...earlier] = holdsWorkspaceOf(entry, folder)
+    ? movesLeft({ ...entry, pendingMove })
+        .filter(
+          ({ from }) => !pathWithin(folder, from) && !pathWithin(from, folder),
+        )
+        .map((left) => ({
+          ...left,
+          keepsAsides: true as const,
+          waitedForDisk: true as const,
+        }))
+    : [];
+  return {
+    ...entry,
+    path: folder,
+    ...(next && {
+      pendingMove: {
+        ...next,
+        ...(earlier.length > 0 && { earlier }),
+        to: folder,
+      },
+    }),
+  };
+}
+
 /**
  * The registry entry for the workspace in `dir`, a folder the person picked
  * that already holds one: the entry naming that folder, else the entry of
@@ -528,11 +601,11 @@ export function registerWorkspaceFolder({
   updateRegistry(userDataDir, (current) => {
     const known = current.workspaces.find((entry) => samePath(entry.path, dir));
     const moved = known ? undefined : movedTo(current, dir);
-    const entry: RegistryEntry = {
-      ...(known ?? moved),
-      id: known?.id ?? moved?.id ?? idForPath(current, dir),
-      path: known?.path ?? path.resolve(dir),
-    };
+    const entry: RegistryEntry =
+      known ??
+      (moved
+        ? entryPlacedAt(moved, dir)
+        : { id: idForPath(current, dir), path: path.resolve(dir) });
     if (moved) {
       moves.push({ from: moved.path, id: moved.id });
     }

@@ -9,7 +9,9 @@ import { populateWorkspace } from "./workspace-management";
 import { type WorkspaceRun } from "./workspace-run";
 import {
   DEFAULT_WORKSPACE_ID,
+  entryPlacedAt,
   hasWorkspaceIdentity,
+  holdsWorkspaceOf,
   MACHINE_DATA_FORMAT_VERSION,
   type OpenWorkspace,
   readOwner,
@@ -17,6 +19,8 @@ import {
   readWorkspaceIdentity,
   registerWorkspaceFolder,
   type ResolvedWorkspace,
+  rewriteStoredPaths,
+  samePath,
   updateRegistry,
 } from "@instrument-org/workspace/launch";
 
@@ -71,18 +75,7 @@ export function choosePlacement({
   let id: string;
   if (ours) {
     id = unplaced.id;
-    const folder = path.resolve(dir);
-    updateRegistry(userDataDir, (now) => ({
-      active: id,
-      workspaces: [
-        {
-          ...now.workspaces.find((entry) => entry.id === id),
-          id,
-          path: folder,
-        },
-        ...now.workspaces.filter((entry) => entry.id !== id),
-      ],
-    }));
+    giveFolder({ folder: path.resolve(dir), unplaced, userDataDir });
   } else {
     const registered = registerWorkspaceFolder({ dir, userDataDir });
     if (registered === undefined) {
@@ -92,6 +85,52 @@ export function choosePlacement({
     updateRegistry(userDataDir, (now) => ({ ...now, active: id }));
   }
   return { id, kind: "restart" };
+}
+
+/**
+ * Points the local id's registry entry at `folder` and makes it the one to
+ * open. Where the folder holds the workspace the entry was already of, found
+ * where the person moved it, every path the app stored into its old folder
+ * is written in this one, as for a workspace opened from Settings
+ * (`registerWorkspaceFolder`). Answers what that wrote.
+ */
+function giveFolder({
+  folder,
+  lastOpenedAt,
+  unplaced,
+  userDataDir,
+}: {
+  folder: string;
+  lastOpenedAt?: number;
+  unplaced: Unplaced;
+  userDataDir: string;
+}): string[] {
+  const found: string[] = [];
+  updateRegistry(userDataDir, (now) => {
+    const known = now.workspaces.find((entry) => entry.id === unplaced.id);
+    if (known && holdsWorkspaceOf(known, folder)) {
+      found.push(known.path);
+    }
+    return {
+      active: unplaced.id,
+      workspaces: [
+        {
+          ...entryPlacedAt(known ?? { id: unplaced.id, path: folder }, folder),
+          ...(lastOpenedAt !== undefined && { lastOpenedAt }),
+        },
+        ...now.workspaces.filter((entry) => entry.id !== unplaced.id),
+      ],
+    };
+  });
+  return found.flatMap((from) =>
+    samePath(from, folder)
+      ? []
+      : rewriteStoredPaths({
+          machineDir: unplaced.machineDir,
+          moves: [{ from, to: folder }],
+          rootDir: folder,
+        }),
+  );
 }
 
 /**
@@ -135,24 +174,18 @@ export function placeWorkspace({
       name: path.basename(folder),
     });
   }
-  updateRegistry(userDataDir, (current) => {
-    const entry = {
-      ...current.workspaces.find((other) => other.id === unplaced.id),
-      id: unplaced.id,
-      lastOpenedAt: now,
-      path: folder,
-    };
-    return {
-      active: unplaced.id,
-      workspaces: [
-        entry,
-        ...current.workspaces.filter((other) => other.id !== unplaced.id),
-      ],
-    };
+  const followed = giveFolder({
+    folder,
+    lastOpenedAt: now,
+    unplaced,
+    userDataDir,
   });
   log.info(
     `Workspace ${unplaced.id}: ${opening ? "opened" : "made"} at ${folder}`,
   );
+  for (const step of followed) {
+    log.info(`Workspace ${unplaced.id}: ${step}`);
+  }
   const workspace: ResolvedWorkspace = {
     id: unplaced.id,
     isDefault: unplaced.id === DEFAULT_WORKSPACE_ID,

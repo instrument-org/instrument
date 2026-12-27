@@ -19,8 +19,10 @@ import {
   pathWithin,
   samePath,
   hasWorkspaceIdentity,
+  entryPlacedAt,
   liveHolderOf,
   markWorkspaceOpen,
+  movesLeft,
   openElsewhereBy,
   readRegistry,
   readWorkspaceIdentity,
@@ -460,17 +462,6 @@ export function requestWorkspaceMove({
   }));
 }
 
-/** The moves of an entry whose records have arrived and whose old folders still have files to bring. */
-function movesLeft({ path: at, pendingMove }: RegistryEntry) {
-  if (!pendingMove) {
-    return [];
-  }
-  const { earlier = [], from, leftAside, to, waitedForDisk } = pendingMove;
-  return path.resolve(at) === path.resolve(to)
-    ? [{ from, leftAside, waitedForDisk }, ...earlier]
-    : earlier;
-}
-
 /**
  * What the copy a move makes across volumes carries in its `.instrument`,
  * holding the move's `copyMark`, until the entry names the target.
@@ -539,6 +530,9 @@ const MOVE_FAILURES = 3;
  * old folder's disk away leaves the rest pending and counts no failure. Once
  * a launch has, records still whole in the old folder are left there, by
  * their own name: the disk may have been used on another computer meanwhile.
+ * Where the person picked the workspace's folder themselves since
+ * (`entryPlacedAt`), the original set aside is left too, and a move the entry
+ * is at neither end of is dropped with nothing moved.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -609,6 +603,18 @@ function makeMove({
 }): { done: string[]; workspace: ResolvedWorkspace } {
   const done: string[] = [];
   const { from, to } = pending;
+  if (!samePath(entry.path, from) && !samePath(entry.path, to)) {
+    updateRegistry(userDataDir, (current) => ({
+      ...current,
+      workspaces: current.workspaces.map((other) =>
+        other.id === workspace.id ? entryPlacedAt(other, other.path) : other,
+      ),
+    }));
+    done.push(
+      `dropped the move from ${from} to ${to}, since the workspace is in ${entry.path}; left everything where it was`,
+    );
+    return { done, workspace };
+  }
   const fromData = workspaceLayout(from).dataDir;
   const toData = workspaceLayout(to).dataDir;
   const moved = { ...workspace, path: to };
@@ -789,7 +795,7 @@ function makeMove({
           );
         }
         // The original's records, whole at the target since step 1.
-        for (const aside of asidesOf(fromData)) {
+        for (const aside of pending.keepsAsides ? [] : asidesOf(fromData)) {
           try {
             removeEntrySync(aside);
           } catch (error) {
@@ -816,7 +822,7 @@ function makeMove({
       }
       try {
         // 4. The rest of the old folder.
-        moveTheRest({ done, from, to });
+        moveTheRest({ done, from, keepsAsides: pending.keepsAsides, to });
       } finally {
         // 5. Stored paths written where they went, whether or not all of
         // the rest moved: the workspace is at the target either way, and
@@ -831,7 +837,13 @@ function makeMove({
       }
     }
     // 6. The original's records deleted, and the old folder once empty.
-    const left = asidesOf(fromData).filter((aside) => {
+    const asides = asidesOf(fromData);
+    if (pending.keepsAsides && asides.length > 0) {
+      done.push(
+        `left ${asides.join(", ")}, which may be newer than the records in ${to}, a folder picked by hand`,
+      );
+    }
+    const left = (pending.keepsAsides ? [] : asides).filter((aside) => {
       try {
         removeEntrySync(aside);
         return false;
@@ -1138,10 +1150,13 @@ const ASIDE_NAME = /\.moved-\d+-\d+$/;
 function moveTheRest({
   done,
   from,
+  keepsAsides = false,
   to,
 }: {
   done: string[];
   from: string;
+  /** Whether what an earlier try set aside stays (`keepsAsides` in the entry). */
+  keepsAsides?: boolean | undefined;
   to: string;
 }) {
   let names: string[];
@@ -1166,6 +1181,9 @@ function moveTheRest({
       continue;
     }
     if (ASIDE_NAME.test(name)) {
+      if (keepsAsides) {
+        continue;
+      }
       try {
         removeEntrySync(entry);
       } catch (error) {

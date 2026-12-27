@@ -294,9 +294,57 @@ describe("placeWorkspace", () => {
     );
   });
 
+  it("brings a found workspace's folder rules and unfinished move along", () => {
+    const was = path.join(home, "Instrument");
+    const machineDir = placedBefore(was, "01PLACED");
+    fs.mkdirSync(path.join(was, "Taxes"));
+    const rules = path.join(machineDir, "permissions.json");
+    const rulesOn = (folder: string) => ({
+      folders: [{ level: "never", path: path.join(folder, "Taxes") }],
+    });
+    writeJsonAtomic(rules, rulesOn(was));
+    const disk = path.join(root, "disk", "Instrument");
+    updateRegistry(userDataDir, (registry) => ({
+      ...registry,
+      workspaces: registry.workspaces.map((entry) => ({
+        ...entry,
+        pendingMove: { from: disk, to: was },
+      })),
+    }));
+    const now = path.join(home, "Moved");
+    fs.renameSync(was, now);
+    const local = unplaced();
+
+    placeWorkspace({
+      dir: now,
+      home,
+      log,
+      packaged: false,
+      unplaced: local,
+      userDataDir,
+    });
+
+    expect(JSON.parse(fs.readFileSync(rules, "utf8"))).toMatchObject(
+      rulesOn(now),
+    );
+    expect(readRegistry(userDataDir).workspaces[0]?.pendingMove).toEqual({
+      from: disk,
+      keepsAsides: true,
+      to: now,
+      waitedForDisk: true,
+    });
+  });
+
   it("makes a new folder for a lost workspace under its local id, keeping its sign-ins", () => {
     const was = path.join(home, "Instrument");
     const machineDir = placedBefore(was, "01PLACED");
+    updateRegistry(userDataDir, (registry) => ({
+      ...registry,
+      workspaces: registry.workspaces.map((entry) => ({
+        ...entry,
+        pendingMove: { from: path.join(root, "disk"), to: was },
+      })),
+    }));
     fs.rmSync(was, { recursive: true });
     const local = unplaced();
     const dir = path.join(home, "New");
@@ -313,6 +361,10 @@ describe("placeWorkspace", () => {
     expect(readRegistry(userDataDir).workspaces).toMatchObject([
       { id: "default", path: dir },
     ]);
+    // What the lost one's move left is not this one's.
+    expect(
+      readRegistry(userDataDir).workspaces[0]?.pendingMove,
+    ).toBeUndefined();
     expect(fs.existsSync(path.join(machineDir, "keys", "providers.json"))).toBe(
       true,
     );

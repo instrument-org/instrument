@@ -53,11 +53,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### E. `HostSupervisor` still completes `hello`, links, and starts a workspace run after `quitting()` is called
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [workspace-host-supervisor.ts:326](/apps/studio/src/electron-main/lib/workspace-host-supervisor.ts#L326), [workspace-host-supervisor.ts:549](/apps/studio/src/electron-main/lib/workspace-host-supervisor.ts#L549), [create-workspace-actor.ts:634](/apps/studio/src/electron-main/lib/create-workspace-actor.ts#L634)
 - What: When quit begins while a forked host is still loading its script or awaiting control `start`, `HostSupervisor.quitting()` sets `#stopped = true` and clears `#restartTimer` without killing an un-greeted child. If the child answers `hello` during quit teardown, `connection.onMessage` checks only `endedFor` (not `#stopped`), binds the run, starts the workspace actor and heartbeat, and triggers `startBackgroundWork` (which does not check `isQuitUnderWay()`), launching skill prep, Python base install, and record-arrivals mid-teardown.
 - Fix: In `quitting()`, clear `#helloTimer` and kill `#connection` if `#greetedPid === undefined`. Bail on `this.#stopped` in the `hello` handler and `ask("start")` callback, and guard `startBackgroundWork` with `isQuitUnderWay()`.
+- Note: `quitting()` is called only as the teardown begins, which nothing withdraws, so a host that has not answered `hello` is ended there. A host that has answered may still start its workspace, which the quit then stops; the background work after that start is what checks for the quit. A person would have seen nothing: work started mid-quit and cut off with the app.
 
 ### F. `workspace-host.ts` files a Help crash report (`recordFault`) for host ends during quit
 

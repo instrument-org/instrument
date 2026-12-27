@@ -543,12 +543,17 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
 
   /**
    * The quit has begun: an end from here is told as the quit's, and no run
-   * is started again, while the running host is left for the quit's stages
-   * to stop its work and for `stop` to end it.
+   * is started again. A host that answered `hello` is left for the quit's
+   * stages to stop its work and for `stop` to end it. One that has not has
+   * no work to stop, and is ended here, so it doesn't answer mid-teardown
+   * and start its workspace.
    */
   quitting(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
+    if (this.#greetedPid === undefined) {
+      this.#refuse?.("quit", "had not answered hello as the quit began");
+    }
   }
 
   /**

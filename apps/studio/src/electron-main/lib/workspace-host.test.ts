@@ -304,6 +304,7 @@ describe("the workspace's host process", () => {
     await crashRun("killed");
     markHostSeam("crashed-by-seam");
     await crashRun();
+    lastHost().answerHello();
     supervisor.quitting();
     await crashRun();
 

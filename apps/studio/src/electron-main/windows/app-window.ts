@@ -269,6 +269,14 @@ export function getAppWindows(): BrowserWindow[] {
   return inFront.filter((window) => !window.isDestroyed());
 }
 
+/** Loads every app window's page again, which hears nothing asked of it until it is up. */
+export function reloadAppWindows() {
+  for (const { webContents } of getAppWindows()) {
+    stopListening(webContents.id);
+    webContents.reload();
+  }
+}
+
 export function isAppWindow(window: BrowserWindow) {
   return inFront.includes(window);
 }

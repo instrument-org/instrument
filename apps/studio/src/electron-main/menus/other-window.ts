@@ -14,7 +14,12 @@ import {
 } from "./utils";
 import { menuSymbol } from "./symbol";
 
-export function createOtherWindowMenu(): MenuItemConstructorOptions[] {
+export function createOtherWindowMenu({
+  skipSetup,
+}: {
+  /** Asks to skip setup, while there is one to skip. */
+  skipSetup?: () => void;
+} = {}): MenuItemConstructorOptions[] {
   const fileMenu: MenuItemConstructorOptions = {
     label: "File",
     submenu: [
@@ -31,7 +36,7 @@ export function createOtherWindowMenu(): MenuItemConstructorOptions[] {
     createEditMenu(),
     createOtherWindowViewMenu(),
     ...createWindowMenu(),
-    createHelpMenu(),
+    createHelpMenu({ skipSetup }),
     ...(isDeveloperMode() ? createDevToolsMenu() : []),
   ]);
 }

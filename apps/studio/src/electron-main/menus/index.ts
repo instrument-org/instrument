@@ -1,5 +1,6 @@
 import { offerNewWindowTask } from "@/electron-main/lib/new-window-task";
 import { isSetupUp } from "@/electron-main/lib/setup-state";
+import { askToSkipSetup, canSkipSetup } from "@/electron-main/lib/skip-setup";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
@@ -118,7 +119,13 @@ function readApplicationMenu(): {
   const recentlyClosed = recentlyClosedOf(focusedWindow ?? getAppWindow());
   const template: MenuItemConstructorOptions[] = [
     ...((focusedWindow && !isAppWindow(focusedWindow)) || isSetupUp()
-      ? createOtherWindowMenu()
+      ? createOtherWindowMenu({
+          skipSetup: canSkipSetup()
+            ? () => {
+                void askToSkipSetup();
+              }
+            : undefined,
+        })
       : createAppWindowMenu({
           canMerge: canMergeWindows(),
           canReopenClosed: canReopenClosedAppWindow(),

@@ -40,7 +40,8 @@ With no workspace, the folder step is the only one, whatever the record says: no
 
 Two rules keep this from trapping or nagging anyone:
 
-- **Before finishing, facts and answers both count. After finishing, only a missing answer brings setup back.** Signing out of every AI later, or a folder moved back into app data, never reopens setup; the app's own notes handle those. A step added by an update has no answer for anyone, so people who finished see only that step, under "One new thing to set up", unless it is one asked only before finishing (Welcome back, text size, apps).
+- **Before finishing, facts and answers both count. After finishing, only a missing answer brings setup back.** Signing out of every AI later, or a folder moved back into app data, never reopens setup; the app's own notes handle those. A step added by an update has no answer for anyone, so people who finished see only that step, under "One new thing to set up", unless it is one asked only before finishing (Welcome back, text size, apps). Text size reaches people who finished as a dialog over the app instead, once after the update that added it (`shared/upgrade-intros.ts`): each size picked applies to the app behind it, Done keeps it, and closing it any other way goes back.
+- **A stuck setup has a way out.** While setup is up over a workspace, Help › Skip Setup… asks, then finishes setup and loads the window again (`electron-main/lib/skip-setup.ts`). Main does all of it, so it works when setup's page doesn't. It is in the Mac menu bar only: elsewhere the window draws its own menu bar, which setup covers.
 - **Steps a person can't do here are skipped, not shown.** Notifications need macOS.
 
 `SKIP_ONBOARDING=true` hides setup without writing anything, for fixtures and smoke tests. It skips the step where the workspace is chosen, so it needs `INSTRUMENT_WORKSPACE` naming one, and the launch refuses to start without it.

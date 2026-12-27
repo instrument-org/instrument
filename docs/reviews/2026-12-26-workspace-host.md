@@ -104,11 +104,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### L. Held purged chats and unfinished trash notes are stranded across a workspace-host crash/restart
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [copier-client.ts:181](/packages/workspace/src/lib/local-records/copier-client.ts#L181), [copier-client.ts:268](/packages/workspace/src/lib/local-records/copier-client.ts#L268), [copier.ts:74](/packages/workspace/src/lib/workspace-host/main-contract/copier.ts#L74), [copier-from-main.ts:88](/packages/workspace/src/lib/workspace-host/copier-from-main.ts#L88)
 - What: (1) When the copier reports a purged chat via `held`, host run 1's subscription drains `#heldUnheard`. If host run 1 crashes before calling `judged(chatId, stays)`, host run 2 subscribes to main's still-running `CopierClient`, where `#heldUnheard` is empty and the copier still has `chatId` in `HeldChats.#said`, so `held` is never re-emitted and the chat stays stranded until the whole app restarts. (2) If host run 1 calls `chatTrashing(chatId)` (writing `trashedDir/<chatId>`) and crashes before moving `chats/<chatId>` to Trash or calling `chatTrashed`/`chatPutBack`, `#dropUnfinishedTrashNotes()` only runs in `CopierClient.start()`, so the stale trash note causes the copier to ignore `chatId` (no sync in or out) until the whole app restarts.
 - Fix: Track unjudged held chats in `CopierClient` until `judged(chat, ...)` is called so reconnecting hosts receive them, and run `#dropUnfinishedTrashNotes()` when a new host run starts after a previous run ended.
+- Note: only the second half is a defect, and it lasted an hour at most, not until the app restarts: the copier drops a note older than `TRASHING_MS` where the chat is still here. The first half is not one: every look through the whole folder names each held chat again (`sayHeld({ every: true })`), a minute apart where another device uses the workspace, which a purge by one means it does.
 
 ### M. Cut-off scheduled runs are lost if the restarted host crashes before `started.start(cutOff)` finishes
 

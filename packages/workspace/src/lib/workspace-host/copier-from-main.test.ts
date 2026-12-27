@@ -141,7 +141,7 @@ function hostCopierOverMain() {
   if (!copier) {
     throw new Error("The host's copier was not installed");
   }
-  return { copier, copiers, mainCopier: client };
+  return { copier, copiers, main, mainCopier: client };
 }
 
 describe("the host's records copier, through main", () => {
@@ -246,6 +246,34 @@ describe("the host's records copier, through main", () => {
     await copier.settled();
     expect(told.putBack).toHaveBeenCalledTimes(2);
     expect(read(dataDir("chats", chat, log))).toBe(line);
+  });
+
+  it("sends a chat again in the run after one that ended in the middle of trashing it, and leaves one that went out of the folder", async () => {
+    const { deviceId } = place();
+    const stayed = "2026-12-06-kite-frame-2h8r";
+    const went = "2026-12-06-lamp-shade-5t1n";
+    const log = `${sessionId(1)}.${deviceId}.jsonl`;
+    const line = (seq: number) =>
+      recordLine(header(seq, { device: deviceId, id: sessionId(1) }));
+    for (const chat of [stayed, went]) {
+      write(path.join(local().chatsDir, chat, log), line(0));
+    }
+    const { copier, main, mainCopier } = hostCopierOverMain();
+    await copier.settled();
+    copier.chatTrashing(stayed);
+    copier.chatTrashing(went);
+    fs.renameSync(
+      path.join(local().chatsDir, went),
+      path.join(dir.path, "trashed"),
+    );
+
+    // The next run, with main's client and the copier still up.
+    installCopierFromMain(main, place());
+    fs.appendFileSync(path.join(local().chatsDir, stayed, log), line(1));
+    await mainCopier.settled();
+
+    expect(read(dataDir("chats", stayed, log))).toBe(line(0) + line(1));
+    expect(fs.existsSync(dataDir("chats", went))).toBe(false);
   });
 
   it("keeps the note of a chat going to the Trash again just after it was put back", async () => {

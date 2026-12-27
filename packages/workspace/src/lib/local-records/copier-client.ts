@@ -104,6 +104,24 @@ export function removeTrashedNote(machineDir: string, chat: string): void {
   });
 }
 
+/**
+ * Drops the note of each chat still in the local copy: the process trashing
+ * chats ended in the middle of its trash, before it moved, or of its put
+ * back, and before it has started again neither is under way. With its note
+ * the copier would leave the chat alone, sending and taking in nothing of
+ * it, for up to an hour (`TRASHING_MS` in `copier.ts`).
+ */
+export function dropUnfinishedTrashNotes(machineDir: string): void {
+  const { chatsDir, trashedDir } = localRecordsLayout(machineDir);
+  fs.mkdirSync(trashedDir, { recursive: true });
+  // oxlint-disable-next-line studio/no-sync-content-read -- the notes are in the local copy, on this computer's disk, and have to go before anything trashes a chat
+  for (const chat of fs.readdirSync(trashedDir)) {
+    if (fs.existsSync(path.join(chatsDir, chat))) {
+      fs.rmSync(path.join(trashedDir, chat), { force: true });
+    }
+  }
+}
+
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("30 seconds")];
 const CALL_WAIT_MS = ms("1 minute");
 /** A copier that ran this long before it ended starts again at the first delay. */
@@ -168,29 +186,12 @@ export class CopierClient implements RecordsCopier {
 
   /** Starts the copier, as the app launches. */
   start(): void {
-    this.#dropUnfinishedTrashNotes();
-    this.#startCopier();
-  }
-
-  /**
-   * Drops the note of each chat still in the local copy: the app ended in
-   * the middle of its trash, before it moved, or of its put back, and as
-   * the app launches neither is under way. With its note the copier would
-   * leave the chat alone, sending and taking in nothing of it.
-   */
-  #dropUnfinishedTrashNotes(): void {
-    const { chatsDir, trashedDir } = localRecordsLayout(this.#machineDir);
     try {
-      fs.mkdirSync(trashedDir, { recursive: true });
-      // oxlint-disable-next-line studio/no-sync-content-read -- the notes are in the local copy, on this computer's disk, and have to go before the copier starts
-      for (const chat of fs.readdirSync(trashedDir)) {
-        if (fs.existsSync(path.join(chatsDir, chat))) {
-          fs.rmSync(path.join(trashedDir, chat), { force: true });
-        }
-      }
+      dropUnfinishedTrashNotes(this.#machineDir);
     } catch (error) {
       this.#onError(error);
     }
+    this.#startCopier();
   }
 
   #startCopier(): void {

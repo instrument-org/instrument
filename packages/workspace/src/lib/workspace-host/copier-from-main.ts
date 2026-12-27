@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import {
+  dropUnfinishedTrashNotes,
   type RecordsCopier,
   removeTrashedNote,
   writeTrashedNote,
@@ -207,11 +208,17 @@ class CopierFromMain implements RecordsCopier {
  * Installs the host's records copier, which reaches main's one copier
  * client through `main` (`CopierFromMain`), before anything opens a chat or
  * a synced store, for the workspace and device `place` names. It hears from
- * main for as long as the link to main is open.
+ * main for as long as the link to main is open. The chats the run before
+ * this one ended in the middle of trashing are copied again from here on.
  */
 export function installCopierFromMain(
   main: MainClient,
   place: CopierPlace,
 ): void {
+  try {
+    dropUnfinishedTrashNotes(place.workspaceMachineDir);
+  } catch (error) {
+    console.warn("Could not drop the notes of unfinished trashes", error);
+  }
   installRecordsCopier(new CopierFromMain(main.copier, place));
 }

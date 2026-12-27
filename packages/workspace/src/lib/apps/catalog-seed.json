@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-27T14:42:35.000Z",
-  "entriesHash": "84c9f0ad0db5fac8",
+  "revision": "2026-12-27T17:57:23.000Z",
+  "entriesHash": "c8cfcabbcd732845",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1133,7 +1133,7 @@
     {
       "slug": "algolia",
       "name": "Algolia",
-      "tagline": "Search indices, records, and the analytics behind them.",
+      "tagline": "Indices, records, and search analytics.",
       "benefit": "look up records and see top searches",
       "description": "Algolia's MCP server reads the indices an app searches, the records inside them, and the analytics that say what people typed.",
       "domain": "algolia.com",
@@ -3065,7 +3065,7 @@
     {
       "slug": "atlassian",
       "name": "Atlassian",
-      "tagline": "Jira issues and Confluence pages over one sign-in.",
+      "tagline": "Jira issues and Confluence pages.",
       "benefit": "find Jira issues and search Confluence pages",
       "description": "Jira issues and Confluence pages over one sign-in.",
       "domain": "atlassian.net",
@@ -5167,7 +5167,7 @@
     {
       "slug": "box",
       "name": "Box",
-      "tagline": "Files, folders, and the metadata an enterprise drive keeps on them.",
+      "tagline": "Files, folders, and metadata.",
       "benefit": "search your files and folders",
       "description": "Box's MCP server is not reachable from here: it only accepts OAuth clients Box has issued in advance and refuses one registered on the spot. The way in is the REST API, with a developer token from a Box app or that app's own OAuth client.",
       "domain": "box.com",
@@ -5454,7 +5454,7 @@
     {
       "slug": "browserbase",
       "name": "Browserbase",
-      "tagline": "A cloud browser driven by describing the step, not the selector.",
+      "tagline": "Web tasks in a cloud browser.",
       "benefit": "run web tasks in a cloud browser",
       "description": "Browserbase runs headless browsers in the cloud. Its MCP server drives one through act, observe, and extract, so a page is worked in the words of what to do rather than in selectors that break.",
       "domain": "browserbase.com",
@@ -7227,7 +7227,7 @@
     {
       "slug": "clerk",
       "name": "Clerk",
-      "tagline": "Clerk SDK snippets for the framework in hand.",
+      "tagline": "Users and sign-in setup.",
       "benefit": "look up your users and set up sign-in",
       "description": "Clerk's MCP server signs in with the user's Clerk Dashboard account and acts as them, within their workspace role: it creates and configures applications, manages users, and sets up production instances, and it hands back SDK snippets for a task and framework. It never returns secret keys.",
       "domain": "clerk.com",
@@ -7393,7 +7393,7 @@
     {
       "slug": "cloudflare",
       "name": "Cloudflare",
-      "tagline": "Workers, bindings, docs, and observability over one sign-in.",
+      "tagline": "Workers, bindings, docs, and observability.",
       "benefit": "check your Workers and read their logs",
       "description": "Cloudflare runs a separate MCP server per product: Workers bindings, documentation, observability, Radar and more. Each registers a client on the spot and signs in with OAuth in the browser. The one server covering the whole API (https://mcp.cloudflare.com/mcp) is not one the directory sets up, so use a product-scoped one or the REST API, which takes an API token.",
       "domain": "cloudflare.com",
@@ -7903,7 +7903,7 @@
     {
       "slug": "consensus",
       "name": "Consensus",
-      "tagline": "Search the scientific literature and read what the papers found.",
+      "tagline": "Search scientific papers.",
       "benefit": "search peer-reviewed papers for answers",
       "description": "Consensus enables AI assistants to search through 200+ million peer-reviewed research papers from leading academic databases including Semantic Scholar, PubMed, and ArXiv.",
       "domain": "consensus.app",
@@ -8518,7 +8518,7 @@
     {
       "slug": "crossbeam",
       "name": "Crossbeam",
-      "tagline": "Account overlaps with your partners, and the pipeline they feed.",
+      "tagline": "Accounts you share with partners.",
       "benefit": "see which accounts you share with partners",
       "description": "Crossbeam compares your accounts against your partners' and reports where they overlap; its MCP server puts that comparison in reach of an agent.",
       "domain": "crossbeam.com",
@@ -10360,7 +10360,7 @@
     {
       "slug": "dropbox",
       "name": "Dropbox",
-      "tagline": "Files and folders, searched and read.",
+      "tagline": "Files and folders.",
       "benefit": "search your files and read what's in them",
       "examples": [
         "What files did I change this week?",
@@ -11019,7 +11019,7 @@
     {
       "slug": "enpass",
       "name": "Enpass",
-      "tagline": "Passwords kept on your own devices.",
+      "tagline": "Passwords and logins.",
       "description": "Enpass's password manager, whose vault stays on the person's devices or their own cloud storage. Added as its Chrome extension in Instrument's browser, which fills from the Enpass app on this computer.",
       "domain": "enpass.io",
       "interfaces": [
@@ -11735,7 +11735,7 @@
     {
       "slug": "fal",
       "name": "fal",
-      "tagline": "Run image, video, and audio models and collect the file.",
+      "tagline": "Image, video, and audio models.",
       "benefit": "find a model and run it to make images",
       "description": "fal hosts generative models behind one API; its MCP server finds a model, runs it, and returns what it produced.",
       "domain": "fal.ai",
@@ -17346,7 +17346,7 @@
     {
       "slug": "incident-io",
       "name": "incident.io",
-      "tagline": "Incidents, who responded, and what was left to do.",
+      "tagline": "Incidents, responders, and follow-ups.",
       "benefit": "check open incidents and who's responding",
       "description": "incident.io's MCP server reads live and past incidents, the responders on them, and the follow-up actions they left behind.",
       "domain": "incident.io",
@@ -20923,7 +20923,7 @@
     {
       "slug": "mermaid-chart",
       "name": "Mermaid Chart",
-      "tagline": "Mermaid diagrams, validated and rendered before they ship.",
+      "tagline": "Check and render Mermaid diagrams.",
       "benefit": "check and render your Mermaid diagrams",
       "description": "Mermaid Chart's MCP server validates a Mermaid diagram and renders it, searches the icon sets a diagram can draw from, and reads the syntax reference for the diagram type in hand. Every tool needs a Mermaid account; the free Basic tier is enough.",
       "domain": "mermaidchart.com",
@@ -21609,7 +21609,7 @@
     {
       "slug": "mixpanel",
       "name": "Mixpanel",
-      "tagline": "Events, funnels, and retention, asked for in plain words.",
+      "tagline": "Events, funnels, and retention.",
       "benefit": "run funnel and retention reports",
       "description": "Run segmentation, funnel, and retention analyses, explore your event taxonomy, manage Lexicon metadata, analyze session replays, and resolve data quality issues.",
       "domain": "mixpanel.com",
@@ -21836,7 +21836,7 @@
     {
       "slug": "mongodb",
       "name": "MongoDB Atlas",
-      "tagline": "Projects, clusters, and the database users on them.",
+      "tagline": "Projects, clusters, and database users.",
       "benefit": "check your clusters and database users",
       "description": "MongoDB's MCP server only accepts OAuth clients MongoDB has issued in advance. The way in is the Atlas Administration API with a service account, which manages projects, clusters, and database users.",
       "domain": "mongodb.com",
@@ -25033,7 +25033,7 @@
     {
       "slug": "paper",
       "name": "Paper",
-      "tagline": "The design canvas that is open right now, read and edited in place.",
+      "tagline": "Read and edit your designs.",
       "benefit": "read your open design and edit its layers",
       "description": "Paper's MCP server runs inside Paper Desktop rather than in the cloud, so it reaches the file open on this machine instead of an account somewhere. An agent reads the selection, the node tree, and the computed styles, writes HTML into an artboard, moves and restyles nodes, and exports PNG, SVG, or MP4. There is nothing to sign in to, and the free plan includes 100 MCP tool calls a week. Paper Desktop has to be running with a file open, which the app’s step checks before connecting.",
       "domain": "paper.design",
@@ -25489,7 +25489,7 @@
     {
       "slug": "peloton",
       "name": "Peloton",
-      "tagline": "Classes, and a training plan built out of them.",
+      "tagline": "Classes and training plans.",
       "benefit": "search classes and schedule them into a plan",
       "description": "Peloton's MCP server searches the class catalog and schedules what it finds into a training plan.",
       "domain": "onepeloton.com",
@@ -26590,7 +26590,7 @@
     {
       "slug": "posthog",
       "name": "PostHog",
-      "tagline": "Product analytics, asked in plain words.",
+      "tagline": "Product analytics and feature flags.",
       "benefit": "check your analytics and feature flags",
       "description": "PostHog's MCP server exposes 50+ tools: run HogQL, build insights and dashboards, manage feature flags. Agents can answer 'what changed in signups last week?' against real product data.",
       "domain": "posthog.com",
@@ -26978,7 +26978,7 @@
     {
       "slug": "productboard",
       "name": "Productboard",
-      "tagline": "Customer insights, features, and the roadmap over them.",
+      "tagline": "Customer insights, features, and roadmaps.",
       "benefit": "read customer notes and check your roadmap",
       "description": "Productboard's MCP server reads the notes customers sent, the features they were attached to, and the roadmap that ordered them.",
       "domain": "productboard.com",
@@ -30598,7 +30598,7 @@
     {
       "slug": "shopify",
       "name": "Shopify",
-      "tagline": "Storefronts and commerce data, GraphQL-first.",
+      "tagline": "Orders, products, and storefronts.",
       "benefit": "look up your orders and update products",
       "description": "Shopify is GraphQL-first: the Admin API for store management and the Storefront API for shopping experiences. Agents authenticate with per-store access tokens from a custom app.",
       "domain": "shopify.com",
@@ -39509,7 +39509,7 @@
     {
       "slug": "xero",
       "name": "Xero",
-      "tagline": "Invoices, bills, and the ledger behind them.",
+      "tagline": "Invoices, bills, and ledgers.",
       "benefit": "find your invoices and bills",
       "description": "Xero authenticates every path, its MCP server included, with an OAuth client from an app registered in Xero's developer portal, which the sign-in card cannot be. There is no API key. Reachable as a web app: the user signs in to the site in Instrument's browser and a task works there.",
       "domain": "xero.com",

@@ -181,6 +181,9 @@ export interface BrowserEntry {
   // page is a popup has no `<webview>`, and main places the view where the
   // renderer shows the tab (`placePopup`). Null for every other tab.
   popupView: null | WebContentsView;
+  // The slot showing the popup's tab, as the renderer last placed it, kept
+  // while its page in full screen stands over the whole window instead.
+  popupSlot: null | { height: number; width: number; x: number; y: number };
   // The guest `<webview>`'s WebContents, bound in `did-attach-webview`. Null
   // between createTarget (which records the entry + asks the renderer to mount
   // a guest) and the attach completing.
@@ -240,6 +243,7 @@ export function createEntry({
     agentDownloads: new Set(),
     phase: "pending",
     popupView: null,
+    popupSlot: null,
     putAway: false,
     returnTo,
     shown: false,

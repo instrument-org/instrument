@@ -1,7 +1,8 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { WorkDirSchema } from "../../schemas/paths";
@@ -317,6 +318,24 @@ describe("bookmarks add", () => {
       "Bookmarked "plan #2.md" in All Bookmarks.
       "
     `);
+  });
+
+  it("keeps a file's app address under home as the folder it leads to", async () => {
+    const home = vi.spyOn(os, "homedir").mockReturnValue(chatFolder);
+    try {
+      const result = await run({}, "add", "instrument://file/~/notes");
+
+      expect(result.exitCode).toBe(0);
+      expect(asked).toEqual([
+        {
+          title: "notes",
+          type: "add",
+          url: `${pathToFileURL(path.join(chatFolder, "notes")).href}/`,
+        },
+      ]);
+    } finally {
+      home.mockRestore();
+    }
   });
 
   it("says where an address kept already is", async () => {

@@ -273,6 +273,8 @@ function isUsableName(name: string) {
     name.length <= 255 &&
     !name.startsWith(".") &&
     !name.includes("/") &&
+    // A separator on Windows, where a name with one would move the item.
+    !(process.platform === "win32" && name.includes("\\")) &&
     !name.includes("\0")
   );
 }

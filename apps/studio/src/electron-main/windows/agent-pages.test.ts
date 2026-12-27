@@ -47,6 +47,8 @@ const main = vi.hoisted(() => ({
   /** The pages with a guest up, each with what hears it. */
   guests: new Map<string, EventEmitter>(),
   isQuitting: false,
+  /** Whether the window a page is in is still there as the page goes. */
+  isPageWindowThere: true,
   isWindowOpen: true,
   /** The pages a tab's guest was made for in main, by the tab's id. */
   madeForTabs: [] as string[],
@@ -189,6 +191,7 @@ vi.mock("@/electron-main/browser-view/manager", () => {
           ? (main.navigates.get(url!) as Navigated)()
           : Promise.resolve({}),
     },
+    isInWindow: () => main.isPageWindowThere,
     onTargetDestroyed,
     whenAgentPageOpens: (placeOf: unknown) => {
       main.placeOf = placeOf;
@@ -230,6 +233,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   main.groups = {};
   main.guests.clear();
+  main.isPageWindowThere = true;
   main.isQuitting = false;
   main.isWindowOpen = true;
   main.madeForTabs = [];
@@ -560,6 +564,7 @@ describe("what an agent's page opens", () => {
     it.each([
       ["the app quits", { isQuitting: true }],
       ["a window open since is to close it", { isWindowOpen: true }],
+      ["the last window ends it as it closes", { isPageWindowThere: false }],
     ])("keeps its tab where %s", (_label, since) => {
       const page = new Emitter();
       main.guests.set(browserTargetOf(popup), page);

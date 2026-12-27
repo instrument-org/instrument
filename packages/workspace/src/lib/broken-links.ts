@@ -3,9 +3,11 @@ import {
   instrumentLinkOf,
   isInstrumentAddress,
   outsideLinkOf,
+  pathOfFileLink,
   projectOfLink,
 } from "@instrument-org/shared";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { ChatIdSchema, type ChatId } from "../schemas/chat-id";
@@ -98,7 +100,10 @@ function readTarget(
   if (isInstrumentAddress(href)) {
     const filePath = filePathOfInstrumentLink(href);
     if (filePath !== undefined) {
-      return { opens: "file", path: filePath };
+      return {
+        opens: "file",
+        path: pathOfFileLink(filePath, os.homedir(), path),
+      };
     }
     const link = instrumentLinkOf(href);
     if (link) {

@@ -142,10 +142,26 @@ function namedTargetOf(address: string): AddressTarget | undefined {
   if (link) {
     return { href: link.href, kind: "screen" };
   }
+  const linkPath = filePathOfInstrumentLink(address);
   return pathTarget(
-    filePathOfInstrumentLink(address) ??
-      onlyPathOfFilesLink(address, homeDir()),
+    linkPath === undefined
+      ? onlyPathOfFilesLink(address, homeDir())
+      : hostPathOfLinkPath(linkPath),
   );
+}
+
+/**
+ * The path an `instrument://file/` address names as the computer spells it,
+ * as `hostPathOfFileUrl` reads a `file:` address's: a Windows path without
+ * the leading slash the link form puts in front of its drive letter, and
+ * `~` read as home.
+ */
+function hostPathOfLinkPath(linkPath: string): string {
+  const drive = /^\/([a-z]:)(\/.*)?$/i.exec(linkPath);
+  if (drive) {
+    return `${drive[1] ?? ""}${(drive[2] ?? "/").replaceAll("/", "\\")}`;
+  }
+  return expandHomePath(linkPath.replace(/^\/(?=~(?:\/|$))/, ""), homeDir());
 }
 
 /**

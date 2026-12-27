@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 /**
  * An inline field for renaming something, which closes once `onSave` is
  * done; `onSave` has the new name showing by then, so the old one never
- * shows again between the two. A blank name is no name and keeps the field
- * open, unless `allowsBlank`, where it is saved as `""`.
+ * shows again between the two. A blank name is no name: Return keeps the
+ * field open and leaving it puts the name back, unless `allowsBlank`, where
+ * it is saved as `""`.
  */
 export function useInlineRename({
   allowsBlank = false,
@@ -20,6 +21,9 @@ export function useInlineRename({
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
+  // Set at once, where `isSaving` waits for a render: the field Return
+  // disables loses focus, and its blur would save a second time.
+  const savingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (!isEditing && editValue !== value) {
@@ -43,9 +47,15 @@ export function useInlineRename({
     setEditValue(value);
   };
 
-  const save = async () => {
+  const save = async ({ isLeaving = false } = {}) => {
+    if (savingRef.current) {
+      return;
+    }
     const next = editValue.trim();
     if (!next && !allowsBlank) {
+      if (isLeaving) {
+        cancel();
+      }
       return;
     }
 
@@ -54,12 +64,14 @@ export function useInlineRename({
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
     if (await succeeds(() => onSave(next))) {
       setIsEditing(false);
     } else {
       setEditValue(value);
     }
+    savingRef.current = false;
     setIsSaving(false);
   };
 
@@ -68,7 +80,7 @@ export function useInlineRename({
     inputProps: {
       disabled: isSaving,
       onBlur: () => {
-        void save();
+        void save({ isLeaving: true });
       },
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
         setEditValue(e.target.value);

@@ -2,7 +2,9 @@ import {
   filePathOfInstrumentLink,
   instrumentLinkOf,
   isInstrumentAddress,
+  pathOfFileLink,
 } from "@instrument-org/shared";
+import os from "node:os";
 import nodePath from "node:path";
 import { z } from "zod";
 
@@ -29,6 +31,7 @@ import {
 import { agentPathOfFileUrl, fileUrlOfHostPath } from "../local-page-address";
 import { getWorkspaceConfig } from "../workspace-config";
 import { hostPathOf } from "../workspace-fs-layout";
+import { shellPath } from "../shell-path";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
 import {
   type CapabilityContext,
@@ -280,9 +283,14 @@ async function keptAddressOf(
     return { title: "", url: arg };
   }
   if (isInstrumentAddress(arg)) {
+    // A file's app address keeps the file its path leads to, in the
+    // shell's spelling.
     const path = filePathOfInstrumentLink(arg);
     if (path !== undefined) {
-      return keptAddressOf(path, ctx);
+      return keptAddressOf(
+        shellPath(pathOfFileLink(path, os.homedir(), nodePath)),
+        ctx,
+      );
     }
     const link = instrumentLinkOf(arg);
     return link === undefined || link.kind === "tab" || link.kind === "group"

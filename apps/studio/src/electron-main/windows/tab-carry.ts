@@ -1250,6 +1250,17 @@ async function takeStrip(
 ): Promise<TabCarryEnd> {
   const { from, fromId, isOnlyTab, moving, point } = ending;
   await leaveOthersBehind(ending);
+  // That window closed while the others were left behind: the tab stands
+  // alone where it is, as a tab let go in the open does.
+  if (target.isDestroyed()) {
+    tellWhatItHolds(ending, {
+      recentlyClosed: [],
+      selectedId: moving.tab.id,
+      tabs: [moving.tab],
+    });
+    void placeWhenDrawn(ending, undefined, [moving.tab]);
+    return { kind: "keepsTab" };
+  }
   const targetModel = keptTabsOf(targetId);
   const tabs = targetModel.tabs.filter((each) => each.id !== moving.tab.id);
   tabs.splice(landsAt ?? tabs.length, 0, moving.tab);

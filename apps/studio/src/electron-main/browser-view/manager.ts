@@ -229,6 +229,7 @@ import {
 } from "./popup-agent-overlay";
 import {
   forwardPopupEvents,
+  leavePopupFullScreen,
   placePopupView,
   popupState,
   publishPopupState,
@@ -428,6 +429,9 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     listener: () => void,
   ) => () => void;
+  // Whether the window a target is in is still there: false as the window
+  // ends the page of a popup it shows, true as the popup closes itself.
+  isInWindow: (targetId: BrowserTargetId) => boolean;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -745,6 +749,8 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return [...liveHosts].find((host) => host.id === id) ?? null;
   };
+  const isHostLive = (id: null | number) =>
+    [...liveHosts].some((host) => host.id === id);
   const liveGuestOf = (targetId: BrowserTargetId) => {
     const guest = entries.get(targetId)?.webContents;
     return guest && !guest.isDestroyed() ? guest : null;
@@ -1931,9 +1937,16 @@ function createBrowserViewManager(): BrowserViewManager {
       entry.lastAgentCommandAt = opener.lastAgentCommandAt;
     }
     entry.disposers.add(() => {
-      window?.contentView.removeChildView(view);
-      if (!popup.isDestroyed()) {
-        popup.close();
+      // The window it is in now, which a move may have changed.
+      const now = hostOf(targetId);
+      try {
+        if (now && !now.isDestroyed()) {
+          BrowserWindow.fromWebContents(now)?.contentView.removeChildView(view);
+        }
+      } finally {
+        if (!popup.isDestroyed()) {
+          popup.close();
+        }
       }
     });
     entries.set(targetId, entry);
@@ -1947,11 +1960,20 @@ function createBrowserViewManager(): BrowserViewManager {
     // request carried (`page-identity.ts`) rather than the default.
     ensureDebuggerAttached(entry);
     forwardPopupEvents(targetId, popup);
+    popup.on("enter-html-full-screen", () => {
+      settlePopup(entry);
+    });
+    popup.on("leave-html-full-screen", () => {
+      settlePopup(entry);
+    });
     popup.once("destroyed", () => {
-      publisher.publish("browser.popup-closed", {
-        openerId: opener.targetId,
-        targetId,
-      });
+      // Ended with its window, its tab stays for when the window comes back.
+      if (isHostLive(entry.hostId)) {
+        publisher.publish("browser.popup-closed", {
+          openerId: opener.targetId,
+          targetId,
+        });
+      }
     });
     notifyEntriesChanged();
     if (place) {
@@ -2002,6 +2024,17 @@ function createBrowserViewManager(): BrowserViewManager {
     const hostWindow = BrowserWindow.fromWebContents(host);
     if (hostWindow) {
       resyncPagesAfterFullScreen(hostWindow);
+      hostWindow.on("resize", () => {
+        for (const entry of entries.values()) {
+          if (
+            entry.popupView &&
+            entry.hostId === host.id &&
+            isInFullScreen(entry)
+          ) {
+            settlePopup(entry);
+          }
+        }
+      });
       hostWindow.on("focus", () => {
         frontHost = host;
       });
@@ -2028,9 +2061,10 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // A guest not yet mounted goes to a window that can mount it; one that
       // was is gone with its window, and comes back when its tab is shown.
-      // A spare was its window's alone, and goes with it either way.
+      // A spare was its window's alone, and goes with it either way, as does
+      // a popup, whose page no tab can load again.
       for (const entry of entries.values()) {
-        if (entry.hostId === host.id && entry.spare) {
+        if (entry.hostId === host.id && (entry.spare || entry.popupView)) {
           destroyEntry(entries, entry.targetId);
         } else if (entry.hostId === host.id && !hasGuest(entry)) {
           entry.hostId = null;
@@ -2318,6 +2352,38 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * Puts a popup's view over the slot showing its tab, or over its whole
+   * window while its page is in HTML full screen: Electron stands a
+   * `<webview>` over the window then, and leaves a view where it is.
+   */
+  function settlePopup(entry: BrowserEntry) {
+    const { popupSlot: slot, popupView: view } = entry;
+    // The entry's page, which is the view's while both are there: a
+    // destroyed view's own can be gone.
+    const page = entry.webContents;
+    if (!view || !page || page.isDestroyed()) {
+      return;
+    }
+    const host = isInFullScreen(entry) ? hostOf(entry.targetId) : null;
+    const window =
+      host && !host.isDestroyed() ? BrowserWindow.fromWebContents(host) : null;
+    if (slot && window) {
+      const [width = 0, height = 0] = window.getContentSize();
+      placePopupView(view, { height, width, x: 0, y: 0 });
+    } else {
+      placePopupView(view, slot);
+    }
+    popupOverlays
+      .get(entry.targetId)
+      ?.place(view.getVisible() ? view.getBounds() : null);
+  }
+
+  function isInFullScreen(entry: BrowserEntry) {
+    const page = entry.webContents;
+    return page !== null && (guests.get(page.id)?.htmlFullScreen ?? false);
+  }
+
+  /**
    * A guest of another window's, brought to this one. A guest cannot change
    * the renderer it is attached to, so this is a fresh guest that reloads its
    * page, with its history, in place of the one that goes.
@@ -2337,7 +2403,12 @@ function createBrowserViewManager(): BrowserViewManager {
     const fromWindow =
       from && !from.isDestroyed() ? BrowserWindow.fromWebContents(from) : null;
     fromWindow?.contentView.removeChildView(view);
+    // The overlay is the old window's; the new one lays its own.
+    const overlay = popupOverlays.get(entry.targetId);
+    popupOverlays.delete(entry.targetId);
+    overlay?.close();
     view.setVisible(false);
+    entry.popupSlot = null;
     window.contentView.addChildView(view);
     entry.hostId = webContentsId;
     notifyEntriesChanged();
@@ -3343,6 +3414,7 @@ function createBrowserViewManager(): BrowserViewManager {
       };
     },
     onTargetDestroyed,
+    isInWindow: (targetId) => hostOf(targetId) !== null,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {
@@ -3442,12 +3514,10 @@ function createBrowserViewManager(): BrowserViewManager {
         : null;
     },
     placePopup: (targetId, bounds) => {
-      const view = entries.get(targetId)?.popupView;
-      if (view && !view.webContents.isDestroyed()) {
-        placePopupView(view, bounds);
-        popupOverlays
-          .get(targetId)
-          ?.place(view.getVisible() ? view.getBounds() : null);
+      const entry = entries.get(targetId);
+      if (entry?.popupView) {
+        entry.popupSlot = bounds;
+        settlePopup(entry);
       }
     },
     overlayPopup: (targetId, look, onDismiss) => {
@@ -3541,6 +3611,10 @@ function createBrowserViewManager(): BrowserViewManager {
           } else {
             entry.parkedAt = Date.now();
             keysForWindow.letGo(targetId);
+            // As the pool does for a `<webview>` it parks.
+            if (entry.popupView && entry.webContents && isInFullScreen(entry)) {
+              leavePopupFullScreen(entry.webContents);
+            }
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,

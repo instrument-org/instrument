@@ -20,6 +20,9 @@ import Store, {
 
 type Shape = { list: string[]; name: string };
 
+/** Kept from before any test's fake timers. */
+const setTimeoutNow = setTimeout;
+
 let dir = "";
 let reads = 0;
 
@@ -191,6 +194,31 @@ describe("remembering reads", () => {
       await removed.mock.results[0]?.value;
       removed.mockRestore();
       expect(onDisk(store)).toMatchObject({ name: "third" });
+    });
+
+    it("writes again after a write that failed", async () => {
+      const store = open();
+      const rename = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+        throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      });
+      const removed = vi.spyOn(fs.promises, "rm");
+      store.set("name", "second");
+      vi.advanceTimersByTime(STORE_WRITE_DELAY_MS);
+      await vi.waitFor(() => {
+        expect(removed).toHaveBeenCalled();
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(rename).toHaveBeenCalledOnce();
+      removed.mockRestore();
+
+      // Long enough for any wait before the next try.
+      for (let each = 0; each < 20; each += 1) {
+        vi.advanceTimersByTime(60_000);
+        await new Promise((resolve) => setTimeoutNow(resolve, 5));
+      }
+      rename.mockRestore();
+
+      expect(onDisk(store)).toMatchObject({ name: "second" });
     });
 
     it("writes the bytes electron-store's own write does", async () => {

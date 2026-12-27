@@ -1,4 +1,5 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -817,6 +818,26 @@ describe("window show, for something new", () => {
       show: true,
       target: { kind: "path", path: "/Users/me/Instrument/report.md" },
     });
+  });
+
+  it("opens a file's app address under home at the file it leads to", async () => {
+    const home = vi.spyOn(os, "homedir").mockReturnValue("/Users/me");
+    try {
+      const result = await run(
+        {},
+        "show",
+        "instrument://file/~/Instrument/report.md",
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(asked[0]?.action).toEqual({
+        kind: "open",
+        show: true,
+        target: { kind: "path", path: "/Users/me/Instrument/report.md" },
+      });
+    } finally {
+      home.mockRestore();
+    }
   });
 
   it("refuses an app address that names nothing", async () => {

@@ -1,5 +1,7 @@
 import type { WebContents, WebContentsView } from "electron";
 
+import { noop } from "radashi";
+
 import { publisher } from "@/electron-main/rpc/publisher";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/electron";
@@ -88,6 +90,22 @@ export function forwardPopupEvents(
   page.on("found-in-page", (_event, result) => {
     send({ detail: { result }, name: "found-in-page" });
   });
+}
+
+/**
+ * The isolated world a popup's page is taken out of full screen from, so the
+ * page cannot refuse.
+ */
+const FULL_SCREEN_WORLD = 1083;
+
+/** Takes a popup's page no slot shows out of HTML full screen. */
+export function leavePopupFullScreen(page: WebContents): void {
+  // Fails only for a page going away, or one that has left it already.
+  page
+    .executeJavaScriptInIsolatedWorld(FULL_SCREEN_WORLD, [
+      { code: "document.exitFullscreen()" },
+    ])
+    .catch(noop);
 }
 
 /**

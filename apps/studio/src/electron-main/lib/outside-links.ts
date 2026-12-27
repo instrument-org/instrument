@@ -1,5 +1,6 @@
 import {
   type FileLink,
+  fromHome,
   isInstrumentAddress,
   isOutsideLinkHost,
   type OutsideTab,
@@ -23,7 +24,6 @@ import { hostPathOfUrlPath } from "./computer-files";
 import { isFromInternet } from "./download-mark";
 import { logger } from "./electron-logger";
 import { fetchHostedPage, keepHostedPage } from "./hosted-page";
-import { fromHome } from "./link-home";
 import { isRefusedFile } from "./refused-files";
 import { hostClient } from "./workspace-host-client";
 

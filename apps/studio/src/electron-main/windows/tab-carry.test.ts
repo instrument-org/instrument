@@ -1372,6 +1372,25 @@ describe("a tab moved from a menu", () => {
     expect(closeEmptiedWindow).toHaveBeenCalledWith(other);
   });
 
+  it("leaves its strip settled when that window closes before the spare is up", async () => {
+    const spare = openedOnlyNow();
+    const moved = moveTabNow({
+      isOnlyTab: false,
+      moving: withUsedPage(),
+      to: { id: "other", kind: "window" },
+      webContentsId: 1,
+    }).catch(() => undefined);
+    other.destroyed = true;
+    other.isFullScreen = () => {
+      throw new Error("Object has been destroyed");
+    };
+    spare.comeUp();
+    await settle();
+    await moved;
+
+    expect(lastViewOf(1)?.kind).toBe("row");
+  });
+
   it("does nothing where that window has gone", async () => {
     await expect(
       moveTab(moving(), { id: "gone", kind: "window" }),

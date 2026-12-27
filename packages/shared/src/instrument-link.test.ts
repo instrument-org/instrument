@@ -10,6 +10,7 @@ import {
   instrumentUrlOf,
   isOutsideLinkHost,
   OUTSIDE_FILES_MAX,
+  pathOfFileLink,
   GROUP_NAME_MAX,
   OUTSIDE_WORDS_MAX,
   onlyFileOfFilesLink,
@@ -209,6 +210,17 @@ describe("filePathOfInstrumentLink", () => {
   });
 });
 
+describe("pathOfFileLink", () => {
+  it.each([
+    ["~ on macOS", "/~/a.md", "/Users/sam", "/", "/Users/sam/a.md"],
+    ["~ on Windows", "/~/a.md", "C:\\Users\\sam", "\\", "C:/Users/sam/a.md"],
+    ["a drive letter", "/C:/a.md", "C:\\Users\\sam", "\\", "C:/a.md"],
+    ["someone else's home", "/~sam/a.md", "/Users/me", "/", "/~sam/a.md"],
+  ])("reads %s", (_case, linkPath, home, sep, expected) => {
+    expect(pathOfFileLink(linkPath, home, { sep })).toBe(expected);
+  });
+});
+
 describe("fileLinkOf", () => {
   it.each([
     [
@@ -267,6 +279,15 @@ describe("onlyFileOfFilesLink", () => {
   ])("%s", (url, file) => {
     expect(onlyFileOfFilesLink(url, "/Users/sam")).toEqual(file);
   });
+});
+
+it("reads ~ from home in a files link whose value is a file address", () => {
+  expect(
+    onlyFileOfFilesLink(
+      "instrument://files?path=instrument%3A%2F%2Ffile%2F~%2Fx.html%3Fframe%3D2",
+      "/Users/sam",
+    ),
+  ).toEqual({ path: "/Users/sam/x.html", place: "?frame=2" });
 });
 
 describe("onlyPathOfFilesLink", () => {

@@ -5,6 +5,7 @@ import ms from "ms";
 
 import { cloneOrCopyFile } from "../clone-or-copy-file";
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
+import { highestSeqOn } from "../records/read-lines";
 import { tailHash } from "../records/record-writer";
 import {
   keptByNameOnly,
@@ -293,6 +294,12 @@ const CLEARED_SUFFIX = ".cleared";
 /** The name a folder's copy of `name` is kept under when it moved on its own: read as a copy of `name` by every build. */
 function asideName(name: string, at: number): string {
   return name.replace(/\.jsonl$/, `-aside-${at.toString(36)}.jsonl`);
+}
+
+/** Whether `name` is one this device's file of the kind was set aside under ({@link asideName}). */
+function isOwnAside(kind: CopiedKind, name: string): boolean {
+  const original = name.replace(/-aside-[0-9a-z]+\.jsonl$/, ".jsonl");
+  return original !== name && kind.isOwn(original);
 }
 
 export class RecordsCopy implements DevicesCopy {
@@ -967,10 +974,12 @@ export class RecordsCopy implements DevicesCopy {
    * of one appended to.
    */
   async #putBackKept(file: string, kept: string): Promise<void> {
+    const kind = this.#kindOf(file)?.kind;
     await mergeFile(
       kept,
       path.join(this.localDir, file),
-      this.#kindOf(file)?.kind.mode ?? "lines",
+      kind?.mode ?? "lines",
+      kind?.diverged,
     );
   }
 
@@ -1905,11 +1914,16 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    await placeNew(
+    const placed = await placeNew(
       this.localPath(file),
       (temp) => this.#copyFromFolder(file, temp, stats.size),
       this.#makeLocalDir,
     );
+    // Written here meanwhile: that is the file, still to be sent.
+    if (!placed) {
+      this.wrote(file);
+      return "same";
+    }
     const bytes = await fs.promises.readFile(this.localPath(file));
     this.#positions.set(file, { size: bytes.length, tail: wholeHash(bytes) });
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
@@ -2257,7 +2271,7 @@ export class RecordsCopy implements DevicesCopy {
           }
           const file = path.posix.join(group, kind.folder, base);
           if (
-            once
+            once || isOwnAside(kind, base)
               ? this.#positions.get(file) === undefined &&
                 this.#takenIn.get(file) === undefined
               : kind.isOwn(base)
@@ -2340,7 +2354,7 @@ export class RecordsCopy implements DevicesCopy {
       return;
     }
     const mode = found.kind.mode ?? "lines";
-    if (mode === "once") {
+    if (mode === "once" || isOwnAside(found.kind, found.name)) {
       return this.#sendOnce(file);
     }
     if (!this.#isOwnFile(found.group, found.kind, found.name)) {
@@ -2559,7 +2573,8 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * A file written once, put in the folder where it lacks it, cloned where
+   * A file written once, or one set aside as two folders of a group merged
+   * (`mergeFile`), put in the folder where it lacks it, cloned where
    * the volume can, through a temporary file and a rename so no reader
    * there sees part of it.
    */
@@ -3014,25 +3029,33 @@ async function makeDirs(dir: string): Promise<void> {
  * one, never over one that appeared meanwhile: a write here that got in
  * first is kept, and sending settles the two. The file is on disk before
  * it takes its name, so one a power loss cut short is never read as whole.
- * `makeDir` makes its folder.
+ * `makeDir` makes its folder. False when one was there first.
  */
 async function placeNew(
   file: string,
   fill: (temp: string) => Promise<void>,
   makeDir: (dir: string) => Promise<void> = makeDirs,
-): Promise<void> {
+): Promise<boolean> {
   await makeDir(path.dirname(file));
   const temp = tempBeside(file);
   try {
     await fill(temp);
     await syncFile(temp);
-    await fs.promises.link(temp, file).catch((error: unknown) => {
-      if (
-        !(error instanceof Error && "code" in error && error.code === "EEXIST")
-      ) {
-        throw error;
-      }
-    });
+    return await fs.promises.link(temp, file).then(
+      () => true,
+      (error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "EEXIST"
+          )
+        ) {
+          throw error;
+        }
+        return false;
+      },
+    );
   } finally {
     await fs.promises.rm(temp, { force: true });
   }
@@ -3066,12 +3089,16 @@ async function replaceFile(
 
 /**
  * Merges one file into another: the whole of it where `to` lacks it or it
- * is rewritten whole, the lines `to` lacks of one appended to.
+ * is rewritten whole, the lines `to` lacks of one appended to. Lines whose
+ * `seq` is not above every one in `to` go where the kind's `diverged` says:
+ * appended for `merge`, and for `set-aside` kept whole beside `to` under
+ * {@link asideName}, since a read of `to` would skip them.
  */
 async function mergeFile(
   from: string,
   to: string,
   mode: "lines" | "once" | "whole",
+  diverged: CopiedKind["diverged"] = "merge",
 ): Promise<void> {
   const theirs = await fs.promises.readFile(from);
   const mine = await readIfThere(to);
@@ -3080,12 +3107,34 @@ async function mergeFile(
   } else if (mode === "whole") {
     await replaceFile(to, theirs);
   } else if (mode === "lines") {
-    const missing = startsWith(theirs, mine)
-      ? [theirs.subarray(mine.length)]
-      : linesMissing(wholeLines(theirs), [mine]);
-    if (missing.some((bytes) => bytes.length > 0)) {
-      await fs.promises.appendFile(to, Buffer.concat(missing));
+    if (startsWith(theirs, mine)) {
+      if (theirs.length > mine.length) {
+        await fs.promises.appendFile(to, theirs.subarray(mine.length));
+      }
+      return;
     }
+    const missing = linesMissing(wholeLines(theirs), [mine]);
+    if (missing.length === 0) {
+      return;
+    }
+    const lastSeq = highestSeqOn(mine);
+    if (
+      diverged === "set-aside" &&
+      to.endsWith(".jsonl") &&
+      missing.some((line) => highestSeqOn(line) <= lastSeq)
+    ) {
+      let at = Date.now();
+      const asideOf = (when: number) =>
+        path.join(path.dirname(to), asideName(path.basename(to), when));
+      while (await exists(asideOf(at))) {
+        at += 1;
+      }
+      await placeNew(asideOf(at), (temp) =>
+        fs.promises.writeFile(temp, wholeLines(theirs)),
+      );
+      return;
+    }
+    await fs.promises.appendFile(to, Buffer.concat(missing));
   }
 }
 
@@ -3103,12 +3152,18 @@ async function mergeFolder(
     (each) => kindOf(each)?.kind.keepsSystemFiles === true,
   )) ?? []) {
     const found = kindOf(name);
-    const mode = name.endsWith(CLEARED_SUFFIX)
+    const isCleared = name.endsWith(CLEARED_SUFFIX);
+    const mode = isCleared
       ? "lines"
       : found
         ? (found.kind.mode ?? "lines")
         : "once";
-    await mergeFile(path.join(from, name), path.join(to, name), mode);
+    await mergeFile(
+      path.join(from, name),
+      path.join(to, name),
+      mode,
+      isCleared ? "merge" : found?.kind.diverged,
+    );
   }
   await moveLeftovers(from, to);
   await fs.promises.rm(from, { force: true, recursive: true });
@@ -3174,8 +3229,10 @@ async function entriesUnder(
 /**
  * Moves every entry of one local folder of a chat's into another and
  * removes it, losing nothing of either: an entry `to` lacks is moved there
- * as it is (a link as a link); a log `isLog` names, or a note of cleared
- * lines, gets the lines `to` lacks of it appended; an entry the same in
+ * as it is (a link as a link); a note of cleared lines gets the lines `to`
+ * lacks of it appended, and a log `isLog` names gets them appended where
+ * they read after `to`'s and is kept beside it as a copy where they would
+ * not (`mergeFile`); an entry the same in
  * both goes; and where the two differ, `from`'s takes the name and `to`'s
  * is kept under `asidesDir` by its path there, as `#keepAside` keeps one.
  */
@@ -3211,7 +3268,12 @@ export async function mergeFolderKeepingBoth(
     }
     if (entry.isFile() && there.isFile()) {
       if (isLog(entry.name) || entry.name.endsWith(CLEARED_SUFFIX)) {
-        await mergeFile(source, target, "lines");
+        await mergeFile(
+          source,
+          target,
+          "lines",
+          isLog(entry.name) ? "set-aside" : "merge",
+        );
         continue;
       }
       const [mine, theirs] = await Promise.all([

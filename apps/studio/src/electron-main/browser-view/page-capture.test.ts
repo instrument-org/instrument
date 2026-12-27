@@ -35,6 +35,9 @@ vi.mock("@/electron-main/stores/workspace/site-capture", () => ({
 }));
 vi.mock("./guest-registry", () => ({
   guests: { get: (id: number) => mocks.records.get(id) },
+  hostOfGuest: (contents: { hostWebContents?: unknown }) =>
+    contents.hostWebContents ?? null,
+  isTabGuest: (record?: { role?: string }) => record?.role === "webview",
 }));
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
 

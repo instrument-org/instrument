@@ -91,7 +91,11 @@ type SessionMachineEvent =
   | { ids: string[]; type: "dropWhenDone" }
   | { type: "done" }
   | { type: "error"; value: { message: string } }
-  | { type: "runTurn" };
+  | {
+      /** The model the turn runs on, as `addMessage`'s. */
+      model: AIGatewayModel.Type;
+      type: "runTurn";
+    };
 
 export const sessionMachine = setup({
   actions: {
@@ -537,7 +541,10 @@ export const sessionMachine = setup({
       }),
     },
     runTurn: {
-      actions: assign({ runRequested: true }),
+      actions: assign({
+        model: ({ event }) => event.model,
+        runRequested: true,
+      }),
     },
     // Taken only while the agent runs (`Agent.Running`); anywhere else the
     // sender finds it not taken and sends it as any other message.
@@ -573,12 +580,18 @@ export const sessionMachine = setup({
       initial: "Running",
 
       on: {
+        // The agent stays up after its turn, so it is stopped here: a message
+        // sent before the next turn starts is not for it.
         "agent.done": {
-          actions: ({ event }) => {
-            if (event.value.error) {
-              report(event.value.error);
-            }
-          },
+          actions: [
+            ({ event }) => {
+              if (event.value.error) {
+                report(event.value.error);
+              }
+            },
+            "forceStopAgent",
+            "clearAgentRef",
+          ],
           target: ".AgentDone",
         },
         // A stop of a running turn, the person's, the agent's `task stop` or
@@ -874,7 +887,12 @@ export const sessionMachine = setup({
               event.output !== undefined && context.runRequested,
             target: "Agent",
           },
-          { target: "Done" },
+          // Nothing to run over, or a stop called the run off; a message sent
+          // meanwhile is still queued.
+          {
+            actions: assign({ runRequested: false }),
+            target: "ProcessingQueuedMessages",
+          },
         ],
         onError: {
           actions: "assignEventError",

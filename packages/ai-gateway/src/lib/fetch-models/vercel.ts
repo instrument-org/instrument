@@ -19,7 +19,9 @@ import { listedModels, type OnDropped, readModels } from "./read-models";
 // to the disk cache instead of blocking startup.
 const MODELS_FETCH_TIMEOUT = ms("15 seconds");
 
-const modelsCache = createResultCache<AIGatewayModel.Type[]>();
+// The gateway's list as it sent it, by key: what is made of it names the
+// connection, which a key removed and added again is a new one of.
+const listsCache = createResultCache<unknown[]>();
 
 const ModelSchema = z.object({
   id: z.string(),
@@ -36,46 +38,14 @@ export function fetchModelsForVercel(
   return Result.gen(function* () {
     const metadata = getProviderMetadata(config.type);
     const cacheKey = `vercel-models-${config.apiKey}`;
-    const cachedModels = modelsCache.get(cacheKey);
-
-    if (cachedModels !== undefined) {
-      return cachedModels;
-    }
-
-    // The gateway client checks its list whole, so it is handed an empty one,
-    // and the models it asked for are read here one at a time.
-    let answer: unknown;
-    yield* Result.try(
-      async () => {
-        // Loaded here, so main, which lists models without calling one,
-        // loads none of the AI SDK at startup.
-        const { createGateway } = await import("@ai-sdk/gateway");
-        return await withTimeout(
-          createGateway({
-            apiKey: config.apiKey,
-            fetch: async (input, init) => {
-              const response = await fetch(input, init);
-              if (!response.ok) {
-                return response;
-              }
-              answer = await response.json();
-              return Response.json({ models: [] });
-            },
-          }).getAvailableModels(),
-          "Fetching models from Vercel AI Gateway timed out",
-        );
-      },
-      (error) =>
-        new TypedError.Fetch("Fetching models from Vercel AI Gateway failed", {
-          cause: error,
-        }),
-    );
-
-    const listed = yield* listedModels(answer, "models", config);
+    const kept = listsCache.get(cacheKey);
+    const listed =
+      kept ?? (yield* listedModels(yield* fetchList(config), "models", config));
     const models = yield* readModels({
       config,
       listed,
-      onDropped,
+      // Told when the list came, not each time it is read again.
+      onDropped: kept ? undefined : onDropped,
       schema: ModelSchema,
       toModel: (model) => {
         // The gateway lists embedding/image/video models alongside
@@ -125,9 +95,42 @@ export function fetchModelsForVercel(
       },
     });
 
-    modelsCache.set(cacheKey, models);
+    listsCache.set(cacheKey, listed);
     return models;
   });
+}
+
+/** The gateway's answer for the connection's key, as it sent it. */
+function fetchList(config: AIGatewayProviderConfig.Type) {
+  return Result.try(
+    async () => {
+      // Loaded here, so main, which lists models without calling one,
+      // loads none of the AI SDK at startup.
+      const { createGateway } = await import("@ai-sdk/gateway");
+      // The gateway client checks its list whole, so it is handed an empty
+      // one, and the models it asked for are read one at a time.
+      let answer: unknown;
+      await withTimeout(
+        createGateway({
+          apiKey: config.apiKey,
+          fetch: async (input, init) => {
+            const response = await fetch(input, init);
+            if (!response.ok) {
+              return response;
+            }
+            answer = await response.json();
+            return Response.json({ models: [] });
+          },
+        }).getAvailableModels(),
+        "Fetching models from Vercel AI Gateway timed out",
+      );
+      return answer;
+    },
+    (error) =>
+      new TypedError.Fetch("Fetching models from Vercel AI Gateway failed", {
+        cause: error,
+      }),
+  );
 }
 
 function withTimeout<T>(promise: Promise<T>, message: string): Promise<T> {

@@ -9,6 +9,8 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { purgeChat } from "../../test/helpers/chat-marks";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { openWorkspaceDb } from "../workspace-db";
+import { settingsFileName } from "../records/file-names";
+import { foldChatInFolder } from "../records/fold-folder";
 import { recordLine } from "../records/record";
 import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
 import { openSyncedStore } from "../synced-store/synced-store";
@@ -1211,6 +1213,64 @@ describe("the copier, through main's client", () => {
     expect(read(path.join(local().removedDir, CHAT, mine))).toBe(
       logLine(0) + logLine(1),
     );
+  });
+
+  it("reads what was set before another device's trash and since once the chat is put back", async () => {
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", "2026-12-01-another-chat-2abc", theirs), theirLine);
+    const chatHere = path.join(local().chatsDir, CHAT);
+    const mine = path.join(chatHere, `${sessionId(1)}.${DEVICE_A}.jsonl`);
+    const settings = path.join(chatHere, settingsFileName(DEVICE_A));
+    const setting = {
+      device: DEVICE_A,
+      session: sessionId(1),
+      t: "set",
+    } as const;
+    write(mine, logLine(0));
+    write(
+      settings,
+      recordLine({
+        ...setting,
+        at: new Date(T0),
+        field: "title",
+        seq: 0,
+        value: { auto: false, text: "Which dishwasher" },
+      }),
+    );
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    // Starred here with no file of its settings there to go on from.
+    write(
+      settings,
+      recordLine({
+        ...setting,
+        at: new Date(T0 + 1000),
+        field: "starred",
+        seq: 0,
+        value: true,
+      }),
+    );
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    for (const folder of [chatHere, dataDir("chats", CHAT)]) {
+      const [chat] = (await foldChatInFolder(folder)).sessions;
+      expect({
+        starred: chat?.settings.starred?.value,
+        title: chat?.settings.title?.value.text,
+      }).toEqual({ starred: true, title: "Which dishwasher" });
+    }
   });
 
   it("keeps a line main appends as a chat made again after another device's trash merges into what moved", async () => {

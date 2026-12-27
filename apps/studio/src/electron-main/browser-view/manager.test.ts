@@ -1228,29 +1228,26 @@ describe("getBrowserViewManager", () => {
       ["closing itself", 1271, undefined],
       ["ended by its window closing", 1281, "window"],
       ["ended as its window's pages close ahead of it", 1285, "pages"],
+      ["ended by a crash", 1289, "crash"],
     ])(
-      "tells whether a popup's window is still there: %s",
+      "says a popup closed itself only where it did: %s",
       (_label, openedIn, closing) => {
-        const { close, end, manager, popupId, taking } = popupInAnotherWindow(
-          openedIn,
-          openedIn + 1,
-        );
+        const { close, end, manager, page, popupId, taking } =
+          popupInAnotherWindow(openedIn, openedIn + 1);
         close.mockImplementation(end);
-        const wasInWindow: boolean[] = [];
-        manager.onTargetDestroyed(popupId, () => {
-          wasInWindow.push(manager.isInWindow(popupId));
-        });
         vi.mocked(publisher.publish).mockClear();
 
         if (closing === "window") {
           taking.close();
         } else if (closing === "pages") {
           void manager.closePagesOfWindow(openedIn + 1);
+        } else if (closing === "crash") {
+          page.emit("render-process-gone");
         } else {
           end();
         }
 
-        expect(wasInWindow).toEqual([closing !== "window"]);
+        expect(close).toHaveBeenCalledTimes(closing ? 1 : 0);
         // Told to the window it is in, which is not the one it opened from.
         expect(
           vi

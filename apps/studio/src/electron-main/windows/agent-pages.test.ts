@@ -47,8 +47,6 @@ const main = vi.hoisted(() => ({
   /** The pages with a guest up, each with what hears it. */
   guests: new Map<string, EventEmitter>(),
   isQuitting: false,
-  /** Whether the window a page is in is still there as the page goes. */
-  isPageWindowThere: true,
   isWindowOpen: true,
   /** The pages a tab's guest was made for in main, by the tab's id. */
   madeForTabs: [] as string[],
@@ -191,7 +189,6 @@ vi.mock("@/electron-main/browser-view/manager", () => {
           ? (main.navigates.get(url!) as Navigated)()
           : Promise.resolve({}),
     },
-    isInWindow: () => main.isPageWindowThere,
     onTargetDestroyed,
     whenAgentPageOpens: (placeOf: unknown) => {
       main.placeOf = placeOf;
@@ -233,7 +230,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   main.groups = {};
   main.guests.clear();
-  main.isPageWindowThere = true;
   main.isQuitting = false;
   main.isWindowOpen = true;
   main.madeForTabs = [];
@@ -550,28 +546,42 @@ describe("what an agent's page opens", () => {
       expect(placeOf(opener, { byAgent: false })).toBeUndefined();
     });
 
+    /** As the manager says of a popup whose page closed itself. */
+    const closesItself = () => {
+      publisher.publish("browser.popup-closed", {
+        hostId: 2,
+        openerId: opener,
+        targetId: browserTargetOf(popup),
+      });
+    };
+
     it("takes its tab with it as it closes itself", () => {
-      const page = new Emitter();
-      main.guests.set(browserTargetOf(popup), page);
       placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
       expect(chatsTabs()).toContain(popup);
 
-      page.emit("destroyed");
+      closesItself();
 
       expect(chatsTabs()).toEqual([opener, "settings"]);
+    });
+
+    it("keeps its tab where its page ends without closing itself, as in a crash", () => {
+      const page = new Emitter();
+      main.guests.set(browserTargetOf(popup), page);
+      placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
+
+      page.emit("destroyed");
+
+      expect(chatsTabs()).toContain(popup);
     });
 
     it.each([
       ["the app quits", { isQuitting: true }],
       ["a window open since is to close it", { isWindowOpen: true }],
-      ["the last window ends it as it closes", { isPageWindowThere: false }],
     ])("keeps its tab where %s", (_label, since) => {
-      const page = new Emitter();
-      main.guests.set(browserTargetOf(popup), page);
       placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
 
       Object.assign(main, since);
-      page.emit("destroyed");
+      closesItself();
 
       expect(chatsTabs()).toContain(popup);
     });

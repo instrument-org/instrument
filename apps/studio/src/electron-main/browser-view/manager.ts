@@ -445,9 +445,6 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     listener: () => void,
   ) => () => void;
-  // Whether the window a target is in is still there: false as the window
-  // ends the page of a popup it shows, true as the popup closes itself.
-  isInWindow: (targetId: BrowserTargetId) => boolean;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -2021,6 +2018,13 @@ function createBrowserViewManager(): BrowserViewManager {
     // Before its events are heard, since its page may already be on its way.
     noteSignInOpened(opener.targetId, targetId, url);
     pageIdentities.goingTo(popup, url);
+    // A crash ends the popup's page with no word from it, and its tab stays,
+    // as any tab whose page crashed does, to load its address again. Heard
+    // ahead of `bindGuest`'s own listener, which closes the page.
+    let hasCrashed = false;
+    popup.once("render-process-gone", () => {
+      hasCrashed = true;
+    });
     bindGuest(entry, popup, { adopted: true });
     // Attached before its page commits, so the page reads the identity its
     // request carried (`page-identity.ts`) rather than the default.
@@ -2033,7 +2037,9 @@ function createBrowserViewManager(): BrowserViewManager {
       settlePopup(entry);
     });
     popup.once("destroyed", () => {
-      tellClosedItself(entry, opener.targetId);
+      if (!hasCrashed) {
+        tellClosedItself(entry, opener.targetId);
+      }
     });
     notifyEntriesChanged();
     if (place) {
@@ -3535,7 +3541,6 @@ function createBrowserViewManager(): BrowserViewManager {
       };
     },
     onTargetDestroyed,
-    isInWindow: (targetId) => hostOf(targetId) !== null,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {

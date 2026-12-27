@@ -1,5 +1,9 @@
 import { isOpBatch } from "@/shared/op-batch";
-import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
+import {
+  getWorkspaceFolder,
+  workspaceMachineDir,
+} from "@/electron-main/lib/get-workspace-folder";
+import { movedAddress } from "@/shared/bookmark-address";
 import {
   BOOKMARKS_CHANNEL,
   type BookmarkOp,
@@ -9,12 +13,16 @@ import {
 import {
   addressOnThisComputer,
   type ComputerPlaces,
+  DEVICE_FILE_NAME,
   type DeviceId,
   openSyncedStore,
   readOtherDevicePlaces,
   runningDevicesFolder,
   storeFolders,
+  type SyncedStore,
+  watchDevices,
 } from "@instrument-org/workspace/electron";
+import { movedTo, type PathMove } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { BrowserWindow, ipcMain } from "electron";
 import os from "node:os";
@@ -22,12 +30,20 @@ import path from "node:path";
 import { isEqual } from "radashi";
 
 import { logger } from "../lib/electron-logger";
+import {
+  forgetBookmarkMoves,
+  notedBookmarkMoves,
+  noteBookmarkMoves,
+} from "./bookmark-moves";
 import { createBookmarkStore, importBookmarksFile } from "./bookmark-store";
 
-/** How long until bookmarks that could not be opened are tried again. */
+/** How long until bookmarks that could not be opened, or written where a folder went, are tried again. */
 const RETRY_MS = 60_000;
 
 let store: null | ReturnType<typeof createBookmarkStore> = null;
+
+/** The synced store `store` is over, which says whether it has read what the other computers wrote. */
+let syncedStore: null | SyncedStore = null;
 
 /** The read of the workspace's bookmarks under way, which a change waits for. */
 let opening: Promise<void> | undefined;
@@ -188,8 +204,96 @@ async function open(device: DeviceId): Promise<void> {
     logger.error("Bookmarks: could not take in bookmarks.json", error);
   }
   store = opened;
+  syncedStore = synced;
   // A window that loaded before the workspace opened read none.
   tellWindows(opened.snapshot());
+  // A computer whose folder moved says so in its `device.json`, which can
+  // arrive after the bookmarks it wrote where the folder went.
+  watchDevices({
+    devicesDir: runningDevicesFolder().devicesDir,
+    isOurs: (name) => name === DEVICE_FILE_NAME,
+    onChange: () => void readPlaces(device, rootDir).catch(() => undefined),
+    onError: (error) => {
+      logger.warn("Bookmarks: could not watch the other computers", error);
+    },
+    persistent: false,
+    platform: process.platform,
+  });
+  void followNotedMoves();
+}
+
+/** The write of the bookmarks where moved folders went, one after another. */
+let following: Promise<void> = Promise.resolve();
+
+/**
+ * Writes the bookmarks to files and folders in `from` where they are now that
+ * the app renamed or moved it to `to`, once they are open and up to date with
+ * the other computers'. Answers once written, or put off to be tried again.
+ */
+export function moveBookmarks(move: PathMove): Promise<void> {
+  noteBookmarkMoves(workspaceMachineDir(), [move]);
+  return followNotedMoves();
+}
+
+function followNotedMoves(): Promise<void> {
+  following = following.then(async () => {
+    try {
+      await followMovesNow();
+    } catch (error) {
+      logger.warn(
+        "Bookmarks: could not write where a folder went, and will try again",
+        error,
+      );
+      setTimeout(() => void followNotedMoves(), RETRY_MS).unref();
+    }
+  });
+  return following;
+}
+
+async function followMovesNow(): Promise<void> {
+  const machineDir = workspaceMachineDir();
+  const moves = notedBookmarkMoves(machineDir);
+  if (moves.length === 0 || !store || !syncedStore) {
+    return;
+  }
+  // A bookmark is written whole, so over an older one than another computer
+  // wrote it would take back what was changed there.
+  await syncedStore.caughtUp();
+  const where = (hostPath: string) => movedTo(hostPath, moves);
+  const ops = store
+    .snapshot()
+    .bookmarks.flatMap(({ id, url }): BookmarkOp[] => {
+      const moved = addressAfterMove(url, where);
+      return moved === url ? [] : [{ id, type: "setUrl", url: moved }];
+    });
+  if (ops.length > 0) {
+    await applyInMain(store, ops);
+  }
+  forgetBookmarkMoves(machineDir, moves.length);
+}
+
+/**
+ * A bookmark's stored address where `where` says its file is now. One another
+ * computer wrote names the file in that computer's Instrument folder, so it
+ * is read as this computer's own first, and written as this computer's once
+ * the file moved in the folder both share, which every computer reads through
+ * this one's `device.json`. The home folder is no such pair: a file moved in
+ * this one's has not moved in the other's.
+ */
+function addressAfterMove(
+  url: string,
+  where: (hostPath: string) => string,
+): string {
+  const moved = movedAddress(url, where);
+  if (moved !== url) {
+    return moved;
+  }
+  const here = addressOnThisComputer(url, {
+    here: { workspace: places.here.workspace },
+    others: places.others.map(({ workspace }) => ({ workspace })),
+  });
+  const movedHere = movedAddress(here, where);
+  return movedHere === here ? url : movedHere;
 }
 
 function tellWindows(stored: BookmarksSnapshot) {
@@ -231,8 +335,15 @@ export async function applyBookmarkOpsFromMain(
   if (!store) {
     throw new Error("Bookmarks are not available yet");
   }
+  await applyInMain(store, ops);
+}
+
+async function applyInMain(
+  opened: NonNullable<typeof store>,
+  ops: BookmarkOp[],
+): Promise<void> {
   mainSeq += 1;
-  await store.apply({ client: "main", ops, seq: mainSeq });
+  await opened.apply({ client: "main", ops, seq: mainSeq });
 }
 
 /** Every bookmarked address as this computer opens it; none until the workspace's bookmarks are read. */

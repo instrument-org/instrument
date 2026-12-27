@@ -51,8 +51,8 @@ vi.mock("electron", () => ({
 }));
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 // What the app keeps by path and carries along with a move: here nothing.
-vi.mock("@/electron-main/browser-view/history-store", () => ({
-  getHistoryStore: () => ({ moveFiles: () => undefined }),
+vi.mock("@/electron-main/lib/follow-move", () => ({
+  followMove: () => undefined,
 }));
 // The record of what placing leaves under its own names, kept in memory.
 vi.mock("@/electron-main/stores/machine/state", () => {
@@ -64,12 +64,6 @@ vi.mock("@/electron-main/stores/machine/state", () => {
     }),
   };
 });
-vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({
-    get: () => ({ added: [], removed: [], order: [] }),
-    set: () => undefined,
-  }),
-}));
 // A Finder alias resolves through the Mac module; here every alias leads to
 // whatever `aliasTargets` names for it.
 const aliasTargets = new Map<string, string>();

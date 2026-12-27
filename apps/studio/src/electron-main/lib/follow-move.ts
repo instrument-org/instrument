@@ -1,0 +1,60 @@
+import { moveBookmarks } from "../bookmarks/serve-bookmarks";
+import { moveDownloads } from "../browser-view/download-list";
+import { getHistoryStore } from "../browser-view/history-store";
+import { getBrowserViewManager } from "../browser-view/manager";
+import { getMachinePreferences } from "../stores/machine/preferences";
+import { moveKeptPaths } from "../stores/workspace/kept-state";
+import { moveFavorites } from "@/shared/favorite-places";
+import { pathAfterMove } from "@/shared/window/host-path";
+import { type PathMove } from "@instrument-org/workspace/launch";
+
+import { logger } from "./electron-logger";
+
+/**
+ * What the app keeps by path, carried along with a file or folder it renamed
+ * or moved while it runs, in the stores as they are open: the recents,
+ * downloads, Favorites and bookmarks. A move made at launch, before they
+ * open, is written into their files instead (`registerAppStoredPaths`). The
+ * tabs are left alone, since the Files tab a rename is made in follows it
+ * itself (`files-step.ts`). The file has moved by now, so a store that fails
+ * is logged and the rest still follow.
+ */
+export function followMove(from: string, to: string) {
+  const where = (hostPath: string) => pathAfterMove(hostPath, { from, to });
+  follow("recents", () => getHistoryStore().moveFiles(from, to));
+  follow("downloads", () => {
+    moveDownloads(where);
+  });
+  follow("Favorites", () => {
+    const preferences = getMachinePreferences();
+    preferences.set(
+      "favoriteChanges",
+      moveFavorites(preferences.get("favoriteChanges"), where),
+    );
+  });
+  follow("bookmarks", () => {
+    void moveBookmarks({ from, to });
+  });
+}
+
+/**
+ * {@link followMove} for a project's folder, renamed with the project and so
+ * from no tab of its own: every tab standing in it follows it too.
+ */
+export function followProjectFolder({ from, to }: PathMove) {
+  const where = (hostPath: string) => pathAfterMove(hostPath, { from, to });
+  followMove(from, to);
+  follow("tabs", () => {
+    moveKeptPaths(where);
+    // A window reads a file tab's address back from the page it draws.
+    getBrowserViewManager().movePages(where);
+  });
+}
+
+function follow(what: string, move: () => void) {
+  try {
+    move();
+  } catch (error) {
+    logger.error(`Could not write the ${what} where a folder went`, error);
+  }
+}

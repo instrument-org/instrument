@@ -749,6 +749,11 @@ export interface WorkspaceConfig {
    */
   draftReleased?: (draftId: string) => void;
   /**
+   * Told when a project's folder was renamed with the project, so the host
+   * writes what it keeps by path where the folder is now.
+   */
+  projectFolderMoved?: (move: { from: string; to: string }) => void;
+  /**
    * The guide step a draft's request was written by, read as a message
    * from that draft is written, for the note on it (`data-guideStep`).
    * Undefined for a draft no guide wrote into, and for one whose words no

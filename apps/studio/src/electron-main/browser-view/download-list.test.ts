@@ -101,6 +101,19 @@ describe("download list", () => {
     expect(list.listDownloads()[0]?.state).toBe("progressing");
   });
 
+  it("follows a finished download's file to a folder's new name, and keeps it", async () => {
+    const list = await launch();
+    const download = makeItem();
+    list.trackDownload(download.item, "/garden/report.pdf");
+    download.finish();
+
+    list.moveDownloads((hostPath) => hostPath.replace("/garden/", "/yard/"));
+
+    expect(list.listDownloads()[0]?.path).toBe("/yard/report.pdf");
+    const after = await launch();
+    expect(after.listDownloads()[0]?.path).toBe("/yard/report.pdf");
+  });
+
   it("reads a download still running at the last quit as failed", async () => {
     const before = await launch();
     before.trackDownload(makeItem().item, "/nowhere/report.pdf");

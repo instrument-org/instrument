@@ -356,6 +356,7 @@ export {
   type ComputerPlaces,
   readOtherDevicePlaces,
 } from "./lib/records/device-places";
+export { watchDevices } from "./lib/synced-store/watch-devices";
 export {
   DEVICE_STATUS_FILE_NAME,
   DEVICE_STATUS_HEARTBEAT_MS,

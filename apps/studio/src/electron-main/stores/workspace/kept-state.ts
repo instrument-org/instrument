@@ -23,6 +23,7 @@ import {
   openAppWindowIds,
 } from "@/electron-main/windows/app-window-ids";
 import { movedFilesAddress } from "@/shared/computer-href";
+import { movedHostAddress } from "@/shared/file-url";
 import {
   applyProjectWellCommand,
   isProjectWellOp,
@@ -59,6 +60,7 @@ import {
 import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { BrowserWindow, ipcMain } from "electron";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -277,12 +279,13 @@ function temporaryOf(target: string) {
 }
 
 /**
- * Writes every Files address in where the person left off (a tab's, and a
- * step of its history: `/files?root=<path>`) naming its folder or its file
- * where a move took it (`where`), so a tab left in the workspace's own folder
- * opens where that folder is now. Written once, by the move that made it,
- * into the file a window reads as it loads, which is why it names the folder
- * the window state is kept in rather than reading the open workspace's.
+ * Writes what the windows keep of files and folders where a move took them
+ * (`where`): a tab's address and each step of its history
+ * (`/files?root=<path>`), a page's `file://` address, and a folder's own
+ * path, as its layout is kept under. Written once, by the move that made it,
+ * into the files a window reads as it loads, which is why it names the folder
+ * the window state is kept in rather than reading the open workspace's;
+ * `moveKeptPaths` is the same while windows are open.
  *
  * Safe to run again: an address already naming where its folder is is left
  * alone. A file that cannot be read or written is left for the next launch,
@@ -314,37 +317,8 @@ function rewriteAddressesIn(
   file: string,
   where: (hostPath: string) => string,
 ): string[] {
-  let rewritten = 0;
-  const visit = (value: unknown): unknown => {
-    if (typeof value === "string") {
-      if (!value.startsWith("/files?")) {
-        return value;
-      }
-      const moved = movedFilesAddress(value, (hostPath) =>
-        path.isAbsolute(hostPath) ? where(hostPath) : hostPath,
-      );
-      if (moved !== value) {
-        rewritten += 1;
-      }
-      return moved;
-    }
-    if (Array.isArray(value)) {
-      return value.map(visit);
-    }
-    if (value !== null && typeof value === "object") {
-      return Object.fromEntries(
-        Object.entries(value).map(([key, entry]) => [key, visit(entry)]),
-      );
-    }
-    return value;
-  };
-  const keys = Object.fromEntries(
-    Object.entries(readObject(file) ?? {}).map(([key, value]) => [
-      key,
-      visit(value),
-    ]),
-  );
-  if (rewritten === 0) {
+  const { moved, value: keys } = movedPathsIn(readObject(file) ?? {}, where);
+  if (moved === 0) {
     return [];
   }
   try {
@@ -352,9 +326,49 @@ function rewriteAddressesIn(
   } catch (error) {
     return [`left ${file} as it is (${String(error)})`];
   }
-  return [
-    `wrote ${rewritten.toString()} address(es) where they went in ${file}`,
-  ];
+  return [`wrote ${moved.toString()} address(es) where they went in ${file}`];
+}
+
+/**
+ * What a window keeps, with every address and path in it, a key of an object
+ * included, put where `where` says it is now, and how many of them moved.
+ */
+function movedPathsIn<Kept>(
+  kept: Kept,
+  where: (hostPath: string) => string,
+): { moved: number; value: Kept } {
+  let count = 0;
+  const whereHostPath = (hostPath: string) =>
+    path.isAbsolute(hostPath) ? where(hostPath) : hostPath;
+  const movedText = (text: string): string => {
+    const moved = text.startsWith("/files?")
+      ? movedFilesAddress(text, whereHostPath, os.homedir())
+      : movedHostAddress(text, whereHostPath);
+    if (moved !== text) {
+      count += 1;
+    }
+    return moved;
+  };
+  const visit = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return movedText(value);
+    }
+    if (Array.isArray(value)) {
+      return value.map(visit);
+    }
+    if (value !== null && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [
+          movedText(key),
+          visit(entry),
+        ]),
+      );
+    }
+    return value;
+  };
+  // The same shape as it was given: only text in it changed.
+  const value = visit(kept) as Kept;
+  return { moved: count, value };
 }
 
 /**
@@ -736,6 +750,48 @@ export function changeProjectWells(
   }
   changeKeptState("layout", PROJECT_WELLS_KEY, after);
   return [["layout", PROJECT_WELLS_KEY, after]];
+}
+
+/**
+ * Puts the files and folders every window keeps where `where` says they are
+ * now (`rewriteFolderAddresses`), while the windows are open: each open one
+ * is told, and a tab standing at a moved file or folder goes on to where it
+ * is.
+ */
+export function moveKeptPaths(where: (hostPath: string) => string) {
+  const moveIn = (
+    store: ReturnType<typeof createKeptStateStore>,
+    files: readonly KeptFile[],
+  ): TabsChanged["changes"] =>
+    files.flatMap((file) =>
+      Object.entries(store.snapshot()[file] ?? {}).flatMap(
+        ([key, kept]): TabsChanged["changes"] => {
+          const { moved, value } = movedPathsIn(kept, where);
+          if (moved === 0) {
+            return [];
+          }
+          store.set(file, key, value);
+          return [[file, key, value]];
+        },
+      ),
+    );
+  const shared = moveIn(getStore(), SHARED_KEPT_FILES);
+  const own = new Map(
+    everyWindowId().map((id) => [
+      id,
+      moveIn(windowStoreOf(id), [WINDOW_KEPT_FILE]),
+    ]),
+  );
+  if (shared.length > 0) {
+    publisher.publish("window.tab-groups-changed", null);
+  }
+  for (const { webContents } of BrowserWindow.getAllWindows()) {
+    const windowId = appWindowIdOf(webContents.id);
+    tellTabsChanged(webContents, [
+      ...shared,
+      ...((windowId === undefined ? undefined : own.get(windowId)) ?? []),
+    ]);
+  }
 }
 
 /**

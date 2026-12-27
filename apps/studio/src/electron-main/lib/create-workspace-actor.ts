@@ -158,6 +158,7 @@ import { unchosenOutputFolder, workspaceDbFileOf } from "./workspaces";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
+import { followProjectFolder } from "./follow-move";
 import { isRefusedFile } from "./refused-files";
 import {
   BROWSER_SESSIONS_CLOSE_MS,
@@ -313,6 +314,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       draftReleased: (draftId) => {
         applyDraftOpsInMain([{ id: draftId, type: "release" }]);
       },
+      projectFolderMoved: followProjectFolder,
       // This computer's folder, and in it the workspace's: where the
       // folder rules, the browser profile and the apps' servers are, which
       // the agent never reaches.

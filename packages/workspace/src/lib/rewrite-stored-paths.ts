@@ -317,7 +317,7 @@ function rewriteDraftContext({
  * anywhere, the deepest one's answer stands, so a move whose target is not
  * made yet still carries the path.
  */
-function movedTo(hostPath: string, moves: readonly PathMove[]): string {
+export function movedTo(hostPath: string, moves: readonly PathMove[]): string {
   return follow(hostPath, moves, MAX_MOVES_FOLLOWED).path;
 }
 

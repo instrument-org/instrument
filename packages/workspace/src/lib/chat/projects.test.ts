@@ -420,6 +420,25 @@ describe("updateProject", () => {
     ]);
   });
 
+  it("tells the host where a folder renamed with its project went, and of no other change", async () => {
+    const projectFolderMoved = vi.fn();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), projectFolderMoved });
+    const made = await createProject({ name: "Trips" });
+    await updateProject(made.id, { about: "Where to next." });
+    expect(projectFolderMoved).not.toHaveBeenCalled();
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(projectFolderMoved.mock.calls).toEqual([
+      [
+        {
+          from: path.join(projectsDir(), "Trips"),
+          to: path.join(projectsDir(), "Travel"),
+        },
+      ],
+    ]);
+  });
+
   it("renames a folder whose name only changes case", async () => {
     const made = await createProject({ name: "Trips" });
 

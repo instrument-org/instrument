@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { fileHref, walkedToPlace } from "./computer-href";
+import {
+  fileHref,
+  folderHref,
+  movedFilesAddress,
+  walkedToPlace,
+} from "./computer-href";
+import { pathAfterMove } from "./window/host-path";
 
 const PAGE = "/Users/mac-user/wireframes/x.html";
 
@@ -52,5 +58,56 @@ describe("walkedToPlace", () => {
     ["asks nothing with no place", fileHref(PAGE), settled, undefined],
   ])("%s", (_case, asked, shown, walked) => {
     expect(walkedToPlace(asked, shown)).toBe(walked);
+  });
+});
+
+describe("movedFilesAddress", () => {
+  const home = "/Users/mac-user";
+  const garden = `${home}/Instrument/Projects/Garden`;
+  const yard = `${home}/Instrument/Projects/Yard 2`;
+  const moved = (address: string, to = yard) =>
+    movedFilesAddress(
+      address,
+      (hostPath) => pathAfterMove(hostPath, { from: garden, to }),
+      home,
+    );
+
+  it("follows a folder it stands in below its root, and what is selected there", () => {
+    expect(
+      moved(
+        folderHref("~", {
+          path: "Instrument/Projects/Garden/2026/",
+          select: "Instrument/Projects/Garden/2026/beds.md",
+        }),
+      ),
+    ).toBe(
+      folderHref("~", {
+        path: "Instrument/Projects/Yard 2/2026/",
+        select: "Instrument/Projects/Yard 2/2026/beds.md",
+      }),
+    );
+  });
+
+  it("follows a folder only selected", () => {
+    expect(
+      moved(folderHref(`${home}/Instrument/Projects`, { select: "Garden/" })),
+    ).toBe(folderHref(`${home}/Instrument/Projects`, { select: "Yard 2/" }));
+  });
+
+  it("stands in the folder itself once it is gone from under the root", () => {
+    expect(
+      moved(
+        folderHref(`${home}/Instrument`, {
+          path: "Projects/Garden/",
+          select: "Projects/Garden/beds.md",
+        }),
+        "/Volumes/Archive/Garden",
+      ),
+    ).toBe(folderHref("/Volumes/Archive/Garden", { select: "beds.md" }));
+  });
+
+  it("leaves an address naming nothing that moved as it was written", () => {
+    const address = `/files?path=Projects//Other/&root=${home}/Instrument`;
+    expect(moved(address)).toBe(address);
   });
 });

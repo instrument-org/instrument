@@ -188,6 +188,21 @@ export function watchDownloads(watcher: () => void): () => void {
   };
 }
 
+/** Puts each download's file where `where` says it is now, a running one's as it was. */
+export function moveDownloads(where: (hostPath: string) => string) {
+  const moved = list().map((download) => {
+    const path =
+      download.path === null || running.has(download.id)
+        ? download.path
+        : where(download.path);
+    return path === download.path ? download : { ...download, path };
+  });
+  if (moved.some((download, index) => download !== downloads?.[index])) {
+    downloads = moved;
+    changed();
+  }
+}
+
 /** The whole list, newest first, each with its transfer while it runs. */
 export function allDownloads(): (BrowserDownload & {
   running?: DownloadItem;

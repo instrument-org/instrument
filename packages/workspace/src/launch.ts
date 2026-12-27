@@ -19,6 +19,10 @@ export {
   type LayoutMarkStore,
   WORKSPACE_LAYOUT_VERSION,
 } from "./lib/layout-marks";
+export {
+  readJsonRecordSync,
+  updateJsonRecordSync,
+} from "./lib/json-record-file";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { installAISDKWarningLogger } from "./lib/log-ai-sdk-warnings";
 export { startLoginShellPath } from "./lib/login-shell-path";
@@ -39,6 +43,7 @@ export {
 } from "./lib/move-entry";
 export { placePaths, startupPaths } from "./lib/permissions/places";
 export {
+  movedTo,
   type PathMove,
   registerStoredPaths,
   rewriteStoredPaths,

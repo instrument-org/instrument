@@ -14,6 +14,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { targetIdFromSidePanelPartition } from "@/shared/browser-extensions";
+import { movedHostAddress } from "@/shared/file-url";
 import {
   type BrowserGuestTarget,
   type GuestLastLoad,
@@ -422,6 +423,9 @@ export interface BrowserViewManager {
   }) => Promise<void>;
   // Forget a guest's history but for the page it is on.
   clearHistoryOf: (targetId: BrowserTargetId) => void;
+  // Load each page on a file `where` puts somewhere else from there. Its
+  // earlier pages may name files that are gone, so its history goes.
+  movePages: (where: (hostPath: string) => string) => void;
   // Zoom a guest for the agent's side, keeping its zoom to its own tab from
   // then on rather than to every page of its site, so it never reaches the
   // person's own tabs on the same site. One call, so the zoom is never set
@@ -2831,6 +2835,23 @@ function createBrowserViewManager(): BrowserViewManager {
       if (guest) {
         guest.navigationHistory.clear();
         publishGuestState(guest);
+      }
+    },
+    movePages: (where) => {
+      for (const { targetId } of entries.values()) {
+        const guest = liveGuestOf(targetId);
+        const moved = guest && movedHostAddress(guest.getURL(), where);
+        if (guest && moved && moved !== guest.getURL()) {
+          void guest
+            .loadURL(moved)
+            .catch(noop)
+            .then(() => {
+              if (!guest.isDestroyed()) {
+                guest.navigationHistory.clear();
+                publishGuestState(guest);
+              }
+            });
+        }
       }
     },
     bindHost,

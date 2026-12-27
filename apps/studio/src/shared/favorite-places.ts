@@ -82,23 +82,17 @@ export function removeFavorite(
 }
 
 /**
- * A folder the app renamed or moved from `from` to `to`: a favorite on it, or on
- * a folder inside it, follows it. `separator` is the host's.
+ * The changes with each folder where `where` says it is now, so a favorite
+ * follows a folder that was renamed or moved, or that is inside one.
  */
 export function moveFavorites(
   places: FavoriteChanges,
-  from: string,
-  to: string,
-  separator: string,
+  where: (path: string) => string,
 ): FavoriteChanges {
-  const follow = (path: string) =>
-    path === from || path.startsWith(`${from}${separator}`)
-      ? `${to}${path.slice(from.length)}`
-      : path;
   return {
-    added: places.added.map(follow),
-    removed: places.removed.map(follow),
-    order: places.order.map(follow),
+    added: places.added.map(where),
+    removed: places.removed.map(where),
+    order: places.order.map(where),
   };
 }
 

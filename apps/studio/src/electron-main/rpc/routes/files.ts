@@ -1,4 +1,3 @@
-import { getHistoryStore } from "@/electron-main/browser-view/history-store";
 import {
   fileJournal,
   type Identity,
@@ -11,6 +10,7 @@ import {
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
 import { recordPersonAction } from "@/electron-main/lib/actions";
+import { followMove } from "@/electron-main/lib/follow-move";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { isFromInternet } from "@/electron-main/lib/download-mark";
 import {
@@ -94,7 +94,6 @@ import {
   getMimeType,
   isOurProgram,
 } from "@instrument-org/workspace/electron";
-import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import { copyName, newFolderName, osOf } from "@/shared/os-conventions";
 import {
@@ -102,7 +101,6 @@ import {
   keptInPlaceReason,
   SYSTEM_FOLDER_REASON,
 } from "@/shared/instrument-folders";
-import { moveFavorites } from "@/shared/favorite-places";
 import { StoryboardSchema } from "@/shared/video-storyboard";
 import {
   listProjects,
@@ -912,19 +910,6 @@ const trashProjectFolder = base
       });
     }
   });
-
-/**
- * What the app keeps by path, carried along with a rename or its undo: the
- * recents, and the sidebar's Favorites.
- */
-function followMove(from: string, to: string) {
-  getHistoryStore().moveFiles(from, to);
-  const preferences = getMachinePreferences();
-  preferences.set(
-    "favoriteChanges",
-    moveFavorites(preferences.get("favoriteChanges"), from, to, path.sep),
-  );
-}
 
 /** Writes an action to the journal, by the identity of what it left at `at`. */
 async function record(

@@ -983,6 +983,7 @@ async function updateProjectNow(
       ? undefined
       : await moveDefaultFolder(madeIn, record.name, name);
   if (moved) {
+    getWorkspaceConfig().projectFolderMoved?.(moved);
     primary = moved.to;
     if (home === undefined) {
       hints = hintsOf(moved.to);

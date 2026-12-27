@@ -16,6 +16,7 @@ export type LiveEvent =
   | "dismissal.changed"
   | "memory.changed"
   | "project.changed"
+  | "setting.changed"
   | "skill.changed";
 
 export const publisher = new EventPublisherWithDropAlarm<{
@@ -211,6 +212,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * (`changesTo`). Carries no payload because every listener re-reads the list.
    */
   "project.changed": null;
+  /**
+   * A choice of how the agent works changed, here or on another computer
+   * (`lib/settings/`). Carries no payload because every listener reads it
+   * again.
+   */
+  "setting.changed": null;
 }>({
   // Per subscription, starting empty when it subscribes: what a subscriber
   // that is still busy with one event holds of the ones after it. Many of

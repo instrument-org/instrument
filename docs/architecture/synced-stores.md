@@ -63,6 +63,12 @@ The workspace package owns the `dismissals` store (`lib/dismissals.ts`, routes `
 
 Builds before the store kept these on each computer (three kept atoms and one `localStorage` key); each window moves what is there into the store once it is read, keeping a key the store already has, and clears them (`client/lib/dismissals-from-this-computer.ts`).
 
+## Settings
+
+The workspace package owns the `settings` store (`lib/settings/settings-store.ts`), what the person chose for how the agent works. A key names a setting, and its newest value, whichever computer wrote it, is the choice on every computer sharing the workspace; a choice that is one computer's alone is in its machine folder instead. Each value is an object, so a build can add a field to one: an older build keeps it on a write (`withUnknownFieldsOf`). A value this build cannot read is told apart from none (`settingIn`), since someone chose it. What a setting holds is a schema there:
+
+- **`suggest-next-message`**: `on`, whether a chat that settles offers what the person might send next.
+
 ## Guides
 
 Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is, for each step and each choice of a step, the chat it was sent to, whether the person ticked it, and the request waiting in a chat's box. See [guides.md](guides.md).

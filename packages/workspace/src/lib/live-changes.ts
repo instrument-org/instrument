@@ -18,6 +18,7 @@ const FOLDERS: Record<LiveEvent, (say: () => void) => (() => void)[]> = {
     watchFolder(memoryDir(), { depth: 0, onChange: say }),
   ],
   "project.changed": (say) => [followProjectFolders(say)],
+  "setting.changed": () => [],
   // Each skill's folder is watched, so a `SKILL.md` saved is heard at once;
   // deeper files are found by the folder's regular read.
   "skill.changed": (say) => [

@@ -71,8 +71,8 @@ const STARTUP = {
   // `index.ts`.
   main: {
     banned: MAIN_STARTUP_BANS.packages,
-    // Importing anything from the package's barrel keeps every module it
-    // re-exports that does something as it loads, so a re-export of one
+    // Importing anything from one of the package's entries keeps every module
+    // it re-exports that does something as it loads, so a re-export of one
     // would load the workspace in main with no import of it there.
     bannedModules: MAIN_STARTUP_BANS.modules,
     budgetBytes: 6.6 * MB,

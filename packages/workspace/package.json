@@ -18,7 +18,6 @@
     "./cloud-service": "./src/lib/cloud-service.ts",
     "./disk-space": "./src/lib/disk-space.ts",
     "./drafts": "./src/lib/drafts/index.ts",
-    "./electron": "./src/electron.ts",
     "./actions": "./src/entries/actions.ts",
     "./apps": "./src/entries/apps.ts",
     "./browser": "./src/entries/browser.ts",

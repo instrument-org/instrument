@@ -6,8 +6,8 @@
 // own (the bundled programs' places, where the device id is kept) is passed
 // in. The upgrades it makes once its host is up are in `./upgrade`.
 // Everything here is file and process plumbing, and nothing it imports may
-// reach the agent (its tools, model text, machines or RPC), which loads with
-// the rest of the app from `./electron`. The startup check
+// reach the agent (its tools, model text, machines or RPC), which loads in
+// the workspace's host process. The startup check
 // (`apps/studio/scripts/check-startup-bundle.ts`) fails a build whose code
 // before the window grows past its budget or takes in `ai`, just-bash or the
 // MCP SDK.

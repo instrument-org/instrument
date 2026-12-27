@@ -580,10 +580,6 @@
                 "name": "@instrument-org/merge-generators"
               },
               {
-                "message": "@instrument-org/workspace/electron cannot run on the client",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "@instrument-org/workspace/for-shim is not intended for the Studio",
                 "name": "@instrument-org/workspace/for-shim"
               },
@@ -658,10 +654,6 @@
                 "name": "@instrument-org/merge-generators"
               },
               {
-                "message": "@instrument-org/workspace/electron cannot run on the client",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "@instrument-org/workspace/for-shim is not intended for the Studio",
                 "name": "@instrument-org/workspace/for-shim"
               },
@@ -720,11 +712,6 @@
                 "name": "@instrument-org/ai-gateway/client"
               },
               {
-                "importNames": ["publisher", "workspacePublisher"],
-                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process.",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "A test's harness: main reaches the workspace in its host process, through lib/workspace-host-client.ts.",
                 "name": "@instrument-org/workspace/host-run-in-this-process"
               },
@@ -738,6 +725,11 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": ["publisher", "workspacePublisher"],
+                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process."
+              },
               {
                 "group": ["@instrument-org/workspace/*"],
                 "importNames": [
@@ -789,11 +781,6 @@
                 "name": "@instrument-org/ai-gateway/client"
               },
               {
-                "importNames": ["publisher", "workspacePublisher"],
-                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process.",
-                "name": "@instrument-org/workspace/electron"
-              },
-              {
                 "message": "electron-store reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
                 "name": "electron-store"
               },
@@ -803,6 +790,11 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": ["publisher", "workspacePublisher"],
+                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process."
+              },
               {
                 "group": ["@instrument-org/workspace/*"],
                 "importNames": [

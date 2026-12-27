@@ -36,7 +36,7 @@ const changedByLanding = new Set(
 // Match the build-time globals declared by the workspace package
 // (see packages/workspace/src/lib/agent-browser.ts and friends). Without
 // these defines, importing anything that transitively touches those modules
-// (e.g. `@instrument-org/workspace/electron`) blows up at module init in
+// (e.g. `@instrument-org/workspace/programs`) blows up at module init in
 // the test runner.
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),

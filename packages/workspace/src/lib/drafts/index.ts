@@ -7,7 +7,7 @@
  * app's main process owns the drafts the windows keep and reads and writes
  * them before the workspace is up. What a launch does with them (`boot.ts`,
  * and `settleSentDrafts`, which reads the chats' records) is handed over
- * through the `electron` entry with the rest of the launch's sweeps.
+ * through the `upgrade` entry with the rest of the launch's sweeps.
  */
 
 export { DRAFT_FILE_NAME } from "../../constants";

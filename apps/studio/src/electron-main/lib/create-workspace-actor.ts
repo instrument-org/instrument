@@ -40,7 +40,7 @@ import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
 import { fromPromise } from "xstate";
 
-import { getBrowserViewManager } from "../browser-view/manager";
+import { getBrowserViewManager, moveOpenPages } from "../browser-view/manager";
 import { CLOUD_FILE_CHECKS } from "./dataless";
 import { requestDownload } from "./mac-native";
 import { fullMainState, pushMainStateChanges } from "./main-state-sources";
@@ -188,7 +188,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // upgrades made again on the next launch.
     await timeBootStep("upgradeWorkspace", () =>
       againOnNextRun(() =>
-        upgradeWorkspace({ ...launchUpgrades(deviceId, rootDir), inAppData }),
+        upgradeWorkspace({
+          ...launchUpgrades(deviceId, rootDir, moveOpenPages),
+          inAppData,
+        }),
       ),
     );
   } catch (error) {

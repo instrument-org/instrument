@@ -312,6 +312,32 @@ afterEach(() => {
   vi.doUnmock("electron");
 });
 
+it("keeps an address a move at launch rewrote, once a window that was open writes again", async () => {
+  const from = path.join(dir, "Garden");
+  const to = path.join(dir, "Yard");
+  const tabsAt = (folder: string) => ({ tabs: [{ href: folderHref(folder) }] });
+  fs.mkdirSync(path.join(dir, "windows"));
+  fs.writeFileSync(
+    path.join(dir, "windows/open.json"),
+    JSON.stringify({ [APP_TABS_KEY]: tabsAt(from) }),
+  );
+  const store = await launch();
+  const group = `${WINDOW_TABS_KEY}/group:a`;
+  store.getWindowKeptState("open", APP_TABS_KEY);
+  store.setKeptState("groups", group, tabsAt(from));
+  store.flushKeptState();
+
+  store.rewriteFolderAddresses(dir, (hostPath) => hostPath.replace(from, to));
+  store.setWindowKeptState("open", SIDEBAR_OPEN_KEY, false);
+  store.setKeptState("groups", "other", 1);
+  store.flushKeptState();
+
+  expect(read("windows/open.json")).toMatchObject({
+    [APP_TABS_KEY]: tabsAt(to),
+  });
+  expect(read("groups.json")).toMatchObject({ [group]: tabsAt(to) });
+});
+
 it("moves the paths the windows keep while they are open, and tells each what is its own", async () => {
   const from = path.join(dir, "Garden");
   const to = path.join(dir, "Yard");

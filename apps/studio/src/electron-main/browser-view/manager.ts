@@ -3916,6 +3916,11 @@ export function getBrowserViewManager(): BrowserViewManager {
   return (managerInstance ??= createBrowserViewManager());
 }
 
+/** `movePages` over the pages open so far, making no manager where none is. */
+export function moveOpenPages(where: (hostPath: string) => string): void {
+  managerInstance?.movePages(where);
+}
+
 /**
  * A guest's history recorder, every call guarded: history is never worth a
  * navigation event handler throwing, so a store that cannot be written

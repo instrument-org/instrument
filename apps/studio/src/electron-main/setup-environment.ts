@@ -2,6 +2,7 @@ import { is, platform } from "@electron-toolkit/utils";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
 import { installAISDKWarningLogger } from "@instrument-org/workspace/launch";
 import { testCopy } from "@instrument-org/workspace/test-copy";
+import { trustSystemCertificates } from "@instrument-org/workspace/system-certificates";
 import { app, systemPreferences } from "electron";
 
 import { initializeElectronLogging, logger } from "./lib/electron-logger";
@@ -20,7 +21,6 @@ import {
 } from "./lib/open-workspace";
 import { setupDBusEnvironment } from "./lib/setup-dbus-env";
 import { defaultWorkspacePath } from "./lib/workspaces";
-import { trustSystemCertificates } from "./lib/system-certificates";
 import { settlePlatformApiServer } from "./platform-api/base-url";
 import { getMachinePreferences } from "./stores/machine/preferences";
 import { setWorkspaceRefusal } from "./lib/workspace-refusal";
@@ -115,7 +115,7 @@ noteStage("start-logging");
 initializeElectronLogging();
 installAISDKWarningLogger();
 noteStage("trust-system-certificates");
-trustSystemCertificates();
+trustSystemCertificates(logger);
 
 /**
  * Turns a Chromium feature off, beside any already off: appending the switch

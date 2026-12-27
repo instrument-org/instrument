@@ -11,7 +11,11 @@ import { type AbsolutePath } from "../schemas/paths";
 import { filterShellOutput } from "./filter-shell-output";
 import { runProgram } from "./program-runner";
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
-import { inheritedEnv } from "./native-env";
+import {
+  inheritedEnv,
+  withSystemCertificates,
+  withSystemProxy,
+} from "./native-env";
 import {
   appNativeReach,
   launchNative,
@@ -428,14 +432,19 @@ function runAppUv(
   const spawned = withInstallerClosed(getUvBinPath(), args);
   return runProgram({
     args: spawned.args,
-    env: {
-      ...inheritedEnv(),
-      // `UV_EXCLUDE_NEWER` among them: the week-old release gate a chat's
-      // `pip` is held to, and pnpm's `minimumReleaseAge`.
-      ...uvToolsEnvFor(getWorkspaceConfig().runtimeDir, new Date(options.now)),
-      UV_CACHE_DIR: path.join(baseRoot(), CACHE_DIR_NAME),
-      UV_PYTHON_DOWNLOADS: "never",
-    },
+    env: withSystemCertificates(
+      withSystemProxy({
+        ...inheritedEnv(),
+        // `UV_EXCLUDE_NEWER` among them: the week-old release gate a chat's
+        // `pip` is held to, and pnpm's `minimumReleaseAge`.
+        ...uvToolsEnvFor(
+          getWorkspaceConfig().runtimeDir,
+          new Date(options.now),
+        ),
+        UV_CACHE_DIR: path.join(baseRoot(), CACHE_DIR_NAME),
+        UV_PYTHON_DOWNLOADS: "never",
+      }),
+    ),
     file: spawned.file,
     ...(options.input !== undefined && { input: options.input }),
     timeoutMs: options.timeoutMs,

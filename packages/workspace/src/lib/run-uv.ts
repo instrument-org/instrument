@@ -308,11 +308,13 @@ async function runPythonInstallFrom(
   ]);
   const result = await runProgram({
     args: spawned.args,
-    env: {
-      ...inheritedEnv(),
-      ...uvBuildEnvFor(getWorkspaceConfig().runtimeDir),
-      ...mirror,
-    },
+    env: withSystemCertificates(
+      withSystemProxy({
+        ...inheritedEnv(),
+        ...uvBuildEnvFor(getWorkspaceConfig().runtimeDir),
+        ...mirror,
+      }),
+    ),
     file: spawned.file,
   });
   return {

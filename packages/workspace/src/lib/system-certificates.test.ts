@@ -1,10 +1,8 @@
 import { X509Certificate } from "node:crypto";
 import tls from "node:tls";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { withoutExpired } from "./system-certificates";
-
-vi.mock("./electron-logger", () => ({ logger: {} }));
 
 it("leaves out a certificate once its end date has passed, and keeps one it can't read", () => {
   const [root = ""] = tls.rootCertificates;

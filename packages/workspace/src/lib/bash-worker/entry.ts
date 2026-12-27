@@ -30,6 +30,7 @@ import { keepRecordsOnMain } from "../records/chat-records";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
 import { setSubprocessTreeObserver } from "../subprocess-tree";
+import { trustSystemCertificates } from "../system-certificates";
 import {
   createProxyRoutes,
   installProxyDispatcher,
@@ -61,6 +62,8 @@ if (!port) {
   );
 }
 keepRecordsOnMain();
+// What it downloads itself, such as LibreOffice. A trust list is per process.
+trustSystemCertificates({ info: () => undefined, warn: console.warn });
 
 // A worker's copy of the environment matches names by case, even on Windows,
 // which spells the search path `Path`. Every reader here asks for `PATH`, and

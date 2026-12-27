@@ -370,6 +370,8 @@ rpc.answers["workspace.memory.live.list"] = {
       text: "",
     },
   ],
+  notAtHand: [],
+  unreadable: [],
 };
 rpc.answers["workspace.storage.location"] = { rootDir: "/Users/mac-user" };
 rpc.answers["window.live.others"] = [{ id: "other", title: "<window>" }];

@@ -251,6 +251,10 @@ const WORK_ARTIFACT_NAMES = new Set([".venv", "node_modules"]);
 // Another checkout's cache, once that checkout has gone this long without a
 // boot. Its own reaping would have kept at most a day of it.
 const IDLE_CHECKOUT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+// How long a clean room's browser session goes unchanged before its caches are
+// emptied. The developer's own app can open a clean room too, and leaves no
+// instance record that says so.
+const CLEAN_ROOM_CACHE_IDLE_MS = 60 * 60 * 1000;
 // What a fixture, clean room or scenario boot needs free on the cache's volume
 // before it builds application data there: a full disk fails every process on
 // the machine, other sessions' shells included.
@@ -1307,6 +1311,7 @@ function reapStaleCleanRooms() {
       }
     },
   });
+  dropIdleCleanRoomCaches();
 }
 
 function reapStaleWorkspaces() {
@@ -1317,6 +1322,7 @@ function reapStaleWorkspaces() {
     keep: new Set([path.basename(CLEAN_ROOMS_ROOT)]),
   });
   dropIdleBrowserCaches();
+  dropIdleCleanRoomCaches();
 }
 
 /**
@@ -1553,12 +1559,105 @@ function dropIdleBrowserCaches() {
       continue;
     }
     for (const machine of machines) {
-      const session = path.join(dir, "machine", machine, "browser", "app-session");
-      for (const cache of ["Cache", "Code Cache"]) {
-        rmSync(path.join(session, cache), { force: true, recursive: true });
-      }
+      dropBrowserCaches(
+        path.join(dir, "machine", machine, "browser", "app-session"),
+      );
     }
   }
+}
+
+function dropBrowserCaches(session) {
+  for (const cache of ["Cache", "Code Cache"]) {
+    rmSync(path.join(session, cache), { force: true, recursive: true });
+  }
+}
+
+/**
+ * Empties the same caches in every checkout's idle clean rooms. They sit in the
+ * developer's application data, not in the clean room, and most clean rooms are
+ * booted once from a worktree that never boots again to empty its own.
+ */
+function dropIdleCleanRoomCaches() {
+  const userDataDir = devUserDataDir();
+  const driveRoot = path.dirname(WORKSPACE_CACHE_ROOT);
+  const live = liveCleanRooms();
+  let workspaces;
+  try {
+    ({ workspaces } = JSON.parse(
+      readFileSync(path.join(userDataDir, "workspaces.json"), "utf8"),
+    ));
+  } catch {
+    return;
+  }
+  for (const entry of workspaces ?? []) {
+    if (typeof entry?.path !== "string") {
+      continue;
+    }
+    const dir = path.resolve(userDataDir, entry.path);
+    const rooms = path.dirname(dir);
+    if (
+      path.basename(rooms) !== path.basename(CLEAN_ROOMS_ROOT) ||
+      path.dirname(path.dirname(rooms)) !== driveRoot ||
+      live.has(dir)
+    ) {
+      continue;
+    }
+    const machineDir = workspaceMachineDir(userDataDir, dir);
+    if (!machineDir) {
+      continue;
+    }
+    const session = path.join(machineDir, "browser", "app-session");
+    try {
+      if (
+        Date.now() - lastSessionChange(session) >
+        CLEAN_ROOM_CACHE_IDLE_MS
+      ) {
+        dropBrowserCaches(session);
+      }
+    } catch {
+      // No browser session yet, or another boot is emptying it. Housekeeping
+      // must never be what ends a run.
+    }
+  }
+}
+
+/** When a browser session last changed, by its own files and its HTTP cache. */
+function lastSessionChange(session) {
+  const cacheData = path.join(session, "Cache", "Cache_Data");
+  const entries = readdirSync(session).map((name) => path.join(session, name));
+  return Math.max(
+    ...[session, cacheData, ...entries].map(
+      (entry) => statSync(entry, { throwIfNoEntry: false })?.mtimeMs ?? 0,
+    ),
+  );
+}
+
+/** The clean rooms any checkout's running instances use. */
+function liveCleanRooms() {
+  const live = new Set();
+  const recordsDir = path.dirname(sessionFile());
+  let names;
+  try {
+    names = readdirSync(recordsDir);
+  } catch {
+    return live;
+  }
+  for (const name of names) {
+    if (!name.endsWith(".json")) {
+      continue;
+    }
+    try {
+      const session = JSON.parse(
+        readFileSync(path.join(recordsDir, name), "utf8"),
+      );
+      if (session.cleanRoom && isAlive(session.pid)) {
+        live.add(session.cleanRoom);
+      }
+    } catch {
+      // Not a session record, or one being written.
+    }
+  }
+  return live;
 }
 
 function reapOlderThan(

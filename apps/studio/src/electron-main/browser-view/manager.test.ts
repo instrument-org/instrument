@@ -24,6 +24,7 @@ import {
 } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
+import { checkWheel } from "./wheel-check";
 import {
   getBrowserViewManager,
   type PopupPlace,
@@ -114,6 +115,10 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
 // Quiet: the logger's file needs the app, which runs these tests without one.
+vi.mock(import("./wheel-check"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  checkWheel: vi.fn(),
+}));
 vi.mock("./log", () => ({
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
@@ -366,6 +371,25 @@ describe("getBrowserViewManager", () => {
         sendCommand,
       };
     };
+
+    // Electron gives a wheel's input-event its type and modifiers alone.
+    it("checks a page a wheel reached, where the pointer last was in it", () => {
+      const host = hostWith(1201);
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void getBrowserViewManager()
+        .browser.createTarget(targetId, partition, { webContentsId: 1201 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12_010);
+
+      guest.emit("input-event", {}, { modifiers: [], type: "mouseWheel" });
+      guest.emit("input-event", {}, { type: "mouseMove", x: 40, y: 60 });
+      guest.emit("input-event", {}, { modifiers: [], type: "mouseWheel" });
+
+      expect(vi.mocked(checkWheel).mock.calls.map(([, , at]) => at)).toEqual([
+        null,
+        { x: 40, y: 60 },
+      ]);
+    });
 
     it("mounts a guest only in the window that asked for it", () => {
       hostWith(101);

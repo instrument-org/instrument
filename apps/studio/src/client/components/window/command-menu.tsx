@@ -896,7 +896,7 @@ export function useCommandMenuRows({
   }));
 
   // Each row of Settings, beside its page's name, found once the words have three letters and each
-  // starts a word of its title, so a short or partial word doesn't bring up
+  // starts a word of its title or of its other words, so a short or partial word doesn't bring up
   // a row of every page. It opens Settings at the row.
   const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
   const hasThreeLetters = typedWords.join("").length >= 3;
@@ -913,17 +913,24 @@ export function useCommandMenuRows({
           shownSettingsTabs.includes(entry.tab) &&
           drawsEntry(entry, { developerMode, features }),
       )
-        .filter((entry) => startsWordsOf(entry.title))
+        .filter(
+          (entry) =>
+            startsWordsOf(entry.title) ||
+            ("otherWords" in entry && startsWordsOf(entry.otherWords)),
+        )
         .map((entry) => ({
-          detail: settingsTabTitle(entry.tab),
-          icon: <ScreenMark name="settings" />,
-          id: `setting-${entry.id}`,
-          label: entry.title,
-          run: () => {
-            openSettings({
-              setting: "mark" in entry ? entry.mark : entry.id,
-              tab: entry.tab,
-            });
+          otherWords: "otherWords" in entry ? entry.otherWords : undefined,
+          row: {
+            detail: settingsTabTitle(entry.tab),
+            icon: <ScreenMark name="settings" />,
+            id: `setting-${entry.id}`,
+            label: entry.title,
+            run: () => {
+              openSettings({
+                setting: "mark" in entry ? entry.mark : entry.id,
+                tab: entry.tab,
+              });
+            },
           },
         }));
 
@@ -1269,7 +1276,10 @@ export function useCommandMenuRows({
     // still put the command first.
     {
       entries: settingsEntryRows.map(
-        (row): Named<ItemOf> => ({
+        ({ otherWords, row }): Named<ItemOf> => ({
+          ...(otherWords === undefined
+            ? {}
+            : { also: { atBest: MATCH_STEPS.inside, name: otherWords } }),
           id: row.id,
           name: row.label,
           value: (ranges) => ({ ...row, ranges, type: "item" }),

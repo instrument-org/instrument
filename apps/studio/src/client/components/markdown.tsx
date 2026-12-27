@@ -380,7 +380,7 @@ interface Fence {
   language?: string;
 }
 
-const readFence = (node: FenceNode | undefined): Fence | undefined => {
+export const readFence = (node: FenceNode | undefined): Fence | undefined => {
   const code = node?.children.find(
     (child) => child.type === "element" && child.tagName === "code",
   );
@@ -1607,6 +1607,73 @@ const loadMath = () =>
     import("katex/dist/katex.min.css"),
   ]);
 
+const baseRemarkPlugins: RemarkPluginList = [
+  remarkGfmDoubleTilde,
+  // Bold and italics that end on Chinese, Japanese or Korean
+  // punctuation with no space after, which CommonMark reads as text.
+  remarkCjkFriendly,
+  remarkBreaks,
+  remarkDropBreakAfterBr,
+  remarkReplyAsides,
+];
+
+/** The plugins for a document with HTML or math in it, past `baseRemarkPlugins`. */
+async function loadMarkdownPlugins({
+  needsMath,
+  needsRawHtml,
+}: {
+  needsMath: boolean;
+  needsRawHtml: boolean;
+}) {
+  const rehypePlugins: PluginList = [];
+  const remarkPlugins: RemarkPluginList = [];
+
+  // The HTML parser behind `rehype-raw` is the largest thing this
+  // component can pull in, so it waits for a document that has HTML in
+  // it. Sanitizing is only meaningful over a tree it has re-parsed, so
+  // the pair goes in together.
+  if (needsRawHtml) {
+    const { default: rehypeRaw } = await loadRawHtml();
+
+    rehypePlugins.push(rehypeRaw, [rehypeSanitize, sanitizeSchema]);
+  }
+
+  // After the sanitize pass, so the ids it generates are the ones a
+  // heading link in the same document was written against rather than
+  // the clobber-prefixed spelling.
+  rehypePlugins.push(...baseRehypePlugins);
+
+  if (needsMath) {
+    const [{ default: rehypeKatex }, { default: remarkMath }] =
+      await loadMath();
+
+    rehypePlugins.push(rehypeKatex);
+    // Single dollars are read by Pandoc's rule before parsing
+    // (`normalizeMathDelimiters`), which tells math from amounts.
+    remarkPlugins.push([remarkMath, { singleDollarTextMath: false }]);
+  }
+  return { rehypePlugins, remarkPlugins };
+}
+
+const prepareReply = (written: string, options?: { streaming?: boolean }) =>
+  numberedListsAfterText(
+    bracketPathLinkDestinations(normalizeReplyBlocks(written, options)),
+  );
+
+/** What a settled reply is parsed from and with, for its HTML on the clipboard (`replyHtml`). */
+export async function readReply(written: string) {
+  const markdown = normalizeMathDelimiters(prepareReply(written));
+  const { rehypePlugins, remarkPlugins } = await loadMarkdownPlugins({
+    needsMath: containsMathSyntax(markdown),
+    needsRawHtml: rawHtmlPattern.test(markdown),
+  });
+  return {
+    markdown,
+    rehypePlugins,
+    remarkPlugins: [...baseRemarkPlugins, ...remarkPlugins],
+  };
+}
+
 /**
  * Markdown's elements, to be drawn inside a `Prose` (`prose.tsx`), which sets the
  * one text size and heading scale they all follow.
@@ -1633,12 +1700,7 @@ export const Markdown = memo(
     // drawn as written. While a message streams, its math is read block by
     // block below, so a block that has stopped growing is read once.
     const prepared = useMemo(
-      () =>
-        numberedListsAfterText(
-          bracketPathLinkDestinations(
-            normalizeReplyBlocks(written, { streaming: isStreaming }),
-          ),
-        ),
+      () => prepareReply(written, { streaming: isStreaming }),
       [isStreaming, written],
     );
     const markdown = useMemo(
@@ -1732,41 +1794,13 @@ export const Markdown = memo(
           setRemarkPlugins(emptyRemarkPluginList);
           return;
         }
-
-        const nextRehypePlugins: PluginList = [];
-        const nextRemarkPlugins: RemarkPluginList = [];
-
-        // The HTML parser behind `rehype-raw` is the largest thing this
-        // component can pull in, so it waits for a document that has HTML in
-        // it. Sanitizing is only meaningful over a tree it has re-parsed, so
-        // the pair goes in together.
-        if (needsRawHtml) {
-          const { default: rehypeRaw } = await loadRawHtml();
-
-          nextRehypePlugins.push(rehypeRaw, [rehypeSanitize, sanitizeSchema]);
-        }
-
-        // After the sanitize pass, so the ids it generates are the ones a
-        // heading link in the same document was written against rather than
-        // the clobber-prefixed spelling.
-        nextRehypePlugins.push(...baseRehypePlugins);
-
-        if (needsMath) {
-          const [{ default: rehypeKatex }, { default: remarkMath }] =
-            await loadMath();
-
-          nextRehypePlugins.push(rehypeKatex);
-          // Single dollars are read by Pandoc's rule before parsing
-          // (`normalizeMathDelimiters`), which tells math from amounts.
-          nextRemarkPlugins.push([remarkMath, { singleDollarTextMath: false }]);
-        }
-
+        const next = await loadMarkdownPlugins({ needsMath, needsRawHtml });
         if (isCancelled) {
           return;
         }
 
-        setRehypePlugins(nextRehypePlugins);
-        setRemarkPlugins(nextRemarkPlugins);
+        setRehypePlugins(next.rehypePlugins);
+        setRemarkPlugins(next.remarkPlugins);
       }
 
       void loadPlugins();
@@ -1868,16 +1902,7 @@ export const Markdown = memo(
     );
 
     const remarkPluginList = useMemo(
-      () => [
-        remarkGfmDoubleTilde,
-        // Bold and italics that end on Chinese, Japanese or Korean
-        // punctuation with no space after, which CommonMark reads as text.
-        remarkCjkFriendly,
-        remarkBreaks,
-        remarkDropBreakAfterBr,
-        remarkReplyAsides,
-        ...remarkPlugins,
-      ],
+      () => [...baseRemarkPlugins, ...remarkPlugins],
       [remarkPlugins],
     );
 

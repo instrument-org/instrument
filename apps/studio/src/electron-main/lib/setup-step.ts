@@ -42,7 +42,11 @@ function isAnswered(
  * The steps asked only before setup finishes: someone already in the app
  * has no use for them, so a later build adding one never brings setup back.
  */
-const ASKED_BEFORE_FINISHING = new Set<SetupStep>(["apps", "welcome-back"]);
+const ASKED_BEFORE_FINISHING = new Set<SetupStep>([
+  "apps",
+  "text-size",
+  "welcome-back",
+]);
 
 /**
  * When each step has something to ask, by the facts and the record. A step
@@ -60,6 +64,7 @@ const NEEDED: Record<
   look: () => true,
   model: () => true,
   notifications: (facts) => facts.notificationsAskable,
+  "text-size": (_facts, record) => record.finishedAt === undefined,
   "choose-ai": (facts) =>
     !facts.hasUsableAI ||
     (facts.hasInstrumentAccount &&

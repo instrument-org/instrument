@@ -9,6 +9,7 @@ import { NotificationsStep } from "./steps/notifications";
 import { type SetupStepProps } from "./step-props";
 import { FreeAccountStep } from "./steps/free-account";
 import { ChooseAIStep } from "./steps/choose-ai";
+import { TextSizeStep } from "./steps/text-size";
 import { WelcomeBackStep } from "./steps/welcome-back";
 
 /** The page for each step. */
@@ -20,5 +21,6 @@ export const SETUP_PAGES: Record<SetupStep, ComponentType<SetupStepProps>> = {
   model: ModelStep,
   notifications: NotificationsStep,
   "choose-ai": ChooseAIStep,
+  "text-size": TextSizeStep,
   "welcome-back": WelcomeBackStep,
 };

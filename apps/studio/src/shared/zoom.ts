@@ -55,6 +55,9 @@ export function ladderZoomAtMost(factor: number): number {
 export const ZOOM_MAX = 2;
 export const ZOOM_MIN = 0.5;
 
+/** The sizes setup offers, a run of the zoom ladder with 100% among them. */
+export const SETUP_TEXT_SIZES = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
+
 /** The kept `view` key the app's own zoom is under. */
 export const APP_ZOOM_KEY = "zoom.v1";
 

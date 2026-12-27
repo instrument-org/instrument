@@ -23,6 +23,7 @@ import {
   SidePanelChatsPicture,
   TabGroupWindowPicture,
 } from "./tab-groups-pictures";
+import { TextSizeIntro } from "./text-size-intro";
 
 /**
  * The introduction this computer still owes the person after a big upgrade
@@ -67,11 +68,23 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
   if (shown === undefined || isSetupUp) {
     return null;
   }
-  const done = () => {
-    finish.mutate({ id: shown });
+  const hide = () => {
     setShown(undefined);
   };
-  return <TabGroupsIntro groupUp={groupUp} onDone={done} />;
+  const done = () => {
+    finish.mutate({ id: shown });
+    hide();
+  };
+  return shown === "text-size" ? (
+    <TextSizeIntro
+      onClose={() => {
+        finish.mutate({ id: shown });
+      }}
+      onExited={hide}
+    />
+  ) : (
+    <TabGroupsIntro groupUp={groupUp} onDone={done} />
+  );
 }
 
 type Step = "chats" | "dialog" | "groups";

@@ -2,6 +2,7 @@ import { useModelList } from "@/client/hooks/use-model-list";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { openReportDialog } from "@/client/atoms/report-dialog";
+import { copyTranscriptSelection } from "@/client/lib/clean-html";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
   type MessageEditing,
@@ -2120,6 +2121,7 @@ export function ChatConversation({
               <MessageScrollerViewport
                 className="@container/transcript"
                 data-transcript
+                onCopy={copyTranscriptSelection}
               >
                 <MessageScrollerContent
                   className={cn(

@@ -10,6 +10,7 @@ import { readBlockHeader } from "./parse-body";
 import {
   type Chart,
   chartTicks,
+  copiedChart,
   formatTick,
   formatValue,
   parseChart,
@@ -53,6 +54,7 @@ export function ChartBlock({
       {table.before && markdown.block(table.before)}
       <figure
         className="group/block-toolbar not-prose @container relative my-[1.5em] first:mt-0 last:mb-0"
+        data-chart={copiedChart(chart)}
         data-slot="chart"
         data-stream-block={streamBlockFade}
       >

@@ -13,7 +13,6 @@ import { type Draft } from "@/shared/drafts";
 import { safe } from "@orpc/client";
 import { XIcon } from "@phosphor-icons/react/X";
 import {
-  browserTargetOf,
   type ChatId,
   parseBrowserTargetId,
 } from "@instrument-org/workspace/client";
@@ -439,7 +438,7 @@ export function TabMark({
     ({ sharing, targetId, using }) =>
       (using.audio || using.video || sharing !== null) &&
       tab.kind === "page" &&
-      targetId === browserTargetOf(visitIdOf(tab)),
+      targetId === parseBrowserTargetId(visitIdOf(tab)),
   );
   if (capture) {
     return (

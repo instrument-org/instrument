@@ -697,7 +697,7 @@ describe("a tab group's lifetime", () => {
     set?.({ sender: { id: 1 } }, "view", "zoom.v1", 1.5);
     await vi.waitFor(() => {
       expect(recordPersonAction.mock.calls).toEqual([
-        [{ kind: "setting", name: "Zoom", value: "150%" }],
+        [{ kind: "setting", name: "Text size", value: "150%" }],
       ]);
     });
     // Any other view the person likes is no setting with a name.
@@ -706,8 +706,8 @@ describe("a tab group's lifetime", () => {
     set?.({ sender: { id: 1 } }, "view", "zoom.v1", undefined);
     await vi.waitFor(() => {
       expect(recordPersonAction.mock.calls).toEqual([
-        [{ kind: "setting", name: "Zoom", value: "150%" }],
-        [{ kind: "setting", name: "Zoom", value: "100%" }],
+        [{ kind: "setting", name: "Text size", value: "150%" }],
+        [{ kind: "setting", name: "Text size", value: "100%" }],
       ]);
     });
   });

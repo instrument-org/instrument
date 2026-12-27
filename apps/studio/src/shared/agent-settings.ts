@@ -21,7 +21,7 @@ export const AGENT_SETTINGS = {
   zoom: {
     changeable: true,
     detail: `How large everything in ${APP_NAME} is. Pages in its browser have a zoom of their own.`,
-    title: "Zoom",
+    title: "Text size",
   },
   notifications: {
     changeable: true,

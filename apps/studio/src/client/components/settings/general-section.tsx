@@ -52,7 +52,7 @@ export function GeneralSection() {
           </SettingsRow>
           <SettingsRow
             description="Scales the app. Websites keep their own zoom."
-            title="Zoom"
+            title="Text size"
             {...settingAnchor("zoom")}
           >
             <ZoomStepper className="h-8 shadow-xs" />

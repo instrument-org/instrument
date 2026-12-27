@@ -1598,16 +1598,8 @@ function createBrowserViewManager(): BrowserViewManager {
         notePersonInput("mouseWheel");
         const wheeled = entries.get(targetId);
         if (wheeled) {
-          if (
-            "x" in input &&
-            "y" in input &&
-            typeof input.x === "number" &&
-            typeof input.y === "number" &&
-            "deltaY" in input &&
-            input.deltaY !== 0
-          ) {
-            checkWheel(wheeled, guest, { x: input.x, y: input.y });
-          }
+          // A wheel's event says neither where it was nor which way it went.
+          checkWheel(wheeled, guest, pointer);
           if (!wheeled.shown && !focusGuard.isGuarded(targetId)) {
             noteWheelOnHiddenPage(wheeled);
           }

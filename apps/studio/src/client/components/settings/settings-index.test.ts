@@ -138,14 +138,12 @@ describe("matchSettings", () => {
           "entry": {
             "detail": "Make everything in the app larger or smaller.",
             "id": "zoom",
+            "otherWords": "zoom",
             "tab": "General",
-            "title": "Zoom",
+            "title": "Text size",
           },
           "pageRanges": null,
-          "titleRanges": [
-            0,
-            4,
-          ],
+          "titleRanges": null,
         }
       `);
   });
@@ -212,7 +210,7 @@ describe("settingsTargetOf", () => {
         "zoom": {
           "kind": "row",
           "mark": "zoom",
-          "path": "Settings › General › Zoom",
+          "path": "Settings › General › Text size",
           "tab": "General",
         },
       }

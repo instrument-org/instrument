@@ -11,7 +11,7 @@ Link a page or a row as `[Label](instrument://settings/<name>)`, with the name i
 How Instrument looks, notifications, suggested messages, and dictation: its microphone, language and sounds.
 
 - **Theme** (`theme`): Choose your preferred color scheme. You can change it.
-- **Zoom** (`zoom`): Make everything in the app larger or smaller. You can change it.
+- **Text size** (`zoom`): Make everything in the app larger or smaller. You can change it.
 - **Search engine** (`search-engine`): Used when you search from the address bar. You can change it.
 - **Suggest searches** (`suggest-searches`): What you type in the address bar is sent to your search engine as you type.
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).

@@ -57,6 +57,7 @@ const rpc = vi.hoisted(() => ({
   answer: vi.fn(),
   back: vi.fn(),
   finish: vi.fn(),
+  pressMenuBar: vi.fn(),
 }));
 
 // The live state never answers here, so whatever setup draws comes from the
@@ -95,6 +96,31 @@ vi.mock("@/client/rpc/client", async () => {
       utils: {
         events: { windowFocusChanged: live("windowFocusChanged") },
       },
+      window: {
+        live: {
+          menuBar: live("menuBar", [
+            {
+              enabled: true,
+              id: 1,
+              label: "File",
+              submenu: [],
+              type: "submenu",
+            },
+            {
+              enabled: true,
+              id: 2,
+              label: "Help",
+              submenu: [
+                { enabled: true, id: 3, label: "Skip Setup…", type: "normal" },
+              ],
+              type: "submenu",
+            },
+          ]),
+        },
+        pressMenuBar: {
+          call: (input: unknown) => Promise.resolve(rpc.pressMenuBar(input)),
+        },
+      },
     }),
   };
 });
@@ -126,6 +152,20 @@ afterEach(() => {
   rpc.answer.mockClear();
   rpc.back.mockClear();
   rpc.finish.mockClear();
+});
+
+it("has the Help menu itself off the Mac, where it covers the window's menu bar", async () => {
+  vi.stubGlobal("electron", { process: { platform: "linux" } });
+  loadedWith("choose-ai");
+  renderWithDefaultStore(<SetupHost />);
+  const help = await screen.findByRole("menuitem", { name: "Help" });
+  expect(screen.queryByRole("menuitem", { name: "File" })).toBeNull();
+  fireEvent.pointerDown(help, { button: 0 });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Skip Setup…" }));
+  await vi.waitFor(() => {
+    expect(rpc.pressMenuBar).toHaveBeenCalledWith({ id: 3 });
+  });
+  vi.unstubAllGlobals();
 });
 
 describe("useIsSetupUp", () => {

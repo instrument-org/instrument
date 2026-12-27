@@ -15,6 +15,7 @@ import { markCardUndone } from "../chat/card-undone";
 import { grantFolder } from "../chat/grants";
 import { projectRecords, projectsStore } from "../chat/project-records";
 import { createProject, listProjects, updateProject } from "../chat/projects";
+import { beginTurnFileVersions, takeOriginals } from "../chat/turn-originals";
 import { undoProjectChanges } from "../chat/undo-project-changes";
 import { createLocalBashEnv } from "../create-bash-env";
 import {
@@ -492,6 +493,38 @@ EOF`);
       "Vegetarian only.\n",
     );
     expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
+  });
+
+  it.each([
+    ["no text", "instrument projects instructions Kitchen"],
+    ["an empty pipe", "printf '' | instrument projects instructions Kitchen"],
+  ])("leaves the file as it was when given %s", async (_given, command) => {
+    const kitchen = await createProject({ name: "Kitchen" });
+    const file = path.join(kitchen.folder ?? "", "AGENTS.md");
+    fs.writeFileSync(file, "Metric units.\n");
+
+    const { results } = await turn(command);
+
+    expect(results[0]?.exitCode).not.toBe(0);
+    expect(results[0]?.stderr).toContain(shellPath(file));
+    expect(fs.readFileSync(file, "utf8")).toBe("Metric units.\n");
+  });
+
+  it("keeps a copy of the instructions it replaces", async () => {
+    const kitchen = await createProject({ name: "Kitchen" });
+    const file = path.join(kitchen.folder ?? "", "AGENTS.md");
+    fs.writeFileSync(file, "Metric units.\n");
+    beginTurnFileVersions(own.sessionId, () =>
+      Promise.resolve({ kept: [], made: false, taken: new Set() }),
+    );
+
+    await turn("instrument projects instructions Kitchen Vegetarian only.");
+
+    const [original] = takeOriginals(own.sessionId).files;
+    expect(original?.hostPath).toBe(file);
+    expect(fs.readFileSync(original?.copy ?? "", "utf8")).toBe(
+      "Metric units.\n",
+    );
   });
 
   // The app writes the file as itself, outside every sandbox.

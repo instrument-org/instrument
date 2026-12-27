@@ -1427,7 +1427,7 @@ export function serveKeptState() {
         void import("../../lib/actions").then(({ recordPersonAction }) =>
           recordPersonAction({
             kind: "setting",
-            name: "Zoom",
+            name: "Text size",
             value: `${Math.round(zoom * 100).toString()}%`,
           }),
         );

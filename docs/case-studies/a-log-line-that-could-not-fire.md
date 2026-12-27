@@ -39,3 +39,7 @@ No wrong conclusion was drawn, because the gap was found first. We do not know w
 - `c258d74bae`: the follow-up's result on 2026-12-24
 - [The plan that records the check of every diagnostic](../plans/diagnostics-in-the-packaged-app.md)
 - [The stuck-tab follow-up](../follow-ups/new-tab-stays-after-first-send.md)
+
+## Later
+
+**2026-12-27:** [A check that never ran](a-check-that-never-ran.md) is a second case, in which a conclusion had been drawn from the silence.

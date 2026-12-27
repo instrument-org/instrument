@@ -749,6 +749,26 @@ describe("taking in", () => {
     expect([...store.entries().keys()]).toEqual(["x", "y", "z"]);
   });
 
+  it("makes no folder again where the workspace folder goes between two files it sends", async () => {
+    const record = path.join(folder(), "workspace.json");
+    write(record, "{}");
+    const sent: CopyWrite[] = [];
+    const { copy } = computer({
+      onWrote: (each) => {
+        if (sent.push(each) === 1) {
+          fs.rmSync(folder(), { recursive: true });
+        }
+      },
+      workspaceRecord: record,
+    });
+    write(local(OWN), line(DEVICE_A, 0, "a"));
+    write(local(`${DEVICE_A}/activity/2026-12.jsonl`), "one\n");
+
+    await copy.sendChanged();
+    expect(sent).toHaveLength(1);
+    expect(fs.existsSync(folder())).toBe(false);
+  });
+
   it("downloads a file the service keeps by name only in the background, and takes it in once it is here", async () => {
     const theirs = `${DEVICE_B}/bookmarks.jsonl`;
     write(folder(theirs), line(DEVICE_B, 0, "x"));

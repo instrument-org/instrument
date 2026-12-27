@@ -89,12 +89,14 @@ export function startRecordsCopier({
 /**
  * Logs what the copier otherwise says nothing of while it works: its first
  * look through the workspace folder, each run of chats arriving and how
- * long it took, and the folder holding up and answering again.
+ * long it took, and the folder holding up and answering again, or going
+ * missing and coming back.
  */
 function logSyncMilestones(client: CopierClient): void {
   let last:
     | {
         arriving: number;
+        folderMissing: boolean;
         heldUp: boolean;
         lookedOnce: boolean;
       }
@@ -121,8 +123,16 @@ function logSyncMilestones(client: CopierClient): void {
           : "Records copier: the workspace folder answers again",
       );
     }
+    if (status.folderMissing !== (last?.folderMissing ?? false)) {
+      logger.info(
+        status.folderMissing
+          ? `Records copier: the workspace folder is missing; ${status.toSend} to send once it is back`
+          : "Records copier: the workspace folder is back",
+      );
+    }
     last = {
       arriving: status.arriving.length,
+      folderMissing: status.folderMissing,
       heldUp: status.heldUp,
       lookedOnce: status.lookedOnce,
     };

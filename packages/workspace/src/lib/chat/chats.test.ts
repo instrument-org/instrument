@@ -3039,6 +3039,7 @@ describe.skipIf(process.platform === "win32")(
         fs.mkdirSync(path.dirname(file), { recursive: true });
         return stuckFile(file);
       });
+      fs.writeFileSync(path.join(folderDataDir, "workspace.json"), "{}");
 
       const copier = new CopierClient({
         connect: () =>

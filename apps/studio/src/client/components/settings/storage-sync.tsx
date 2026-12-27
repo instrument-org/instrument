@@ -61,6 +61,14 @@ export function FolderSync({ service }: { service: CloudService }) {
 }
 
 function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
+  if (sync.folderMissing) {
+    return (
+      <Status
+        icon={<PauseCircleIcon className="size-4 text-warning-500" />}
+        title="Paused"
+      />
+    );
+  }
   if (sync.heldUp) {
     return (
       <Status

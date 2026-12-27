@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DatabaseSync } from "node:sqlite";
 import ms from "ms";
@@ -23,6 +23,7 @@ import {
 } from "./copier-protocol";
 import { chatKinds, chatsLayout } from "./chat-files";
 import { FolderHeldUpError } from "./folder-gate";
+import { placeholderOf } from "../workspace-files";
 import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { openCopierDatabase, rowsInMemory } from "./sent-positions";
 import { RecordsCopy, rewriteOwnFile } from "./records-copy";
@@ -33,6 +34,10 @@ const CHAT = "2026-12-01-trip-plans-7k3q";
 const T0 = Date.parse("2026-12-01T12:00:00.000Z");
 
 const closing: { close(): void }[] = [];
+beforeEach(() => {
+  // The launch writes the workspace's record before the copier starts.
+  write(dataDir("workspace.json"), "{}");
+});
 afterEach(() => {
   vi.restoreAllMocks();
   for (const each of closing.splice(0)) {
@@ -1532,6 +1537,280 @@ describe("the copier, through main's client", () => {
     expect(await asked).toMatch(/could not be read/);
     await expect.poll(connects).toBe(2);
     expect(await client.takeIn([])).toEqual({ behind: false });
+  });
+});
+
+/** What the service does to the workspace folder, and what of it is a delete. */
+describe("a workspace folder that goes missing or is emptied", () => {
+  const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+  const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+  const theirLine = recordLine(
+    header(0, { device: DEVICE_B, id: sessionId(2) }),
+  );
+  const chatNamed = (n: number) => `2026-12-01-chat-${n}-7k3${n}`;
+  const chatsNamed = (count: number) =>
+    Array.from({ length: count }, (_, n) => chatNamed(n));
+  const localLog = (chat: string) => path.join(local().chatsDir, chat, mine);
+  const listed = () => fs.readdirSync(local().chatsDir).toSorted();
+  const workspace = () => path.dirname(dataDir());
+  const away = () => path.join(dir.path, "elsewhere");
+
+  /** The copier with `count` chats in step, each with a log of each computer's, its rows in workspace.db. */
+  async function inStep(count: number, options: CopierOptions = {}) {
+    for (const chat of chatsNamed(count)) {
+      write(dataDir("chats", chat, theirs), theirLine);
+      write(localLog(chat), logLine(0));
+    }
+    const start = () => {
+      const started = copierAndClient({
+        database: () =>
+          openWorkspaceDb(path.join(machineDir(), "workspace.db")).database,
+        ...options,
+      });
+      const look = () => started.copier()?.chats.takeIn(chatKinds(DEVICE_A));
+      return { ...started, look };
+    };
+    const started = start();
+    await started.client.settled();
+    expect(listed()).toEqual(chatsNamed(count));
+    return { ...started, start };
+  }
+
+  it("keeps every chat while the folder is gone, whatever is written, and sends it once the folder is back", async () => {
+    const { client, copier, look } = await inStep(3);
+    fs.renameSync(workspace(), away());
+
+    fs.appendFileSync(localLog(chatNamed(0)), logLine(1));
+    await copier()?.chats.sendGroup(chatNamed(0));
+    await look();
+    await copier()?.chats.takeInGroup(chatNamed(1));
+
+    expect(listed()).toEqual(chatsNamed(3));
+    expect(fs.existsSync(workspace())).toBe(false);
+    expect(await copier()?.status()).toMatchObject({
+      folderMissing: true,
+      toSend: 1,
+    });
+
+    fs.renameSync(away(), workspace());
+    await look();
+    await client.settled();
+    expect(read(dataDir("chats", chatNamed(0), mine))).toBe(
+      logLine(0) + logLine(1),
+    );
+    expect(listed()).toEqual(chatsNamed(3));
+    expect(await copier()?.status()).toMatchObject({
+      folderMissing: false,
+      toSend: 0,
+    });
+  });
+
+  it("keeps every chat, and makes no folder, where the copier starts with the folder gone", async () => {
+    const { client, start } = await inStep(3);
+    client.stop();
+    fs.renameSync(workspace(), away());
+
+    const again = start();
+    await again.client.settled();
+
+    expect(listed()).toEqual(chatsNamed(3));
+    expect(fs.existsSync(workspace())).toBe(false);
+  });
+
+  it("makes no folder to watch while the folder is gone", async () => {
+    fs.rmSync(workspace(), { recursive: true });
+    const { client } = copierAndClient({ watch: true });
+    await client.lookedOnce();
+    expect(fs.existsSync(workspace())).toBe(false);
+  });
+
+  it("follows a chat gone from a folder whose record the service keeps as a placeholder", async () => {
+    const { look } = await inStep(2);
+    fs.renameSync(
+      dataDir("workspace.json"),
+      placeholderOf(dataDir("workspace.json")),
+    );
+    fs.rmSync(dataDir("chats", chatNamed(0)), { recursive: true });
+    await look();
+    expect(listed()).toEqual([chatNamed(1)]);
+  });
+
+  it.each([
+    "a look",
+    "a message written in one",
+    "the next launch's first look",
+  ])(
+    "keeps every chat where the folder is emptied but for its record, found by %s",
+    async (by) => {
+      const started = await inStep(3);
+      fs.rmSync(dataDir("chats"), { recursive: true });
+      fs.mkdirSync(dataDir("chats"));
+      const chat = chatNamed(0);
+      let { client, copier, look } = started;
+      if (by === "a look") {
+        await look();
+      } else if (by === "a message written in one") {
+        fs.appendFileSync(localLog(chat), logLine(1));
+        await copier()?.chats.sendGroup(chat);
+      } else {
+        client.stop();
+        ({ client, copier, look } = started.start());
+        await client.settled();
+      }
+      expect(listed()).toEqual(chatsNamed(3));
+      expect(
+        (await copier()?.status())?.failed.map((each) => each.chat),
+      ).toEqual(chatsNamed(3));
+    },
+  );
+
+  it("still keeps them once more new chats are in the folder than it lost, and is in step again once it has them back", async () => {
+    const { client, copier, look } = await inStep(3);
+    fs.renameSync(dataDir("chats"), away());
+    fs.mkdirSync(dataDir("chats"));
+    await look();
+    fs.appendFileSync(localLog(chatNamed(0)), logLine(1));
+    const after = [4, 5, 6, 7].map((n) => chatNamed(n));
+    for (const chat of after) {
+      write(localLog(chat), logLine(0));
+    }
+    await client.settled();
+    await look();
+
+    expect(fs.readdirSync(dataDir("chats")).toSorted()).toEqual(after);
+    expect(listed()).toEqual([...chatsNamed(3), ...after]);
+
+    for (const chat of chatsNamed(3)) {
+      fs.renameSync(path.join(away(), chat), dataDir("chats", chat));
+    }
+    await look();
+    await client.settled();
+    expect(read(dataDir("chats", chatNamed(0), mine))).toBe(
+      logLine(0) + logLine(1),
+    );
+    expect((await copier()?.status())?.failed).toEqual([]);
+
+    // Deleted on another computer since, so followed as any is.
+    fs.rmSync(dataDir("chats", chatNamed(0)), { recursive: true });
+    await look();
+    expect(listed()).not.toContain(chatNamed(0));
+  });
+
+  it.each([
+    { count: 2, gone: 2 },
+    { count: 6, gone: 3 },
+  ])(
+    "follows $gone of $count chats another computer deleted at once",
+    async ({ count, gone }) => {
+      const { look } = await inStep(count);
+      for (const chat of chatsNamed(gone)) {
+        fs.rmSync(dataDir("chats", chat), { recursive: true });
+      }
+      await look();
+      expect(listed()).toEqual(chatsNamed(count).slice(gone));
+      expect(fs.readdirSync(local().removedDir).toSorted()).toEqual(
+        chatsNamed(gone),
+      );
+    },
+  );
+
+  it("keeps the last chat where the folder is emptied of its record too", async () => {
+    const { look } = await inStep(1);
+    fs.rmSync(dataDir(), { recursive: true });
+    fs.mkdirSync(dataDir("chats"), { recursive: true });
+    await look();
+    expect(listed()).toEqual(chatsNamed(1));
+  });
+
+  it("brings back the chats a look moved aside as the service took the folder away chat by chat, and sends no part of one", async () => {
+    const { client, look } = await inStep(8);
+    for (const chat of chatsNamed(3)) {
+      fs.rmSync(dataDir("chats", chat), { recursive: true });
+      await look();
+    }
+    expect(listed()).toHaveLength(5);
+
+    fs.renameSync(workspace(), away());
+    await look();
+    expect(listed()).toEqual(chatsNamed(8));
+
+    // Back without the three, so one said more in is not begun there again
+    // with only this computer's half of it.
+    fs.renameSync(away(), workspace());
+    fs.appendFileSync(localLog(chatNamed(0)), logLine(1));
+    await look();
+    await client.settled();
+    expect(fs.existsSync(dataDir("chats", chatNamed(0)))).toBe(false);
+    expect(listed()).toEqual(chatsNamed(8));
+  });
+
+  it("takes a chat deleted here while the folder is gone out of it once it is back", async () => {
+    const { client, look } = await inStep(3);
+    fs.renameSync(workspace(), away());
+    const chat = chatNamed(0);
+    client.chatTrashing(chat);
+    fs.rmSync(path.join(local().chatsDir, chat), { recursive: true });
+    client.chatTrashed(chat);
+    await client.settled();
+
+    fs.renameSync(away(), workspace());
+    await look();
+    await client.settled();
+    expect(fs.existsSync(dataDir("chats", chat))).toBe(false);
+    expect(listed()).toEqual([chatNamed(1), chatNamed(2)]);
+  });
+
+  it("sends a chat it kept that is deleted here and put back", async () => {
+    const { client, look } = await inStep(3);
+    fs.rmSync(dataDir("chats"), { recursive: true });
+    fs.mkdirSync(dataDir("chats"));
+    await look();
+    const chat = chatNamed(0);
+    client.chatTrashing(chat);
+    fs.renameSync(path.join(local().chatsDir, chat), away());
+    client.chatTrashed(chat);
+    await client.settled();
+
+    client.chatPutBack(chat);
+    fs.renameSync(away(), path.join(local().chatsDir, chat));
+    client.chatPutBack(chat);
+    await client.settled();
+    expect(read(dataDir("chats", chat, mine))).toBe(logLine(0));
+    expect(read(dataDir("chats", chat, theirs))).toBe(theirLine);
+  });
+
+  const longAgo = new Date(Date.now() - ms("31 days"));
+  const setAside = (chat: string, at = longAgo) => {
+    write(path.join(local().removedDir, chat, theirs), theirLine);
+    fs.utimesSync(path.join(local().removedDir, chat), at, at);
+  };
+
+  it.each([
+    { left: 2, swept: true, why: "one of three" },
+    { left: 0, swept: false, why: "the only one" },
+  ])(
+    "forgets a chat set aside a month ago only where it was not most of them: $why",
+    async ({ left, swept }) => {
+      for (const chat of chatsNamed(left)) {
+        write(localLog(chat), logLine(0));
+      }
+      setAside(chatNamed(8));
+      const { client } = copierAndClient();
+      await client.settled();
+      expect(fs.existsSync(path.join(local().removedDir, chatNamed(8)))).toBe(
+        !swept,
+      );
+    },
+  );
+
+  it("forgets no chat set aside while the folder is gone", async () => {
+    write(localLog(chatNamed(0)), logLine(0));
+    write(localLog(chatNamed(1)), logLine(0));
+    setAside(chatNamed(8));
+    fs.rmSync(workspace(), { recursive: true });
+    const { client } = copierAndClient();
+    await client.settled();
+    expect(fs.readdirSync(local().removedDir)).toEqual([chatNamed(8)]);
   });
 });
 

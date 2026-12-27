@@ -9,12 +9,14 @@ let forcedInDev = false;
 let countRunningWork: (() => Promise<RunningWork>) | undefined;
 let byPerson = false;
 
-/** What quitting now would stop. */
+/** What quitting now would stop or lose. */
 export type RunningWork = {
   agents: number;
   dictating: boolean;
   downloads: number;
   jobs: number;
+  /** Whether a draft is not saved (`hasUnsavedDrafts`). */
+  unsavedDrafts: boolean;
 };
 
 /**
@@ -118,7 +120,7 @@ export function approveQuitQuietly(): boolean {
 }
 
 /**
- * Whether quitting now would stop anything: `idle` before the workspace
+ * Whether quitting now would stop or lose anything: `idle` before the workspace
  * starts, which nothing runs without, and `unknown` when the count fails,
  * which a caller that must not interrupt anything reads as busy.
  */
@@ -131,7 +133,8 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
     return work.agents > 0 ||
       work.jobs > 0 ||
       work.downloads > 0 ||
-      work.dictating
+      work.dictating ||
+      work.unsavedDrafts
       ? "busy"
       : "idle";
   } catch {

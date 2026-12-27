@@ -32,6 +32,7 @@ import { personHistory } from "@/electron-main/browser-view/person-history";
 import { lookUpSentLinkTitles } from "@/electron-main/browser-view/link-titles";
 import {
   applyDraftOpsInMain,
+  hasUnsavedDrafts,
   saveUnsavedDrafts,
 } from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
@@ -682,6 +683,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         dictating: isDictationInProgress(),
         downloads: runningDownloadNames().length,
         jobs: runningJobNames().length,
+        unsavedDrafts: hasUnsavedDrafts(),
       }),
     },
   );

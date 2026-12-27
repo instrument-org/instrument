@@ -349,6 +349,7 @@ export function createDraftStore({
       if (!onDisk.has(draft.id)) {
         const file = draftFileOf(draft, { dir: undefined, rootDir });
         if (!force && isEmptyDraft(file)) {
+          unsaved.delete(draft.id);
           return undefined;
         }
         refuseWhileAway(draftsFolderDir(rootDir));
@@ -728,6 +729,9 @@ export function createDraftStore({
       await removeUnfinished(rootDir);
       await reconcile();
     },
+
+    /** Whether a draft has words that are not in its file yet, which quitting now would lose. */
+    hasUnsaved: () => drafts.some((draft) => unsaved.has(draft.id)),
 
     reconcile,
 

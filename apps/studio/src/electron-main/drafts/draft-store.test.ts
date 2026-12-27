@@ -827,6 +827,20 @@ describe("the workspace's folder going away", () => {
     expect(tree()).toEqual([".instrument/drafts/Trip/DRAFT.md"]);
     expect(read("Trip")).toContain("Plan the trip");
   });
+
+  it("says a draft is not saved until it is, or has nothing in it", async () => {
+    const { apply, store } = await typedWhileAway();
+    expect(store.hasUnsaved()).toBe(true);
+    fs.renameSync(`${root} away`, root);
+    store.saveUnsaved();
+    expect(store.hasUnsaved()).toBe(false);
+
+    fs.renameSync(root, `${root} away`);
+    apply({ draft: draft("b", { words: "Buy paint" }), type: "create" });
+    expect(store.hasUnsaved()).toBe(true);
+    apply({ at: DAY, id: "b", set: { words: "" }, type: "update" });
+    expect(store.hasUnsaved()).toBe(false);
+  });
 });
 
 describe("a draft whose file is gone", () => {

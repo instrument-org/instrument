@@ -264,7 +264,9 @@ function takeAnsweredSave(item: DownloadItem) {
 // driving the tab (`agentFolderOf`) under its own name, goes on the list as
 // the agent's, and is named in that session's next result. Where it was all
 // there was at the address an agent, or a page of its, sent a new page to
-// (`openingOfPage`), the page's tab closes. A
+// (`openingOfPage`), the page's tab closes once the file has a place, but
+// for a file the agent's own `download` waits on, which hears of its end
+// through the page. A
 // person's download from a guest that never committed a page leaves its tab
 // with nothing to show, and `pageBecameDownload` says so once the file has a
 // place, or the person declined to give it one, as Chromium's
@@ -492,8 +494,10 @@ export function routeGuestDownloads(
           });
         }),
       );
-    } else if (opening && keptTab === undefined) {
-      agentTabBecameDownload(entry.targetId);
+    } else if (opening && keptTab === undefined && owner !== "agent") {
+      whenPlaced(item, () => {
+        agentTabBecameDownload(entry.targetId);
+      });
     }
   });
 }

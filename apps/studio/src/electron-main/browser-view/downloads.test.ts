@@ -1554,18 +1554,30 @@ describe("a page an agent asked for at an address", () => {
   /** A download starting in a page sent to its address a minute ago. */
   function opened({
     address = ADDRESS,
+    authorized,
     becameDownload,
     goBack,
+    hasFolder = true,
     isShown = false,
   }: {
     address?: string;
+    /** The folder the agent's own `download` command saves to. */
+    authorized?: string;
     becameDownload?: (ended: Promise<void>) => void;
     goBack?: () => string | undefined;
+    /** Whether the chat has a downloads folder to save to. */
+    hasFolder?: boolean;
     isShown?: boolean;
   } = {}) {
     const folder = path.join(home.dir, "work", "chat", "downloads");
     const entry = makeEntry(browserTargetOf(StoreId.newTabId()));
     entry.lastAgentCommandAt = Date.now() - 60_000;
+    if (authorized !== undefined) {
+      applyDownloadBehavior(entry, {
+        behavior: "allow",
+        downloadPath: authorized,
+      });
+    }
     notePageOpening(entry.targetId, {
       address,
       ...(becameDownload === undefined ? {} : { becameDownload }),
@@ -1583,7 +1595,7 @@ describe("a page an agent asked for at an address", () => {
         recordOf(entry, { committed: isShown }),
       ]),
       {
-        agentFolderOf: () => folder,
+        agentFolderOf: () => (hasFolder ? folder : undefined),
         agentTabBecameDownload,
         noteAgentDownload: (_from, _id, download) => {
           noted.push(download);
@@ -1673,6 +1685,29 @@ describe("a page an agent asked for at an address", () => {
 
     expect(agentTabBecameDownload).toHaveBeenCalledOnce();
     expect(noted).toEqual([expect.objectContaining({ closedTab: true })]);
+  });
+
+  it("leaves its tab to the agent whose own download command the file answers", () => {
+    const { agentTabBecameDownload, item } = opened({
+      authorized: path.join(home.dir, "work", "chat"),
+    });
+    item.emit("done", {}, "completed");
+
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
+  });
+
+  it("keeps its tab until the person answers where a file with no chat folder goes", () => {
+    home.downloads = unwritableDir();
+    const { agentTabBecameDownload, item, targetId } = opened({
+      hasFolder: false,
+    });
+    item.emit("updated", {}, "progressing");
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
+
+    item.savePath = path.join(home.dir, "Desktop", "report.pdf");
+    item.emit("updated", {}, "progressing");
+
+    expect(agentTabBecameDownload).toHaveBeenCalledExactlyOnceWith(targetId);
   });
 
   it("is named by the file's address where a page opened it blank and sent it on", () => {

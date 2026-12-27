@@ -3,6 +3,7 @@ import { type SignInEnd } from "../lib/apps/connection";
 import { type RecordChanged } from "../lib/record-changes";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import { type MediaModelReset } from "../schemas/media-model-reset";
 import { type StopNotice, type Stopper } from "../schemas/stop-notice";
 import { type BrowserTargetId } from "../types";
 import { EventPublisherWithDropAlarm } from "./event-publisher-with-drop-alarm";
@@ -199,6 +200,14 @@ export const publisher = new EventPublisherWithDropAlarm<{
    * Carries no payload because every listener reads the default again.
    */
   "defaultModel.changed": null;
+  /** Another image model is set, or none is. */
+  "imageModel.changed": null;
+  /** Another video model is set, or none is. */
+  "videoModel.changed": null;
+  /** The image model was cleared with the connection it was on. */
+  "imageModel.reset": MediaModelReset;
+  /** The video model was. */
+  "videoModel.reset": MediaModelReset;
   /**
    * A connection's chat models were listed and written to the cache, which
    * this computer's `models.json` is written from.

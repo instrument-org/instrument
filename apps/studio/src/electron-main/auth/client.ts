@@ -8,7 +8,6 @@ import {
 import { getUserDataDir } from "@/electron-main/lib/get-workspace-folder";
 import { openExternal } from "@/electron-main/lib/open-external";
 import { rememberSignInLink } from "@/electron-main/lib/sign-in-links";
-import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import {
   keysDirOf,
   listWorkspaces,
@@ -217,9 +216,6 @@ export async function signInSocial({
     } catch (error) {
       throw new Error("Login failed", { cause: error });
     }
-    // Instrument's models become the default only when nothing is chosen:
-    // someone who came in on a plan or a key keeps the model they picked.
-    void setDefaultModel({ replacing: "nothing" });
     // A chat that asked for an image nothing else could make goes on with it.
     postToHost({ forImage, type: "accountSignedIn" });
     return { email, ...(next && { next }), outcome: "signed-in" };
@@ -336,5 +332,4 @@ export async function signOut() {
   // This server's sign-in alone: another server's is kept for when the app
   // is pointed back at it.
   forgetSessionToken(platformApiOrigin());
-  void setDefaultModel({ replacing: "ours" });
 }

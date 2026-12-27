@@ -33,7 +33,7 @@ import { useState } from "react";
 export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
   const input = enabled ? undefined : skipToken;
   const { data: modelURI } = useQuery(
-    rpcClient.preferences.live.imageModelURI.experimental_liveOptions({
+    rpcClient.workspace.imageModels.live.modelURI.experimental_liveOptions({
       input,
     }),
   );
@@ -68,7 +68,7 @@ export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
  */
 export function useVideoModel() {
   const { data: modelURI } = useQuery(
-    rpcClient.preferences.live.videoModelURI.experimental_liveOptions(),
+    rpcClient.workspace.videoModels.live.modelURI.experimental_liveOptions(),
   );
   const list = useQuery(
     rpcClient.workspace.videoModels.live.list.experimental_liveOptions(),

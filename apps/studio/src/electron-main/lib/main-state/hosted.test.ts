@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   events: new Map<string, Set<() => void>>(),
+  signInChange: undefined as
+    | { at: number; to: "signed-in" | "signed-out" }
+    | undefined,
   token: "token-a" as null | string,
 }));
 
@@ -17,6 +20,10 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
       return () => listeners.delete(listener);
     },
   },
+}));
+
+vi.mock("@/electron-main/stores/workspace/session", () => ({
+  lastSignInChange: () => state.signInChange,
 }));
 
 const { recordHostedFeatures } = await import("../hosted-features");
@@ -43,6 +50,7 @@ describe("main's state of the hosted features", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });
     state.token = "token-a";
+    state.signInChange = undefined;
     recordHostedFeatures(undefined);
   });
   afterEach(() => {
@@ -66,16 +74,31 @@ describe("main's state of the hosted features", () => {
     stop();
   });
 
-  it("pushes the features as unknown once the person signs out", async () => {
-    recordHostedFeatures({ decisions: { available: true } });
+  it("pushes the account and the features as unknown once the person signs out, and when they did", async () => {
+    recordHostedFeatures(
+      { decisions: { available: true } },
+      { state: "active", tier: "paid" },
+    );
+    expect(hostedState.full().hosted.account).toEqual({
+      state: "active",
+      tier: "paid",
+    });
     const { pushed, stop } = subscribed();
 
     state.token = null;
     publish("session.apiBearerToken.updated");
+    // The session names the change once the file has it, after its event.
+    state.signInChange = { at: NOW, to: "signed-out" };
     await vi.advanceTimersByTimeAsync(0);
 
     expect(pushed).toEqual([
-      { hosted: { available: {}, searchForEveryModel: false } },
+      {
+        hosted: {
+          available: {},
+          searchForEveryModel: false,
+          signInChange: { at: NOW, to: "signed-out" },
+        },
+      },
     ]);
     stop();
   });

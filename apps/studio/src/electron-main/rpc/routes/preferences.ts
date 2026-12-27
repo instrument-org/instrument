@@ -5,18 +5,6 @@ import {
   notificationSettingsTarget,
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
-import { saveDefaultModelAsPerson } from "@/electron-main/lib/set-default-model";
-import {
-  effectiveImageModelURI,
-  saveImageModelAsPerson,
-} from "@/electron-main/lib/image-model";
-import {
-  effectiveVideoModelURI,
-  saveVideoModelAsPerson,
-} from "@/electron-main/lib/video-model";
-import { getImageModelURI } from "@/electron-main/stores/workspace/image-model";
-import { getVideoModelURI } from "@/electron-main/stores/workspace/video-model";
-import { MediaModelResetSchema } from "@/shared/media-model";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
@@ -56,21 +44,21 @@ import {
   platformApiServerLabel,
   resolvePlatformApiBaseUrl,
 } from "@/shared/platform-api-server";
-import {
-  AIGatewayModelURI,
-  ModelChoiceSchema,
-} from "@instrument-org/ai-gateway/electron";
 import { APP_FLAVOR } from "@instrument-org/shared";
-import { call, eventIterator } from "@orpc/server";
+import { call } from "@orpc/server";
 import { app } from "electron";
 import { z } from "zod";
 
 /**
- * Both halves, as one settings screen reads them, but for
- * `suggestNextMessage`, whose value the workspace has
- * (`workspace.settings.live.suggestNextMessage`).
+ * Both halves, as one settings screen reads them, but for the ones the
+ * workspace has, whose values here are what a build from before that reads:
+ * the default model (`workspace.models.live`) and whether chats suggest the
+ * next message (`workspace.settings.live.suggestNextMessage`).
  */
 const PreferencesSchema = WorkspacePreferencesSchema.omit({
+  defaultModelChoice: true,
+  defaultModelStandsInFor: true,
+  defaultModelURI: true,
   suggestNextMessage: true,
 })
   .extend(MachinePreferencesSchema.shape)
@@ -408,125 +396,11 @@ const getAppVersion = base.handler(() => {
   return { version: app.getVersion() };
 });
 
-const setDefaultModelURI = base
-  .input(
-    z.object({
-      /** What was chosen for it, for the next new chat to open with. */
-      choice: ModelChoiceSchema.optional(),
-      modelURI: AIGatewayModelURI.Schema,
-      /** The Instrument model this one stands in for until a plan starts. */
-      standsInFor: AIGatewayModelURI.Schema.optional(),
-    }),
-  )
-  .handler(async ({ input }) => {
-    const changed = await saveDefaultModelAsPerson(input.modelURI, {
-      standsInFor: input.standsInFor,
-    });
-    const preferencesStore = getWorkspacePreferences();
-    if (input.choice) {
-      preferencesStore.set("defaultModelChoice", input.choice);
-    } else {
-      preferencesStore.delete("defaultModelChoice");
-    }
-    // Every message sent from a new chat, and every pick in a chat's model
-    // picker, saves its model here; the action log keeps only a save that
-    // changed it.
-    return { changed };
-  });
-
-/**
- * Saves the image model the person picked in Settings, the one every chat
- * makes images with, and answers whether that changed it.
- */
-const setImageModelURI = base
-  .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
-  .handler(({ input }) => ({
-    changed: saveImageModelAsPerson(input.modelURI),
-  }));
-
-/** The same for the video model. */
-const setVideoModelURI = base
-  .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
-  .handler(({ input }) => ({
-    changed: saveVideoModelAsPerson(input.modelURI),
-  }));
-
-/** The streams of one media model setting, the image model's or the video model's. */
-function mediaModelLive({
-  effectiveURI,
-  storedURI,
-  topic,
-}: {
-  effectiveURI: () => AIGatewayModelURI.Type | undefined;
-  storedURI: () => AIGatewayModelURI.Type | undefined;
-  topic: "image-model" | "video-model";
-}) {
-  return {
-    /**
-     * The model used: the stored one, or with none stored, the one the next
-     * use would store.
-     */
-    effective: base
-      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-      .handler(async function* ({ signal }) {
-        yield* liveRead({
-          changes: [
-            publisher.subscribe(`${topic}.updated`, { signal }),
-            publisher.subscribe("provider-config.updated", { signal }),
-            publisher.subscribe("session.apiBearerToken.updated", { signal }),
-          ],
-          read: () => Promise.resolve(effectiveURI()),
-        });
-      }),
-    /** Each time it is cleared with the connection it was on. */
-    reset: base
-      .output(eventIterator(MediaModelResetSchema))
-      .handler(async function* ({ signal }) {
-        yield* publisher.subscribe(`${topic}.reset`, { signal });
-      }),
-    /** The model with nothing standing in for one not stored. */
-    stored: base
-      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-      .handler(async function* ({ signal }) {
-        yield* liveRead({
-          changes: [publisher.subscribe(`${topic}.updated`, { signal })],
-          read: () => Promise.resolve(storedURI()),
-        });
-      }),
-  };
-}
-
-const imageModelLive = mediaModelLive({
-  effectiveURI: effectiveImageModelURI,
-  storedURI: getImageModelURI,
-  topic: "image-model",
-});
-const videoModelLive = mediaModelLive({
-  effectiveURI: effectiveVideoModelURI,
-  storedURI: getVideoModelURI,
-  topic: "video-model",
-});
-
 const get = base.output(PreferencesSchema).handler(() => {
   return getPreferencesData();
 });
 
 const live = {
-  defaultModelChoice: base
-    .output(eventIterator(ModelChoiceSchema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: [publisher.subscribe("preferences.updated", { signal })],
-        read: () =>
-          Promise.resolve(getWorkspacePreferences().get("defaultModelChoice")),
-      });
-    }),
-  imageModelReset: imageModelLive.reset,
-  imageModelURI: imageModelLive.effective,
-  storedImageModelURI: imageModelLive.stored,
-  storedVideoModelURI: videoModelLive.stored,
-  videoModelReset: videoModelLive.reset,
-  videoModelURI: videoModelLive.effective,
   get: base.handler(async function* ({ context, signal }) {
     yield* liveRead({
       changes: [publisher.subscribe("preferences.updated", { signal })],
@@ -555,10 +429,7 @@ export const preferences = {
   setBlockAdsOnSite,
   setCountActiveUsers,
   setRunProgramsWithoutSandbox,
-  setDefaultModelURI,
   setDeveloperMode,
-  setImageModelURI,
-  setVideoModelURI,
   setDownloadUpdatesAutomatically,
   setKeepRunning,
   setOpenAtLogin,

@@ -1,6 +1,7 @@
 import { type } from "@orpc/server";
 
 import { base } from "../../../rpc/base";
+import { setDefaultModel } from "../../model-access/default-model";
 import { hostStart } from "../host-start";
 
 /** Refuses a seam in a host started without the seams (a released build). */
@@ -13,7 +14,8 @@ function refuseWithoutSeams(seam: string): void {
 
 /**
  * The development seams main reaches the host through: holding the host's
- * thread, which the workspace runs on, and crashing the host process.
+ * thread, which the workspace runs on, crashing the host process, and
+ * replacing the default model.
  */
 export const debug = {
   /**
@@ -41,5 +43,10 @@ export const debug = {
     while (performance.now() < until) {
       // Spin without yielding.
     }
+  }),
+  /** Picks a default model from what the connections list, whoever chose the one there is, as the developer page's sign-in does. */
+  replaceDefaultModel: base.handler(async () => {
+    refuseWithoutSeams("default model");
+    await setDefaultModel({ replacing: "anything" });
   }),
 };

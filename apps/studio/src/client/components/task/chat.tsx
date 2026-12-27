@@ -56,6 +56,7 @@ import {
 import { captureException } from "@/client/lib/capture-exception";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
+import { useSaveDefaultModel } from "@/client/hooks/use-default-model-uri";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
@@ -530,9 +531,7 @@ export function ChatConversation({
   );
   // A pick in a chat is also the model new chats start with, as a send from
   // a new chat makes it.
-  const { mutate: saveDefaultModel } = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
-  );
+  const { mutate: saveDefaultModel } = useSaveDefaultModel();
   const pickModel = (modelURI: AIGatewayModelURI.Type) => {
     setSelectedModelURI(modelURI);
     saveModel({ id: chatId, modelURI });

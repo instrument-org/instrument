@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   waitInChat: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock("../../lib/model-access/media-model", () => ({
+  forgetMediaModelsOf: mocks.forgetMediaModelsOf,
+}));
 vi.mock("../../lib/model-access/grok-account", () => ({
   cancelGrokSignIn: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
@@ -66,7 +69,6 @@ const options = {
   context: {
     workspaceConfig: {
       captureException: vi.fn(),
-      forgetMediaModelsOf: mocks.forgetMediaModelsOf,
     } as Partial<WorkspaceConfig> as WorkspaceConfig,
   } as WorkspaceRPCContext,
 };

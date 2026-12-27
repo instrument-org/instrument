@@ -4,10 +4,7 @@ import type * as GrokAccountModule from "./grok-account";
 
 let stored: Record<string, unknown> = {};
 
-const { noteSignedOut, openExternal } = vi.hoisted(() => ({
-  noteSignedOut: vi.fn(),
-  openExternal: vi.fn(),
-}));
+const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn() }));
 
 // What our API answers for the sign-in setup; undefined fails the request.
 let servedSetup: unknown;
@@ -395,14 +392,6 @@ describe("Grok account refresh", () => {
     expect(grok.grokAccountsStatus().accounts[0]?.state).toBe("signed-out");
 
     expect(grok.grokAccountProviderConfigs()).toEqual([]);
-  });
-
-  it("tells the notices about an account whose session ended", async () => {
-    seed({ accessToken: undefined, refreshToken: undefined });
-    await grok.loadGrokAccounts({ keyFiles: undefined, noteSignedOut });
-    expect(noteSignedOut).toHaveBeenLastCalledWith("grok-account", [
-      { id: "account-1" },
-    ]);
   });
 
   it("waits on nothing for another provider's config", async () => {

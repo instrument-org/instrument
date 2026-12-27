@@ -1,8 +1,6 @@
 import { claudeAccountStatusKnown } from "@/electron-main/lib/claude-account";
-import {
-  getAllAIProviderConfigs,
-  hostConnectionsTold,
-} from "@/electron-main/lib/get-ai-provider-configs";
+import { hostConnectionsTold } from "@/electron-main/lib/agent-facts";
+import { getAllAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import {
   getUserDataDir,

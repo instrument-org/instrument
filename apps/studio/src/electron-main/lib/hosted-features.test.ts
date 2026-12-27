@@ -133,7 +133,9 @@ describe("hosted features", () => {
   );
 
   it("reads the status again after a plan refusal, at most every 30 seconds", () => {
-    const read = vi.fn(() => Promise.resolve({ account: { state: "active" } }));
+    const read = vi.fn(() =>
+      Promise.resolve({ account: { state: "active", tier: "paid" } }),
+    );
     setHostedFeaturesReader(read);
     const refusal = {
       at: NOW,

@@ -64,6 +64,12 @@ async function saved() {
   return readEncrypted();
 }
 
+/** A sign-in or sign-out as it is kept, whenever it was. */
+const changedTo = (to: "signed-in" | "signed-out") => ({
+  at: expect.any(Number) as number,
+  to,
+});
+
 beforeEach(() => {
   dir.value = fs.mkdtempSync(path.join(os.tmpdir(), "session-store-"));
   vi.resetModules();
@@ -99,6 +105,7 @@ describe("session store", () => {
 
     expect(await saved()).toEqual({
       apiBearerTokens: { "https://api.example": "next" },
+      signInChange: changedTo("signed-in"),
     });
   });
 
@@ -137,7 +144,41 @@ describe("session store", () => {
     expect(getSessionToken("https://staging.example")).toBe("staging");
     expect(await saved()).toEqual({
       apiBearerTokens: { "https://staging.example": "staging" },
+      signInChange: changedTo("signed-out"),
     });
+  });
+
+  it("names the last sign-in or sign-out, in later launches too, which a sign-in read from the file is not", async () => {
+    writeEncrypted({ apiBearerTokens: { "https://api.example": "kept" } });
+    const {
+      forgetSessionToken,
+      getSessionToken,
+      lastSignInChange,
+      setSessionToken,
+    } = await load();
+
+    expect(getSessionToken("https://api.example")).toBe("kept");
+    expect(lastSignInChange()).toBeUndefined();
+    forgetSessionToken("https://api.example");
+    expect(lastSignInChange()?.to).toBe("signed-out");
+    setSessionToken("https://api.example", "next");
+    const last = lastSignInChange();
+    expect(last).toEqual(changedTo("signed-in"));
+
+    await saved();
+    vi.resetModules();
+    expect((await load()).lastSignInChange()).toEqual(last);
+  });
+
+  it("keeps the sign-ins of a file whose last sign-in or sign-out it can't read", async () => {
+    writeEncrypted({
+      apiBearerTokens: { "https://api.example": "kept" },
+      signInChange: { at: 1000, to: "elsewhere" },
+    });
+    const { getSessionToken, lastSignInChange } = await load();
+
+    expect(getSessionToken("https://api.example")).toBe("kept");
+    expect(lastSignInChange()).toBeUndefined();
   });
 
   it("copies a sign-in on the earlier domain to the same server's origin now", async () => {
@@ -173,7 +214,10 @@ describe("session store", () => {
     forgetSessionToken("https://api.instrument.work");
 
     expect(getSessionToken("https://api.instrument.work")).toBeUndefined();
-    expect(await saved()).toEqual({ apiBearerTokens: {} });
+    expect(await saved()).toEqual({
+      apiBearerTokens: {},
+      signInChange: changedTo("signed-out"),
+    });
   });
 
   it("reads another workspace's bearer tokens without opening its store", async () => {

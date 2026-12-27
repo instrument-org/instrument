@@ -24,8 +24,8 @@ const CHANGE_EVENTS = [
   "session.apiBearerToken.updated",
 ] as const;
 
-/** The connections main signs in to and the accounts signed out, as main reads them now. */
-export function mainConnectionsNow(): ModelsState {
+/** The connections main signs in to and the Claude accounts signed out, as main reads them now. */
+function modelsNow(): ModelsState {
   return modelsStateOf({
     claudeAccount: { isRead: claudeAccountsRead },
     getAIProviderConfigs: mainProviderConfigs,
@@ -49,6 +49,6 @@ export const modelsState = readOnChange<ModelsState>({
       }
     };
   },
-  read: mainConnectionsNow,
-  readChecked: mainConnectionsNow,
+  read: modelsNow,
+  readChecked: modelsNow,
 });

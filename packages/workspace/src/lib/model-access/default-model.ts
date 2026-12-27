@@ -4,6 +4,7 @@ import {
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway/electron";
+import { type ModelChoice } from "@instrument-org/ai-gateway/schemas";
 import {
   DEFAULT_MODEL_SETTING,
   holdsBackModels,
@@ -11,9 +12,11 @@ import {
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 
-import { newestActionIn, recordAction } from "../actions/log";
+import { recordAction } from "../actions/log";
 import { modelWords } from "../actions/model-words";
+import { type FollowedModel, modelPicks } from "../settings/model-picks";
 import { getWorkspaceConfig } from "../workspace-config";
+import { followedModel, ownOrFollowedModel } from "./followed-model";
 import { fetchModels } from "./model-list";
 
 /** The kinds of connection an account signs in to, whose sign-in brings them back. */
@@ -23,89 +26,149 @@ const SIGN_IN_ACCOUNT_TYPES = new Set([
   "grok-account",
 ]);
 
-/** The default as Settings stores it. */
+/** The kind of model the default is, among those this computer uses. */
+const KIND = "chat-model";
+
+/** The model kept as the default: one chosen here, by whoever, or the one followed (`ModelPicks`). */
 function stored() {
-  return getWorkspaceConfig().storedDefaultModel?.read() ?? {};
+  return modelPicks().inUse(KIND);
+}
+
+/** What was chosen for the default as it is stored, or for the one followed with none stored (`followedModel`). */
+export async function defaultModelChoice(): Promise<ModelChoice | undefined> {
+  return (await ownOrFollowedModel(KIND))?.choice;
 }
 
 /**
  * Makes a model the default, as the app chooses one on its own (a sign-in,
- * a sign-out, a key added): the action log keeps it as the app's change, and
- * only a choice that changed the default. A model that takes the place of one
- * of Instrument's once the trial has ended stands in for it until a plan
- * starts (`endDefaultModelStandIn`). Settles once it is saved, answering
- * whether the model is the default; a save that failed is reported.
+ * a sign-out, a key added), in place of `instead`: the action log keeps it
+ * as the app's change, and only a choice that changed the default. Settles
+ * once it is saved, answering whether the model is the default, and fails
+ * where it can't be; one the person's own pick came before is not made.
+ *
+ * A default somebody chose is left as it is under the app's, which stands in
+ * for it, as it does for one of Instrument's the account can no longer run.
+ * After a trial it is until a plan starts (`endDefaultModelStandIn`). One a
+ * `signIn` chose is kept as the person's own.
  */
 async function setDefaultModelAsApp(
   modelURI: AIGatewayModelURI.Type,
+  {
+    instead,
+    signIn = false,
+  }: { instead: AIGatewayModelURI.Type | undefined; signIn?: boolean },
 ): Promise<boolean> {
-  const config = getWorkspaceConfig();
-  const existingDefault = stored().modelURI;
-  if (existingDefault === modelURI) {
+  if (instead === modelURI) {
     return true;
   }
-  if (!config.storedDefaultModel) {
-    return false;
+  const untilPlan = !isInstrumentModel(modelURI) && givesWayUntilPlan(instead);
+  const changed =
+    signIn && !untilPlan
+      ? await modelPicks().pick(
+          KIND,
+          { by: "sign-in", model: modelURI },
+          { instead: { model: instead } },
+        )
+      : await modelPicks().change(KIND, (kept) =>
+          stored()?.model !== instead
+            ? undefined
+            : instead !== undefined && (untilPlan || kept.own)
+              ? {
+                  ...kept,
+                  standIn: {
+                    insteadOf: instead,
+                    use: modelURI,
+                    ...(untilPlan && { until: "plan" }),
+                  },
+                }
+              : {
+                  ...kept,
+                  app: { model: modelURI },
+                  followed: undefined,
+                  standIn: undefined,
+                },
+        );
+  if (changed) {
+    recordAsApp(modelURI);
   }
-  const standsIn =
-    existingDefault !== undefined &&
-    isInstrumentModel(existingDefault) &&
-    !isInstrumentModel(modelURI) &&
-    config.accountState?.lastRead() === "trial-ended";
-  try {
-    await config.storedDefaultModel.save(
-      modelURI,
-      standsIn ? { standsInFor: existingDefault } : {},
-    );
-  } catch (error) {
-    config.captureException(error);
-    return false;
+  return changed;
+}
+
+/** Whether a model put in place of `modelURI` lasts only until a plan starts: one of Instrument's, after a trial. */
+function givesWayUntilPlan(modelURI: AIGatewayModelURI.Type | undefined) {
+  return (
+    modelURI !== undefined &&
+    isInstrumentModel(modelURI) &&
+    getWorkspaceConfig().accountState?.lastRead()?.state === "trial-ended"
+  );
+}
+
+/**
+ * Leaves the default to what another computer picked, where that can run
+ * here (`followedModel`), and answers it: one the app set in `instead` is
+ * taken away. Each time the app is about to fill the default asks this first.
+ * Answers nothing where the default is still the app's to fill, as where the
+ * one followed gives way `when` it asks (`givesWay`), and for one that would
+ * be put back as a plan starts, which has to stay under what takes its place.
+ * Fails where taking `instead` away is not saved.
+ */
+async function leaveToFollowed(
+  instead: AIGatewayModelURI.Type | undefined,
+  when: DefaultChoiceTime,
+): Promise<FollowedModel | undefined> {
+  if (givesWayUntilPlan(instead)) {
+    return undefined;
   }
+  const followed = await followedModel(KIND, { waits: true });
+  if (!followed || (await givesWay(followed.model, when))) {
+    return undefined;
+  }
+  const isTakenAway = await modelPicks().change(KIND, (kept) => {
+    const now = stored();
+    return now?.from === "app" && now.model === instead
+      ? { ...kept, app: undefined, followed }
+      : undefined;
+  });
+  if (isTakenAway) {
+    recordAsApp(followed.model);
+  }
+  const from = stored()?.from;
+  return from === undefined || from === "followed" ? followed : undefined;
+}
+
+function recordAsApp(modelURI: AIGatewayModelURI.Type) {
   recordAction({
     by: "app",
     kind: "setting",
     name: DEFAULT_MODEL_SETTING,
     value: modelWords(modelURI),
   });
-  return true;
 }
 
 /**
- * Puts back the model new chats started on before the trial ended, once the
- * account has a plan that runs it. Only where the default stands in for it:
- * one the person chose in the meantime stays.
+ * Takes away the model used only until a plan starts, once the account has
+ * one that runs Instrument's, so the default it stood in for is used again.
+ * One the person chose in the meantime took its place already, and stays.
+ * Fails where that is not saved.
  */
 export async function endDefaultModelStandIn(account: {
   state: string;
   tier: string;
 }): Promise<void> {
-  const original = stored().standsInFor;
-  if (original && account.tier === "paid" && !holdsBackModels(account)) {
-    await setDefaultModelAsApp(original);
+  if (account.tier !== "paid" || holdsBackModels(account)) {
+    return;
   }
-}
-
-/**
- * Whether the app made this model the default, as the action log's newest
- * change of the default says. A log with no such line (the person keeps no
- * history, or cleared it), or one that can't be read, doesn't say, and the
- * default is then taken as the person's. A save of the model already the
- * default is not a change, so one the person only went along with is still the
- * app's.
- */
-async function isDefaultSetByApp(
-  modelURI: AIGatewayModelURI.Type,
-): Promise<boolean> {
-  const change = await newestActionIn(
-    getWorkspaceConfig().workspaceMachineDir,
-    (action) =>
-      action.kind === "setting" && action.name === DEFAULT_MODEL_SETTING,
-  ).catch(() => undefined);
-  return (
-    change?.kind === "setting" &&
-    change.by === "app" &&
-    change.value === modelWords(modelURI)
+  const ended = await modelPicks().change(KIND, ({ standIn, ...under }) =>
+    standIn?.until !== "plan"
+      ? undefined
+      : under.own || under.app || under.followed
+        ? under
+        : { app: { model: standIn.insteadOf } },
   );
+  const now = stored();
+  if (ended && now) {
+    recordAsApp(now.model);
+  }
 }
 
 function isInstrumentModel(modelURI: AIGatewayModelURI.Type): boolean {
@@ -114,13 +177,13 @@ function isInstrumentModel(modelURI: AIGatewayModelURI.Type): boolean {
 }
 
 /**
- * The account states in which one of Instrument's models the app set gives
- * way to another connection's. An account that never had a plan or trial does
- * at any time. One whose trial ended, or that signed out, does only as the
- * person connects something else, since a launch that moved them would do it
- * out of sight. A failed payment and access taken away are put right with the
- * account, so the default waits for that, as it does in a state this build
- * doesn't know.
+ * The account states in which one of Instrument's models the app set, or
+ * followed from another computer, gives way to another connection's. An
+ * account that never had a plan or trial does at any time. One whose trial
+ * ended, or that signed out, does only as the person connects something else,
+ * since a launch that moved them would do it out of sight. A failed payment
+ * and access taken away are put right with the account, so the default waits
+ * for that, as it does in a state this build doesn't know.
  */
 const NEVER_HAD_A_PLAN = ["plan-required", "trials-unavailable"];
 const GIVES_WAY = {
@@ -129,34 +192,51 @@ const GIVES_WAY = {
 };
 
 /** When the app may replace a default on its own (`GIVES_WAY`). */
-export type DefaultChoiceTime = keyof typeof GIVES_WAY;
+type DefaultChoiceTime = keyof typeof GIVES_WAY;
+
+/** Whether a model nobody chose here gives way (`GIVES_WAY`): never while the platform can't say the account's state. */
+async function givesWay(
+  modelURI: AIGatewayModelURI.Type,
+  when: DefaultChoiceTime,
+): Promise<boolean> {
+  if (!isInstrumentModel(modelURI)) {
+    return false;
+  }
+  const accountState = await getWorkspaceConfig().accountState?.read();
+  return accountState !== undefined && GIVES_WAY[when].includes(accountState);
+}
 
 /**
  * Whether the default counts as chosen, so nothing the app does on its own
  * replaces it. One of Instrument's models the app set doesn't while the
- * account is in a state that gives way (`GIVES_WAY`). One the person picked
- * always does, as does any while the platform can't say.
+ * account is in a state that gives way (`GIVES_WAY`). One somebody chose, or
+ * nobody can say who did, always does, as does any while the platform can't
+ * say the account's state, or while what is kept can't be read. One followed
+ * from another computer counts as one the app set does, but while
+ * `connecting`, when what connects may run a later pick (`leaveToFollowed`).
  */
 export async function isDefaultModelChosen(
   when: DefaultChoiceTime,
 ): Promise<boolean> {
-  const { modelURI } = stored();
-  if (modelURI === undefined) {
-    return false;
-  }
-  if (!isInstrumentModel(modelURI)) {
+  if (!modelPicks().isRead(KIND)) {
     return true;
   }
-  const accountState = await getWorkspaceConfig().accountState?.read();
-  return !(
-    accountState !== undefined &&
-    GIVES_WAY[when].includes(accountState) &&
-    (await isDefaultSetByApp(modelURI))
+  const chosen = stored();
+  if (
+    chosen === undefined ||
+    (chosen.from === "followed" && when === "connecting")
+  ) {
+    return false;
+  }
+  return (
+    chosen.from === "own" ||
+    chosen.from === "standIn" ||
+    !(await givesWay(chosen.model, when))
   );
 }
 
 /** The accounts whose sign-in is asked for to use the plan, so it makes the plan's model the default. */
-export type DefaultingAccount = "chatgpt" | "claude" | "grok";
+type DefaultingAccount = "chatgpt" | "claude" | "grok";
 
 /**
  * Each account's model a sign-in makes the default, from what its
@@ -194,18 +274,24 @@ const ACCOUNT_DEFAULTS: Record<
 /**
  * Signing in to an account is asked for to use its plan, so it makes the
  * account's model the default (`ACCOUNT_DEFAULTS`). `accountId` picks the
- * account, the first of its kind when left out. Answers with the model's
- * name, so the sign-in can say what changed, or with nothing where it isn't
- * the default.
+ * account, the first of its kind when left out, and `isFound` says that the
+ * app came upon it signed in, with nothing asked for, so the model is the
+ * app's choice alone. A model another computer picked comes before it where
+ * that can run here (`leaveToFollowed`). Answers with the name of the
+ * account's model new chats start on, so the sign-in can say what changed, or
+ * with nothing where they start on another's; a save that failed is reported.
  */
 export async function setAccountDefaultModel({
   accountId,
+  isFound = false,
   provider,
 }: {
   accountId?: string;
+  isFound?: boolean;
   provider: DefaultingAccount;
 }): Promise<string | undefined> {
   const config = getWorkspaceConfig();
+  const instead = stored()?.model;
   const { choose, onlyFirst, type } = ACCOUNT_DEFAULTS[provider];
   const ofType = config
     .getAIProviderConfigs()
@@ -219,59 +305,97 @@ export async function setAccountDefaultModel({
   ) {
     return undefined;
   }
-  const [result] = await fetchModelResultsForProviders([account], {
-    captureException: config.captureException,
-    modelCache: config.modelCache,
-  });
-  const chosen = result?.ok ? choose(result.value) : undefined;
-  if (!chosen) {
+  try {
+    const followed = await leaveToFollowed(
+      instead,
+      isFound ? "launch" : "connecting",
+    );
+    const [result] = await fetchModelResultsForProviders([account], {
+      captureException: config.captureException,
+      modelCache: config.modelCache,
+    });
+    const models = result?.ok ? result.value : [];
+    if (followed) {
+      return models.find(({ uri }) => uri === followed.model)?.name.trim();
+    }
+    const chosen = choose(models);
+    if (!chosen) {
+      return undefined;
+    }
+    return (await setDefaultModelAsApp(chosen.uri, {
+      instead,
+      signIn: !isFound,
+    }))
+      ? chosen.name.trim()
+      : undefined;
+  } catch (error) {
+    config.captureException(error);
     return undefined;
   }
-  return (await setDefaultModelAsApp(chosen.uri))
-    ? chosen.name.trim()
-    : undefined;
 }
 
-/** Which chosen default `setDefaultModel` may replace: any, only one of ours, or none. */
-export type DefaultReplacing = "anything" | "nothing" | "ours";
+/** Which default `setDefaultModel` may replace: any, only one of ours, only one that isn't chosen, or none that is stored. */
+type DefaultReplacing = "anything" | "nothing" | "ours" | "unset";
 
 /**
  * Picks a default model from what the connections list. `replacing` says
- * which chosen default (`isDefaultModelChosen`) it may replace: any, only one
- * of ours, or none. One of Instrument's models is picked only for an account
- * known to run them, so with nothing else connected it may pick none, and new
- * chats start on Auto all the same (`effectiveDefaultModelURI`). `atLaunch`
- * leaves more app-set defaults where they are.
+ * which default it may replace: any, only one of ours, none that is chosen
+ * (`isDefaultModelChosen`), or none that is stored at all. Where nothing is
+ * chosen, a model another computer picked that can run here comes first
+ * (`leaveToFollowed`). One of Instrument's models is picked only for an
+ * account known to run them, so with nothing else connected it may pick none,
+ * and new chats start on Auto all the same (`effectiveDefaultModelURI`).
+ * `accountState` is that account's state where the caller knows it, and the
+ * platform is asked for it otherwise. `atLaunch` leaves more app-set defaults where they are, and
+ * `leavesUnset` a workspace with none stored. Answers false where it found
+ * none and another try may, as what is stored or a connection's models
+ * couldn't be read, and fails where the one it picks is not saved.
  */
 export async function setDefaultModel({
+  accountState,
   atLaunch = false,
+  leavesUnset = false,
   replacing,
 }: {
+  accountState?: string;
   atLaunch?: boolean;
+  leavesUnset?: boolean;
   replacing: DefaultReplacing;
-}): Promise<void> {
-  const existingDefault = stored().modelURI;
+}): Promise<boolean> {
+  if (!modelPicks().isRead(KIND)) {
+    return false;
+  }
+  const existingDefault = stored()?.model;
+  const when = atLaunch ? "launch" : "connecting";
   if (
-    replacing === "nothing" &&
-    (await isDefaultModelChosen(atLaunch ? "launch" : "connecting"))
+    (existingDefault === undefined && leavesUnset) ||
+    (existingDefault !== undefined && replacing === "unset") ||
+    (replacing === "nothing" && (await isDefaultModelChosen(when)))
   ) {
-    return;
+    return true;
   }
 
   if (existingDefault && replacing === "ours") {
     const parsed = AIGatewayModelURI.parse(existingDefault);
     if (!parsed.ok || parsed.value.author !== OUR_MODELS.author) {
-      return;
+      return true;
     }
   }
 
+  if (
+    (existingDefault === undefined || replacing === "nothing") &&
+    (await leaveToFollowed(existingDefault, when))
+  ) {
+    return true;
+  }
+
   const config = getWorkspaceConfig();
-  const accountState = await config.accountState?.read();
+  const stateNow = accountState ?? (await config.accountState?.read());
   const canRunOurs =
-    accountState !== undefined &&
-    accountState !== "signed-out" &&
-    !holdsBackModels({ state: accountState });
-  const { models } = await fetchModels(config);
+    stateNow !== undefined &&
+    stateNow !== "signed-out" &&
+    !holdsBackModels({ state: stateNow });
+  const { hasFailed, models } = await fetchModels(config);
   const selectedModel = pickDefaultModel(
     canRunOurs
       ? models
@@ -279,62 +403,64 @@ export async function setDefaultModel({
     { replacingOurs: replacing === "ours" },
   );
 
-  // The person may have chosen one while the models were listing.
-  if (replacing === "nothing" && stored().modelURI !== existingDefault) {
-    return;
+  if (!selectedModel) {
+    return !hasFailed;
   }
-
-  if (selectedModel) {
-    await setDefaultModelAsApp(selectedModel.uri);
-  }
-}
-
-/**
- * Saves the model the person picked, or sent a new chat with, as the default,
- * and answers whether that changed it. Auto standing in for a default not
- * stored is no pick of theirs, so it stays unstored: stored, it would keep
- * the next AI they connect from becoming the default. `standsInFor` is the
- * Instrument model it takes the place of only until a plan starts.
- */
-export async function saveDefaultModelAsPerson(
-  modelURI: AIGatewayModelURI.Type,
-  { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
-): Promise<boolean> {
-  const storedDefault = getWorkspaceConfig().storedDefaultModel;
-  if (!storedDefault) {
-    return false;
-  }
-  const current = stored().modelURI;
-  if (current === modelURI) {
-    // Saved a moment ago by the pick itself; what it stands in for comes after.
-    if (standsInFor) {
-      await storedDefault.save(modelURI, { standsInFor });
-    }
-    return false;
-  }
-  if (
-    current === undefined &&
-    isInstrumentModel(modelURI) &&
-    modelURI === (await effectiveDefaultModelURI())
-  ) {
-    return false;
-  }
-  await storedDefault.save(modelURI, { standsInFor });
+  await setDefaultModelAsApp(selectedModel.uri, { instead: existingDefault });
   return true;
 }
 
 /**
+ * Saves the model the person picked, or sent a new chat with, as the default,
+ * with what they chose for it, and answers whether that changed the model.
+ * Auto standing in for a default not stored is no pick of theirs, so it
+ * stays unstored: stored, it would keep the next AI they connect from
+ * becoming the default. One followed from another computer becomes this one's
+ * own pick. `standsInFor` is the Instrument model it takes the place of only
+ * until a plan starts.
+ */
+export async function saveDefaultModelAsPerson(
+  modelURI: AIGatewayModelURI.Type,
+  {
+    choice,
+    standsInFor,
+  }: { choice?: ModelChoice; standsInFor?: AIGatewayModelURI.Type } = {},
+): Promise<boolean> {
+  if (standsInFor) {
+    return modelPicks().standIn(KIND, {
+      choice,
+      insteadOf: standsInFor,
+      use: modelURI,
+    });
+  }
+  const pick = { by: "person" as const, choice, model: modelURI };
+  if (
+    isInstrumentModel(modelURI) &&
+    (await ownOrFollowedModel(KIND)) === undefined
+  ) {
+    // A model picked while this one is worked out is the later pick.
+    return (
+      modelURI !== (await effectiveDefaultModelURI()) &&
+      modelPicks().pick(KIND, pick, { instead: { model: undefined } })
+    );
+  }
+  return modelPicks().pick(KIND, pick);
+}
+
+/**
  * The model new chats start on: the stored default as they reach it, or with
- * none stored, Auto while Instrument's models are all there is, whether or
- * not the account can run it, since the chat is where an account with no plan
- * meets the trial. A connection whose list failed may have models, so Auto
- * doesn't stand in beside one.
+ * none stored, the one another computer picked where it can run here, or else
+ * Auto while Instrument's models are all there is, whether or not the account
+ * can run it, since the chat is where an account with no plan meets the
+ * trial. A connection whose list failed may have models, so Auto doesn't
+ * stand in beside one.
  */
 export async function effectiveDefaultModelURI(): Promise<
   AIGatewayModelURI.Type | undefined
 > {
-  if (stored().modelURI !== undefined) {
-    return storedDefaultModelURI();
+  const chosen = await storedDefaultModelURI();
+  if (chosen !== undefined || stored() !== undefined) {
+    return chosen;
   }
   const { hasFailed, models } = await fetchModels(getWorkspaceConfig());
   return !hasFailed && models.every((model) => isInstrumentModel(model.uri))
@@ -343,9 +469,10 @@ export async function effectiveDefaultModelURI(): Promise<
 }
 
 /**
- * The stored default as new chats reach it, or nothing with none stored: the
- * one chosen, unless nothing here can reach it, when it is the model
- * `setDefaultModel` would pick from what is on. Nothing reaches it when its
+ * The stored default as new chats reach it, or with none stored, the one
+ * followed from another computer, if any (`followedModel`). It is that one,
+ * unless nothing here can reach it, when it is the model `setDefaultModel`
+ * would pick from what is on. Nothing reaches it when its
  * connection is turned off, or, for a saved key, when no connection that is on
  * is it or of its kind (the key removed), since a model never crosses provider
  * kinds (`routeModel`). The choice itself is kept, so turning the connection
@@ -355,9 +482,12 @@ export async function storedDefaultModelURI(): Promise<
   AIGatewayModelURI.Type | undefined
 > {
   const config = getWorkspaceConfig();
-  const chosen = stored().modelURI;
-  const parsed = chosen && AIGatewayModelURI.parse(chosen);
-  if (!parsed || !parsed.ok) {
+  const chosen = (await ownOrFollowedModel(KIND))?.model;
+  if (chosen === undefined) {
+    return undefined;
+  }
+  const parsed = AIGatewayModelURI.parse(chosen);
+  if (!parsed.ok) {
     return chosen;
   }
   const { provider, providerConfigId } = parsed.value.params;
@@ -378,9 +508,9 @@ export async function storedDefaultModelURI(): Promise<
     return chosen;
   }
   const { models } = await fetchModels(config);
-  const lastState = config.accountState?.lastRead();
+  const lastRead = config.accountState?.lastRead();
   const runnable =
-    lastState !== undefined && holdsBackModels({ state: lastState })
+    lastRead !== undefined && holdsBackModels(lastRead)
       ? models.filter((model) => !isInstrumentModel(model.uri))
       : models;
   return (pickDefaultModel(runnable) ?? pickDefaultModel(models))?.uri;

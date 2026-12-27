@@ -1,6 +1,4 @@
 import {
-  AIGatewayModel,
-  AIGatewayModelURI,
   AIGatewayProviderConfig,
   aiGatewayApp,
 } from "@instrument-org/ai-gateway";
@@ -10,7 +8,6 @@ import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
-import { publisher } from "../../../rpc/publisher";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
@@ -49,36 +46,12 @@ function providerConfig(apiKey: string) {
   });
 }
 
-function model(name: string): AIGatewayModel.Type {
-  const params = {
-    provider: "openrouter" as const,
-    providerConfigId: providerConfig("").id,
-  };
-  return AIGatewayModel.Schema.parse({
-    author: "anthropic",
-    canonicalId: name,
-    features: ["inputText", "outputText", "tools"],
-    name,
-    params,
-    providerId: `anthropic/${name}`,
-    providerName: "Anthropic",
-    tags: [],
-    uri: AIGatewayModelURI.fromModel({
-      author: "anthropic",
-      canonicalId: AIGatewayModel.CanonicalIdSchema.parse(name),
-      params,
-    }),
-  });
-}
-
 /** Main's model connections and the routes it keeps, noting what reached them. */
 function makeConfig() {
   const told: unknown[] = [];
-  const listed = [model("claude-sonnet")];
-  let storedDefault = { modelURI: listed[0]?.uri };
   const config: Partial<WorkspaceConfig> = {
     accountState: {
-      lastRead: () => "trial-ended",
+      lastRead: () => ({ state: "trial-ended", tier: "free" }),
       read: () => Promise.resolve("active"),
     },
     apps: createMemoryAppsConfig(),
@@ -92,19 +65,10 @@ function makeConfig() {
       acquire: () => Promise.resolve({ lease: "lease-1" }),
       release: () => undefined,
     },
-    imageModelURI: () => Promise.resolve(undefined),
     modelRoutes: {
       read: () => ({}),
       remember: () => undefined,
       unavailable: () => new Set(["chatgpt-signed-out"]),
-    },
-    storedDefaultModel: {
-      read: () => storedDefault,
-      save: (modelURI) => {
-        storedDefault = { modelURI };
-        told.push({ savedDefault: modelURI });
-        return Promise.resolve();
-      },
     },
     storedModelRoutes: {
       read: () =>
@@ -113,7 +77,6 @@ function makeConfig() {
         told.push({ remember: key, providerConfigId });
       },
     },
-    videoModelURI: () => Promise.resolve(undefined),
     platformSearchRequest: () => {
       told.push({ searchRequestAsked: true });
       return Promise.resolve({
@@ -163,7 +126,7 @@ function linked(
 
 describe("the models service over a port", () => {
   it("reaches main's calls, and reads the connections from the host's copy of main's state", async () => {
-    const { config, told } = makeConfig();
+    const { config } = makeConfig();
     const { host } = linked(config);
 
     expect(host.getAIProviderConfigs()).toEqual([
@@ -174,21 +137,61 @@ describe("the models service over a port", () => {
     );
     expect(host).not.toHaveProperty("modelCache");
 
-    expect(host.storedDefaultModel?.read()).toEqual({
-      modelURI: model("claude-sonnet").uri,
+    expect(host.accountState?.lastRead()).toEqual({
+      state: "trial-ended",
+      tier: "free",
     });
-    const saved = host.storedDefaultModel?.save(model("gpt").uri, {});
-    expect(host.storedDefaultModel?.read()).toEqual({
-      modelURI: model("gpt").uri,
-    });
-    await saved;
-    expect(told).toContainEqual({ savedDefault: model("gpt").uri });
-    expect(host.accountState?.lastRead()).toBe("trial-ended");
     expect(await host.accountState?.read()).toBe("active");
     expect(await host.getUser?.()).toEqual({
       email: "sam@example.com",
       name: "Sam",
     });
+  });
+
+  it("adds the accounts the host keeps: one signed out is unavailable, and one signed in is who the person is where main has nobody", async () => {
+    const account = (id: string, session: object) => ({
+      [id]: {
+        addedAt: 1,
+        clientId: "client-1",
+        email: `${id}@example.com`,
+        expiresAt: Date.now() + 86_400_000,
+        id,
+        scopes: ["openid", "chatgpt.tokens.use.direct"],
+        subject: id,
+        ...session,
+      },
+    });
+    const { config } = makeConfig();
+    const { host } = linked({
+      ...config,
+      getUser: () => Promise.resolve(undefined),
+      keyFiles: {
+        canSave: () => Promise.resolve(true),
+        read: () =>
+          Promise.resolve({
+            json: JSON.stringify({
+              registrations: {
+                ...account("ended", {}),
+                ...account("home", {
+                  accessToken: "access",
+                  refreshToken: "refresh",
+                }),
+              },
+            }),
+            kind: "read",
+          }),
+        write: () => Promise.resolve({ saved: true }),
+      },
+    });
+    await loadChatGPTAccounts(host);
+    try {
+      expect(host.modelRoutes?.unavailable()).toEqual(
+        new Set(["chatgpt-signed-out", "ended"]),
+      );
+      expect(await host.getUser?.()).toEqual({ email: "home@example.com" });
+    } finally {
+      await loadChatGPTAccounts({});
+    }
   });
 
   it("searches the web from the host, asking main only what the request is sent with", async () => {
@@ -215,30 +218,6 @@ describe("the models service over a port", () => {
     );
     expect(told).toEqual([{ searchRequestAsked: true }]);
     fetched.mockRestore();
-  });
-
-  it("asks main for its connections now, taking any it changed into the host's copy", async () => {
-    const { config } = makeConfig();
-    const { host, state } = linked(config);
-    // The copy before main's push of a sign-in has reached it.
-    state.update({ providerConfigs: [] });
-    const changed = vi.fn();
-    const stop = publisher.subscribe("models.changed", changed);
-
-    expect(await host.mainConnections?.()).toEqual({
-      claudeAccountsRead: true,
-      providerConfigs: [providerConfig("expired-key")],
-      unavailableProviders: ["chatgpt-signed-out"],
-    });
-
-    expect(host.getAIProviderConfigs()).toEqual([
-      providerConfig("expired-key"),
-    ]);
-    expect(changed).toHaveBeenCalledOnce();
-    // Nothing changed this time, so no list reads again.
-    await host.mainConnections?.();
-    expect(changed).toHaveBeenCalledOnce();
-    stop();
   });
 
   it("reads the routes from main once a run, and remembers one in the host at once, telling main to keep it", async () => {
@@ -384,11 +363,7 @@ describe("a ChatGPT token the API refuses", () => {
         return Promise.resolve({ saved: true });
       },
     };
-    const { host } = linked({
-      ...config,
-      keyFiles,
-      noteSignedOut: () => undefined,
-    });
+    const { host } = linked({ ...config, keyFiles });
     await loadChatGPTAccounts(host);
     try {
       const gatewayFetch = aiGatewayFetchOf({

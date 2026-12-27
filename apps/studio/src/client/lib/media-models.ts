@@ -38,8 +38,8 @@ export async function saveMediaModel(
   modelURI: AIGatewayModelURI.Type,
 ): Promise<void> {
   await (kind === "image"
-    ? rpcClient.preferences.setImageModelURI.call({ modelURI })
-    : rpcClient.preferences.setVideoModelURI.call({ modelURI }));
+    ? rpcClient.workspace.imageModels.setModelURI.call({ modelURI })
+    : rpcClient.workspace.videoModels.setModelURI.call({ modelURI }));
 }
 
 export function sayMediaModelNotSaved(kind: MediaKind, error: unknown) {

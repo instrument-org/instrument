@@ -39,6 +39,7 @@ import {
 import { startAppUse } from "./app-use";
 import { askOnceChatFinished } from "./feedback-question";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
+import { connectionsReader } from "./connections-reader";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import {
   startDeviceStatus,
@@ -287,6 +288,7 @@ export function startWorkspace(): Promise<void> {
         }),
         ...agentReaders,
         awakeHoldReader,
+        connectionsReader,
         linkTitlesReader,
         platformRefusalsReader,
         projectFolderReader,

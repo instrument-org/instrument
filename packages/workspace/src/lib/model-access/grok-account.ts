@@ -125,7 +125,6 @@ STORE.onDidAnyChange(() => {
   publisher.publish("connections.changed", null);
   publisher.publish("models.changed", null);
   publisher.publish("defaultModel.changed", null);
-  noteSignedOutAccounts();
 });
 
 export type GrokAccountState = "no-subscription" | "signed-in" | "signed-out";
@@ -209,6 +208,21 @@ export function grokAccountPeople(): AccountPerson[] {
   );
 }
 
+/**
+ * The accounts signed out without the person asking: signing out forgets an
+ * account, so one kept without its tokens is one whose session ended.
+ */
+export function signedOutGrokAccounts() {
+  const all = registrations();
+  return all
+    .filter((registration) => !registration.refreshToken)
+    .map((registration) => ({
+      id: registration.id,
+      ...(all.length > 1 && { label: labelFor(registration, all) }),
+      type: GROK_ACCOUNT_PROVIDER_CONFIG.type,
+    }));
+}
+
 export function grokAccountsStatus(): GrokAccountsStatus {
   const all = registrations();
   return {
@@ -277,37 +291,14 @@ function getStore() {
   return STORE;
 }
 
-/** Where the accounts signed out without the person asking are told (`noteSignedOut`). */
-let tellSignedOut: WorkspaceConfig["noteSignedOut"];
-
 /**
  * Reads the accounts from their key file, through main, and keeps every
  * account's token fresh from then on; called once as the host starts.
  */
 export async function loadGrokAccounts({
   keyFiles,
-  noteSignedOut,
-}: Pick<WorkspaceConfig, "keyFiles" | "noteSignedOut">): Promise<void> {
-  tellSignedOut = noteSignedOut;
+}: Pick<WorkspaceConfig, "keyFiles">): Promise<void> {
   await STORE.load(keyFiles);
-}
-
-/**
- * Tell the notices which accounts are signed out. Signing out forgets an
- * account, so one kept without its tokens is one whose session ended without
- * the person asking.
- */
-function noteSignedOutAccounts() {
-  const all = registrations();
-  tellSignedOut?.(
-    GROK_ACCOUNT_PROVIDER_CONFIG.type,
-    all
-      .filter((registration) => !registration.refreshToken)
-      .map((registration) => ({
-        id: registration.id,
-        ...(all.length > 1 && { label: labelFor(registration, all) }),
-      })),
-  );
 }
 
 /** The setup to follow now: the last one our API served, or the built-in one. */

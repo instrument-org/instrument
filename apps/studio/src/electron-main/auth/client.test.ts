@@ -36,9 +36,6 @@ vi.mock("@/electron-main/lib/open-external", () => ({
     return Promise.resolve(true);
   },
 }));
-vi.mock("@/electron-main/lib/set-default-model", () => ({
-  setDefaultModel: vi.fn(),
-}));
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   forgetSessionToken: vi.fn(),
   readBearerTokensIn: (keysDir: string) => machine.tokens[keysDir] ?? {},

@@ -16,6 +16,8 @@ import { lastAgentWork } from "../browser-view/agent-work";
 /** The facts, with what the workspace has not read yet as it was last known. */
 export interface KnownFacts {
   atWork: { chats: ChatAtWork[]; pages: BrowserTargetId[] };
+  /** Absent until the workspace first says; kept as last told while it is down. */
+  connections?: AgentFacts["connections"];
   schedules: AgentFacts["schedules"];
 }
 
@@ -26,19 +28,40 @@ const NONE_YET: KnownFacts = {
 
 let known = NONE_YET;
 
+let firstTold: () => void = () => undefined;
+const told = new Promise<void>((resolve) => {
+  firstTold = resolve;
+});
+
 /** Keeps what the workspace says of how it stands, and answers what is known now. */
-export function takeAgentFacts({ atWork, schedules }: AgentFacts): KnownFacts {
+export function takeAgentFacts({
+  atWork,
+  connections,
+  schedules,
+}: AgentFacts): KnownFacts {
   known = {
     atWork: {
       chats: atWork.chats === "not read" ? known.atWork.chats : atWork.chats,
       pages: atWork.pages,
     },
+    connections,
     schedules: {
       any: schedules.any === "not read" ? known.schedules.any : schedules.any,
       underWay: schedules.underWay,
     },
   };
+  firstTold();
   return known;
+}
+
+/** The connections the workspace keeps, as it last told of them; undefined before it first does. */
+export function hostConnections(): KnownFacts["connections"] {
+  return known.connections;
+}
+
+/** Settles once the workspace has first told its connections. */
+export function hostConnectionsTold(): Promise<void> {
+  return told;
 }
 
 /**
@@ -50,6 +73,7 @@ export function takeAgentFacts({ atWork, schedules }: AgentFacts): KnownFacts {
 export function endAgentWork(): KnownFacts {
   const was = known;
   known = {
+    ...was,
     atWork: NONE_YET.atWork,
     schedules: { any: was.schedules.any, underWay: [] },
   };

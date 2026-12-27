@@ -195,6 +195,9 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
       models: {
+        setDefaultModelURI: {
+          mutationOptions: () => ({ mutationFn: gateway.setDefaultModelURI }),
+        },
         live: {
           storedDefaultModelURI: live("default", null),
           list: {
@@ -225,13 +228,8 @@ vi.mock("@/client/rpc/client", async () => ({
               models: gateway.videoModels,
             }),
         },
+        setModelURI: { call: gateway.setVideoModelURI },
       },
-    },
-    preferences: {
-      setDefaultModelURI: {
-        mutationOptions: () => ({ mutationFn: gateway.setDefaultModelURI }),
-      },
-      setVideoModelURI: { call: gateway.setVideoModelURI },
     },
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
     providerConfig: {

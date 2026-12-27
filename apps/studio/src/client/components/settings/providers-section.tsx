@@ -26,6 +26,7 @@ import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { ActionLabel } from "@/client/components/action-label";
+import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
 import { useModelActions } from "@/client/hooks/use-model-actions";
 import {
   noticeFor,
@@ -120,6 +121,7 @@ function DefaultModelRow() {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
     useDefaultModelURI();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const isWorkspaceUp = useIsWorkspaceUp();
   const { data: modelsData, isError, isLoading, refetch } = useModelList();
   const { data: disabledProviders = [] } = useQuery(
     rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
@@ -204,6 +206,7 @@ function DefaultModelRow() {
         choice={choice}
         className="max-w-72"
         connections={modelsData?.connections}
+        disabled={!isWorkspaceUp}
         errors={modelsData?.errors}
         isError={isError}
         isLoading={isLoading}

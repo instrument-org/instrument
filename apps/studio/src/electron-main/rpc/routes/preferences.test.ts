@@ -1,3 +1,4 @@
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { call, os } from "@orpc/server";
 import fs from "node:fs";
 import nodeOs from "node:os";
@@ -28,16 +29,9 @@ vi.mock("electron-store", async (importOriginal) => {
 });
 // What the other routes act through, which this one never reaches.
 vi.mock("@/electron-main/lib/agent-completion-notifications", () => ({}));
-vi.mock("@/electron-main/lib/image-model", () => ({
-  effectiveImageModelURI: vi.fn(),
-}));
 vi.mock("@/electron-main/lib/notification-settings", () => ({}));
 vi.mock("@/electron-main/lib/relaunch", () => ({}));
-vi.mock("@/electron-main/lib/set-default-model", () => ({}));
 vi.mock("@/electron-main/lib/update-asker", () => ({}));
-vi.mock("@/electron-main/lib/video-model", () => ({
-  effectiveVideoModelURI: vi.fn(),
-}));
 vi.mock("@/electron-main/platform-api/base-url", () => ({}));
 vi.mock("@/electron-main/tray/keeps-running", () => ({}));
 vi.mock("@/electron-main/tray/login-item", () => ({}));
@@ -49,15 +43,26 @@ afterAll(() => {
   fs.rmSync(dir, { force: true, recursive: true });
 });
 
+const MODEL = AIGatewayModelURI.Schema.parse(
+  "anthropic/claude-sonnet-5?provider=anthropic&providerConfigId=pc_1",
+);
 // The route reads nothing of the context; the type asks for one.
 const context = {} as InitialRPCContext;
 
-it("tells a window the preferences without the value kept for builds from before the workspace had it", async () => {
-  getWorkspacePreferences().set({ suggestNextMessage: false, theme: "dark" });
+it("tells a window the preferences without the values kept for builds from before the workspace had them", async () => {
+  getWorkspacePreferences().set({
+    defaultModelURI: MODEL,
+    suggestNextMessage: false,
+    theme: "dark",
+  });
 
   const told = await call(preferences.get, {}, { context });
 
   expect(told).toMatchObject({ theme: "dark" });
+  expect(told).not.toHaveProperty("defaultModelURI");
   expect(told).not.toHaveProperty("suggestNextMessage");
-  expect(getWorkspacePreferences().get("suggestNextMessage")).toBe(false);
+  expect(getWorkspacePreferences().store).toMatchObject({
+    defaultModelURI: MODEL,
+    suggestNextMessage: false,
+  });
 });

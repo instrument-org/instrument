@@ -10,27 +10,29 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock(import("@/client/rpc/client"), async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    preferences: {
-      live: {
-        imageModelReset: {
-          // One reset, then a stream that stays open.
-          call: () =>
-            Promise.resolve(
-              (async function* () {
-                yield await Promise.resolve({
-                  fallback: {
-                    connection: "OpenRouter",
-                    model: "GPT Image 2.6 Flare",
-                    uri: "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
-                  },
-                  removed: {
-                    connection: "Grok account",
-                    model: "Grok Imagine 2.0",
-                  },
-                });
-                await new Promise(() => {});
-              })(),
-            ),
+    workspace: {
+      imageModels: {
+        live: {
+          reset: {
+            // One reset, then a stream that stays open.
+            call: () =>
+              Promise.resolve(
+                (async function* () {
+                  yield await Promise.resolve({
+                    fallback: {
+                      connection: "OpenRouter",
+                      model: "GPT Image 2.6 Flare",
+                      uri: "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
+                    },
+                    removed: {
+                      connection: "Grok account",
+                      model: "Grok Imagine 2.0",
+                    },
+                  });
+                  await new Promise(() => {});
+                })(),
+              ),
+          },
         },
       },
     },

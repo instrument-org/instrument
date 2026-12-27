@@ -1,7 +1,6 @@
 // What the desktop app's main process loads from the workspace once its first
 // window is up, with what it loads before that (`./launch`).
 export * from "./launch";
-export { modelWords } from "./lib/actions/model-words";
 export { createLoopbackSignIn } from "./lib/model-access/loopback-sign-in";
 export {
   type Action,

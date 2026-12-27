@@ -10,14 +10,15 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { findInstalledMacApps } from "../file-open-target";
+import { setupStillAsks } from "../setup-state";
 import { postToHost } from "../tell-host";
 
 /**
  * Main's side of what the host asks main to set itself up
  * (`process-setup.ts`): the start values `startValues` reads, with the PATH
- * programs run with as main has it; each route by main's proxy dispatcher,
- * which reads the system's settings through the default session; and the
- * installed apps the system names.
+ * programs run with as main has it and whether setup still asks; each route
+ * by main's proxy dispatcher, which reads the system's settings through the
+ * default session; and the installed apps the system names.
  */
 export function hostSetupService({
   startValues,
@@ -44,6 +45,7 @@ export function hostSetupService({
       return Promise.resolve({
         loginShellAnswered: answered,
         programSearchPath: programSearchPath() ?? "",
+        setupAsks: setupStillAsks(),
         values: startValues(),
       });
     },

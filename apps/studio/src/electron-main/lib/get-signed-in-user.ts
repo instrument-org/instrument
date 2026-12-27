@@ -12,20 +12,18 @@ import { hasToken } from "@/electron-main/platform-api/utils";
 import { z } from "zod";
 
 /**
- * The signed-in account's name and email, for the workspace to tell its
- * agents whose work it is, or undefined while nobody is signed in. The
- * Instrument account answers first, read through the same cached query the
- * Settings screen reads, so it costs a request only when that has gone stale;
- * without one, the first ChatGPT account signed in for a plan answers from what
- * its ID token said. A request that fails falls through the same way rather
- * than erroring, since a session's context must be built whatever the
- * network is doing.
+ * The Instrument account's name and email, for the workspace to tell its
+ * agents whose work it is, or undefined while nobody is signed in to one.
+ * Read through the same cached query the Settings screen reads, so it costs a
+ * request only when that has gone stale. Without an account, or where the
+ * request fails, there is no answer, and the workspace takes the name from an
+ * account of its own.
  */
 export async function getSignedInUser(): Promise<
   undefined | { email: string; name?: string }
 > {
   if (!hasToken()) {
-    return chatGPTAccountUser();
+    return undefined;
   }
   try {
     const me = await platformApiQueryClient.fetchQuery(
@@ -33,22 +31,11 @@ export async function getSignedInUser(): Promise<
     );
     return { email: me.email, name: me.name };
   } catch {
-    return chatGPTAccountUser();
+    return undefined;
   }
 }
 
 type Person = { email: string; name?: string };
-
-/**
- * Who the first ChatGPT account with a session belongs to, as its ID token
- * named them; undefined while none has one.
- */
-function chatGPTAccountUser(): Person | undefined {
-  const person = hostAccountPeople().find(
-    (candidate) => candidate.type === "chatgpt-account" && candidate.signedIn,
-  );
-  return person && { email: person.email, name: person.name };
-}
 
 /**
  * How long a report waits to learn who is signed in before going with what

@@ -80,6 +80,7 @@ function hostSetupMain(): Partial<MainServices> {
         Promise.resolve({
           loginShellAnswered: false,
           programSearchPath: mainPath,
+          setupAsks: false,
           // Not read by the setup: the start reads them (`boot.ts`).
           values: {} as never,
         }),

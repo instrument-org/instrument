@@ -1,3 +1,4 @@
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type AIGatewayModelURI,
@@ -7,12 +8,26 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { isEqual } from "radashi";
 import { useState } from "react";
 
+/** Saves the model new chats start with, saying so where it is not saved. */
+export function useSaveDefaultModel({
+  onError,
+}: { onError?: () => void } = {}) {
+  return useMutation(
+    rpcClient.workspace.models.setDefaultModelURI.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change the default model", { cause: error });
+        onError?.();
+      },
+    }),
+  );
+}
+
 export function useDefaultModelURI() {
   const { data: serverModelURI } = useQuery(
     rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
   const { data: serverChoice } = useQuery(
-    rpcClient.preferences.live.defaultModelChoice.experimental_liveOptions(),
+    rpcClient.workspace.models.live.defaultModelChoice.experimental_liveOptions(),
   );
   const [localChoice, setLocalChoice] = useState<{
     choice: ModelChoice | undefined;
@@ -20,9 +35,12 @@ export function useDefaultModelURI() {
   const [localModelURI, setLocalModelURI] = useState<
     AIGatewayModelURI.Type | undefined
   >(undefined);
-  const setDefaultModelMutation = useMutation(
-    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
-  );
+  const { mutate: saveDefaultModel } = useSaveDefaultModel({
+    onError: () => {
+      setLocalModelURI(undefined);
+      setLocalChoice(undefined);
+    },
+  });
 
   // A pick not yet sent gives way when the saved default changes, from
   // Settings or another window, so the next new chat opens with that one.
@@ -45,11 +63,12 @@ export function useDefaultModelURI() {
     setLocalModelURI(uri);
   };
 
+  // One not saved gives way to the default that stands.
   const saveModelURI = (
     uri: AIGatewayModelURI.Type,
     choice: ModelChoice | undefined,
   ) => {
-    setDefaultModelMutation.mutate({ choice, modelURI: uri });
+    saveDefaultModel({ choice, modelURI: uri });
   };
 
   // What was chosen for the model, beside it: it names the model it is for,

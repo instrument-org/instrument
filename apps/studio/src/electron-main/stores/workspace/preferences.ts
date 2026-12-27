@@ -13,10 +13,7 @@ import {
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway/schemas";
 import { APP_FLAVOR } from "@instrument-org/shared";
-import {
-  type PersonChoice,
-  type WorkspaceConfig,
-} from "@instrument-org/workspace/workspace-host-protocol";
+import { type PersonChoice } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   DEFAULT_SEARCH_ENGINE,
   SearchEngineIdSchema,
@@ -90,10 +87,11 @@ export const WorkspacePreferencesSchema = z.object({
   adBlockingPinned: z.boolean().catch(true),
   // Ads and trackers blocked in the in-app browser; see content-blocking.ts.
   blockAds: z.boolean().catch(true),
-  // What was chosen for the model below when it was last started with.
+  // The model new chats started on, what was chosen for it, and the
+  // Instrument model it stood in for until a plan started: read once by the
+  // workspace, which keeps them itself (`lib/settings/model-picks.ts`), and
+  // kept as they were for a build from before that.
   defaultModelChoice: ModelChoiceSchema.optional().catch(undefined),
-  // The Instrument model the one below took the place of because the free
-  // trial ended, which is the default again once a plan starts.
   defaultModelStandsInFor: AIGatewayModelURI.Schema.optional().catch(undefined),
   defaultModelURI: AIGatewayModelURI.Schema.optional().catch(undefined),
   // On from the start in a development run and in a preview, which are both
@@ -179,10 +177,6 @@ export const getWorkspacePreferences = defineStore(
   },
 );
 
-export function getDefaultModelURI(): AIGatewayModelURI.Type | undefined {
-  return getWorkspacePreferences().get("defaultModelURI");
-}
-
 /**
  * Whether the app may add to a history of what the person does in it: only
  * where their choice was read, and is yes.
@@ -223,49 +217,6 @@ export function toggleBookmarksBar(): void {
 export function isDeveloperMode() {
   return getWorkspacePreferences().get("developerMode");
 }
-
-/** The model the default stands in for until a plan starts, if it does. */
-export function getDefaultModelStandsInFor():
-  | AIGatewayModelURI.Type
-  | undefined {
-  return getWorkspacePreferences().get("defaultModelStandsInFor");
-}
-
-/**
- * Every change of the default, whoever makes it. One made without
- * `standsInFor` stays when a plan starts.
- */
-export function setDefaultModelURI(
-  modelURI: AIGatewayModelURI.Type,
-  { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
-): void {
-  const preferencesStore = getWorkspacePreferences();
-  preferencesStore.set("defaultModelURI", modelURI);
-  if (standsInFor) {
-    preferencesStore.set("defaultModelStandsInFor", standsInFor);
-  } else {
-    preferencesStore.delete("defaultModelStandsInFor");
-  }
-}
-
-/**
- * The stored default and what it stands in for, as the host reads and saves
- * it (`WorkspaceConfig.storedDefaultModel`).
- */
-export const storedDefaultModel = {
-  read: () => {
-    const modelURI = getDefaultModelURI();
-    const standsInFor = getDefaultModelStandsInFor();
-    return {
-      ...(modelURI && { modelURI }),
-      ...(standsInFor && { standsInFor }),
-    };
-  },
-  save: (modelURI, options) => {
-    setDefaultModelURI(modelURI, options);
-    return Promise.resolve();
-  },
-} satisfies NonNullable<WorkspaceConfig["storedDefaultModel"]>;
 
 /** Every experimental feature and whether it is on, each by name. */
 export function getWorkspaceFeatures(): Features {

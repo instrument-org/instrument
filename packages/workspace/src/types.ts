@@ -489,9 +489,6 @@ export type KeyFileRead =
   | { kind: "none" }
   | { kind: "unreadable" };
 
-/** A connection as main is told of it: everything but its key. */
-type KeylessConnection = Omit<AIGatewayProviderConfig.Type, "apiKey">;
-
 /** Someone a ChatGPT or Grok account kept here names, as main is told of them. */
 export interface AccountPerson {
   email: string;
@@ -605,19 +602,6 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
-   * The connections main signs in to (Instrument's, with the sign-in's
-   * token, and Claude Code's accounts) and the accounts signed out without
-   * the person asking, read now. The host keeps them in its copy of main's
-   * state; it asks for them where it must have what main changed just
-   * before, as the default model calls main makes after a sign-in, and
-   * takes the answer into that copy.
-   */
-  mainConnections?: () => Promise<{
-    claudeAccountsRead: boolean;
-    providerConfigs: AIGatewayProviderConfig.Type[];
-    unavailableProviders: string[];
-  }>;
-  /**
    * Every connection there is, the ones turned off in Settings too, for
    * what turns one off or on. Absent, `getAIProviderConfigs` stands in.
    */
@@ -629,31 +613,14 @@ export interface WorkspaceConfig {
    */
   defaultModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /**
-   * The default model Settings stores, whoever chose it, and the Instrument
-   * model it stands in for until a plan starts, if it does. A save without
-   * `standsInFor` clears what it stood in for, and settles once it is
-   * stored. Absent, nothing is stored, and the app chooses no default of
-   * its own.
-   */
-  storedDefaultModel?: {
-    read(): {
-      modelURI?: AIGatewayModelURI.Type;
-      standsInFor?: AIGatewayModelURI.Type;
-    };
-    save(
-      modelURI: AIGatewayModelURI.Type,
-      options: { standsInFor?: AIGatewayModelURI.Type },
-    ): Promise<void>;
-  };
-  /**
    * The Instrument account's `state`, as the platform's billing status gives
    * it: `read` asks the platform now (`signed-out` with no account, undefined
    * with no answer in time), and `lastRead` answers what the last status
-   * read for this sign-in said, undefined before one. Absent, the account's
-   * state is never known.
+   * read for this sign-in said, with the plan's tier, undefined before one.
+   * Absent, the account's state is never known.
    */
   accountState?: {
-    lastRead(): string | undefined;
+    lastRead(): { state: string; tier: string } | undefined;
     read(): Promise<string | undefined>;
   };
   /**
@@ -676,27 +643,6 @@ export interface WorkspaceConfig {
     read(name: KeyFileName): Promise<KeyFileRead>;
     write(name: KeyFileName, json: string): Promise<{ saved: boolean }>;
   };
-  /**
-   * Tells main the saved keys' connections, without their keys, and the
-   * connections turned off, for what main shows of them: setup, the image
-   * and video model settings, and the model list a window shows first.
-   */
-  noteConnections?: (connections: {
-    /** The ChatGPT and Grok accounts with a session, without their tokens. */
-    accounts: KeylessConnection[];
-    disabled: string[];
-    keys: KeylessConnection[];
-    /** In the order the accounts were first signed in to, ChatGPT's first. */
-    people: AccountPerson[];
-  }) => void;
-  /**
-   * Tells main which of an account type's accounts are signed out without
-   * the person asking, for its notices: all of them, each time.
-   */
-  noteSignedOut?: (
-    type: "chatgpt-account" | "grok-account",
-    accounts: { id: string; label?: string }[],
-  ) => void;
   /**
    * What a ChatGPT or Grok sign-in needs of main: the page opened where
    * `opensIn` says, the app's window brought to the front after a sign-in
@@ -730,18 +676,11 @@ export interface WorkspaceConfig {
     usage(accountId: string): Promise<ClaudeAccountUsage | null>;
   };
   /**
-   * Clears Settings' image and video models where they are on a connection
-   * just removed, saying so with the ones that take their place.
-   */
-  forgetMediaModelsOf?: (
-    removed: Pick<AIGatewayProviderConfig.Type, "displayName" | "id" | "type">,
-  ) => void;
-  /**
    * The image model every chat makes images with, as Settings › Image model
-   * has it: a model on one connection. With none stored, the host stores the
-   * one `firstImageModelURI` picks from the connections that make images,
-   * and answers undefined only when none does. Absent, that pick is used
-   * and stored nowhere.
+   * has it: a model on one connection. With none set, it sets the one
+   * `firstImageModelURI` picks from the connections that make images, and
+   * answers undefined only when none does (`mediaModelURIForUse`). Absent,
+   * that pick is used and set nowhere.
    */
   imageModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /**
@@ -752,7 +691,7 @@ export interface WorkspaceConfig {
   imageModelCache?: ImageModelCache;
   /**
    * The video model every chat makes videos with, as Settings › Video model
-   * has it, stored and picked as `imageModelURI` is.
+   * has it, set and picked as `imageModelURI` is.
    */
   videoModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /** Each connection's video models as last listed, as `imageModelCache`. */

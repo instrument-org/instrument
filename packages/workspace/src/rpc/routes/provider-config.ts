@@ -22,6 +22,7 @@ import { recordAction } from "../../lib/actions/log";
 import { grokPlanSwitchedOnHere } from "../../lib/apps/x-app";
 import { liveRead } from "../live-read";
 import { setDefaultModel } from "../../lib/model-access/default-model";
+import { forgetMediaModelsOf } from "../../lib/model-access/media-model";
 import {
   disabledConnectionIds,
   keyConnections,
@@ -109,7 +110,7 @@ const disabled = base
 
 const remove = keyBase
   .input(z.object({ id: AIProviderConfigIdSchema }))
-  .handler(async ({ context, errors, input }) => {
+  .handler(async ({ errors, input }) => {
     const removed = keyConnections().find(({ id }) => id === input.id);
     if (!removed) {
       throw errors.NOT_FOUND({ message: "Provider not found" });
@@ -121,7 +122,7 @@ const remove = keyBase
     if (notSaved) {
       throw errors.BAD_REQUEST({ message: notSaved });
     }
-    context.workspaceConfig.forgetMediaModelsOf?.(removed);
+    await forgetMediaModelsOf(removed);
     recordAction({
       did: "removed",
       kind: "account",

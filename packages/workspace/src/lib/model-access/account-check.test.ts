@@ -57,7 +57,10 @@ vi.mock("./default-model", async (importOriginal) => ({
     return set(account);
   },
 }));
-vi.mock("@instrument-org/ai-gateway/electron", () => ({
+vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/ai-gateway/electron")
+  >()),
   chatGPTAccountDefaultModel: (models: { uri: string }[]) => models[0],
   fetchModelResultsForProviders: mocks.models,
 }));

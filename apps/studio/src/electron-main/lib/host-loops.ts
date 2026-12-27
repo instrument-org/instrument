@@ -57,12 +57,6 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
     file: "lib/problem-reports.ts",
     why: "An error the host has reported at once reads the chats it names from the host, after the notice that brought it has been answered.",
   },
-  {
-    asks: "internal.models.setDefault",
-    endsWithStep: 5,
-    file: "lib/set-default-model.ts",
-    why: "A request to our API that finds the account signed out has the host move the default model, and does not wait for it.",
-  },
 ];
 
 const askedByExceptions = new Set(

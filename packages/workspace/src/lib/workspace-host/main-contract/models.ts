@@ -1,13 +1,16 @@
-import { publisher } from "../../../rpc/publisher";
 import { effectiveDefaultModelURI } from "../../model-access/default-model";
 import {
+  chatGPTAccountPeople,
   refreshExpiredTokens,
   replaceRefusedToken,
+  signedOutChatGPTAccounts,
 } from "../../model-access/chatgpt-account";
 import {
   refreshExpiredGrokTokens,
   replaceRefusedGrokToken,
+  signedOutGrokAccounts,
 } from "../../model-access/grok-account";
+import { mediaModelURIForUse } from "../../model-access/media-model";
 import { modelRoutes } from "../../model-access/model-routes";
 import {
   accountConnections,
@@ -18,16 +21,15 @@ import { type WorkspaceInput } from "../../workspace";
 import { type FromMain } from "./from-main";
 
 /**
- * The model connections and credentials, the stored default model and the
- * account's state, and what a web search is sent with, as the host reaches
- * them through main: the calls and the default's save through main's
- * service, and the reads from the host's copy of main's state, which has
- * the save at once, held until main has applied it (`FromMain.hold`). The
- * saved keys and the connections turned off are the host's own, in the key
- * file main seals (`provider-connections.ts`), as are the routes, which
- * main keeps (`model-routes.ts`), and the default a new chat starts on is
- * worked out here (`effectiveDefaultModelURI`). The model caches are the
- * host's files (`model-caches.ts`).
+ * The model connections and credentials, the account's state, and what a
+ * web search is sent with, as the host reaches them through main: the calls
+ * through main's service, and the reads from the host's copy of main's
+ * state. The saved keys and the connections turned off are the host's own,
+ * in the key file main seals (`provider-connections.ts`), as are the
+ * routes, which main keeps (`model-routes.ts`), and the default a new chat
+ * starts on and the image and video models are worked out here
+ * (`effectiveDefaultModelURI`, `mediaModelURIForUse`). The model caches are
+ * the host's files (`model-caches.ts`).
  */
 export function modelsFromMain(
   main: FromMain,
@@ -38,27 +40,22 @@ export function modelsFromMain(
   | "claudeAccount"
   | "defaultModelURI"
   | "disabledProviderConfigIds"
-  | "forgetMediaModelsOf"
   | "getAIProviderConfigs"
   | "getUser"
   | "imageModelURI"
   | "keyFiles"
-  | "mainConnections"
   | "modelRoutes"
-  | "noteConnections"
-  | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
-  | "storedDefaultModel"
   | "storedModelRoutes"
   | "videoModelURI"
 > {
   const rows = main.client.models;
   return {
     accountState: {
-      lastRead: () => main.state.current().hosted.accountState,
+      lastRead: () => main.state.current().hosted.account,
       read: rows.accountState.read,
     },
     claudeAccount: {
@@ -67,9 +64,6 @@ export function modelsFromMain(
     },
     defaultModelURI: effectiveDefaultModelURI,
     disabledProviderConfigIds: disabledConnectionIds,
-    forgetMediaModelsOf: (removed) => {
-      void rows.forgetMediaModelsOf(removed);
-    },
     allAIProviderConfigs: () => [
       ...main.state.current().providerConfigs,
       ...accountConnections(),
@@ -85,27 +79,25 @@ export function modelsFromMain(
         ...keyConnections(),
       ].filter(({ id }) => !disabled.has(id));
     },
-    getUser: rows.getUser,
-    imageModelURI: rows.imageModelURI,
-    keyFiles: rows.keyFiles,
-    mainConnections: async () => {
-      const now = await rows.mainConnections();
-      main.takeIn(now);
-      return now;
+    // Without an Instrument account, the first ChatGPT account signed in for
+    // a plan answers, from what its ID token said.
+    getUser: async () => {
+      const user = await rows.getUser();
+      const person = chatGPTAccountPeople().find(({ signedIn }) => signedIn);
+      return user ?? (person && { email: person.email, name: person.name });
     },
+    imageModelURI: () => mediaModelURIForUse("image-model"),
+    keyFiles: rows.keyFiles,
     modelRoutes: {
       ...modelRoutes,
       unavailable: () =>
         new Set([
           ...disabledConnectionIds(),
           ...main.state.current().unavailableProviders,
+          ...[...signedOutChatGPTAccounts(), ...signedOutGrokAccounts()].map(
+            ({ id }) => id,
+          ),
         ]),
-    },
-    noteConnections: (connections) => {
-      void rows.noteConnections(connections);
-    },
-    noteSignedOut: (type, accounts) => {
-      void rows.noteSignedOut(type, accounts);
     },
     planSignIns: {
       ...rows.planSignIns,
@@ -128,29 +120,12 @@ export function modelsFromMain(
       ]);
       return replaced.some(Boolean);
     },
-    storedDefaultModel: {
-      read: () => main.state.current().preferences.storedDefaultModel,
-      save: (modelURI, { standsInFor }) => {
-        const saved = { modelURI, ...(standsInFor && { standsInFor }) };
-        const applied = rows.storedDefaultModel.save(modelURI, {
-          standsInFor,
-        });
-        main.hold(
-          (state) => ({
-            preferences: { ...state.preferences, storedDefaultModel: saved },
-          }),
-          applied,
-        );
-        publisher.publish("defaultModel.changed", null);
-        return applied;
-      },
-    },
     storedModelRoutes: {
       read: rows.storedModelRoutes.read,
       remember: (key, providerConfigId) => {
         void rows.storedModelRoutes.remember(key, providerConfigId);
       },
     },
-    videoModelURI: rows.videoModelURI,
+    videoModelURI: () => mediaModelURIForUse("video-model"),
   };
 }

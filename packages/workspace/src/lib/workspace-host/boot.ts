@@ -43,12 +43,11 @@ import { loadAppSignIns } from "../apps/stored-sign-ins";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
+import { setFirstMediaModels } from "../model-access/media-model";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
-import {
-  loadProviderConnections,
-  tellMainConnections,
-} from "../model-access/provider-connections";
+import { startMovingDefaultModel } from "../model-access/move-default-model";
+import { loadProviderConnections } from "../model-access/provider-connections";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
 
@@ -169,7 +168,7 @@ export async function startInHost(): Promise<void> {
   }
   const main = mainClient();
   await processSetUp;
-  const { values } = await main.hostSetup.startValues();
+  const { setupAsks, values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
   const fromMain = configFromMain({ main, start, state: mainState });
@@ -184,7 +183,6 @@ export async function startInHost(): Promise<void> {
     loadAppSignIns(fromMain.keyFiles),
     loadModelRoutes(fromMain.storedModelRoutes, console),
   ]);
-  tellMainConnections(fromMain.noteConnections);
   setHostContext(
     await startWorkspace({
       aiGatewayApp,
@@ -192,6 +190,8 @@ export async function startInHost(): Promise<void> {
       launchedAt: start.launchedAt,
     }),
   );
+  startMovingDefaultModel({ setupAsks, state: mainState });
+  void setFirstMediaModels();
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
   void forgetThenPublish();

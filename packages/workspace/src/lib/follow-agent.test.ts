@@ -18,12 +18,14 @@ import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { noteConnection, resetConnectionDrops } from "./connection-drops";
 import { startConnectionWait } from "./connection-wait";
+import { setConnectionEnabled } from "./model-access/provider-connections";
 import {
   draftsUnderWayIn,
   forgetDraft,
   noteDraftWritten,
 } from "./drafts/under-way";
 import { type AgentWord } from "./follow-agent";
+import { loadModelPicks, modelPicks } from "./settings/model-picks";
 import { recordChanged } from "./record-changes";
 import { noteRunUnderWay } from "./schedule/runs-under-way";
 import { forgetTab, noteTabCommand } from "./tab-activity";
@@ -34,7 +36,8 @@ import { setWorkspaceRef } from "./workspace-ref";
 /** The sessions with a turn running. */
 const alive = new Set<StoreId.Session>();
 
-beforeAll(() => {
+beforeAll(async () => {
+  await loadModelPicks(getWorkspaceConfig());
   setWorkspaceRef(
     recordingWorkspace({
       state: {
@@ -211,6 +214,32 @@ it("says a chat at work is long offline, and back, with nothing else moving", as
 
   noteConnection(true);
   await expect.poll(offline).toEqual([[chatId, undefined]]);
+});
+
+it("sends the connections again as one of them, or the one new chats run on, changes", async () => {
+  onTestFinished(async () => {
+    await setConnectionEnabled("key-1", true);
+    await modelPicks().change("chat-model", () => ({}));
+  });
+  const main = await listen();
+  await expect
+    .poll(() => main.facts().at(-1)?.connections)
+    .toMatchObject({ disabled: [] });
+
+  await setConnectionEnabled("key-1", false);
+  await expect
+    .poll(() => main.facts().at(-1)?.connections.disabled)
+    .toEqual(["key-1"]);
+
+  await modelPicks().change("chat-model", () => ({
+    app: {
+      model:
+        "openai/gpt-5.5?provider=openrouter&providerConfigId=01J0000000000000000000000A",
+    },
+  }));
+  await expect
+    .poll(() => main.facts().at(-1)?.connections.newChatsRunOn?.id)
+    .toBe("01J0000000000000000000000A");
 });
 
 it("keeps every piece of news for a reader that falls behind, in order", async () => {

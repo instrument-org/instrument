@@ -88,12 +88,21 @@ async function crash(run: Run): Promise<void> {
 const CHAT = ChatIdSchema.parse("2026-12-23-flights");
 const PAGE = browserTargetOf(StoreId.newTabId());
 
+const CONNECTIONS: AgentFacts["connections"] = {
+  accounts: [],
+  disabled: ["key-1"],
+  keys: [],
+  people: [],
+  signedOut: [],
+};
+
 const facts = (
   atWork: Partial<AgentFacts["atWork"]> = {},
   schedules: Partial<AgentFacts["schedules"]> = {},
 ): AgentWord => ({
   facts: {
     atWork: { chats: [], pages: [], ...atWork },
+    connections: CONNECTIONS,
     schedules: { any: false, underWay: [], ...schedules },
   },
   type: "facts",
@@ -201,6 +210,7 @@ describe("following what the workspace tells main", () => {
   it("hands each reader what was at work as a run dies, then counts none, a page's last work standing", async () => {
     const {
       followAgent,
+      hostConnections,
       isAgentAtWorkIn,
       isScheduledRunUnderWay,
       lastAgentWork,
@@ -224,6 +234,7 @@ describe("following what the workspace tells main", () => {
     expect(ended).toHaveBeenCalledExactlyOnceWith(
       {
         atWork: { chats: [{ id: CHAT, title: "Flights" }], pages: [PAGE] },
+        connections: CONNECTIONS,
         schedules: { any: true, underWay: [{ chatId: CHAT }] },
       },
       expect.objectContaining({ cutOff: true }),
@@ -233,6 +244,8 @@ describe("following what the workspace tells main", () => {
       false,
     ]);
     expect(lastAgentWork(PAGE)).toBe(workedAt);
+    // What was connected is still what is shown while the next run starts.
+    expect(hostConnections()).toEqual(CONNECTIONS);
   });
 
   it("counts nothing as at work by facts that come once their run has ended", async () => {

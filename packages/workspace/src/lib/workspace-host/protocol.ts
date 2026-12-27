@@ -87,7 +87,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 30;
+export const HOST_PROTOCOL_VERSION = 34;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -529,48 +529,29 @@ const hostedRows = {
 } as const satisfies RowTable<HostedService>;
 
 /**
- * The models: the routes kept in main's workspace state and the default
- * model Settings stores, the account and its state, the key files main
- * seals, what the sign-ins need of main, and what a web search is sent
- * with. The connections main signs in to the host reads from its copy of
- * main's state (`ModelsState`), asking for them afresh where it must have
- * what main changed just before (`mainConnections`), the stored default
- * from the preferences
- * (`PreferencesState`), and the account's last-read state from the hosted
- * features (`HostedState`).
+ * The models: the routes kept in main's workspace state, the account and
+ * its state, the key files main seals, what the sign-ins need of main, and
+ * what a web search is sent with. The connections main signs in to the host
+ * reads from its copy of main's state (`ModelsState`), and the account's
+ * last-read state from the hosted features (`HostedState`).
  */
 export type ModelsService = Pick<
   WorkspaceConfig,
   | "getUser"
-  | "imageModelURI"
   | "keyFiles"
-  | "mainConnections"
-  | "noteConnections"
-  | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
   | "storedModelRoutes"
-  | "videoModelURI"
 > & {
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
   claudeAccount?: Omit<NonNullable<WorkspaceConfig["claudeAccount"]>, "isRead">;
-  forgetMediaModelsOf?: WorkspaceConfig["forgetMediaModelsOf"];
-  storedDefaultModel?: Pick<
-    NonNullable<WorkspaceConfig["storedDefaultModel"]>,
-    "save"
-  >;
 };
 
 const modelsRows = {
   accountState: { read: "call" },
   claudeAccount: { status: "call", statusKnown: "call", usage: "call" },
-  forgetMediaModelsOf: "notice",
   getUser: "call",
-  imageModelURI: "call",
   keyFiles: { canSave: "call", read: "call", write: "call" },
-  mainConnections: "call",
-  noteConnections: "notice",
-  noteSignedOut: "notice",
   planSignIns: {
     chatGPTRedirectURI: "call",
     focusApp: "notice",
@@ -578,9 +559,7 @@ const modelsRows = {
     setup: "call",
   },
   platformSearchRequest: "call",
-  storedDefaultModel: { save: "call" },
   storedModelRoutes: { read: "call", remember: "notice" },
-  videoModelURI: "call",
 } as const satisfies RowTable<ModelsService>;
 
 /** What the app knows of the person: their bookmarks, history, sites and location. */
@@ -756,6 +735,8 @@ export interface HostSetupService {
   startValues(): Promise<{
     loginShellAnswered: boolean;
     programSearchPath: string;
+    /** Whether setup can still ask which AI to use (`startMovingDefaultModel`). */
+    setupAsks: boolean;
     values: StartValues;
   }>;
 }
@@ -984,24 +965,17 @@ export const WHY_IN_MAIN = {
   "services.models.claudeAccount.status": "studio-code",
   "services.models.claudeAccount.statusKnown": "studio-code",
   "services.models.claudeAccount.usage": "studio-code",
-  "services.models.forgetMediaModelsOf": "main-store",
   "services.models.getUser": "secret",
-  "services.models.imageModelURI": "main-store",
   "services.models.keyFiles.canSave": "electron",
   "services.models.keyFiles.read": "electron",
   "services.models.keyFiles.write": "electron",
-  "services.models.mainConnections": "secret",
-  "services.models.noteConnections": "main-store",
-  "services.models.noteSignedOut": "main-store",
   "services.models.planSignIns.chatGPTRedirectURI": "electron",
   "services.models.planSignIns.focusApp": "electron",
   "services.models.planSignIns.openPage": "electron",
   "services.models.planSignIns.setup": "studio-code",
   "services.models.platformSearchRequest": "secret",
-  "services.models.storedDefaultModel.save": "main-store",
   "services.models.storedModelRoutes.read": "main-store",
   "services.models.storedModelRoutes.remember": "main-store",
-  "services.models.videoModelURI": "main-store",
   "services.personData.approximateLocation": "secret",
   "services.personData.bookmarks.change": "main-store",
   "services.personData.bookmarks.list": "main-store",
@@ -1106,6 +1080,7 @@ export const ANSWERED_IN_HOST = {
   getAIProviderConfigs: "mirror",
   "imageModelCache.read": "host",
   "imageModelCache.write": "host",
+  imageModelURI: "host",
   isDataless: "host",
   isFeatureOn: "mirror",
   isHostedFeatureAvailable: "mirror",
@@ -1126,10 +1101,10 @@ export const ANSWERED_IN_HOST = {
   replaceRefusedCredential: "host",
   requestDownload: "host",
   resolveAlias: "host",
-  "storedDefaultModel.read": "mirror",
   "tablessPages.list": "mirror",
   "videoModelCache.read": "host",
   "videoModelCache.write": "host",
+  videoModelURI: "host",
   webSearch: "host",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 

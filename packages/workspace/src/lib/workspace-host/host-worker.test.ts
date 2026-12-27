@@ -88,6 +88,10 @@ describe("the host in a worker thread", () => {
     } satisfies StartValues;
     const errors: unknown[] = [];
     const config = {
+      accountState: {
+        lastRead: () => undefined,
+        read: () => Promise.resolve("signed-out"),
+      },
       apps: createMemoryAppsConfig(),
       browser: createStubBrowserConfig(),
       captureException: (error: unknown) => {
@@ -103,13 +107,9 @@ describe("the host in a worker thread", () => {
       approximateLocation: () => Promise.resolve(undefined),
       browserHasSiteData: () => Promise.resolve(false),
       getUser: () => Promise.resolve(undefined),
-      imageModelURI: () => Promise.resolve(undefined),
       modelCache: noopModelCache,
-      noteConnections: () => undefined,
-      noteSignedOut: () => undefined,
       readBrowserSites: () => Promise.resolve([]),
       trashItem: () => Promise.resolve(),
-      videoModelURI: () => Promise.resolve(undefined),
     } satisfies MainAsConfig;
     const start = {
       build: "0.0.0-test",
@@ -140,6 +140,7 @@ describe("the host in a worker thread", () => {
             Promise.resolve({
               loginShellAnswered: true,
               programSearchPath: process.env.PATH ?? "",
+              setupAsks: false,
               values,
             }),
         },

@@ -1,7 +1,6 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
   getNoticesStore,
   type NoticesStore,
@@ -23,10 +22,6 @@ import {
   WINDOWS_SANDBOX_OFF_COPY,
 } from "@/shared/sandbox-off";
 import {
-  modelNameFromURI,
-  readModelURI,
-} from "@instrument-org/ai-gateway/electron";
-import {
   shownName,
   APP_FLAVOR,
   APP_NAME,
@@ -43,6 +38,7 @@ import { type SandboxOff } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
 
+import { hostConnections } from "./agent-facts";
 import { createScopedLogger } from "./electron-logger";
 import { hostClientNow, isWorkspaceNotStarted } from "./workspace-host-client";
 import { gpuFallbackAt } from "./gpu-drawing";
@@ -576,16 +572,13 @@ function signedOutNotice({
   type,
 }: SignedOutAccount): Omit<BellNotice, "seen"> {
   const name = SIGN_IN_ACCOUNT_NAMES[type];
-  const defaultURI = getDefaultModelURI();
-  const isDefault =
-    defaultURI !== undefined &&
-    readModelURI(defaultURI)?.providerConfigId === id;
-  const model = isDefault ? modelNameFromURI(defaultURI) : null;
+  const newChatsRunOn = hostConnections()?.newChatsRunOn;
+  const isDefault = newChatsRunOn?.id === id;
   const signIn = label ? `Sign in to ${label} again` : "Sign in again";
   return {
     action: { label: "Sign in again", setting: type, settings: "Providers" },
     body: isDefault
-      ? `${signIn} to keep using ${model ?? `${name}’s models`}.`
+      ? `${signIn} to keep using ${newChatsRunOn.model ?? `${name}’s models`}.`
       : `${signIn} to use ${label ? "its" : `${name}’s`} models.`,
     id: `signed-out-${id}-${at.toString()}`,
     kind: "account",

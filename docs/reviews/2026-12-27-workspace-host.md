@@ -62,12 +62,12 @@ Incremental review of the `workspace-host` commits landed since `f75b28d8ee`, sp
 
 ### F. `modelsFromMain.mainConnections` can overwrite newer `mainState` inbox updates with a stale RPC answer
 
-- Status: open
+- Status: fixed `be10c8cf25`
 - Severity: Important
 - Where: [models.ts:91](/packages/workspace/src/lib/workspace-host/main-contract/models.ts#L91), [index.ts:141](/packages/workspace/src/lib/workspace-host/main-contract/index.ts#L141), [models.ts:41](/apps/studio/src/electron-main/lib/main-services/models.ts#L41)
 - What: `mainState` has two unordered writers on the host: seq-ordered `mainStateChanged` inbox batches over the `host` port, and `main.takeIn(now)` on the `mainConnections()` RPC answer over the `main` port. If main answers `mainConnections()` with `V1` (stamped `seq = 5`), then updates `providerConfigs` (or `unavailableProviders` / `claudeAccountsRead`) to `V2` and posts batch `seq = 6`, the host applies batch 6 (`appliedSeq = 6`, `mainState = V2`). When the `mainConnections()` answer then arrives, `awaitInboxSeq(5)` resolves immediately (`5 <= 6`) and `main.takeIn(V1)` sees `!isEqual(V1, V2)` and reverts `mainState` to `V1`. Because main's `modelsState` (`read-on-change.ts:35`) already recorded `sent = V2`, main never resends `V2`, leaving the host stuck on stale provider/account state until an unrelated change occurs.
 - Fix: Either drop `main.takeIn` and call `modelsState.check()` inside `modelsService().mainConnections` before returning (so `stampInboxSeq` + `awaitInboxSeq` guarantees `mainState` reflects at least `V1` via the single ordered inbox stream), or gate `main.takeIn` on the answer's stamped seq being `>= appliedSeq` so an older RPC answer can never overwrite a newer inbox batch.
-- Note: The code goes away when the agent's process owns the model picks, so it is left as it is until then. Commit `76d7dce151` carries `Commits-to: a default model call reads main's connections as they were when the host asked, with no inbox wait`; gating `main.takeIn` against `appliedSeq` (or having `modelsState.check()` push synchronously before answering) preserves no-wait reads without allowing regression.
+- Note: fixed by removing the code. The agent's process keeps the picks and works them out from what it knows, so it no longer asks main for the connections, and only main's ordered updates write its copy of main's state.
 
 ### G. Retrying a draft send bound for another computer skips `askTurnElsewhere` and deletes the draft immediately
 

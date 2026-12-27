@@ -111,6 +111,15 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     workspace: {
       models: {
+        setDefaultModelURI: {
+          mutationOptions: () => ({
+            mutationFn: ({ modelURI }: { modelURI: string }) => {
+              state.defaultURI = modelURI;
+              state.saved.push(modelURI);
+              return Promise.resolve();
+            },
+          }),
+        },
         live: {
           storedDefaultModelURI: {
             experimental_liveOptions: () => ({
@@ -131,17 +140,6 @@ vi.mock("@/client/rpc/client", async () => ({
             }),
           },
         },
-      },
-    },
-    preferences: {
-      setDefaultModelURI: {
-        mutationOptions: () => ({
-          mutationFn: ({ modelURI }: { modelURI: string }) => {
-            state.defaultURI = modelURI;
-            state.saved.push(modelURI);
-            return Promise.resolve();
-          },
-        }),
       },
     },
   }),

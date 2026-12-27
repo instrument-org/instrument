@@ -7,11 +7,10 @@ import {
 } from "@/electron-main/browser-view/browsing-data";
 import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import {
-  appHomeFor,
-  catalogEntryForApp,
-} from "@instrument-org/workspace/electron";
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { z } from "zod";
 
 import { base } from "../base";
@@ -87,64 +86,15 @@ const deleteSite = base
   });
 
 /**
- * Marks signed out each connected web app whose site, sign-in page or
- * recorded sign-in cookies are on `deletedSite`, or every one when the data
- * of all sites was cleared. An app that connects directly and was seen
- * signed in on its site has only that site seen signed out. A further way
- * of an app has no site of its own, so its connection stands.
+ * Has the workspace mark signed out every app `cleared`'s data signed in, or
+ * every one where all sites' was cleared, and waits: the list the window
+ * reads next says so. Between two runs of the workspace's process it is
+ * marked in the next.
  */
-async function signOutSitesOn(deletedSite: string | undefined) {
-  const { appConnections, apps: hostApps, appStore } = hostClient().internal;
-  const { apps } = await appStore.listApps();
-  for (const { manifest, manifestHash, slug } of apps) {
-    const connection = await appStore.readConnection({ slug });
-    const isWeb = manifest.type === "web";
-    if (
-      connection === undefined ||
-      (isWeb
-        ? connection.status !== "connected"
-        : connection.site?.state !== "signed-in")
-    ) {
-      continue;
-    }
-    const entry = catalogEntryForApp(slug, manifest);
-    const addresses = [
-      appHomeFor(slug, manifest),
-      isWeb ? manifest.signIn : undefined,
-      entry?.home,
-      entry?.signIn,
-      entry?.domain === undefined ? undefined : `https://${entry.domain}`,
-    ];
-    const sites = new Set([
-      ...addresses.flatMap((address) => {
-        const host =
-          address === undefined ? undefined : URL.parse(address)?.hostname;
-        return host ? [registrableDomainOf(host)] : [];
-      }),
-      // Of a web app's sign-in, which these cookies are; a direct one's says
-      // nothing of its site.
-      ...(isWeb ? (connection.signInCookieSites ?? []) : []).map((cookieSite) =>
-        registrableDomainOf(cookieSite.site),
-      ),
-    ]);
-    if (deletedSite !== undefined && !sites.has(deletedSite)) {
-      continue;
-    }
-    if (isWeb) {
-      await appConnections.recordConnection({
-        patch: {
-          site: { at: Date.now(), by: "person", state: "signed-out" },
-          status: "needs-sign-in",
-        },
-        slug,
-      });
-    } else {
-      await hostApps.recordSiteSeen({
-        seen: { by: "person", manifest, manifestHash, state: "signed-out" },
-        slug,
-      });
-    }
-  }
+function signOutSitesOn(cleared: string | undefined): Promise<void> {
+  return againOnNextRun(() =>
+    hostClient().internal.apps.markSignedOutOfSite({ site: cleared }),
+  );
 }
 
 export const browsingData = { clear, deleteSite, site, summary };

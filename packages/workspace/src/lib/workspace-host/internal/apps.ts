@@ -37,6 +37,7 @@ import {
 import { isMcpManifest } from "../../apps/manifest";
 import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
 import { toWireError } from "../../bash-worker/protocol";
+import { markSignedOutOfSite } from "../../apps/signed-out-of-site";
 import { removeLocalServer } from "../../apps/mcp/local-server";
 import { withAppMcpClient } from "../../apps/mcp/run";
 import {
@@ -343,6 +344,10 @@ export const apps = {
         slug: input.slug,
       }),
     ),
+  /** Marks signed out every app the data of `site`, or of all sites, signed in (`markSignedOutOfSite`). */
+  markSignedOutOfSite: base
+    .input(type<{ site: string | undefined }>())
+    .handler(({ input }) => markSignedOutOfSite(input.site)),
   /** Names the account an app is signed in as; a name the app refuses is a bad request. */
   nameAppAccount: base
     .input(

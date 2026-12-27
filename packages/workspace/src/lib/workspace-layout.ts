@@ -125,6 +125,8 @@ export function workspaceLayout(workspaceDir: string) {
     dataDir,
     devicesDir: entry(WORKSPACE_DATA_ENTRIES.devices),
     draftsDir: entry(WORKSPACE_DATA_ENTRIES.drafts),
+    /** The workspace's own record: its id, name and format. The app writes it. */
+    identityFile: entry("workspace.json"),
     setAsideDir: entry(WORKSPACE_DATA_ENTRIES.setAside),
 
     // Migration only, from here down: where earlier builds kept what is at

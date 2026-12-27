@@ -34,6 +34,7 @@ import {
 } from "@instrument-org/workspace/drafts";
 import { isStorageFullError } from "@instrument-org/workspace/disk-space";
 import { watchFolder } from "@instrument-org/workspace/electron";
+import { isWorkspaceThereSync } from "@instrument-org/workspace/workspace-files";
 import ms from "ms";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -285,7 +286,13 @@ export function createDraftStore({
     }
   };
 
-  /** A draft's file brought up to date, made where there is something to keep or `force` asks for one. */
+  /**
+   * A draft's file brought up to date, made where there is something to keep
+   * or `force` asks for one. Nothing is written while the workspace is away
+   * (a disk unplugged, its folder moved): the file would be in a folder the
+   * app made at the old path, and the draft read as it was before once the
+   * workspace is back.
+   */
   const write = (draft: Draft, { force }: { force: boolean }) => {
     try {
       if (!onDisk.has(draft.id)) {
@@ -293,6 +300,7 @@ export function createDraftStore({
         if (!force && isEmptyDraft(file)) {
           return undefined;
         }
+        refuseWhileAway(draftsFolderDir(rootDir));
         // A draft no look or write of this store has put on disk is in no
         // folder yet.
         const made = makeDraftFolder({ draft: file, rootDir, timeZone });
@@ -323,6 +331,13 @@ export function createDraftStore({
     }
   };
 
+  /** Throws where writing in `dir` would make it in a workspace that is away. */
+  const refuseWhileAway = (dir: string) => {
+    if (!fs.existsSync(dir) && !isWorkspaceThereSync(rootDir)) {
+      throw new Error(`The workspace is not at ${rootDir}`);
+    }
+  };
+
   /** Writes each draft whose last write failed, and again later those that fail again. */
   const saveUnsaved = () => {
     clearTimeout(retry);
@@ -350,6 +365,7 @@ export function createDraftStore({
     const file = draftFileOf(draft, { dir: known.dir, rootDir });
     const text = textOf(file);
     if (known.text !== text) {
+      refuseWhileAway(known.dir);
       writeDraftFile(known.file, file);
       changes += 1;
     }
@@ -478,7 +494,7 @@ export function createDraftStore({
       if (
         known !== undefined &&
         !entries.some((entry) => entry.file === known.file) &&
-        fs.existsSync(known.file)
+        !isGone(known.file)
       ) {
         continue;
       }
@@ -493,12 +509,19 @@ export function createDraftStore({
       }
       takeIn(entry, read);
     }
-    for (const [id, known] of onDisk) {
-      if (!found.has(id) && !fs.existsSync(known.file)) {
-        onDisk.delete(id);
-        sending.delete(id);
-        carried.delete(id);
-        drafts = drafts.filter((draft) => draft.id !== id);
+    const missing = [...onDisk].filter(
+      ([id]) => !found.has(id) && !unsaved.has(id),
+    );
+    // Asked before each file is, so a workspace back in between has its
+    // drafts found.
+    if (missing.length > 0 && isWorkspaceThereSync(rootDir)) {
+      for (const [id, known] of missing) {
+        if (isGone(known.file)) {
+          onDisk.delete(id);
+          sending.delete(id);
+          carried.delete(id);
+          drafts = drafts.filter((draft) => draft.id !== id);
+        }
       }
     }
     if (drafts !== before) {
@@ -512,7 +535,9 @@ export function createDraftStore({
    * whose file went is gone, and a file for a draft this store has not seen
    * is a draft of its own. A file still there that cannot be read for the
    * moment (an editor partway through a save, a placeholder a sync engine
-   * has yet to fill) leaves its draft as it was.
+   * has yet to fill) leaves its draft as it was. So does one missing with the
+   * whole workspace (`isWorkspaceThere`), and one whose draft has words that
+   * are not saved yet, which only this store has.
    *
    * One look at a time, and one more for every change heard while it ran, so
    * an older read is never taken in over a newer one.
@@ -896,6 +921,15 @@ function byDraft(entries: DraftOnDisk[]): Map<string, DraftOnDisk[]> {
 /** What a draft's folder has beside its file, as one string that changes when that does. */
 function folderKeyOf({ inFolder }: Pick<Draft, "inFolder">): string {
   return JSON.stringify(inFolder ?? []);
+}
+
+/** Whether nothing is at a path. One the system can't say of, for any other error, is not gone. */
+function isGone(file: string): boolean {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
 }
 
 /** A draft's file read on its own, or nothing where it is gone or names no draft. */

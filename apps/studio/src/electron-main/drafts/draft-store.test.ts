@@ -29,6 +29,8 @@ const CHAT = "2026-10-19-what-s-my-latest-tweet" as ChatId;
  */
 const DAY = Date.parse("2026-10-19T12:00:00.000Z");
 
+/** The folder the workspace is in, as an external disk's top is. */
+let disk: string;
 let root: string;
 /** Where the test's Trash is, outside the workspace. */
 let trashDir: string;
@@ -36,16 +38,22 @@ let trashDir: string;
 let mayPromptFor: Record<string, boolean>;
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
+  disk = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
+  root = path.join(disk, "Instrument");
+  fs.mkdirSync(path.dirname(identityFile()), { recursive: true });
+  fs.writeFileSync(identityFile(), "{}");
   mayPromptFor = {};
   trashDir = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-trash-"));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  fs.rmSync(root, { force: true, recursive: true });
+  fs.rmSync(disk, { force: true, recursive: true });
   fs.rmSync(trashDir, { force: true, recursive: true });
 });
+
+/** The workspace's own record, which says its folder is there. */
+const identityFile = () => path.join(root, ".instrument", "workspace.json");
 
 /** What went to the Trash, by name. */
 const trashed = () => fs.readdirSync(trashDir).toSorted();
@@ -86,14 +94,14 @@ async function open() {
   return { apply, onDiskFull, store, told };
 }
 
-/** Every file under the workspace, by its path there. */
+/** Every file under the workspace but its own record, by its path there. */
 function tree(): string[] {
   return fs
     .readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(root, path.join(entry.parentPath, entry.name)),
-    )
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => file !== identityFile())
+    .map((file) => path.relative(root, file))
     .toSorted();
 }
 
@@ -715,6 +723,80 @@ describe("what the folder has that the store has not read yet", () => {
   });
 });
 
+describe("the workspace's folder going away", () => {
+  it("keeps every draft and the words typed meanwhile, and saves them once it is back", async () => {
+    const { apply, store } = await open();
+    const words = () => store.snapshot().drafts.map((entry) => entry.words);
+    apply(
+      { draft: draft("a", { words: "Plan" }), type: "create" },
+      { draft: draft("b", { words: "Buy paint" }), type: "create" },
+    );
+
+    // As a disk unplugged, and then made again at the same path by what else
+    // the app writes in the workspace.
+    fs.renameSync(root, `${root} away`);
+    fs.mkdirSync(path.join(root, ".instrument", "devices"), {
+      recursive: true,
+    });
+    apply({
+      at: DAY,
+      id: "a",
+      set: { words: "Plan the trip" },
+      type: "update",
+    });
+    await store.reconcile();
+    expect(words()).toEqual(["Plan the trip", "Buy paint"]);
+
+    fs.rmSync(root, { recursive: true });
+    fs.renameSync(`${root} away`, root);
+    await store.reconcile();
+    expect(words()).toEqual(["Plan the trip", "Buy paint"]);
+    store.saveUnsaved();
+    expect(read()).toContain("Plan the trip");
+  });
+});
+
+describe("a draft whose file is gone", () => {
+  it("stays while it has words not saved yet, and is saved again", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+    const write = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {
+      throw Object.assign(new Error("I/O error"), { code: "EIO" });
+    });
+    apply({
+      at: DAY,
+      id: "a",
+      set: { words: "Plan the trip" },
+      type: "update",
+    });
+    write.mockRestore();
+    fs.rmSync(path.dirname(fileOf()), { recursive: true });
+
+    await store.reconcile();
+    store.saveUnsaved();
+
+    expect(store.snapshot().drafts.map((entry) => entry.id)).toEqual(["a"]);
+    expect(read()).toContain("Plan the trip");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "stays while its folder can't be looked in",
+    async () => {
+      const { apply, store } = await open();
+      apply({ draft: draft("a", { words: "Plan" }), type: "create" });
+      const dir = path.dirname(fileOf());
+      fs.chmodSync(dir, 0o000);
+      try {
+        await store.reconcile();
+      } finally {
+        fs.chmodSync(dir, 0o755);
+      }
+
+      expect(store.snapshot().drafts.map((entry) => entry.id)).toEqual(["a"]);
+    },
+  );
+});
+
 describe("a sync engine's conflict copy", () => {
   /** A draft, and a copy of its file beside it under a conflict copy's name. */
   async function copied(name: string) {
@@ -1241,12 +1323,12 @@ describe("a draft that could not be written", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       // A file where the drafts folder goes, so none can be made in it.
-      const inTheWay = path.join(root, ".instrument");
+      const inTheWay = path.join(root, ".instrument", "drafts");
       fs.writeFileSync(inTheWay, "");
       apply({ draft: draft("a", { words: "First" }), type: "create" });
       apply({ at: DAY, id: "a", set: { words: "Second" }, type: "update" });
       vi.advanceTimersByTime(UNSAVED_RETRY_MS);
-      expect(tree()).toEqual([".instrument"]);
+      expect(tree()).toEqual([".instrument/drafts"]);
 
       fs.rmSync(inTheWay);
       vi.advanceTimersByTime(UNSAVED_RETRY_MS);

@@ -68,7 +68,6 @@ const WORKSPACES_DIR_NAME = "workspaces";
 const MACHINE_DIR_NAME = "machine";
 
 const REGISTRY_FILENAME = "workspaces.json";
-const IDENTITY_FILENAME = "workspace.json";
 
 /** How long a local id made from a name may be, since it names a folder. */
 export const LOCAL_ID_LENGTH = 32;
@@ -349,9 +348,7 @@ function workspaceHasChats(workspacePath: string): boolean {
 }
 
 export function hasWorkspaceIdentity(workspacePath: string): boolean {
-  return fs.existsSync(
-    path.join(workspaceLayout(workspacePath).dataDir, IDENTITY_FILENAME),
-  );
+  return fs.existsSync(identityPath(workspacePath));
 }
 
 export function readRegistry(userDataDir: string): WorkspaceRegistry {
@@ -359,7 +356,7 @@ export function readRegistry(userDataDir: string): WorkspaceRegistry {
 }
 
 function identityPath(workspacePath: string) {
-  return path.join(workspaceLayout(workspacePath).dataDir, IDENTITY_FILENAME);
+  return workspaceLayout(workspacePath).identityFile;
 }
 
 function identityFrom(raw: unknown): WorkspaceIdentity {
@@ -742,10 +739,7 @@ export function writeWorkspaceIdentity(
   workspacePath: string,
   identity: WorkspaceIdentity,
 ): void {
-  writeJsonAtomic(
-    path.join(workspaceLayout(workspacePath).dataDir, IDENTITY_FILENAME),
-    identity,
-  );
+  writeJsonAtomic(identityPath(workspacePath), identity);
 }
 
 /**

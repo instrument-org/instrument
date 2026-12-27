@@ -24,6 +24,7 @@ import {
 } from "@/electron-main/windows/on-screen";
 import { workspaceQuitIsHandled } from "@/electron-main/lib/workspace-quit-handled";
 import { setTrafficLightForZoom } from "@/electron-main/windows/traffic-lights";
+import { noteMadeAt } from "@/electron-main/windows/window-bounds";
 import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { app, BrowserWindow } from "electron";
 
@@ -68,6 +69,7 @@ export function showEarlyWindow() {
   const window = new BrowserWindow(
     appWindowOptions(id, { bounds: remembered.bounds, isSpare: false }),
   );
+  noteMadeAt(window, remembered.bounds);
   early = { id, taken: false, window };
   const zoom = getAppZoom();
   // Drawn in the window's shape, and draggable, until its page loads.

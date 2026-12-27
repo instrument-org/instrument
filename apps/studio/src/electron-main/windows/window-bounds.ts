@@ -10,6 +10,49 @@ import { isReturningToFullScreen } from "@/electron-main/windows/full-screen-ret
 import { app, type BrowserWindow } from "electron";
 import { debounce } from "radashi";
 
+/** Where each window was made, and what it said its bounds were there. */
+const madeAt = new WeakMap<
+  Pick<BrowserWindow, "getBounds">,
+  { bounds: WindowBounds; reads: WindowBounds }
+>();
+
+/**
+ * Notes the bounds a window was made with, for `trackWindowBounds` to save
+ * while it is still there. On Windows at a display scale between whole
+ * numbers (125%, 150%), a window says it is a few pixels larger than it was
+ * made, so saving what it says makes it grow with every launch. Called as
+ * soon as it is made, before anything can move it.
+ */
+export function noteMadeAt(
+  window: Pick<BrowserWindow, "getBounds">,
+  bounds: WindowBounds,
+) {
+  madeAt.set(window, { bounds, reads: window.getBounds() });
+}
+
+/**
+ * `bounds` as a window says them, with the size and the place it was made with
+ * where each is unchanged since.
+ */
+function boundsToKeep(
+  window: Pick<BrowserWindow, "getBounds">,
+  bounds: WindowBounds,
+): WindowBounds {
+  const made = madeAt.get(window);
+  if (!made) {
+    return bounds;
+  }
+  const { height, width } =
+    bounds.width === made.reads.width && bounds.height === made.reads.height
+      ? made.bounds
+      : bounds;
+  const { x, y } =
+    bounds.x === made.reads.x && bounds.y === made.reads.y
+      ? made.bounds
+      : bounds;
+  return { height, width, x, y };
+}
+
 /**
  * Keeps the size and place a window comes back to, and whether it was
  * maximized or full screen.
@@ -94,7 +137,7 @@ export function trackWindowBounds(
       // are reported as ordinary resizes of a normal window, so reading them
       // records a nearly-maximized size as the one to come back to.
       if (isWindowNormal(window) && isWindowBoundsVisible(bounds)) {
-        lastVisibleBounds = bounds;
+        lastVisibleBounds = boundsToKeep(window, bounds);
       }
 
       setWindowState(name, {

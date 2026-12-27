@@ -3,7 +3,7 @@ import {
   isInterruptedByRestart,
 } from "../../constants";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type Stopper } from "../../schemas/stop-notice";
 import { isToolPart } from "../is-tool-part";
@@ -60,7 +60,7 @@ export function isStopNote(message: NoteLike): boolean {
 export function isQuietTaskNote(message: NoteLike): boolean {
   return (
     isTaskNote(message) &&
-    message.parts.every(
+    newsIn(message).every(
       (part) => part.type === "data-taskEvent" && part.data.quiet === true,
     )
   );
@@ -74,7 +74,7 @@ export function isQuietTaskNote(message: NoteLike): boolean {
 export function isFoundAtLaunchNote(message: NoteLike): boolean {
   return (
     isTaskNote(message) &&
-    message.parts.every(
+    newsIn(message).every(
       (part) =>
         part.type === "data-taskEvent" && part.data.foundAtLaunch === true,
     )
@@ -107,7 +107,7 @@ export function isAppClosedNote(message: NoteLike): boolean {
 export function isRestartNote(message: NoteLike): boolean {
   return (
     isAppClosedNote(message) &&
-    message.parts.every(
+    newsIn(message).every(
       (part) =>
         part.type === "data-taskEvent" &&
         part.data.events.every((event) => event.restarted === true),
@@ -119,10 +119,11 @@ function namesOnlyTasksStoppedBy(
   message: NoteLike,
   stoppers: readonly Stopper[],
 ): boolean {
+  const news = newsIn(message);
   return (
     message.role === "user" &&
-    message.parts.length > 0 &&
-    message.parts.every(
+    news.length > 0 &&
+    news.every(
       (part) =>
         part.type === "data-taskEvent" &&
         // One that ends a box others finished in wakes the chat for them.
@@ -137,11 +138,22 @@ function namesOnlyTasksStoppedBy(
 }
 
 /** Whether a message is only news of tasks, which nobody typed. */
-export function isTaskNote({ parts, role }: NoteLike): boolean {
+export function isTaskNote(message: NoteLike): boolean {
+  const news = newsIn(message);
   return (
-    role === "user" &&
-    parts.length > 0 &&
-    parts.every(({ type }) => type === "data-taskEvent")
+    message.role === "user" &&
+    news.length > 0 &&
+    news.every(({ type }) => type === "data-taskEvent")
+  );
+}
+
+/**
+ * A message's parts but those that go with it whoever wrote it: the layout
+ * and the open questions a note is saved with, which leave it the note it is.
+ */
+function newsIn({ parts }: NoteLike) {
+  return parts.filter(
+    ({ type }) => SessionMessageDataPart.kindOf(type)?.author !== "any",
   );
 }
 

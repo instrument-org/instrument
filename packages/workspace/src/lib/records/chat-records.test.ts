@@ -9,6 +9,7 @@ import {
 import { publisher } from "../../rpc/publisher";
 import { type AskRecord } from "../../schemas/ask";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { isToolPart } from "../is-tool-part";
@@ -539,6 +540,46 @@ describe("ChatRecords", () => {
       );
     }
 
+    /** A note of a task's turn, beside a question the chat has open. */
+    async function taskNote(
+      event: Pick<
+        SessionMessageDataPart.TaskEventDataPart["events"][number],
+        "status" | "stoppedBy"
+      >,
+    ) {
+      const id = messageId(5);
+      await records.service.appendMessage(
+        CHAT,
+        userMessage(chatSession, id, at(5)),
+      );
+      await records.service.appendPart(CHAT, {
+        data: {
+          events: [
+            { ...event, sessionId: taskSession, title: "Water the ferns" },
+          ],
+        },
+        metadata: {
+          createdAt: at(5),
+          id: partId(5),
+          messageId: id,
+          sessionId: chatSession,
+        },
+        type: "data-taskEvent",
+      });
+      await records.service.appendPart(CHAT, {
+        data: {
+          questions: [{ ask: "ask-a", question: "How much light is there?" }],
+        },
+        metadata: {
+          createdAt: at(5),
+          id: partId(6),
+          messageId: id,
+          sessionId: chatSession,
+        },
+        type: "data-openQuestions",
+      });
+    }
+
     /** What the next process of this device's finds the chat ended on, once it has settled it. */
     async function endAtNextOpen() {
       const next = new ChatRecords({
@@ -576,17 +617,28 @@ describe("ChatRecords", () => {
         },
       ],
       ["before it began", () => asked({ begun: false })],
-    ])("reads as interrupted: %s", async (_, leave) => {
+      [
+        "before a wake's turn began, its note carrying a question still open",
+        async () => {
+          await asked();
+          await step("stop");
+          vi.setSystemTime(at(4));
+          await records.service.turnEnded(CHAT, chatSession, "finished");
+          vi.setSystemTime(NOW);
+          await taskNote({ status: "done" });
+        },
+        [
+          `began ${messageId(1)}`,
+          `finished ${messageId(1)}`,
+          `began ${messageId(5)}`,
+          `cutOff ${messageId(5)}`,
+        ],
+      ],
+    ])("reads as interrupted: %s", async (_, leave, turns = cutOffTurn) => {
       await leave();
-      expect(await endAtNextOpen()).toEqual({
-        interrupted: true,
-        turns: cutOffTurn,
-      });
+      expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });
       // Said once, however many times the chat is opened after it.
-      expect(await endAtNextOpen()).toEqual({
-        interrupted: true,
-        turns: cutOffTurn,
-      });
+      expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });
     });
 
     it.each([
@@ -629,6 +681,18 @@ describe("ChatRecords", () => {
           await records.service.stopped(CHAT, chatSession, "person", at(2));
         },
         undefined,
+      ],
+      [
+        "a stopped task's note, which wakes nothing, carries a question still open",
+        async () => {
+          await asked();
+          await step("stop");
+          vi.setSystemTime(at(4));
+          await records.service.turnEnded(CHAT, chatSession, "finished");
+          vi.setSystemTime(NOW);
+          await taskNote({ status: "done", stoppedBy: "app" });
+        },
+        [`began ${messageId(1)}`, `finished ${messageId(1)}`],
       ],
       [
         "it was to begin more than a day ago",

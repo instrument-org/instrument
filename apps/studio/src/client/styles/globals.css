@@ -1857,6 +1857,17 @@ body {
   pointer-events: none;
 }
 
+/* A hover card moving from one row to the next slides there, as the shared
+ * tooltip does (`toolbar-tooltip-surface.tsx`). Radix places the box around the
+ * card, so the slide is that box's. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-radix-popper-content-wrapper]:has(
+    > [data-slot="hover-card-content"][data-glides]
+  ) {
+    transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
 /* Adhere to standard macOS cursor behavior. */
 a {
   cursor: default;

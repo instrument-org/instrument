@@ -113,13 +113,14 @@ export function isRefusedByName(asked: string, rule: ViewRule): boolean {
     [[...rule.viewable, ...attachmentsFolders(hostPath, rule)], false],
   ] as const) {
     for (const root of roots) {
+      const { length } = opened(root);
       if (
         isAtOrUnder(hostPath, root) &&
         (deepest === undefined ||
-          root.length > deepest.length ||
-          (root.length === deepest.length && refused))
+          length > deepest.length ||
+          (length === deepest.length && refused))
       ) {
-        deepest = { length: root.length, refused };
+        deepest = { length, refused };
       }
     }
   }

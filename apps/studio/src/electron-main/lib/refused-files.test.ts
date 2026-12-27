@@ -147,13 +147,14 @@ describe("isRefusedByName", () => {
   });
 
   it.runIf(process.platform === "darwin")(
-    "refuses this computer's folder named by the Data volume's path",
+    "refuses this computer's folder named by the Data volume's path, and shows the open workspace in it",
     () => {
       const onData = userDataViewRule({
         userDataDir: `/System/Volumes/Data${USER_DATA}`,
-        workspaceDir: undefined,
+        workspaceDir: at("mine"),
       });
       expect(isRefusedByName(at("workspaces.json"), onData)).toBe(true);
+      expect(isRefusedByName(at("mine", "a.md"), onData)).toBe(false);
     },
   );
 

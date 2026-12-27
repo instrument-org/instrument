@@ -186,6 +186,30 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   },
 );
 
+it("copies a damaged file aside before the write a beat after a page settles", async () => {
+  vi.useFakeTimers();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
+  const file = path.join(dir, "tab-histories.json");
+  fs.writeFileSync(file, '{"tabs.v1":[{"entr');
+  const saved = createSavedHistories({
+    fileOf: () => file,
+    keepsHistory: () => true,
+  });
+  saved.read();
+
+  saved.writeLater(() => []);
+  await vi.advanceTimersByTimeAsync(1000);
+  await vi.waitFor(() => {
+    expect(fs.readFileSync(file, "utf8")).toBe(savedHistoriesText([]));
+  });
+
+  const copies = fs.readdirSync(dir).filter((name) => /-\d+$/.test(name));
+  expect(
+    copies.map((name) => fs.readFileSync(path.join(dir, name), "utf8")),
+  ).toEqual(['{"tabs.v1":[{"entr']);
+  fs.rmSync(dir, { force: true, recursive: true });
+});
+
 it("copies a damaged file aside before writing over it, and removes the copies once no history is kept", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
   const file = path.join(dir, "tab-histories.json");

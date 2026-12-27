@@ -43,11 +43,12 @@ const RETRY_MS = ms("1 minute");
  *   (`setupAsks`), which chooses as each account connects.
  *
  * It works from the account as `state` has it and not from what happened, so
- * a change that came while this process was down, or whose move couldn't be
- * worked out or saved, is still followed. A sign-in or sign-out is followed
- * once, which `agent-state.json` keeps, so a process started again doesn't
- * move a model picked since. The accounts signed in to here move it as they
- * connect (`connectAccount`). `stop` settles once the move under way is made.
+ * a change that came while this process was down or as the app quit, or whose
+ * move couldn't be worked out or saved, is still followed. A sign-in or
+ * sign-out is followed once, which `agent-state.json` keeps, so a process
+ * started again doesn't move a model picked since. The accounts signed in to
+ * here move it as they connect (`connectAccount`). `stop` settles once the
+ * move under way is made.
  */
 export function startMovingDefaultModel({
   setupAsks,
@@ -78,6 +79,10 @@ export function startMovingDefaultModel({
     at,
     to,
   }: NonNullable<HostedState["hosted"]["signInChange"]>): Promise<boolean> => {
+    if (to === "signed-out" && !isClaudeKnown) {
+      // Until then no Claude account is listed to move to; knowing moves again.
+      return true;
+    }
     if (!kept) {
       const last = (await recordIn(file))[FIELD];
       kept = { at: typeof last === "number" ? last : undefined };

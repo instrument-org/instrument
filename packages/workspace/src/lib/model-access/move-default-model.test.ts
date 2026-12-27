@@ -207,6 +207,7 @@ describe("what moves the default model", () => {
     });
   };
   const signOut = () => {
+    readClaude();
     state.connected = state.connected.filter((each) => each !== "instrument");
     mainTells({
       account: undefined,
@@ -386,6 +387,7 @@ describe("what moves the default model", () => {
     await defaultIs("person", auto.uri);
     state.connected = ["openrouter"];
     hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+    readClaude();
     start();
     await moved();
     expect(defaultURI()).toBe(keyModel.uri);
@@ -402,12 +404,27 @@ describe("what moves the default model", () => {
     expect(defaultURI()).toBe(keyModel.uri);
   });
 
+  it("leaves a sign-out to follow until Claude Code's accounts are known", async () => {
+    await defaultIs("person", auto.uri);
+    hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+    start();
+    await moved();
+    expect(defaultURI()).toBe(auto.uri);
+
+    state.connected = ["claude-account"];
+    start();
+    readClaude();
+    await moved();
+    expect(defaultURI()).toBe(sonnet.uri);
+  });
+
   it("follows a sign-out once where that couldn't be written the first time", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await defaultIs("person", auto.uri);
     state.connected = ["openrouter"];
     hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
     state.isMarkUnwritable = true;
+    readClaude();
     start();
     await vi.waitFor(() => {
       expect(state.reported).toHaveLength(1);
@@ -431,6 +448,7 @@ describe("what moves the default model", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     state.connected = ["openrouter"];
     hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+    readClaude();
     start();
     await moved();
     await defaultIs("person", auto.uri);

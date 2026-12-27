@@ -31,7 +31,7 @@ export interface HostedState {
     available: Partial<Record<HostedFeature, boolean>>;
     /** Whether a search from a model on the person's own provider goes through the platform's search first. */
     searchForEveryModel: boolean;
-    /** The last sign-in or sign-out since the app launched, which moves the default model (`startMovingDefaultModel`). */
+    /** The last sign-in or sign-out, in an earlier launch or this one, which moves the default model (`startMovingDefaultModel`). */
     signInChange?: SignInChange;
   };
 }

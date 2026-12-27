@@ -33,6 +33,15 @@ const SessionStateSchema = z.object({
    * server's sign-in.
    */
   apiBearerTokens: z.record(z.string(), z.string()).optional(),
+  /**
+   * The last sign-in kept or forgotten, and when, in ms, saved with it so
+   * the default model moves for one made as the app quits
+   * (`startMovingDefaultModel`).
+   */
+  signInChange: z
+    .object({ at: z.number(), to: z.enum(["signed-in", "signed-out"]) })
+    .optional()
+    .catch(undefined),
 });
 
 type SessionState = z.output<typeof SessionStateSchema>;
@@ -189,25 +198,21 @@ export function getSessionToken(origin: string): string | undefined {
   return getSessionStore().get("apiBearerTokens")?.[origin];
 }
 
-/** The last sign-in or sign-out this launch, and when, in ms. */
-let signInChange: { at: number; to: "signed-in" | "signed-out" } | undefined;
-
 /**
- * The last sign-in kept or forgotten since the app launched. A token that
- * isn't in the file, or can't be read from it, is no sign-out.
+ * The last sign-in kept or forgotten, in this launch or an earlier one. A
+ * token that isn't in the file, or can't be read from it, is no sign-out.
  */
 export function lastSignInChange() {
-  return signInChange;
+  return getSessionStore().get("signInChange");
 }
 
 /** Keep `token` as the sign-in to the server at `origin`. */
 export function setSessionToken(origin: string, token: string) {
   const store = getSessionStore();
-  store.set("apiBearerTokens", {
-    ...store.get("apiBearerTokens"),
-    [origin]: token,
+  store.set({
+    apiBearerTokens: { ...store.get("apiBearerTokens"), [origin]: token },
+    signInChange: { at: Date.now(), to: "signed-in" },
   });
-  signInChange = { at: Date.now(), to: "signed-in" };
 }
 
 /**
@@ -223,6 +228,8 @@ export function forgetSessionToken(origin: string) {
       ([kept]) => kept !== origin && kept !== legacy,
     ),
   );
-  store.set("apiBearerTokens", others);
-  signInChange = { at: Date.now(), to: "signed-out" };
+  store.set({
+    apiBearerTokens: others,
+    signInChange: { at: Date.now(), to: "signed-out" },
+  });
 }

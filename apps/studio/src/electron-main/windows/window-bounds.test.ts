@@ -16,7 +16,7 @@ vi.mock("@/electron-main/stores/workspace/window-state", () => ({
 }));
 
 const { returnToFullScreen } = await import("./full-screen-return");
-const { trackWindowBounds } = await import("./window-bounds");
+const { noteMadeAt, trackWindowBounds } = await import("./window-bounds");
 
 // Setup opens the app window at a size of its own. That size must never
 // become the one the window comes back to, whichever way the window goes
@@ -188,5 +188,26 @@ describe("trackWindowBounds", () => {
     });
     appEvents.emit("before-quit");
     expect(saved()).toMatchObject({ bounds: ORDINARY, isMaximized: true });
+  });
+
+  // As Windows does at 150%: made 1240 by 840, the window says 1243 by 843.
+  it("keeps the size it was made with until the person changes it", () => {
+    const made = { height: 840, width: 1240, x: 100, y: 80 };
+    const fake = fakeWindow();
+    fake.resize({ height: 843, width: 1243, x: 100, y: 80 });
+    noteMadeAt(fake.window, made);
+    const tracked = trackWindowBounds(fake.window, "app");
+    tracked.saveNow();
+    expect(saved()).toMatchObject({ bounds: made });
+
+    fake.resize({ height: 843, width: 1243, x: 300, y: 80 });
+    tracked.saveNow();
+    expect(saved()).toMatchObject({ bounds: { ...made, x: 300 } });
+
+    fake.resize({ height: 843, width: 1000, x: 300, y: 80 });
+    tracked.saveNow();
+    expect(saved()).toMatchObject({
+      bounds: { height: 843, width: 1000, x: 300, y: 80 },
+    });
   });
 });

@@ -116,6 +116,11 @@ class Round {
   readonly #putBack: () => void;
   readonly #putBackChats = new Set<ChatId>();
   readonly #random: Random;
+  /** Where each message was said, and in which launch of the app, whether it took it or not. */
+  readonly #saidBy = new Map<
+    string,
+    { chat: ChatId; computer: SimulatedComputer; launch: number }
+  >();
   /** The messages the app said it took, by chat. */
   readonly #said = new Map<ChatId, Set<string>>();
   #seconds = 0;
@@ -221,6 +226,7 @@ class Round {
         this.#tell(
           `${name} says ${message} in ${nameOf(chat)}, in an older build`,
         );
+        this.#says(computer, chat, message);
         await computer.sayInOlderBuild(chat, message);
         this.#took(chat, message);
         return;
@@ -295,6 +301,7 @@ class Round {
     const isNew = !this.#started.has(chat);
     const message = ++this.#written;
     this.#tell(`${computer.name} says ${message} in ${nameOf(chat)}`);
+    this.#says(computer, chat, message);
     if (isNew) {
       // The app makes a new chat's folder before anything is written in it.
       fs.mkdirSync(computer.chatDir(chat), { recursive: true });
@@ -332,6 +339,11 @@ class Round {
       const { message, written } = begun;
       turns.push({ computer, isUnsure: !written, launch, message });
     }
+  }
+
+  #says(computer: SimulatedComputer, chat: ChatId, message: number): void {
+    const launch = computer.launches;
+    this.#saidBy.set(messageId(message), { chat, computer, launch });
   }
 
   #took(chat: ChatId, message: number): void {
@@ -375,16 +387,20 @@ class Round {
     }
   }
 
-  /** Opens each chat where an app there ended partway through a turn, which closes it. */
+  /** Opens each chat where an app there ended partway through a turn, or before a message's began, which closes it. */
   async #openCutOff(): Promise<void> {
-    for (const [chat, turns] of this.#turns) {
+    for (const chat of this.#started) {
+      const left = [
+        ...(this.#turns.get(chat) ?? []),
+        ...[...this.#saidBy.values()].filter((said) => said.chat === chat),
+      ];
       for (const computer of this.#computers) {
         this.#startAgain(computer);
         if (
           computer.has(chat) &&
-          turns.some(
-            (turn) =>
-              turn.computer === computer && turn.launch < computer.launches,
+          left.some(
+            (each) =>
+              each.computer === computer && each.launch < computer.launches,
           )
         ) {
           await computer.open(chat);
@@ -485,7 +501,8 @@ class Round {
   /**
    * Whether both computers read the same turns in the chat, each as its app
    * left it: ended as it wrote, cut off where it went without a word, and
-   * under way where it is there still. A chat deleted and put back can have
+   * under way where it is there still. A message said by an app that ended
+   * before its turn began can have one more, cut off, first. A chat deleted and put back can have
    * lost the end of a log, so there only that both read the same.
    */
   async #turnProblemsOf(chat: ChatId): Promise<Problem[]> {
@@ -529,7 +546,12 @@ class Round {
             device === turn.computer.device && message === turn.message,
         )
         .map(({ how }) => how);
-      if (!isEqual(read, left)) {
+      const said = this.#saidBy.get(turn.message);
+      const isCutOffFirst =
+        said?.computer === turn.computer &&
+        said.launch < turn.launch &&
+        isEqual(read, ["cutOff", ...left]);
+      if (!isEqual(read, left) && !isCutOffFirst) {
         problems.push({
           missing: [],
           what: `${whose} in ${nameOf(chat)} were left ${left.join(", ")} and read ${read.join(", ")}`,

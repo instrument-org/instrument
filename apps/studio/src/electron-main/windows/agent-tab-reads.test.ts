@@ -1,5 +1,6 @@
 import { type WindowTabs } from "@/shared/window/tab-model";
 import {
+  type Action,
   browserTargetOf,
   ChatIdSchema,
   StoreId,
@@ -19,6 +20,13 @@ vi.mock("@/electron-main/bookmarks/serve-bookmarks", () => ({
 }));
 vi.mock("@/electron-main/stores/workspace/tab-guests", () => ({
   guestArrived: () => Promise.resolve(),
+}));
+
+// The host waits for main's answer while main reads, so main asks it nothing.
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => {
+    throw new Error("Asked the host while it waits");
+  },
 }));
 
 const page = StoreId.newTabId();
@@ -225,5 +233,54 @@ describe("an agent's read by an id an earlier build gave", () => {
         { isWindowOpen: true },
       ),
     ).resolves.toMatchObject({ tabId: page, text: "Hello" });
+  });
+});
+
+describe("an agent's read of History with no window open", () => {
+  const history = (action: {
+    visited?: { actions: Action[]; isComplete: boolean };
+  }) =>
+    readInMain(
+      state,
+      () => true,
+      { action: { kind: "history", limit: 2, ...action } },
+      { isWindowOpen: false },
+    );
+
+  it("lists the places visited that the host sent, newest first, as many as were asked for", async () => {
+    const answer = await history({
+      visited: {
+        actions: [
+          {
+            at: "2026-11-05T14:30:00.000Z",
+            kind: "page",
+            title: "Today",
+            url: "https://tasky.example/today",
+          },
+          {
+            at: "2026-11-05T14:20:00.000Z",
+            kind: "page",
+            url: "https://ssa.gov/",
+          },
+          {
+            at: "2026-11-05T14:10:00.000Z",
+            kind: "page",
+            url: "https://irs.gov/",
+          },
+        ],
+        isComplete: true,
+      },
+    });
+
+    expect(
+      answer?.history?.map(({ address, kind }) => [kind, address]),
+    ).toEqual([
+      ["visit", "https://tasky.example/today"],
+      ["visit", "https://ssa.gov/"],
+    ]);
+  });
+
+  it("lists nothing where only what was closed is asked for, which a window keeps", async () => {
+    await expect(history({})).resolves.toEqual({ history: [] });
   });
 });

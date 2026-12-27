@@ -140,21 +140,6 @@ function silent(): AsyncIterable<never> {
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    actions: {
-      list: {
-        call: async () => ({
-          actions: [
-            {
-              at: "2026-11-15T09:00:00.000Z",
-              kind: "page",
-              title: "Example Domain",
-              url: "https://example.com/",
-            },
-          ],
-          next: null,
-        }),
-      },
-    },
     browser: {
       events: {
         bookmarkLink: { call: async () => silent() },
@@ -1534,7 +1519,20 @@ describe("an agent tidying tabs and reading History", () => {
       );
     });
     const answer = await answerTo(
-      { closedOnly: false, kind: "history", limit: 10 },
+      {
+        kind: "history",
+        limit: 10,
+        visited: {
+          actions: [
+            {
+              at: "2026-11-05T14:30:00.000Z",
+              kind: "page",
+              url: "https://irs.gov/",
+            },
+          ],
+          isComplete: true,
+        },
+      },
       "h1",
     );
     expect(
@@ -1583,7 +1581,7 @@ describe("an agent tidying tabs and reading History", () => {
   it("lists the chat's closes another window's list has, and no one else's", async () => {
     windowOnTwoSides();
     agent.ask({
-      action: { closedOnly: true, kind: "history", limit: 10 },
+      action: { kind: "history", limit: 10 },
       chatId: ELSEWHERE_CHAT,
       requestId: "elsewhere",
     });

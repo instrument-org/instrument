@@ -3,6 +3,7 @@ import {
   removeDownloadsAt,
 } from "@/electron-main/browser-view/download-list";
 import { getHistoryStore } from "@/electron-main/browser-view/history-store";
+import { REPEAT_WINDOW_MS } from "@/electron-main/browser-view/person-history";
 import { activityExportCsv } from "@/electron-main/lib/activity-csv";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
@@ -13,7 +14,6 @@ import {
   type Action,
   ActionSchema,
   LoggedActionSchema,
-  REPEAT_WINDOW_MS,
 } from "@instrument-org/workspace/electron";
 import { app, dialog } from "electron";
 import fs from "node:fs/promises";

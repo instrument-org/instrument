@@ -15,66 +15,11 @@ import { type Action, type HistoryAction } from "./schema";
 
 type Range = { since: number; until: number };
 
-/** How close two openings of one page or file are to read as one, as the log takes a repeated line. */
-export const REPEAT_WINDOW_MS = 60_000;
-
-/** What makes two history rows the same opening: the page, or the file and the app it opened in. */
-function sameness(action: HistoryAction): string {
-  switch (action.kind) {
-    case "page": {
-      return `page ${action.url}`;
-    }
-    case "open-with": {
-      return `open-with ${action.path} ${action.app ?? ""}`;
-    }
-    default: {
-      return `${action.kind} ${action.path}`;
-    }
-  }
-}
-
-/**
- * The history without its repeats, newest first in and out: a page or file
- * opened again within a minute of a later opening of it kept is that later
- * one. Whether a row stays depends only on the rows after it, so a longer
- * read keeps the same rows a shorter one did and a page boundary never moves.
- */
-function withoutRepeats(
-  newestFirst: readonly HistoryAction[],
-): HistoryAction[] {
-  const kept = new Map<string, number>();
-  return newestFirst.filter((action) => {
-    const key = sameness(action);
-    const at = Date.parse(action.at);
-    const later = kept.get(key);
-    if (later !== undefined && later - at < REPEAT_WINDOW_MS) {
-      return false;
-    }
-    kept.set(key, at);
-    return true;
-  });
-}
-
-/**
- * The pages and files the person opened and the files they downloaded from
- * `since` to `until`, newest
- * first and without repeats, at least `limit` of them when there are that
- * many: the history is read further each time its repeats leave it short.
- */
+/** The pages and files the person opened and the files they downloaded in a range, as the app answers them; none where no app is behind the workspace. */
 async function history(
   range: Range & { limit: number },
 ): Promise<HistoryAction[]> {
-  const read = getWorkspaceConfig().readPersonHistory;
-  if (!read) {
-    return [];
-  }
-  for (let limit = range.limit; ; limit *= 2) {
-    const raw = await read({ ...range, limit });
-    const rows = withoutRepeats(raw);
-    if (rows.length >= range.limit || raw.length < limit) {
-      return rows.slice(0, range.limit);
-    }
-  }
+  return (await getWorkspaceConfig().readPersonHistory?.(range)) ?? [];
 }
 
 type PageAction = Extract<HistoryAction, { kind: "page" }>;

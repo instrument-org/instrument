@@ -21,6 +21,7 @@ import {
   parseBrowserTargetId,
   StoreId,
   WINDOW_ID,
+  type WindowTabAction,
   type WindowTabAnswer,
   type WindowTabRequest,
 } from "@instrument-org/workspace/client";
@@ -1144,17 +1145,15 @@ export function useOpeners({
    * The window's History as its list shows it, newest first: the tabs,
    * sides and groups this window closed, and those of the chat's groups
    * another open window's list has, by the closed list's ids, which a
-   * reopen reaches in whichever window has them, and, unless only those are
-   * asked for, the places visited, from the log.
+   * reopen reaches in whichever window has them, and the places visited
+   * that the ask carries.
    */
   const historyRows = async ({
     chat,
-    closedOnly,
     limit,
-  }: {
+    visited = { actions: [], isComplete: true },
+  }: Omit<Extract<WindowTabAction, { kind: "history" }>, "kind"> & {
     chat: ChatId | undefined;
-    closedOnly: boolean;
-    limit: number;
   }): Promise<NonNullable<WindowTabAnswer["history"]>> => {
     const [, elsewhere] =
       chat === undefined
@@ -1194,16 +1193,9 @@ export function useOpeners({
         },
       ];
     });
-    const [, read] = closedOnly
-      ? [undefined, undefined]
-      : await safe(
-          rpcClient.actions.list.call({ limit: Math.max(limit, 50), since: 0 }),
-        );
-    const isComplete = closedOnly || read?.next === null;
     // No close from before the oldest action read is listed.
     const { readFrom, visits } = historyVisits({
-      actions: read?.actions ?? [],
-      isComplete,
+      ...visited,
       trash: osConventions().trash,
     });
     return [...closed.filter(({ at }) => at >= readFrom), ...visits]

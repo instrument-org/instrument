@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import {
   type BrowserSite,
+  type BrowserSiteRead,
   BrowserSiteSchema,
 } from "../../schemas/browser-site";
 import { type ChatId } from "../../schemas/chat-id";
@@ -47,7 +48,13 @@ import {
   type WindowGroups,
 } from "../../model-text/notes/window-list-model-text";
 import { parseBrowserTargetId } from "../../types";
-import { HISTORY_READ_LIMIT, personPagesOn } from "../actions/read";
+import {
+  HISTORY_READ_LIMIT,
+  personPagesOn,
+  readActionsNewestFirst,
+} from "../actions/read";
+import { splitWay } from "../apps/app-ways";
+import { listApps, listWays } from "../apps/store";
 import { cutNote } from "../cut-note";
 import { ACTIONS_NOT_SHARED, mayShareActions } from "../actions/sharing";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
@@ -2181,6 +2188,20 @@ function historyText(rows: readonly HistoryRow[]): string {
         .join("\n");
 }
 
+/** How many of the person's newest actions a history reads at least, since not every one is a place visited. */
+const ACTIONS_READ = 50;
+
+/** What the person did last, for the window to list the places among it. */
+async function placesVisited(limit: number) {
+  const { actions, more } = await readActionsNewestFirst({
+    limit: Math.max(limit, ACTIONS_READ),
+    since: 0,
+    skip: 0,
+    until: Date.now(),
+  });
+  return { actions, isComplete: !more };
+}
+
 /** The rows a list was asked for, of one more than that many read. */
 function upTo(read: readonly HistoryRow[], limit: number) {
   return { more: read.length > limit, rows: read.slice(0, limit) };
@@ -2230,7 +2251,11 @@ export const windowHistory = defineCapability({
       return upTo(await siteRows(siteNamed(site), limit + 1), limit);
     }
     const answer = await ask(
-      { closedOnly: closed, kind: "history", limit: limit + 1 },
+      {
+        kind: "history",
+        limit: limit + 1,
+        ...(!closed && { visited: await placesVisited(limit + 1) }),
+      },
       ctx,
     );
     if (!answer) {
@@ -2255,8 +2280,38 @@ function minuteOf(at: number): string {
 }
 
 /** Whether a site was used rather than only setting cookies from other sites' pages: a page on it visited, or data kept. */
-function isUsed(site: BrowserSite): boolean {
+function isUsed(site: BrowserSiteRead): boolean {
   return site.visits.user + site.visits.agent > 0 || site.siteData.length > 0;
+}
+
+/**
+ * The sites with the workspace's apps set up on each: those an address of
+ * which, or of a further way of which, is on the site's host or one under
+ * it, taking the longest such site. A server or a command that runs here
+ * has no address.
+ */
+async function withAppsOn(
+  sites: readonly BrowserSiteRead[],
+): Promise<BrowserSite[]> {
+  const [{ apps }, ways] = await Promise.all([listApps(), listWays()]);
+  const names = new Set(sites.map(({ site }) => site));
+  const appsOn = new Map<string, Set<string>>();
+  for (const { manifest, slug } of [...apps, ...ways]) {
+    if (manifest.type === "mcp-local" || manifest.type === "cli") {
+      continue;
+    }
+    const labels = (URL.parse(manifest.url)?.hostname ?? "").split(".");
+    const site = labels
+      .map((_, index) => labels.slice(index).join("."))
+      .find((name) => names.has(name));
+    if (site !== undefined) {
+      appsOn.set(site, (appsOn.get(site) ?? new Set()).add(splitWay(slug).app));
+    }
+  }
+  return sites.map((site) => ({
+    ...site,
+    setUpAs: [...(appsOn.get(site.site) ?? [])].toSorted(),
+  }));
 }
 
 const SitesSchema = z.object({
@@ -2338,7 +2393,7 @@ export const windowSites = defineCapability({
     if (!read) {
       throw new Error("there is no in-app browser here to read.");
     }
-    const sites = (await read()).toSorted(
+    const sites = (await withAppsOn(await read())).toSorted(
       (a, b) =>
         (b.usedAt ?? 0) - (a.usedAt ?? 0) || a.site.localeCompare(b.site),
     );

@@ -3,7 +3,6 @@
 export * from "./launch";
 export { modelWords } from "./lib/actions/model-words";
 export { createLoopbackSignIn } from "./lib/model-access/loopback-sign-in";
-export { REPEAT_WINDOW_MS } from "./lib/actions/read";
 export {
   type Action,
   ActionSchema,
@@ -242,7 +241,7 @@ export { type Bitmap } from "./lib/pictures/png";
 export { ownFolder } from "./lib/own-file";
 export { type PagePicker } from "./lib/chat/page-pickers";
 export { USE_MARK_RETRY_MS } from "./lib/chat/person-used-tabs";
-export { type BrowserSite } from "./schemas/browser-site";
+export { type BrowserSiteRead } from "./schemas/browser-site";
 export { type Chat } from "./lib/chat/chats";
 export { settleIsNews } from "./lib/chat/settle-is-news";
 export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";

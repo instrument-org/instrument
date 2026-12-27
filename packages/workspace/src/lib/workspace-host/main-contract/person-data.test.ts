@@ -32,7 +32,6 @@ describe("what the person did, as the host reaches it through main", () => {
           {
             cookies: 3,
             hosts: ["tasky.example"],
-            setUpAs: [],
             site: "tasky.example",
             siteData: ["Local Storage"],
             visits: { agent: 0, user: 2 },

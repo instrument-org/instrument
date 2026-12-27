@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ActionSchema } from "../lib/actions/schema";
 import { BookmarkChangeSchema } from "./bookmark-change";
 import { ChatIdSchema } from "./chat-id";
 import { LayoutReadSchema, ListedGroupSchema } from "./group-layout";
@@ -158,11 +159,18 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("placeGroup"),
     where: z.enum(["after", "before"]),
   }),
-  /** The window's History, newest first: what was closed, and with `closedOnly` false the places visited too. */
+  /**
+   * The window's History, newest first: what was closed, among the places
+   * the person visited, which the chat's agent sends as it read them
+   * (`readActionsNewestFirst`), `isComplete` where nothing older is left
+   * unread. Only what was closed where it sends none.
+   */
   z.object({
-    closedOnly: z.boolean(),
     kind: z.literal("history"),
     limit: z.number().int().min(1),
+    visited: z
+      .object({ actions: z.array(ActionSchema), isComplete: z.boolean() })
+      .optional(),
   }),
   /**
    * One entry of the window's closed list back, as History's restore and

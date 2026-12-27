@@ -14,7 +14,6 @@ import { matchScreen } from "@/shared/window/window-href";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { readBookmarks } from "@/electron-main/bookmarks/serve-bookmarks";
 import { guestArrived } from "@/electron-main/stores/workspace/tab-guests";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { SCREENS } from "@/shared/instrument-screens";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { workingTabOf } from "@/shared/working-tab";
@@ -30,9 +29,6 @@ import {
 /** Why an ask that needs a window on screen did nothing while none is open. */
 export const NO_WINDOW_OPEN =
   "no window is open, so that waits until the user opens one.";
-
-/** How many actions a history reads at most, as the window's does. */
-const HISTORY_READ = 50;
 
 /** How long a read waits for a page just opened to load before reading what it has. */
 const READ_WAIT_MS = 10_000;
@@ -70,11 +66,11 @@ async function readPage(
 /**
  * What an agent reads that main answers from what it keeps: a page tab's
  * text (`read`), a page of the chat's with no tab (kept in no group)
- * included, and the
- * bookmarks, with or without a window open, and with
- * none open its chat's tab group (`list`) and the places the person visited
- * (`history`, with no closed list, which is a window's), the group said to
- * be out of sight since no window is open (`outOfSight`). With a window open,
+ * included, and the bookmarks, with or without a window open, and with none
+ * open its chat's tab group (`list`), said to be out of sight since no window
+ * is open (`outOfSight`), and the places the person visited, of what the ask
+ * says they did (`history`), with no closed list, which is a window's. With a
+ * window open,
  * a tab main does not keep (a page a window's surface draws) or a file's
  * page is read by the window. Undefined for every other ask.
  */
@@ -168,20 +164,11 @@ export async function readInMain(
     );
   }
   if (action.kind === "history" && !isWindowOpen) {
-    if (action.closedOnly) {
+    if (action.visited === undefined) {
       return { history: [] };
     }
-    const limit = Math.max(action.limit, HISTORY_READ);
-    const { actions, more } =
-      await hostClient().internal.activity.readActionsNewestFirst({
-        limit,
-        since: 0,
-        skip: 0,
-        until: Date.now(),
-      });
     const { visits } = historyVisits({
-      actions,
-      isComplete: !more,
+      ...action.visited,
       trash: osConventionsFor(process.platform).trash,
     });
     return {

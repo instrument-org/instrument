@@ -36,7 +36,7 @@ import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
-import { type BrowserSite } from "./schemas/browser-site";
+import { type BrowserSiteRead } from "./schemas/browser-site";
 import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";
 import { type SessionMessageDataPart } from "./schemas/session/message-data-part";
@@ -836,8 +836,9 @@ export interface WorkspaceConfig {
    * rather than the action log (`lib/actions/`): the pages they visited in
    * their own tabs, the files they opened, in the app or in another app from
    * it, and the files they downloaded. Those from
-   * `since` to `until`, both included, newest first, at most `limit` of them.
-   * Absent, there are none.
+   * `since` to `until`, both included, newest first and with one opened again
+   * within a minute kept once, the latest: `limit` of them, or all where there
+   * are fewer. Absent, there are none.
    */
   readPersonHistory?: (range: {
     limit: number;
@@ -849,7 +850,7 @@ export interface WorkspaceConfig {
    * read from its profile and history, which only the app can open: `window
    * sites` lists them. Absent where no app is behind the workspace.
    */
-  readBrowserSites?: () => Promise<BrowserSite[]>;
+  readBrowserSites?: () => Promise<BrowserSiteRead[]>;
   /**
    * The person's approximate location, from the platform's lookup of this
    * computer's internet address, kept by the app for an hour and forgotten

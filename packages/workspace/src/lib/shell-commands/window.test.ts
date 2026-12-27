@@ -1,7 +1,15 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
@@ -12,7 +20,15 @@ import {
   type ListedGroup,
 } from "../../schemas/group-layout";
 import { type WindowTabAction } from "../../schemas/window-tab";
-import { type BrowserSite } from "../../schemas/browser-site";
+import {
+  type BrowserSite,
+  type BrowserSiteRead,
+} from "../../schemas/browser-site";
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
+import {
+  forgetRecordedActions,
+  recordActions,
+} from "../../test/helpers/recorded-actions";
 import { type HistoryAction } from "../actions/schema";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
@@ -2058,13 +2074,39 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists History newest first, the closed entries by the id restore takes", async () => {
+    const config = getWorkspaceConfig();
+    const lastVisit = Date.now() - 60_000;
+    recordActions([
+      [lastVisit - 60_000, { kind: "folder", path: "/Users/me/Taxes" }],
+      [lastVisit, { kind: "page", url: "https://example.com/" }],
+    ]);
+    onTestFinished(() => {
+      forgetRecordedActions();
+      setWorkspaceConfig(config);
+    });
+
     const result = await run({}, "history", "--limit", "2");
 
     expect(result.exitCode).toBe(0);
+    // The person's own places go with the ask, so the app reads none back.
     expect(asked[0]?.action).toEqual({
-      closedOnly: false,
       kind: "history",
       limit: 3,
+      visited: {
+        actions: [
+          {
+            at: new Date(lastVisit).toISOString(),
+            kind: "page",
+            url: "https://example.com/",
+          },
+          {
+            at: new Date(lastVisit - 60_000).toISOString(),
+            kind: "folder",
+            path: "/Users/me/Taxes",
+          },
+        ],
+        isComplete: true,
+      },
     });
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
@@ -2348,11 +2390,10 @@ describe("window group, move, history and restore", () => {
 
 describe("sites", () => {
   /** What the app reads of its browser: a site used, one visited only by an agent, one only keeping data, and two that only set cookies from other sites' pages. */
-  const SITES: BrowserSite[] = [
+  const SITES: BrowserSiteRead[] = [
     {
       cookies: 4,
       hosts: ["ads.example"],
-      setUpAs: [],
       site: "ads.example",
       siteData: [],
       usedAt: Date.UTC(2026, 10, 27, 9, 0),
@@ -2361,7 +2402,6 @@ describe("sites", () => {
     {
       cookies: 12,
       hosts: ["app.tasky.example", "tasky.example"],
-      setUpAs: ["tasky", "tasky-work"],
       site: "tasky.example",
       siteData: ["IndexedDB", "Local Storage"],
       usedAt: Date.UTC(2026, 10, 26, 18, 5),
@@ -2370,7 +2410,6 @@ describe("sites", () => {
     {
       cookies: 0,
       hosts: ["notes.example"],
-      setUpAs: [],
       site: "notes.example",
       siteData: ["Local Storage"],
       visits: { agent: 0, user: 0 },
@@ -2378,7 +2417,6 @@ describe("sites", () => {
     {
       cookies: 2,
       hosts: ["docs.example.org"],
-      setUpAs: [],
       site: "example.org",
       siteData: [],
       usedAt: Date.UTC(2026, 10, 27, 8, 30),
@@ -2387,20 +2425,37 @@ describe("sites", () => {
     {
       cookies: 1,
       hosts: [],
-      setUpAs: [],
       site: "pixel.example",
       siteData: [],
       visits: { agent: 0, user: 0 },
     },
   ];
-  let sites: BrowserSite[];
-  beforeEach(() => {
+  let sites: BrowserSiteRead[];
+  beforeEach(async () => {
     sites = SITES;
+    const api = {
+      auth: { kind: "none" },
+      type: "api",
+      url: "https://api.tasky.example/v0",
+    };
+    await seedApp("tasky-work", { name: "Tasky", setup: api });
+    await seedApp("tasky", {
+      name: "Tasky",
+      setup: { type: "web", url: "https://tasky.example/" },
+    });
+    // The same app's API, on the same site.
+    await seedApp("tasky.api", { name: "Tasky", setup: api });
+    // On another site whose name ends the same, and on none the browser has.
+    await seedApp("nottasky", {
+      name: "Not Tasky",
+      setup: { type: "web", url: "https://nottasky.example/" },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       readBrowserSites: () => Promise.resolve(sites),
     });
   });
+  afterEach(forgetApps);
 
   it("lists the sites used, most recently first, and how many only set cookies", async () => {
     const result = await run({ role: "task" }, "sites");
@@ -2412,7 +2467,7 @@ describe("sites", () => {
       A cookie is not a sign-in: open a site to see whether it is signed in.
       site           cookies  last used          visits user/agent  site data                 set up as
       example.org    2        2026-11-27T08:30Z  0/2                -
-      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky, tasky-work
+      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky
       notes.example  0        -                  0/0                Local Storage
       "
     `);
@@ -2426,7 +2481,7 @@ describe("sites", () => {
       site           cookies  last used          visits user/agent  site data                 set up as
       ads.example    4        2026-11-27T09:00Z  0/0                -
       example.org    2        2026-11-27T08:30Z  0/2                -
-      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky, tasky-work
+      tasky.example  12       2026-11-26T18:05Z  41/3               IndexedDB, Local Storage  tasky
       notes.example  0        -                  0/0                Local Storage
       pixel.example  1        -                  0/0                -
       "

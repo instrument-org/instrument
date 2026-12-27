@@ -177,7 +177,7 @@ export function createMockChatConfig(
 }
 
 /**
- * Puts a chat in the folder index at the config's `chatsDir`, so `chatDir`
+ * Puts a chat in the folder index at the places' `chatsDir`, so `chatDir`
  * answers for it before the test makes its folder, or without one. Its own
  * conversation is a session named after the chat rather than a fresh one,
  * so placing it mints no id a snapshot counts, and whatever a folder of the

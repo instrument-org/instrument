@@ -268,8 +268,8 @@ export async function generateReport({
   const runsByChatId = new Map(runs.map((run) => [run.chatId, run] as const));
   const absoluteWorkspaceDir = path.resolve(workspaceRootDir);
   const workspaceConfig = buildReportWorkspaceConfig(absoluteWorkspaceDir);
-  // `chatDir()` and friends read the config from its module singleton, which the
-  // `run` flow populates when the workspace starts. Reporting on a past
+  // `chatDir()` and friends read the places, which publishing a config installs,
+  // as the `run` flow does when the workspace starts. Reporting on a past
   // workspace dir never starts one, so seed it here -- but only when it is absent,
   // so a report generated at the end of a run keeps the workspace's own config.
   if (!hasWorkspaceConfig()) {

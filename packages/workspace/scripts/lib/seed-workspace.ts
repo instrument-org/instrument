@@ -148,8 +148,8 @@ export async function seedWorkspace({
     rootDir,
     tasksDir,
   });
-  // `chatDir()` and everything that writes a chat read the config from this
-  // singleton rather than taking it as an argument.
+  // `chatDir()` and everything that writes a chat read the places, which
+  // setting the config installs, rather than taking them as an argument.
   setWorkspaceConfig(workspaceConfig);
   installReporter(workspaceConfig.captureException);
   await loadChatIndex();

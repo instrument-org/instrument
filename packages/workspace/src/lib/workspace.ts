@@ -97,7 +97,7 @@ export class Workspace {
   constructor(
     input: {
       aiGatewayApp: AIGatewayApp;
-      /** The config its process built and published (`workspaceConfigOf`). */
+      /** The config its process built and published (`startWorkspace`). */
       config: WorkspaceConfig;
       /**
        * When the app launched, in epoch ms, where the workspace runs in its
@@ -538,9 +538,10 @@ export type WorkspaceInput = Omit<
 /**
  * The workspace config `input` gives, on the places its start values give
  * (`workspacePlacesOf`), its chats in this computer's local records where a
- * records copier is installed. The process that runs the workspace builds
- * it once, publishes it as the one `getWorkspaceConfig()` reads, and starts
- * the workspace on it.
+ * records copier is installed. For an eval or a script that runs the
+ * workspace in its own process, which builds it once and starts the
+ * workspace on it (`startWorkspace`); the workspace's host builds its own of
+ * what main serves (`startInHost`).
  */
 export function workspaceConfigOf(input: WorkspaceInput): WorkspaceConfig {
   return {

@@ -56,12 +56,12 @@ export function instrumentFolderInDocuments(
     : undefined;
 }
 
-/** The output folder this process names without the workspace's config ({@link setOutputFolderHere}). */
+/** The output folder this process names without the workspace's places ({@link setOutputFolderHere}). */
 let outputDirHere: string | undefined;
 
 /**
- * Says where the output folder is in a process with no workspace config to
- * read it from: main, where the workspace runs in its host process.
+ * Says where the output folder is in a process with no places to read it
+ * from: main, where the workspace runs in its host process.
  */
 export function setOutputFolderHere(dir: string): void {
   outputDirHere = dir;
@@ -73,7 +73,7 @@ export function setOutputFolderHere(dir: string): void {
  * handed it like any other folder and the user can find it in the Finder
  * like any other folder: the workspace's own folder once the person picked
  * one, or the folder the app names for a workspace in its own data (the
- * config's `outputDir` in both cases, or {@link setOutputFolderHere}'s), and
+ * places' `outputDir` in both cases, or {@link setOutputFolderHere}'s), and
  * otherwise {@link instrumentFolderUnchosen}.
  */
 export function outputFolderPath(): string {

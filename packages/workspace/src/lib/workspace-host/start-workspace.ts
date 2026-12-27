@@ -8,13 +8,13 @@ import { keptDeletions } from "../workspace-index";
 import { type WorkspaceConfig } from "../../types";
 
 /**
- * Starts the workspace in this process on the config its process built
- * (`workspaceConfigOf`): its chat index read from the config's chats
- * folder and what it last knew of its own settings from the machine folder,
- * then the config published as the one `getWorkspaceConfig()`
- * reads, then the workspace on that config, with the chats attached. The
- * one way the workspace starts: in its host (`boot.ts`), and in the evals
- * and scripts that run it in their own process. `inspect` is xstate's, for
+ * Starts the workspace in this process on the config its process built:
+ * its chat index read from the config's chats folder and what it last knew
+ * of its own settings from the machine folder, then the config published as
+ * the one `getWorkspaceConfig()` reads, then the workspace on that config,
+ * with the chats attached. The one way the workspace starts: in its host
+ * (`boot.ts`), and in the evals and scripts that run it in their own
+ * process. `inspect` is xstate's, for
  * a script that logs what the workspace's actors do. Throws where the
  * workspace fails to start, leaving the report to the caller; answers the
  * context the workspace's calls are served with, the workspace as its

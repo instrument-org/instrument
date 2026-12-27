@@ -120,7 +120,7 @@ export interface WorkspaceFsLayout {
   chats?: WorkspaceFsMount & { readOnly: false };
   /**
    * The system's temp folders, writable, where any program keeps scratch
-   * files (the config's, or {@link tempFolders}). Listed whether or not each exists;
+   * files (the places', or {@link tempFolders}). Listed whether or not each exists;
    * `buildBashFs` skips the ones that are not there.
    */
   temp: WorkspaceFsMount[];
@@ -399,9 +399,8 @@ function linkedFs(fs: IFileSystem, links: FolderLink[]): IFileSystem {
  * it inline; bash's buildBashFs skips any folder that is missing on disk at
  * mount time.
  *
- * Not pure: a read-write folder is checked against the workspace root, which
- * reads the workspace config and canonicalizes both paths. A caller with no
- * config set can only build a layout whose folders are all read-only.
+ * Not pure: its folders and rules come from the workspace's places, so it
+ * throws before those are installed.
  */
 export function buildWorkspaceFsLayout({
   keepsMemory = false,

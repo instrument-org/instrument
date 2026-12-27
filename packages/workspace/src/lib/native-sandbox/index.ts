@@ -73,7 +73,7 @@ export function nativeSandboxOff(): SandboxOff | undefined {
     return simulatedOff;
   }
   // Before the workspace starts nothing runs a command, and the probes read
-  // its config.
+  // its places.
   if (!hasWorkspaceConfig()) {
     return undefined;
   }

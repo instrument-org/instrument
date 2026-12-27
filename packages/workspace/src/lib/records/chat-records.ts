@@ -2113,8 +2113,8 @@ export function refuseChatRecordsHere(): void {
 }
 
 /**
- * This process's chat records, made from the workspace's config the first
- * time they are asked for, and again for a config that names another
+ * This process's chat records, made from the workspace's places the first
+ * time they are asked for, and again for places that name another
  * device. Only the main thread of the process the workspace runs in writes
  * or reads records.
  */

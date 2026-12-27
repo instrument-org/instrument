@@ -264,7 +264,7 @@ export function forgetChatFolders(): void {
 }
 
 /**
- * Reads the index of the chats in `root`, the config's chats folder unless
+ * Reads the index of the chats in `root`, the places' chats folder unless
  * one is named, without waiting on a log a sync service keeps by name only:
  * a folder whose answer needs one is read in the background instead
  * (`readWhenHere`). Awaited before anything asks the index, which then
@@ -801,7 +801,7 @@ async function dirsIn(dir: string): Promise<string[]> {
 }
 
 /**
- * The index of the config's chats folder, which `loadChatIndex` has read,
+ * The index of the places' chats folder, which `loadChatIndex` has read,
  * or which tests read here on its first use (`readChatIndexOnFirstUse`).
  */
 function read(): Index {

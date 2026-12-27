@@ -22,7 +22,8 @@ const NEVER_BEGAN_MS = ms("1 day");
  * reply was written, between two steps, or, in the chat's own session,
  * before its begin was (`hasBegun`). None for one its next launch starts
  * again (`startsAgain`), one at rest on a card, or one the session went on
- * from on another device, where a reply written last would end it.
+ * from on another device, where a reply written last would end it. What
+ * another device replied before this one tried the message again is not that.
  */
 export function unmarkedCutOff(
   chat: FoldedChat,
@@ -31,8 +32,13 @@ export function unmarkedCutOff(
 ): { at: Date; hasBegun: boolean; message: StoreId.Message } | undefined {
   const last = session.turnRecords?.findLast((each) => each.device === device);
   if (last?.t === "turnBegan") {
-    const turn = sessionTurns(chat, session.id).findLast(
-      (each) => each.device === device,
+    const turns = sessionTurns(chat, session.id);
+    const newest = turns.findLastIndex((each) => each.device === device);
+    const turn = turns[newest];
+    const repliedBefore = new Set(
+      turns
+        .slice(0, newest)
+        .flatMap(({ replies }) => replies.map(({ id }) => id)),
     );
     const reply = turn?.replies.at(-1);
     const place = session.messages.findIndex(
@@ -42,7 +48,10 @@ export function unmarkedCutOff(
       !startsAgain(turn) &&
       session.messages
         .slice(place + 1)
-        .every(({ id }) => session.writtenBy.get(id) === device) &&
+        .every(
+          ({ id }) =>
+            session.writtenBy.get(id) === device || repliedBefore.has(id),
+        ) &&
       (reply === undefined ||
         (reply.metadata.finishReason === "tool-calls" &&
           !hasOpenCard(chat, session.id)))

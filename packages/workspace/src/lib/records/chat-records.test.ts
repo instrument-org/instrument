@@ -634,6 +634,35 @@ describe("ChatRecords", () => {
           `cutOff ${messageId(5)}`,
         ],
       ],
+      [
+        "before the first reply of a message another device had failed at",
+        async () => {
+          const other = new ChatRecords({
+            app: "0.0.0-test",
+            device: DEVICE_B,
+            dirOf: records.dirOf,
+            fsync: false,
+          });
+          await asked({ on: other });
+          await other.appendMessage(
+            CHAT,
+            assistantMessage(chatSession, messageId(2), at(2), {
+              error: { kind: "unknown", message: "Overloaded" },
+              finishedAt: at(3),
+              finishReason: "error",
+            }),
+          );
+          vi.setSystemTime(at(3));
+          await other.turnEnded(CHAT, chatSession, "failed");
+          await other.dispose();
+          vi.setSystemTime(at(4));
+          await records.service.turnBegan(CHAT, chatSession, {
+            after: messageId(1),
+          });
+          vi.setSystemTime(NOW);
+        },
+        [`began ${messageId(1)}`, `failed ${messageId(1)}`, ...cutOffTurn],
+      ],
     ])("reads as interrupted: %s", async (_, leave, turns = cutOffTurn) => {
       await leave();
       expect(await endAtNextOpen()).toEqual({ interrupted: true, turns });

@@ -64,6 +64,19 @@ async function canSaveKeys(config: WorkspaceConfig): Promise<boolean> {
   return (await config.keyFiles?.canSave()) ?? false;
 }
 
+/** Saves a change to the keys, or answers why it wasn't kept, in words a person can read. */
+async function saveKeys(
+  change: Parameters<typeof saveProviderConnections>[0],
+): Promise<string | undefined> {
+  try {
+    return (await saveProviderConnections(change))
+      ? undefined
+      : KEYS_NOT_SAVABLE;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 /** Why a key of this type can't take this name, when one already has it. */
 function duplicateNameMessage({
   displayName,
@@ -94,17 +107,20 @@ const disabled = base
     ),
   );
 
-const remove = base
+const remove = keyBase
   .input(z.object({ id: AIProviderConfigIdSchema }))
   .handler(async ({ context, errors, input }) => {
     const removed = keyConnections().find(({ id }) => id === input.id);
     if (!removed) {
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
-    await saveProviderConnections(({ disabled: off, keys }) => ({
+    const notSaved = await saveKeys(({ disabled: off, keys }) => ({
       disabled: off.filter((id) => id !== input.id),
       keys: keys.filter(({ id }) => id !== input.id),
     }));
+    if (notSaved) {
+      throw errors.BAD_REQUEST({ message: notSaved });
+    }
     context.workspaceConfig.forgetMediaModelsOf?.(removed);
     recordAction({
       did: "removed",
@@ -184,7 +200,7 @@ const update = keyBase
       }
     }
     // Read again, since the check above waits on the network.
-    await saveProviderConnections(({ disabled: off, keys }) => ({
+    const notSaved = await saveKeys(({ disabled: off, keys }) => ({
       disabled: off,
       keys: keys.map((each) =>
         each.id === input.id
@@ -196,6 +212,9 @@ const update = keyBase
           : each,
       ),
     }));
+    if (notSaved) {
+      throw errors.BAD_REQUEST({ message: notSaved });
+    }
   });
 
 const create = keyBase
@@ -254,10 +273,13 @@ const create = keyBase
         cacheIdentifier: `${APP_DOMAIN}-${crypto.randomUUID()}`,
         id: AIProviderConfigIdSchema.parse(ulid()),
       };
-      await saveProviderConnections(({ disabled: off, keys }) => ({
+      const notSaved = await saveKeys(({ disabled: off, keys }) => ({
         disabled: off,
         keys: [...keys, saved],
       }));
+      if (notSaved) {
+        throw errors.BAD_REQUEST({ message: notSaved });
+      }
       recordAction({
         did: "added",
         kind: "account",

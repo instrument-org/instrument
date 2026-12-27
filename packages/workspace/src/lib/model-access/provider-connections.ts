@@ -9,6 +9,7 @@ import {
   chatGPTAccountProviderConfigs,
 } from "./chatgpt-account";
 import { grokAccountPeople, grokAccountProviderConfigs } from "./grok-account";
+import { KEYS_NOT_READ, KEYS_NOT_WRITTEN } from "./key-store";
 
 type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
 
@@ -62,6 +63,7 @@ const EMPTY = connectionsOf({ disabled: [], providers: [] });
 let files: KeyFiles | undefined;
 /** Why the file couldn't be read, when it couldn't, so nothing writes over it. */
 let readFailed: unknown;
+let reading: Promise<void> | undefined;
 let current: Connections = EMPTY;
 /** The writes in the order they were made, so the file ends as the last one left it. */
 let writes: Promise<unknown> = Promise.resolve();
@@ -72,7 +74,8 @@ let writes: Promise<unknown> = Promise.resolve();
  * keys, as it did in main, and so does one that isn't JSON this build
  * reads; a save then writes over it, main keeping a copy of what it
  * couldn't unseal. A file main couldn't read at all also reads
- * as no keys, and is never written over: a save then fails.
+ * as no keys, and is read again at the next use; until it can be, it is
+ * never written over: a save then fails.
  */
 export async function loadProviderConnections(
   keyFiles: KeyFiles | undefined,
@@ -80,12 +83,21 @@ export async function loadProviderConnections(
   files = keyFiles;
   readFailed = undefined;
   current = EMPTY;
+  await readFile();
+  if (readFailed !== undefined) {
+    told();
+  }
+}
+
+async function readFile(): Promise<void> {
   let read: KeyFileRead | undefined;
   try {
-    read = await keyFiles?.read(FILE);
+    read = await files?.read(FILE);
   } catch (error) {
     readFailed = error;
+    return;
   }
+  readFailed = undefined;
   if (read?.kind === "read") {
     try {
       current = connectionsOf(FileSchema.parse(JSON.parse(read.json)));
@@ -96,13 +108,24 @@ export async function loadProviderConnections(
   told();
 }
 
+/** Reads the file again after a read that failed, one read at a time. */
+function readAgainAfterFailure() {
+  if (readFailed !== undefined) {
+    reading ??= readFile().finally(() => {
+      reading = undefined;
+    });
+  }
+}
+
 /** The keys saved in Settings, each a connection, whether turned off or not. */
 export function keyConnections(): AIGatewayProviderConfig.Type[] {
+  readAgainAfterFailure();
   return current.keys;
 }
 
 /** The connections turned off in Settings, by id: saved keys and accounts alike. */
 export function disabledConnectionIds(): ReadonlySet<string> {
+  readAgainAfterFailure();
   return new Set(current.disabled);
 }
 
@@ -118,6 +141,8 @@ function told() {
  * everything in the host, then sealed by main. The entries and fields this
  * build doesn't know are written back as they were read. Answers whether
  * main kept it on disk: without a keyring it lasts until the app quits.
+ * Fails, in words a person can read, where the file couldn't be read or
+ * written.
  */
 export function saveProviderConnections(
   change: (connections: {
@@ -126,14 +151,9 @@ export function saveProviderConnections(
   }) => { disabled: string[]; keys: AIGatewayProviderConfig.Type[] },
 ): Promise<boolean> {
   if (readFailed !== undefined) {
-    return Promise.reject(
-      new Error(
-        "The saved keys couldn't be read, so they aren't written over",
-        {
-          cause: readFailed,
-        },
-      ),
-    );
+    const cause = readFailed;
+    readAgainAfterFailure();
+    return Promise.reject(new Error(KEYS_NOT_READ, { cause }));
   }
   const { disabled, keys } = change({
     disabled: current.disabled,
@@ -151,7 +171,12 @@ export function saveProviderConnections(
     files ? files.write(FILE, json) : { saved: false },
   );
   writes = written.catch(() => undefined);
-  return written.then(({ saved }) => saved);
+  return written.then(
+    ({ saved }) => saved,
+    (error: unknown) => {
+      throw new Error(KEYS_NOT_WRITTEN, { cause: error });
+    },
+  );
 }
 
 /** Turns a connection off without removing it, or back on. */

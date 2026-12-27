@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
 import {
@@ -76,6 +76,23 @@ describe("the saved keys and the connections turned off", () => {
     expect(keyConnections()).toEqual([]);
     await expect(setConnectionEnabled("key-1", false)).rejects.toThrow();
     expect(file.writes).toBe(0);
+  });
+
+  it("reads again a file main couldn't read, and then saves to it", async () => {
+    const { file, keyFiles } = sealedFile({ providers: [KEY] });
+    let busy = true;
+    await loadProviderConnections({
+      ...keyFiles,
+      read: (name) =>
+        busy ? Promise.reject(new Error("EBUSY")) : keyFiles.read(name),
+    });
+    busy = false;
+    expect(keyConnections()).toEqual([]);
+    await vi.waitFor(() => {
+      expect(ids(keyConnections())).toEqual(["key-1"]);
+    });
+    await setConnectionEnabled("key-1", false);
+    expect(file.writes).toBe(1);
   });
 
   it("turns a key or an account off and back on, and seals each change", async () => {

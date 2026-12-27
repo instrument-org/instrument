@@ -47,7 +47,11 @@ const key = (id: string, type = "openai") => ({
 const grokAccount = { ...key("g1", "grok-account"), apiKey: "token" };
 
 /** Main's sealing of the providers file, as text kept in memory. */
-const file = { canSave: true, text: undefined as string | undefined };
+const file = {
+  canSave: true,
+  saved: () => Promise.resolve({ saved: true }),
+  text: undefined as string | undefined,
+};
 const forgetMediaModelsOf = vi.fn();
 
 const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
@@ -60,7 +64,7 @@ const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
     ),
   write: (_name, json) => {
     file.text = json;
-    return Promise.resolve({ saved: true });
+    return file.saved();
   },
 };
 
@@ -90,6 +94,7 @@ async function saved(...providers: unknown[]) {
 beforeEach(async () => {
   vi.clearAllMocks();
   file.canSave = true;
+  file.saved = () => Promise.resolve({ saved: true });
   await saved(key("k1"));
 });
 
@@ -143,6 +148,39 @@ describe("providerConfig.create", () => {
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: KEYS_NOT_SAVABLE });
     expect(sealed()).toEqual([key("k1")]);
+  });
+});
+
+describe("a key the computer didn't keep", () => {
+  const create = () =>
+    call(
+      providerConfig.create,
+      { config: { apiKey: "sk-test", type: "x-ai" }, skipValidation: true },
+      { context },
+    );
+  const update = () =>
+    call(
+      providerConfig.update,
+      { displayName: "Home", id: AIProviderConfigIdSchema.parse("k1") },
+      { context },
+    );
+  const remove = () =>
+    call(
+      providerConfig.remove,
+      { id: AIProviderConfigIdSchema.parse("k1") },
+      { context },
+    );
+
+  it.each([
+    ["added", create],
+    ["renamed", update],
+    ["removed", remove],
+  ])("says so when it is %s", async (_did, change) => {
+    file.saved = () => Promise.resolve({ saved: false });
+    await expect(change()).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: KEYS_NOT_SAVABLE,
+    });
   });
 });
 

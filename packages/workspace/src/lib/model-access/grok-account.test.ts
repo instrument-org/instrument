@@ -47,8 +47,10 @@ vi.mock("./key-store", () => ({
       onDidAnyChange: (listener: () => void) => {
         listeners.push(listener);
       },
+      requireSavable: () => Promise.resolve(),
       set: (key: string, value: unknown) => {
         stored[key] = value;
+        return Promise.resolve();
       },
     };
   },

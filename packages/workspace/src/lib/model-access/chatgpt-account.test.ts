@@ -4,6 +4,9 @@ import type * as ChatGPTAccountModule from "./chatgpt-account";
 
 let stored: Record<string, unknown> = {};
 
+/** How a save of the key file ends, which a test sets. */
+let saves: () => Promise<void> = () => Promise.resolve();
+
 const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn() }));
 
 // What our API answers for the sign-in setup; undefined fails the request.
@@ -36,8 +39,10 @@ vi.mock("./key-store", () => ({
     onDidAnyChange: () => {
       // Nothing listens in these tests.
     },
+    requireSavable: () => Promise.resolve(),
     set: (key: string, value: unknown) => {
       stored[key] = value;
+      return saves();
     },
   }),
 }));
@@ -100,6 +105,7 @@ beforeEach(async () => {
   tokenResponse = deferred<Response>();
   revoked.length = 0;
   servedSetup = undefined;
+  saves = () => Promise.resolve();
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
@@ -215,6 +221,34 @@ describe("ChatGPT account refresh", () => {
     await expect(refreshed).resolves.toBe(true);
 
     expect(plan.chatGPTAccountProviderConfigs()[0]?.apiKey).toBe("access-2");
+  });
+
+  it("is over only once the new tokens are saved", async () => {
+    seedAccount({ expiresAt: Date.now() - 1000 });
+    const saved = deferred<undefined>();
+    saves = vi.fn(() => saved.promise);
+    let isOver = false;
+    const refreshed = plan.refreshExpiredTokens().then(() => {
+      isOver = true;
+    });
+    tokenResponse.resolve(
+      json({
+        access_token: "access-2",
+        expires_in: 3600,
+        refresh_token: "refresh-2",
+      }),
+    );
+    await vi.waitFor(
+      () => {
+        expect(saves).toHaveBeenCalled();
+      },
+      { interval: 1 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(isOver).toBe(false);
+
+    saved.resolve(undefined);
+    await refreshed;
   });
 
   it("replaces a token the API refused before it expired", async () => {

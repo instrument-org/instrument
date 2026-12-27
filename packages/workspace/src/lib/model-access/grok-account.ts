@@ -130,6 +130,7 @@ const STORE = keyStore<StoreShape>({
   parse: (json) => StoreSchema.parse(json),
 });
 STORE.onDidAnyChange(() => {
+  scheduleGrokRefresh();
   publisher.publish("grokAccount.changed", null);
   publisher.publish("connections.changed", null);
   publisher.publish("models.changed", null);
@@ -299,7 +300,6 @@ export async function loadGrokAccounts({
 }: Pick<WorkspaceConfig, "keyFiles" | "noteSignedOut">): Promise<void> {
   tellSignedOut = noteSignedOut;
   await STORE.load(keyFiles);
-  scheduleGrokRefresh();
 }
 
 /**
@@ -332,7 +332,8 @@ function currentSetup(): GrokSignInSetup {
 async function loadSignInSetup(signal: AbortSignal): Promise<GrokSignInSetup> {
   const fetched = await fetchGrokSignInSetup(signal);
   if (fetched) {
-    getStore().set("signInSetup", fetched);
+    // Asked for again before the next sign-in, so one not saved costs nothing.
+    void getStore().set("signInSetup", fetched).catch(noop);
   }
   return fetched ?? currentSetup();
 }
@@ -342,12 +343,13 @@ async function loadSignInSetup(signal: AbortSignal): Promise<GrokSignInSetup> {
  * the registration) only when the stored one is still `spent`, the one the
  * caller read before it went out: undefined for an account not stored yet.
  * Otherwise a sign-in or sign-out replaced the grant while the request was
- * out, and its answer is dropped. Answers whether it wrote.
+ * out, and its answer is dropped. Answers whether it wrote, and fails where
+ * the write wasn't kept on disk (`KeyStore.set`).
  */
-function saveUnlessReplaced(
+async function saveUnlessReplaced(
   spent: Registration | undefined,
   next: null | Registration,
-): boolean {
+): Promise<boolean> {
   const id = spent?.id ?? next?.id;
   if (id === undefined) {
     return false;
@@ -365,7 +367,7 @@ function saveUnlessReplaced(
   }
   const store = getStore();
   const { [id]: _replaced, ...rest } = store.get("registrations");
-  store.set("registrations", next ? { ...rest, [id]: next } : rest);
+  await store.set("registrations", next ? { ...rest, [id]: next } : rest);
   return true;
 }
 
@@ -589,7 +591,7 @@ export async function checkGrokSubscriptions({
             tier === null
               ? undefined
               : await tierDisplayName(registration.accessToken ?? "");
-          saveUnlessReplaced(registration, {
+          await saveUnlessReplaced(registration, {
             ...registration,
             tier,
             ...(tierName && { tierName }),
@@ -599,6 +601,10 @@ export async function checkGrokSubscriptions({
         }
       }),
   );
+}
+
+function noop() {
+  // A change that wasn't saved is in the log.
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -629,6 +635,7 @@ export async function signInWithGrok({
   const { signal } = controller;
   try {
     pending = { controller };
+    await getStore().requireSavable();
     const setup = await loadSignInSetup(signal);
     const device = DeviceCodeSchema.parse(
       await postForm(
@@ -725,7 +732,7 @@ export async function signInWithGrok({
       );
       // Over whatever is stored now: the person's sign-in wins over any
       // answer still out for the tokens it replaces.
-      saveUnlessReplaced(registrationById(registration.id), registration);
+      await saveUnlessReplaced(registrationById(registration.id), registration);
       grantOf(registration.id).send({ type: "signedIn" });
       await checkGrokSubscriptions({ accountId: registration.id });
       // The person approved on xAI's page in a browser of their own; bring
@@ -782,7 +789,7 @@ function grantOf(id: string): Actor<typeof grantMachine> {
         endSession: (_, { accessToken }) => {
           const stored = registrationById(id);
           if (stored?.accessToken === accessToken) {
-            saveUnlessReplaced(stored, withoutTokens(stored));
+            void saveUnlessReplaced(stored, withoutTokens(stored)).catch(noop);
           }
         },
       },
@@ -866,10 +873,10 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
         AbortSignal.timeout(REFRESH_TIMEOUT_MS),
       ),
     );
-    return saveUnlessReplaced(
+    return (await saveUnlessReplaced(
       registration,
       registrationFromTokens(tokens, registration, registration),
-    )
+    ))
       ? "refreshed"
       : "replaced";
   } catch (error) {
@@ -878,7 +885,12 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
       UNUSABLE_REFRESH_CODES.has(error.code ?? "")
     ) {
       log.warn("Grok session ended; signing in again is required");
-      return saveUnlessReplaced(registration, withoutTokens(registration))
+      // Gone from memory whether or not that was saved: the next launch finds
+      // the spent token and ends the session again.
+      return (await saveUnlessReplaced(
+        registration,
+        withoutTokens(registration),
+      ).catch(() => true))
         ? "ended"
         : "replaced";
     }
@@ -898,7 +910,9 @@ async function forgetAndRevoke(id: string): Promise<{ revoked: boolean }> {
   if (!registration) {
     return { revoked: true };
   }
-  saveUnlessReplaced(registration, null);
+  // Not waited for: gone from memory at once, and one that couldn't be saved
+  // comes back at the next launch with the token this revokes.
+  void saveUnlessReplaced(registration, null).catch(noop);
   if (!registration.refreshToken) {
     return { revoked: true };
   }
@@ -990,7 +1004,7 @@ export async function replaceRefusedGrokToken(
   return holdsAnother();
 }
 
-/** Keep every account's token fresh; call once at startup. */
+/** Keep every account's token fresh, from the first read of them on. */
 export function scheduleGrokRefresh(): void {
   for (const registration of registrations()) {
     grantOf(registration.id);
@@ -1010,6 +1024,8 @@ export async function signOutOfGrok({
 }: {
   accountId: string;
 }): Promise<void> {
+  // An account whose removal isn't saved would be back at the next launch.
+  await getStore().requireSavable();
   if (!registrationById(accountId)) {
     return;
   }

@@ -690,7 +690,7 @@ export interface WorkspaceConfig {
    * and the host reads and writes whole as JSON text, each by its name in
    * the machine folder's `keys/`. `read` answers `none` for no file and
    * `unreadable` for one that can't be unsealed, and fails for one it
-   * couldn't read; `write` answers
+   * couldn't read, which the host then asks for again; `write` answers
    * whether the file was written, which it isn't without a keyring, the
    * file then left as it was. `canSave` says whether there is a keyring to
    * seal with. Absent, nothing is kept across launches.

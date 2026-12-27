@@ -117,6 +117,7 @@ const STORE = keyStore<StoreShape>({
   parse: (json) => StoreSchema.parse(json),
 });
 STORE.onDidAnyChange(() => {
+  scheduleRefresh();
   publisher.publish("chatgptAccount.changed", null);
   publisher.publish("connections.changed", null);
   publisher.publish("models.changed", null);
@@ -370,7 +371,6 @@ export async function loadChatGPTAccounts({
 }: Pick<WorkspaceConfig, "keyFiles" | "noteSignedOut">): Promise<void> {
   tellSignedOut = noteSignedOut;
   await STORE.load(keyFiles);
-  scheduleRefresh();
 }
 
 /**
@@ -398,7 +398,8 @@ function hostId(): string {
     return existing;
   }
   const created = `urn:uuid:${randomUUID()}`;
-  store.set("hostId", created);
+  // A sign-in saves the whole file again, this with it.
+  void store.set("hostId", created).catch(noop);
   return created;
 }
 
@@ -414,7 +415,8 @@ function currentSetup(): SignInSetup {
 async function loadSignInSetup(): Promise<SignInSetup> {
   const fetched = await fetchSignInSetup();
   if (fetched) {
-    getStore().set("signInSetup", fetched);
+    // Asked for again before the next sign-in, so one not saved costs nothing.
+    void getStore().set("signInSetup", fetched).catch(noop);
   }
   return fetched ?? currentSetup();
 }
@@ -426,12 +428,13 @@ async function loadSignInSetup(): Promise<SignInSetup> {
  * Otherwise the grant was replaced while the request was out (a sign-out
  * removed it, or a sign-in brought new tokens), the answer describes a grant
  * that is gone, and writing it would bring back tokens the user signed out of
- * or overwrite the ones they just signed in with. Answers whether it wrote.
+ * or overwrite the ones they just signed in with. Answers whether it wrote,
+ * and fails where the write wasn't kept on disk (`KeyStore.set`).
  */
-function saveUnlessReplaced(
+async function saveUnlessReplaced(
   spent: Registration | undefined,
   next: null | Registration,
-): boolean {
+): Promise<boolean> {
   const id = spent?.id ?? next?.id;
   if (id === undefined) {
     return false;
@@ -451,7 +454,7 @@ function saveUnlessReplaced(
   }
   const store = getStore();
   const { [id]: _replaced, ...rest } = store.get("registrations");
-  store.set("registrations", next ? { ...rest, [id]: next } : rest);
+  await store.set("registrations", next ? { ...rest, [id]: next } : rest);
   return true;
 }
 
@@ -507,17 +510,17 @@ export function signInWithChatGPT({
   /** Where the browser comes back to, on main's sign-in callback server. */
   redirectURI: string;
 }): Promise<ChatGPTSignInResult> {
-  const target = accountId ? registrationById(accountId) : undefined;
-  const grant = target ? grantOf(target.id) : undefined;
+  const grant =
+    accountId && registrationById(accountId) ? grantOf(accountId) : undefined;
   signInOpensIn = opensIn;
   const promise = signIns.start(({ received, state }) => {
     grant?.send({ type: "signInStarted" });
     return runSignIn({
+      accountId,
       opensIn,
       received,
       redirectURI,
       state,
-      target,
     }).finally(() => {
       // A sign-in that landed has told its grant; this one ended without.
       grant?.send({ type: "signInEnded" });
@@ -561,7 +564,8 @@ function registrationFromTokens(
 }
 
 function noop() {
-  // A refresh still running past its wait is left to finish on its own.
+  // A refresh still running past its wait is left to finish on its own, and
+  // a change that wasn't saved is in the log.
 }
 
 async function postToken(tokenUrl: string, form: Record<string, string>) {
@@ -579,22 +583,23 @@ async function postToken(tokenUrl: string, form: Record<string, string>) {
 }
 
 async function runSignIn({
+  accountId,
   opensIn,
   received,
   redirectURI,
   state,
-  target,
 }: {
+  accountId: string | undefined;
   opensIn: PlanSignInOpensIn;
   received: Promise<null | URLSearchParams>;
   redirectURI: string;
   state: string;
-  target: Registration | undefined;
 }): Promise<ChatGPTSignInResult> {
   // A sign-in given up while the setup was on its way opens no browser. The
   // timeout's rejection is caught here as well as below, where it is reported.
+  // Nor does one whose account couldn't be saved.
   const setup = await Promise.race([
-    loadSignInSetup(),
+    getStore().requireSavable().then(loadSignInSetup),
     received.then(
       () => undefined,
       () => undefined,
@@ -603,6 +608,7 @@ async function runSignIn({
   if (!setup) {
     return { outcome: "canceled" };
   }
+  const target = accountId ? registrationById(accountId) : undefined;
   const clientId = target?.clientId ?? setup.dynamicClientId;
   const nonce = base64url(randomBytes(32));
   const verifier = base64url(randomBytes(32));
@@ -705,7 +711,7 @@ async function runSignIn({
   );
   // Over whatever is stored now: the user's sign-in wins over any answer
   // still out for the tokens it replaces.
-  saveUnlessReplaced(registrationById(registration.id), registration);
+  await saveUnlessReplaced(registrationById(registration.id), registration);
   grantOf(registration.id).send({ type: "signedIn" });
   const account = accountStatus(registration, registrations());
   if (account.state === "signed-out") {
@@ -748,7 +754,7 @@ function grantOf(id: string): Actor<typeof grantMachine> {
         endSession: (_, { accessToken }) => {
           const stored = registrationById(id);
           if (stored?.accessToken === accessToken) {
-            saveUnlessReplaced(stored, withoutTokens(stored));
+            void saveUnlessReplaced(stored, withoutTokens(stored)).catch(noop);
           }
         },
       },
@@ -868,7 +874,7 @@ export async function replaceRefusedToken(
   return holdsAnother();
 }
 
-/** Keep every account's token fresh; call once at startup. */
+/** Keep every account's token fresh, from the first read of them on. */
 export function scheduleRefresh(): void {
   for (const registration of registrations()) {
     grantOf(registration.id);
@@ -921,6 +927,8 @@ export async function signOutOfChatGPT({
 }: {
   accountId: string;
 }): Promise<{ revoked: boolean }> {
+  // An account whose removal isn't saved would be back at the next launch.
+  await getStore().requireSavable();
   if (!registrationById(accountId)) {
     return { revoked: true };
   }
@@ -943,7 +951,9 @@ async function forgetAndRevoke(id: string): Promise<{ revoked: boolean }> {
   if (!registration) {
     return { revoked: true };
   }
-  saveUnlessReplaced(registration, null);
+  // Not waited for: gone from memory at once, and one that couldn't be saved
+  // comes back at the next launch with the token this revokes.
+  void saveUnlessReplaced(registration, null).catch(noop);
   if (!registration.refreshToken) {
     return { revoked: true };
   }
@@ -985,10 +995,10 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
       refresh_token: registration.refreshToken,
       resource,
     });
-    return saveUnlessReplaced(
+    return (await saveUnlessReplaced(
       registration,
       registrationFromTokens(tokens, registration, registration),
-    )
+    ))
       ? "refreshed"
       : "replaced";
   } catch (error) {
@@ -997,7 +1007,12 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
       UNUSABLE_REFRESH_CODES.has(error.code ?? "")
     ) {
       log.warn("ChatGPT session ended; signing in again is required");
-      return saveUnlessReplaced(registration, withoutTokens(registration))
+      // Gone from memory whether or not that was saved: the next launch finds
+      // the spent token and ends the session again.
+      return (await saveUnlessReplaced(
+        registration,
+        withoutTokens(registration),
+      ).catch(() => true))
         ? "ended"
         : "replaced";
     }

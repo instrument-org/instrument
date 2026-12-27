@@ -14,7 +14,11 @@ import {
 import { readDocuments, type ReadDocument } from "../document-text/pool";
 import { counted, listed, quoted } from "../office-text/phrases";
 import { RG_DISK_PATH } from "../ripgrep";
-import { filePresence } from "../workspace-files";
+import {
+  type CloudFileChecks,
+  filePresence,
+  keptByNameOnly,
+} from "../workspace-files";
 import {
   hostPathOf,
   reachedPath,
@@ -37,6 +41,12 @@ const AROUND_MATCH = 120;
 /** Names given of the files not looked inside, per reason. */
 const NAMES_SHOWN = 5;
 const PROGRESS_EVERY_MS = 5000;
+
+/** From the file's own stats: the app's checks are not to be had in the shell's process. */
+const CLOUD_CHECKS: CloudFileChecks = {
+  cloudServiceOf: () => undefined,
+  isDataless: (_file, stats) => keptByNameOnly(stats),
+};
 
 class UsageError extends Error {}
 
@@ -232,7 +242,7 @@ async function readAll(
         return undefined;
       }
       try {
-        const presence = await filePresence(reached.hostPath);
+        const presence = await filePresence(reached.hostPath, CLOUD_CHECKS);
         // Reading one would download it, a whole folder's worth at a time.
         if (presence.kind === "in-cloud") {
           passOver(
@@ -247,8 +257,14 @@ async function readAll(
           return undefined;
         }
         return { bytes: await ctx.fs.readFileBuffer(resolved), filePath: file };
-      } catch {
-        passOver(passedOver, "that could not be opened", file);
+      } catch (error) {
+        const code =
+          error instanceof Error && "code" in error ? error.code : error;
+        passOver(
+          passedOver,
+          `that could not be opened (${String(code)})`,
+          file,
+        );
         return undefined;
       }
     },

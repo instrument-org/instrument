@@ -398,6 +398,15 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
       trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,
+      documentReader: {
+        wasmPath: getResourcePath("vendor", "pdfium.wasm"),
+        workerPath: path.join(
+          app.getAppPath(),
+          "out",
+          "main",
+          "document-text-worker.js",
+        ),
+      },
       uvBinPath: getUvBinPath(),
       uutilsDir: getUutilsDir(),
       uutilsOutsideSandbox: true,

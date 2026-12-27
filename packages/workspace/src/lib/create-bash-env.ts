@@ -75,6 +75,8 @@ import { createActivityCommand } from "./shell-commands/activity";
 import { createLocationCommand } from "./shell-commands/location";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
+import { DOCUMENTS_COMMAND } from "../model-text/commands/documents-command";
+import { createDocumentsCommand } from "./shell-commands/documents";
 import { createDuCommand } from "./shell-commands/du";
 import { createFfmpegCommand, FFMPEG_COMMAND } from "./shell-commands/ffmpeg";
 import {
@@ -570,6 +572,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     factory: ({ chatId }) => createDarklineCommand(chatId),
     listInDescription: true,
     name: DARKLINE_COMMAND.name,
+  },
+  {
+    description: DOCUMENTS_COMMAND.description,
+    factory: ({ layout }) => createDocumentsCommand(layout),
+    listInDescription: true,
+    name: DOCUMENTS_COMMAND.name,
   },
   {
     description: OFFICE_COMMAND.description,

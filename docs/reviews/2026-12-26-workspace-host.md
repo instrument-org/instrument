@@ -173,10 +173,11 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### T. Wave 2 Nits (data, browser, pictures, and docs)
 
-- Status: open
+- Status: fixed
 - Severity: Nit
 - Where: [refused-files.ts:119](/packages/workspace/src/lib/refused-files.ts#L119), [browser-events.ts:84](/packages/workspace/src/lib/browser-events.ts#L84), [run-job.ts:89](/packages/workspace/src/lib/pictures/run-job.ts#L89), [png.ts:266](/packages/workspace/src/lib/pictures/png.ts#L266), [threat-model.md:70](/docs/architecture/threat-model.md#L70)
 - What: (1) `isRefusedByName` compares raw `root.length` instead of `opened(root).length` (20-char skew on macOS `/System/Volumes/Data`). (2) `browser-events.ts:84` passes abort rejections to `captureException` without checking `!stopped.signal.aborted`. (3) `runPictureJob` leaks the `waiting` entry and worker `ref()` if `thread.postMessage` throws synchronously. (4) `chunksOf` pushes truncated `whole` slices when `at + 12 + length > bytes.length`, and `pngIccProfile` calls `zlib.inflateSync` without bounds check or `try/catch`. (5) `docs/architecture/threat-model.md:70` still states window pictures are blanked in the main process, whereas `window-picture.ts:143-155` now fetches raw pixels into the workspace host and blanks them in the host's picture worker.
+- Note: (1), (3) and (5) fixed. (2) is not a defect: the host's `whenTargetDestroyed` never settles once its signal aborts (`browserFromMain`), so no abort reaches the report. (4) is left as it is: the only PNGs read are captures Chromium has just encoded, and one cut short fails in `pngRows` whatever these two answer.
 
 ## Confirmed tradeoffs
 

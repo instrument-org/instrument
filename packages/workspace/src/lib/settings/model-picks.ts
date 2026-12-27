@@ -24,7 +24,7 @@ import {
   updateJsonRecord,
 } from "../json-record-file";
 import { deviceHeldIn } from "../launch/launch-device-id";
-import { type DeviceId } from "../records/device-id";
+import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { report } from "../reporter";
 import { withUnknownFieldsOf } from "../synced-store/synced-record";
 import { type SyncedStore } from "../synced-store/synced-store";
@@ -34,6 +34,7 @@ import {
   modelPickIn,
   modelPickKey,
   ModelPickSchema,
+  modelPicksPrefix,
   saveModelPick,
   settingsStore,
 } from "./settings-store";
@@ -103,6 +104,13 @@ interface ModelInUse {
   model: AIGatewayModelURI.Type;
 }
 
+/** A model somebody picked on another of the workspace's computers, and when. */
+interface PickElsewhere {
+  at: Date;
+  device: DeviceId;
+  pick: ModelPick;
+}
+
 /** The workspace the models are of, and where this computer keeps its own of it. */
 interface Place {
   deviceId: DeviceId;
@@ -128,9 +136,15 @@ interface Place {
  * is read, or a model is picked, the one the store has is used, or the old
  * file's where only the action log cannot be read.
  *
+ * What was picked on the workspace's other computers is only read here
+ * (`pickedElsewhere`), for `followedModel` to start a computer with none of
+ * its own on.
+ *
  * Changes run one at a time, in the order they were asked for.
  */
 class ModelPicks {
+  /** Whether every other computer's picks were read here since the store opened, which then hears of each change to them. */
+  #isElsewhereRead = false;
   #isStopped = false;
   /** Each kind as it is used, one of `#unread` with what the store or the old file has alone. */
   readonly #kept = new Map<ModelKind, KeptModel>();
@@ -140,6 +154,8 @@ class ModelPicks {
   readonly #replaced = new Map<ModelKind, KeptModel>();
   /** The last failure reported, so one that stands is said once. */
   #reported: string | undefined;
+  /** The store, once it is open, as the picks made elsewhere are read from it. */
+  #store: { stop: () => void; synced: SyncedStore } | undefined;
   #timer: NodeJS.Timeout | undefined;
   /** The kinds whose files here were not read yet. */
   readonly #unread = new Set(kinds());
@@ -239,6 +255,47 @@ class ModelPicks {
   }
 
   /**
+   * What a person, or a sign-in they made, picked on the workspace's other
+   * computers, the newest first: as much of it as is read here, and none
+   * until the store is open.
+   */
+  pickedElsewhere(kind: ModelKind): PickElsewhere[] {
+    const store = this.#store?.synced;
+    const prefix = modelPicksPrefix(kind);
+    return [...(store?.entries(prefix).keys() ?? [])]
+      .flatMap((key) => {
+        const device = DeviceIdSchema.safeParse(key.slice(prefix.length));
+        const at = store?.changedAt(key);
+        const pick = store && modelPickIn(store, key);
+        return device.success &&
+          device.data !== this.#place.deviceId &&
+          at &&
+          typeof pick === "object" &&
+          pick.by !== "unknown"
+          ? [{ at, device: device.data, pick }]
+          : [];
+      })
+      .toSorted((a, b) => b.at.getTime() - a.at.getTime());
+  }
+
+  /**
+   * Settles once every other computer's picks are read here, or the wait
+   * for them (`SyncedStore.caughtUp`) is over. A store that can't be opened
+   * is `settle`'s to report.
+   */
+  async readElsewhere(): Promise<void> {
+    if (this.#isElsewhereRead) {
+      return;
+    }
+    try {
+      await (await this.#openStore()).caughtUp();
+      this.#isElsewhereRead = true;
+    } catch {
+      // What is here by now is what there is to go on.
+    }
+  }
+
+  /**
    * Takes what is still in the old files, brings the store and
    * `agent-state.json` together, and tries again after a while where one of
    * them fails.
@@ -246,7 +303,13 @@ class ModelPicks {
   async settle(): Promise<void> {
     try {
       await this.#inTurn(async () => {
-        await eachOf([() => this.#read(), () => this.#bringTogether()]);
+        await eachOf([
+          () => this.#read(),
+          () => this.#bringTogether(),
+          async () => {
+            await this.#openStore();
+          },
+        ]);
       });
     } catch (error) {
       this.#report(error);
@@ -298,6 +361,7 @@ class ModelPicks {
   stop(): void {
     this.#isStopped = true;
     clearTimeout(this.#timer);
+    this.#store?.stop();
   }
 
   /**
@@ -419,6 +483,23 @@ class ModelPicks {
     return deviceId !== undefined && deviceId !== this.#place.deviceId;
   }
 
+  /** Opens the store, and hears from then on what is picked elsewhere. */
+  async #openStore(): Promise<SyncedStore> {
+    const synced = await settingsStore();
+    if (synced !== this.#store?.synced && !this.#isStopped) {
+      this.#store?.stop();
+      this.#isElsewhereRead = false;
+      this.#store = {
+        stop: synced.subscribe((keys) => {
+          this.#sayPickedElsewhere(keys);
+        }),
+        synced,
+      };
+      this.#sayPickedElsewhere(new Set(synced.entries().keys()));
+    }
+    return synced;
+  }
+
   /** Reads the kinds not read yet, each on its own, then fails where one could not be. */
   async #read(): Promise<void> {
     if (this.#unread.size === 0) {
@@ -472,6 +553,21 @@ class ModelPicks {
     if (said !== this.#reported) {
       this.#reported = said;
       report(error, { area: "settings" });
+    }
+  }
+
+  /** Says a kind changed where one of `keys` is another computer's pick of it and this one has none in use. */
+  #sayPickedElsewhere(keys: ReadonlySet<string>): void {
+    for (const kind of kinds()) {
+      const own = modelPickKey(kind, this.#place.deviceId);
+      if (
+        !this.inUse(kind) &&
+        [...keys].some(
+          (key) => key !== own && key.startsWith(modelPicksPrefix(kind)),
+        )
+      ) {
+        publisher.publish(KINDS[kind].changed, null);
+      }
     }
   }
 

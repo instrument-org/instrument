@@ -1,5 +1,5 @@
 import { computerName } from "../chat/asks";
-import { DEVICE_IN_USE_MS, readDeviceFile } from "../records/device-file";
+import { mayDeviceBeInUse } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -39,10 +39,7 @@ export async function computersConnectedOn(
   const isInUse = (device: DeviceId) => {
     let answer = inUse.get(device);
     if (answer === undefined) {
-      answer = readDeviceFile({ device, devicesDir }).then((file) => {
-        const seenAt = Date.parse(file?.seenAt ?? "");
-        return Number.isNaN(seenAt) || now - seenAt <= DEVICE_IN_USE_MS;
-      });
+      answer = mayDeviceBeInUse({ device, devicesDir }, now);
       inUse.set(device, answer);
     }
     return answer;

@@ -201,6 +201,19 @@ function isDeviceInUse(file: DeviceFile, now = Date.now()): boolean {
 }
 
 /**
+ * Whether a computer whose own files are here may still use the workspace:
+ * its `seenAt` is within `DEVICE_IN_USE_MS`, or its `device.json` is not
+ * here yet or says nothing of when.
+ */
+export async function mayDeviceBeInUse(
+  place: { device: DeviceId; devicesDir: string },
+  now = Date.now(),
+): Promise<boolean> {
+  const seenAt = Date.parse((await readDeviceFile(place))?.seenAt ?? "");
+  return Number.isNaN(seenAt) || now - seenAt <= DEVICE_IN_USE_MS;
+}
+
+/**
  * Every device using the workspace (`isDeviceInUse`) with its file, in the
  * order of their folders' names. A device whose file is not there yet or
  * cannot be read is left out.

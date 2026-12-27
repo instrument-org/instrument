@@ -87,7 +87,7 @@ describe("the image model an image is made with, with none set", () => {
   it("is the app's first pick, set once as the app's change", async () => {
     connected = [OURS, GROK_A];
     // Shown before it is needed, and not set for that.
-    expect(effectiveMediaModelURI(KIND)).toBe(grokImage("grok-a"));
+    expect(await effectiveMediaModelURI(KIND)).toBe(grokImage("grok-a"));
     expect(modelPicks().inUse(KIND)).toBeUndefined();
 
     const [first, second] = await Promise.all([

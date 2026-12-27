@@ -7,7 +7,9 @@ import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { loadModelPicks, modelPicks } from "../settings/model-picks";
-import { closeHeldStores } from "../synced-store/held-stores";
+import { DEVICE_B } from "../records/test-records";
+import { modelPickKey, saveModelPick } from "../settings/settings-store";
+import { closeHeldStores, heldStore } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import { connectAccount } from "./account-check";
@@ -19,6 +21,8 @@ type Provider = "claude-account" | "instrument" | "openrouter";
 const state = vi.hoisted(() => ({
   connected: [] as string[],
   failing: [] as string[],
+  /** The model followed from another computer, each time one was looked for. */
+  followed: [] as (string | undefined)[],
   isMarkUnreadable: false,
   isMarkUnwritable: false,
   isPlatformSilent: false,
@@ -45,6 +49,17 @@ vi.mock(import("../json-record-file"), async (importOriginal) => {
       state.isMarkUnwritable && "defaultModelSignInChange" in (change({}) ?? {})
         ? Promise.reject(new Error("Held"))
         : original.updateJsonRecord(file, change),
+  };
+});
+vi.mock(import("./followed-model"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    followedModel: async (...asked) => {
+      const followed = await original.followedModel(...asked);
+      state.followed.push(followed?.model);
+      return followed;
+    },
   };
 });
 vi.mock(import("../check-account"), async (importOriginal) => ({
@@ -141,6 +156,7 @@ const previous = getWorkspaceConfig();
 beforeEach(async () => {
   state.connected = [];
   state.failing = [];
+  state.followed = [];
   state.isMarkUnreadable = false;
   state.isMarkUnwritable = false;
   state.isPlatformSilent = false;
@@ -371,6 +387,36 @@ describe("what moves the default model", () => {
 
     expect(defaultURI()).toBe(after);
     expect(state.reported).toEqual([]);
+  });
+
+  it("fills it once the model followed from another computer can't run here, while setup asks too", async () => {
+    const there = await heldStore("settings", {
+      device: DEVICE_B,
+      rootDir: getWorkspaceConfig().rootDir,
+    });
+    const pickedThere = async (uri: string) => {
+      await saveModelPick(there, modelPickKey("chat-model", DEVICE_B), {
+        by: "person",
+        model: uri,
+      });
+      await (await heldStore("settings")).look();
+      publisher.publish("defaultModel.changed", null);
+    };
+    state.connected = ["openrouter"];
+    readClaude();
+    await modelPicks().readElsewhere();
+    await pickedThere(keyModel.uri);
+    start({ setupAsks: true });
+    await vi.waitFor(() => {
+      expect(state.followed).toContain(keyModel.uri);
+    });
+    expect(defaultURI()).toBeUndefined();
+
+    await pickedThere(sonnet.uri);
+    await vi.waitFor(() => {
+      expect(defaultURI()).toBe(keyModel.uri);
+    });
+    expect(modelPicks().inUse("chat-model")?.from).toBe("app");
   });
 
   it("sets an image and a video model at the start where none is stored", async () => {

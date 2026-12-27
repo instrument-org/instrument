@@ -55,6 +55,15 @@ export function followAgentDownloadsFolders(): void {
   );
 }
 
+/** Where what an agent starts in a page goes (`agentDownloadsFolder`), before it is checked or made. */
+export function agentDownloadsFolderNamed(
+  targetId: BrowserTargetId,
+): string | undefined {
+  return (
+    agentDownloadsFolders.get(targetId) ?? sessionOfPage(targetId)?.downloadsTo
+  );
+}
+
 /**
  * The downloads folder of the chat whose session last acted in the tab a
  * page draws, or while the workspace has named none, of the one the page was
@@ -69,8 +78,7 @@ export function followAgentDownloadsFolders(): void {
 export function agentDownloadsFolder(
   targetId: BrowserTargetId,
 ): string | undefined {
-  const folder =
-    agentDownloadsFolders.get(targetId) ?? sessionOfPage(targetId)?.downloadsTo;
+  const folder = agentDownloadsFolderNamed(targetId);
   if (folder === undefined) {
     return undefined;
   }

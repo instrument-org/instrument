@@ -42,6 +42,8 @@ type Navigated = () => Promise<{
 const main = vi.hoisted(() => ({
   /** The groups every window shares, as main keeps them. */
   groups: {} as Record<string, unknown>,
+  /** What is told as the groups are kept. */
+  groupsKept: new Set<() => void>(),
   /** The pages with a guest up, each with what hears it. */
   guests: new Map<string, EventEmitter>(),
   /** The pages a tab's guest was made for in main, by the tab's id. */
@@ -77,6 +79,10 @@ vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
   isGroupInClosedWindow: () => false,
   isGroupWaitingForWindow: () => false,
   keptTabsOf: () => ({ groups: main.groups, own: {} }),
+  onTabGroupsKept: (listener: () => void) => {
+    main.groupsKept.add(listener);
+    return () => main.groupsKept.delete(listener);
+  },
 }));
 vi.mock("@/electron-main/stores/workspace/serve-tab-asks", async () => {
   const { outcomeOfAsk, tabMembersIn: membersIn } =
@@ -528,5 +534,31 @@ describe("a page an agent opened that was a file to download", () => {
     expect(chatsTabs()).toEqual(["chat-tab", tabId]);
     expect(JSON.stringify(main.groups)).toContain('"href":"/settings"');
     expect(JSON.stringify(main.groups)).not.toContain(FILE_AT);
+  });
+
+  it("is kept until its window gives it the tab that closes", async () => {
+    main.groups = withTabs([chatTab]);
+
+    await becomesDownload();
+    expect(pagesUp()).toEqual([targetId]);
+    main.groups = withTabs([chatTab, pageTab]);
+    for (const kept of main.groupsKept) {
+      kept();
+    }
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(chatsTabs()).toEqual(["chat-tab"]);
+    expect(pagesUp()).toEqual([]);
+    expect(main.groupsKept.size).toBe(0);
+  });
+
+  it("closes with none where no tab comes for it", async () => {
+    main.groups = withTabs([chatTab]);
+
+    await becomesDownload();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(pagesUp()).toEqual([]);
+    expect(main.groupsKept.size).toBe(0);
   });
 });

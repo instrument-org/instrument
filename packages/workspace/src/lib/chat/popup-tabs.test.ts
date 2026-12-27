@@ -4,6 +4,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { noteTabCommand, noteTabPages, takePopups } from "../tab-activity";
+import { notePageDownload, pageDownloadsNote } from "./page-downloads";
 import { notePageOpenedTab } from "./popup-tabs";
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
@@ -73,6 +74,25 @@ describe("a popup a page opened", () => {
     ]);
     expect(opened.map(({ id }) => id)).toEqual([inTab, withNone]);
     expect(clocked).toEqual([withNone]);
+  });
+
+  it("has its downloads told to the session that opened it from the person's tab", () => {
+    const tabId = browserTargetOf(StoreId.newTabId());
+    const session = StoreId.newSessionId();
+    noteTabCommand(
+      { tabId, targetId: tabId },
+      { chatId: CHAT, sessionId: session },
+    );
+    const popup = StoreId.newTabId();
+    notePageOpenedTab(tabId, { tabId: popup, url: "https://example.com/a" });
+
+    // Main names no session with it, the person's tab having been opened for none.
+    notePageDownload(browserTargetOf(popup), "d1", {
+      path: "/w/downloads/a.csv",
+      state: "completed",
+    });
+
+    expect(pageDownloadsNote({ sessionId: session })).toContain("a.csv");
   });
 
   it("is the person's where its page is no session's", () => {

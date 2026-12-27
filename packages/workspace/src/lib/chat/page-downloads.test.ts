@@ -9,7 +9,12 @@ import {
 } from "../../test/helpers/mock-chat-config";
 import { browserTargetOf } from "../../types";
 import { shellPath } from "../shell-path";
-import { noteTabCommand, noteTabPages } from "../tab-activity";
+import {
+  noteTabCommand,
+  noteTabPages,
+  owePopup,
+  takePopups,
+} from "../tab-activity";
 import {
   agentDownloadsFolders,
   notePageDownload,
@@ -175,5 +180,16 @@ describe("a file that was all there was at a page's address, whose tab closes", 
     expect(first).toBe(line(tab));
     expect(told(by.sessionId)).not.toContain("closed");
     expect(forgotten).toContain(tab);
+  });
+
+  it("is a popup its session was not told of, which it then never is", () => {
+    const tab = newTab();
+    const by = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+    owePopup(by.sessionId, { from: "opener", tabId: tab, url: "about:blank" });
+
+    notePageDownload(tab, "d1", { by, ...download("running") });
+
+    expect(told(by.sessionId)).not.toContain(tab);
+    expect(takePopups(by.sessionId)).toEqual([]);
   });
 });

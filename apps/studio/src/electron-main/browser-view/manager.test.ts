@@ -39,7 +39,10 @@ import {
 } from "./page-sessions";
 import { SPARE_DELAY_MS } from "./spare-guests";
 import { lastAgentWork } from "./agent-work";
-import { notePersonUsedTab } from "./workspace-browser";
+import {
+  agentDownloadsFolderNamed,
+  notePersonUsedTab,
+} from "./workspace-browser";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
@@ -69,6 +72,8 @@ vi.mock("./page-dialogs", () => ({
 // What the in-app browser tells the workspace, which none here has started.
 vi.mock(import("./workspace-browser"), async (importOriginal) => ({
   ...(await importOriginal()),
+  // The downloads folder of the chat whose session last acted in each tab.
+  agentDownloadsFolderNamed: vi.fn(() => undefined),
   notePersonUsedTab: vi.fn(),
 }));
 // Which chat's agent opened each tab, as the tabs are kept.
@@ -975,11 +980,68 @@ describe("getBrowserViewManager", () => {
       ]);
       const popup = place.mock.calls[0]?.[0].tabId;
       expect(popup && sessionOfPage(browserTargetOf(popup))).toEqual(session);
+      expect(popup && openingOfPage(browserTargetOf(popup))).toEqual({
+        address: url,
+      });
       expect(publisher.publish).not.toHaveBeenCalledWith(
         "browser.open-in-new-tab",
         expect.anything(),
       );
     });
+
+    it.each([
+      { by: "an agent", isAgents: true },
+      { by: "the person", isAgents: false },
+    ])(
+      "notes the folder and address of a tab $by opens from the person's page only as an agent's",
+      async ({ isAgents }) => {
+        const hostId = isAgents ? 1258 : 1259;
+        const host = Object.assign(hostWith(hostId), {
+          isDestroyed: () => true,
+          isFocused: () => false,
+        });
+        const manager = getBrowserViewManager();
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: hostId })
+          .catch(() => undefined);
+        const { guest } = attachGuest(host, targetId, hostId * 10);
+        guests.track(guest as unknown as WebContents, "webview");
+        const folder = path.join("chat", "downloads");
+        vi.mocked(agentDownloadsFolderNamed).mockReturnValue(folder);
+        onTestFinished(() => {
+          vi.mocked(agentDownloadsFolderNamed).mockReset();
+        });
+        if (isAgents) {
+          void manager.browser
+            .sendCommand(targetId, "DOM.focus", {})
+            .catch(() => undefined);
+          await vi.advanceTimersByTimeAsync(100);
+        }
+        vi.mocked(publisher.publish).mockClear();
+        const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+        const url = "https://example.com/report.pdf";
+        openFromPage({
+          disposition: "new-window",
+          features: "noopener,width=600,height=400",
+          frameName: "",
+          url,
+        });
+
+        const sent = vi
+          .mocked(publisher.publish)
+          .mock.calls.find(([event]) => event === "browser.open-in-new-tab");
+        const { tabId } = sent?.[1] as { tabId?: StoreId.Tab };
+        const popup = tabId && browserTargetOf(tabId);
+        expect(sent).toBeDefined();
+        expect(popup && openingOfPage(popup)).toEqual(
+          isAgents ? { address: url } : undefined,
+        );
+        expect(popup && sessionOfPage(popup)).toEqual(
+          isAgents ? { downloadsTo: folder } : undefined,
+        );
+      },
+    );
 
     it("counts a page as opening until it shows one or is sent elsewhere", () => {
       const host = hostWith(1260);

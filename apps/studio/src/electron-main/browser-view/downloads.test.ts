@@ -1553,9 +1553,11 @@ describe("a page an agent asked for at an address", () => {
 
   /** A download starting in a page sent to its address a minute ago. */
   function opened({
+    address = ADDRESS,
     becameDownload,
     isShown = false,
   }: {
+    address?: string;
     becameDownload?: (ended: Promise<void>) => void;
     isShown?: boolean;
   } = {}) {
@@ -1563,7 +1565,7 @@ describe("a page an agent asked for at an address", () => {
     const entry = makeEntry(browserTargetOf(StoreId.newTabId()));
     entry.lastAgentCommandAt = Date.now() - 60_000;
     notePageOpening(entry.targetId, {
-      address: ADDRESS,
+      address,
       ...(becameDownload === undefined ? {} : { becameDownload }),
     });
     if (isShown) {
@@ -1628,6 +1630,14 @@ describe("a page an agent asked for at an address", () => {
     expect(noted).toEqual([
       { closedTab: true, opening: ADDRESS, path: savedAt, state: "running" },
       { opening: ADDRESS, path: savedAt, state: "completed" },
+    ]);
+  });
+
+  it("is named by the file's address where a page opened it blank and sent it on", () => {
+    const { item, noted } = opened({ address: "about:blank" });
+
+    expect(noted).toEqual([
+      expect.objectContaining({ opening: item.getURLChain()[0] }),
     ]);
   });
 

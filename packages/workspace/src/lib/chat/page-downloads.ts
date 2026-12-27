@@ -8,7 +8,9 @@ import { report } from "../reporter";
 import {
   actsIn,
   forgetTab,
+  isPopupOwed,
   pagesOfActedTabs,
+  sessionOfPopup,
   tabOfPage,
 } from "../tab-activity";
 import { workDir } from "../work-dir";
@@ -16,7 +18,7 @@ import { forgetOpenedTabs } from "./chat-tabs";
 
 /** A download a page an agent drives started, as the session is told of it. */
 interface PageDownload {
-  /** The tab that closed with nothing but the file to show. */
+  /** The tab that closed with nothing but the file to show, where the session may know of it. */
   closedTab?: string;
   /** The tab whose page started it, by the id agents name it by where a command or list named it, else the page's. */
   from: string;
@@ -78,7 +80,8 @@ export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
  * the app's for the download, which ties its end to its beginning.
  * `opening` is the address of a page that is not kept
  * (`PageDownload.opening`), whose tab, where it had one, closes
- * (`closedTab`).
+ * (`closedTab`): it is named as it closes, unless it is a popup's the session
+ * was not told of, which it no longer is.
  */
 export function notePageDownload(
   from: BrowserTargetId,
@@ -98,10 +101,11 @@ export function notePageDownload(
   },
 ): void {
   const tabId = tabOfPage(from);
-  const driver = actsIn(tabId)[0] ?? by;
+  const driver = actsIn(tabId)[0] ?? sessionOfPopup(tabId) ?? by;
   if (!driver) {
     return;
   }
+  const isTabKnown = closedTab && !isPopupOwed(tabId);
   if (closedTab) {
     forgetTab(tabId);
     forgetOpenedTabs(driver.chatId, new Set([tabId])).catch(report);
@@ -109,7 +113,7 @@ export function notePageDownload(
   const downloads =
     owed.get(driver.sessionId) ?? new Map<string, PageDownload>();
   // Told once with the rest, so kept as the file ends before it was.
-  const closed = closedTab ? tabId : downloads.get(id)?.closedTab;
+  const closed = isTabKnown ? tabId : downloads.get(id)?.closedTab;
   downloads.set(id, {
     ...(closed === undefined ? {} : { closedTab: closed }),
     from: tabId,

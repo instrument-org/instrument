@@ -4,8 +4,12 @@ import { type PageToOpen } from "@instrument-org/workspace/workspace-host-protoc
 /** How many pages' sessions are kept; the ones opened longest ago go first past it. */
 const KEPT = 1024;
 
-/** The session of a chat a page was opened for, and where what it downloads goes. */
-type PageSession = Pick<PageToOpen, "by" | "downloadsTo">;
+/**
+ * The session of a chat a page was opened for, and where what it downloads
+ * goes. The folder alone for what an agent's click opened from a page of the
+ * person's, whose session the host knows.
+ */
+type PageSession = Partial<Pick<PageToOpen, "by" | "downloadsTo">>;
 
 /**
  * The session each page main opened for one belongs to, and each page such a
@@ -36,8 +40,9 @@ export function sessionOfPage(
   return sessions.get(targetId);
 }
 
-/** A page an agent sent to an address, until it has shown anything. */
+/** A page an agent, or a page of its, sent to an address, until it has shown anything. */
 interface PageOpening {
+  /** Where it was sent; blank for a popup its opener sends on after. */
   address: string;
   /**
    * Told as the file has a place, with what settles once its download has
@@ -82,7 +87,7 @@ export function notePageSentTo(
   }
 }
 
-/** Where a page that has shown nothing was sent by an agent. */
+/** Where a page that has shown nothing was sent, by an agent or a page of its. */
 export function openingOfPage(
   targetId: BrowserTargetId,
 ): PageOpening | undefined {

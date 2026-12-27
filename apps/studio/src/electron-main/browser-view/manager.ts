@@ -166,6 +166,7 @@ import {
 import { isAgentInput, isAgentKey } from "./agent-input";
 import { lastAgentWork, noteAgentWork } from "./agent-work";
 import {
+  notePageOpening,
   notePageSentTo,
   notePageSession,
   notePageShown,
@@ -184,6 +185,7 @@ import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
+  agentDownloadsFolderNamed,
   followAgentDownloadsFolders,
   notePageOpenedTab,
   notePersonUsedTab,
@@ -1139,7 +1141,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (newTab && byAgent && mayOpenFromPage(newTab.url)) {
         const { url } = newTab;
         const { tabId = StoreId.newTabId() } = signInTab(url);
-        opensForAgent(targetId, tabId);
+        opensForAgent(targetId, { tabId, url });
         if (place) {
           place({ isLoaded: false, tabId, url });
           return response;
@@ -1838,12 +1840,23 @@ function createBrowserViewManager(): BrowserViewManager {
     }
   }
 
-  /** A page an agent's page opens as `tabId` belongs to the session that one does (`sessionOfPage`). */
-  function opensForAgent(opener: BrowserTargetId, tabId: StoreId.Tab) {
-    const session = sessionOfPage(opener);
-    if (session) {
-      notePageSession(BrowserTargetIdSchema.parse(tabId), session);
-    }
+  /**
+   * A page an agent's click, or its page, opens as `tabId` belongs to the
+   * session that page does (`sessionOfPage`), its downloads going where that
+   * page's go, and is opening at `url` until it shows something
+   * (`notePageOpening`).
+   */
+  function opensForAgent(
+    opener: BrowserTargetId,
+    { tabId, url }: { tabId: StoreId.Tab; url: string },
+  ) {
+    const targetId = BrowserTargetIdSchema.parse(tabId);
+    const downloadsTo = agentDownloadsFolderNamed(opener);
+    notePageSession(targetId, {
+      ...sessionOfPage(opener),
+      ...(downloadsTo === undefined ? {} : { downloadsTo }),
+    });
+    notePageOpening(targetId, { address: url });
   }
 
   /**
@@ -1895,7 +1908,7 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.popupView = view;
     entry.shown = !byAgent;
     if (byAgent) {
-      opensForAgent(opener.targetId, tabId);
+      opensForAgent(opener.targetId, { tabId, url });
       // The work of the command its opener last had, so what it does before
       // its agent reaches it is no person's.
       entry.lastAgentCommandAt = opener.lastAgentCommandAt;

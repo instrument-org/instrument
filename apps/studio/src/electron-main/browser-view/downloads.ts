@@ -263,8 +263,8 @@ function takeAnsweredSave(item: DownloadItem) {
 // click on a download link is: it lands in the downloads folder of the chat
 // driving the tab (`agentFolderOf`) under its own name, goes on the list as
 // the agent's, and is named in that session's next result. Where it was all
-// there was at the address an agent sent a new page to (`openingOfPage`), the
-// page's tab closes. A
+// there was at the address an agent, or a page of its, sent a new page to
+// (`openingOfPage`), the page's tab closes. A
 // person's download from a guest that never committed a page leaves its tab
 // with nothing to show, and `pageBecameDownload` says so once the file has a
 // place, or the person declined to give it one, as Chromium's
@@ -429,9 +429,10 @@ export function routeGuestDownloads(
         });
       }
     };
-    // What an agent asked for at an address is the agent's however long its
-    // server takes to answer. A page that has come up since is what was there,
-    // and what it downloads as it loads is its own.
+    // What an agent asked for at an address, or a page of its opened, is the
+    // agent's however long its server takes to answer. A page that has come
+    // up since is what was there, and what it downloads as it loads is its
+    // own.
     const opening = openingOfPage(entry.targetId);
     const agentStartedIt =
       opening !== undefined ||
@@ -543,7 +544,14 @@ function saveForAgentPage(
   trackDownload(item, savePath, { agent: true, origin });
   const id = crypto.randomUUID();
   const download = {
-    ...(opening === undefined ? {} : { opening: opening.address }),
+    ...(opening === undefined
+      ? {}
+      : {
+          opening:
+            opening.address === "" || opening.address === "about:blank"
+              ? (item.getURLChain()[0] ?? item.getURL())
+              : opening.address,
+        }),
     path: savePath,
   };
   noteAgentDownload(entry.targetId, id, {

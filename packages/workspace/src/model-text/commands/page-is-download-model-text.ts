@@ -9,7 +9,7 @@ export function pageIsDownloadModelText(url: string): string {
 
 /**
  * What an agent is told after a download's line where the page that was the
- * file had a tab.
+ * file had a tab it may have heard of.
  */
 export function tabOfDownloadClosedModelText(tabId: string): string {
   return `Tab ${tabId} closed, since it had nothing else to show.`;

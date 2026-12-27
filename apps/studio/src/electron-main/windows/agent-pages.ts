@@ -11,6 +11,7 @@ import { notePageOpenedTab } from "@/electron-main/browser-view/workspace-browse
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { postToHost } from "@/electron-main/lib/tell-host";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { onTabGroupsKept } from "@/electron-main/stores/workspace/kept-state";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import {
   isPageInTab,
@@ -217,7 +218,7 @@ export function placeTablessPopups(): void {
 function tablessPopupPlace(opener: BrowserTargetId): PopupPlace | undefined {
   const session = sessionOfPage(opener);
   const chatId =
-    session?.by.chatId ??
+    session?.by?.chatId ??
     tablessPages.list().find(({ targetId }) => targetId === opener)?.chatId;
   if (chatId === undefined || isPageInTab(opener)) {
     return undefined;
@@ -263,13 +264,36 @@ function tablessPopupPlace(opener: BrowserTargetId): PopupPlace | undefined {
   };
 }
 
+/** How long a page that was a file waits for its window to give it the tab that closes. */
+const TAB_COMES_MS = 10_000;
+
 /**
- * Closes the tab of each page an agent opened that was only a file to
- * download (`browser.agent-tab-became-download`), its guest with it.
+ * Closes the tab of each page an agent opened, or a page of its, that was
+ * only a file to download (`browser.agent-tab-became-download`), its guest
+ * with it. A popup's window may give it its tab after its file has started,
+ * so a page no tab has yet is kept until one does, for a while: ended before,
+ * it would be made again, blank, for the tab.
  */
 export function closeTabsOfDownloads(): void {
   publisher.subscribe("browser.agent-tab-became-download", ({ targetId }) => {
-    closeTabOfPage(targetId);
-    void closePage(targetId);
+    const close = () => closeTabOfPage(targetId) || isPageInTab(targetId);
+    if (close()) {
+      void closePage(targetId);
+      return;
+    }
+    const end = () => {
+      stop();
+      clearTimeout(timer);
+      void closePage(targetId);
+    };
+    const stop = onTabGroupsKept(() => {
+      // Told while the change that gives it its tab is still being applied.
+      queueMicrotask(() => {
+        if (close()) {
+          end();
+        }
+      });
+    });
+    const timer = setTimeout(end, TAB_COMES_MS);
   });
 }

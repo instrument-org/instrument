@@ -1,7 +1,11 @@
 import { publisher } from "../rpc/publisher";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
-import { type BrowserTargetId, parseBrowserTargetId } from "../types";
+import {
+  type AgentSession,
+  type BrowserTargetId,
+  parseBrowserTargetId,
+} from "../types";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /** A session's last command in a tab. */
@@ -428,6 +432,32 @@ export function owePopup(sessionId: StoreId.Session, tab: PageOpenedTab): void {
   popupsOwed.set(sessionId, [...(popupsOwed.get(sessionId) ?? []), tab]);
 }
 
+/** Whether a popup's tab is one its session has not been told of. */
+export function isPopupOwed(tabId: string): boolean {
+  return [...popupsOwed.values()].some((popups) =>
+    popups.some((tab) => tab.tabId === tabId),
+  );
+}
+
+/** The session each popup is the work of, by its tab's id, oldest first. */
+const popupSessions = new Map<string, AgentSession>();
+
+/** Keeps the session a popup is the work of, whatever becomes of its tab. */
+export function notePopupSession(tabId: string, session: AgentSession): void {
+  popupSessions.set(tabId, session);
+  for (const oldest of popupSessions.keys()) {
+    if (popupSessions.size <= KEPT) {
+      break;
+    }
+    popupSessions.delete(oldest);
+  }
+}
+
+/** The session a popup is the work of; none for any other tab. */
+export function sessionOfPopup(tabId: string): AgentSession | undefined {
+  return popupSessions.get(tabId);
+}
+
 /** The popup tabs the session has not been told of, taken: each is told once. */
 export function takePopups(sessionId: StoreId.Session): PageOpenedTab[] {
   const popups = popupsOwed.get(sessionId) ?? [];
@@ -472,6 +502,11 @@ export function forgetSessions(sessionIds: readonly StoreId.Session[]): void {
     tabBySession.delete(sessionId);
     for (const acts of actsByTab.values()) {
       acts.delete(sessionId);
+    }
+    for (const [tabId, session] of popupSessions) {
+      if (session.sessionId === sessionId) {
+        popupSessions.delete(tabId);
+      }
     }
   }
   actsChanged();

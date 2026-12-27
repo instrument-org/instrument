@@ -682,20 +682,20 @@ function closeOf(
 /**
  * Closes the tab showing a page that has nothing to show, as an agent's close
  * does but for the closed list, which it is not put on. A tab that showed
- * something before goes back to it.
+ * something before goes back to it. Answers whether a tab had the page up.
  */
-export function closeTabOfPage(page: BrowserTargetId): void {
+export function closeTabOfPage(page: BrowserTargetId): boolean {
   const state = keptGroups();
   const tab = state.tabs.find(
     (each) =>
       each.kind === "page" && browserTargetOrNull(visitIdOf(each)) === page,
   );
   if (tab === undefined) {
-    return;
+    return false;
   }
   if (tab.past?.length) {
     askTabsInMain({ args: [page], op: "pageBecameDownload" });
-    return;
+    return true;
   }
   const close = closeOf(state, {
     action: { anyway: true, kind: "close", tabId: tab.id },
@@ -705,6 +705,7 @@ export function closeTabOfPage(page: BrowserTargetId): void {
     : []) {
     askTabsInMain(command);
   }
+  return true;
 }
 
 /**

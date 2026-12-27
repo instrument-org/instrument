@@ -11,7 +11,6 @@ import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";
 import { filesFromMain } from "./files";
 import { type FromMain, type MainClient } from "./from-main";
-import { heldWrites } from "./held-writes";
 import { hostedFromMain } from "./hosted";
 import { modelsFromMain } from "./models";
 import { personDataFromMain } from "./person-data";
@@ -114,9 +113,8 @@ export function mainClientOver(main: MainLink): MainClient {
  * The workspace config the host runs on, built of main's services as the
  * host reaches them (`main`): calls, streams and notices through each
  * service, and the synchronous reads answered from `state`, the host's copy
- * of main's state, with the host's own writes to it held over it until main
- * has applied them (`heldWrites`), and a web search made here of what main
- * hands it for each (`platformWebSearch`). Everything but the start values
+ * of main's state, and a web search made here of what main hands it for
+ * each (`platformWebSearch`). Everything but the start values
  * (`hostSetup.startValues`). `start` says what main has beyond what every
  * main has; what it lacks is left out, as main leaves it out of its own
  * services.
@@ -130,12 +128,10 @@ export function configFromMain({
   start: FromMain["start"];
   state: Snapshot<MainState>;
 }): Omit<WorkspaceInput, keyof ModelCaches | keyof StartValues> {
-  const held = heldWrites(state);
   const parts: FromMain = {
     client: main,
-    hold: held.hold,
     start,
-    state: held.state,
+    state,
   };
   const hosted = hostedFromMain(parts);
   const models = modelsFromMain(parts);

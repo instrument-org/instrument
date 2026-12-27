@@ -20,16 +20,6 @@ export type MainClient = RowsOf<MainServices, typeof MAIN_ROWS.services>;
 export interface FromMain {
   /** Main's services, as the host reaches them over its link. */
   client: MainClient;
-  /**
-   * Writes the fields `write` answers over the host's copy of main's state
-   * at once, read over each push from main until `applied` settles: once
-   * main has applied the notice the write stands for, the host reads main's
-   * state alone.
-   */
-  hold: (
-    write: (state: MainState) => Partial<MainState>,
-    applied: Promise<void>,
-  ) => void;
   /** What main has for the workspace beyond what every main has. */
   start: Pick<
     HostStart,
@@ -42,9 +32,6 @@ export interface FromMain {
     | "signInRelay"
     | "viewRule"
   >;
-  /**
-   * The host's copy of main's state, which the synchronous reads answer
-   * from, with the host's own writes held over it (`hold`).
-   */
+  /** The host's copy of main's state, which the synchronous reads answer from. */
   state: { current(): MainState };
 }

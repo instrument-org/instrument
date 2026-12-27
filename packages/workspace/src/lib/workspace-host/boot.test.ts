@@ -100,7 +100,6 @@ vi.mock(import("./main-contract"), async (importOriginal) => {
       ...(standIn.config as MainAsConfig),
       ...telemetryFromMain({
         client: main,
-        hold: () => undefined,
         start,
         state,
       }),

@@ -1253,6 +1253,32 @@ describe("the copier, through main's client", () => {
     expect(fs.existsSync(chatHere)).toBe(false);
   });
 
+  it("tells of this device's log as the chat it moved aside is back", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    write(
+      dataDir("chats", "2026-12-01-another-chat-2abc", theirs),
+      recordLine(header(0, { device: DEVICE_B, id: sessionId(2) })),
+    );
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(read(path.join(local().removedDir, CHAT, mine))).toBe(logLine(0));
+
+    const told: string[] = [];
+    client.onChatFiles((files) => {
+      told.push(...files);
+    });
+    write(dataDir("chats", CHAT, mine), logLine(0));
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    expect(read(path.join(local().chatsDir, CHAT, mine))).toBe(logLine(0));
+    expect(told).toContain(`${CHAT}/${mine}`);
+  });
+
   it("keeps a new chat it looked at before its log had a line", async () => {
     const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     const here = path.join(local().chatsDir, CHAT, log);

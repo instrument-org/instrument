@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
 import fs, { type FileHandle } from "node:fs/promises";
 
 import {
@@ -48,6 +49,8 @@ export type OnWrite = (bytes: Uint8Array, offset: number) => void;
  * records the file refuses.
  */
 export interface RecordFormat<R> {
+  /** Whether every line follows the file's first, so one that has gone is not made again with what comes next. */
+  hasHeader?: boolean;
   /** The record as its line, newline included, once it has its `seq`. */
   line(record: Unsequenced<R>, seq: number): string;
   /**
@@ -65,6 +68,7 @@ export function chatRecordFormat(
   path: string,
 ): RecordFormat<LogRecord | SettingRecord> {
   return {
+    hasHeader: kind === "log",
     line: (record, seq) => recordLine({ ...record, seq }),
     // A log's header is its first line, and only that.
     misplaced: (record, lastSeq) => {
@@ -243,13 +247,19 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   /**
    * Opens the file, writes what is queued until nothing is, and closes it.
    * A write that fails refuses everything not yet written, since the file's
-   * end is unknown until the next burst checks it.
+   * end is unknown until the next burst checks it. So does a log that has
+   * gone since its header was written, with the chat's folder moved away.
    */
   async #burst(): Promise<void> {
     let handle: FileHandle | undefined;
     let batch: Op<R>[] = [];
     try {
-      handle = await fs.open(this.path, "a+");
+      handle = await fs.open(
+        this.path,
+        this.#format.hasHeader === true && this.#size > 0
+          ? constants.O_RDWR | constants.O_APPEND
+          : "a+",
+      );
       await this.#checkEnd(handle);
       while (this.#pending.length > 0) {
         batch = this.#pending.splice(0);

@@ -1739,7 +1739,8 @@ export class RecordsCopy implements DevicesCopy {
   /**
    * Puts back what `#moveAside` moved of a group the folder lists again:
    * into the local copy whole where it has none of the group, file by file
-   * where it has some (taken in since), to be sent with it.
+   * where it has some (taken in since), to be sent with it. Tells of each
+   * file, this device's own too: the app may have read the group without.
    */
   async #putBackRemoved(group: string): Promise<void> {
     if (this.#removedDir === undefined) {
@@ -1750,6 +1751,7 @@ export class RecordsCopy implements DevicesCopy {
     if (!(await exists(moved))) {
       return;
     }
+    const back = (await filesUnder(moved)) ?? [];
     const to = this.localPath(group);
     if (await exists(to)) {
       await mergeFolder(moved, to, (name) =>
@@ -1760,6 +1762,7 @@ export class RecordsCopy implements DevicesCopy {
       await fs.promises.rename(moved, to);
     }
     await this.#listOwn([group]);
+    this.#tell(new Set(back.map((name) => path.posix.join(group, name))));
   }
 
   /** Takes in one file the folder lists, as its kind and owner say. */

@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { noop } from "radashi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { opensToAppend } from "../../test/helpers/opens-to-append";
 import { type AskRecord } from "../../schemas/ask";
 import { type DeviceAsk } from "../../schemas/device-ask";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -299,11 +300,11 @@ beforeEach(async () => {
     if (flags === "wx") {
       failIf(name, "start a log");
     }
-    if (flags === "a+") {
+    if (opensToAppend(flags)) {
       failIf(name, "open to append");
     }
     const handle = await open(file, ...rest);
-    if (flags === "a+") {
+    if (opensToAppend(flags)) {
       const write = handle.write.bind(handle);
       Object.defineProperties(handle, {
         sync: {

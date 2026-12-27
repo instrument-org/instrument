@@ -444,8 +444,14 @@ export function routeGuestDownloads(
     const agentFolder = agentStartedIt
       ? agentFolderOf(entry.targetId)
       : undefined;
-    // Its tab shows what it did before, whose next download is its own.
-    if (keptTab !== undefined) {
+    // Its tab shows what it did before, whose next download is its own. The
+    // page still up in it can start a download of its own while the address
+    // is slow to answer, and the file there is then still to come.
+    if (
+      opening !== undefined &&
+      keptTab !== undefined &&
+      cameFrom(item, opening.address)
+    ) {
       notePageShown(entry.targetId);
     }
     const owner =
@@ -500,6 +506,19 @@ export function routeGuestDownloads(
       });
     }
   });
+}
+
+function isBlank(address: string): boolean {
+  return address === "" || address === "about:blank";
+}
+
+// Whether a download is what an address led to, through its redirects; a
+// blank address, which its opener sends on, may lead anywhere.
+function cameFrom(item: DownloadItem, address: string): boolean {
+  const href = URL.parse(address)?.href ?? address;
+  return (
+    isBlank(address) || [...item.getURLChain(), item.getURL()].includes(href)
+  );
 }
 
 // The guest of the one tab showing the address a download came from, when
@@ -560,10 +579,9 @@ function saveForAgentPage(
     ...(opening === undefined
       ? {}
       : {
-          opening:
-            opening.address === "" || opening.address === "about:blank"
-              ? (item.getURLChain()[0] ?? item.getURL())
-              : opening.address,
+          opening: isBlank(opening.address)
+            ? (item.getURLChain()[0] ?? item.getURL())
+            : opening.address,
         }),
     path: savePath,
   };

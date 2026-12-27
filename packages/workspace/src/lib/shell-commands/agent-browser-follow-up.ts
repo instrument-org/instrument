@@ -621,7 +621,7 @@ export type BrowserFailure = z.output<typeof BrowserFailureSchema>;
 /** The most failures a call names, the earliest first; past that it counts them. */
 const MAX_BROWSER_FAILURES = 3;
 
-/** The most lines a call keeps of what its script's commands had to say; a looping script's further ones are dropped. */
+/** The most lines a call ends with of what its commands had to say; a looping script's further ones are dropped. */
 const MAX_BROWSER_NEWS = 8;
 
 /** Longest a failed command is quoted, so a `fill` with a page of text stays a line. */
@@ -654,7 +654,7 @@ export class BrowserFollowUp {
   /** How many commands failed past the ones kept. */
   #moreFailures = 0;
 
-  /** What a script's commands would have ended their output with, in order. */
+  /** What the call's commands ended their output with, or would have for a script, in order. */
   #news: string[] = [];
 
   /** Whether a script of the call ran a command, which no command list shows. */
@@ -662,13 +662,11 @@ export class BrowserFollowUp {
 
   /**
    * Keeps a line a command ends its output with (who else used the tab, a
-   * popup the page opened) for the end of the call, where the command's
-   * output went to a script.
+   * popup the page opened) for the end of the call, where the call's output
+   * may not show it.
    */
   noteNews(line: string) {
-    if (this.#news.length < MAX_BROWSER_NEWS) {
-      this.#news.push(line.trimEnd());
-    }
+    this.#news.push(line.trimEnd());
   }
 
   /** What the last read of the page went ahead without, where it did. */
@@ -679,12 +677,18 @@ export class BrowserFollowUp {
     this.#stillLoading = line?.trimEnd();
   }
 
-  /** The kept lines, once. */
-  takeNews(): string[] {
+  /**
+   * The kept lines that `output`, the call's as the model reads it, does not
+   * show in full, as when the command's output went to `/dev/null`. Once.
+   */
+  takeNews(output: string): string[] {
+    const unshown = this.#news
+      .filter((line) => !output.includes(line))
+      .slice(0, MAX_BROWSER_NEWS);
     const news =
       this.#stillLoading === undefined
-        ? this.#news
-        : [...this.#news, this.#stillLoading];
+        ? unshown
+        : [...unshown, this.#stillLoading];
     this.#news = [];
     this.#stillLoading = undefined;
     return news;

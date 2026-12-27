@@ -328,9 +328,9 @@ const bashOutputSchema = z.object({
     })
     .optional(),
   /**
-   * What the agent-browser commands a script of the call ran had to say
-   * past their own output, which the script read: who else used a tab, a
-   * popup a page opened.
+   * What the call's agent-browser commands had to say past their own output,
+   * where the call's output does not show it: who else used a tab, a popup a
+   * page opened, a check only the user can complete.
    */
   browserNews: z.array(z.string()).optional(),
   /**
@@ -583,6 +583,8 @@ const bashCapability = defineCapability({
           callerSignal: signal,
           command: input.command,
           explanation: input.explanation,
+          linesAfter: (output) =>
+            browserFollowUp.takeNews(truncateMiddle(output).content),
           run: async ({ signal: runSignal }) => {
             try {
               const result = await withCommandRuns(commandRuns, () =>
@@ -640,7 +642,9 @@ const bashCapability = defineCapability({
           const { omittedBytes, text } = handle.buffer.drain();
           // What the command collected before it moved: a card it raised
           // ends the turn, a hand-off counts, as for a call that finished.
-          const browserNews = browserFollowUp.takeNews();
+          const browserNews = browserFollowUp.takeNews(
+            truncateMiddle(text).content,
+          );
           void handle.completion.then(
             () => settleFacts(text),
             () => settleFacts(text),
@@ -750,7 +754,7 @@ const bashCapability = defineCapability({
         // closed selects folded, as the snapshot a call ends with does.
         const output = browserFollowUp.foldOwnSnapshots(outcome.output);
 
-        const { truncated } = truncateMiddle(output);
+        const { content: shownOutput, truncated } = truncateMiddle(output);
 
         let spillFilePath: undefined | z.output<typeof RelativePathSchema>;
         if (truncated) {
@@ -788,7 +792,7 @@ const bashCapability = defineCapability({
           windowPictures.last === undefined
             ? undefined
             : await imagePreview(windowPictures.last, signal);
-        const browserNews = browserFollowUp.takeNews();
+        const browserNews = browserFollowUp.takeNews(shownOutput);
         const browserSkill =
           commands.includes(AGENT_BROWSER_COMMAND.name) ||
           browserFollowUp.scripted

@@ -48,8 +48,8 @@ describe("holdReadForRequests", () => {
       signal: undefined,
     });
     later.notes();
-    expect(followUp.takeNews()).toEqual([]);
+    expect(followUp.takeNews("")).toEqual([]);
     followUp.noteStillLoading("Still loading: GET /search\n");
-    expect(followUp.takeNews()).toEqual(["Still loading: GET /search"]);
+    expect(followUp.takeNews("")).toEqual(["Still loading: GET /search"]);
   });
 });

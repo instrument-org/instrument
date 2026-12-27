@@ -1263,6 +1263,105 @@ describe("dictation on this computer", () => {
   });
 });
 
+describe("the start tone of a take on this computer", () => {
+  const SILENCE = new Float32Array(4);
+  const SOUND = new Float32Array([0, 0, 0.0001, 0]);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  /** Presses the microphone and lets it open, with no time passing after. */
+  async function record() {
+    const { result } = setup();
+    await pass(50);
+    act(() => {
+      result.current.start();
+    });
+    await pass(0);
+    expect(result.current.phase.kind).toBe("recording");
+    return result;
+  }
+
+  it("waits for the first sample that isn't zero, and plays once", async () => {
+    const { say } = hereMocks([]);
+    await record();
+    say(SILENCE);
+    await pass(400);
+    expect(mocks.playCue).not.toHaveBeenCalled();
+    say(SOUND);
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+    say(SOUND);
+    await pass(800);
+    expect(mocks.playCue).toHaveBeenCalledOnce();
+  });
+
+  it("plays after 800 ms of silence, and not again at the first sound", async () => {
+    const { say } = hereMocks([]);
+    await record();
+    say(SILENCE);
+    await pass(799);
+    expect(mocks.playCue).not.toHaveBeenCalled();
+    await pass(1);
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+    say(SOUND);
+    expect(mocks.playCue).toHaveBeenCalledOnce();
+  });
+
+  it("plays at once when sound came while the microphone opened", async () => {
+    hereMocks([]);
+    const open = mocks.here.open.getMockImplementation();
+    mocks.here.open.mockImplementation(
+      (device: unknown, onSamples: (samples: Float32Array) => void) => {
+        onSamples(SOUND);
+        return open?.(device, onSamples);
+      },
+    );
+    await record();
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+  });
+
+  it.each(["stop", "cancel"] as const)(
+    "never plays after a %s while it waits",
+    async (end) => {
+      const { say } = hereMocks([]);
+      const result = await record();
+      await pass(400);
+      act(() => {
+        result.current[end]();
+      });
+      mocks.playCue.mockClear();
+      // What the microphone hands on after Stop is still part of the take.
+      say(SOUND);
+      await pass(800);
+      expect(mocks.playCue).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves the next take its own wait", async () => {
+    hereMocks([]);
+    const result = await record();
+    await pass(400);
+    act(() => {
+      result.current.cancel();
+    });
+    act(() => {
+      result.current.start();
+    });
+    await pass(0);
+    expect(result.current.phase.kind).toBe("recording");
+    await pass(799);
+    expect(mocks.playCue).not.toHaveBeenCalled();
+    await pass(1);
+    expect(mocks.playCue.mock.calls).toEqual([["start"]]);
+  });
+});
+
 it("records at once for someone signed in when the offer isn't due", async () => {
   mocks.press = { offer: { isDue: false }, place: "account" };
   mocks.open.mockResolvedValue(fakeCapture());

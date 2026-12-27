@@ -55,6 +55,8 @@ The models that don't say when a word began can't be joined that way, so for the
 
 Every reading starts at a pause and is given 0.3 seconds of quiet first. One that opens in the middle of a word can come back with nothing at all.
 
+The browser hands on zeros until a microphone that was just opened sends its first audio, which takes about half a second on some displays, and words said then are lost. So the start tone waits for the first sample that isn't zero, or 800 ms, while the recording itself starts at once. A recording for the API has no samples to look at, and its tone plays as soon as the recorder starts.
+
 Stop goes on recording for a moment ([`ReleaseTail`](../../apps/studio/src/client/lib/dictation-release-tail.ts)), since people press it while the last word is still being said: 40 ms when it was already quiet, about 200 ms as a rule, and up to 600 ms for someone still talking. Without it, a Stop a quarter of a second early lost the last word of one recording in four.
 
 The microphone keeps the browser's echo cancellation, noise suppression and gain control, though the model reads as well without them, so that the sound played at Stop and anything else the speakers play stay out of the recording.

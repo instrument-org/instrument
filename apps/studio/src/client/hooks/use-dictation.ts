@@ -52,6 +52,8 @@ const DICTATION_MAX_MS = 10 * 60 * 1000;
 const MIN_RECORDING_MS = 1000;
 /** How often a recording checks whether it has run to its limit. */
 const TICK_MS = 1000;
+/** How long the start tone waits for a microphone that sends only silence. */
+const START_CUE_WAIT_MS = 800;
 /**
  * How long Stop waits for the live stream's last words before uploading the
  * take instead. They usually come back in a tenth of a second.
@@ -102,6 +104,8 @@ type Session = {
   live?: LiveStream;
   /** Ends the hold that tells quitting a recording is in progress. */
   release?: () => void;
+  /** Runs while the start tone waits for the microphone's first sound. */
+  startCueTimer?: ReturnType<typeof setTimeout>;
   ticker?: ReturnType<typeof setInterval>;
 };
 
@@ -622,9 +626,15 @@ export function useDictation({
     });
   }
 
-  const stopTicker = () => {
-    if (session.current?.ticker !== undefined) {
+  const endStartCueWait = (current: Session) => {
+    clearTimeout(current.startCueTimer);
+    current.startCueTimer = undefined;
+  };
+
+  const stopTimers = () => {
+    if (session.current) {
       clearInterval(session.current.ticker);
+      endStartCueWait(session.current);
     }
     setMicStream(undefined);
   };
@@ -642,7 +652,7 @@ export function useDictation({
       return;
     }
     current.ended = true;
-    stopTicker();
+    stopTimers();
     playCue("stop");
     session.current = undefined;
     const length = capture.elapsedMs();
@@ -719,7 +729,7 @@ export function useDictation({
       return;
     }
     current.ended = true;
-    stopTicker();
+    stopTimers();
     current.release?.();
     current.capture?.cancel();
     current.here?.cancel();
@@ -1023,9 +1033,24 @@ export function useDictation({
     }
 
     const { here } = current;
+    const playStartCue = () => {
+      endStartCueWait(current);
+      playCue("start");
+    };
+    // The browser hands on zeros until the microphone sends its first audio,
+    // which can take half a second, and what is said meanwhile is lost.
+    let isMicrophoneHeard = false;
+    const hear = (samples: Float32Array<ArrayBuffer>) => {
+      here?.hear(samples);
+      isMicrophoneHeard =
+        isMicrophoneHeard || samples.some((sample) => sample !== 0);
+      if (isMicrophoneHeard && current.startCueTimer !== undefined) {
+        playStartCue();
+      }
+    };
     // Picked out here: the React Compiler takes no condition inside a `try`.
     const open = here
-      ? () => SampleCapture.open(microphone.deviceId, here.hear)
+      ? () => SampleCapture.open(microphone.deviceId, hear)
       : () => MicCapture.open(microphone.deviceId);
     let capture: MicCapture | SampleCapture;
     try {
@@ -1065,7 +1090,12 @@ export function useDictation({
     });
     setMicStream(capture.stream);
     setPhase({ kind: "recording" });
-    playCue("start");
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by samples that came while the microphone opened
+    if (here && !isMicrophoneHeard) {
+      current.startCueTimer = setTimeout(playStartCue, START_CUE_WAIT_MS);
+    } else {
+      playStartCue();
+    }
   };
 
   // Gone mid-recording: finish it when its words have somewhere to go,

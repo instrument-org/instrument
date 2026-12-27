@@ -44,7 +44,7 @@ The AI models Instrument can use: your ChatGPT, Claude or Grok subscription, or 
 - **Add an AI provider** (`add-provider`): Use a model with your own key.
 - **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro subscription.
 - **Claude account** (`claude-account`): Use your Claude subscription.
-- **Grok account** (`grok-account`): Use your eligible Grok or X subscription here.
+- **Grok account** (`grok-account`): Use your own paid Grok or X subscription here.
 
 ### Apps (`apps`)
 

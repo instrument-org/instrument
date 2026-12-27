@@ -304,7 +304,7 @@ type GrokInput =
 
 /**
  * Signing in with Grok through xAI's device code. xAI names the plan at
- * sign-in, so an account without an eligible paid plan answers at once.
+ * sign-in, so an account without a paid plan answers at once.
  * `forApp` is the app whose card row asked for the plan, which a sign-in
  * turned down on xAI's page turns down too, and `chatId` the chat whose card
  * it is on. `forVideo` is the session that goes on with its video once signed in.

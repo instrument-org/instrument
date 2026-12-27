@@ -85,7 +85,8 @@ export interface SchedulerDeps {
   /**
    * Whether another computer that is awake has a turn of the chat under way,
    * which a run started now would wait behind. Apart from `isWorking`, since
-   * a run that ended here is over whatever that computer does.
+   * a run that ended here is over whatever that computer does, and since one
+   * that went to sleep or crashed partway reads as awake for minutes after.
    */
   isWorkingElsewhere: (chatId: ChatId) => Promise<boolean>;
   /**
@@ -154,7 +155,9 @@ interface Start {
  * stored rule, catches up the latest one missed within {@link CATCH_UP_MS},
  * and starts runs one at a time through a queue that waits out low memory
  * and a dark wake, waits {@link SYNC_WAIT_MS} after a launch or a sleep and
- * keeps {@link START_GAP_MS} between starts. A run time that comes while the chat works is skipped and named by its next run.
+ * keeps {@link START_GAP_MS} between starts. A run time that comes while the
+ * chat works here is skipped and named by its next run. One that comes while
+ * another computer works in the chat stays owed until that turn is over.
  * Owns nothing but timing: a run is an ordinary turn `startRun` starts.
  */
 export function createScheduler(deps: SchedulerDeps) {
@@ -165,8 +168,8 @@ export function createScheduler(deps: SchedulerDeps) {
   let timer: NodeJS.Timeout | undefined;
   let draining = false;
   let stopped = false;
-  /** Whether the last look left a chat it couldn't read, to look at again. */
-  let leftUnread = false;
+  /** Whether a chat it couldn't read, or a run owed behind another computer's turn, is to be looked at again. */
+  let looksAgain = false;
   /** On the monotonic clock, so a clock set back doesn't hold the queue. */
   let lastStartAt = Number.NEGATIVE_INFINITY;
   /** Nothing starts before this, on the monotonic clock. */
@@ -197,7 +200,7 @@ export function createScheduler(deps: SchedulerDeps) {
     if (
       soonest === Number.POSITIVE_INFINITY &&
       running.size === 0 &&
-      !leftUnread
+      !looksAgain
     ) {
       return;
     }
@@ -234,6 +237,28 @@ export function createScheduler(deps: SchedulerDeps) {
     lastSeen = now;
   }
 
+  /** Whether another computer works in the chat, as one that can't be read may. */
+  async function isBusyElsewhere(chatId: ChatId) {
+    try {
+      return await deps.isWorkingElsewhere(chatId);
+    } catch (error) {
+      deps.log(`Could not read ${chatId}: ${String(error)}`);
+      return true;
+    }
+  }
+
+  /** Has the run time of a start taken from the queue owed again, as if not looked at yet. */
+  function owe(chat: Timed, { due, skipped = [] }: ScheduledRunPart) {
+    if (due === undefined) {
+      return;
+    }
+    // Those skipped since it was queued come after it, so are found again too.
+    chat.handledThrough = due - 1;
+    chat.skipped = skipped;
+    looksAgain = true;
+    arm();
+  }
+
   /** Deals with each chat's latest run time that has come, then sets the timer. */
   async function look() {
     const wall = Date.now();
@@ -246,7 +271,7 @@ export function createScheduler(deps: SchedulerDeps) {
     }
     noticeSleep();
     lastTick = { mono, wall };
-    leftUnread = false;
+    looksAgain = false;
     for (const [chatId, run] of running) {
       if (wall - run.lastWriteAt > HUNG_MS) {
         deps.log(`Interrupting ${chatId}: nothing written for too long`);
@@ -269,7 +294,7 @@ export function createScheduler(deps: SchedulerDeps) {
         isWorking = await deps.isWorking(chatId);
       } catch (error) {
         deps.log(`Could not read ${chatId}: ${String(error)}`);
-        leftUnread = true;
+        looksAgain = true;
         continue;
       }
       if (schedule.paused) {
@@ -284,11 +309,12 @@ export function createScheduler(deps: SchedulerDeps) {
       if (due === undefined) {
         continue;
       }
-      try {
-        isWorking ||= await deps.isWorkingElsewhere(chatId);
-      } catch (error) {
-        deps.log(`Could not read ${chatId}: ${String(error)}`);
-        leftUnread = true;
+      const isBusyHere =
+        running.has(chatId) ||
+        queue.some((start) => start.chatId === chatId) ||
+        isWorking;
+      if (!isBusyHere && (await isBusyElsewhere(chatId))) {
+        looksAgain = true;
         continue;
       }
       const missed: number[] = [];
@@ -300,11 +326,7 @@ export function createScheduler(deps: SchedulerDeps) {
       }
       skip(chat, missed);
       chat.handledThrough = due;
-      if (
-        running.has(chatId) ||
-        queue.some((start) => start.chatId === chatId) ||
-        isWorking
-      ) {
+      if (isBusyHere) {
         deps.log(`Skipping ${chatId}'s run: the chat is still working`);
         skip(chat, [due]);
         continue;
@@ -401,10 +423,13 @@ export function createScheduler(deps: SchedulerDeps) {
         ) {
           continue;
         }
+        if (await isBusyElsewhere(start.chatId)) {
+          owe(chat, start.part);
+          continue;
+        }
         if (
           // One that can't be read may be working: its next run names this one.
           (await deps.isWorking(start.chatId).catch(() => true)) ||
-          (await deps.isWorkingElsewhere(start.chatId).catch(() => true)) ||
           running.has(start.chatId)
         ) {
           skip(chat, start.part.due === undefined ? [] : [start.part.due]);

@@ -75,6 +75,8 @@ const asks = vi.hoisted(() => {
     hostFocus: { synced: 0 },
     // Each page focus the window reported to main.
     pageFocus: { synced: [] as unknown[] },
+    // Each page the window asked main to let play sound.
+    pageSound: { allowed: [] as unknown[] },
     pressed: feed<{ targetId: string }>(),
     restore: feed<{ taken: boolean }>(),
     // Whether main says a page holding the keyboard gives it back.
@@ -124,6 +126,12 @@ vi.mock("@/client/rpc/client", async () => {
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
+        allowPageSound: {
+          call: (input: unknown) => {
+            asks.pageSound.allowed.push(input);
+            return Promise.resolve();
+          },
+        },
         events: {
           pagePressed: { call: asks.pressed.stream },
           restoreHostFocus: { call: asks.restore.stream },
@@ -517,6 +525,21 @@ it("hands out the guest only once it is ready, and never throws for one gone", (
   expect(guest?.url()).toBe("");
   expect(guest?.step("back")).toBe(false);
   expect(() => guest?.reload()).not.toThrow();
+});
+
+// Main knows whether the person muted the page; the element doesn't.
+it("asks main to let a page play when an address is typed in it, and leaves the element's mute alone", async () => {
+  const setAudioMuted = vi.fn();
+  Object.assign(element() ?? {}, {
+    loadURL: () => Promise.resolve(),
+    setAudioMuted,
+  });
+  vi.spyOn(document, "hasFocus").mockReturnValueOnce(true);
+
+  await getGuest(target)?.load("https://example.com/typed");
+
+  expect(asks.pageSound.allowed).toEqual([{ targetId: target }]);
+  expect(setAudioMuted).not.toHaveBeenCalled();
 });
 
 it("answers from what main last said of the guest, and asks the element only once main says it is gone", () => {

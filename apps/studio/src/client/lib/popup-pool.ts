@@ -328,7 +328,6 @@ function popupHandle(
 ): GuestHandle {
   const act = (
     action:
-      | "allowSound"
       | "back"
       | "clearHistory"
       | "devTools"
@@ -340,11 +339,12 @@ function popupHandle(
   ) => {
     toMain(rpcClient.browser.popup.act.call({ act: action, targetId }));
   };
+  const allowSound = () => {
+    toMain(rpcClient.browser.allowPageSound.call({ targetId }));
+  };
   const state = () => current()?.state;
   return {
-    allowSound: () => {
-      act("allowSound");
-    },
+    allowSound,
     canGoBack: () => state()?.canGoBack ?? false,
     canGoForward: () => state()?.canGoForward ?? false,
     capture: () =>
@@ -363,7 +363,7 @@ function popupHandle(
     isLoading: () => state()?.loading ?? false,
     loadStage: () => current()?.load.stage ?? "idle",
     load: async (url) => {
-      act("allowSound");
+      allowSound();
       await rpcClient.browser.popup.load.call({ targetId, url });
     },
     on: (event, listener) => {

@@ -209,7 +209,6 @@ interface WebviewElement extends HTMLElement {
   reloadIgnoringCache(): void;
   /** A message to the guest's preload, on a channel it listens on. */
   send(channel: string, ...args: unknown[]): void;
-  setAudioMuted(muted: boolean): void;
   setZoomFactor(factor: number): void;
   stop(): void;
   stopFindInPage(
@@ -1529,9 +1528,7 @@ function guestHandle(
     safe(rpcClient.browser.clearHistory.call({ targetId }));
   const allowSound = () => {
     if (document.hasFocus()) {
-      guard(() => {
-        webview.setAudioMuted(false);
-      }, undefined);
+      void safe(rpcClient.browser.allowPageSound.call({ targetId }));
     }
   };
   return {

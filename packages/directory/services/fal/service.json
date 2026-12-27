@@ -1,7 +1,7 @@
 {
   "slug": "fal",
   "name": "fal",
-  "tagline": "Run image, video, and audio models and collect the file.",
+  "tagline": "Image, video, and audio models.",
   "benefit": "find a model and run it to make images",
   "description": "fal hosts generative models behind one API; its MCP server finds a model, runs it, and returns what it produced.",
   "domain": "fal.ai",

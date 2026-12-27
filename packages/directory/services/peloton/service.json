@@ -1,7 +1,7 @@
 {
   "slug": "peloton",
   "name": "Peloton",
-  "tagline": "Classes, and a training plan built out of them.",
+  "tagline": "Classes and training plans.",
   "benefit": "search classes and schedule them into a plan",
   "description": "Peloton's MCP server searches the class catalog and schedules what it finds into a training plan.",
   "domain": "onepeloton.com",

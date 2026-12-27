@@ -9,10 +9,12 @@ import { userEvent } from "vitest/browser";
 
 import { QuoteSelection } from "./quote-selection";
 
+const releaseAutoScroll = vi.hoisted(() => vi.fn());
+
 vi.mock("@/client/components/ui/message-scroller", () => ({
   useFarRows: () => undefined,
   useMessageScroller: () => ({
-    releaseAutoScroll: noop,
+    releaseAutoScroll,
     scrollToMessage: noop,
   }),
 }));
@@ -220,4 +222,21 @@ it.each([
   const { button, select } = await draw();
   await select(from, to);
   expect(button.query()).toBeNull();
+});
+
+it("holds the transcript still once a press has words selected, and not for a click", async () => {
+  const { select } = await draw();
+  releaseAutoScroll.mockClear();
+  const press = (type: string) =>
+    document
+      .querySelector("#first")
+      ?.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+
+  press("pointerdown");
+  await select("first", "first", 0);
+  expect(releaseAutoScroll).not.toHaveBeenCalled();
+
+  await select("first", "second");
+  expect(releaseAutoScroll).toHaveBeenCalled();
+  press("pointerup");
 });

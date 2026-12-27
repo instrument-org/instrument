@@ -15,7 +15,7 @@ import { usePlanConnect } from "./use-plan-connect";
 const PLAN_NAMES: Record<PlanProvider, string> = {
   chatgpt: "Plus or Pro",
   claude: "Pro or Max",
-  grok: "SuperGrok",
+  grok: "Plus or Premium",
 };
 
 /**

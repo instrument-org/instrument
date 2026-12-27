@@ -353,7 +353,7 @@ function failureForModel({
   videoModel,
 }: Extract<Output, { state: "failure" }>): string {
   if (errorType === "no-video-model") {
-    return `No AI video model is connected. A card under your reply lets the user sign in to Grok with their own eligible Grok or X subscription, and you are woken to make the video once they do. Say in a sentence or two that you need a video model, that they can sign in to Grok below if they pay for it, or ${ADD_PROVIDER_LINK} such as Google or OpenRouter. In the same reply, offer the nearest thing you can make with what is connected: a simple animation made with code, or a still picture if an image model is set. The card stays where it is, so once they turn it down or move on, the video is settled.`;
+    return `No AI video model is connected. A card under your reply lets the user sign in to Grok with their own paid Grok or X subscription, and you are woken to make the video once they do. Say in a sentence or two that you need a video model, that they can sign in to Grok below if they pay for it, or ${ADD_PROVIDER_LINK} such as Google or OpenRouter. In the same reply, offer the nearest thing you can make with what is connected: a simple animation made with code, or a still picture if an image model is set. The card stays where it is, so once they turn it down or move on, the video is settled.`;
   }
   return [
     errorType === "api-call" && videoModel

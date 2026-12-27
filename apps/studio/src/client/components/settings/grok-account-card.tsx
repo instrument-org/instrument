@@ -52,8 +52,8 @@ export function GrokAccountCard() {
             </span>
             {account.state === "no-subscription" && (
               <span>
-                This account doesn’t have a paid Grok plan.{" "}
-                {GROK_CONNECT_COPY.requirement}
+                This account doesn’t have a paid Grok plan. {APP_NAME} only
+                works with paid Grok plans.
               </span>
             )}
           </span>

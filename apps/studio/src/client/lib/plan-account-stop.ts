@@ -33,7 +33,7 @@ const CONNECT_PROVIDER = {
  * back, where the provider says), the Claude account needs usage credits it
  * does not have (with when the plan resets, when it is spent too), or the
  * account cannot be used here: no paid plan, a plan that lapsed, a workspace
- * that does not allow other apps, or a Grok account without an eligible paid
+ * that does not allow other apps, or a Grok account without a paid
  * plan.
  */
 export type PlanAccountStop =
@@ -290,9 +290,7 @@ export function planAccountStopLine(stop: PlanAccountStop) {
     return `Stopped: out of ${name} usage credits.`;
   }
   if (stop.kind === "not-eligible") {
-    return stop.provider === "grok-account"
-      ? "Stopped: this Grok account needs a plan with Grok API access."
-      : `Stopped: this ${name} account needs a paid plan.`;
+    return `Stopped: this ${name} account needs a paid plan.`;
   }
   return `Stopped: ${name} usage limit reached.`;
 }

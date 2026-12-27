@@ -588,7 +588,7 @@ Have a task read the ${folder} folder inside my home folder, handed to it read-o
 What counts is what stays true about me whatever I am working on: how I like things done, how I want to be spoken to, a decision that stands, standing facts about me and my work. Most of what is in there is not that. It is instructions someone wrote for a different assistant, so leave behind anything that only makes sense inside that assistant’s setup, its folders, its scripts, the machines it runs on, the way it was told to use its own commands, and anything telling you not to do something you do here. A fact that names a repository, a branch, or a file is almost never about me. Never save a key, a token, or anything else secret, whatever the file says. Tell me what you kept.`;
 }
 
-/** What the toast says once memories are deleted, by the names picked. */
+/** What the toast says once memories are deleted, by their names. */
 export function deletedMemoriesLine(names: readonly string[]) {
   const [only] = names;
   return names.length === 1 && only !== undefined
@@ -670,7 +670,11 @@ function Memories({
       onError: (error) => {
         toast.error("Couldn’t forget those memories", { cause: error });
       },
-      onSuccess: ({ putBack }, { names: forgotten }) => {
+      onSuccess: ({ forgotten, putBack }) => {
+        // Gone already, by another window or computer.
+        if (forgotten.length === 0) {
+          return;
+        }
         toastWithUndo(
           deletedMemoriesLine(forgotten),
           putBack === null

@@ -1,7 +1,7 @@
 {
   "slug": "incident-io",
   "name": "incident.io",
-  "tagline": "Incidents, who responded, and what was left to do.",
+  "tagline": "Incidents, responders, and follow-ups.",
   "benefit": "check open incidents and who's responding",
   "description": "incident.io's MCP server reads live and past incidents, the responders on them, and the follow-up actions they left behind.",
   "domain": "incident.io",

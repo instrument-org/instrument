@@ -205,7 +205,7 @@ const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", ema
           : settingsRow({ icon: logo(brand("instrumentline", "size-5.5")), title: "Instrument", line: "Sign in with Google for 7 days free. No card needed.", end: button("Start free trial", { tone: "brand", size: "sm" }) }),
         plan_(brand("openai", "size-5"), "ChatGPT", "Pay for ChatGPT Plus or Pro? Use it here.", button("Manage usage", { size: "sm" })),
         plan_(brand("claude", "size-5 grayscale brightness-0"), "Claude", "Pay for a Claude subscription? Use it here.", button("Usage", { size: "sm", icon: "caret-right" })),
-        plan_(brand("grok", "size-5"), "Grok", "Use your eligible Grok or X subscription here."),
+        plan_(brand("grok", "size-5"), "Grok", "Use your own paid Grok or X subscription here."),
       ]),
       { line: "Use Instrument’s AI or bring your own paid AI subscription." },
     ) +

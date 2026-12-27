@@ -52,6 +52,8 @@ Before writing a line, in this order:
    - A description or dialog body is one or two whole sentences with their periods. The fuller plain sentence beats the clipped one: "The pages, files and chats you open are saved to your history. Your history is private and is stored only on this computer."
    - A switch description says what turning it on does, as an instruction, so it reads true on or off: "Once a day, send an anonymous check-in to help the Instrument team track how many people are using the app."
 
+Before you commit copy, read every line you wrote or moved once more, on its own, against "What to avoid" below. Then read the rest of the copy on that screen. Agents wrote much of it, so a line being in the app doesn't make it good, and a new line should never copy its style from an unmarked one. List the lines that fail, with a rewrite for each, for the person you work for, even when they asked about only one of them.
+
 Then, for the words themselves:
 
 - **Trust the reader with the ordinary word**: "Scale the app" over "Make the app larger or smaller". Data is stored, and a folder the app won't open is protected.
@@ -64,9 +66,10 @@ Then, for the words themselves:
 
 - **Instrument's AI**, **Instrument's AI models**: what a plan or trial includes. Never "Instrument's models" or "our models". The automatic choice is **Instrument Auto** wherever it is named outside the model picker.
 - **Plan** is Instrument's; **subscription** is the person's own with ChatGPT, Claude or Grok. A person **upgrades** or **downgrades** a plan (never "a bigger plan", "a smaller one").
-- **Their own paid AI subscription**, which they bring: “Bring your own paid AI subscription”, “your own paid ChatGPT, Claude or Grok subscription”. Never “a plan you already pay for”, in app copy, agent text, wireframes or comments.
+- **Their own paid AI subscription**, which they bring: “Bring your own paid AI subscription”, “your own paid ChatGPT, Claude or Grok subscription”. Never “a plan you already pay for”, “plans you already pay for” or “a subscription you already have”, in app copy, agent text, wireframes or comments.
 - **Web search**, **dictation**, **image generation**: the features by name. Never "images" or "make images" for the last.
 - **Sign in**, **sign out**, **signed in**: to an Instrument account and to an app or site. Never "log in", "log out" or "login". Logging in to the computer itself keeps the system's words ("runs every time you log in").
+- **Instrument Pages** is the feature and “an Instrument page” is one of them.
 - **Your Instrument folder**, in full every time. Never "your folder" or "a folder you own" where the Instrument folder is meant.
 - **Instrument** does things in a chat. Never "the agent".
 - **Restore**, **restored**: bringing back something deleted, removed or changed, where the button isn't **Undo**. Never "put back", except when naming Finder's own command.
@@ -104,11 +107,19 @@ A person who misread or missed something is not helped by a longer line, since p
 - **Inventories** in a label, button or placeholder that list every kind of thing it covers: "Find tasks, files, people, and settings…" The results show the range; the label names the act in a few plain words.
 - **Odd verbs** in place of everyday ones: a chat "can hold" so much, a folder "holds" your keys, a task "carries on", an app "sends back" an answer, a bookmark "waits here", an extension "comes along". Say has, fits, continues, shows or works. Agents reach for "hold" far more often than people do, so when it turns up in your own draft, rewrite the line.
 - **Filler that sounds friendly**: "real" as an intensifier ("real work"), "now and then" for occasionally, "here" tacked on ("Pin a project to keep it here"), "a few extras" for the three things it means.
-- **Software that hears, knows or is told things**: "Before each message, a chat hears what you just did." Say what goes where: "Each message you send includes a short list of what you just did here."
+- **Software that hears, knows, talks or is told things**: "Before each message, a chat hears what you just did." Say what goes where: "Each message you send includes a short list of what you just did here." An app "connects to" Slack, never "talks to" it.
+- **"Keep", "kept" or "hold" for storing something**: "Your history is kept on this computer" is "Your history is stored only on this computer." Use store, save, stay or have. The same goes for "lives in" and "sits in". "Keep both" and "Keep editing" are fine.
+- **"From there" and other pointers back** that make the person look up what "there" was: "Open Settings and turn it off from there" is "Turn it off in Settings".
+- **"Already"** where the sentence means the same without it: "a key you already made" is "an existing key". "That folder is already added" needs it.
+- **A roundabout description of a thing that has a name**: "a model that runs on your computer" is "a local model".
+- **A noun with a trailing phrase**, which sounds written and says little: "Files and folders, searched and read." List the things, or say what the person can do.
+- **A heading that labels a feature when the person has something to do**: "Larger page previews" is "Add the Instrument app to your Slack workspace".
 - **Vague nouns** standing in for the real one: "what kind of thing you did", "something like". Name it, or cut the clause.
 - **A switch row's description that changes with the switch**: it reads true on or off, and the switch alone shows the state.
 - **A clause another screen already says**: a caveat the send dialog or the report already covers makes this line longer and no clearer.
 - **A failure of something the person never saw start.** Show nothing, or the plain result ("Nothing matches").
+
+The `studio/settled-terms` lint rule refuses the phrases above it can match ("from there", "kept on", "do not keep", "talks to", "lives in") where the app shows them. It catches exact phrases only, so a line that passes still needs the read aloud. When it refuses a line, rewrite the line. When you find another phrase that agents overuse, add it to `AVOIDED_PHRASES` (`apps/studio/oxlint-rules.ts`).
 
 Warm words are welcome. "Create an account to enjoy free AI usage" says "enjoy" on purpose, so a cleanup pass leaves a word like that alone.
 
@@ -236,7 +247,7 @@ Load the `instrument-commit-message` skill before writing any commit message (a 
 
 A commit that fixes a problem report carries `Report: <fingerprint>` (`feedback:<id>`), `Report: <fingerprint> (partly)` when it leaves part open, or `Related-report: <fingerprint>` for a change that fixes nothing; one made for a teammate's Slack ask carries `Slack: <link to the thread's first message>`. Once it is on `main` the reports worker ties, resolves and replies, so nothing is resolved by hand and you never post to the thread.
 
-Reading a report, writing back to the person who sent it, or tying a commit after the fact: `problem-reports` skill.
+Reading a report or a PostHog error-tracking link, closing an issue no commit fixes, writing back to the person who sent a report, or tying a commit after the fact: `problem-reports` skill.
 
 ## Repository knowledge base
 

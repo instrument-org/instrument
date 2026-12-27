@@ -14,6 +14,7 @@ import {
   MEMORY_TEXT_MAX,
   memoryDigests,
   memoryDir,
+  MemoryNameSchema,
 } from "./memory/store";
 import { type SetupChange } from "./setup-changes";
 import { report } from "./reporter";
@@ -178,6 +179,13 @@ export async function memoryToldByTurn(
   );
 }
 
+/** A memory's name as one word of a command, quoted where the person's own file name needs it. */
+function asShellWord(name: string): string {
+  return MemoryNameSchema.safeParse(name).success
+    ? name
+    : `'${name.replaceAll("'", `'\\''`)}'`;
+}
+
 /** Memories as the note lists them, each by the title its chat goes by now. */
 async function noteRows(memories: Memory[]) {
   const titles = await learnedIn(memories);
@@ -192,7 +200,7 @@ async function noteRows(memories: Memory[]) {
       text: cutText(
         memory.text.replaceAll(/\s+/g, " ").trim(),
         MEMORY_TEXT_MAX,
-        `\`${MEMORY_COMMAND.name} show ${memory.name}\` has the rest`,
+        `\`${MEMORY_COMMAND.name} show ${asShellWord(memory.name)}\` has the rest`,
       ),
     };
   });

@@ -1,7 +1,7 @@
 {
   "slug": "box",
   "name": "Box",
-  "tagline": "Files, folders, and the metadata an enterprise drive keeps on them.",
+  "tagline": "Files, folders, and metadata.",
   "benefit": "search your files and folders",
   "description": "Box's MCP server is not reachable from here: it only accepts OAuth clients Box has issued in advance and refuses one registered on the spot. The way in is the REST API, with a developer token from a Box app or that app's own OAuth client.",
   "domain": "box.com",

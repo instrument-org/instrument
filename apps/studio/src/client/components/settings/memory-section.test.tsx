@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { deletedMemoriesLine, MemorySection } from "./memory-section";
 
-const { toastWithUndo } = vi.hoisted(() => ({ toastWithUndo: vi.fn() }));
+const { forgets, toastWithUndo } = vi.hoisted(() => ({
+  /** The memories the workspace finds to delete. */
+  forgets: vi.fn<() => string[]>(),
+  toastWithUndo: vi.fn(),
+}));
 
 vi.mock("@/client/components/window/undo-offers", () => ({ toastWithUndo }));
 
@@ -28,7 +32,9 @@ vi.mock("@/client/rpc/client", async () => ({
     {},
     {
       mutate: (route) =>
-        route === "workspace.memory.forget" ? { putBack: null } : null,
+        route === "workspace.memory.forget"
+          ? { forgotten: forgets(), putBack: null }
+          : null,
       query: (route) =>
         route === "workspace.memory.live.list"
           ? {
@@ -105,7 +111,9 @@ describe("Memories", () => {
     expect(name.nextElementSibling?.textContent).toBe("Downloading…");
   });
 
-  it("deletes the picked memories without asking, and says so with Undo", async () => {
+  it("deletes the picked memories without asking, and says which went", async () => {
+    // One of the two picked was deleted on another computer meanwhile.
+    forgets.mockReturnValue(["a"]);
     renderWithProviders(<MemorySection />);
     await screen.findByText("Memory a");
     const [a, b] = screen.getAllByRole("checkbox", {
@@ -117,11 +125,12 @@ describe("Memories", () => {
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => {
-      expect(toastWithUndo).toHaveBeenCalledWith("Deleted 2 memories", null);
+      expect(toastWithUndo).toHaveBeenCalledWith("Deleted “a”", null);
     });
   });
 
   it("deletes only the picks a search leaves shown", async () => {
+    forgets.mockReturnValue(["a"]);
     renderWithProviders(<MemorySection />);
     await screen.findByText("Memory a");
     const [a, b] = screen.getAllByRole("checkbox", {

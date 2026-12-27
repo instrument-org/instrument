@@ -1,6 +1,6 @@
 ---
 name: validate-changes
-description: Choose how to check an Instrument change: unit tests, sandbox shell, a real agent on Haiku, or the running app. Use after changing an agent tool, a prompt, a skill, the sandbox, or any behavior reading the code cannot confirm.
+description: "Choose how to check an Instrument change: unit tests, sandbox shell, a real agent on Haiku, or the running app. Use after changing an agent tool, a prompt, a skill, the sandbox, or any behavior reading the code cannot confirm."
 ---
 
 # Validating a change

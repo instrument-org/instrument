@@ -893,7 +893,7 @@
   {
     "id": 54,
     "question": "Can I get to my apps from a new browser tab?",
-    "answer": "Yes: the browser's start page opens on an Apps line above Frequently visited, every app set up, A to Z; pressing one opens its site, or its page in Instrument where it has none, and the Apps heading opens the Apps page. The side panel's Web section (Browse the web) lists the same Frequently visited sites.",
+    "answer": "Yes: the browser's start page opens on an Apps line above Frequently visited, every app set up, the most used first; pressing one opens its site, or its page in Instrument where it has none, and the Apps heading opens the Apps page. The side panel's Web section (Browse the web) lists the same Frequently visited sites.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/web-start.tsx",

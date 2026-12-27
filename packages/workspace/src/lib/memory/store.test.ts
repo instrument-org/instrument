@@ -133,8 +133,8 @@ describe("saveMemory", () => {
       "needs some text",
     );
     await expect(
-      saveMemory(dir, { name: "Not A Slug", text: "fine" }),
-    ).rejects.toThrow();
+      saveMemory(dir, { name: "../outside", text: "fine" }),
+    ).rejects.toThrow("not a name a memory can have");
     await expect(
       saveMemory(dir, { name: "long", text: "x".repeat(2001) }),
     ).rejects.toThrow("at most 2000");
@@ -233,9 +233,18 @@ describe("forgetMemories", () => {
     expect(left).toHaveLength(1);
   });
 
-  // The name is joined onto the folder, so a name that is not a slug is
-  // refused before it becomes a path: `..` would otherwise reach out of the
-  // folder to any Markdown file, and forget would delete it.
+  it("reads and forgets a file by the name the person gave it", async () => {
+    const name = "pacific-time (Sam's conflicted copy)";
+    await fs.writeFile(path.join(dir, `${name}.md`), "Mornings are best.\n");
+
+    expect((await readMemory(dir, name))?.text).toBe("Mornings are best.");
+    expect(await forgetMemories(dir, [name])).toMatchObject([{ name }]);
+    expect(await listMemories(dir)).toEqual([]);
+  });
+
+  // The name is joined onto the folder, so one with a path in it is refused:
+  // `..` would otherwise reach out of the folder to any Markdown file, and
+  // forget would delete it.
   it("refuses a name that would read or delete outside the folder", async () => {
     const outside = path.join(dir, "..", `outside-${path.basename(dir)}.md`);
     await fs.writeFile(outside, "Not a memory.\n");

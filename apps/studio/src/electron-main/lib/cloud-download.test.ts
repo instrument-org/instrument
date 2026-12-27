@@ -145,6 +145,19 @@ describe("cloudDownloads", () => {
     stop();
   });
 
+  it("lists no more than the whole file where the system says over 100", async () => {
+    const opens = holdOpens();
+    const file = await fileOf("page.html");
+    vi.mocked(downloadPercent).mockResolvedValue(131);
+
+    const download = downloadFromCloud(file);
+    await vi.waitFor(() => {
+      expect(cloudDownloads()).toMatchObject([{ path: file, percent: 100 }]);
+    });
+    await opens.releaseAll(1);
+    await download;
+  });
+
   it("lists nothing for a file the system says nothing of", async () => {
     const opens = holdOpens();
     const file = await fileOf("elsewhere.png");

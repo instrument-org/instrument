@@ -448,6 +448,88 @@ describe("opened files", () => {
   });
 });
 
+describe("what is removed", () => {
+  const WORD = "zanzibar";
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "history-wiped-"));
+    file = path.join(dir, "history.db");
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { force: true, recursive: true });
+  });
+
+  /** Whether any file of the history still has the word somewhere in its bytes. */
+  const hasWord = () =>
+    fs
+      .readdirSync(dir)
+      .some((name) => fs.readFileSync(path.join(dir, name)).includes(WORD));
+
+  type History = ReturnType<typeof createHistoryStore>;
+  const url = `https://a.test/${WORD}`;
+  it.each<[string, (history: History) => void]>([
+    [
+      "clearing",
+      (history) => {
+        history.clear();
+        history.clearFileOpens();
+      },
+    ],
+    [
+      "clearing from a time",
+      (history) => {
+        history.clear(5);
+        history.clearFileOpens(5);
+      },
+    ],
+    [
+      "removing what Activity showed",
+      (history) => {
+        history.removeOpenings([
+          { at: 10, kind: "page", since: 10, url },
+          { at: 10, kind: "file", path: `/a/${WORD}.pdf`, since: 10 },
+        ]);
+      },
+    ],
+    [
+      "removing a page",
+      (history) => {
+        history.clearFileOpens();
+        history.remove(url);
+      },
+    ],
+  ])("is in none of the file's bytes after %s", (_name, take) => {
+    const history = createHistoryStore(file);
+    history.addVisit({ actor: "user", at: 10, transition: "link", url });
+    history.addFileOpen({ at: 10, path: `/a/${WORD}.pdf`, via: "tab" });
+    expect(hasWord()).toBe(true);
+
+    take(history);
+    expect(hasWord()).toBe(false);
+    history.close();
+    expect(hasWord()).toBe(false);
+  });
+
+  it("goes from the free pages of a file that didn't zero them, on clearing all", () => {
+    createHistoryStore(file).close();
+    const old = new DatabaseSync(file);
+    old.exec("PRAGMA secure_delete = OFF");
+    old
+      .prepare("INSERT INTO urls (url) VALUES (?)")
+      .run(`${url}?${"x".repeat(9000)}`);
+    old.exec("DELETE FROM urls");
+    old.close();
+    expect(hasWord()).toBe(true);
+
+    const history = createHistoryStore(file);
+    history.clear();
+    expect(hasWord()).toBe(false);
+    history.close();
+  });
+});
+
 describe("what the person did, as the activity readers take it", () => {
   it("lists their visible visits and the files they opened in a range, newest first", () => {
     const history = store();

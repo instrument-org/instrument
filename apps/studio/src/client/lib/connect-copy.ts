@@ -18,10 +18,9 @@ import { describeWhen } from "./billing";
  * reads as `failed` or `timed-out`.
  */
 
-/** Grok connection copy shared by setup, provider settings, and sign-in results. */
+/** Grok connection copy shared by provider settings and the unmade video card. */
 export const GROK_CONNECT_COPY = {
-  caption: "Use your eligible Grok or X subscription here.",
-  requirement: "Your plan needs to include Grok API access.",
+  caption: "Use your own paid Grok or X subscription here.",
 };
 
 /** What each provider is called. */
@@ -42,7 +41,7 @@ export const CONNECT_PLANS: Record<
 > = {
   chatgpt: "Plus, Pro or another paid plan",
   claude: "Pro, Max or another paid plan",
-  grok: GROK_CONNECT_COPY.requirement,
+  grok: "Plus, Premium or another paid plan",
 };
 
 interface Context {
@@ -341,11 +340,12 @@ function noPlanReason(provider: ConnectProvider) {
   if (provider === "instrument") {
     return `This account doesn’t have an ${APP_NAME} plan.`;
   }
+  const reason = `${APP_NAME} only works with paid ${CONNECT_NAMES[provider]} plans.`;
   // Grok's plan can be paid through X, which counts only once the X
   // account is linked to the xAI account that signed in.
   return provider === "grok"
-    ? `${GROK_CONNECT_COPY.requirement} If you pay through X, link your X account at accounts.x.ai.`
-    : `${APP_NAME} only works with paid ${CONNECT_NAMES[provider]} plans.`;
+    ? `${reason} If you pay through X, link your X account at accounts.x.ai.`
+    : reason;
 }
 
 /**

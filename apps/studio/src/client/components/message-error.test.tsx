@@ -431,9 +431,7 @@ describe("MessageError", () => {
     });
 
     expect(
-      screen.getByText(
-        "Stopped: this Grok account needs a plan with Grok API access.",
-      ),
+      screen.getByText("Stopped: this Grok account needs a paid plan."),
     ).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });

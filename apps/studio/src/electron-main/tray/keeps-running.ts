@@ -27,10 +27,11 @@ export function keepsRunning(): boolean {
 
 /**
  * Whether this launch puts its windows up out of sight, as one the system
- * made at login does. Read only with a workspace placed.
+ * made at login does. Read only with a workspace placed. The system is asked
+ * last, since a Mac holds the main thread until it answers.
  */
 export function waitsFromLogin(): boolean {
-  return wasOpenedAtLogin() && mayRunInBackground();
+  return mayRunInBackground() && wasOpenedAtLogin();
 }
 
 /**

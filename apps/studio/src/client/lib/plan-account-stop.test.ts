@@ -102,7 +102,7 @@ describe("planAccountStop", () => {
       }),
     },
     {
-      line: "Stopped: this Grok account needs a plan with Grok API access.",
+      line: "Stopped: this Grok account needs a paid plan.",
       name: "a Grok account with no plan",
       note: { title: "Your Grok account doesn’t have a paid plan." },
       turn: stoppedTurn({ classification: "auth", provider: "grok-account" }),

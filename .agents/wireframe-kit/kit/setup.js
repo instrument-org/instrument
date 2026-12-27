@@ -269,7 +269,7 @@ const setupSubscriptions = ({ sub, pick = {} } = {}) =>
         [
           ["openai", "ChatGPT", "Plus, Pro or another paid plan"],
           ["claude", "Claude", "Pro, Max or another paid plan"],
-          ["grok", "Grok", "Your plan needs to include Grok API access."],
+          ["grok", "Grok", "Plus, Premium or another paid plan"],
         ].map(([key, title, line]) => [brandTile(key, { size: 40 }), title, line, (pick[key] ?? ((b) => b))(button("Sign in", { cls: "w-29" }))]),
       ),
     }),

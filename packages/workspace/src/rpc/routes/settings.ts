@@ -1,17 +1,26 @@
+import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
 import { thisDevice } from "../../lib/chat/asks";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { recordAction } from "../../lib/actions/log";
+import { changesTo } from "../../lib/live-changes";
 import { appSettings, undoSettingChanges } from "../../lib/setting-changes";
+import {
+  setSuggestsNextMessage,
+  suggestsNextMessage,
+} from "../../lib/settings/suggest-next-message";
+import { WORKSPACE_SETTINGS } from "../../lib/settings/workspace-settings";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { base } from "../base";
+import { distinct, liveRead } from "../live-read";
 
 /**
  * Takes back what a turn's `settings` commands did, from its card's entries:
- * each setting goes back to what it held before, but for one changed since. A
- * setting is one computer's, so a card from another undoes nothing here.
+ * each setting goes back to what it held before, but for one changed since.
+ * The app's settings are one computer's, so a card from another undoes
+ * nothing here.
  */
 const undoChanges = base
   .input(
@@ -64,4 +73,32 @@ const values = base
       : null,
   );
 
-export const settings = { undoChanges, values };
+/** Whether chats offer a next message, on every computer sharing the workspace. */
+const liveSuggestNextMessage = base
+  .output(eventIterator(z.boolean()))
+  .handler(async function* ({ signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [changesTo("setting.changed", signal)],
+        read: suggestsNextMessage,
+      }),
+    );
+  });
+
+const setSuggestNextMessage = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(async ({ input }) => {
+    await setSuggestsNextMessage(input.enabled);
+    recordAction({
+      kind: "setting",
+      name: WORKSPACE_SETTINGS["suggest-next-message"].title,
+      value: input.enabled ? "On" : "Off",
+    });
+  });
+
+export const settings = {
+  live: { suggestNextMessage: liveSuggestNextMessage },
+  setSuggestNextMessage,
+  undoChanges,
+  values,
+};

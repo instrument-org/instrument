@@ -4,7 +4,7 @@ import {
   SETTINGS_PAGES,
   settingsTabTitle,
 } from "@/client/components/settings/settings-index";
-import { AGENT_SETTINGS } from "@/shared/agent-settings";
+import { SETTINGS_FOR_CHATS } from "@/client/components/settings/settings-for-chats";
 import { formatAcceleratorFor } from "@/shared/format-accelerator";
 import { SCREENS } from "@/shared/instrument-screens";
 import {
@@ -166,7 +166,7 @@ function shortcutsSection() {
 
 /** Whether a chat can change the row's setting with `instrument settings`. */
 function isChangeable(id: string) {
-  return Object.entries(AGENT_SETTINGS).some(
+  return Object.entries(SETTINGS_FOR_CHATS).some(
     ([setting, { changeable }]) => setting === id && changeable,
   );
 }

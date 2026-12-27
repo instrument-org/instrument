@@ -141,9 +141,10 @@ export const WorkspacePreferencesSchema = z.object({
   showBookmarksBar: z.boolean().catch(false),
   // Where words typed into the address field are searched.
   searchEngine: SearchEngineIdSchema.catch(DEFAULT_SEARCH_ENGINE),
-  // A next message offered in a chat's empty box once it settles; see
-  // next-message.ts in the workspace package.
-  suggestNextMessage: z.boolean().catch(true),
+  // Read once by the workspace, which keeps the choice in its own store
+  // (`lib/settings/suggest-next-message.ts`), and kept as it was for a build
+  // from before that. No default, which would read as a choice.
+  suggestNextMessage: z.boolean().optional().catch(undefined),
   // A banner over a page on the web app of a service the directory lists,
   // offering to connect it; see `connect-banner.ts`.
   suggestApps: z.boolean().catch(true),

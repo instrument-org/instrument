@@ -1408,15 +1408,14 @@ export function ChatConversation({
     };
   };
 
-  // Shown for the reply the chat rests on: a message on its way, or the
-  // setting turned off, takes them away at once.
+  // Shown for the reply the chat rests on: a message on its way takes them
+  // away at once.
   const nextSteps =
     draftKey.scope === "chat" &&
     !isWaitingToSettle &&
     !isLookingBack &&
     // One kept open whose message has since gone is no longer an edit.
-    !messages.some((message) => message.id === editingMessage) &&
-    preferences?.suggestNextMessage !== false
+    !messages.some((message) => message.id === editingMessage)
       ? (nextMessages ?? NO_NEXT_STEPS)
       : NO_NEXT_STEPS;
   const firstNextStep = nextSteps[0];

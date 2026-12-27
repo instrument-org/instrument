@@ -72,18 +72,24 @@ describe("instrument settings", () => {
   it("lists what each setting is, its value and what it takes", async () => {
     expect(settingsList.text(await settingsList.run({}, ctx)))
       .toMatchInlineSnapshot(`
-      "theme: Theme
-        The app's color scheme.
-        Now: system
-        Takes: dark, system
-        Link: [Theme](instrument://settings/theme)
+        "theme: Theme
+          The app's color scheme.
+          Now: system
+          Takes: dark, system
+          Link: [Theme](instrument://settings/theme)
 
-      keep-history: Keep a history
-        Whether a history is kept.
-        Now: on
-        The user changes this one themselves; link it.
-        Link: [Keep a history](instrument://settings/keep-history)"
-    `);
+        keep-history: Keep a history
+          Whether a history is kept.
+          Now: on
+          The user changes this one themselves; link it.
+          Link: [Keep a history](instrument://settings/keep-history)
+
+        suggest-next-message: Suggest a next message
+          After each reply, a few next messages the user might send are offered under it, which adds a little to their AI usage. One choice for every computer that shares this workspace.
+          Now: off
+          Takes: on, off
+          Link: [Suggest a next message](instrument://settings/suggest-next-message)"
+      `);
   });
 
   it("finds one whatever its case", async () => {

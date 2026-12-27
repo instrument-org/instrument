@@ -75,6 +75,8 @@ export class HostLink implements ClientLink<ClientContext> {
   readonly #interceptors: HostLinkInterceptor[];
   /** Who hears of each port that arrives (`onPort`). */
   readonly #portListeners = new Set<() => void>();
+  /** Who hears of `isUp` changing (`onUpChange`). */
+  readonly #upListeners = new Set<() => void>();
   /** Set once main said no run follows, and settled by the port that arrives after. */
   #stopped: { portArrives: Promise<void>; settle: () => void } | undefined;
   /** Who waits for a port, or for word that none follows. */
@@ -91,6 +93,7 @@ export class HostLink implements ClientLink<ClientContext> {
     const closed = new AbortController();
     port.addEventListener("close", () => {
       closed.abort(new LinkClosedError());
+      this.#tellUp();
     });
     const before = this.#current;
     this.#current = { closed, link: new RPCLink({ port }), port };
@@ -105,6 +108,26 @@ export class HostLink implements ClientLink<ClientContext> {
     }
     this.#wakeWaiters();
     for (const listener of this.#portListeners) {
+      listener();
+    }
+    this.#tellUp();
+  }
+
+  /** Whether a call made now goes to a run of the host, over a port still open. */
+  get isUp(): boolean {
+    return this.#current !== undefined && !this.#current.closed.signal.aborted;
+  }
+
+  /** Calls `listener` where `isUp` may have changed; returns what stops that. */
+  onUpChange(listener: () => void): () => void {
+    this.#upListeners.add(listener);
+    return () => {
+      this.#upListeners.delete(listener);
+    };
+  }
+
+  #tellUp(): void {
+    for (const listener of this.#upListeners) {
       listener();
     }
   }
@@ -126,8 +149,7 @@ export class HostLink implements ClientLink<ClientContext> {
     return (
       (error instanceof LinkClosedError ||
         error instanceof WorkspaceStoppedError) &&
-      this.#current !== undefined &&
-      !this.#current.closed.signal.aborted
+      this.isUp
     );
   }
 

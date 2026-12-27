@@ -11,7 +11,6 @@ type PreferencesConfig = Pick<
   | "mayKeepHistory"
   | "mayOfferFeedback"
   | "mayShareActions"
-  | "maySuggestNextMessage"
   | "programsWithoutSandbox"
   | "storedDefaultModel"
 >;
@@ -30,7 +29,6 @@ export interface PreferencesState {
     mayKeepHistory: PersonChoice;
     mayOfferFeedback: PersonChoice;
     mayShareActions: PersonChoice;
-    maySuggestNextMessage: boolean;
     programsWithoutSandbox: PersonChoice;
     /** The default model Settings stores, and what it stands in for (`storedDefaultModel`). */
     storedDefaultModel: ReturnType<
@@ -56,7 +54,6 @@ export function preferencesStateOf(
       mayKeepHistory: config.mayKeepHistory?.() ?? "not read",
       mayOfferFeedback: config.mayOfferFeedback?.() ?? "not read",
       mayShareActions: config.mayShareActions?.() ?? "not read",
-      maySuggestNextMessage: config.maySuggestNextMessage?.() ?? true,
       programsWithoutSandbox: config.programsWithoutSandbox?.() ?? "not read",
       storedDefaultModel: config.storedDefaultModel?.read() ?? {},
     },
@@ -73,7 +70,6 @@ export function preferencesReads(state: {
     | "mayKeepHistory"
     | "mayOfferFeedback"
     | "mayShareActions"
-    | "maySuggestNextMessage"
     | "programsWithoutSandbox"
   >
 > {
@@ -83,7 +79,6 @@ export function preferencesReads(state: {
     mayKeepHistory: () => now().mayKeepHistory,
     mayOfferFeedback: () => now().mayOfferFeedback,
     mayShareActions: () => now().mayShareActions,
-    maySuggestNextMessage: () => now().maySuggestNextMessage,
     programsWithoutSandbox: () => now().programsWithoutSandbox,
   };
 }

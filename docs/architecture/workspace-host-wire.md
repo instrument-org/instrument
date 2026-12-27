@@ -170,7 +170,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `mayKeepHistory` | mirror |
 | `mayOfferFeedback` | mirror |
 | `mayShareActions` | mirror |
-| `maySuggestNextMessage` | mirror |
 | `modelCache.read` | host |
 | `modelCache.write` | host |
 | `modelRoutes.read` | host |
@@ -189,7 +188,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-87 procedures only main may call, and the 227 of the window port below.
+87 procedures only main may call, and the 229 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -307,7 +306,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-227 procedures, served to each window on a port of its own and to main on the host port.
+229 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -519,6 +518,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.session.stopAndSend` | call |
 | `workspace.session.stopOnClose` | call |
 | `workspace.session.undoSend` | call |
+| `workspace.settings.live.suggestNextMessage` | stream |
+| `workspace.settings.setSuggestNextMessage` | call |
 | `workspace.settings.undoChanges` | call |
 | `workspace.settings.values` | call |
 | `workspace.skill.broken` | call |

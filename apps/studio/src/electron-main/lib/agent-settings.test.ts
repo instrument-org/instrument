@@ -73,7 +73,6 @@ describe("agentSettings", () => {
     ["block-ads", "on", "on", "On"],
     ["bookmarks-bar", "on", "on", "On"],
     ["offer-feedback", "off", "off", "Off"],
-    ["suggest-next-message", "on", "on", "On"],
     ["search-engine", "brave search", "brave", "Brave Search"],
   ])("sets %s to %s", async (id, asked, value, label) => {
     await agentSettings.set(id, asked);

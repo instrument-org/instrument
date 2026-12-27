@@ -107,6 +107,24 @@ describe("HostLink", () => {
     await expect(answer).resolves.toEqual({ input: "early", run: 1 });
   });
 
+  it("is up from a run's port arriving until it closes, and says each change", async () => {
+    const link = new HostLink();
+    const seen: boolean[] = [];
+    const stop = link.onUpChange(() => seen.push(link.isUp));
+    expect(link.isUp).toBe(false);
+
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    first.end();
+    await expect.poll(() => seen).toEqual([true, false]);
+
+    link.usePort(hostRun(2).pagePort);
+    expect(seen).toEqual([true, false, true]);
+    stop();
+    link.usePort(hostRun(3).pagePort);
+    expect(seen).toHaveLength(3);
+  });
+
   it("fails a call waiting for a port, and each one after, once main says no run follows", async () => {
     const link = new HostLink();
     const client = clientOver(link);

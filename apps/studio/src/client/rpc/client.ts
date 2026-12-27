@@ -44,6 +44,16 @@ export function onHostRun(listener: () => void): void {
   hostLink?.onPort(listener);
 }
 
+/** Whether a run of the host answers this page now; always outside Electron. */
+export function isWorkspaceUp(): boolean {
+  return hostLink?.isUp ?? true;
+}
+
+/** Calls `listener` where `isWorkspaceUp` may have changed; returns what stops that. */
+export function onWorkspaceUpChange(listener: () => void): () => void {
+  return hostLink?.onUpChange(listener) ?? (() => undefined);
+}
+
 /**
  * `workspace.*` goes to the workspace's host process over a port of its
  * own, which the preload hands this page for each run of the host, and the

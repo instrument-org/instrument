@@ -779,18 +779,13 @@ export interface WorkspaceConfig {
    * every flag is off.
    */
   isFeatureOn?: (feature: SkillFeature | "other_computers") => boolean;
-  /** The app's own settings, which `instrument settings` reads and sets. Absent where no app is behind the workspace. */
+  /** The app's own settings, which `instrument settings` reads and sets beside the workspace's. Absent where no app is behind the workspace. */
   appSettings?: AppSettings;
   /**
    * Whether the person lets the agent offer to send the team a problem it
    * found in the app (`offer_feedback`). Absent, it may not.
    */
   mayOfferFeedback?: () => PersonChoice;
-  /**
-   * Whether the person lets a chat that settles ask its model for their
-   * likely next message (`next-message.ts`). Absent means it may.
-   */
-  maySuggestNextMessage?: () => boolean;
   /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and

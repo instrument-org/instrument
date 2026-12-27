@@ -16,7 +16,6 @@ export function preferencesFromMain(
   | "mayKeepHistory"
   | "mayOfferFeedback"
   | "mayShareActions"
-  | "maySuggestNextMessage"
   | "programsWithoutSandbox"
 > {
   const rows = main.client.preferences;

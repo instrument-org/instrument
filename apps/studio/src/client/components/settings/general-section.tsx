@@ -36,6 +36,7 @@ import {
   OPEN_NOTIFICATION_SETTINGS,
   useNotificationPermission,
 } from "@/client/hooks/use-notification-permission";
+import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
 import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
@@ -198,11 +199,12 @@ function WorkspaceInstructions() {
  * own model, so this is where someone saving usage turns it off.
  */
 function NextMessageSuggestions() {
-  const { data: preferences } = useQuery(
-    rpcClient.preferences.live.get.experimental_liveOptions(),
+  const { data: isOn } = useQuery(
+    rpcClient.workspace.settings.live.suggestNextMessage.experimental_liveOptions(),
   );
+  const isWorkspaceUp = useIsWorkspaceUp();
   const setSuggestNextMessage = useMutation(
-    rpcClient.preferences.setSuggestNextMessage.mutationOptions({
+    rpcClient.workspace.settings.setSuggestNextMessage.mutationOptions({
       onError: (error) => {
         toast.error("Couldn’t change that setting", { cause: error });
       },
@@ -214,13 +216,15 @@ function NextMessageSuggestions() {
       title="Suggest a next message"
       {...settingAnchor("suggest-next-message")}
     >
-      <Switch
-        checked={preferences?.suggestNextMessage !== false}
-        disabled={setSuggestNextMessage.isPending}
-        onCheckedChange={(enabled) => {
-          setSuggestNextMessage.mutate({ enabled });
-        }}
-      />
+      {isOn !== undefined && (
+        <Switch
+          checked={isOn}
+          disabled={!isWorkspaceUp || setSuggestNextMessage.isPending}
+          onCheckedChange={(enabled) => {
+            setSuggestNextMessage.mutate({ enabled });
+          }}
+        />
+      )}
     </SettingsSwitchRow>
   );
 }

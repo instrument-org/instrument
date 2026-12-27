@@ -1,5 +1,6 @@
 import { attachChats } from "../chat/attach";
 import { loadChatIndex } from "../record-folders";
+import { loadSuggestNextMessage } from "../settings/suggest-next-message";
 import { Workspace } from "../workspace";
 import { setWorkspaceConfig } from "../workspace-config";
 import { keptDeletions } from "../workspace-index";
@@ -8,7 +9,8 @@ import { type WorkspaceConfig } from "../../types";
 /**
  * Starts the workspace in this process on the config its process built
  * (`workspaceConfigOf`): its chat index read from the config's chats
- * folder, then the config published as the one `getWorkspaceConfig()`
+ * folder and what it last knew of its own settings from the machine folder,
+ * then the config published as the one `getWorkspaceConfig()`
  * reads, then the workspace on that config, with the chats attached. The
  * one way the workspace starts: in its host (`boot.ts`), and in the evals
  * and scripts that run it in their own process. `inspect` is xstate's, for
@@ -26,10 +28,13 @@ export async function startWorkspace(
 }> {
   // Read before the config is published, which every use of the chat index
   // needs, so each one after it answers from memory.
-  const { chatsDir, workspaceDbFile } = input.config;
-  await loadChatIndex(chatsDir, {
-    kept: workspaceDbFile && keptDeletions(workspaceDbFile),
-  });
+  const { chatsDir, workspaceDbFile, workspaceMachineDir } = input.config;
+  const [suggestNextMessage] = await Promise.all([
+    loadSuggestNextMessage(workspaceMachineDir),
+    loadChatIndex(chatsDir, {
+      kept: workspaceDbFile && keptDeletions(workspaceDbFile),
+    }),
+  ]);
   setWorkspaceConfig(input.config);
 
   let workspace: Workspace;
@@ -40,5 +45,6 @@ export async function startWorkspace(
   }
   attachChats(workspace);
   workspace.start();
+  void suggestNextMessage.settle();
   return { workspaceConfig: workspace.config, workspaceRef: workspace };
 }

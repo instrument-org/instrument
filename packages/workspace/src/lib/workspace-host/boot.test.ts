@@ -1,5 +1,8 @@
 import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
-import { type CaptureContext } from "@instrument-org/shared";
+import {
+  type CaptureContext,
+  WORKSPACE_MACHINE_ENTRIES,
+} from "@instrument-org/shared";
 import ms from "ms";
 import fs from "node:fs";
 import path from "node:path";
@@ -86,12 +89,6 @@ vi.mock(import("../apps/app-sign-in-check"), () => ({
   startAppSignInChecks: () => {
     standIn.happened.push("app sign-ins checked");
     return () => undefined;
-  },
-}));
-vi.mock(import("../chat/next-message"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  nextMessageSettingChanged: () => {
-    standIn.happened.push("suggestions read again");
   },
 }));
 vi.mock(import("./main-contract"), async (importOriginal) => {
@@ -296,11 +293,28 @@ async function bootHost(
 
   closing.push(async () => {
     // The run ends as its process would, its records on disk first.
+    let isStarted = false;
     try {
       await host.internal.control.quit.disposeRecords();
       hostContext().workspaceRef.stop();
+      isStarted = true;
     } catch {
       // It never started.
+    }
+    if (isStarted) {
+      // The start's last write, made once the settings store has opened and
+      // its file is there: one landing later meets the test's folder being
+      // removed.
+      const file = path.join(
+        main.machineDir,
+        WORKSPACE_MACHINE_ENTRIES.agentState,
+      );
+      await vi.waitFor(
+        () => {
+          expect(fs.existsSync(file)).toBe(true);
+        },
+        { timeout: 5000 },
+      );
     }
     for (const { port1, port2 } of [toMain, toHost]) {
       port1.close();
@@ -488,32 +502,5 @@ describe("the host's boot", () => {
     await expect(
       second.host.workspace.chats.byId({ id }),
     ).resolves.toMatchObject({ id });
-  });
-
-  it("has the suggestions read again only when main says suggesting turned on or off", async () => {
-    const main = makeMain();
-    const { host, sendMainState, start } = await bootHost(main, 1);
-    const started = start();
-    await sendMainState();
-    await started;
-    const { preferences } = mainStateOf(main.config);
-    const post = (seq: number, maySuggestNextMessage: boolean) =>
-      host.internal.inbox.post({
-        messages: [
-          {
-            changed: { preferences: { ...preferences, maySuggestNextMessage } },
-            type: "mainStateChanged",
-          },
-        ],
-        seq,
-      });
-
-    await post(2, preferences.maySuggestNextMessage);
-    await post(3, !preferences.maySuggestNextMessage);
-    await post(4, !preferences.maySuggestNextMessage);
-
-    expect(
-      standIn.happened.filter((what) => what === "suggestions read again"),
-    ).toHaveLength(1);
   });
 });

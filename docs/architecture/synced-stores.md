@@ -69,6 +69,15 @@ The workspace package owns the `settings` store (`lib/settings/settings-store.ts
 
 - **`suggest-next-message`**: `on`, whether a chat that settles offers what the person might send next.
 
+The workspace's process reads, writes and announces `suggest-next-message` (`lib/settings/suggest-next-message.ts`): a window follows `workspace.settings.live.suggestNextMessage`, and `instrument settings` lists it beside the app's own (`WORKSPACE_SETTINGS`). What it answers, in order:
+
+1. What the store says.
+2. On, where the store says nothing and every computer's file is read, since then nobody chose.
+3. The last value this computer knew, in the machine folder's `agent-state.json`, while a file is still to come, the store can't be opened, or a value there can't be read.
+4. With no last value, as on a new computer, off, until the wait for the files (`caughtUp`) has run out, then on. An "off" that arrives later turns it off.
+
+Builds before this kept it per computer, in the machine folder's `preferences.json`, whose value is the last one known while `agent-state.json` has none. An "off" there goes into the store dated at the epoch, so any choice made there stands; an "on" was also that file's default and goes nowhere. `agent-state.json` is written only once the store has answered, so a crash in between takes the old value again, and the old key stays where it was for an older build, whose later changes to it are not seen. Either file being unreadable is reported, tried again each minute and at each start, and never written over, and until then rule 2 does not hold.
+
 ## Guides
 
 Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is, for each step and each choice of a step, the chat it was sent to, whether the person ticked it, and the request waiting in a chat's box. See [guides.md](guides.md).

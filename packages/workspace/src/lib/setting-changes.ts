@@ -1,5 +1,12 @@
+import { APP_NAME_SLUG } from "@instrument-org/shared";
+
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
-import { type AppSettings } from "./app-settings";
+import { type AppSetting, type AppSettings } from "./app-settings";
+import {
+  setSuggestsNextMessage,
+  suggestsNextMessage,
+} from "./settings/suggest-next-message";
+import { WORKSPACE_SETTINGS } from "./settings/workspace-settings";
 import { type TurnKey, TurnTrackers } from "./turn-context";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -37,13 +44,40 @@ export function consumeSettingChanges(turn: TurnKey): SettingChange[] {
   );
 }
 
-/** The app's settings, or why there are none to reach. */
+const ON = { label: "On", value: "on" };
+const OFF = { label: "Off", value: "off" };
+
+/** The workspace's own setting, as `instrument settings` lists it. */
+function nextMessageSetting(): AppSetting {
+  const id = "suggest-next-message";
+  return {
+    ...WORKSPACE_SETTINGS[id],
+    choices: [ON, OFF],
+    id,
+    link: `${APP_NAME_SLUG}://settings/${id}`,
+    value: suggestsNextMessage() ? ON : OFF,
+  };
+}
+
+/** Every setting a chat reads and sets: the app's, where there is one, and the workspace's own. */
 export function appSettings(): AppSettings {
-  const settings = getWorkspaceConfig().appSettings;
-  if (!settings) {
-    throw new Error("the app's settings cannot be reached here.");
-  }
-  return settings;
+  const app = getWorkspaceConfig().appSettings;
+  return {
+    list: async () => [...((await app?.list()) ?? []), nextMessageSetting()],
+    set: async (id, value) => {
+      if (id === nextMessageSetting().id) {
+        const asked = value.toLowerCase();
+        if (asked !== "on" && asked !== "off") {
+          throw new Error(`${id} takes on, off, not "${value}".`);
+        }
+        await setSuggestsNextMessage(asked === "on");
+      } else if (app) {
+        await app.set(id, value);
+      } else {
+        throw new Error(`no setting "${id}" here.`);
+      }
+    },
+  };
 }
 
 /**

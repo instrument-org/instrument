@@ -82,7 +82,7 @@ When a run ends:
 
 - A call in flight on it fails with `LinkClosedError` and is never made again, since most calls are not idempotent. A send of a draft a phone asked for is made once more on the next run (`againOnNextRun`), since a message sent twice for one draft is written once ([drafts.md](drafts.md)). The launch's upgrades, each step idempotent, are the other exception: a step the run ended under throws that on, and the upgrades are made again, once, on the next run, so a chat on its database alone stays out of the list. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
 - A page an agent was opening closes, and so does a blank one that never went to an address, since only that run knew of either; one an open answered with is its chat's, and stays ([in-app browser](in-app-browser.md)).
-- Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again.
+- Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again. What it draws from them stays as it last was, and a setting the workspace saves can't be changed until then ([`use-is-workspace-up.ts`](../../apps/studio/src/client/hooks/use-is-workspace-up.ts)): a call made meanwhile would wait for that run.
 - Main ends the process trees the run started (`processes.treeStarted`) and its shells.
 - The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.
 - After an end that cut off its run (`CUT_OFF`: a crash, or a kill from outside the app such as Force Quit or the system ending it for memory, outside the quit), each chat the facts last had at work (by `Chat.working`, so a chat waiting on a question while a task of its works counts) gets the notification its settling would have, saying it was interrupted (`notifyTurnsCutOff`): no settle comes for a turn cut off, and the run that could be asked has ended.
@@ -111,7 +111,7 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (6 rows: the browser's events, four of the copier's and the browser coming back from a sign-in to an app). |
 | `notice` | host to main | Told one way through the notice lane (13 rows). |
-| `mirror` | main to host | Read synchronously from the host's copy of main's state (26 functions). |
+| `mirror` | main to host | Read synchronously from the host's copy of main's state (25 functions). |
 | `host` | none | Answered in the host from its start, its own reads of the system and its own files (the model caches and routes, and the apps' keys, sign-ins and connections, among them), and the web search it makes of what main hands it for each (38 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |

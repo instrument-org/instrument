@@ -31,6 +31,7 @@ import { workspaceHasPhone } from "../records/device-file";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { type Chat, chatIsWorking } from "./chats";
+import { suggestsNextMessage } from "../settings/suggest-next-message";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { openAsksUntil } from "./open-asks";
 
@@ -138,11 +139,6 @@ async function maySeeSuggestions(chatId: ChatId): Promise<boolean> {
   );
 }
 
-/** Whether the person lets chats suggest a next message, read fresh each time. */
-function maySuggest(): boolean {
-  return getWorkspaceConfig().maySuggestNextMessage?.() ?? true;
-}
-
 /** What the chat's last ask for a next message answered, and its usage; none before one finished. */
 export function lastNextMessageAsk(chatId: ChatId) {
   return asked.get(chatId);
@@ -156,7 +152,7 @@ export async function chatNextMessages(
   chatId: ChatId,
 ): Promise<readonly string[]> {
   const standing = suggestions.get(chatId);
-  if (!standing || !maySuggest()) {
+  if (!standing || !suggestsNextMessage()) {
     return [];
   }
   if (await chatIsWorking(chatId)) {
@@ -183,21 +179,11 @@ export function nextMessagesOfRow({
     !standing ||
     working ||
     lastUserMessageAt > standing.newestAt ||
-    !maySuggest()
+    !suggestsNextMessage()
   ) {
     return undefined;
   }
   return { after: standing.after, messages: standing.messages };
-}
-
-/**
- * Has every reader of the standing suggestions read them again, once the
- * person turns the setting (`maySuggestNextMessage`) on or off.
- */
-export function nextMessageSettingChanged(): void {
-  for (const id of suggestions.keys()) {
-    publisher.publish("chat.nextMessage", { id });
-  }
 }
 
 /**
@@ -231,6 +217,14 @@ function noteNoSuggestions(chatId: ChatId, why: string) {
  * written into its `chat-list.json` for a phone (`nextMessagesOfRow`).
  */
 export function startNextMessageSuggestions(): void {
+  // Turned off, the standing suggestions go; on again, they are back.
+  void (async () => {
+    for await (const _ of publisher.subscribe("setting.changed")) {
+      for (const id of suggestions.keys()) {
+        publisher.publish("chat.nextMessage", { id });
+      }
+    }
+  })();
   void (async () => {
     for await (const settle of publisher.subscribe("chat.settled")) {
       const token = Symbol(settle.id);
@@ -239,7 +233,7 @@ export function startNextMessageSuggestions(): void {
       if (suggestions.delete(settle.id)) {
         publisher.publish("chat.nextMessage", { id: settle.id });
       }
-      if (!maySuggest()) {
+      if (!suggestsNextMessage()) {
         continue;
       }
       if (settle.by !== undefined) {

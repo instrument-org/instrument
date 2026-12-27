@@ -394,6 +394,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * what came of it (`lib/chat/video-jobs.ts` in the workspace package).
    */
   videoJobs: "video-jobs.json",
+  /**
+   * What the workspace last knew on this computer of a choice in its
+   * `settings` store, for until the store is read
+   * (`lib/settings/suggest-next-message.ts` in the workspace package).
+   */
+  agentState: "agent-state.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */
   permissions: "permissions.json",
   /**

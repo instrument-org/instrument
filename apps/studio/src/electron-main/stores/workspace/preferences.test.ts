@@ -43,6 +43,18 @@ describe("setDefaultModelURI", () => {
   });
 });
 
+describe("the choice of suggested messages the workspace reads once", () => {
+  it("stays as an earlier build wrote it, and is not made up where there is none", () => {
+    expect(
+      WorkspacePreferencesSchema.parse({ suggestNextMessage: false }),
+    ).toMatchObject({ suggestNextMessage: false });
+    expect(WorkspacePreferencesSchema.parse({})).not.toHaveProperty(
+      "suggestNextMessage",
+      expect.any(Boolean),
+    );
+  });
+});
+
 describe("the feature flags in a workspace's preferences", () => {
   it.each([
     ["a file from a build with fewer flags", { context_ring: true }],

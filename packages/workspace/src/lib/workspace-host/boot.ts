@@ -5,7 +5,6 @@ import ms from "ms";
 import { workspaceConfigOf } from "../workspace";
 import { warmBashWorker } from "../bash-worker/client";
 import { installReporter } from "../reporter";
-import { nextMessageSettingChanged } from "../chat/next-message";
 import { type Snapshot } from "../snapshot";
 import { installCopierFromMain } from "./copier-from-main";
 import { hostCallContext, setHostContext } from "./host-context";
@@ -193,15 +192,6 @@ export async function startInHost(): Promise<void> {
       launchedAt: start.launchedAt,
     }),
   );
-  // The standing suggestions are read again whenever the person turns
-  // suggesting the next message on or off.
-  let suggesting = mainState.current().preferences.maySuggestNextMessage;
-  mainState.subscribe(({ preferences }) => {
-    if (preferences.maySuggestNextMessage !== suggesting) {
-      suggesting = preferences.maySuggestNextMessage;
-      nextMessageSettingChanged();
-    }
-  });
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
   void forgetThenPublish();

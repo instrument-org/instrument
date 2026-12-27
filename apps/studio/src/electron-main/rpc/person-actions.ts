@@ -323,11 +323,6 @@ const ROUTES = {
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
-  "preferences.setSuggestNextMessage": setting(
-    "Suggest a next message",
-    Enabled,
-    ({ enabled }) => onOff(enabled),
-  ),
   "preferences.setTheme": setting(
     "Theme",
     z.object({ theme: z.string() }),

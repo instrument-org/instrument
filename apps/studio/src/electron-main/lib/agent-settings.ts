@@ -252,12 +252,6 @@ const ACCESS: Record<AgentSettingId, Access> = {
   "share-activity": onOff(() =>
     getWorkspacePreferences().get("shareActionsWithChats"),
   ),
-  "suggest-next-message": onOff(
-    () => getWorkspacePreferences().get("suggestNextMessage"),
-    (on) => {
-      getWorkspacePreferences().set("suggestNextMessage", on);
-    },
-  ),
   "suggest-apps": onOff(
     () => getWorkspacePreferences().get("suggestApps"),
     (on) => {

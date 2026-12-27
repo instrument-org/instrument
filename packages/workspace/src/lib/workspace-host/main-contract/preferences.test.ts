@@ -100,7 +100,6 @@ describe("the person's settings and flags the host reaches through main", () => 
     expect(host.isFeatureOn?.("guides")).toBe(false);
     expect(host.mayOfferFeedback?.()).toBe("not read");
     expect(host.mayShareActions?.()).toBe("not read");
-    expect(host.maySuggestNextMessage?.()).toBe(true);
     expect(host.mayKeepHistory?.()).toBe("not read");
     expect(host.programsWithoutSandbox?.()).toBe("not read");
     expect(host.appSettings).toBeUndefined();

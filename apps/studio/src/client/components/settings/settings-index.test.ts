@@ -1,12 +1,12 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
-// turn end: apps/studio/src/client/components/settings/**, apps/studio/src/shared/agent-settings.ts
+// turn end: apps/studio/src/client/components/settings/**, apps/studio/src/shared/agent-settings.ts, packages/workspace/src/lib/settings/workspace-settings.ts
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AGENT_SETTINGS } from "@/shared/agent-settings";
 import { describe, expect, it } from "vitest";
 
+import { SETTINGS_FOR_CHATS } from "./settings-for-chats";
 import {
   matchSettings,
   SETTINGS_INDEX,
@@ -221,7 +221,7 @@ describe("settingsTargetOf", () => {
 });
 
 describe("the settings a chat can read", () => {
-  it.each(Object.entries(AGENT_SETTINGS))(
+  it.each(Object.entries(SETTINGS_FOR_CHATS))(
     "%s links to a row",
     (id, setting) => {
       const { title } = setting;

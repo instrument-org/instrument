@@ -87,7 +87,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 29;
+export const HOST_PROTOCOL_VERSION = 30;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -1115,7 +1115,6 @@ export const ANSWERED_IN_HOST = {
   mayKeepHistory: "mirror",
   mayOfferFeedback: "mirror",
   mayShareActions: "mirror",
-  maySuggestNextMessage: "mirror",
   "modelCache.read": "host",
   "modelCache.write": "host",
   "modelRoutes.read": "host",

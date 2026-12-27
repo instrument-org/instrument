@@ -1,7 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
 
 /**
- * The settings a chat reads and changes with `instrument settings`, by id.
+ * The app's settings a chat reads and changes with `instrument settings`, by
+ * id, beside the workspace's own (`WORKSPACE_SETTINGS`).
  * One with a row in Settings has that row's id (`settings-index.ts`), which a
  * test holds, so its link lands there; `row: false` is for one set elsewhere
  * in the app, and `row` names the row for one drawn inside another.
@@ -53,12 +54,6 @@ export const AGENT_SETTINGS = {
     changeable: true,
     detail: "A short sound when dictation starts and when it stops.",
     title: "Dictation sounds",
-  },
-  "suggest-next-message": {
-    changeable: true,
-    detail:
-      "After each reply, a few next messages the user might send are offered under it, which adds a little to their AI usage.",
-    title: "Suggest a next message",
   },
   "suggest-apps": {
     changeable: true,

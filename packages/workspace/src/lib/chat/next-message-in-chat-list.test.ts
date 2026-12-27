@@ -17,12 +17,16 @@ import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { sessionOfChat } from "../record-folders";
 import { DEVICE_FILE_NAME } from "../records/device-file";
+import {
+  loadSuggestNextMessage,
+  setSuggestsNextMessage,
+} from "../settings/suggest-next-message";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { writesSettled } from "../writes-under-way";
 import { startChatListFile } from "./chat-list-file";
 import {
   type NextMessages,
-  nextMessageSettingChanged,
   nextMessagesOfRow,
   startNextMessageSuggestions,
   watchNextMessage,
@@ -61,9 +65,9 @@ vi.mock(import("../workspace-ref"), async () => {
 });
 
 const previous = getWorkspaceConfig();
-let maySuggest = true;
 let root: string;
 let stop: AbortController;
+let stopSetting: () => void;
 /** Wakes a wait on the file's next write. */
 let wrote: (() => void) | undefined;
 
@@ -71,16 +75,19 @@ beforeAll(() => {
   startNextMessageSuggestions();
 });
 
-beforeEach(() => {
-  maySuggest = true;
+beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "next-message-"));
   setWorkspaceConfig({
     ...previous,
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
-    maySuggestNextMessage: () => maySuggest,
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
   });
+  const setting = await loadSuggestNextMessage(path.join(root, "machine"));
+  stopSetting = () => {
+    setting.stop();
+  };
+  await setSuggestsNextMessage(true);
   stop = new AbortController();
   vi.mocked(generateText).mockResolvedValue({
     text: "> Yes, save it\n> Compare them",
@@ -89,6 +96,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   stop.abort();
+  stopSetting();
+  await writesSettled();
   await closeHeldStores();
   setWorkspaceConfig(previous);
   fs.rmSync(root, { force: true, recursive: true });
@@ -292,8 +301,7 @@ it("takes them out when the person turns suggestions off", async () => {
   settles();
   await untilWritten(() => suggested() !== undefined);
 
-  maySuggest = false;
-  nextMessageSettingChanged();
+  await setSuggestsNextMessage(false);
 
   await untilWritten(() => suggested() === undefined);
   expect(suggested()).toBeUndefined();

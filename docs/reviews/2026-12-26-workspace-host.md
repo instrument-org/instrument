@@ -104,7 +104,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### L. Held purged chats and unfinished trash notes are stranded across a workspace-host crash/restart
 
-- Status: fixed
+- Status: fixed `38774f96ba`
 - Severity: Important
 - Where: [copier-client.ts:181](/packages/workspace/src/lib/local-records/copier-client.ts#L181), [copier-client.ts:268](/packages/workspace/src/lib/local-records/copier-client.ts#L268), [copier.ts:74](/packages/workspace/src/lib/workspace-host/main-contract/copier.ts#L74), [copier-from-main.ts:88](/packages/workspace/src/lib/workspace-host/copier-from-main.ts#L88)
 - What: (1) When the copier reports a purged chat via `held`, host run 1's subscription drains `#heldUnheard`. If host run 1 crashes before calling `judged(chatId, stays)`, host run 2 subscribes to main's still-running `CopierClient`, where `#heldUnheard` is empty and the copier still has `chatId` in `HeldChats.#said`, so `held` is never re-emitted and the chat stays stranded until the whole app restarts. (2) If host run 1 calls `chatTrashing(chatId)` (writing `trashedDir/<chatId>`) and crashes before moving `chats/<chatId>` to Trash or calling `chatTrashed`/`chatPutBack`, `#dropUnfinishedTrashNotes()` only runs in `CopierClient.start()`, so the stale trash note causes the copier to ignore `chatId` (no sync in or out) until the whole app restarts.
@@ -113,7 +113,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### M. Cut-off scheduled runs are lost if the restarted host crashes before `started.start(cutOff)` finishes
 
-- Status: fixed
+- Status: fixed `bfd3d6c0c7`
 - Severity: Important
 - Where: [start-schedules.ts:109](/apps/studio/src/electron-main/schedules/start-schedules.ts#L109), [run-schedules.ts:157](/packages/workspace/src/lib/schedule/run-schedules.ts#L157)
 - What: On host restart, main sends `cutOff` via `await host.internal.schedules.start({ cutOff: takenUp, deviceId })` and immediately deletes every chat in `takenUp` from `cutOff`. On the host, `startScheduler` is synchronous and kicks off `started.start(cutOff)` fire-and-forget; `started.start` must await `listSchedules()` and `lastRunPart(chatId)` before publishing `{ type: "underWay", runs }`. If host run 2 crashes in that window, both `cutOff` and `underWayInRun` in main are empty, so host run 3 never checks or nudges the cut-off run.
@@ -121,7 +121,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### N. Process-global `refusedOpens` in `watcher-worker/client.ts` poisons later watches after a folder is created or recreated
 
-- Status: fixed
+- Status: fixed `468fc4f96c`
 - Severity: Important
 - Where: [client.ts:123](/packages/workspace/src/lib/watcher-worker/client.ts#L123), [client.ts:248](/packages/workspace/src/lib/watcher-worker/client.ts#L248)
 - What: When a worker `fs.watch(dir)` fails at open (`atOpen: true`, e.g. `ENOENT`), `refusedOpens.set(dir, error)` caches the error process-wide. `folder-watch.ts` sees the folder is gone and switches to `afterFolderAppears` without calling `arm()`, leaving `dir` in `refusedOpens` indefinitely. When `dir` is later created/recreated, `watch(dir, ...)` hits the stale `refusedOpens` entry and synchronously throws `ENOENT`, causing `folder-watch.ts` to leave `dir` unwatched.
@@ -138,15 +138,16 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### P. `Page.startScreencast` resolving after the host link closes leaves `entry.screencasting = true` permanently
 
-- Status: open
+- Status: superseded `b69ff7a858`
 - Severity: Important
 - Where: [manager.ts:3019](/apps/studio/src/electron-main/browser-view/manager.ts#L3019), [manager.ts:3032](/apps/studio/src/electron-main/browser-view/manager.ts#L3032)
 - What: When `sendCommand(targetId, "Page.startScreencast", ...)` awaits `wakeGuest` on a sleeping guest and the host link closes before `wakeGuest` resolves, the `closed` abort handler calls `stopScreencast(entry)` while `entry.screencasting` is still `false`. When `wakeGuest` then resolves, `startScreencast(entry)` sets `entry.screencasting = true`, and the `closed.aborted` cleanup branch only runs `undoLeftOnPage(late)`, which does not include `Page.startScreencast`. `entry.screencasting` stays `true`, preventing the guest from sleeping until the tab closes.
 - Fix: In the `closed.aborted` branch of `sendCommand` (`manager.ts:3032-3043`), call `stopScreencast(entry)` when `method === "Page.startScreencast"` (matching `capture.hold`).
+- Note: page recording is gone, and main refuses `Page.startScreencast`. What a link still leaves held on a page late is let go of where it lands after the close: a capture's hold, and the settings `undoLeftOnPage` puts back.
 
 ### Q. `whenTargetDestroyed` hangs if called with an already-aborted `AbortSignal`
 
-- Status: fixed
+- Status: fixed `d384ab538b`
 - Severity: Important
 - Where: [manager.ts:2793](/apps/studio/src/electron-main/browser-view/manager.ts#L2793)
 - What: `whenTargetDestroyed(targetId, signal)` registers `onTargetDestroyed(targetId, resolve)` and `signal.addEventListener("abort", ..., { once: true })` without checking `signal.aborted`. If `signal` is already aborted on entry (e.g. `closed` already fired), the `"abort"` listener never fires, leaving the promise pending and leaking the destruction listener and served RPC call until the tab closes. (Also, when the target is destroyed first, the `"abort"` listener is not removed.)
@@ -155,7 +156,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### R. `visiblePieceOf` treats clips larger than the visible viewport as visible when `clip.scale < 1`, truncating the capture
 
-- Status: fixed
+- Status: fixed `3568f35352`
 - Severity: Important
 - Where: [capture-clip.ts:113](/packages/workspace/src/lib/pictures/capture-clip.ts#L113), [capture-clip.ts:196](/packages/workspace/src/lib/pictures/capture-clip.ts#L196)
 - What: `visiblePieceOf` computes `width = Math.floor(viewport.clientWidth / clip.scale)` and checks `clip.x + clip.width <= viewport.pageX + width`. When `clip.scale < 1` (e.g. `0.5` on a `1000px` viewport, giving `width = 2000`), a clip extending past `viewport.clientWidth` passes `inside`, so `captureClip` sends `captureBeyondViewport: false` and Chromium truncates the capture to the visible viewport.
@@ -164,7 +165,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### S. `srgbConversionOf` throws `RangeError` on a truncated single-gamma (`count === 1`) ICC `curv` tag
 
-- Status: fixed
+- Status: fixed `c4fb576ee7`
 - Severity: Important
 - Where: [srgb.ts:70](/packages/workspace/src/lib/pictures/srgb.ts#L70)
 - What: `curveOf` checks `body.length >= 12` and then enters `else if (count === 1)` and calls `body.readUInt16BE(12)` without verifying `body.length >= 14`. A 12- or 13-byte `curv` tag throws `RangeError` and aborts `joinedPng`/`joinedBitmap` instead of returning `undefined` and falling back to copying color chunks.
@@ -173,7 +174,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### T. Wave 2 Nits (data, browser, pictures, and docs)
 
-- Status: fixed
+- Status: fixed `a541f12d95`, `8245758e9b`, `3ede35945a`
 - Severity: Nit
 - Where: [refused-files.ts:119](/packages/workspace/src/lib/refused-files.ts#L119), [browser-events.ts:84](/packages/workspace/src/lib/browser-events.ts#L84), [run-job.ts:89](/packages/workspace/src/lib/pictures/run-job.ts#L89), [png.ts:266](/packages/workspace/src/lib/pictures/png.ts#L266), [threat-model.md:70](/docs/architecture/threat-model.md#L70)
 - What: (1) `isRefusedByName` compares raw `root.length` instead of `opened(root).length` (20-char skew on macOS `/System/Volumes/Data`). (2) `browser-events.ts:84` passes abort rejections to `captureException` without checking `!stopped.signal.aborted`. (3) `runPictureJob` leaks the `waiting` entry and worker `ref()` if `thread.postMessage` throws synchronously. (4) `chunksOf` pushes truncated `whole` slices when `at + 12 + length > bytes.length`, and `pngIccProfile` calls `zlib.inflateSync` without bounds check or `try/catch`. (5) `docs/architecture/threat-model.md:70` still states window pictures are blanked in the main process, whereas `window-picture.ts:143-155` now fetches raw pixels into the workspace host and blanks them in the host's picture worker.

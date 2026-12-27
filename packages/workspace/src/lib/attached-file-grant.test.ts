@@ -18,12 +18,12 @@ import { chatGrants } from "./chat/grants";
 import { newMessage } from "./new-message";
 import { reachOf, rulesFor, type Rules } from "./permissions/rules";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import {
   buildBashFs,
   buildWorkspaceFsLayout,
   shellPath,
 } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * A file the person attaches is open to the chat where it is on disk, as a
@@ -76,8 +76,7 @@ describe("sending a file from the disk", () => {
     createMockChatConfigForDir(path.join(root, "tasks", chatId), {
       unplaced: true,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "workspace", "chats")),
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -282,8 +281,7 @@ describe("sending a file from the disk", () => {
     createMockChatConfigForDir(path.join(root, "tasks", chatId), {
       unplaced: true,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "workspace", "chats")),
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -336,8 +334,7 @@ describe("sending a file from the disk", () => {
     createMockChatConfigForDir(path.join(root, "tasks", chatId), {
       unplaced: true,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "workspace", "chats")),
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),

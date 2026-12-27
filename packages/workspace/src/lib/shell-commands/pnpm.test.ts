@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { shellPath } from "../workspace-fs-layout";
 import {
   createNpmCommand,
@@ -66,7 +66,7 @@ describe("createPnpmCommand", () => {
     expect(vi.mocked(execaNodeForChat)).toHaveBeenCalledOnce();
     expect(vi.mocked(execaNodeForChat)).toHaveBeenLastCalledWith(
       chatId,
-      getWorkspaceConfig().pnpmBinPath,
+      workspacePlaces().pnpmBinPath,
       ["add", "lodash"],
       expect.any(Object),
       job,

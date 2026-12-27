@@ -12,10 +12,10 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { forgetChatFolders } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { noteConnection, resetConnectionDrops } from "../connection-drops";
 import { startConnectionWait } from "../connection-wait";
 import { chatActivity, waitsLongOffline } from "./activity";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const atWork = vi.hoisted(() => new Set<string>());
 
@@ -46,8 +46,7 @@ beforeEach(async () => {
   rootDir = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), "chat-activity-")),
   );
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

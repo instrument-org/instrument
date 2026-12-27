@@ -17,6 +17,7 @@ import { chatDir, forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AskActions,
   answerAsksAgain,
@@ -176,7 +177,7 @@ describe("asks this computer made", () => {
       deviceAskOfTaskAsk({
         ...ask,
         forkedAt,
-        from: getWorkspaceConfig().deviceId,
+        from: workspacePlaces().deviceId,
         id: StoreId.newSessionId(),
         ...fields,
       }),
@@ -468,7 +469,7 @@ describe("asks this computer made", () => {
     const { chatId } = await chatAsking({
       at: new Date(Date.now() - TAKE_MS),
       device: chatRecords().device,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
     });
     await answerAsksHere(chatId, actionsFor().actions);
 
@@ -728,7 +729,7 @@ describe("asks this computer made", () => {
   function askedOfOther(fields: Partial<TaskAsk> = {}) {
     return chatAsking({
       device: chatRecords().device,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
       ...fields,
     });
   }
@@ -780,7 +781,7 @@ describe("asks this computer made", () => {
     const stop = await ChatWrites.deviceAsk(stopped.chatId, stopped.sessionId, {
       at: new Date(),
       device: chatRecords().device,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
       id: "stop-1",
       kind: "stop",
       stop: { ask: ask.ask, by: "person", session: stoppedId },
@@ -891,7 +892,7 @@ describe("asks this computer made", () => {
     const written = await ChatWrites.deviceAsk(chatId, sessionId, {
       at: new Date(),
       device: chatRecords().device,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
       id: "stop-1",
       kind: "stop",
       stop: { ask: ask.ask, by: "person", session: id },

@@ -24,7 +24,6 @@ import { dropTrailingFailedMessages } from "../drop-trailing-failed-messages";
 import { sessionOfChat } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { taskEventModelNote } from "../../model-text/notes/task-event-model-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { leftRunning } from "./activity";
 import { childTask } from "./children";
 import { taskStatus } from "./task-status";
@@ -39,6 +38,7 @@ import {
 } from "./wake";
 import { enqueueWake, hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /** How long a wake waits for more news, which a case that needs one still waiting lengthens. */
 const wait = vi.hoisted(() => ({ ms: 20 }));
@@ -109,8 +109,7 @@ const workspaceRef = recordingWorkspace({
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wake-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });

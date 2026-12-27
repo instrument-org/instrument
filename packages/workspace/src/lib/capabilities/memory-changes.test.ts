@@ -17,8 +17,8 @@ import {
   consumeSetupChanges,
 } from "../setup-changes";
 import { withTurnContext } from "../turn-context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // No session has a live agent here.
 vi.mock(import("../workspace-ref"), () => ({
@@ -38,8 +38,7 @@ beforeEach(async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "memory-changes-"));
   roots.push(root);
   await writeWorkspaceRecord(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),

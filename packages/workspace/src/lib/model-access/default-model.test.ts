@@ -19,6 +19,7 @@ import {
 } from "../settings/settings-store";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   effectiveDefaultModelURI,
   endDefaultModelStandIn,
@@ -126,7 +127,7 @@ const defaultURI = () => modelPicks().inUse("chat-model")?.model;
 const inWorkspace = async () =>
   modelPickIn(
     await settingsStore(),
-    modelPickKey("chat-model", getWorkspaceConfig().deviceId),
+    modelPickKey("chat-model", workspacePlaces().deviceId),
   );
 
 /**
@@ -188,8 +189,8 @@ describe("a default the app sets that isn't saved", () => {
   it("is neither the default, nor named to the sign-in, nor in the history", async () => {
     state.connected = ["chatgpt-account"];
     // Nothing can be written in either folder: a file is where each is.
-    fs.writeFileSync(getWorkspaceConfig().rootDir, "");
-    fs.writeFileSync(getWorkspaceConfig().workspaceMachineDir, "");
+    fs.writeFileSync(workspacePlaces().rootDir, "");
+    fs.writeFileSync(workspacePlaces().workspaceMachineDir, "");
     for (const isFound of [true, false]) {
       await expect(
         setAccountDefaultModel({ isFound, provider: "chatgpt" }),
@@ -554,9 +555,9 @@ describe("a fill of the default", () => {
   });
 
   it("is not made while what this computer keeps can't be read", async () => {
-    fs.mkdirSync(getWorkspaceConfig().workspaceMachineDir, { recursive: true });
+    fs.mkdirSync(workspacePlaces().workspaceMachineDir, { recursive: true });
     const file = path.join(
-      getWorkspaceConfig().workspaceMachineDir,
+      workspacePlaces().workspaceMachineDir,
       WORKSPACE_MACHINE_ENTRIES.agentState,
     );
     fs.writeFileSync(file, '{"chatModel":');

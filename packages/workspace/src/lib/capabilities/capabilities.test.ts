@@ -34,7 +34,7 @@ import {
   INSTRUMENT_STUB_MESSAGE,
 } from "./stub";
 import { openStepFacts, recordAppCall } from "../transcript/step-facts";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 const scope: CapabilityScope = {
   chatId: ChatIdSchema.parse("capabilities-test"),
@@ -762,10 +762,7 @@ describe.skipIf(process.platform === "win32")("the instrument program", () => {
   it("tells a script that runs it how to reach instrument, and exits 127", async () => {
     await ensureInstrumentStub();
     const result = spawnSync(
-      path.join(
-        runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
-        "instrument",
-      ),
+      path.join(runtimeLayout(workspacePlaces().runtimeDir).bin, "instrument"),
       ["app", "list"],
       { encoding: "utf8" },
     );
@@ -782,7 +779,7 @@ describe.skipIf(process.platform === "win32")(
       await ensureAgentBrowserStub();
       const result = spawnSync(
         path.join(
-          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          runtimeLayout(workspacePlaces().runtimeDir).bin,
           "agent-browser",
         ),
         ["eval", "document.title"],

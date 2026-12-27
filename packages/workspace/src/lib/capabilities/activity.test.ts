@@ -25,6 +25,7 @@ import {
   settleRecordsCopies,
 } from "../local-records/held-copies";
 import { closeWorkspaceDb } from "../workspace-db";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const chatId = ChatIdSchema.parse("activity-test");
 const HOME = "/Users/mac-user";
@@ -266,8 +267,7 @@ describe("instrument activity", () => {
     const roof = ChatIdSchema.parse("roof-quotes");
     createMockChatConfig(roof);
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "activity-requests-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       deviceId: DeviceIdSchema.parse("dev_A1B2C3D4"),
       rootDir: WorkspaceDirSchema.parse(dir),
       workspaceDbFile: AbsolutePathSchema.parse(path.join(dir, "workspace.db")),

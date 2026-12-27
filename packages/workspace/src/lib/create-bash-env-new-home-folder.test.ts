@@ -17,7 +17,7 @@ import { outputFolderPath } from "./chat/output-folder";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { shellPath } from "./shell-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * A new folder directly in the home folder is made with no card and opened
@@ -72,8 +72,7 @@ beforeEach(async () => {
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
   // The grants are kept in the workspace's machine folder, which the mock
   // chats share across test files.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
   });

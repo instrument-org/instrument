@@ -14,9 +14,9 @@ import { ChatWrites } from "../chat-writes";
 import { forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { stopChat } from "./stop-chat";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // A workspace with no session of any chat running in this process.
 const workspaceRef = recordingWorkspace();
@@ -31,8 +31,7 @@ describe("stopChat of a chat with tasks asked of other computers", () => {
 
   beforeEach(async () => {
     rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "stop-chat-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
       rootDir: WorkspaceDirSchema.parse(rootDir),
     });

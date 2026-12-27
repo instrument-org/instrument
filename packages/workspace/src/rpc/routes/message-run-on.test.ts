@@ -14,10 +14,7 @@ import { makeDraftFolder } from "../../lib/drafts/draft-folder";
 import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
 import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { TypedError } from "../../lib/errors";
@@ -26,6 +23,7 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const reached = vi.hoisted(() => ({ models: 0 }));
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -63,8 +61,7 @@ function context(): WorkspaceRPCContext {
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "message-run-on-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

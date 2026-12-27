@@ -7,7 +7,6 @@ import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { runningPlace } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { adoptProjectFolders } from "./adopt-project-folders";
 import { readProjects, writeProject } from "./legacy-projects";
 import { PROJECT_ID_FILE_NAME, toTheSecond } from "./project-file";
@@ -23,6 +22,7 @@ import {
 } from "./project-records";
 import { folderProjectId, listProjects, projectsDir } from "./projects";
 import { restoreProjectNames } from "./restore-project-names";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let root: string;
 /** This computer's machine folder, and another computer's. */
@@ -35,8 +35,7 @@ beforeEach(() => {
   );
   machine = path.join(root, ".machine");
   otherMachine = path.join(root, ".other-machine");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(machine),

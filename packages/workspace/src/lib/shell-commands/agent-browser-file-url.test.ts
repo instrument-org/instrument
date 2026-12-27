@@ -9,7 +9,7 @@ import {
   ChatDirSchema,
   WorkDirSchema,
 } from "../../schemas/paths";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { buildWorkspaceFsLayout, shellPath } from "../workspace-fs-layout";
 import { rewriteNavigationArgToFileUrl } from "./agent-browser-file-url";
@@ -22,7 +22,7 @@ const TASK = shellPath(TASK_HOST);
 const DOCS = shellPath(DOCS_HOST);
 // The chat's record folder, in the workspace, which the rules keep hidden.
 const RECORD = path.join(
-  workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+  workspaceLayout(workspacePlaces().rootDir).chatsDir,
   "test-task",
 );
 

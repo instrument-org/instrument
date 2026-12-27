@@ -27,6 +27,7 @@ import {
 } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { chatRules, nativeReachFor, runningAppBundle } from "./chat-rules";
@@ -41,7 +42,7 @@ const reach = nativeReachFor(
   { home: os.homedir(), rules: [], dangerouslyAllowEveryFolder: false },
   buildWorkspaceFsLayout({ chatHostRoot: chatRoot }),
 );
-const runtimeDir = getWorkspaceConfig().runtimeDir;
+const runtimeDir = workspacePlaces().runtimeDir;
 const runtime = runtimeLayout(runtimeDir);
 const inRuntime = (folders: readonly string[]) =>
   folders
@@ -166,7 +167,7 @@ describe.runIf(seatbeltAvailable())("a chat's command on this Mac", () => {
 describe.runIf(seatbeltAvailable())(
   "a chat's record folder on this Mac",
   () => {
-    const { rootDir, workspaceMachineDir } = getWorkspaceConfig();
+    const { rootDir, workspaceMachineDir } = workspacePlaces();
     const name = path.basename(chatRoot);
     const record = path.join(workspaceLayout(rootDir).chatsDir, name);
     const work = path.join(workspaceMachineDir, "work", name);

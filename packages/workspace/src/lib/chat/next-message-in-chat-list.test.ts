@@ -23,6 +23,7 @@ import {
 } from "../settings/suggest-next-message";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { writesSettled } from "../writes-under-way";
 import { startChatListFile } from "./chat-list-file";
 import {
@@ -106,7 +107,7 @@ afterEach(async () => {
 const file = () =>
   path.join(
     runningDevicesFolder().devicesDir,
-    getWorkspaceConfig().deviceId,
+    workspacePlaces().deviceId,
     CHAT_LIST_FILE_NAME,
   );
 

@@ -14,8 +14,8 @@ import { ChatWrites } from "../chat-writes";
 import { createSession } from "../create-session";
 import { forgetChatFolders } from "../record-folders";
 import { liveView } from "../records/views";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { latestStep } from "./activity";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /**
  * The step a session at work is read by, while the call that names it is
@@ -31,8 +31,7 @@ beforeEach(async () => {
   rootDir = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), "live-step-")),
   );
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

@@ -11,7 +11,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { beginSetupChangeTracking, consumeSetupChanges } from "./setup-changes";
 import { withTurnContext } from "./turn-context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * What a program the agent ran changed in the person's setup, read off the
@@ -57,8 +57,7 @@ beforeAll(async () => {
   originalPath = process.env.PATH;
   process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(tmpDir),
   });
 });

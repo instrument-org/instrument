@@ -13,6 +13,7 @@ import {
 import { runtimeLayout } from "./runtime-dir";
 import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock("execa");
 vi.mock(import("./program-runner"), () => ({ runProgram: vi.fn() }));
@@ -136,10 +137,7 @@ describe("ensureManagedPython", () => {
     }
     expect(run?.env).toMatchObject({
       UV_PYTHON_DOWNLOADS: "automatic",
-      UV_PYTHON_INSTALL_DIR: path.join(
-        getWorkspaceConfig().runtimeDir,
-        "python",
-      ),
+      UV_PYTHON_INSTALL_DIR: path.join(workspacePlaces().runtimeDir, "python"),
     });
   });
 });
@@ -153,7 +151,7 @@ describe("foundManagedPython", () => {
     fresh.setWorkspaceConfig(config);
     return import("./run-uv");
   };
-  const layout = () => runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const layout = () => runtimeLayout(workspacePlaces().runtimeDir);
   const keptFile = () => path.join(layout().preload, "managed-python-3.12");
   const installed = () => {
     const python = path.join(layout().python, "cpython-3.12-test", "python3");

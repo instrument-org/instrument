@@ -8,9 +8,9 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { forgetChatFolders } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { stopChat } from "./stop-chat";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const workspaceRef = recordingWorkspace();
 
@@ -32,8 +32,7 @@ vi.mock(import("./turns-elsewhere"), async (importOriginal) => ({
 describe("stopChat when tasks on other computers can't be read", () => {
   it("still stops the chat", async () => {
     const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "stop-chat-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
       rootDir: WorkspaceDirSchema.parse(rootDir),
     });

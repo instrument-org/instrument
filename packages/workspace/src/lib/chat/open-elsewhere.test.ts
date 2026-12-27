@@ -37,9 +37,11 @@ import { prepareModelMessages } from "../prepare-model-messages";
 import { forgetChatFolders } from "../record-folders";
 import { type ChatRecords, chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { askTurnStopElsewhere, turnElsewhere } from "./turns-elsewhere";
 import { enqueueWake } from "./wake-queue";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /**
  * A chat another of the person's computers is partway through a turn of,
@@ -84,8 +86,7 @@ let sessionId: StoreId.Session;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "open-elsewhere-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -234,7 +235,7 @@ describe("a message sent here", () => {
     const asked = await ChatWrites.deviceAsk(chatId, sessionId, {
       at: new Date(),
       device: DEVICE_B,
-      from: getWorkspaceConfig().deviceId,
+      from: workspacePlaces().deviceId,
       id: "stop-1",
       kind: "stop",
       stop: { by: "person", message: opener, session: sessionId },

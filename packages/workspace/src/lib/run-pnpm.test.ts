@@ -10,6 +10,7 @@ import { runPnpmCommand } from "./run-pnpm";
 import { runtimeLayout } from "./runtime-dir";
 import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./execa-node-for-chat"));
 
@@ -25,7 +26,7 @@ describe("runPnpmCommand", () => {
     const [passedChatId, pnpmBin, cliArgs, execaOpts] =
       vi.mocked(execaNodeForChat).mock.lastCall ?? [];
     expect(passedChatId).toBe(chatId);
-    expect(pnpmBin).toBe(getWorkspaceConfig().pnpmBinPath);
+    expect(pnpmBin).toBe(workspacePlaces().pnpmBinPath);
     expect(cliArgs).toEqual(["install"]);
     expect(execaOpts?.env).toMatchObject({
       pnpm_config_reporter: "append-only",
@@ -59,7 +60,7 @@ describe("runPnpmCommand", () => {
   // A package script that calls `npx` finds it by name, in the app's bin folder.
   it("writes the app's npx into bin/ before pnpm starts", async () => {
     const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
-    const { bin } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    const { bin } = runtimeLayout(workspacePlaces().runtimeDir);
     fs.rmSync(bin, { force: true, recursive: true });
     await runPnpmCommand({ args: ["run", "build"], chatId });
 

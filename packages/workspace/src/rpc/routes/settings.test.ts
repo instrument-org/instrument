@@ -18,6 +18,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { writesSettled } from "../../lib/writes-under-way";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
@@ -121,7 +122,7 @@ it("records the person's press, and has the choice at the next start", async () 
 
 it("says a choice that did not save was not saved, and records no press", async () => {
   // A folder where the store's file goes fails its write.
-  const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
+  const { deviceId, workspaceMachineDir } = workspacePlaces();
   const file = path.join(
     localDevicesDir(workspaceMachineDir),
     deviceId,

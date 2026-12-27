@@ -25,7 +25,7 @@ import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { owePopup, takePopups } from "../tab-activity";
 import { openStepFacts, settleStepFacts } from "../transcript/step-facts";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { browserThrough } from "./browser";
 import { answerChannel, openScriptChannel } from "./channel";
 import { ensurePythonRuntime } from "./python-runtime";
@@ -334,7 +334,7 @@ await instrument.browser("click", "@e9");`),
       vi.stubEnv(
         "PATH",
         [
-          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          runtimeLayout(workspacePlaces().runtimeDir).bin,
           process.env.PATH,
         ].join(path.delimiter),
       );

@@ -9,15 +9,13 @@ import {
   setProjectFolders,
 } from "../../lib/chat/project-folders-file";
 import { PROJECT_FILE_NAME, projectsDir } from "../../lib/chat/projects";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type WorkspaceRPCContext } from "../base";
 import { projects } from "./projects";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Whether writing a project's folders fails, which a test sets.
 const grant = vi.hoisted(() => ({ fails: false }));
@@ -52,8 +50,7 @@ let folder: string;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "projects-route-"));
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "projects-route-folder-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(`${root}-machine`),
   });

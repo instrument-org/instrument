@@ -4,6 +4,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 
 /**
  * What the person did, without its time, as a test states it: anything but
@@ -26,10 +27,9 @@ const history: HistoryAction[] = [];
  */
 export function recordActions(actions: [at: number, RecordedAction][]) {
   let now = 0;
-  const log = new ActionLog(
-    actionsDir(getWorkspaceConfig().workspaceMachineDir),
-    { now: () => now },
-  );
+  const log = new ActionLog(actionsDir(workspacePlaces().workspaceMachineDir), {
+    now: () => now,
+  });
   for (const [at, action] of actions) {
     now = at;
     if (

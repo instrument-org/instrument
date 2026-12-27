@@ -27,11 +27,11 @@ import { ChatWrites } from "./chat-writes";
 import { addChildTask } from "./chat/children";
 import { newMessage } from "./new-message";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { placeholderOf } from "./workspace-files";
 import { readWorkspaceInstructions } from "./workspace-instructions";
 import { installReporter } from "./reporter";
+import { usePlaces } from "../test/helpers/use-places";
 
 let root: string;
 let file: string;
@@ -48,8 +48,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(root, ".instrument", "chats", chatId), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });
   captureException = vi.fn<CaptureExceptionFunction>();

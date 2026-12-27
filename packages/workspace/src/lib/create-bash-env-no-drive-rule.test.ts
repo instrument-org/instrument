@@ -11,9 +11,9 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { workspaceLayout } from "./workspace-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * A chat whose rules hold a folder spelled without a drive (`/tmp`), which
@@ -47,8 +47,7 @@ beforeEach(async () => {
   const rootDir = path.join(tmpDir, "workspace");
   const machineDir = path.join(tmpDir, "machine");
   createMockChatConfig(ChatIdSchema.parse("seed"), { model, unplaced: true });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     tempFolders: [AbsolutePathSchema.parse("/tmp")],

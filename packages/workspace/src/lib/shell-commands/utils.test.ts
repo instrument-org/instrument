@@ -6,7 +6,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { FFMPEG_PATH } from "../ffmpeg";
 import { foundManagedPython } from "../run-uv";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   hostPathArgs,
   parseScriptRunnerArgs,
@@ -72,7 +72,7 @@ describe("resolveCommandContext", () => {
     });
     const entries = env.PATH?.split(path.delimiter) ?? [];
     const bin = entries.indexOf(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+      runtimeLayout(workspacePlaces().runtimeDir).bin,
     );
     expect(bin).toBeGreaterThan(-1);
     expect(bin).toBeLessThan(

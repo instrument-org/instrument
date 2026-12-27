@@ -13,8 +13,8 @@ import {
   knowChat,
 } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * Guards the local patch to just-bash's `MountableFs`, carried until the
@@ -62,8 +62,7 @@ beforeEach(async () => {
   await fs.writeFile(path.join(attachedDir, "zed.txt"), "zed");
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
   // The chats folder apart from the work folders, as on a computer.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(tmpDir, "chats")),
   });
   await fs.mkdir(path.join(tmpDir, "chats", "test"), { recursive: true });

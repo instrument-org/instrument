@@ -14,6 +14,7 @@ import { runtimeLayout } from "./runtime-dir";
 import { runNative } from "./shell-commands/pipe-stage";
 import { nodeToolsEnv } from "./tool-isolation";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./python-base"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -58,7 +59,7 @@ describe("npm in bin/ where the sandbox refuses dlx's links", () => {
   let personsNode: string;
 
   const npm = (...args: string[]) => {
-    const { bin } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    const { bin } = runtimeLayout(workspacePlaces().runtimeDir);
     return spawnSync(
       process.execPath,
       [path.join(bin, ".programs.mjs"), "npm", ...args],
@@ -153,7 +154,7 @@ describe.skipIf(process.platform === "win32")("the programs in bin/", () => {
       runtimeDir: AbsolutePathSchema.parse(path.join(root, "runtime")),
       uvBinPath: AbsolutePathSchema.parse(path.join(root, "uv")),
     });
-    bin = runtimeLayout(getWorkspaceConfig().runtimeDir).bin;
+    bin = runtimeLayout(workspacePlaces().runtimeDir).bin;
     vi.mocked(pythonBaseDir).mockReturnValue(path.join(root, "base"));
     await ensureBinPrograms();
   });

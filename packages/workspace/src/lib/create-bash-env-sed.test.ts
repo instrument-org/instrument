@@ -14,6 +14,7 @@ import { nativeTextRoutes } from "./shell-commands/native-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /** `sed` as GNU sed, which edits copies in the system's temp folder. */
 
@@ -46,8 +47,7 @@ beforeAll(async () => {
   await fs.mkdir(outside);
   await fs.mkdir(chatRoot, { recursive: true });
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });
   restoreTemp = await useSystemTemp(path.join(tmpDir, "system-temp"));

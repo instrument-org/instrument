@@ -62,6 +62,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type WindowTabAnswer } from "../../schemas/window-tab";
@@ -148,8 +149,7 @@ function createContext(): WorkspaceRPCContext {
 // where the folder rules are kept.
 beforeEach(() => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "permissions-route-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
   });
@@ -1229,7 +1229,7 @@ describe("permissions.answer", () => {
     ) {
       await writeDeviceFile({
         device,
-        devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+        devicesDir: localRecordsLayout(workspacePlaces().workspaceMachineDir)
           .devicesDir,
         file: { name, platform: "darwin" },
       });

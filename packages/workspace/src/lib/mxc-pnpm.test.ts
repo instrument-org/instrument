@@ -9,7 +9,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * pnpm in a chat's shell with MXC holding its native commands, on Windows
@@ -56,8 +56,7 @@ beforeAll(async () => {
   const chatRoot = path.join(tmpDir, "chats", "mxc");
   await fs.mkdir(chatRoot, { recursive: true });
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     // Electron runs pnpm as Node in the app; node itself does here.
     pnpmBinPath: AbsolutePathSchema.parse(PNPM_BIN),
   });

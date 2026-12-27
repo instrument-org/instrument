@@ -12,10 +12,7 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { canonicalizeThroughMissing } from "../../lib/host-path";
 import { sessionOfChat } from "../../lib/record-folders";
 import { workDir } from "../../lib/work-dir";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
@@ -24,6 +21,7 @@ import {
   recordingWorkspace,
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // What the printer does with a job, which a test sets: no paper is sent.
 const printer = vi.hoisted(() => ({
@@ -53,8 +51,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 
 beforeEach(() => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "printing-route-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
   });

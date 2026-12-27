@@ -39,6 +39,7 @@ import { noteTabCommand, registerTabCloser } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAgentBrowserCommand } from "./agent-browser";
 import { installReporter } from "../reporter";
+import { usePlaces } from "../../test/helpers/use-places";
 
 vi.mock("execa");
 // The pages the chat's records count each command as having been on.
@@ -144,8 +145,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
     ),

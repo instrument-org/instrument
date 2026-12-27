@@ -19,6 +19,7 @@ import {
   copyDraftFolders,
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
+import { usePlaces } from "../test/helpers/use-places";
 
 const CONTENT = "a photo, as far as the record is concerned";
 
@@ -182,8 +183,7 @@ describe("writeUploadedAttachments", () => {
   // there and found again on a computer where the workspace is elsewhere.
   it("records a file in the workspace by its place there", async () => {
     const workspaceRoot = path.join(root, "workspace");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
     const file = await writeSourceFile(
@@ -210,8 +210,7 @@ describe("writeUploadedAttachments", () => {
   // draft's folder, and sending the draft takes that folder away. The
   // message has to carry its own copy or it carries nothing.
   it("copies a file pasted into a draft rather than pointing at the draft", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
     });
     const pasted = path.join(
@@ -245,8 +244,7 @@ describe("writeUploadedAttachments", () => {
   });
 
   it("copies a folder in a draft into the chat's attachments and leaves one elsewhere where it lies", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
     });
     const inDraft = path.join(
@@ -304,8 +302,7 @@ describe("writeUploadedAttachments", () => {
   it("keeps pasted bytes' path as the workspace folder spells it where chats are kept apart", async () => {
     const workspaceRoot = path.join(root, "folder");
     const local = path.join(root, "workspace", "chats");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(local),
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
@@ -374,8 +371,7 @@ describe("writeUploadedAttachments", () => {
     const whole = { height: 1, width: 1 };
 
     beforeEach(() => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
       });
     });

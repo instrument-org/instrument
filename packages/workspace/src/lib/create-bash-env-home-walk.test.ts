@@ -13,8 +13,8 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * The one agent's shell walks the home folder at the chat's budget and its
@@ -72,8 +72,7 @@ beforeAll(async () => {
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
   // The home folder holds this computer's folder for the app, which is what
   // marks it as home.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     userDataDir: AbsolutePathSchema.parse(path.join(home, "app-data")),
     rootDir: WorkspaceDirSchema.parse(path.join(home, "workspace")),
   });

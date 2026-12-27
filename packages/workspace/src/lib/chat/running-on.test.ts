@@ -13,15 +13,14 @@ import { ChatWrites } from "../chat-writes";
 import { forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { askedWorkOn } from "./running-on";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let rootDir: string;
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "running-on-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

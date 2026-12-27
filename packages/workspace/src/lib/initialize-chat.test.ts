@@ -11,8 +11,8 @@ import { initializeChat } from "./initialize-chat";
 import { DEVICE_ID_PATTERN } from "./records/device-id";
 import { chatDir } from "./record-folders";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
+import { usePlaces } from "../test/helpers/use-places";
 
 // This computer's id, which every test run makes a fresh one of.
 const DEVICE_ID = new RegExp(DEVICE_ID_PATTERN, "g");
@@ -34,8 +34,7 @@ afterEach(async () => {
  * app keeps one outside the workspace.
  */
 function useWorkspaceOfItsOwn() {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(rootDir, "workspace", "chats"),
     ),

@@ -55,6 +55,7 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { saveNote } from "./wake-queue";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -83,8 +84,7 @@ let rootDir: string;
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "turns-elsewhere-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

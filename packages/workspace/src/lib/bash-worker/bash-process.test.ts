@@ -12,7 +12,6 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { createTsxBashProcess } from "../../test/helpers/tsx-bash-worker";
 import { createLocalBashEnv } from "../create-bash-env";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import {
   createRemoteBash,
@@ -20,6 +19,7 @@ import {
   stopBashWorker,
 } from "./client";
 import { installReporter } from "../reporter";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // What differs from the thread `bash-worker.test.ts` runs: the shell in a
 // process of its own, as Studio runs it. It compiles from source under tsx,
@@ -47,8 +47,7 @@ beforeAll(async () => {
   );
   await fs.mkdir(chatRoot, { recursive: true });
   chatId = createMockChatConfigForDir(chatRoot);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
     workFoldersDir: AbsolutePathSchema.parse(path.join(root, "work")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),

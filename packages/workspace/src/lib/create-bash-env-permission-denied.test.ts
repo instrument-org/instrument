@@ -19,8 +19,8 @@ import { type BashEnvOptions, createLocalBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
 import { hiddenErrors } from "./shell-commands/hidden-errors";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * A read the rules refuse says `Permission denied`, the way a builtin prints
@@ -59,8 +59,7 @@ beforeAll(async () => {
   // bash worker with the rest of the config, so the worker's cases fail if
   // it reads them anywhere else. The mock chats share their workspace across
   // test files, so this file keeps its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
   });

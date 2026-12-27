@@ -19,7 +19,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * Whether Seatbelt holds programs here and its reports can be read, which
@@ -63,8 +63,7 @@ beforeEach(async () => {
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
   // The rules live in the workspace's machine folder, which the mock chats
   // share across test files, so this file keeps a workspace of its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
   });

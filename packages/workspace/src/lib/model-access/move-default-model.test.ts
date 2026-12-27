@@ -11,6 +11,7 @@ import { DEVICE_B } from "../records/test-records";
 import { modelPickKey, saveModelPick } from "../settings/settings-store";
 import { closeHeldStores, heldStore } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import { connectAccount } from "./account-check";
 import { effectiveDefaultModelURI } from "./default-model";
@@ -381,7 +382,7 @@ describe("what moves the default model", () => {
     const pickedThere = async (uri: string) => {
       const there = await heldStore("settings", {
         device: DEVICE_B,
-        rootDir: getWorkspaceConfig().rootDir,
+        rootDir: workspacePlaces().rootDir,
       });
       await saveModelPick(there, modelPickKey("chat-model", DEVICE_B), {
         by: "person",

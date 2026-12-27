@@ -31,6 +31,7 @@ import { noteRunUnderWay } from "./schedule/runs-under-way";
 import { forgetTab, noteTabCommand } from "./tab-activity";
 import { startTellingAppOfChats } from "./tell-app-of-chats";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { setWorkspaceRef } from "./workspace-ref";
 
 /** The sessions with a turn running. */
@@ -338,7 +339,7 @@ it("tells of a settled chat with everything its notification says", async () => 
   const askId = await recordAsk(
     { chatId, sessionId, signal: undefined },
     "folder",
-    path.join(getWorkspaceConfig().rootDir, "Reports"),
+    path.join(workspacePlaces().rootDir, "Reports"),
   );
   const main = await listen();
   const over = noteRunUnderWay({ chatId });
@@ -396,7 +397,7 @@ it("tells of a task's card while its chat works, and of no other card", async ()
     const askId = await recordAsk(
       { chatId: id, sessionId, signal: undefined },
       "folder",
-      path.join(getWorkspaceConfig().rootDir, "Reports"),
+      path.join(workspacePlaces().rootDir, "Reports"),
     );
     return { askId, id };
   };

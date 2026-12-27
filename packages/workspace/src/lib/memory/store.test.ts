@@ -22,6 +22,7 @@ import {
   saveMemory,
 } from "./store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { heldStore } from "../synced-store/held-stores";
 import {
   readMemoryCleanUpSince,
@@ -380,7 +381,7 @@ describe("a memory's record", () => {
   it("keeps a field a newer build added through a save", async () => {
     await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
     const store = await heldStore("memory", {
-      device: getWorkspaceConfig().deviceId,
+      device: workspacePlaces().deviceId,
       rootDir: root,
     });
     await store.apply([

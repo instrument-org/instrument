@@ -11,7 +11,6 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { setChatModel } from "../chat-settings";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { sessionOfChat } from "../record-folders";
 import { setWorkspaceRef } from "../workspace-ref";
 import {
@@ -25,6 +24,7 @@ import { askActionsFor } from "./ask-actions";
 import { noteTasksInterruptedByQuit, startChatWake, wakeAskers } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
@@ -86,8 +86,7 @@ const settles: { by?: string; id: string; sessionId: string }[] = [];
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "chat-settle-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });

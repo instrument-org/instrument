@@ -13,9 +13,10 @@ import { mxcTestWorkFoldersDir } from "../test/helpers/mxc-test-config";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { homeDataLayout } from "./workspace-layout";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 // What Studio's postinstall vendors: the uutils, so the text commands are
 // programs, and uv, which runs `python`.
@@ -86,8 +87,7 @@ beforeAll(async () => {
   if (workFolders === undefined) {
     throw new Error("INSTRUMENT_TEST_MXC_EXEC is not set");
   }
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     uutilsDir: AbsolutePathSchema.parse(path.join(RESOURCES, "uutils")),
     uvBinPath: AbsolutePathSchema.parse(path.join(RESOURCES, "uv", "uv.exe")),
     workFoldersDir: AbsolutePathSchema.parse(workFolders),
@@ -112,7 +112,7 @@ beforeAll(async () => {
   appFile = path.join(homeDataLayout(os.homedir()).dataDir, `${tag}.json`);
   await fs.writeFile(appFile, secret);
   // The workspace's machine folder in the app's data, which the rules close.
-  await fs.mkdir(getWorkspaceConfig().workspaceMachineDir, { recursive: true });
+  await fs.mkdir(workspacePlaces().workspaceMachineDir, { recursive: true });
   await updatePermissionSettings((settings) => ({
     ...settings,
     folders: [
@@ -248,7 +248,7 @@ describe.runIf(held)("a chat's work folder under MXC", () => {
     [
       "list the app's data folder's machine folders",
       "fs.readdirSync(p)",
-      () => path.join(getWorkspaceConfig().userDataDir, "machine"),
+      () => path.join(workspacePlaces().userDataDir, "machine"),
     ],
   ])("refuses a program trying to %s", async (_name, call, target) => {
     const result = await run(nodeOn(call, target()), work);

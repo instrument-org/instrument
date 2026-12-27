@@ -49,7 +49,8 @@ import {
   withholdChats,
 } from "./record-folders";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
+import { usePlaces } from "../test/helpers/use-places";
 
 // Each test reuses its chats' names in a fresh folder, so a store kept open
 // on disk would outlive the folder it was opened in.
@@ -60,8 +61,7 @@ let rootDir: string;
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "record-folders-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(rootDir, "tasks")),
@@ -400,10 +400,10 @@ describe("the index read before its first use", () => {
     await loadChatIndex();
     await writeChat(NAME);
     const publish = vi.spyOn(publisher, "publish");
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     const arrivals = await startRecordArrivals({
-      chatsDir: config.chatsDir,
-      device: config.deviceId,
+      chatsDir: places.chatsDir,
+      device: places.deviceId,
     });
     try {
       await arrivals.look([]);

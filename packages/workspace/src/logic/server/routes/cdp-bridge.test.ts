@@ -8,7 +8,7 @@ import {
   cdpHandlingOf,
   isKnownCdpMethod,
 } from "../../../lib/cdp-methods";
-import { getWorkspaceConfig } from "../../../lib/workspace-config";
+import { workspacePlaces } from "../../../lib/workspace-places";
 import { workspaceLayout } from "../../../lib/workspace-layout";
 import { buildWorkspaceFsLayout } from "../../../lib/workspace-fs-layout";
 import { ChatDirSchema, WorkDirSchema } from "../../../schemas/paths";
@@ -68,7 +68,7 @@ describe("parseCdpMessage", () => {
 describe("createLocalFileGate", () => {
   // The chat's record folder, in the workspace, which the rules keep hidden.
   const record = path.join(
-    workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+    workspaceLayout(workspacePlaces().rootDir).chatsDir,
     "t1",
   );
   const layout = buildWorkspaceFsLayout({
@@ -469,7 +469,7 @@ describe("openTargetSession on a local page", () => {
       {
         files: [
           path.join(
-            workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+            workspaceLayout(workspacePlaces().rootDir).chatsDir,
             "t2",
             "state.json",
           ),

@@ -26,6 +26,7 @@ import { storeFolders } from "../synced-store/held-stores";
 import { openSyncedStore } from "../synced-store/synced-store";
 import { syncedLine } from "../synced-store/synced-record";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { installCopierFromMain } from "./copier-from-main";
 import { overPort, serveOnPort } from "./link";
@@ -53,7 +54,7 @@ beforeAll(() => {
 
 /** The workspace the test setup made, and this computer's folder for it. */
 function place() {
-  const { deviceId, rootDir, workspaceMachineDir } = getWorkspaceConfig();
+  const { deviceId, rootDir, workspaceMachineDir } = workspacePlaces();
   return { deviceId, rootDir, workspaceMachineDir };
 }
 

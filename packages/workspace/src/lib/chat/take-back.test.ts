@@ -15,11 +15,12 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { foldChatInFolder } from "../records/fold-folder";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { getWorkspaceConfig } from "../workspace-config";
 import { MID_TURN_NOTE } from "./mid-turn";
 import { chatById } from "./chats";
 import { unansweredMessages } from "./unanswered-messages";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /** The sessions whose turn is at work, until a stop reaches them. */
 const working = new Set<StoreId.Session>();
@@ -47,8 +48,7 @@ const context = () => ({
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "take-back-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });

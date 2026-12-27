@@ -15,10 +15,8 @@ import { ChatWrites } from "../../lib/chat-writes";
 import { TypedError } from "../../lib/errors";
 import { sessionOfChat } from "../../lib/record-folders";
 import { setWorkspaceRef } from "../../lib/workspace-ref";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { WINDOW_ID } from "../../schemas/window-id";
@@ -33,13 +31,13 @@ import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // A chat, and a record that is not one. The chat is a folder under a
 // workspace root of this file's own.
 let chatId = ChatIdSchema.parse("2026-09-26-conversation");
 beforeAll(async () => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(
         fs.mkdtempSync(path.join(os.tmpdir(), "chat-routes-")),
@@ -112,7 +110,7 @@ describe("chats.tasks", () => {
         brief: "Sort the seed packets.",
         device: chatRecords().device,
         forkedAt: forkedAt!,
-        from: getWorkspaceConfig().deviceId,
+        from: workspacePlaces().deviceId,
         handle: "t1",
         id: StoreId.newSessionId(),
         status: "pending",

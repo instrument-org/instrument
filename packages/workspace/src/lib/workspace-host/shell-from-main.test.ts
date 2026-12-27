@@ -22,10 +22,10 @@ import { createLocalBashEnv } from "../create-bash-env";
 import { withShellOutputSink } from "../shell-commands/output-sink";
 import { withSubprocessTreeListener } from "../subprocess-tree";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { type MainClient } from "./main-contract";
 import { acceptShellPort, shellsFromMain } from "./shell-from-main";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // The shell compiles from source under tsx, which takes seconds the first
 // time.
@@ -111,8 +111,7 @@ beforeAll(async () => {
   );
   await fs.mkdir(chatRoot, { recursive: true });
   chatId = createMockChatConfigForDir(chatRoot);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
     rootDir: WorkspaceDirSchema.parse(root),
     workFoldersDir: AbsolutePathSchema.parse(

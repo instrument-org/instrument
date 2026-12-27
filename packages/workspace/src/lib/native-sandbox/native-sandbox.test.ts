@@ -36,6 +36,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 // The rules below hold a made-up home, which nothing on this disk lets the
 // account change; whether it could is the system's answer, set per test.
@@ -173,7 +174,7 @@ describe.skipIf(onWindows)(
     });
 
     it("binds the closed-file stand-in's folder read-only under bubblewrap", () => {
-      const standIn = runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox;
+      const standIn = runtimeLayout(workspacePlaces().runtimeDir).sandbox;
       const args = bwrapArgs(reach).join(" ");
       expect(args).toContain(`--ro-bind ${realpathSync(standIn)}`);
     });
@@ -1210,7 +1211,7 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     const planted = [
       path.join(os.tmpdir(), `instrument-closed-${process.getuid?.() ?? 0}`),
       path.join(
-        runtimeLayout(getWorkspaceConfig().runtimeDir).sandbox,
+        runtimeLayout(workspacePlaces().runtimeDir).sandbox,
         "closed-file",
       ),
     ];

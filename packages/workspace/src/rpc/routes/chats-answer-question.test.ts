@@ -29,10 +29,8 @@ import { writeDeviceFile } from "../../lib/records/device-file";
 import { newDeviceId } from "../../lib/records/device-id";
 import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId } from "../../schemas/chat-id";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
@@ -43,6 +41,7 @@ import {
   recordingWorkspace,
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -65,8 +64,7 @@ const context = () => ({
 
 beforeEach(() => {
   sent.length = 0;
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(
       fs.mkdtempSync(path.join(os.tmpdir(), "answer-question-")),
     ),
@@ -674,7 +672,7 @@ describe("from another computer", () => {
     const device = newDeviceId();
     await writeDeviceFile({
       device,
-      devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+      devicesDir: localRecordsLayout(workspacePlaces().workspaceMachineDir)
         .devicesDir,
       file: { name, platform: "darwin" },
     });

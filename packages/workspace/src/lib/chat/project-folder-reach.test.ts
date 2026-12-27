@@ -20,7 +20,6 @@ import { writeProject } from "./legacy-projects";
 import { toTheSecond } from "./project-file";
 import { permissionsFileIn } from "../permissions/permissions-file";
 import { readPermissionSettings, reachOf } from "../permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   createProject,
   listProjects,
@@ -28,6 +27,7 @@ import {
   projectsDir,
   updateProject,
 } from "./projects";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Which project the chat is filed under, as its session says.
 const filed = vi.hoisted(() => ({ project: undefined as string | undefined }));
@@ -53,8 +53,7 @@ beforeEach(() => {
   // A folder of the person's, outside the workspace and the home folder,
   // which nothing but a grant opens to a change.
   outside = fs.mkdtempSync(path.join(os.tmpdir(), "project-reach-outside-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(machineDir),

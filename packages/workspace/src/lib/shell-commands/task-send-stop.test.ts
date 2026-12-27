@@ -34,6 +34,7 @@ import { publisher } from "../../rpc/publisher";
 import { taskEventModelNote } from "../../model-text/notes/task-event-model-text";
 import { type WakePart } from "../chat/wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const runSend = capabilityRunner("task", "send");
 const runStop = capabilityRunner("task", "stop");
@@ -104,8 +105,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
     ),

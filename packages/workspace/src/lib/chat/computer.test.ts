@@ -14,6 +14,7 @@ import {
   type FolderRoot,
   listComputerFolder,
 } from "./computer";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Host paths in the running platform's own separators, which is what the
 // listing and the grants both carry: a Windows grant is `C:\Users\casey\Documents`
@@ -267,8 +268,7 @@ describe("listComputerFolder", () => {
         `#!/bin/sh\necho '${JSON.stringify({ access: "granted", folders: [{ name: "Obsidian", path: vault }] })}'\n`,
         { mode: 0o755 },
       );
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         macHelperBinPath: AbsolutePathSchema.parse(helper),
       });
 
@@ -318,8 +318,7 @@ describe("listComputerFolder", () => {
         `#!/bin/sh\necho '${JSON.stringify({ access: "refused", folders: [] })}'\n`,
         { mode: 0o755 },
       );
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      usePlaces({
         macHelperBinPath: AbsolutePathSchema.parse(helper),
       });
 

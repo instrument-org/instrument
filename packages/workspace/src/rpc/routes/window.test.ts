@@ -13,6 +13,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { type WorkspaceRPCContext } from "../base";
 import { window } from "./window";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let home: string;
 let decorated: string[];
@@ -60,8 +61,7 @@ it("decorates the Instrument folder once it has made it", async () => {
 it("decorates the folder the person picked for their workspace", async () => {
   const picked = path.join(home, "Documents", "Instrument");
   fs.mkdirSync(picked, { recursive: true });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     outputDir: AbsolutePathSchema.parse(picked),
   });
   await ensure();

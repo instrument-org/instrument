@@ -14,6 +14,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
@@ -85,8 +86,8 @@ it("saves a pick and what was chosen for it, tells a window, and records only a 
 
 it("says a pick that did not save was not saved, and records none", async () => {
   // A file where the workspace's folder goes, so nothing is written under it.
-  fs.writeFileSync(getWorkspaceConfig().rootDir, "");
-  fs.writeFileSync(getWorkspaceConfig().workspaceMachineDir, "");
+  fs.writeFileSync(workspacePlaces().rootDir, "");
+  fs.writeFileSync(workspacePlaces().workspaceMachineDir, "");
   await expect(set({ modelURI: GPT })).rejects.toMatchObject({
     code: "STORAGE_ERROR",
     message: "The default model was not saved",

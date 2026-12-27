@@ -12,6 +12,7 @@ import { sessionOfChat } from "./record-folders";
 import { recordChatFolderMoves } from "./chats-folder/folder-moves";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 
 /**
@@ -26,10 +27,11 @@ let rootDir: string;
 beforeEach(() => {
   // A workspace the person picked, which is where finished work goes.
   const config = getWorkspaceConfig();
-  rootDir = config.rootDir;
+  const places = workspacePlaces();
+  rootDir = places.rootDir;
   setWorkspaceConfig({
     ...config,
-    outputDir: AbsolutePathSchema.parse(config.rootDir),
+    outputDir: AbsolutePathSchema.parse(places.rootDir),
   });
 });
 
@@ -81,7 +83,7 @@ async function movedToFiles(name: string, chat: ChatId | undefined) {
   await fs.writeFile(path.join(rootDir, "Files", name, "test.md"), "made");
   await recordChatFolderMoves({
     moves: [{ ...(chat !== undefined && { chat }), from: name, to: name }],
-    place: { device: getWorkspaceConfig().deviceId, rootDir },
+    place: { device: workspacePlaces().deviceId, rootDir },
   });
 }
 

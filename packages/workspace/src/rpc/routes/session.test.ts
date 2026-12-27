@@ -26,10 +26,7 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { sessionOfChat } from "../../lib/record-folders";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -43,6 +40,7 @@ import {
   recordingWorkspace,
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Whether a session has a turn running is the workspace's to say,
 // which a test has none of: none is, so a wake would start one, and no task
@@ -82,8 +80,7 @@ const owners: StoreId.Session[] = [];
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "session-routes-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });

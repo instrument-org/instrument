@@ -25,6 +25,7 @@ import {
 import { closeHeldStores, heldStore } from "../synced-store/held-stores";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { connectionFacts } from "./connection-facts";
 import {
   defaultModelChoice,
@@ -168,7 +169,7 @@ const CHOICE = ModelChoiceSchema.parse({
 
 const dir = withTempDir("followed-model");
 const previous = getWorkspaceConfig();
-const machineDir = () => getWorkspaceConfig().workspaceMachineDir;
+const machineDir = () => workspacePlaces().workspaceMachineDir;
 
 /** A computer's pick in its own file, as of `at`, in ms. */
 async function pickedOn(
@@ -178,7 +179,7 @@ async function pickedOn(
 ) {
   const store = await heldStore("settings", {
     device,
-    rootDir: getWorkspaceConfig().rootDir,
+    rootDir: workspacePlaces().rootDir,
   });
   await saveModelPick(
     store,
@@ -402,7 +403,7 @@ describe("a new computer, with a ChatGPT model picked on another", () => {
     await (
       await heldStore("settings", {
         device: DEVICE_A,
-        rootDir: getWorkspaceConfig().rootDir,
+        rootDir: workspacePlaces().rootDir,
       })
     ).look();
     stop();

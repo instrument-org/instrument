@@ -10,6 +10,7 @@ import { MAC_APPS } from "./mac-apps/apps";
 import { createBashDescription, createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 describe("createBashDescription", () => {
   // Pinned to a Mac, whose platform adds the most commands of its own, none
@@ -245,7 +246,7 @@ describe("instrument", () => {
       "instrument memory: only the chat saves and forgets memories. Say in your report what the chat should remember or forget.
       "
     `);
-    await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
+    await writeWorkspaceRecord(workspacePlaces().rootDir);
     expect((await bash.exec("instrument memory list")).exitCode).toBe(0);
     const started = await bash.exec("instrument task new --name x <<< 'y'");
     expect(started.exitCode).toBe(1);

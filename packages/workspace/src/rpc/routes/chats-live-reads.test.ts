@@ -10,10 +10,7 @@ import { ChatWrites } from "../../lib/chat-writes";
 import { recordMessageChanged } from "../../lib/record-changes";
 import { sessionOfChat } from "../../lib/record-folders";
 import { setWorkspaceRef } from "../../lib/workspace-ref";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -26,6 +23,7 @@ import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
 import { session } from "./session";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /**
  * What a chat's live routes read again while a turn streams in: a change to
@@ -44,8 +42,7 @@ const context: WorkspaceRPCContext = {
 let controller: AbortController;
 
 beforeEach(() => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(records.dir),
     rootDir: WorkspaceDirSchema.parse(
       fs.mkdtempSync(path.join(os.tmpdir(), "chats-live-reads-")),

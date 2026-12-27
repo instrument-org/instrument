@@ -14,6 +14,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { runtimeLayout } from "../runtime-dir";
 import { venvPython } from "../uv";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { shellPath } from "../workspace-fs-layout";
 import {
   createPythonCommand,
@@ -160,7 +161,7 @@ describe("python", () => {
 
     await command.execute(["-c", "import matplotlib"], mockCtx);
 
-    const { preload } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    const { preload } = runtimeLayout(workspacePlaces().runtimeDir);
     expect(vi.mocked(execa)).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.anything(),
@@ -383,7 +384,7 @@ describe("python", () => {
       const call = vi.mocked(execa).mock.lastCall as unknown as
         | [string, string[], { env?: Record<string, string> }]
         | undefined;
-      const { preload } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+      const { preload } = runtimeLayout(workspacePlaces().runtimeDir);
       expect(call?.[1]).toEqual([
         ...(flag === "-I" ? ["-sP"] : []),
         "-c",

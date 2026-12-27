@@ -24,6 +24,7 @@ import { gitSignIn } from "./git-sign-in";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const TOKEN = "made-up-token-0123";
 const gh = commandSignIn("gh")!;
@@ -178,7 +179,7 @@ describe.runIf(seatbeltAvailable() || bwrapAvailable())(
 
 describe("the config git is given", () => {
   async function git(args: string[], input?: string) {
-    setWorkspaceConfig({ ...getWorkspaceConfig(), nativeSandbox: false });
+    usePlaces({ nativeSandbox: false });
     await connection("connected");
     const { config, env } = await gitSignIn();
     const child = promisify(execFile)(

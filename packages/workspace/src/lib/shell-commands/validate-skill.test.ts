@@ -20,9 +20,9 @@ import {
   createMockChatConfigForDir,
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout, shellPath } from "../workspace-fs-layout";
 import { createValidateSkillCommand, DOWNLOAD_USAGE } from "./validate-skill";
+import { usePlaces } from "../../test/helpers/use-places";
 
 createMockChatConfigForDir(`${MOCK_WORKSPACE_DIRS.chats}/validate-skill`);
 
@@ -30,8 +30,7 @@ createMockChatConfigForDir(`${MOCK_WORKSPACE_DIRS.chats}/validate-skill`);
 // there would be discovered by every other test file's process too. This suite
 // writes skills, so it needs a root of its own.
 const rootDir = mkdtempSync(path.join(os.tmpdir(), "validate-skill-cmd-"));
-setWorkspaceConfig({
-  ...getWorkspaceConfig(),
+usePlaces({
   rootDir: WorkspaceDirSchema.parse(rootDir),
 });
 

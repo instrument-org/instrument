@@ -5,6 +5,7 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { noteConnection, resetConnectionDrops } from "../connection-drops";
 import { setWorkspaceInFront } from "../in-front";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { forgetThenPublish, startAppSignInChecks } from "./app-sign-in-check";
 import { forgetRemovedApps } from "./connection";
 import { AppSlugSchema } from "./manifest";
@@ -79,7 +80,8 @@ it("counts a look that couldn't read what is stored as none, and asks again", as
 
 it("forgets an app removed before the start and one removed since, and publishes where the others stand", async () => {
   vi.spyOn(console, "info").mockReturnValue();
-  const { apps, deviceId } = getWorkspaceConfig();
+  const { apps } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   await forgetApps();
   await forgetRemovedApps();
   const config = createMemoryAppsConfig();

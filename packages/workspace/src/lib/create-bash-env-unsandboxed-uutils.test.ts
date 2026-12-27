@@ -20,6 +20,7 @@ import { createBashEnv } from "./create-bash-env";
 import { wrapNativeCommand } from "./native-sandbox";
 import { nativeTextRoutes } from "./shell-commands/native-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 vi.mock(import("./native-sandbox"), async (importOriginal) => {
   const actual = await importOriginal();
@@ -57,8 +58,7 @@ const namedWithNewline =
   process.platform === "win32" ? undefined : "two\nlines.txt";
 
 async function run(command: string, outside: boolean) {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     uutilsOutsideSandbox: outside,
   });
   const bash = await createBashEnv({ chatId, sessionId });
@@ -95,8 +95,7 @@ beforeAll(async () => {
     await fs.writeFile(path.join(chatRoot, namedWithNewline), "x\n");
   }
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     nativeSandbox: true,
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });

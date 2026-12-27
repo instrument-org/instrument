@@ -18,6 +18,7 @@ import { recordAction } from "../actions/log";
 import { loadModelPicks, modelPicks } from "../settings/model-picks";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   effectiveMediaModelURI,
   forgetMediaModelsOf,
@@ -56,7 +57,7 @@ let connected: AIGatewayProviderConfig.Type[] = [];
 /** The image model `agent-state.json` has. */
 const agentState = () =>
   path.join(
-    getWorkspaceConfig().workspaceMachineDir,
+    workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.agentState,
   );
 const kept = () =>
@@ -122,7 +123,7 @@ describe("the image model an image is made with, with none set", () => {
   it("is used and reported where it can't be saved", async () => {
     const reports = spyOnReports();
     // A file where this computer's folder goes, so nothing is written there.
-    fs.writeFileSync(getWorkspaceConfig().workspaceMachineDir, "");
+    fs.writeFileSync(workspacePlaces().workspaceMachineDir, "");
     connected = [GROK_A];
     expect(await mediaModelURIForUse(KIND)).toBe(grokImage("grok-a"));
     expect(reports).toHaveBeenCalledTimes(1);

@@ -19,6 +19,7 @@ import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import {
   reachOf,
@@ -47,6 +48,7 @@ import {
   projectsDir,
   updateProject,
 } from "./projects";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Projects' folders are at the workspace root, so each test gets a root of
 // its own, removed after it rather than left in the machine's temporary
@@ -628,8 +630,7 @@ describe("updateProject", () => {
       path.join(os.tmpdir(), "projects-output-"),
     );
     roots.push(instrument);
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       outputDir: AbsolutePathSchema.parse(instrument),
     });
     const made = await createProject({ name: "Trips" });
@@ -672,7 +673,7 @@ describe("updateProject", () => {
       folders: [{ path: others }],
     });
 
-    const inside = path.join(getWorkspaceConfig().rootDir, "Trips here");
+    const inside = path.join(workspacePlaces().rootDir, "Trips here");
     await fs.mkdir(inside);
     await updateProject(made.id, { folder: inside });
 
@@ -876,7 +877,7 @@ describe("project folders", () => {
       name: "Trips",
     });
     const folder = path.join(projectsDir(), "Trips");
-    const aside = path.join(getWorkspaceConfig().rootDir, "Trips aside");
+    const aside = path.join(workspacePlaces().rootDir, "Trips aside");
     await fs.rename(folder, aside);
 
     const { instructions: _gone, ...without } = made;
@@ -1029,7 +1030,7 @@ function tree(dir: string): string[] {
 function otherDevice() {
   return projectsStore({
     device: DeviceIdSchema.parse("dev_Z9Y8X7W6"),
-    rootDir: getWorkspaceConfig().rootDir,
+    rootDir: workspacePlaces().rootDir,
   });
 }
 
@@ -1052,7 +1053,7 @@ describe("a change made while another device's cannot be read", () => {
         },
       ]);
       const file = path.join(
-        getWorkspaceConfig().rootDir,
+        workspacePlaces().rootDir,
         ".instrument/devices/dev_Z9Y8X7W6/projects.jsonl",
       );
       await fs.chmod(file, 0o000);

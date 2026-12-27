@@ -21,7 +21,7 @@ import {
   updateChatPermissions,
 } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { branchChat, branchTitle } from "./branch-chat";
 import { ensureChat } from "./chat-records";
 import { chatById, listChats, renameChat, setChatProject } from "./chats";
@@ -212,7 +212,7 @@ describe("branchChat", () => {
         windows: {},
       })
     )._unsafeUnwrap();
-    const device = getWorkspaceConfig().deviceId;
+    const device = workspacePlaces().deviceId;
     const notes = handoffNotesPath(chatDir(chatId), sessionId, device);
     await fs.mkdir(path.dirname(notes), { recursive: true });
     await fs.writeFile(notes, "Compare at 10 and 25 agents.");
@@ -234,7 +234,7 @@ describe("branchChat", () => {
   it("leaves no chat behind when a message cannot be written", async () => {
     const { chatId, reply } = await pricingChat("Vendor shortlist");
     const before = await conversationOf(chatId);
-    const { chatsDir } = getWorkspaceConfig();
+    const { chatsDir } = workspacePlaces();
     const onDisk = async () => ({
       listed: (await listChats()).map((chat) => chat.id),
       records: await fs.readdir(chatsDir),

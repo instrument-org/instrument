@@ -29,6 +29,7 @@ import { chatDir, forgetChatFolders } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { newDeviceId } from "./records/device-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 import { writeUploadedAttachments } from "./write-uploaded-attachments";
 
@@ -304,11 +305,7 @@ async function writeLiveFiles(root: string, version: string) {
   const layout = workspaceLayout(root);
   const files: [file: string, text: string][] = [
     [
-      handoffNotesPath(
-        chatDir(chatId),
-        sessionId,
-        getWorkspaceConfig().deviceId,
-      ),
+      handoffNotesPath(chatDir(chatId), sessionId, workspacePlaces().deviceId),
       "# Notes",
     ],
     [path.join(layout.topicsDir, "Work", "TOPIC.md"), "---\nid: work\n---\n"],

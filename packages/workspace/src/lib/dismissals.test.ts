@@ -8,15 +8,14 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { readDismissals, writeDismissals } from "./dismissals";
 import { DEVICE_B } from "./records/test-records";
 import { closeHeldStores, heldStore } from "./synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 let root: string;
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "dismissals-"));
   createMockChatConfigForDir(path.join(root, "tasks", "dismissals"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });
 });

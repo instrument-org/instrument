@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { readProjects, writeProject } from "./legacy-projects";
 import {
   PROJECT_FILE_NAME,
@@ -19,6 +19,7 @@ import {
   writeProjectRecords,
 } from "./project-records";
 import { folderProjectId, projectsDir } from "./projects";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // The folders are at the workspace root, so each test gets a root of its
 // own, removed after it.
@@ -27,8 +28,7 @@ const roots: string[] = [];
 beforeEach(async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "legacy-projects-"));
   roots.push(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
@@ -214,6 +214,6 @@ async function storeOf(id: string) {
 function otherDevice() {
   return projectsStore({
     device: DeviceIdSchema.parse("dev_Z9Y8X7W6"),
-    rootDir: getWorkspaceConfig().rootDir,
+    rootDir: workspacePlaces().rootDir,
   });
 }

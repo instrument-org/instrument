@@ -27,7 +27,7 @@ import {
 } from "./python-base";
 import { workVenvDir } from "./uv";
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./program-runner"), () => ({ runProgram: vi.fn() }));
 vi.mock(import("./run-uv"), () => ({
@@ -40,7 +40,7 @@ vi.mock(import("./run-uv"), () => ({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const root = () => runtimeLayout(getWorkspaceConfig().runtimeDir).pythonBase;
+const root = () => runtimeLayout(workspacePlaces().runtimeDir).pythonBase;
 const stateFile = () => path.join(root(), "state.json");
 
 type State = {
@@ -178,7 +178,7 @@ describe("ensurePythonBase", () => {
     const { foundManagedPython, managedPythonInterpreter } =
       await import("./run-uv");
     const install = path.join(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).python,
+      runtimeLayout(workspacePlaces().runtimeDir).python,
       "cpython-3.12-test",
     );
     const [python, sitePackages] =
@@ -384,7 +384,7 @@ describe("linkPythonBase", () => {
   it("names the base in the managed Python's own site-packages, found from its interpreter", async () => {
     createMockChatConfig(ChatIdSchema.parse("python-base-managed"));
     const install = path.join(
-      runtimeLayout(getWorkspaceConfig().runtimeDir).python,
+      runtimeLayout(workspacePlaces().runtimeDir).python,
       "cpython-3.12-test",
     );
     const [python, sitePackages] =

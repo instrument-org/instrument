@@ -12,7 +12,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { chatDir } from "./record-folders";
 import { getChatState, rateReply, setChatState } from "./chat-record";
 import { newDeviceId } from "./records/device-id";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 const id = ChatIdSchema.parse("task-record-test");
 
@@ -30,7 +30,7 @@ afterEach(async () => {
   await fs.rm(root, { force: true, recursive: true });
 });
 
-function statePath(device: string = getWorkspaceConfig().deviceId): string {
+function statePath(device: string = workspacePlaces().deviceId): string {
   return path.join(chatDir(chatId), `state.${device}.json`);
 }
 

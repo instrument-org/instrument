@@ -48,7 +48,9 @@ import {
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -215,8 +217,7 @@ beforeEach(async () => {
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "chats-command-"));
   roots.push(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
@@ -1146,7 +1147,7 @@ describe("instrument chats project", () => {
     const travel = await one("instrument chats project travel organizer");
     expect(
       travel.stdout?.replaceAll(
-        shellPath(getWorkspaceConfig().rootDir),
+        shellPath(workspacePlaces().rootDir),
         "<workspace>",
       ),
     ).toMatchInlineSnapshot(`
@@ -1163,7 +1164,7 @@ describe("instrument chats project", () => {
     const work = await one("instrument chats project work organizer lisbon");
     expect(
       work.stdout?.replaceAll(
-        shellPath(getWorkspaceConfig().rootDir),
+        shellPath(workspacePlaces().rootDir),
         "<workspace>",
       ),
     ).toMatchInlineSnapshot(`
@@ -1183,7 +1184,7 @@ describe("instrument chats project", () => {
     const filed = await one("instrument chats project taxes organizer");
     expect(
       filed.stdout
-        ?.replaceAll(shellPath(getWorkspaceConfig().rootDir), "<workspace>")
+        ?.replaceAll(shellPath(workspacePlaces().rootDir), "<workspace>")
         .replaceAll(shellPath(taxDocs), "<tax-docs>"),
     ).toMatchInlineSnapshot(`
       "Filed organizer under Taxes: Tidy up my chats
@@ -1379,7 +1380,7 @@ describe("instrument chats schedule", () => {
     expect(schedule).toMatchObject({
       name: "Every day at 8:00 AM",
       paused: false,
-      runsOn: getWorkspaceConfig().deviceId,
+      runsOn: workspacePlaces().deviceId,
     });
     expect(set.changes).toEqual([
       { after: schedule, before: null, chat: own.chatId, field: "schedule" },

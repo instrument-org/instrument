@@ -10,7 +10,8 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { runtimeLayout } from "./runtime-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
+import { usePlaces } from "../test/helpers/use-places";
 
 // The uutils Studio's postinstall vendors, so the text commands are programs.
 const UUTILS_DIR = path.resolve(
@@ -68,8 +69,7 @@ beforeAll(async () => {
   await fs.mkdir(path.dirname(closedFile), { recursive: true });
   await fs.writeFile(closedFile, secret);
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });
 });
@@ -95,7 +95,7 @@ describe.runIf(held)("a chat's shell under MXC", () => {
   it("reaches the runtime's own folders inside the app's closed data folder", async () => {
     // Node's JS realpath lstats every folder on the way, the runtime folder
     // and the data folder holding it, both closed, included.
-    const caches = runtimeLayout(getWorkspaceConfig().runtimeDir).caches;
+    const caches = runtimeLayout(workspacePlaces().runtimeDir).caches;
     await fs.mkdir(caches, { recursive: true });
     await fs.writeFile(path.join(caches, "probe.txt"), "cached");
     const encoded = Buffer.from(path.join(caches, "probe.txt")).toString(

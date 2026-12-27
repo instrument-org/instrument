@@ -5,6 +5,7 @@ import { settleRecordsCopies } from "../local-records/held-copies";
 import { newDeviceId } from "../records/device-id";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AppConnection,
   forgetAppsAsRemoved,
@@ -101,7 +102,7 @@ describe("what a computer stores for an app another one removed", () => {
         "notes-2": key(BEFORE),
       },
     });
-    const { deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     await publishSignIn(deviceId, "notes", connected());
     await remove("notes");
 
@@ -346,7 +347,7 @@ it("looks again when another computer's removal arrives", async () => {
   await settleRecordsCopies();
   const other = await appsStore({
     device: newDeviceId(),
-    rootDir: getWorkspaceConfig().rootDir,
+    rootDir: workspacePlaces().rootDir,
   });
   await other.apply([{ key: appKey(AppSlugSchema.parse("notes")), t: "del" }]);
   await (await appsStore()).look();

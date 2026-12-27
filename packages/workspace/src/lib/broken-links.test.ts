@@ -20,8 +20,8 @@ import { forgetApps, seedApp } from "../test/helpers/seed-app";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { brokenLinksIn } from "./broken-links";
 import { projectsStore, writeProjectRecords } from "./chat/project-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 const REFERENCE = `# Instrument reference
 
@@ -49,8 +49,7 @@ describe("brokenLinksIn", () => {
     chatRoot = path.join(root, "work", "links-chat");
     chatId = createMockChatConfigForDir(chatRoot);
     const systemSkills = path.join(root, "system-skills");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       registryDir: AbsolutePathSchema.parse(path.join(root, "registry")),
       rootDir: WorkspaceDirSchema.parse(root),
       systemSkillsDir: AbsolutePathSchema.parse(systemSkills),

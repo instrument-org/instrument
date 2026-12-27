@@ -13,6 +13,7 @@ import {
 import { ChatWrites } from "../chat-writes";
 import { updatePermissionSettings } from "../permissions/rules";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { actionLog, actionsDir } from "./log";
 import { keepAnswersOf, readActions, readActionsNewestFirst } from "./read";
 
@@ -78,9 +79,9 @@ describe("readActions", () => {
     recordActions([[NOW - 2 * MIN, { kind: "screen", name: "Apps" }]]);
     actionLog().close();
     const file = fs
-      .readdirSync(actionsDir(getWorkspaceConfig().workspaceMachineDir))
+      .readdirSync(actionsDir(workspacePlaces().workspaceMachineDir))
       .map((name) =>
-        path.join(actionsDir(getWorkspaceConfig().workspaceMachineDir), name),
+        path.join(actionsDir(workspacePlaces().workspaceMachineDir), name),
       )[0];
     fs.appendFileSync(
       file ?? "",

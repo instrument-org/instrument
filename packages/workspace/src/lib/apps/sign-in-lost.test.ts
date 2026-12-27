@@ -12,6 +12,7 @@ import {
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { type WorkspaceAppsConfig } from "../../types";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { recordConnection } from "./connection";
 import { type AppManifest, AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
@@ -195,7 +196,8 @@ describe("checkAppSignIns", () => {
     expect(await checkAppSignIns({})).toEqual([
       { slug: "asana.api", why: "no-sign-in" },
     ]);
-    const { apps, deviceId } = getWorkspaceConfig();
+    const { apps } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     const connections = await apps.connections.list();
     expect(connections["asana.api"]?.status).toBe("needs-sign-in");
     expect(connections["asana"]?.status).toBe("connected");

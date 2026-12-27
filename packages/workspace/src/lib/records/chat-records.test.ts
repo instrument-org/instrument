@@ -14,7 +14,7 @@ import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { isToolPart } from "../is-tool-part";
 import { type RecordChanged } from "../record-changes";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { ChatRecords, chatRecords, installChatRecords } from "./chat-records";
 import { logFileName } from "./file-names";
 import { foldChat } from "./fold";
@@ -1424,7 +1424,7 @@ describe("ChatRecords", () => {
     expect(chatRecords()).toBe(records.service);
     installChatRecords(undefined);
     try {
-      expect(chatRecords().device).toBe(getWorkspaceConfig().deviceId);
+      expect(chatRecords().device).toBe(workspacePlaces().deviceId);
       expect(chatRecords()).toBe(chatRecords());
     } finally {
       installChatRecords(records.service);

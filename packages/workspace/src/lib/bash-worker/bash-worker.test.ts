@@ -39,7 +39,6 @@ import {
   withSubprocessTreeListener,
 } from "../subprocess-tree";
 import { withTurnContext } from "../turn-context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { workspaceLayout } from "../workspace-layout";
 import { getWorkspaceSkillsDir } from "../workspace-skills-dir";
@@ -50,6 +49,7 @@ import {
 import { createRemoteBash, setBashWorkerFactory } from "./client";
 import { fromWireError, type FromWorker, toWireError } from "./protocol";
 import { spyOnReports } from "../../test/helpers/report-spy";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // The worker compiles from source under tsx, which takes seconds the first
 // time; the shared worker is warm for every test after the first.
@@ -76,8 +76,7 @@ beforeAll(async () => {
   chatId = createMockChatConfigForDir(chatRoot);
   // Each chat works in a folder of its own in the machine folder, apart from
   // its records, as the app keeps them.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
     rootDir: WorkspaceDirSchema.parse(path.join(root)),
     workFoldersDir: AbsolutePathSchema.parse(

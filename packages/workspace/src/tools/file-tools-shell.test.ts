@@ -16,10 +16,6 @@ import { sessionToolFs } from "../lib/tool-fs";
 import { chatDir } from "../lib/record-folders";
 import { workDir } from "../lib/work-dir";
 import { shellPath } from "../lib/workspace-fs-layout";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
@@ -30,6 +26,7 @@ import { runTool } from "../test/helpers/run-tool";
 import { EditFile } from "./edit-file";
 import { ReadFile } from "./read-file";
 import { WriteFile } from "./write-file";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * The file tools read and write through the shell's own filesystem, so a
@@ -61,8 +58,7 @@ beforeAll(async () => {
   );
   const rootDir = path.join(root, "workspace");
   machine = path.join(root, "machine");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
     userDataDir: AbsolutePathSchema.parse(machine),
     rootDir: WorkspaceDirSchema.parse(rootDir),

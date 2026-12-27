@@ -13,13 +13,12 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { messagesSentOf } from "../message-card-sends";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { messageSent } from "./message";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let chatId = ChatIdSchema.parse("2026-12-01-message-cards");
 beforeAll(async () => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(fs.mkdtempSync(path.join(os.tmpdir(), "message-")), "chats"),
     ),

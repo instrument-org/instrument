@@ -23,6 +23,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { type WorkspaceRPCContext } from "../base";
 import { storage } from "./storage";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // The chat list asks the machine what is running; none runs in a test.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
@@ -218,7 +219,7 @@ describe("storage.invalidFolders", () => {
 describe("storage.office", () => {
   it("shows the downloaded LibreOffice with its size, and removes it", async () => {
     const runtimeDir = AbsolutePathSchema.parse(path.join(root, "runtime"));
-    setWorkspaceConfig({ ...getWorkspaceConfig(), runtimeDir });
+    usePlaces({ runtimeDir });
     const context = createContext();
     expect(await call(storage.office.get, undefined, { context })).toBeNull();
 

@@ -16,7 +16,7 @@ import { ChatRecords, installChatRecords } from "../records/chat-records";
 import { type DeviceId } from "../records/device-id";
 import { createRandom } from "../records/seeded-random";
 import { DEVICE_A, DEVICE_B, DEVICE_C } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   type AskActions,
   answerAsksHere,
@@ -33,6 +33,7 @@ import {
   startMovedTurnNow,
   turnElsewhere,
 } from "./turns-elsewhere";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /**
  * A message moved from one computer to another while the first may already
@@ -77,7 +78,7 @@ vi.mock(import("../computers"), async (importOriginal) => ({
 // No agent runs in this process but the turns `running` says.
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  isWorking: () => running.has(getWorkspaceConfig().deviceId),
+  isWorking: () => running.has(workspacePlaces().deviceId),
 }));
 
 let root: string;
@@ -128,8 +129,7 @@ function pass(ms: number) {
 async function on<T>(device: DeviceId, act: () => Promise<T>): Promise<T> {
   pass(10);
   installChatRecords(records.get(device));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, device, "chats")),
     deviceId: device,
     rootDir: WorkspaceDirSchema.parse(path.join(root, device)),

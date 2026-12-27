@@ -11,10 +11,7 @@ import { setChatModel } from "../../lib/chat-settings";
 import { ChatWrites } from "../../lib/chat-writes";
 import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { forgetChatFolders } from "../../lib/record-folders";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -27,6 +24,7 @@ import {
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /** The model each send asked for. */
 const asked = vi.hoisted(() => [] as string[]);
@@ -63,8 +61,7 @@ const context: WorkspaceRPCContext = {
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "message-from-draft-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

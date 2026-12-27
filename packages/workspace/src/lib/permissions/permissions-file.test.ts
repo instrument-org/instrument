@@ -15,11 +15,12 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { folderReach } from "../chat/folder-reach";
 import { createLocalBashEnv } from "../create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { getWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { appLevel } from "./apps";
 import { locationLevel } from "./location";
 import { permissionsFileIn } from "./permissions-file";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let home = "";
 let taxes: AbsolutePath;
@@ -56,8 +57,7 @@ beforeEach(async () => {
   vi.stubEnv("HOME", home);
   vi.stubEnv("USERPROFILE", home);
   const rootDir = path.join(root, "workspace");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     userDataDir: AbsolutePathSchema.parse(machine),

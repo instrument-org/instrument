@@ -56,6 +56,7 @@ import {
 } from "../records/take-arrivals";
 import { listChatIds } from "./chat-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type ChatActivity } from "./activity";
 import { appUseInChats } from "./app-use";
 import {
@@ -98,6 +99,7 @@ import {
 } from "../records/blobs";
 import { workspaceLayout } from "../workspace-layout";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -155,8 +157,7 @@ const freshChat = async () => {
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "chats-root-"));
   roots.push(root);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
@@ -2433,10 +2434,10 @@ describe("liveChatRows", () => {
     await userSays(chatId, kept, "make me a grocery list", 1);
     const deleted = await session(chatId, "Taxes", 2);
     await userSays(chatId, deleted, "file my taxes", 2);
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     const arrivals = await startRecordArrivals({
-      chatsDir: config.chatsDir,
-      device: config.deviceId,
+      chatsDir: places.chatsDir,
+      device: places.deviceId,
     });
     const removed: string[] = [];
     const unsubscribe = publisher.subscribe("record.changed", (change) => {
@@ -2843,10 +2844,11 @@ describe("liveChatRows", () => {
   it("keeps no digest of a reply still arriving", async () => {
     const chatId = await freshChat();
     const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     setWorkspaceConfig({
       ...config,
       workspaceDbFile: AbsolutePathSchema.parse(
-        path.join(config.rootDir, "machine", "workspace.db"),
+        path.join(places.rootDir, "machine", "workspace.db"),
       ),
     });
     try {
@@ -2908,10 +2910,10 @@ describe("startChatListFile", () => {
     const chatId = await freshChat();
     const groceries = await session(chatId, "Groceries", 1);
     await userSays(chatId, groceries, "make me a grocery list", 1);
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     const file = path.join(
       runningDevicesFolder().devicesDir,
-      config.deviceId,
+      places.deviceId,
       CHAT_LIST_FILE_NAME,
     );
     const controller = new AbortController();
@@ -2944,10 +2946,10 @@ describe("startChatListFile", () => {
     phoneArrives();
     const groceries = await session(chatId, "Groceries", 1);
     await userSays(chatId, groceries, "make me a grocery list", 1);
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     const file = path.join(
       runningDevicesFolder().devicesDir,
-      config.deviceId,
+      places.deviceId,
       CHAT_LIST_FILE_NAME,
     );
     const read = () =>
@@ -2967,7 +2969,7 @@ describe("startChatListFile", () => {
       await writes.until(() => fs.existsSync(file));
       const written = read();
       expect(written.format).toBe(1);
-      expect(written.device).toBe(config.deviceId);
+      expect(written.device).toBe(places.deviceId);
       expect(written.chats.map((chat) => chat.title)).toEqual(["Groceries"]);
       // What only a running process knows, and the opening message, stay out.
       expect(Object.keys(written.chats[0] ?? {})).not.toContain("firstAsk");
@@ -2989,10 +2991,10 @@ describe("startChatListFile", () => {
     phoneArrives();
     const groceries = await session(chatId, "Groceries", 1);
     await userSays(chatId, groceries, "make me a grocery list", 1);
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     const file = path.join(
       runningDevicesFolder().devicesDir,
-      config.deviceId,
+      places.deviceId,
       CHAT_LIST_FILE_NAME,
     );
     const starred = () =>
@@ -3034,7 +3036,8 @@ describe.skipIf(process.platform === "win32")(
     it("lists chats, opens one and reads its image from this computer's copy, main never waiting", async () => {
       const placeholder = await freshChat();
       const config = getWorkspaceConfig();
-      const machineDir = config.workspaceMachineDir;
+      const places = workspacePlaces();
+      const machineDir = places.workspaceMachineDir;
       // Where the app reads a chat from: this computer's copy of the records.
       setWorkspaceConfig({
         ...config,
@@ -3069,7 +3072,7 @@ describe.skipIf(process.platform === "win32")(
 
       // The same chat in the workspace folder, each file one a read waits on
       // for good, as a stuck sync service leaves what it keeps in the cloud.
-      const folderDataDir = workspaceLayout(config.rootDir).dataDir;
+      const folderDataDir = workspaceLayout(places.rootDir).dataDir;
       const folderChat = path.join(
         folderDataDir,
         "chats",

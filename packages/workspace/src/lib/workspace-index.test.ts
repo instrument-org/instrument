@@ -11,7 +11,6 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { chatDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { DEVICE_A, DEVICE_B } from "./records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { closeWorkspaceDb } from "./workspace-db";
 import {
   indexedByRecords,
@@ -19,6 +18,7 @@ import {
   keptDeletions,
   unkept,
 } from "./workspace-index";
+import { usePlaces } from "../test/helpers/use-places";
 
 const SESSION = StoreId.newSessionId();
 const OTHER_SESSION = StoreId.newSessionId();
@@ -34,8 +34,7 @@ beforeEach(async () => {
     path.join(root, TASKS_DIR_NAME, "2026-10-01-indexed-task"),
   );
   databaseFile = path.join(root, "machine", "workspace.db");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     workspaceDbFile: AbsolutePathSchema.parse(databaseFile),
   });
   await fs.mkdir(chatDir(chatId), { recursive: true });
@@ -138,8 +137,7 @@ describe("indexedByRecords", () => {
     };
     await nextLaunch()(chatId, SESSION, derive);
 
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(path.join(root, "moved")),
     });
 
@@ -316,7 +314,7 @@ describe("indexedByRecords", () => {
       return Promise.resolve(kept({ said: "done" }));
     };
     await nextLaunch()(chatId, SESSION, derive);
-    setWorkspaceConfig({ ...getWorkspaceConfig(), appVersion: "99.0.0" });
+    usePlaces({ appVersion: "99.0.0" });
     await nextLaunch()(chatId, SESSION, derive);
     expect(derived).toBe(1);
   });
@@ -330,8 +328,7 @@ describe("keptDeletions", () => {
   };
 
   it("answers at the next launch, before the workspace's config says where", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       workspaceDbFile: undefined,
     });
     keptDeletions(databaseFile).keep([

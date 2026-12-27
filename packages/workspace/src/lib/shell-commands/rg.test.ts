@@ -16,10 +16,10 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { createBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { workspaceLayout } from "../workspace-layout";
 import { type ChatIdSchema } from "../../schemas/chat-id";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const model = createMockAIGatewayModel();
 const sessionId = StoreId.newSessionId();
@@ -235,8 +235,7 @@ describe("rg command in a chat", () => {
     // work folder in this computer's folder for it.
     const rootDir = path.join(tmpDir, "workspace");
     const machineDir = path.join(tmpDir, "machine");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(workspaceLayout(rootDir).chatsDir),
       rootDir: WorkspaceDirSchema.parse(rootDir),
       workFoldersDir: AbsolutePathSchema.parse(path.join(machineDir, "work")),

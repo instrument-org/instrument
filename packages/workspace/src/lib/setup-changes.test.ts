@@ -31,16 +31,15 @@ import {
 } from "./setup-changes";
 import { toolFs } from "./tool-fs";
 import { withTurnContext } from "./turn-context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { buildWorkspaceFsLayout, shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 createMockChatConfigForDir(`${MOCK_WORKSPACE_DIRS.chats}/setup-changes`);
 
 // The shared mock workspace root is a real directory every test file's
 // process sees, and this suite writes skills into it, so it needs its own.
 const rootDir = mkdtempSync(path.join(os.tmpdir(), "setup-changes-"));
-setWorkspaceConfig({
-  ...getWorkspaceConfig(),
+usePlaces({
   rootDir: WorkspaceDirSchema.parse(rootDir),
 });
 

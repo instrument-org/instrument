@@ -15,6 +15,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../lib/workspace-config";
+import { workspacePlaces } from "../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
@@ -22,6 +23,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { stuckFile } from "../test/helpers/stuck-file";
 import { runTool } from "../test/helpers/run-tool";
 import { LoadSkill } from "./load-skill";
+import { usePlaces } from "../test/helpers/use-places";
 
 vi.mock(import("../lib/skill-environments"));
 
@@ -116,7 +118,7 @@ async function loadFound(name: string) {
 
 /** Where the app prepares the skills it ships, which they are read from. */
 function preparedSkillsDir() {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).skills;
+  return runtimeLayout(workspacePlaces().runtimeDir).skills;
 }
 
 function preparedSkillDir(name: string) {
@@ -150,8 +152,7 @@ function createTaskConfigWithDirs() {
   // dir, then also override the skill sources and the runtime folder the
   // shipped skills are prepared in.
   const id = createMockChatConfigForDir(dir, { model });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     registryDir: AbsolutePathSchema.parse(registryDir),
     runtimeDir: AbsolutePathSchema.parse(path.join(tmpDir, "runtime")),
     systemSkillsDir: AbsolutePathSchema.parse(
@@ -505,8 +506,7 @@ describe("LoadSkill", () => {
     );
 
     const args = baseExecuteArgs();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
 
@@ -928,8 +928,7 @@ describe("LoadSkill, a skill in a folder attached to the chat", () => {
       path.join(mine, "SKILL.md"),
       `---\nname: friend-invite\ndescription: "Mine"\n---\n\nMine.`,
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(workspaceRoot),
     });
     const loaded = async (name: string) =>

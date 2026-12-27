@@ -19,7 +19,7 @@ import { addChildTask, markTaskStopped } from "./chat/children";
 import { createSession } from "./create-session";
 import { isToolPart } from "./is-tool-part";
 import { forgetChatFolders } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * What each read of a chat gives back, for a chat written the way the app
@@ -46,8 +46,7 @@ beforeEach(async () => {
   rootDir = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), "chat-reads-")),
   );
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

@@ -7,7 +7,7 @@ import { type LayoutSnapshot } from "../../schemas/group-layout";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { ensureChat } from "./chat-records";
 import { leftOpenOf } from "./left-open";
 
@@ -219,7 +219,7 @@ describe("leftOpenOf", () => {
   it("answers a file another computer recorded where it is on this one", async () => {
     const otherRoot =
       "/Users/other-mac-user/Library/Mobile Documents/com~apple~CloudDocs/Instrument";
-    const { rootDir } = getWorkspaceConfig();
+    const { rootDir } = workspacePlaces();
     const here = path.join(rootDir, "Files", "Report", "missed.html");
     await fs.mkdir(path.dirname(here), { recursive: true });
     await fs.writeFile(here, "<p>made</p>");

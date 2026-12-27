@@ -21,11 +21,11 @@ import {
 import { readChatModelURI, setChatModel } from "../chat-settings";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { isWorking } from "./activity";
 import { startJobWake } from "./job-wake";
 import { hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // Whether a session has a turn running is the workspace machine's to say,
 // which a test has none of; a case says.
@@ -62,8 +62,7 @@ const DEBOUNCE_MS = 50;
 
 beforeAll(() => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "job-wake-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });

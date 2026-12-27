@@ -16,12 +16,12 @@ import {
   startBackgroundRun,
 } from "../background-processes";
 import { initializeChat } from "../initialize-chat";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type CapabilityScope } from "../capabilities/context";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { capabilityRunner } from "../../test/helpers/run-capability";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const runLog = capabilityRunner("task", "log");
 const runStop = capabilityRunner("task", "stop");
@@ -75,8 +75,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     // A chat's record goes under the root, kept apart from the folders
     // the test attaches.
     chatsDir: AbsolutePathSchema.parse(

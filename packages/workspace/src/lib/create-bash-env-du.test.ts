@@ -10,7 +10,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 
 /**
@@ -210,7 +210,7 @@ describe("du", () => {
   );
 
   it("refuses the app's own data as ls does, with the same note", async () => {
-    const { userDataDir } = getWorkspaceConfig();
+    const { userDataDir } = workspacePlaces();
     await fs.mkdir(userDataDir, { recursive: true });
     const machine = shellPath(userDataDir);
     const du = await run(`du -s '${machine}'`);

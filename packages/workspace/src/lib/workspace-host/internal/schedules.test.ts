@@ -10,6 +10,7 @@ import { setChatSchedule } from "../../chat-settings";
 import { runsUnderWay } from "../../schedule/runs-under-way";
 import { loadModelPicks } from "../../settings/model-picks";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 
@@ -48,7 +49,7 @@ it("lists the chats for main's scheduler with what crosses a port", async () => 
 });
 
 it("starts the scheduler, which the window's Run Now starts a run with", async () => {
-  const was = getWorkspaceConfig();
+  const places = workspacePlaces();
   const chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatSchedule(chatId, {
@@ -59,14 +60,14 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
         start: "2099-01-01T08:00:00",
         timeZone: "America/New_York",
       },
-      runsOn: was.deviceId,
+      runsOn: places.deviceId,
     })
   )._unsafeUnwrap();
   // A stand-in for the workspace with only what the scheduler reads.
   const workspaceRef = recordingWorkspace();
   await host(workspaceRef).internal.schedules.start({
     cutOff: [],
-    deviceId: was.deviceId,
+    deviceId: places.deviceId,
   });
   const started = host(workspaceRef).workspace.chats.runScheduleNow({
     id: chatId,
@@ -87,7 +88,7 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
 
 it("tells main whether anything is scheduled, paused included, as schedules come and go", async () => {
   await loadModelPicks(getWorkspaceConfig());
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   for (const chat of await listChats()) {
     if (chat.schedule) {
       (await setChatSchedule(chat.id, null))._unsafeUnwrap();

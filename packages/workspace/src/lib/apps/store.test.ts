@@ -6,6 +6,7 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { DeviceIdSchema, newDeviceId } from "../records/device-id";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   localDevicesDir,
   settleRecordsCopies,
@@ -201,7 +202,7 @@ describe("writing an app", () => {
       name: "Drafts",
       slug,
     });
-    const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
+    const { deviceId, workspaceMachineDir } = workspacePlaces();
     // The last line naming the app: an icon can follow it.
     const lastLine = async (file: string) =>
       (await fs.readFile(file, "utf8"))
@@ -362,7 +363,7 @@ describe("writing an app", () => {
   });
 
   it("is seen by another device once it reads the store again", async () => {
-    const { rootDir } = getWorkspaceConfig();
+    const { rootDir } = workspacePlaces();
     // The other device reads only what this one has sent to the workspace
     // folder. Unsent, the delete the last test's cleanup wrote here can be
     // stamped no earlier than the other device's write a millisecond later,
@@ -556,7 +557,7 @@ describe("each computer's sign-ins", () => {
   });
 
   it("go from this computer when it disconnects the app, leaving the others'", async () => {
-    const { deviceId } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await recordConnection("drafts", { status: "connected" });
     await publishSignIn(other, "drafts", standing);
@@ -569,7 +570,8 @@ describe("each computer's sign-ins", () => {
   });
 
   it("are taken back at launch where an earlier build's disconnect left them, keeping the app listed", async () => {
-    const { apps, deviceId } = getWorkspaceConfig();
+    const { apps } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     // Connected under a build before the `connected/` mark.
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await publishSignIn(deviceId, "drafts", standing);
@@ -593,7 +595,8 @@ describe("each computer's sign-ins", () => {
   });
 
   it("are written at launch for each of an app's connections", async () => {
-    const { apps, deviceId } = getWorkspaceConfig();
+    const { apps } = getWorkspaceConfig();
+    const { deviceId } = workspacePlaces();
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await seedApp("drafts.api", {
       name: "Drafts",

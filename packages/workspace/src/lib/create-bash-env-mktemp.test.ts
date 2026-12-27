@@ -8,8 +8,8 @@ import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * The agent's shell keeps scratch files where any program does: the system's
@@ -52,8 +52,7 @@ beforeAll(async () => {
     savedTemp.set(name, process.env[name]);
     process.env[name] = systemTemp;
   }
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     tempFolders: [AbsolutePathSchema.parse(systemTemp)],
   });
 });

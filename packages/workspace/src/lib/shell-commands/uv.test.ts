@@ -16,7 +16,6 @@ import {
   createMockChatConfigForDir,
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createPipCommand } from "./pip";
 import { createPythonCommand } from "./python";
 import { createUvCommand, createUvxCommand, projectVenv } from "./uv";
@@ -24,6 +23,7 @@ import { chatLayout } from "../../test/helpers/chat-layout";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { workDir } from "../work-dir";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const mockCtx = createCommandContext({
   cwd: "/",
@@ -92,8 +92,7 @@ describe.skipIf(process.platform === "win32")("createUvxCommand", () => {
     const chatId = createMockChatConfigForDir(
       `${MOCK_WORKSPACE_DIRS.chats}/uvx`,
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       uvBinPath: AbsolutePathSchema.parse(stub),
     });
     const result = await createUvxCommand(chatId).execute(
@@ -113,8 +112,7 @@ describe.skipIf(process.platform === "win32")("createUvxCommand", () => {
     const chatId = createMockChatConfigForDir(
       `${MOCK_WORKSPACE_DIRS.chats}/uvx-node`,
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       nodeExecEnv: { ELECTRON_RUN_AS_NODE: "1" },
       uvBinPath: AbsolutePathSchema.parse(stub),
     });
@@ -151,8 +149,7 @@ describe.skipIf(!runSmoke)("uv python/pip integration", () => {
     );
     mkdirSync(path.join(chatDir, "work"), { recursive: true });
     const chatId = createMockChatConfigForDir(chatDir);
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       uvBinPath: AbsolutePathSchema.parse(uvBin),
       runtimeDir: AbsolutePathSchema.parse(
         mkdtempSync(path.join(tmpdir(), "runtime-")),

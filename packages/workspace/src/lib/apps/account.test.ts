@@ -20,6 +20,7 @@ import { type WorkspaceConfig } from "../../types";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { appEventOf } from "./changed";
 import { forgetAccount, nameAppAccount, recordSiteSeen } from "./connection";
 import { buildAppsContextText } from "./context";
@@ -41,6 +42,7 @@ const slug = AppSlugSchema.parse("teamchat");
 let server: http.Server;
 let origin = "";
 const previous = getWorkspaceConfig();
+const places = workspacePlaces();
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -142,7 +144,7 @@ async function goOnAs(config: WorkspaceConfig) {
  */
 async function onComputer() {
   const deviceId = newDeviceId();
-  const machineDir = join(previous.workspaceMachineDir, "computers", deviceId);
+  const machineDir = join(places.workspaceMachineDir, "computers", deviceId);
   await fs.mkdir(machineDir, { recursive: true });
   const store = createMemoryOAuthStore();
   await goOnAs({

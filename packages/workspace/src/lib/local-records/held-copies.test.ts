@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { recordsCopyOf, refuseRecordsCopiesHere } from "./held-copies";
 
 it("builds no copy of its own in the workspace's host", () => {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   refuseRecordsCopiesHere();
 
   expect(() => recordsCopyOf({ device: deviceId, rootDir })).toThrow(
@@ -13,7 +13,7 @@ it("builds no copy of its own in the workspace's host", () => {
 });
 
 it("reads no workspace where it is in the host before its start installs the copier", async () => {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId, rootDir } = workspacePlaces();
   // The host as it is between its link and its start: no config set yet.
   vi.resetModules();
   const host = await import("./held-copies");

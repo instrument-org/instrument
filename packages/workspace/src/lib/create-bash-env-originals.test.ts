@@ -19,8 +19,8 @@ import { keptReader } from "./chat/version-records";
 import { createBashEnv } from "./create-bash-env";
 import { withTurnContext } from "./turn-context";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * What the shell's own commands replace, kept for the turn's Undo by the
@@ -71,8 +71,7 @@ beforeAll(async () => {
   await fs.mkdir(chatRoot, { recursive: true });
   await fs.mkdir(docs);
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(tmpDir),
   });
   // Where `sed -i` edits copies of its files.

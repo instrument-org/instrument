@@ -15,7 +15,7 @@ import {
   siteGuideNoteFor,
 } from "./site-guides";
 import { noteTabCommand } from "./tab-activity";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 const CHAT = ChatIdSchema.parse("2026-12-02-guides");
 
@@ -24,7 +24,7 @@ function guide(name: string, hosts: string): string {
 }
 
 function sitesDir(): string {
-  return runtimeLayout(getWorkspaceConfig().runtimeDir).sites;
+  return runtimeLayout(workspacePlaces().runtimeDir).sites;
 }
 
 /** A session that drove one tab, whose page is at `page.address`. */

@@ -14,6 +14,7 @@ import { chatStatePath } from "../chat-dir-utils";
 import { chatDir } from "../record-folders";
 import { noteTabCommand, noteTabPages } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { noteOpenedTab } from "./chat-tabs";
 import { notePersonUsedTab, USE_MARK_RETRY_MS } from "./person-used-tabs";
 import { closeTabsOverCap } from "./tab-cap";
@@ -247,7 +248,7 @@ describe("notePersonUsedTab", () => {
     const id = newTab();
     const statePath = chatStatePath(
       chatDir(chatId),
-      getWorkspaceConfig().deviceId,
+      workspacePlaces().deviceId,
     );
     // A folder where the state file goes, which no write gets past.
     await fs.mkdir(statePath);

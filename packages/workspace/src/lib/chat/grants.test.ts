@@ -7,9 +7,9 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { chatDir } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { readChatPermissions } from "../permissions/rules";
 import { chatGrants, grantFile, grantFolder } from "./grants";
+import { usePlaces } from "../../test/helpers/use-places";
 
 let chatId: ChatId;
 let root: string;
@@ -22,8 +22,7 @@ beforeEach(async () => {
   await fs.mkdir(chatDir(chatId), { recursive: true });
   // The grants live in this computer's permission settings now, so each case
   // needs a machine folder of its own as much as a chat folder of its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
   });
 });

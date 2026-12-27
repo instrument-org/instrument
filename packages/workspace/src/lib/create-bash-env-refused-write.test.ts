@@ -13,8 +13,8 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * Guards the local patch to just-bash's redirections: a redirect into a place
@@ -58,8 +58,7 @@ beforeAll(async () => {
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
   // Settings live in the workspace's root, which the mock chats share across
   // test files, so this file keeps its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
   });
   await updatePermissionSettings((settings) => ({

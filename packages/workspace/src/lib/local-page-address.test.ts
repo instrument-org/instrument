@@ -17,7 +17,7 @@ import {
   isLocalAddress,
 } from "./local-page-address";
 import { rewriteNavigationArgToFileUrl } from "./shell-commands/agent-browser-file-url";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 import { buildWorkspaceFsLayout, shellPath } from "./workspace-fs-layout";
 
@@ -169,7 +169,7 @@ describe("agentPathOfFileUrl", () => {
     );
     await fs.mkdir(path.join(root, "task/work"), { recursive: true });
     record = path.join(
-      workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+      workspaceLayout(workspacePlaces().rootDir).chatsDir,
       path.basename(root),
     );
     await fs.mkdir(path.join(record, "attachments"), { recursive: true });

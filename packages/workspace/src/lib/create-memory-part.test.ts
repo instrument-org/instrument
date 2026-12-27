@@ -15,8 +15,8 @@ import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { chatFor } from "../test/helpers/chat-record";
 import { writeMessage } from "../test/helpers/told-history";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspaceLayout } from "./workspace-layout";
+import { usePlaces } from "../test/helpers/use-places";
 
 const sessionId = StoreId.newSessionId();
 
@@ -33,8 +33,7 @@ beforeEach(async () => {
   await fs.mkdir(dir, { recursive: true });
   await writeWorkspaceRecord(root);
   chatId = createMockChatConfigForDir(dir);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });
   // What a chat was last told of memory is read from its session's history,

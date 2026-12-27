@@ -37,7 +37,7 @@ import { settingsFileName } from "./records/file-names";
 import { recordLine } from "./records/record";
 import { DEVICE_B } from "./records/test-records";
 import { forgetChatFolders } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * A chat written through `ChatWrites`: what a read of its records gives back
@@ -59,8 +59,7 @@ beforeEach(async () => {
   rootDir = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), "chat-writes-")),
   );
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
   });

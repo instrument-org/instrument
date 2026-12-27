@@ -34,6 +34,7 @@ import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp, readAppGuide } from "./store";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // These are about where a call goes; the guide before a first call is the
 // app-call and app-request-guide tests' to cover.
@@ -521,8 +522,7 @@ describe("connecting a Mac app from the directory", () => {
   it("writes its folder under the Mac app's name, waiting on the go-ahead", async () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
     createMockChatConfig(ChatIdSchema.parse("mac-app-set-up"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       macAppsServer: standIn.launch,
     });
     const set = await setUpFromDirectory({ slug: "apple-notes" });
@@ -551,8 +551,7 @@ describe("connecting a Mac app from the directory", () => {
 
   it("hands the agent a Mac app this computer can't run", async () => {
     vi.stubGlobal("process", { ...process, platform: "linux" });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       macAppsServer: standIn.launch,
     });
     expect(await setUpFromDirectory({ slug: "apple-messages" })).toEqual({

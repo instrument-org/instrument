@@ -8,7 +8,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { readDismissals } from "../dismissals";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import {
   accountSignedIn,
   type MediaSession,
@@ -86,7 +86,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.mocked(enqueueWake).mockReset();
   vi.mocked(readDismissals).mockReset().mockResolvedValue({});
-  writtenOn = getWorkspaceConfig().deviceId;
+  writtenOn = workspacePlaces().deviceId;
 });
 
 describe("a sign-in from an image's card", () => {

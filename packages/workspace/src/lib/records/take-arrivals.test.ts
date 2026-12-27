@@ -24,7 +24,7 @@ import {
   loadChatIndex,
 } from "../record-folders";
 import { syncedFileName } from "../synced-store/synced-record";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { chatRecords } from "./chat-records";
 import {
   onChatArrival,
@@ -35,6 +35,7 @@ import { DeviceIdSchema } from "./device-id";
 import { logFileName } from "./file-names";
 import { recordLine } from "./record";
 import { DEVICE_B, header, messageRecord, userMessage } from "./test-records";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const dir = withTempDir("take-arrivals");
 const CHAT = ChatIdSchema.parse("2026-12-01-trip-plans-7k3q");
@@ -45,8 +46,7 @@ const stops: (() => void)[] = [];
 let said: string[];
 
 beforeEach(async () => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(local().chatsDir),
     workspaceMachineDir: AbsolutePathSchema.parse(
       path.join(dir.path, "machine"),
@@ -90,7 +90,7 @@ function says(session: StoreId.Session) {
 }
 
 function start() {
-  const { chatsDir, deviceId } = getWorkspaceConfig();
+  const { chatsDir, deviceId } = workspacePlaces();
   return startRecordArrivals({ chatsDir, device: deviceId });
 }
 
@@ -107,7 +107,7 @@ function playedCopier() {
       kill: () => undefined,
       onExit: () => undefined,
     }),
-    device: getWorkspaceConfig().deviceId,
+    device: workspacePlaces().deviceId,
     folderDataDir: path.join(dir.path, "workspace", ".instrument"),
     machineDir: path.join(dir.path, "machine"),
   });

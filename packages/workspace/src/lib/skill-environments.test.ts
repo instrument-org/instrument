@@ -18,7 +18,7 @@ import {
   trustedSkillFolder,
 } from "./skill-environments";
 import { venvPython, venvSitePackages } from "./uv";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 
 vi.mock(import("./run-uv"));
 vi.mock(import("./run-pnpm"));
@@ -68,8 +68,7 @@ let chatId: ReturnType<typeof createMockChatConfig>;
 beforeEach(async () => {
   vi.clearAllMocks();
   chatId = createMockChatConfig(ChatIdSchema.parse("skill-environments"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(root.path, "workspace")),
     runtimeDir: AbsolutePathSchema.parse(path.join(root.path, "runtime")),
   });
@@ -583,8 +582,7 @@ describe("skillPythonToRun", () => {
   const environment = (skillDir: string) => pythonEnvironmentOf(skillDir);
 
   beforeEach(() => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       workFoldersDir: AbsolutePathSchema.parse(path.dirname(cwd())),
     });
   });

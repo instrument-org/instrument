@@ -16,7 +16,7 @@ import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-mod
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { createBashEnv } from "../create-bash-env";
 import { updatePermissionSettings } from "../permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 
 /**
  * Every command that hands a path to a program on the disk, each naming a
@@ -105,8 +105,7 @@ beforeEach(async () => {
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
   // The rules live in the workspace's machine folder, which the mock chats
   // share across test files, so this file keeps a workspace of its own.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
   });

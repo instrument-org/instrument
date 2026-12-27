@@ -25,11 +25,12 @@ import { handoffNotesPath } from "../chat-dir-utils";
 import { readHandoffNotes } from "../handoff-notes";
 import { setChatModel } from "../chat-settings";
 import { chatGrants } from "../chat/grants";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { type CapabilityScope } from "../capabilities/context";
 import { type HandOff, withHandOffs } from "./task-hand-off";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const runNew = capabilityRunner("task", "new");
 
@@ -95,8 +96,7 @@ beforeEach(async () => {
   createMockChatConfigForDir(path.join(rootDir, "tasks", "unused"), {
     unplaced: true,
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(
       path.join(path.join(rootDir, "workspace"), "chats"),
     ),
@@ -430,7 +430,7 @@ describe("task new", () => {
       handoffNotesPath(
         chatDir(context.chatId),
         session,
-        getWorkspaceConfig().deviceId,
+        workspacePlaces().deviceId,
       );
     await fs.mkdir(path.dirname(own(chatSessionId)), { recursive: true });
     await fs.writeFile(

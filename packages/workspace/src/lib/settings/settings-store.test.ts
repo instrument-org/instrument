@@ -8,6 +8,7 @@ import { settleRecordsCopies } from "../local-records/held-copies";
 import { DEVICE_B } from "../records/test-records";
 import { closeHeldStores, heldStore } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { saveSetting, settingIn, settingsStore } from "./settings-store";
 
@@ -48,7 +49,7 @@ it("has one value for every computer, the newest choice, in a file per device", 
   expect(settingIn(here, NAME)).toEqual({ on: true });
 
   const { devicesDir } = workspaceLayout(root.path);
-  for (const device of [getWorkspaceConfig().deviceId, DEVICE_B]) {
+  for (const device of [workspacePlaces().deviceId, DEVICE_B]) {
     const lines = await fs.readFile(
       path.join(devicesDir, device, "settings.jsonl"),
       "utf8",

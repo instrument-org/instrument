@@ -50,7 +50,7 @@ import { mediaDigest } from "./refused-media";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
-import { getWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 
 // Half of an emoji: the code unit left behind when text is cut mid-character.
@@ -1518,7 +1518,7 @@ describe("prepareModelMessages", () => {
       return handoffNotesPath(
         chatDir(chatId),
         sessionId,
-        getWorkspaceConfig().deviceId,
+        workspacePlaces().deviceId,
       );
     }
 

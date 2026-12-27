@@ -21,6 +21,7 @@ import { ChatWrites } from "../chat-writes";
 import { listMemories, memoryDir } from "../memory/store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createMemoryCommand } from "./memory";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const id = ChatIdSchema.parse("memory-command-test");
 const sessionId = StoreId.newSessionId();
@@ -32,8 +33,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-command-test-"));
   await writeWorkspaceRecord(root);
   chatId = createMockChatConfig(id);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });

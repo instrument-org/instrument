@@ -6,6 +6,7 @@ import { chatFor } from "../../../test/helpers/chat-record";
 import { setChatSchedule } from "../../chat-settings";
 import { setWorkspaceRef } from "../../workspace-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 
@@ -33,7 +34,7 @@ it("hands the menu bar only the chats its menu can show, with what crosses a por
       name: "Every day",
       paused: true,
       rule: { start: "2099-01-01T08:00:00", timeZone: "America/New_York" },
-      runsOn: getWorkspaceConfig().deviceId,
+      runsOn: workspacePlaces().deviceId,
     })
   )._unsafeUnwrap();
   const stop = new AbortController();

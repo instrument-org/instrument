@@ -6,7 +6,7 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { setChatSchedule } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 import { setWorkspaceRef } from "../workspace-ref";
 import { startScheduler } from "./run-schedules";
 import { onRunsUnderWayChange, runsUnderWay } from "./runs-under-way";
@@ -40,7 +40,7 @@ beforeEach(() => {
 const DUE = Date.parse("2026-12-07T13:00:00Z");
 
 it("fails where the chats can't be read, and asked again settles once the runs it was given are taken up, so main can let go of them", async () => {
-  const { deviceId } = getWorkspaceConfig();
+  const { deviceId } = workspacePlaces();
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   const timeZone = "America/New_York";

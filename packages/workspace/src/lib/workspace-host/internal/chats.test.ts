@@ -10,6 +10,7 @@ import { ChatWrites } from "../../chat-writes";
 import { createSession } from "../../create-session";
 import { forgetDraft, noteDraftWaits } from "../../drafts/under-way";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
 function chats() {
@@ -28,7 +29,7 @@ it("hands main a chat's cards with what crosses a port", async () => {
   const askId = await recordAsk(
     { chatId, sessionId, signal: undefined },
     "folder",
-    path.join(getWorkspaceConfig().rootDir, "Reports"),
+    path.join(workspacePlaces().rootDir, "Reports"),
   );
 
   expect(
@@ -45,7 +46,7 @@ it("hands main the asks raised since a time, for every chat named in one call", 
   const askId = await recordAsk(
     { chatId: waiting, sessionId, signal: undefined },
     "folder",
-    path.join(getWorkspaceConfig().rootDir, "Reports"),
+    path.join(workspacePlaces().rootDir, "Reports"),
   );
   const quiet = await chatFor(StoreId.newSessionId());
   const since = Date.now() - 60_000;

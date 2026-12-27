@@ -84,6 +84,7 @@ import {
 import { closeWorkspaceDb } from "./workspace-db";
 import { setWorkspaceRef } from "./workspace-ref";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * A deleted chat keeps its folder, so each of these would still find it there
@@ -173,8 +174,8 @@ beforeAll(async () => {
   });
   await markChat(chatDir(deleted.id), "delete");
   await startRecordArrivals({
-    chatsDir: getWorkspaceConfig().chatsDir,
-    device: getWorkspaceConfig().deviceId,
+    chatsDir: workspacePlaces().chatsDir,
+    device: workspacePlaces().deviceId,
   });
   await leftTheLists.promise;
   stopRecordArrivals();
@@ -274,7 +275,7 @@ async function makeChat(title: string): Promise<Made> {
 
   // What another computer asked of this one, what this one took, and what
   // this one asked of the other.
-  const from = getWorkspaceConfig().deviceId;
+  const from = workspacePlaces().deviceId;
   const here = chatRecords().device;
   const forkedAt = lastMessage;
   await askTask(id, session, {
@@ -370,7 +371,7 @@ function draftOf(id: ChatId) {
 }
 
 function workFolder(id: ChatId) {
-  return path.join(getWorkspaceConfig().workFoldersDir, id);
+  return path.join(workspacePlaces().workFoldersDir, id);
 }
 
 function scopeOf({ id, session }: Made) {
@@ -610,7 +611,7 @@ describe("a deleted chat", () => {
 
   /** The names and bytes of all a chat has: its records and its work folder. */
   function filesOf({ id }: Made): string {
-    return [path.join(getWorkspaceConfig().chatsDir, id), workFolder(id)]
+    return [path.join(workspacePlaces().chatsDir, id), workFolder(id)]
       .flatMap((dir) =>
         fs.readdirSync(dir, { recursive: true, withFileTypes: true }),
       )
@@ -722,8 +723,8 @@ describe("a deleted chat", () => {
 
   it("still says a draft sent into it was sent", async () => {
     const settled = await settleSentDrafts({
-      chatsDir: getWorkspaceConfig().chatsDir,
-      deviceId: getWorkspaceConfig().deviceId,
+      chatsDir: workspacePlaces().chatsDir,
+      deviceId: workspacePlaces().deviceId,
       drafts: [
         {
           chatId: deleted.id,

@@ -15,7 +15,7 @@ import { noteRunUnderWay } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
 
 let scheduler: Scheduler | undefined;
-/** The scheduler's start, which has taken up the runs it was given once it settles. */
+/** The scheduler's start, which has taken up the runs it was given once it settles; none after one that failed. */
 let starting: Promise<void> | undefined;
 
 /**
@@ -24,7 +24,8 @@ let starting: Promise<void> | undefined;
  * at start, the runs of `cutOff` that a run of the host process that ended
  * had under way taken up, each chat's read again when its settings change, and each
  * run's turn started through the wake queue with a `scheduledRun` part.
- * Settles once those runs are taken up, which reads each one's chat.
+ * Settles once those runs are taken up, which reads each one's chat. Fails
+ * where the chats can't be read, and then starts when asked again.
  */
 export function startScheduler({
   cutOff,
@@ -38,6 +39,22 @@ export function startScheduler({
   if (starting) {
     return starting;
   }
+  scheduler ??= followedScheduler({ deviceId, workspaceRef });
+  starting = scheduler.start(cutOff).catch((error: unknown) => {
+    starting = undefined;
+    throw error;
+  });
+  return starting;
+}
+
+/** This computer's scheduler, which hears each chat change and settle for as long as the workspace runs. */
+function followedScheduler({
+  deviceId,
+  workspaceRef,
+}: {
+  deviceId: DeviceId;
+  workspaceRef: Workspace;
+}): Scheduler {
   const log = (message: string) => {
     console.info(`[schedules] ${message}`);
   };
@@ -103,7 +120,6 @@ export function startScheduler({
     verdict: async (chatId, isCutOff) =>
       (await scheduledRunVerdict(chatId, { cutOff: isCutOff }))?.verdict,
   });
-  scheduler = started;
 
   void (async () => {
     for await (const changes of recordChanges(undefined, { live: true })) {
@@ -123,10 +139,7 @@ export function startScheduler({
       log(`Could not settle ${id}'s run: ${String(error)}`);
     });
   });
-  starting = started.start(cutOff).catch((error: unknown) => {
-    log(`Could not start the scheduler: ${String(error)}`);
-  });
-  return starting;
+  return started;
 }
 
 /** The computer woke: the scheduler looks at every schedule at once, where it runs. */

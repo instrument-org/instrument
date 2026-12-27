@@ -77,7 +77,7 @@ The quit stops the host stage by stage, each stage bounded by its own deadline, 
 
 1. `stopAgents`: every agent at work stops, while everything main serves them still works.
 2. `closeBrowserSessions`: every agent browser session closes.
-3. `stopServices`: the servers and watchers agents started end, then the chats' records are disposed.
+3. `stopServices`: the servers and watchers agents started end, then the chats' records are disposed. Beside that the host waits, for a second at most, until each write under way to a key file or one of its JSON files has ended ([`writes-under-way.ts`](../../packages/workspace/src/lib/writes-under-way.ts)), so a token a service has just replaced is on disk for the next launch.
 4. The records copier sends what was just written.
 5. The host is asked to `shutdown`, and killed if it has not exited in a second.
 

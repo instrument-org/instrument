@@ -5,6 +5,7 @@ import { sleep } from "radashi";
 
 import { createWriteQueue } from "./create-write-queue";
 import { TypedError } from "./errors";
+import { underWayUntilSettled } from "./writes-under-way";
 
 /**
  * The one way the workspace writes a JSON file it keeps: a task's or a chat's
@@ -110,7 +111,7 @@ export function updateJsonRecord(
   file: string,
   change: (record: JsonRecord) => JsonRecord | undefined,
 ): Promise<JsonRecord> {
-  return enqueue(file, async () => {
+  const updated = enqueue(file, async () => {
     const current = await writableRecord(file);
     const changes = change(current);
     if (changes === undefined) {
@@ -128,6 +129,7 @@ export function updateJsonRecord(
     }
     return next;
   });
+  return underWayUntilSettled(updated);
 }
 
 /**

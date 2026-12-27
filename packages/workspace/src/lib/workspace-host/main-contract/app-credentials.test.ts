@@ -1,6 +1,9 @@
+import { type OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import {
   type KeyFileName,
@@ -10,6 +13,8 @@ import {
 import { type AppConnection } from "../../apps/connection";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { memoryOAuth } from "../../../test/helpers/memory-sign-in-pages";
+import { type McpOAuthStore } from "../../apps/mcp/oauth-provider";
+import { type OriginBound } from "../../apps/origin-bound";
 import { storedConnections } from "../../apps/stored-connections";
 import { loadAppKeys } from "../../apps/stored-keys";
 import { loadAppSignIns } from "../../apps/stored-sign-ins";
@@ -52,6 +57,7 @@ async function launch({
   canSave = () => true,
   files,
   main = createMemoryAppsConfig(),
+  mayWrite = Promise.resolve(),
   read = (name) => {
     const json = files[name];
     return json === undefined ? { kind: "none" } : { json, kind: "read" };
@@ -60,6 +66,8 @@ async function launch({
   canSave?: () => boolean;
   files: Partial<Record<KeyFileName, string>>;
   main?: WorkspaceAppsConfig;
+  /** What main waits for before each write. */
+  mayWrite?: Promise<void>;
   read?: (
     name: KeyFileName,
   ) => { json: string; kind: "read" } | { kind: "none" };
@@ -74,6 +82,7 @@ async function launch({
       canSave: () => Promise.resolve(canSave()),
       read: async (name) => read(name),
       write: async (name, json) => {
+        await mayWrite;
         if (canSave()) {
           files[name] = json;
         }
@@ -283,6 +292,62 @@ it("keeps a refresh's tokens only over the ones it spent", async () => {
   expect(await store?.getTokens("notes")).toBeUndefined();
   expect(jsonOf(files["app-oauth"])).toEqual({ flows: {} });
 });
+
+it.each<{
+  save: (
+    store: McpOAuthStore | undefined,
+    tokens: OriginBound<OAuthTokens>,
+  ) => unknown;
+  what: string;
+}>([
+  {
+    save: (store, tokens) =>
+      store?.saveRefreshedTokens("notes", tokens, signedIn.tokens.value),
+    what: "a refresh",
+  },
+  // Saved only once main has said it can be.
+  {
+    save: (store, tokens) => store?.saveTokens("notes", tokens),
+    what: "a sign-in",
+  },
+])(
+  "has $what that finished just before the quit at the next launch",
+  async ({ save }) => {
+    const files = {
+      "app-oauth": JSON.stringify({ flows: { notes: signedIn } }),
+    };
+    const main = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
+    let letWrite = () => {};
+    const mayWrite = new Promise<void>((resolve) => {
+      letWrite = resolve;
+    });
+    const apps = await launch({ files, main, mayWrite });
+    const tokens = {
+      origin: ORIGIN,
+      value: {
+        access_token: "at-2",
+        refresh_token: "rt-2",
+        token_type: "Bearer",
+      },
+    };
+
+    void save(apps.oauth?.store, tokens);
+    const { quit } = hostClientInProcess({
+      workspaceConfig: getWorkspaceConfig(),
+      // The quit's last stage reads no actor.
+      workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }).internal.control;
+    const quitting = quit.disposeRecords();
+    setImmediate(() => {
+      letWrite();
+    });
+    await quitting;
+
+    // Only what is on disk as the process goes is there for the next.
+    const next = await launch({ files: { ...files }, main });
+    expect(await next.oauth?.store.getTokens("notes")).toEqual(tokens);
+  },
+);
 
 it("keeps nothing of a sign-in that ended as it was about to be saved", async () => {
   let isStill = true;

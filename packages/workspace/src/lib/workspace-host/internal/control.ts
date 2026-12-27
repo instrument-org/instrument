@@ -49,6 +49,7 @@ import { settleWorkspaceDb } from "../../settle-workspace-db";
 import { moveSkillsToFolder } from "../../skills-move";
 import { type WorkspacePlace } from "../../synced-store/held-stores";
 import { stepFactsWritten } from "../../transcript/step-facts";
+import { writesSettled } from "../../writes-under-way";
 import { mainClient } from "../main-client";
 
 /**
@@ -58,6 +59,13 @@ import { mainClient } from "../main-client";
  * disposal (`QUIT_TEARDOWN_SLACK_MS`).
  */
 const STEP_FACTS_AT_QUIT_MS = ms("500 ms");
+
+/**
+ * How long the quit waits for the writes under way to the key files and the
+ * workspace's JSON files, beside the records' disposal and as well inside
+ * its slack: a keyring that asks the person first may never answer.
+ */
+const WRITES_AT_QUIT_MS = ms("1 second");
 
 /**
  * The launch's upgrades of the workspace folder, each the workspace's own
@@ -218,11 +226,15 @@ const quit = {
    * what the agents wrote as they stopped is on disk before the app goes.
    * First the facts of the shell calls the services' stop ended, which those
    * calls write as the stop reaches them (`stepFactsWritten`), waited for at
-   * most `STEP_FACTS_AT_QUIT_MS`.
+   * most `STEP_FACTS_AT_QUIT_MS`. Beside them, the keys, sign-ins and
+   * connections being written (`writesSettled`), such as a token just
+   * refreshed, whose service no longer takes the one before it.
    */
   disposeRecords: base.handler(async () => {
+    const written = Promise.race([writesSettled(), sleep(WRITES_AT_QUIT_MS)]);
     await Promise.race([stepFactsWritten(), sleep(STEP_FACTS_AT_QUIT_MS)]);
     await chatRecords().dispose();
+    await written;
   }),
   /**
    * The command and the agent's own label of each job still running in any

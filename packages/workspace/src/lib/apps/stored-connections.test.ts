@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { workspaceMachineDir } from "../workspace-machine-dir";
+import { writesSettled } from "../writes-under-way";
 import { type AppConnection } from "./connection";
 import {
   appsWithConnection,
@@ -89,6 +90,12 @@ it("keeps what a later build wrote until its app is disconnected", async () => {
 
   await storedConnections.remove("notes");
   expect(await appsWithConnection()).toEqual(["mail", "tasks"]);
+});
+
+it("is on disk once the writes a quit waits for have ended", async () => {
+  void storedConnections.change("mail", () => CONNECTED);
+  await writesSettled();
+  expect(await read()).toEqual({ connections: { mail: CONNECTED } });
 });
 
 it("fails, and writes nothing, where the file can't be read", async () => {

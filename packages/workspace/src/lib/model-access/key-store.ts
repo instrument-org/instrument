@@ -2,6 +2,7 @@ import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { type z } from "zod";
 
 import { type KeyFileName, type WorkspaceConfig } from "../../types";
+import { underWayUntilSettled } from "../writes-under-way";
 
 type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
 
@@ -181,7 +182,9 @@ export function keyStore<Shape extends object>({
       whole[field] = { ...left, ...entriesOf(whole[field]) };
     }
     const json = JSON.stringify(whole);
-    const written = writes.then(() => into.write(file, json));
+    const written = underWayUntilSettled(
+      writes.then(() => into.write(file, json)),
+    );
     writes = written.catch(() => undefined);
     let saved: boolean;
     try {
@@ -272,12 +275,16 @@ export function keyStore<Shape extends object>({
         throw error;
       }
     },
-    requireSavable: async () => {
-      await requireRead();
-      if (files && !(await files.canSave())) {
-        throw new KeyFileError(KEYS_NOT_SAVABLE);
-      }
-    },
+    // Under way from here: a change follows once it settles.
+    requireSavable: () =>
+      underWayUntilSettled(
+        (async () => {
+          await requireRead();
+          if (files && !(await files.canSave())) {
+            throw new KeyFileError(KEYS_NOT_SAVABLE);
+          }
+        })(),
+      ),
     set: async (key, next) => {
       if (readFailed) {
         void readAgain();

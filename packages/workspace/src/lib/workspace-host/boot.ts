@@ -34,6 +34,10 @@ import { acceptShellPort, setShellsFromMain } from "./shell-from-main";
 import { startWorkspace } from "./start-workspace";
 import { thisDevice } from "../chat/asks";
 import { runningDevicesFolder } from "../local-records/held-copies";
+import {
+  forgetThenPublish,
+  startAppSignInChecks,
+} from "../apps/app-sign-in-check";
 import { setAsideDamagedConnections } from "../apps/stored-connections";
 import { loadAppKeys } from "../apps/stored-keys";
 import { loadAppSignIns } from "../apps/stored-sign-ins";
@@ -200,6 +204,8 @@ export async function startInHost(): Promise<void> {
   });
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
+  void forgetThenPublish();
+  startAppSignInChecks();
   startDeviceModels({
     deviceId: thisDevice(),
     devicesDir: runningDevicesFolder().devicesDir,

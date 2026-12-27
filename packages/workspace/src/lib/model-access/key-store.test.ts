@@ -178,7 +178,7 @@ it("has an entry back when its removal wasn't saved, and writes nothing where th
   });
 });
 
-it("doesn't call an entry removed from a file sealed with a keyring that isn't there now", async () => {
+it("neither removes nor lists the entries of a file sealed with a keyring that isn't there now", async () => {
   const { load, store } = storeOver({
     canSave: () => Promise.resolve(false),
     read: () => Promise.resolve({ kind: "unreadable" }),
@@ -187,6 +187,7 @@ it("doesn't call an entry removed from a file sealed with a keyring that isn't t
   await expect(store.remove("accounts", () => true)).rejects.toThrow(
     KEYS_NOT_SAVABLE,
   );
+  await expect(store.names("accounts")).rejects.toThrow(KEYS_NOT_SAVABLE);
 });
 
 it("fails a read of a file that still can't be read, and answers it once it can", async () => {

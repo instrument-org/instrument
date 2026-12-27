@@ -148,6 +148,17 @@ describe("checkAppSignIns", () => {
     ).toEqual(["refused", "unreachable"]);
   });
 
+  it("asks nobody and marks nobody while what is stored for the apps can't be read", async () => {
+    await writeConnectedApp("refused", oauthMcp);
+    const { apps } = getWorkspaceConfig();
+    vi.spyOn(apps, "storedFor").mockRejectedValue(new Error("EBUSY"));
+
+    await expect(checkAppSignIns()).rejects.toThrow("EBUSY");
+
+    expect(withAppMcpClient).not.toHaveBeenCalled();
+    expect((await apps.connections.get("refused"))?.status).toBe("connected");
+  });
+
   it("leaves an app signed in again while the service refused the sign-in before", async () => {
     await writeConnectedApp("refused", oauthMcp);
     vi.mocked(withAppMcpClient).mockImplementationOnce(() => {

@@ -28,7 +28,11 @@ export interface KeyStore<Shape extends object> {
   get<Key extends keyof Shape>(key: Key): Shape[Key];
   /** Reads the file through main, in place of what the store had. */
   load(keyFiles: KeyFiles | undefined): Promise<void>;
-  /** The name of every entry of `key`, those this build can't read included; fails as `read` does. */
+  /**
+   * The name of every entry of `key`, those this build can't read included.
+   * Fails as `read` does, and where the file was sealed with a keyring that
+   * isn't there now: what it holds is there again on a launch that has it.
+   */
   names(key: EntriesKey<Shape>): Promise<string[]>;
   /** Called after every change, and after each read. */
   onDidAnyChange(listener: () => void): void;
@@ -202,6 +206,13 @@ export function keyStore<Shape extends object>({
       throw new KeyFileError(KEYS_NOT_READ);
     }
   };
+  /** Fails where the file reads as empty for want of the keyring it was sealed with. */
+  const requireUnsealed = async () => {
+    await requireRead();
+    if (isSealedAway && files && !(await files.canSave())) {
+      throw new KeyFileError(KEYS_NOT_SAVABLE);
+    }
+  };
   /** A field's entries, as records the names of which are all that is known. */
   const setEntries = (
     key: EntriesKey<Shape>,
@@ -229,7 +240,7 @@ export function keyStore<Shape extends object>({
       }
     },
     names: async (key) => {
-      await requireRead();
+      await requireUnsealed();
       return [
         ...Object.keys(entriesOf(value[key])),
         ...Object.keys(unread[key] ?? {}),
@@ -243,11 +254,7 @@ export function keyStore<Shape extends object>({
       return value[key];
     },
     remove: async (key, matches) => {
-      await requireRead();
-      if (isSealedAway && files && !(await files.canSave())) {
-        // Sealed on a launch that had the keyring: what it holds is there again on the next.
-        throw new KeyFileError(KEYS_NOT_SAVABLE);
-      }
+      await requireUnsealed();
       const taken = (from: Record<string, unknown>, isTaken: boolean) =>
         Object.fromEntries(
           Object.entries(from).filter(([name]) => matches(name) === isTaken),

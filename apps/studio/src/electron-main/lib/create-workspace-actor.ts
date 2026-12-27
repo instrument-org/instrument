@@ -5,7 +5,6 @@ import {
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
 import { saveUnsavedDrafts } from "@/electron-main/drafts/serve-drafts";
-import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import {
@@ -257,7 +256,6 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   startGettingStarted({ device: deviceId, records: recordsCopier });
   rememberAppsReady();
   recordInstalledUpdate();
-  startAppSignInChecks();
   // What another device writes is looked for by the workspace whenever a
   // window comes forward and every minute while one is in front.
   postToHost({

@@ -85,13 +85,15 @@ export async function noteIfSignInLost(
  * changes the record: an app that is unreachable, slow or broken in some
  * other way is left for the test to judge, so a launch with no network marks
  * nothing. Web apps are the person's word and local servers would have to be
- * started, so neither is asked.
+ * started, so neither is asked. Fails, with nobody marked, where what is
+ * stored for the apps can't be read, which says nothing about a sign-in.
  */
 export async function checkAppSignIns({
   signal,
 }: {
   signal?: AbortSignal;
 } = {}): Promise<{ slug: string; why: string }[]> {
+  await getWorkspaceConfig().apps.storedFor();
   const { apps } = await listApps();
   const connections = await getWorkspaceConfig().apps.connections.list();
   const lost: { slug: string; why: string }[] = [];

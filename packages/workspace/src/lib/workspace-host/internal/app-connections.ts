@@ -1,26 +1,20 @@
-import { EventPublisher, type } from "@orpc/server";
+import { type } from "@orpc/server";
 
 import {
   disconnectApp,
   disconnectWholeApp,
   forgetAccount,
-  forgetAppsAsRemoved,
   type ConnectionPatch,
-  publishAppSignIns,
   recordConnection,
   recordHostsAnswered,
 } from "../../apps/connection";
 import { namedAppAccounts } from "../../apps/elsewhere";
 import { type AppSlug } from "../../apps/manifest";
-import { checkAppSignIns } from "../../apps/sign-in-lost";
-import { toWireError, type WireError } from "../../bash-worker/protocol";
 import { base } from "../../../rpc/base";
 import { keyBase } from "./key-base";
 
 /** How main records an app's sign-ins and connections. */
 export const appConnections = {
-  /** Asks each connected app whether its sign-in still holds; answers the ones that lost it. */
-  checkAppSignIns: base.handler(() => checkAppSignIns()),
   /** Disconnects an app, or one further way of it, on this computer (`disconnectApp`). */
   disconnectApp: keyBase
     .input(type<{ slug: string }>())
@@ -40,34 +34,6 @@ export const appConnections = {
   forgetAccount: base
     .input(type<{ answered?: string; slug: AppSlug }>())
     .handler(({ input }) => forgetAccount(input.slug, input.answered)),
-  /**
-   * Forgets what is stored here for apps removed on any computer, now and as
-   * the apps change (`forgetAppsAsRemoved`), answering what went and each
-   * error as it crosses (`toWireError`). Where each app stands here is
-   * written for the workspace's other computers once the first look ends, so
-   * none reads that a removed app is connected here.
-   */
-  forgetThenPublish: base.handler(async function* ({ signal }) {
-    const events = new EventPublisher<{
-      settled:
-        | { error: WireError; failed: "forget" | "publish" }
-        | { forgot: { count: number; slug: string }[] };
-    }>();
-    const heard = events.subscribe("settled", { signal });
-    const failedTo = (failed: "forget" | "publish") => (error: unknown) => {
-      events.publish("settled", { error: toWireError(error), failed });
-    };
-    void forgetAppsAsRemoved({
-      onError: failedTo("forget"),
-      onForgot: (forgot) => {
-        events.publish("settled", { forgot });
-      },
-    })
-      .catch(failedTo("forget"))
-      .then(() => publishAppSignIns())
-      .catch(failedTo("publish"));
-    yield* heard;
-  }),
   /** Every account the workspace's apps are named with, on this computer and the others. */
   namedAppAccounts: base.handler(() => namedAppAccounts()),
   /** Records where an app's connection moved, keeping what the patch does not name. */

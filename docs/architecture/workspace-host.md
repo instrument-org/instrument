@@ -122,6 +122,8 @@ A sign-in to an app with OAuth runs in the host from the press to its end ([`oau
 
 Where each app stands, its connection, is no secret and is the host's own file beside the key files, `app-connections.json` ([`stored-connections.ts`](../../packages/workspace/src/lib/apps/stored-connections.ts)). Every change reads the file, changes one app's entry and writes it back as one step, keeping any entry this build can't parse; a file that can't be read fails the read and is never written over, and one that is not JSON is set aside as the host starts. What a test or a refused call says of an app's key or sign-in is dropped once the app has another one or was disconnected ([`sign-in-watch.ts`](../../packages/workspace/src/lib/apps/sign-in-watch.ts)). While no host answers, main reads the account names out of the file for a problem report's redactor, and nothing else.
 
+Once a run has read the key files, the host looks after the apps with no window asking ([`app-sign-in-check.ts`](../../packages/workspace/src/lib/apps/app-sign-in-check.ts)). It forgets what is stored for apps any computer removed, and it asks each connected app whether its sign-in still holds: at the start of the run, and every 15 minutes or as a window comes forward after that long, never offline. Where a key file or the connections can't be read, or a key file was sealed with a keyring that isn't there now, neither goes ahead: no app is marked as signed out, and no removal is counted as dealt with.
+
 A host that runs without Electron has no `safeStorage`: whatever serves it these rows keeps the stores itself, in the system's own keychain or in a store of its own, and answers the same rows.
 
 ## The workspace without the desktop app

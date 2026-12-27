@@ -27,6 +27,12 @@ export function noteConnection(connected: boolean, at = Date.now()): void {
   }
 }
 
+/** Whether this computer has no network connection now, as last reported. */
+export function isOffline(): boolean {
+  const last = drops.at(-1);
+  return last !== undefined && last.end === undefined;
+}
+
 /** Forgets every drop, for tests. */
 export function resetConnectionDrops(): void {
   drops.length = 0;

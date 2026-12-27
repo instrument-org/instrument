@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { getAppCatalog, resetServedAppCatalog } from "../../apps/catalog";
-import { AppSlugSchema } from "../../apps/manifest";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
@@ -41,37 +40,6 @@ describe("the app connections main records through the host", () => {
     expect(
       await internal.appStore.readConnection({ slug: "notes" }),
     ).toMatchObject({ error: "refused", status: "needs-sign-in" });
-  });
-});
-
-describe("the removed apps the host forgets", () => {
-  it("answers what went, and forgets again as the apps change", async () => {
-    const stop = new AbortController();
-    const { internal } = hostClientInProcess(context());
-    const setup = {
-      auth: { kind: "none" },
-      type: "mcp",
-      url: "https://mcp.example.com",
-    };
-    await seedApp("notes", { name: "Notes", setup });
-    await internal.appConnections.recordConnection({
-      patch: { status: "connected" },
-      slug: "notes",
-    });
-
-    const settled = await internal.appConnections.forgetThenPublish(undefined, {
-      signal: stop.signal,
-    });
-    const next = settled.next();
-    await internal.apps.removeApp({ slug: AppSlugSchema.parse("notes") });
-
-    expect((await next).value).toEqual({
-      forgot: [{ count: 1, slug: "notes" }],
-    });
-    expect(
-      await internal.appStore.readConnection({ slug: "notes" }),
-    ).toBeUndefined();
-    stop.abort();
   });
 });
 

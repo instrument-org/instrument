@@ -78,6 +78,16 @@ vi.mock(import("./copier-from-main"), () => ({
     standIn.installCopier();
   },
 }));
+vi.mock(import("../apps/app-sign-in-check"), () => ({
+  forgetThenPublish: () => {
+    standIn.happened.push("removed apps forgotten");
+    return Promise.resolve();
+  },
+  startAppSignInChecks: () => {
+    standIn.happened.push("app sign-ins checked");
+    return () => undefined;
+  },
+}));
 vi.mock(import("../chat/next-message"), async (importOriginal) => ({
   ...(await importOriginal()),
   nextMessageSettingChanged: () => {
@@ -188,7 +198,7 @@ function makeMain() {
     workFoldersDir: path.join(machineDir, "work"),
     workspaceMachineDir: machineDir,
   } satisfies StartValues;
-  const fromMain = {
+  const fromMain: MainAsConfig = {
     apps: createMemoryAppsConfig(),
     browser: createStubBrowserConfig(),
     captureException: (error, context) => {
@@ -197,7 +207,7 @@ function makeMain() {
     getAIProviderConfigs: () => [],
     modelCache: noopModelCache,
     trashItem: () => Promise.resolve(),
-  } satisfies MainAsConfig;
+  };
   standIn.config = fromMain;
   // Main's own config holds its paths parsed; none of these rows reads them.
   const config = { ...fromMain, ...values } as unknown as WorkspaceConfig;
@@ -223,7 +233,7 @@ function makeMain() {
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),
   };
-  return { captured, config, copier, machineDir, rootDir, services };
+  return { captured, config, copier, fromMain, machineDir, rootDir, services };
 }
 
 type Main = ReturnType<typeof makeMain>;
@@ -342,6 +352,8 @@ describe("the host's boot", () => {
       "start values answered",
       "main state sent",
       "copier installed",
+      "removed apps forgotten",
+      "app sign-ins checked",
     ]);
     await expect(host.workspace.decision.available()).resolves.toBe(false);
     const { id } = await host.workspace.chats.ensure({
@@ -370,6 +382,38 @@ describe("the host's boot", () => {
       ]),
       chatId: id,
     });
+  });
+
+  it("looks after the apps' sign-ins once their key files have been read", async () => {
+    const main = makeMain();
+    const { sendMainState, start } = await bootHost(main, 1);
+    let openKeyring = () => {};
+    const keyring = new Promise<void>((resolve) => {
+      openKeyring = resolve;
+    });
+    main.fromMain.keyFiles = {
+      canSave: () => Promise.resolve(true),
+      read: async (name) => {
+        await keyring;
+        standIn.happened.push(`read ${name}`);
+        return { kind: "none" };
+      },
+      write: () => Promise.resolve({ saved: true }),
+    };
+
+    await sendMainState();
+    const started = start();
+    await settle();
+    openKeyring();
+    await started;
+
+    const { happened } = standIn;
+    expect(
+      happened.slice(0, happened.indexOf("removed apps forgotten")),
+    ).toEqual(
+      expect.arrayContaining(["read app-credentials", "read app-oauth"]),
+    );
+    expect(happened.at(-1)).toBe("app sign-ins checked");
   });
 
   it("starts where main's answers wait for batches main told before the start", async () => {

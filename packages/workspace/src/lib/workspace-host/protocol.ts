@@ -77,7 +77,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 17;
+export const HOST_PROTOCOL_VERSION = 18;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -1369,7 +1369,6 @@ export interface Notice {
  * nothing else is.
  */
 export const HOST_STREAMS = [
-  "internal.appConnections.forgetThenPublish",
   "internal.apps.appListChanges",
   "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",

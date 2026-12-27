@@ -12,7 +12,9 @@ import { tabNamed } from "@/shared/window/tab-model";
 import { type TabOpValue } from "@/shared/window/tab-ops";
 import { newGroupKey } from "@/shared/window/window-href";
 import { applyBookmarkOpsFromMain } from "@/electron-main/bookmarks/serve-bookmarks";
+import { noteAgentWork } from "@/electron-main/browser-view/agent-work";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
+import { isScheduledRunUnderWay } from "@/electron-main/lib/agent-facts";
 import {
   agentPageInNamedGroup,
   agentPageOpen,
@@ -53,11 +55,11 @@ import {
   windowWithClosed,
 } from "@/electron-main/windows/app-window";
 import { pageHostId } from "@/electron-main/windows/page-host";
-import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import {
   BOOKMARKS_NOT_READ,
   browserTargetOrNull,
   type ChatId,
+  parseBrowserTargetId,
   StoreId,
   type WindowTabAnswer,
   type WindowTabRequest,
@@ -101,6 +103,13 @@ export async function answerAgentTabAsk(
     (await readInMain(keptGroups(), groupsWorkedInBy(request.chatId), request, {
       isWindowOpen,
     })) ?? (await answerInMain(request, { isWindowOpen }));
+  if (request.action.kind === "open") {
+    // The agent opening a page is its first work in it.
+    const page = parseBrowserTargetId(answer?.targetId ?? "");
+    if (page !== null) {
+      noteAgentWork(page);
+    }
+  }
   return answer ?? (isWindowOpen ? undefined : { error: NO_WINDOW_OPEN });
 }
 

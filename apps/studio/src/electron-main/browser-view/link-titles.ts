@@ -4,14 +4,12 @@ import {
   isPublicPage,
 } from "@/electron-main/browser-view/page-title-fetch";
 import { logger } from "@/electron-main/lib/electron-logger";
+import { type AgentReader } from "@/electron-main/lib/follow-agent";
 import { hostedPageOf } from "@/electron-main/lib/hosted-page";
 import {
   electronDefaultUserAgent,
   normalizeUserAgent,
 } from "@/electron-main/lib/user-agent";
-import { splitLinks } from "@instrument-org/shared/link-text";
-import { type ChatId, type StoreId } from "@instrument-org/workspace/electron";
-import { unique } from "radashi";
 
 /** How many of one message's links are asked for their titles. */
 const MAX_LINKS_PER_MESSAGE = 5;
@@ -29,11 +27,9 @@ const asking = new Set<string>();
  * them next anyway. One request a page, from this computer, with no cookies;
  * a page a tab has opened already has its title.
  */
-export function lookUpSentLinkTitles(text: string) {
+function lookUpSentLinkTitles(links: readonly string[]) {
   lookUpTitles(
-    bareLinksIn(text)
-      .filter(isPublicPage)
-      .map((url) => ({ from: url, url })),
+    links.filter(isPublicPage).map((url) => ({ from: url, url })),
     MAX_LINKS_PER_MESSAGE,
   );
 }
@@ -49,9 +45,9 @@ export function lookUpSentLinkTitles(text: string) {
  * Instrument's own host and is rebuilt from the page's id and link token
  * (`hostedPageOf`), so nothing else written in the address is sent.
  */
-export function lookUpReplyLinkTitles(texts: readonly string[]) {
+export function lookUpReplyLinkTitles(links: readonly string[]) {
   lookUpTitles(
-    unique(texts.flatMap(bareLinksIn)).flatMap((url) => {
+    links.flatMap((url) => {
       const from = hostedPageOf(url);
       return from === undefined ? [] : [{ from, url }];
     }),
@@ -60,49 +56,19 @@ export function lookUpReplyLinkTitles(texts: readonly string[]) {
 }
 
 /**
- * Titles the hosted pages in each turn's replies as the turn ends, until the
- * answer is called.
+ * Titles the pages a sent message links to and the hosted pages a turn's
+ * replies do, whichever computer ran the turn. Nothing waits for a title.
  */
-export function startReplyLinkTitles({
-  followTurnEnds,
-  lookUp = lookUpReplyLinkTitles,
-  repliesIn,
-}: {
-  /** Hands `each` every turn that ends, one at a time, until `signal` aborts. */
-  followTurnEnds: (
-    each: (ended: { id: ChatId; sessionId: StoreId.Session }) => Promise<void>,
-    signal: AbortSignal,
-  ) => void;
-  lookUp?: (texts: readonly string[]) => void;
-  /** The text of the replies of the turn that ended, and of no other. */
-  repliesIn: (ended: {
-    id: ChatId;
-    sessionId: StoreId.Session;
-  }) => Promise<readonly string[]>;
-}): () => void {
-  const log = logger.scope("link-titles");
-  const stop = new AbortController();
-  followTurnEnds(async (ended) => {
-    try {
-      lookUp(await repliesIn(ended));
-    } catch (error) {
-      log.warn(`Could not read the replies of ${ended.id}`, error);
+export const linkTitlesReader: AgentReader = {
+  news: (news) => {
+    if (news.type === "messageWritten") {
+      lookUpSentLinkTitles(news.links);
+    } else if (news.type === "turnEnded") {
+      lookUpReplyLinkTitles(news.links);
     }
-  }, stop.signal);
-  return () => {
-    stop.abort();
-  };
-}
-
-function bareLinksIn(text: string): string[] {
-  return unique(
-    splitLinks(text).flatMap((segment) =>
-      segment.type === "link" && segment.label === segment.href
-        ? [segment.href]
-        : [],
-    ),
-  );
-}
+  },
+  what: "the titles of links",
+};
 
 /** Asks for the title of each link at `from`, and keeps it as the title of `url`. */
 function lookUpTitles(links: { from: string; url: string }[], max: number) {

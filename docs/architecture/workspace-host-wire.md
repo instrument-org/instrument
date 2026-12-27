@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-100 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+95 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -55,14 +55,11 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.copier.statuses` | stream | shared-limit |
 | `services.copier.takeIn` | call | shared-limit |
 | `services.copier.takeInOwn` | call | shared-limit |
-| `services.drafts.draftReleased` | notice | main-store |
-| `services.drafts.draftSent` | call | main-store |
 | `services.files.driveNames` | call | studio-code |
 | `services.files.ensureOutputFolderIcon` | call | studio-code |
 | `services.files.macAppAccess` | call | person |
 | `services.hosted.hostedLimiter.acquire` | call | shared-limit |
 | `services.hosted.hostedLimiter.release` | notice | shared-limit |
-| `services.hosted.noteHostedRefusal` | notice | secret |
 | `services.hostSetup.installedApps` | call | studio-code |
 | `services.hostSetup.proxyRoute` | call | electron |
 | `services.hostSetup.startValues` | call | electron |
@@ -92,7 +89,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.videoModelURI` | call | main-store |
 | `services.personData.approximateLocation` | call | secret |
 | `services.personData.browserHasSiteData` | call | electron |
-| `services.personData.lookUpSentLinkTitles` | notice | main-store |
 | `services.personData.readBrowserSites` | call | electron |
 | `services.personData.readPersonHistory` | call | main-store |
 | `services.preferences.appSettings.list` | call | main-store |
@@ -114,7 +110,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.tabHost.windowCamera.frame` | call | electron |
 | `services.tabHost.windowCamera.pageShows` | call | electron |
 | `services.telemetry.captureException` | notice | electron |
-| `services.telemetry.reportPlatformRefusal` | notice | secret |
 | `services.telemetry.reportUnseenError` | notice | secret |
 | `services.trash.putBackFromTrash` | call | electron |
 | `services.trash.trashItem` | call | electron |
@@ -194,7 +189,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-98 procedures only main may call, and the 229 of the window port below.
+86 procedures only main may call, and the 230 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -225,19 +220,14 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.appSteps` | call |
 | `internal.apps.markSignedOutOfSite` | call |
 | `internal.apps.signedInOnSite` | call |
-| `internal.browser.isDrivenByWorkingAgent` | call |
-| `internal.browser.live.agentActivity` | stream |
 | `internal.browser.live.agentDownloadsFolders` | stream |
 | `internal.chatInfo.chatModelURI` | call |
 | `internal.chatInfo.chatStartedWithApp` | call |
 | `internal.chats.appUse` | call |
 | `internal.chats.asksRaisedSince` | call |
-| `internal.chats.atWork` | stream |
 | `internal.chats.chatPlaces` | call |
 | `internal.chats.chatTitle` | call |
 | `internal.chats.draftMessagesIn` | call |
-| `internal.chats.latestTurnReplies` | call |
-| `internal.chats.latestTurnText` | call |
 | `internal.chats.listProjects` | call |
 | `internal.chats.openAsks` | call |
 | `internal.chats.workDir` | call |
@@ -270,13 +260,9 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.control.start.startRecordArrivals` | stream |
 | `internal.debug.crash` | call |
 | `internal.debug.hold` | call |
-| `internal.events.chatSettles` | stream |
+| `internal.events.agent` | stream |
 | `internal.events.recordChanges` | stream |
-| `internal.events.taskAskOpens` | stream |
-| `internal.events.turnEnds` | stream |
-| `internal.events.turnEndsElsewhere` | stream |
 | `internal.inbox.post` | call |
-| `internal.models.effectiveDefault` | call |
 | `internal.models.endDefaultStandIn` | call |
 | `internal.models.forgetTurnedOff` | call |
 | `internal.models.isDefaultChosen` | call |
@@ -288,9 +274,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.projects.projectDetails` | call |
 | `internal.projects.updateProject` | call |
 | `internal.schedules.listChats` | call |
-| `internal.schedules.liveHasScheduledChats` | stream |
-| `internal.schedules.runNow` | call |
-| `internal.schedules.runs` | stream |
 | `internal.schedules.start` | call |
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
@@ -322,7 +305,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-229 procedures, served to each window on a port of its own and to main on the host port.
+230 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -409,6 +392,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.restoreFileVersion` | call |
 | `workspace.chats.retitle` | call |
 | `workspace.chats.runHere` | call |
+| `workspace.chats.runScheduleNow` | call |
 | `workspace.chats.scheduleComputer` | call |
 | `workspace.chats.sendPrompt` | call |
 | `workspace.chats.session` | call |

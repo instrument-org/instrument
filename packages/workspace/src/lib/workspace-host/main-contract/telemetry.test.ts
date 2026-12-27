@@ -14,7 +14,7 @@ class QuotaError extends Error {
   }
 }
 
-describe("what the host tells main about errors and drafts", () => {
+describe("what the host tells main about errors", () => {
   it("captures an error from the host in main with its class, own fields and cause chain", async () => {
     const captured: { context?: CaptureContext; error: unknown }[] = [];
     const served = configOverPort({
@@ -87,39 +87,28 @@ describe("what the host tells main about errors and drafts", () => {
     });
   });
 
-  it("tells main of drafts and errors in the order the host said them", async () => {
+  it("tells main of errors in the order the host said them", async () => {
     const told: string[] = [];
     const served = configOverPort({
       captureException: (error) => {
         told.push(`captured ${(error as Error).message}`);
       },
-      draftReleased: (draftId) => {
-        told.push(`released ${draftId}`);
-      },
-      reportPlatformRefusal: ({ code }) => {
-        told.push(`refused ${code}`);
+      reportUnseenError: (error) => {
+        told.push(`reported ${(error as Error).message}`);
       },
     });
 
-    served.draftReleased?.("draft-1");
     served.captureException(new Error("lost the turn"));
     await Promise.resolve();
-    served.reportPlatformRefusal?.({
-      at: 1,
-      code: "no_plan",
-      details: {},
-      path: "/v1/chat",
-      status: 402,
-    });
-    served.draftReleased?.("draft-2");
+    served.reportUnseenError?.(new Error("left some out"), {});
+    served.captureException(new Error("lost it again"));
 
     await expect
       .poll(() => told)
       .toEqual([
-        "released draft-1",
         "captured lost the turn",
-        "refused no_plan",
-        "released draft-2",
+        "reported left some out",
+        "captured lost it again",
       ]);
   });
 });

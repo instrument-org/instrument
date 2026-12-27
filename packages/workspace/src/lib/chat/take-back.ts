@@ -6,6 +6,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { forgetDraft } from "../drafts/under-way";
 import { type TypedError } from "../errors";
 import { type Workspace } from "../workspace";
 import { isWorking } from "./activity";
@@ -72,21 +73,26 @@ export async function takeBackUnanswered({
     messageIds,
     sessionId,
   });
+  if (retracted.isErr()) {
+    return undefined;
+  }
+  const draftIds = fromDrafts.flatMap(({ metadata }) =>
+    metadata.fromDraft === undefined ? [] : [metadata.fromDraft],
+  );
+  for (const draftId of draftIds) {
+    forgetDraft(draftId);
+  }
   const left = history.findLast(
     (message) =>
       message.metadata.sessionId === sessionId &&
       !messageIds.includes(message.id) &&
       (message.role === "assistant" || message.role === "user"),
   );
-  return retracted.isOk()
-    ? {
-        draftIds: fromDrafts.flatMap(({ metadata }) =>
-          metadata.fromDraft === undefined ? [] : [metadata.fromDraft],
-        ),
-        leavesWork:
-          left?.role === "assistant" && left.metadata.finishReason !== "stop",
-      }
-    : undefined;
+  return {
+    draftIds,
+    leavesWork:
+      left?.role === "assistant" && left.metadata.finishReason !== "stop",
+  };
 }
 
 /**
@@ -191,5 +197,9 @@ export async function takeBackQueued({
     sessionRef.getSnapshot().context.sessionId,
     [messageId],
   );
-  return retracted.isOk() ? { draftIds: [draftId] } : undefined;
+  if (retracted.isErr()) {
+    return undefined;
+  }
+  forgetDraft(draftId);
+  return { draftIds: [draftId] };
 }

@@ -146,6 +146,8 @@ vi.mock("@/electron-main/lib/tell-host", () => ({
   postToHost: host.postToHost,
 }));
 
+const { lastAgentWork, noteAgentWork } =
+  await import("@/electron-main/browser-view/agent-work");
 const {
   guestArrived,
   guestsToEnd,
@@ -453,8 +455,10 @@ describe("makeTabGuest", () => {
 });
 
 describe("registerGuestsWithEachRun", () => {
-  it("tells each run that starts every guest up but the spares, one that attached while none ran included", async () => {
+  it("tells each run that starts every guest up but the spares, one that attached while none ran included, and when an agent last worked in it", async () => {
     registerGuestsWithEachRun();
+    noteAgentWork(targetId);
+    const workedAt = lastAgentWork(targetId);
     host.started = false;
     makeTabGuest({ id: open, url: PAGE.asked }, 7);
     manager.attach(targetId);
@@ -467,6 +471,7 @@ describe("registerGuestsWithEachRun", () => {
     }
     await settled();
     expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
+      agentAt: new Map([[targetId, workedAt]]),
       targetIds: [targetId],
       type: "registerTabGuests",
     });

@@ -24,6 +24,7 @@ import {
   stopAndSendWhenDone,
   takeWhenDone,
 } from "../../lib/chat/when-done-sends";
+import { forgetDraft, letGoOfDraft } from "../../lib/drafts/under-way";
 import { sessionOfChat } from "../../lib/record-folders";
 import { ChatReads } from "../../lib/chat-reads";
 import {
@@ -217,7 +218,11 @@ const removeWhenDone = base
     if (taken === undefined) {
       return { sent: true };
     }
-    return taken.fromDraft === undefined ? {} : { draftId: taken.fromDraft };
+    if (taken.fromDraft === undefined) {
+      return {};
+    }
+    forgetDraft(taken.fromDraft);
+    return { draftId: taken.fromDraft };
   });
 
 /**
@@ -244,7 +249,16 @@ const sendWhenDoneNow = base
     if (taken === undefined || holder === undefined) {
       return { sent: true };
     }
-    const message = await taken.write({ prompt: taken.prompt });
+    let message: SessionMessage.UserWithParts;
+    try {
+      message = await taken.write({ prompt: taken.prompt });
+    } catch (error) {
+      // The send that asked for it was answered as it began to wait.
+      if (taken.fromDraft !== undefined) {
+        letGoOfDraft(taken.fromDraft, input.id);
+      }
+      throw error;
+    }
     context.workspaceRef.addMessage({
       id: input.id,
       message,

@@ -1,0 +1,96 @@
+import { type BrowserTargetId } from "../types";
+import { type ChatAtWork, chatsAtWorkOf } from "./chat/chats-at-work";
+import { pagesWorkedIn } from "./chat/driven-tabs";
+import { liveChatListAsRead } from "./chat/live-chat-list";
+import { report } from "./reporter";
+import { hasScheduledChat } from "./schedule/has-scheduled-chats";
+import { runsUnderWay } from "./schedule/runs-under-way";
+import { type RunUnderWay } from "./schedule/scheduler";
+
+/**
+ * How the workspace stands, for what the app does around it. "not read"
+ * until the chats have been, which is after the app starts to listen: what
+ * it knew before stands until then.
+ */
+export interface AgentFacts {
+  atWork: {
+    /** The chats at work (`chatsAtWorkOf`), for the turns a crash cuts off. */
+    chats: "not read" | ChatAtWork[];
+    /** The pages an agent with a turn running has worked in (`pagesWorkedIn`). */
+    pages: BrowserTargetId[];
+  };
+  schedules: {
+    /**
+     * Whether the workspace has a scheduled chat, paused ones included. None
+     * is said only once every chat has been read, since one still being read
+     * may be the scheduled one.
+     */
+    any: "not read" | boolean;
+    /** The scheduled runs under way on this computer. */
+    underWay: RunUnderWay[];
+  };
+}
+
+/** What the facts say of the chats, as the chat list was last read. */
+export interface ChatFacts {
+  any: AgentFacts["schedules"]["any"];
+  chats: AgentFacts["atWork"]["chats"];
+}
+
+/** What the facts say of the chats before the list has been read. */
+export const CHATS_NOT_READ: ChatFacts = { any: "not read", chats: "not read" };
+
+/** The facts as they stand now, with `read` of the chats: everything else is in memory. */
+export function agentFacts(read: ChatFacts): AgentFacts {
+  return {
+    atWork: { chats: read.chats, pages: pagesWorkedIn() },
+    schedules: { any: read.any, underWay: runsUnderWay() },
+  };
+}
+
+/** How long the chat list waits to be followed again after it failed, twice as long each time. */
+const FOLLOW_AGAIN_FIRST_MS = 1000;
+const FOLLOW_AGAIN_MOST_MS = 30_000;
+
+/**
+ * Follows the chat list for what the facts say of it, handing `each` what it
+ * comes to at every change, until `signal` aborts. A list that fails is
+ * reported and followed again.
+ */
+export async function followChatFacts(
+  each: (facts: ChatFacts) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  let facts = CHATS_NOT_READ;
+  let pause = FOLLOW_AGAIN_FIRST_MS;
+  while (!signal.aborted) {
+    try {
+      for await (const { allRead, chats } of liveChatListAsRead(signal)) {
+        const has = hasScheduledChat(chats);
+        facts = {
+          any: has || allRead ? has : facts.any,
+          chats: chatsAtWorkOf(chats),
+        };
+        each(facts);
+        pause = FOLLOW_AGAIN_FIRST_MS;
+      }
+      return;
+    } catch (error) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the list is awaited
+      if (signal.aborted) {
+        return;
+      }
+      report(error);
+    }
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        resolve();
+      };
+      const timer = setTimeout(done, pause);
+      signal.addEventListener("abort", done, { once: true });
+    });
+    pause = Math.min(pause * 2, FOLLOW_AGAIN_MOST_MS);
+  }
+}

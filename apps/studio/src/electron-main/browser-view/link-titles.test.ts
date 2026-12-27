@@ -1,7 +1,7 @@
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { lookUpReplyLinkTitles, startReplyLinkTitles } from "./link-titles";
+import { linkTitlesReader, lookUpReplyLinkTitles } from "./link-titles";
 
 const titles = vi.hoisted(() => new Map<string, string>());
 const fetchPageTitle = vi.hoisted(() =>
@@ -28,12 +28,12 @@ const PAGE =
 
 beforeEach(() => {
   titles.clear();
-  fetchPageTitle.mockClear();
+  fetchPageTitle.mockReset().mockResolvedValue("Spring market plan");
 });
 
 describe("lookUpReplyLinkTitles", () => {
   it("titles a hosted page as it was written, asking by its id and token alone", async () => {
-    lookUpReplyLinkTitles([`Here’s the plan: ${PAGE}`]);
+    lookUpReplyLinkTitles([PAGE]);
     await vi.waitFor(() => {
       expect(titles.get(PAGE)).toBe("Spring market plan");
     });
@@ -43,38 +43,31 @@ describe("lookUpReplyLinkTitles", () => {
   });
 
   it("asks no other site", () => {
-    lookUpReplyLinkTitles([
-      "https://example.com/confirm?token=1 and [the plan](" + PAGE + ")",
-    ]);
+    lookUpReplyLinkTitles(["https://example.com/confirm?token=1"]);
     expect(fetchPageTitle).not.toHaveBeenCalled();
   });
 });
 
-describe("startReplyLinkTitles", () => {
-  it("looks up the links in the replies of the turn that ended, and goes on after a chat it can't read", async () => {
-    const ended = {
-      id: ChatIdSchema.parse("2026-12-23-spring-market"),
-      sessionId: StoreId.newSessionId(),
-    };
-    const lookUp = vi.fn();
-    const repliesIn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("gone"))
-      .mockResolvedValue([PAGE]);
-    startReplyLinkTitles({
-      followTurnEnds: (each) => {
-        void (async () => {
-          await each(ended);
-          await each(ended);
-        })();
-      },
-      lookUp,
-      repliesIn,
+describe("linkTitlesReader", () => {
+  const CHAT = ChatIdSchema.parse("2026-12-23-spring-market");
+  it("titles what a sent message and a turn's replies link to, waiting for none", () => {
+    fetchPageTitle.mockReturnValue(new Promise(() => undefined));
+    const written = linkTitlesReader.news?.({
+      chatId: CHAT,
+      links: ["https://example.com/stalls"],
+      messageId: StoreId.newMessageId(),
+      type: "messageWritten",
     });
-    await vi.waitFor(() => {
-      expect(lookUp).toHaveBeenCalled();
+    const ended = linkTitlesReader.news?.({
+      chatId: CHAT,
+      draftsAnswered: [],
+      links: ["https://example.com/confirm?token=1", PAGE],
+      type: "turnEnded",
     });
-    expect(repliesIn.mock.calls).toEqual([[ended], [ended]]);
-    expect(lookUp.mock.calls).toEqual([[[PAGE]]]);
+    expect([written, ended]).toEqual([undefined, undefined]);
+    expect(fetchPageTitle.mock.calls.map(([url]) => url)).toEqual([
+      "https://example.com/stalls",
+      "https://abcdefghijkl.instrument.page/abcdefghijklmnop/",
+    ]);
   });
 });

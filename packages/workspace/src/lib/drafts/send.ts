@@ -85,14 +85,15 @@ export async function settleSentDrafts({
   folderChatsDir?: string;
   /**
    * The messages in a chat that name their drafts (`draftMessagesIn`), as
-   * a process that holds the chat's records answers them, where given in
-   * place of folding the chat's records folder in `chatsDir` here.
+   * the process that sends into the chat answers them, where given in place
+   * of folding the chat's records folder in `chatsDir` here. A draft that
+   * process has a send under way for (`underWay`) is left to that send.
    */
-  messagesIn?: (chatId: ChatId) => Promise<Map<string, DraftMessage>>;
+  messagesIn?: (chatId: ChatId) => Promise<ChatDrafts>;
   now?: number;
 }): Promise<SentDraftsSettled> {
   const settled: SentDraftsSettled = { finished: [], left: [], released: [] };
-  const sentInto = new Map<string, Promise<Set<string> | string>>();
+  const sentInto = new Map<string, Promise<ChatDrafts | string>>();
   for (const draft of drafts) {
     const chat = draft.chatId;
     let read = sentInto.get(chat);
@@ -101,7 +102,10 @@ export async function settleSentDrafts({
       read = draftsSentInto(
         dir,
         folderChatsDir && path.join(folderChatsDir, chat),
-        () => (messagesIn ? messagesIn(chat) : draftMessagesInFolder(dir)),
+        async () =>
+          messagesIn
+            ? messagesIn(chat)
+            : { messages: await draftMessagesInFolder(dir), underWay: [] },
       );
       sentInto.set(chat, read);
     }
@@ -110,7 +114,14 @@ export async function settleSentDrafts({
       settled.left.push({ id: draft.id, reason: sent });
       continue;
     }
-    if (sent.has(draft.id)) {
+    if (sent.underWay.includes(draft.id)) {
+      settled.left.push({
+        id: draft.id,
+        reason: `its send into ${chat} is under way`,
+      });
+      continue;
+    }
+    if (sent.messages.has(draft.id)) {
       settled.finished.push(draft.id);
       continue;
     }
@@ -148,14 +159,14 @@ export async function settleSentDrafts({
 async function draftsSentInto(
   dir: string,
   inFolder: string | undefined,
-  messagesIn: () => Promise<Map<string, DraftMessage>>,
-): Promise<Set<string> | string> {
+  messagesIn: () => Promise<ChatDrafts>,
+): Promise<ChatDrafts | string> {
   // A folder's entry is looked at, never a file in it.
   if (inFolder && !(await exists(dir)) && (await exists(inFolder))) {
     return "its chat is not on this computer yet";
   }
   try {
-    return new Set((await messagesIn()).keys());
+    return await messagesIn();
   } catch (error) {
     return `its chat's records could not be read (${String(error)})`;
   }
@@ -166,6 +177,14 @@ function exists(target: string): Promise<boolean> {
     () => true,
     () => false,
   );
+}
+
+/** What a chat has of the drafts sent into it. */
+interface ChatDrafts {
+  /** The messages that name the draft they came from, by draft id. */
+  messages: ReadonlyMap<string, DraftMessage>;
+  /** The drafts whose send is not over: unwritten yet, or the turn it started still running. */
+  underWay: readonly string[];
 }
 
 /** Where a draft's message stands in its chat: the session it is in, and whether a Stop now would take it back. */

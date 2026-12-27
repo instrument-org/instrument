@@ -19,6 +19,7 @@ import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
 import { SPARE_DELAY_MS } from "./spare-guests";
+import { lastAgentWork } from "./agent-work";
 import { notePersonUsedTab } from "./workspace-browser";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
@@ -764,6 +765,25 @@ describe("getBrowserViewManager", () => {
 
       await judgedOn();
       expect(calls).toContain("Runtime.evaluate");
+    });
+
+    it("notes when an agent works in a page before the page has the command, and nothing for its bookkeeping", () => {
+      const host = hostWith(1311);
+      const { browser } = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void browser
+        .createTarget(targetId, partition, { webContentsId: 1311 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 13111);
+
+      void browser
+        .sendCommand(targetId, "Page.enable", {})
+        .catch(() => undefined);
+      expect(lastAgentWork(targetId)).toBeUndefined();
+      void browser
+        .sendCommand(targetId, "Page.navigate", { url: "https://a.example/" })
+        .catch(() => undefined);
+      expect(lastAgentWork(targetId)).toBe(Date.now());
     });
 
     it("opens a page's tab in front until an agent has used the page, however late the tab comes", async () => {

@@ -22,6 +22,14 @@ export interface AskedReply extends AskedDraftCarries {
   words: string;
 }
 
+/** The drafts being sent now, by id. */
+const inFlight = new Set<string>();
+
+/** Whether a draft another device asked for is being sent now, which gives it back itself where that fails. */
+export function isSendingAskedDraft(draftId: string): boolean {
+  return inFlight.has(draftId);
+}
+
 /**
  * Sends each draft another device asked this one to send: one whose `send`
  * is this device's id, which a phone's Send writes, since a phone cannot run
@@ -43,19 +51,19 @@ export interface AskedReply extends AskedDraftCarries {
  * send or not), or a send that fails, drops the ask and
  * leaves the reply waiting in the box like any other, so a reply is sent
  * by this computer at most once and never long after it was written. A
- * failed send that stored its message first (`storedAnyway`) was sent: the
- * draft stays on its way, for main's settling on the host's next run to
- * finish.
+ * failed send that may have written its message all the same
+ * (`mayBeSent`) leaves the draft on its way, for main to settle by what its
+ * chat has once a run of the host answers (`settleSends`).
  */
 export function startSendingAskedDrafts({
   apply,
   carries,
   deviceId,
+  mayBeSent,
   now = Date.now,
   send,
   showChat,
   startChat,
-  storedAnyway,
   watch,
 }: {
   /** Changes the drafts, as a window's ops would. */
@@ -63,27 +71,22 @@ export function startSendingAskedDrafts({
   /** What the draft's message carries besides its words and folder; nothing where some of it can't go from here. */
   carries: (draft: Draft) => Promise<AskedDraftCarries | undefined>;
   deviceId: string;
+  /** Whether a send that failed with `error` may have written its message first, as the run of the host it reached ended. */
+  mayBeSent: (error: unknown) => boolean;
   now?: () => number;
-  /** Writes the draft's message into its chat, which starts the agent's turn. */
+  /**
+   * Writes the draft's message into its chat, which starts the agent's turn;
+   * made again where the run of the host it reached ended under it, which
+   * writes one message all the same.
+   */
   send: (reply: AskedReply) => Promise<void>;
   /** Puts a chat a draft opened where the person will find it, taking nothing they are on away. */
   showChat: (chatId: ChatId) => void;
   /** Makes the chat a draft of its own opens, from its first words. */
   startChat: (words: string) => Promise<ChatId>;
-  /**
-   * Whether a send that failed with `error` stored the draft's message in
-   * its chat first, as a run of the host that ended under it may have; not
-   * where that can't be read.
-   */
-  storedAnyway: (sent: {
-    chatId: ChatId;
-    draftId: string;
-    error: unknown;
-  }) => Promise<boolean>;
   /** Hears the drafts as they are and at each change; answers the stop. */
   watch: (listener: (snapshot: DraftsSnapshot) => void) => () => void;
 }): () => void {
-  const inFlight = new Set<string>();
   /** The drafts as last heard, which a claim's own change reaches before `apply` returns. */
   let latest: Draft[] = [];
   const log = logger.scope("sendAskedDrafts");
@@ -134,18 +137,14 @@ export function startSendingAskedDrafts({
         words: draft.words,
       });
     } catch (error) {
-      if (!(await storedAnyway({ chatId, draftId: draft.id, error }))) {
-        log.warn(
-          `Could not send the reply ${draft.id} asked of this computer`,
-          error,
-        );
-        apply([{ id: draft.id, type: "release" }]);
-        return;
-      }
       log.warn(
-        `Sent the reply ${draft.id} asked of this computer, whose send failed after storing it`,
+        `Could not send the reply ${draft.id} asked of this computer`,
         error,
       );
+      if (!mayBeSent(error)) {
+        apply([{ id: draft.id, type: "release" }]);
+      }
+      return;
     }
     if (draft.chatId === undefined) {
       try {

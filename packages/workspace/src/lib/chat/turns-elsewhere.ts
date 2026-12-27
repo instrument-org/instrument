@@ -32,6 +32,7 @@ import { TypedError } from "../errors";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { getCurrentDate } from "../get-current-date";
 import { createWriteQueue } from "../create-write-queue";
+import { forgetDraft } from "../drafts/under-way";
 import { computerNotesMessage } from "../new-message";
 import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
@@ -906,7 +907,11 @@ export async function takeBackAskedTurn(
   const retracted = await ChatWrites.retract(chatId, chatSessionId, [
     messageId,
   ]);
-  return retracted.isOk() ? { draftIds: [draftId] } : undefined;
+  if (retracted.isErr()) {
+    return undefined;
+  }
+  forgetDraft(draftId);
+  return { draftIds: [draftId] };
 }
 
 /** One Run here at a time per chat, so a second press finds the first one's turn begun. */

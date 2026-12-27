@@ -4,9 +4,8 @@ import { type GuestRecord, guests } from "./guest-registry";
 
 const driven = new Set<string>();
 
-vi.mock("./workspace-browser", () => ({
-  isDrivenByWorkingAgent: (targetId: string) =>
-    Promise.resolve(driven.has(targetId)),
+vi.mock("@/electron-main/lib/agent-facts", () => ({
+  isAgentAtWorkIn: (targetId: string) => driven.has(targetId),
 }));
 vi.mock("./log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 vi.mock("./page-capture", () => ({

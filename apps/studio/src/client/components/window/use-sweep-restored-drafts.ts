@@ -15,7 +15,7 @@ export function useSweepRestoredDrafts(drafts: Draft[]) {
   const sweepRestored = useEffectEvent(() => {
     // A reply waiting in a chat's box is kept by the chat, not by a window
     // of its own, so nothing here takes one away. Nor one on its way: a crash
-    // may have left its words nowhere else, and `settleSentDraftsAtLaunch`
+    // may have left its words nowhere else, and `settleSends`
     // finishes it or gives it back.
     const isKept = (draft: Draft) =>
       draft.chatId !== undefined || isOnItsWay(draft) || isWorthKeeping(draft);

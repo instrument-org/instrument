@@ -28,7 +28,7 @@ import {
   sentWithFirst,
   type WhenDoneSend,
 } from "../lib/chat/when-done";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { letGoOfDraft } from "../lib/drafts/under-way";
 import { report } from "../lib/reporter";
 import { publisher } from "../rpc/publisher";
 import { type SessionMessage } from "../schemas/session/message";
@@ -936,10 +936,9 @@ function letGoWhenDone(context: {
   if (context.whenDone.length === 0) {
     return;
   }
-  const config = getWorkspaceConfig();
   for (const send of context.whenDone) {
     if (send.fromDraft !== undefined) {
-      config.draftReleased?.(send.fromDraft);
+      letGoOfDraft(send.fromDraft, context.chatId);
     }
   }
   recordChanged(context.chatId, "agent");

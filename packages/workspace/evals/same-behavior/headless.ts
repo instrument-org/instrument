@@ -25,13 +25,8 @@ import { pick } from "radashi";
 
 import { startModelStub } from "../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 import { appCatalogChanges } from "../../src/lib/apps/catalog";
-import {
-  appListChanges,
-  chatSettles,
-  taskAskOpens,
-  turnEnds,
-  turnEndsElsewhere,
-} from "../../src/lib/host-events";
+import { followAgent } from "../../src/lib/follow-agent";
+import { appListChanges } from "../../src/lib/host-events";
 import { CopierClient } from "../../src/lib/local-records/copier-client";
 import { copierInThisProcess } from "../../src/lib/local-records/copier-process";
 import { localRecordsLayout } from "../../src/lib/local-records/local-layout";
@@ -120,6 +115,15 @@ export async function servePages() {
   };
 }
 
+/** The news of `followAgent`, without the facts, which a slower run joins. */
+async function* agentNews(signal: AbortSignal) {
+  for await (const word of followAgent(signal)) {
+    if (word.type === "news") {
+      yield word.news;
+    }
+  }
+}
+
 /**
  * Listens to every stream main hears from the workspace, as main subscribes
  * to them, until `signal` aborts. Answers a take of what arrived since the
@@ -130,10 +134,7 @@ function hearHostEvents(signal: AbortSignal) {
   const streams: Record<string, AsyncIterable<unknown>> = {
     appCatalogChanges: appCatalogChanges(signal),
     appListChanges: appListChanges(signal),
-    chatSettles: chatSettles({ signal }),
-    taskAskOpens: taskAskOpens({ signal }),
-    turnEnds: turnEnds(signal),
-    turnEndsElsewhere: turnEndsElsewhere(signal),
+    agentNews: agentNews(signal),
   };
   for (const [name, stream] of Object.entries(streams)) {
     void (async () => {

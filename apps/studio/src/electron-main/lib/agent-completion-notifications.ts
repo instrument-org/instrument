@@ -10,21 +10,21 @@ import {
 } from "@instrument-org/shared";
 import {
   type Ask,
-  type StoreId,
   type ChatId,
-  type ChatAtWork,
   type DeviceId,
   askTargetName,
   dropOldDeviceNotices,
   isInPasswordsPlace,
   NOTICE_FRESH_MS,
   notificationLine,
-  siteOf,
   settleIsNews,
+  siteOf,
   writeDeviceNotice,
 } from "@instrument-org/workspace/electron";
-import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
-import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
+import {
+  type AgentNews,
+  type HostClient,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import {
@@ -35,13 +35,12 @@ import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { unique } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
+import { type KnownFacts } from "./agent-facts";
+import { type AgentReader } from "./follow-agent";
 import { followHost } from "./follow-host";
 import { hostClient } from "./workspace-host-client";
-import { type HostRunEnd, onHostEnd } from "./workspace-host-runs";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
-
-const MAX_BUFFERED_COMPLETION_EVENTS = 100;
 
 // Keep notifications reachable until dismissed or clicked so their event
 // handlers stay alive.
@@ -287,51 +286,34 @@ export function needsYouNotice({
 const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
 
 /**
- * The chats at work as the host last said them (`internal.chats.atWork`),
- * for the turns a run of the workspace's host process cut off by ending
- * without the app asking (`HostRunEnd.cutOff`): that run can no longer be asked, and the next one reads those
- * turns as interrupted with no settle to say so.
- */
-export function createChatsAtWork() {
-  let atWork: readonly ChatAtWork[] = [];
-  return {
-    /** Notes the chats at work as the host says them now. */
-    note(chats: readonly ChatAtWork[]) {
-      atWork = chats;
-    },
-    /**
-     * The chats whose turns a run's end cut off: those at work, where it
-     * ended without the app asking, and none otherwise. None are at work after it until
-     * the next run's list says so.
-     */
-    ended(end: Pick<HostRunEnd, "cutOff">): readonly ChatAtWork[] {
-      const cutOff = end.cutOff ? atWork : [];
-      atWork = [];
-      return cutOff;
-    },
-  };
-}
-
-/**
  * Tells the person of each chat whose turn a crash of the workspace's host
  * process cut off, as its settling would have: under the same setting, with
  * the app in front only for a scheduled run, and not on this computer for a
- * turn a phone's draft started. Its title is the list's, since the run that
- * could be asked has ended.
+ * turn a phone's draft started. The chats and their titles are what the
+ * workspace last said was at work (`was`), since the run that could be asked
+ * has ended.
  */
-export async function notifyTurnsCutOff({
+async function notifyTurnsCutOff({
   canRevealChat,
-  chats,
   revealChat,
+  was,
 }: {
   canRevealChat: () => boolean;
-  chats: readonly ChatAtWork[];
   revealChat: (id: ChatId) => void;
+  was: KnownFacts;
 }) {
-  const shown = chats.flatMap(({ id, title }) =>
+  const shown = was.atWork.chats.flatMap(({ id, title }) =>
     turnsFromPhone.delete(id)
       ? []
-      : [{ id, scheduled: isScheduledRunUnderWay(id), title }],
+      : [
+          {
+            id,
+            scheduled: was.schedules.underWay.some(
+              ({ chatId }) => chatId === id,
+            ),
+            title,
+          },
+        ],
   );
   if (
     shown.length === 0 ||
@@ -420,6 +402,11 @@ export function showAgentCompletionTestNotification() {
   return { supported: true };
 }
 
+/**
+ * Starts the notifications of what the workspace's chats come to, and
+ * answers the reader that shows them. What the person's other computers'
+ * chats say is followed here, on a stream of its own.
+ */
 export function startAgentCompletionNotifications({
   canRevealChat,
   deviceId,
@@ -444,7 +431,7 @@ export function startAgentCompletionNotifications({
   whenOtherDevice: () => Promise<boolean>;
   /** Answers true once a phone has used the open workspace. */
   whenPhone: () => Promise<boolean>;
-}) {
+}): AgentReader {
   /**
    * The cards a notification offered or told of, so no card is put to the
    * person twice: once a task's card has its own notification, the chat's
@@ -535,22 +522,21 @@ export function startAgentCompletionNotifications({
    * the user beside it. A card it waits on is told by its line, whether or
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
    */
-  async function showNotification(settle: {
-    askedByPhone: boolean;
-    by?: Parameters<typeof settleIsNews>[0]["by"];
-    id: ChatId;
-    sessionId: StoreId.Session;
+  async function showNotification({
+    askedByPhone,
+    chatId: id,
+    fromPhone,
+    lastWords: body,
+    scheduledRun: scheduled,
+    status,
+    title = "Task complete",
+    ...settle
+  }: Extract<AgentNews, { type: "chatSettled" }> & {
+    /** Whether a phone's draft started its turn, which this computer sent. */
+    fromPhone: boolean;
   }) {
-    const { askedByPhone, id, sessionId } = settle;
-    const fromPhone = turnsFromPhone.delete(id);
-    if (!settleIsNews(settle)) {
-      return;
-    }
-    // Asked before any read: the scheduler finishes the run once it has
-    // checked how it went. A run notifies with the app in front too.
-    const scheduled = isScheduledRunUnderWay(id);
-    // Whether the app is in front is asked last, once the reads below are
-    // done: on Windows the answer costs a process start.
+    // Whether the app is in front is asked last: on Windows the answer costs
+    // a process start. A scheduled run notifies with the app in front too.
     const mayShow = canShowAgentCompletionNotification({
       canRevealChat,
       inFront: false,
@@ -559,18 +545,7 @@ export function startAgentCompletionNotifications({
       return;
     }
 
-    let body: string | undefined;
-    try {
-      body = await hostClient().internal.chats.latestTurnText({
-        chatId: id,
-        sessionId,
-      });
-    } catch (error) {
-      logger
-        .scope("agentCompletionNotifications")
-        .warn("Failed to read agent response for notification", error);
-    }
-    const asks = cardsAtRest(await asksOf(id));
+    const asks = cardsAtRest(settle.asks);
     const forAway = hasOtherDevice
       ? phoneNotice({ asks, body, told: toldAway })
       : undefined;
@@ -583,7 +558,7 @@ export function startAgentCompletionNotifications({
           body: forAway.body,
           chat: id,
           kind: forAway.kind,
-          title: (await chatOf(id))?.title ?? "Task complete",
+          title,
         },
         {
           fromPhone: askedByPhone || fromPhone,
@@ -610,9 +585,8 @@ export function startAgentCompletionNotifications({
     if (settled === undefined && !onlyNeedsYou) {
       return;
     }
-    const chat = await chatOf(id);
     const notice = onlyNeedsYou
-      ? needsYouNotice({ notice: settled, status: chat?.status })
+      ? needsYouNotice({ notice: settled, status })
       : settled;
     if (notice === undefined) {
       return;
@@ -643,7 +617,7 @@ export function startAgentCompletionNotifications({
       },
       sound: cardToAnswer(asks) ? "ask" : "done",
       ...(notice.subtitle !== undefined && { subtitle: notice.subtitle }),
-      title: chat?.title ?? "Task complete",
+      title,
     });
   }
 
@@ -653,12 +627,11 @@ export function startAgentCompletionNotifications({
    * is done: the card's line, with Allow and Don’t allow on a folder card.
    */
   async function showCardNotification({
-    askId,
-    id,
-  }: {
-    askId: string;
-    id: ChatId;
-  }) {
+    ask,
+    chatId: id,
+    title = "Task complete",
+  }: Extract<AgentNews, { type: "taskAsked" }>) {
+    const askId = ask.id;
     const tellAway = hasOtherDevice && !toldAway.has(askId);
     const mayShow =
       !offered.has(askId) &&
@@ -669,12 +642,10 @@ export function startAgentCompletionNotifications({
     if (!mayShow && !tellAway) {
       return;
     }
-    const ask = (await asksOf(id)).find((one) => one.id === askId);
-    const notice = ask && cardNotice(ask);
+    const notice = cardNotice(ask);
     if (!notice) {
       return;
     }
-    const chat = await chatOf(id);
     if (tellAway) {
       toldAway.add(askId);
       void phone.offer(
@@ -682,7 +653,7 @@ export function startAgentCompletionNotifications({
           body: notice.line,
           chat: id,
           kind: "needs-you",
-          title: chat?.title ?? "Task complete",
+          title,
         },
         { fromPhone: turnsFromPhone.has(id), question: askId },
       );
@@ -710,7 +681,7 @@ export function startAgentCompletionNotifications({
         revealChat(id);
       },
       sound: "ask",
-      title: chat?.title ?? "Task complete",
+      title,
     });
   }
 
@@ -831,48 +802,6 @@ export function startAgentCompletionNotifications({
       what: "the notices of the person's other computers",
     },
   );
-  followHost(
-    (host, signal) =>
-      host.internal.events.chatSettles(
-        { maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS },
-        { signal },
-      ),
-    {
-      each: async (event) => {
-        if (event.by === undefined) {
-          onFinished();
-        }
-        await showNotification(event);
-      },
-      what: "the chats that settle",
-    },
-  );
-  followHost(
-    (host, signal) => host.internal.events.taskAskOpens(undefined, { signal }),
-    {
-      each: showCardNotification,
-      what: "the cards tasks put up",
-    },
-  );
-  const atWork = createChatsAtWork();
-  followHost(
-    (host, signal) => host.internal.chats.atWork(undefined, { signal }),
-    {
-      each: (chats) => {
-        atWork.note(chats);
-      },
-      what: "the chats at work, for the turns a crash cuts off",
-    },
-  );
-  // Heard before the scheduler forgets the runs the end cut off
-  // (`startSchedules` starts after this).
-  onHostEnd((end) => {
-    void notifyTurnsCutOff({
-      canRevealChat,
-      chats: atWork.ended(end),
-      revealChat,
-    });
-  });
   app.on("browser-window-focus", (_event, window) => {
     chatNotifications.windowFocused(window);
   });
@@ -881,6 +810,30 @@ export function startAgentCompletionNotifications({
       chatNotifications.windowClosed(window);
     });
   });
+  return {
+    ended: (was, { cutOff }) => {
+      if (cutOff) {
+        void notifyTurnsCutOff({ canRevealChat, revealChat, was });
+      }
+    },
+    news: async (news) => {
+      if (news.type === "taskAsked") {
+        await showCardNotification(news);
+        return;
+      }
+      if (news.type !== "chatSettled") {
+        return;
+      }
+      const fromPhone = turnsFromPhone.delete(news.chatId);
+      if (news.by === undefined) {
+        onFinished();
+      }
+      if (settleIsNews(news)) {
+        await showNotification({ ...news, fromPhone });
+      }
+    },
+    what: "the notifications of chats",
+  };
 }
 
 /**

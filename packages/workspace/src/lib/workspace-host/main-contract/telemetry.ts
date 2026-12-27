@@ -26,16 +26,12 @@ function contextAsItCrosses(context: CaptureContext): CaptureContext {
 }
 
 /**
- * Exceptions, the errors no one sees and the platform's refusals, as the host
- * tells main: notices on the link's one lane. An exception crosses as a `WireError`, so its class,
+ * Exceptions and the errors no one sees, as the host tells main: notices on the link's one lane. An exception crosses as a `WireError`, so its class,
  * own properties and cause chain reach main (`captureFromHost`).
  */
 export function telemetryFromMain({
   client,
-}: FromMain): Pick<
-  WorkspaceInput,
-  "captureException" | "reportPlatformRefusal" | "reportUnseenError"
-> {
+}: FromMain): Pick<WorkspaceInput, "captureException" | "reportUnseenError"> {
   const rows = client.telemetry;
   return {
     captureException: (error, context) => {
@@ -43,9 +39,6 @@ export function telemetryFromMain({
         toCrossingWireError(error),
         context && contextAsItCrosses(context),
       );
-    },
-    reportPlatformRefusal: (...args) => {
-      void rows.reportPlatformRefusal(...args);
     },
     reportUnseenError: (error, { context, shown }) => {
       void rows.reportUnseenError(toCrossingWireError(error), {

@@ -291,9 +291,11 @@ describe("finishing the sends a launch finds", () => {
     });
   });
 
-  it("reads each chat's messages through `messagesIn` where given, folding no record here", async () => {
+  it("reads each chat's messages through `messagesIn` where given, and leaves a draft whose send is under way", async () => {
     waitingDraft();
     await pointAtChat("d1");
+    waitingDraft({ id: "d2" });
+    await pointAtChat("d2");
     const read: ChatId[] = [];
 
     const settled = await settleSentDrafts({
@@ -302,13 +304,22 @@ describe("finishing the sends a launch finds", () => {
       drafts: (await readDrafts(rootDir)).flatMap(toSettle),
       messagesIn: (chatId) => {
         read.push(chatId);
-        return Promise.resolve(
-          new Map([["d1", { isUnanswered: true, sessionId: sessionId(1) }]]),
-        );
+        const message = { isUnanswered: true, sessionId: sessionId(1) };
+        return Promise.resolve({
+          messages: new Map([
+            ["d1", message],
+            ["d2", message],
+          ]),
+          underWay: ["d2"],
+        });
       },
     });
 
-    expect(settled.finished).toEqual(["d1"]);
+    expect(settled).toEqual({
+      finished: ["d1"],
+      left: [{ id: "d2", reason: `its send into ${CHAT} is under way` }],
+      released: [],
+    });
     expect(read).toEqual([CHAT]);
   });
 

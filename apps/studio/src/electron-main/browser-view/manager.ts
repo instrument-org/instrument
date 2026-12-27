@@ -28,6 +28,7 @@ import {
   DocumentChangedError,
   emptyLeftOnPage,
   frameAutoAttach,
+  isPageWork,
   type LeftOnPage,
   noteLeftOnPage,
   noteSetting,
@@ -163,6 +164,7 @@ import {
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
 import { isAgentInput, isAgentKey } from "./agent-input";
+import { lastAgentWork, noteAgentWork } from "./agent-work";
 import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
@@ -177,8 +179,6 @@ import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   followAgentDownloadsFolders,
-  followBrowserAgentActivity,
-  lastBrowserAgentActivity,
   notePageOpenedTab,
   notePersonUsedTab,
 } from "./workspace-browser";
@@ -622,7 +622,6 @@ function createBrowserViewManager(): BrowserViewManager {
     BrowserTargetId,
     ReturnType<typeof openPopupAgentOverlay>
   >();
-  followBrowserAgentActivity();
   followAgentDownloadsFolders();
   servePageDialogs({
     dialogs: pageDialogs,
@@ -2551,6 +2550,9 @@ function createBrowserViewManager(): BrowserViewManager {
     frameSession: string | undefined,
     { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
+    if (byAgent && entries.has(targetId) && isPageWork(method, params)) {
+      noteAgentWork(targetId);
+    }
     await readyGuest(targetId, judged, {
       asleep: SENT_ASLEEP.has(method),
     });
@@ -3611,7 +3613,7 @@ function recordHistory(entry: BrowserEntry, guest: WebContents): TabRecorder {
     try {
       recorder ??= createTabRecorder({
         actorSince: (startedAt) =>
-          (lastBrowserAgentActivity(targetId) ?? Number.NEGATIVE_INFINITY) >=
+          (lastAgentWork(targetId) ?? Number.NEGATIVE_INFINITY) >=
           startedAt - AGENT_NAVIGATION_TAIL_MS
             ? "agent"
             : "user",

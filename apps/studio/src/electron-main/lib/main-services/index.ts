@@ -5,7 +5,6 @@ import {
 
 import { browserService } from "./browser";
 import { copierService } from "./copier";
-import { draftsService } from "./drafts";
 import { filesService } from "./files";
 import { hostedService } from "./hosted";
 import { hostSetupService } from "./host-setup";
@@ -38,7 +37,6 @@ export function mainServices({
   return {
     browser: browserService(closed),
     copier: copierService(),
-    drafts: draftsService(),
     files: filesService(),
     hosted: hostedService(closed),
     hostSetup: hostSetupService({ startValues }),

@@ -32,12 +32,6 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
     why: "The sign-in callback server passes ChatGPT's callback to the host once the browser comes back, long after the host was told the server's address.",
   },
   {
-    asks: "internal.browser.isDrivenByWorkingAgent",
-    endsWithStep: 10,
-    file: "browser-view/workspace-browser.ts",
-    why: "A page's dialog, the agent's pointer and an extension's reload ask whether an agent at work drives the tab, until the host tells main which chats are at work (step 7). The agents' activity and downloads folders are followed until the agent's one attachment to a page says both (step 10).",
-  },
-  {
     endsWithStep: "stays",
     file: "lib/app-icons.ts",
     why: "Reached only from lib/app-protocol.ts, which asks the host for an app's own icon as a window loads its address, and never while main answers the host.",
@@ -45,7 +39,7 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
   {
     endsWithStep: 10,
     file: "lib/follow-host.ts",
-    why: "Reached only from browser-view/workspace-browser.ts, whose two streams it follows from the launch.",
+    why: "Reached only from browser-view/workspace-browser.ts, whose one stream, the agents' downloads folders, it follows from the launch until an agent's one attachment to a page says its folder (step 10).",
   },
   {
     asks: "internal.activity.recordAction",

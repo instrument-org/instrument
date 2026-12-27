@@ -1,15 +1,9 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
+import { type BrowserTargetId } from "../../types";
 import { getDownloadsDir } from "../chat-dir-utils";
 import { shellPath } from "../shell-path";
-import {
-  actedTabs,
-  actsIn,
-  namedPages,
-  namedTabOfPage,
-  tabOfPage,
-} from "../tab-activity";
+import { actsIn, pagesOfActedTabs, tabOfPage } from "../tab-activity";
 import { workDir } from "../work-dir";
 
 /** A download a page an agent drives started, as the session is told of it. */
@@ -55,20 +49,10 @@ export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
     return ofChat.get(driver.chatId);
   };
   const folders = new Map<BrowserTargetId, string>();
-  const keep = (page: BrowserTargetId, tabId: string) => {
+  for (const { tabId, targetId } of pagesOfActedTabs()) {
     const folder = folderOf(tabId);
     if (folder !== undefined) {
-      folders.set(page, folder);
-    }
-  };
-  for (const page of namedPages()) {
-    keep(page, tabOfPage(page));
-  }
-  // A page no command or list named is known by its own id (`tabOfPage`).
-  for (const tabId of actedTabs()) {
-    const page = parseBrowserTargetId(tabId);
-    if (page !== null && namedTabOfPage(page) === undefined) {
-      keep(page, tabId);
+      folders.set(targetId, folder);
     }
   }
   return folders;

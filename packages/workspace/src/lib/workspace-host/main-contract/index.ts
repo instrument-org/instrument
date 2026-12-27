@@ -1,6 +1,7 @@
 import { type AnyRouter, os, type } from "@orpc/server";
 import { isEqual } from "radashi";
 
+import { tellApp } from "../../agent-news";
 import { type ModelCaches } from "../../model-access/model-caches";
 import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
@@ -10,7 +11,6 @@ import { appListsReads } from "../main-state/app-lists";
 import { browserReads } from "../main-state/browser";
 import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";
-import { draftsFromMain } from "./drafts";
 import { filesFromMain } from "./files";
 import { type FromMain, type MainClient } from "./from-main";
 import { heldWrites } from "./held-writes";
@@ -155,7 +155,6 @@ export function configFromMain({
   return {
     ...appCredentialsFromMain(parts),
     ...appListsReads(parts.state),
-    ...draftsFromMain(parts),
     ...filesFromMain(parts),
     ...hosted,
     ...models,
@@ -168,7 +167,9 @@ export function configFromMain({
     browser: { ...browserFromMain(parts), ...browserReads(parts.state) },
     webSearch: platformWebSearch({
       limiter: hosted.hostedLimiter,
-      noteRefusal: hosted.noteHostedRefusal,
+      noteRefusal: (refusal) => {
+        tellApp({ refusal, type: "requestRefused" });
+      },
       request: models.platformSearchRequest,
     }),
   };

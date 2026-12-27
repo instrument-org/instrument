@@ -18,6 +18,7 @@ import { startWorkSummaries } from "./work-summary";
 import { startAwakeClock } from "../awake-clock";
 import { getToolByType } from "../../tools/all";
 import { report } from "../reporter";
+import { startTellingAppOfChats } from "../tell-app-of-chats";
 
 /**
  * Everything a chat needs from the process that owns the workspace
@@ -28,7 +29,8 @@ import { report } from "../reporter";
  * videos AI providers are making for it, the one that takes another device's answers to this
  * computer's permission cards, the one
  * that names a chat again once its first exchange settles, the one that
- * marks a chat unread each time it settles, the one that adds the card
+ * marks a chat unread each time it settles, the one that tells the app of
+ * turns and cards and settles the drafts turns came from, the one that adds the card
  * asking how a chat went, the one that writes the line a finished turn's work
  * folds into, the one that opens beside the chat a page, spreadsheet or
  * document its finished turn handed over, the one that writes the
@@ -66,6 +68,7 @@ export function attachChats(workspaceRef: Workspace): void {
   startWorkSummaries();
   startHandedFileOpens();
   startChatUnreadOnSettle();
+  startTellingAppOfChats();
   startWorkDirReap(workspaceRef);
   startChatListFile();
 }

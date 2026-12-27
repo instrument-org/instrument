@@ -47,8 +47,8 @@ A message queued behind a running turn is a draft in a stage of its own on its c
 ## As built
 
 - The stage is `send` on a draft (`DraftSend` in `shared/drafts.ts`). A `sent` draft writes `sent:` beside `sending:` rather than in place of it, so a build or a phone that knows only `sending:` leaves it alone.
-- The message route marks the draft `sent` through a host hook (`draftSent` in `WorkspaceConfig`) before the message's turn starts, so a turn that errors at once cannot end ahead of it.
-- The turn's end is `session.done`, which `turnEnds` (`lib/host-events.ts`) hands main; `electron-main/drafts/finish-answered-drafts.ts` settles the drafts sent into the chat. Stop with take-back sets `takesBack` on its notice, so the finisher leaves the unanswered message's draft to the take-back, whose retract would otherwise land after `session.done`.
+- The message route tells main the draft's message is written before the message's turn starts, so a turn that errors at once cannot end ahead of it.
+- The turn's end is `session.done`, at which the workspace settles the drafts sent into the chat (`lib/drafts/under-way.ts`) and tells main. Stop with take-back sets `takesBack` on its notice, so the finisher leaves the unanswered message's draft to the take-back, whose retract would otherwise land after `session.done`.
 - What the send took from the folder is kept in memory only, so a draft finished by a launch moves everything its folder still has to the Trash; the chat has its own copy of each file.
 - A first message's chat is trashed by the window that took it back. When a crash cuts that take-back short, the launch releases the draft as the new chat's draft it was, and the chat, empty, is left in place.
 - Sends with no draft behind them, which Stop cannot take back: Retry, the suggested next message, "Continue.", and a message a settings, memory or skills screen asks a chat to send (`appWindow.ask`).

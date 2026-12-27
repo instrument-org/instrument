@@ -1627,7 +1627,9 @@ function ScheduledSection({
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
-  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
+  const runNow = useMutation(
+    rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
+  );
   const devices = [
     ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
   ];

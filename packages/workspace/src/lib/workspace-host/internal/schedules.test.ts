@@ -7,6 +7,7 @@ import { chatFor } from "../../../test/helpers/chat-record";
 import { setWorkspaceRef } from "../../workspace-ref";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
+import { runsUnderWay } from "../../schedule/runs-under-way";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
@@ -27,25 +28,25 @@ beforeEach(() => {
   setWorkspaceRef(recordingWorkspace());
 });
 
-function schedules(workspaceRef?: unknown) {
+function host(workspaceRef?: unknown) {
   const context: WorkspaceRPCContext = {
     workspaceConfig: getWorkspaceConfig(),
     // A stand-in for the workspace with only what the procedure
     // reads, where the test reads one at all.
     workspaceRef: workspaceRef as WorkspaceRPCContext["workspaceRef"],
   };
-  return hostClientInProcess(context).internal.schedules;
+  return hostClientInProcess(context);
 }
 
 it("lists the chats for main's scheduler with what crosses a port", async () => {
   const chatId = await chatFor(StoreId.newSessionId());
 
-  const listed = await schedules().listChats();
+  const listed = await host().internal.schedules.listChats();
 
   expect(listed.map(({ id }) => id)).toContain(chatId);
 });
 
-it("starts the scheduler, whose runs main hears of from before the start", async () => {
+it("starts the scheduler, which the window's Run Now starts a run with", async () => {
   const was = getWorkspaceConfig();
   const chatId = await chatFor(StoreId.newSessionId());
   (
@@ -62,36 +63,25 @@ it("starts the scheduler, whose runs main hears of from before the start", async
   )._unsafeUnwrap();
   // A stand-in for the workspace with only what the scheduler reads.
   const workspaceRef = recordingWorkspace();
-  const stop = new AbortController();
-  try {
-    const runs = await schedules(workspaceRef).runs(undefined, {
-      signal: stop.signal,
-    });
-    expect((await runs.next()).value).toEqual({
-      runs: [],
-      type: "underWay",
-    });
+  await host(workspaceRef).internal.schedules.start({
+    cutOff: [],
+    deviceId: was.deviceId,
+  });
+  const started = host(workspaceRef).workspace.chats.runScheduleNow({
+    id: chatId,
+  });
 
-    await schedules(workspaceRef).start({ cutOff: [], deviceId: was.deviceId });
-    const started = schedules(workspaceRef).runNow({ chatId });
-
-    expect((await runs.next()).value).toEqual({
-      runs: [{ chatId }],
-      type: "underWay",
-    });
-    expect(await started).toBe(true);
-    expect(enqueueWake).toHaveBeenCalledWith(
-      expect.objectContaining({
-        chatId,
-        part: {
-          data: expect.objectContaining({ by: "person", name: "Morning news" }),
-          type: "data-scheduledRun",
-        },
-      }),
-    );
-  } finally {
-    stop.abort();
-  }
+  await expect.poll(() => runsUnderWay()).toEqual([{ chatId }]);
+  expect(await started).toEqual({ started: true });
+  expect(enqueueWake).toHaveBeenCalledWith(
+    expect.objectContaining({
+      chatId,
+      part: {
+        data: expect.objectContaining({ by: "person", name: "Morning news" }),
+        type: "data-scheduledRun",
+      },
+    }),
+  );
 });
 
 it("tells main whether anything is scheduled, paused included, as schedules come and go", async () => {
@@ -121,31 +111,44 @@ it("tells main whether anything is scheduled, paused included, as schedules come
     },
   };
   const follow = async (signal: AbortSignal) =>
-    await schedules().liveHasScheduledChats(undefined, { signal });
+    await host().internal.events.agent(undefined, { signal });
+  /** Whether anything is scheduled, once main is told a word it was not. */
+  const nextAny = async (
+    words: Awaited<ReturnType<typeof follow>>,
+    was: boolean | "not read" = "not read",
+  ) => {
+    for (;;) {
+      const { value: word } = await words.next();
+      const any = word?.type === "facts" ? word.facts.schedules.any : was;
+      if (any !== was) {
+        return any;
+      }
+    }
+  };
   (
     await setChatSchedule(await chatFor(StoreId.newSessionId()), ended)
   )._unsafeUnwrap();
   const stop = new AbortController();
   try {
     const live = await follow(stop.signal);
-    expect((await live.next()).value).toBe(false);
+    expect(await nextAny(live)).toBe(false);
 
     const chatId = await chatFor(StoreId.newSessionId());
     (await setChatSchedule(chatId, daily))._unsafeUnwrap();
-    expect((await live.next()).value).toBe(true);
+    expect(await nextAny(live, false)).toBe(true);
 
     // Paused, even with no run left, it is still scheduled.
     (await setChatSchedule(chatId, { ...ended, paused: true }))._unsafeUnwrap();
     const again = new AbortController();
     try {
       const pausedOnly = await follow(again.signal);
-      expect((await pausedOnly.next()).value).toBe(true);
+      expect(await nextAny(pausedOnly)).toBe(true);
     } finally {
       again.abort();
     }
 
     await archiveChat(chatId);
-    expect((await live.next()).value).toBe(false);
+    expect(await nextAny(live, true)).toBe(false);
   } finally {
     stop.abort();
   }

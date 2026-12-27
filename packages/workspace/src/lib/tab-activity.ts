@@ -1,7 +1,7 @@
 import { publisher } from "../rpc/publisher";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
-import { type BrowserTargetId } from "../types";
+import { type BrowserTargetId, parseBrowserTargetId } from "../types";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /** A session's last command in a tab. */
@@ -120,6 +120,27 @@ export function tabOfPage(targetId: BrowserTargetId): string {
 /** The pages a command or list named the tab of, of the last `PAGES_KEPT`. */
 export function namedPages(): BrowserTargetId[] {
   return [...tabByPage.keys()];
+}
+
+/**
+ * Every page that may draw a tab sessions sent commands, with the tab: the
+ * pages a command or list named the tab of, of the last `PAGES_KEPT`, and
+ * the ones none did, which are known by their own id (`tabOfPage`).
+ */
+export function pagesOfActedTabs(): {
+  tabId: string;
+  targetId: BrowserTargetId;
+}[] {
+  const pages = [...tabByPage]
+    .filter(([, tabId]) => actsByTab.has(tabId))
+    .map(([targetId, tabId]) => ({ tabId, targetId }));
+  for (const tabId of actsByTab.keys()) {
+    const targetId = parseBrowserTargetId(tabId);
+    if (targetId !== null && !tabByPage.has(targetId)) {
+      pages.push({ tabId, targetId });
+    }
+  }
+  return pages;
 }
 
 /** The tab a command or list last named a page drawing, or none where none did. */
@@ -271,11 +292,6 @@ export function actsIn(tabId: string): TabAct[] {
   return [...(actsByTab.get(tabId)?.values() ?? [])].toSorted(
     (a, b) => b.at - a.at,
   );
-}
-
-/** The tabs sessions have sent commands since launch, of the last `KEPT`, by the id agents name them by. */
-export function actedTabs(): string[] {
-  return [...actsByTab.keys()];
 }
 
 /** When a session last sent a tab a command, or nothing when it never has since launch. */

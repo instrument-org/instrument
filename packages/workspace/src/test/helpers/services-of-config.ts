@@ -34,13 +34,12 @@ export function servicesOfConfig(
   return {
     browser: config.browser,
     copier: notServedYetGroup("services.copier"),
-    drafts: pick(config, ["draftReleased", "draftSent"]),
     files: pick(config, [
       "driveNames",
       "ensureOutputFolderIcon",
       "macAppAccess",
     ]),
-    hosted: pick(config, ["hostedLimiter", "noteHostedRefusal"]),
+    hosted: pick(config, ["hostedLimiter"]),
     hostSetup: notServedYetGroup("services.hostSetup"),
     layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
@@ -68,7 +67,6 @@ export function servicesOfConfig(
     personData: pick(config, [
       "approximateLocation",
       "browserHasSiteData",
-      "lookUpSentLinkTitles",
       "readBrowserSites",
       "readPersonHistory",
     ]),
@@ -84,11 +82,7 @@ export function servicesOfConfig(
       "tablessPages",
       "windowCamera",
     ]),
-    telemetry: pick(config, [
-      "captureException",
-      "reportPlatformRefusal",
-      "reportUnseenError",
-    ]),
+    telemetry: pick(config, ["captureException", "reportUnseenError"]),
     trash: pick(config, ["putBackFromTrash", "trashItem", "trashItemUndoably"]),
     ...services,
   };

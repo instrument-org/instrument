@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { onAgentNews } from "../../lib/agent-news";
 import { ChatReads } from "../../lib/chat-reads";
 import { getChatInfo } from "../../lib/chat-info";
 import { makeDraftFolder } from "../../lib/drafts/draft-folder";
@@ -212,12 +213,10 @@ it("carries folders in the Instrument folder and in the draft's folder, and refu
   await fs.mkdir(path.join(dir, "Photos"));
   await fs.writeFile(path.join(dir, "Photos", "a.jpg"), "jpg");
   const carried: unknown[] = [];
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    draftSent: (draft) => {
-      carried.push(draft.carried);
-      return Promise.resolve();
-    },
+  const stop = onAgentNews((news) => {
+    if (news.type === "messageWritten") {
+      carried.push(news.draft?.carried);
+    }
   });
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), "outside-"));
   const send = (folder: string, fromDraft?: string) =>
@@ -238,6 +237,7 @@ it("carries folders in the Instrument folder and in the draft's folder, and refu
     "Only files in the Instrument folder",
   );
   await send(recipes, "d1");
+  stop();
 
   const messages = (
     await ChatReads.history({ chatId, sessionId })

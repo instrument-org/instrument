@@ -10,7 +10,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ASK_FRESH_MS, SEND_FRESH_MS } from "@instrument-org/shared";
 
 import { type AskedDraftCarries } from "./asked-draft-carries";
-import { type AskedReply, startSendingAskedDrafts } from "./send-asked-drafts";
+import {
+  type AskedReply,
+  isSendingAskedDraft,
+  startSendingAskedDrafts,
+} from "./send-asked-drafts";
 
 vi.mock("../lib/electron-logger", () => ({
   logger: { scope: () => ({ warn: vi.fn() }) },
@@ -45,7 +49,7 @@ function run(
   carries: () => Promise<AskedDraftCarries | undefined> = () =>
     Promise.resolve({}),
   showChat: (chatId: ChatId) => void = () => undefined,
-  storedAnyway: () => Promise<boolean> = () => Promise.resolve(false),
+  mayBeSent: (error: unknown) => boolean = () => false,
 ) {
   const applied: DraftOp[] = [];
   let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
@@ -58,11 +62,11 @@ function run(
     },
     carries,
     deviceId: THIS_DEVICE,
+    mayBeSent,
     now: () => NOW,
     send,
     showChat,
     startChat,
-    storedAnyway,
     watch: (heard) => {
       listener = heard;
       heard({ acks: {}, drafts: held });
@@ -242,21 +246,24 @@ describe("startSendingAskedDrafts", () => {
     expect(applied.map((op) => op.type)).toEqual(["claim"]);
   });
 
-  it("keeps a new chat's draft on its way, and shows the chat, where the failed send stored its message first", async () => {
-    const shown: ChatId[] = [];
-    const storedAnyway = vi.fn(() => Promise.resolve(true));
+  it("leaves a draft on its way, for settling, where the failed send may have written its message", async () => {
+    const ended = new Error("The workspace's process ended");
+    let wasBeingSent: boolean | undefined;
+    const send = vi.fn(() => {
+      wasBeingSent = isSendingAskedDraft("01KFDRAFT0000000000000001");
+      return Promise.reject(ended);
+    });
     const applied = run(
-      [newChat()],
-      () => Promise.reject(new Error("The workspace's process ended")),
-      () => Promise.resolve(CHAT),
+      [reply()],
+      send,
       undefined,
-      (chatId) => {
-        shown.push(chatId);
-      },
-      storedAnyway,
+      undefined,
+      undefined,
+      (error) => error === ended,
     );
     await vi.waitFor(() => {
-      expect(shown).toEqual([CHAT]);
+      expect(wasBeingSent).toBe(true);
+      expect(isSendingAskedDraft("01KFDRAFT0000000000000001")).toBe(false);
     });
     expect(applied.map((op) => op.type)).toEqual(["claim"]);
   });
@@ -324,11 +331,11 @@ describe("startSendingAskedDrafts", () => {
       apply,
       carries: () => Promise.resolve({}),
       deviceId: THIS_DEVICE,
+      mayBeSent: () => false,
       now: () => NOW,
       send,
       showChat: () => undefined,
       startChat,
-      storedAnyway: () => Promise.resolve(false),
       watch: (heard) => {
         listener = heard;
         heard({ acks: {}, drafts: held });

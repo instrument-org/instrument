@@ -13,8 +13,6 @@ import {
   type ModelCache,
   type ModelRoutes,
   type ModelRouteTable,
-  type PlatformRefusal,
-  type ReportPlatformRefusal,
   type ReasoningEffort,
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
@@ -31,7 +29,6 @@ import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 import { type SignInPages } from "./lib/apps/sign-in-pages";
 import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type FinderEntry } from "./lib/chat/finder-entries";
-import { type SentFromDraft } from "./lib/drafts/send-from-folder";
 import { type DeviceId } from "./lib/records/device-id";
 import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";
@@ -1010,28 +1007,6 @@ export interface WorkspaceConfig {
   programsWithoutSandbox?: () => boolean;
   pnpmBinPath: AbsolutePath;
   /**
-   * Told the words of each message a person sends, for the app to look up the
-   * titles of the pages it links to by their bare addresses.
-   */
-  lookUpSentLinkTitles?: (text: string) => void;
-  /**
-   * Told the moment a message from a draft is written, before the turn it
-   * starts: the draft, the message, and what of the draft's folder the
-   * message carried. The host, which keeps the drafts, marks the draft sent,
-   * and answers once it has: a turn that ended first would leave the draft.
-   */
-  draftSent?: (sent: {
-    carried: SentFromDraft;
-    draftId: string;
-    messageId: StoreId.Message;
-  }) => Promise<void>;
-  /**
-   * Told when a draft claimed for a message that was to send once the
-   * agent's turn ended will not be sent: a stop let it go unwritten. The
-   * host makes the draft the person's again, waiting in its chat.
-   */
-  draftReleased?: (draftId: string) => void;
-  /**
    * The guide step a draft's request was written by, read as a message
    * from that draft is written, for the note on it (`data-guideStep`).
    * Undefined for a draft no guide wrote into, and for one whose words no
@@ -1048,18 +1023,11 @@ export interface WorkspaceConfig {
    */
   hostedLimiter?: HostedLeases;
   /**
-   * Told of a web search our platform refused for the account's plan, so
-   * the plan's status is read again (`platformWebSearch`).
-   */
-  noteHostedRefusal?: (refusal: PlatformRefusal) => void;
-  /**
    * What a web search through the platform is sent with, asked for each
    * search (`platformWebSearch`); undefined while no one is signed in to
    * Instrument.
    */
   platformSearchRequest?: () => Promise<PlatformSearchRequest | undefined>;
-  /** Told about each hosted request our platform refused (no plan, a spent window). */
-  reportPlatformRefusal?: ReportPlatformRefusal;
   /**
    * Told of an error as bad as a crash that the person has no sign of.
    * `shown` is what the app says of it to them, which can name a chat and is

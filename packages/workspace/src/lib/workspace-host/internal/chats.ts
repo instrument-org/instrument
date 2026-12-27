@@ -1,21 +1,16 @@
 import { type } from "@orpc/server";
+import { unique } from "radashi";
 
 import { type ChatId } from "../../../schemas/chat-id";
-import { type StoreId } from "../../../schemas/store-id";
 import { base } from "../../../rpc/base";
 import { appUseInChats } from "../../chat/app-use";
 import { chatPlaces } from "../../chat/chat-for-agent";
 import { chatAskStatesOf } from "../../chat/chats";
-import { liveChatsAtWork } from "../../chat/live-chats-at-work";
 import { openAsks } from "../../chat/open-asks";
 import { listProjects } from "../../chat/projects";
-import {
-  latestTurnReplies,
-  latestTurnText,
-} from "../../chat/notification-text";
-import { ChatReads } from "../../chat-reads";
 import { chatTitle } from "../../chat-info";
 import { draftMessagesIn } from "../../drafts/send";
+import { draftsUnderWayIn } from "../../drafts/under-way";
 import { workDir } from "../../work-dir";
 
 /**
@@ -36,29 +31,12 @@ async function asksRaisedSince(chatId: ChatId, since: number) {
   }
 }
 
-/** The session's messages, read promptly, throwing where they can't be read. */
-async function promptTranscript(input: {
-  chatId: ChatId;
-  sessionId: StoreId.Session;
-}) {
-  const transcript = await ChatReads.transcript({ ...input, promptly: true });
-  if (transcript.isErr()) {
-    throw transcript.error;
-  }
-  return transcript.value;
-}
-
 /** The chats, sessions, asks and drafts main reads, and the turns it starts. */
 export const chats = {
   /** What the chats and their tasks used of the apps since `since` (`appUseInChats`). */
   appUse: base
     .input(type<{ since: number }>())
     .handler(({ input }) => appUseInChats(input.since)),
-  /**
-   * The chats at work, whole again each time that changes
-   * (`liveChatsAtWork`).
-   */
-  atWork: base.handler(({ signal }) => liveChatsAtWork(signal)),
   /**
    * For each chat named, its open asks raised at or after `since`
    * (`asksRaisedSince`), in one call however many chats a batch of
@@ -81,29 +59,23 @@ export const chats = {
   chatTitle: base
     .input(type<{ chatId: ChatId }>())
     .handler(({ input }) => chatTitle(input.chatId)),
-  /** The messages in the chat that name the draft they came from, by draft id. */
+  /**
+   * The messages in the chat that name the draft they came from, by draft
+   * id, and the drafts with a send under way into it (`sendingDraft`), whose
+   * messages may not be written yet or whose turns are not over.
+   */
   draftMessagesIn: base
     .input(type<{ chatId: ChatId }>())
-    .handler(({ input }) => draftMessagesIn(input.chatId)),
-  /**
-   * The text of the session's last turn's replies (`latestTurnReplies`), for
-   * the links in them: only that turn's, where the whole transcript would
-   * cross.
-   */
-  latestTurnReplies: base
-    .input(type<{ chatId: ChatId; sessionId: StoreId.Session }>())
-    .handler(async ({ input }) =>
-      latestTurnReplies(await promptTranscript(input)),
-    ),
-  /**
-   * What the session's last turn said, as a notification reads it
-   * (`latestTurnText`): a line, where the whole transcript would cross.
-   */
-  latestTurnText: base
-    .input(type<{ chatId: ChatId; sessionId: StoreId.Session }>())
-    .handler(async ({ input }) =>
-      latestTurnText(await promptTranscript(input)),
-    ),
+    .handler(async ({ input: { chatId } }) => {
+      // Both sides of the read: a send that begins or ends during it is
+      // under way.
+      const before = draftsUnderWayIn(chatId);
+      const messages = await draftMessagesIn(chatId);
+      return {
+        messages,
+        underWay: unique([...before, ...draftsUnderWayIn(chatId)]),
+      };
+    }),
   /** Every project, each with its other folders on this computer (`listProjects`). */
   listProjects: base.handler(() => listProjects()),
   /** The cards the chat waits on the person for, oldest first. */

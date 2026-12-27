@@ -20,6 +20,9 @@ import {
   vi,
 } from "vitest";
 
+import { type KnownFacts } from "../lib/agent-facts";
+import { type AgentReader } from "../lib/follow-agent";
+
 /** The power-save blockers held now, by id. */
 const held = new Set<number>();
 let nextBlocker = 1;
@@ -54,21 +57,11 @@ vi.mock("../tray/keeps-running", () => ({
 }));
 vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
-type Told =
-  | { runs: RunUnderWay[]; type: "underWay" }
-  | { chatId: ChatId; type: "stalled" | "waiting" }
-  /** The stream ends, as its run of the host process did. */
-  | { type: "end" };
-
-/** What the workspace's scheduler says, as the test tells it. */
-const told: Told[] = [];
-let wake: (() => void) | undefined;
-/** Whether anything is scheduled, as the test has the workspace say. */
-const scheduled: boolean[] = [];
-let wakeScheduled: (() => void) | undefined;
 const startedAs: DeviceId[] = [];
 /** The runs each start was told to take up. */
 const tookUp: RunUnderWay[][] = [];
+/** Whether the next start of the scheduler fails. */
+const starts = { fail: undefined as Error | undefined };
 
 /** A run of the host process over a node port, its thread held: it answers nothing. */
 const hostPorts = new MessageChannel();
@@ -89,39 +82,6 @@ const client = {
   internal: {
     schedules: {
       listChats: heldHost.internal.schedules.listChats,
-      liveHasScheduledChats: () =>
-        Promise.resolve(
-          (async function* () {
-            for (;;) {
-              const next = scheduled.shift();
-              if (next !== undefined) {
-                yield next;
-                continue;
-              }
-              await new Promise<void>((resolve) => {
-                wakeScheduled = resolve;
-              });
-            }
-          })(),
-        ),
-      runs: () =>
-        Promise.resolve(
-          (async function* () {
-            for (;;) {
-              const next = told.shift();
-              if (next?.type === "end") {
-                return;
-              }
-              if (next) {
-                yield next;
-                continue;
-              }
-              await new Promise<void>((resolve) => {
-                wake = resolve;
-              });
-            }
-          })(),
-        ),
       start: ({
         cutOff,
         deviceId,
@@ -131,7 +91,9 @@ const client = {
       }) => {
         startedAs.push(deviceId);
         tookUp.push(cutOff);
-        return Promise.resolve();
+        const { fail } = starts;
+        starts.fail = undefined;
+        return fail ? Promise.reject(fail) : Promise.resolve();
       },
     },
   },
@@ -142,7 +104,6 @@ const hostRun = vi.hoisted(() => ({ started: true }));
 class WorkspaceNotStartedError extends Error {}
 
 vi.mock("../lib/workspace-host-client", () => ({
-  hostClient: () => client,
   hostClientNow: () => {
     if (!hostRun.started) {
       throw new WorkspaceNotStartedError();
@@ -151,12 +112,9 @@ vi.mock("../lib/workspace-host-client", () => ({
   },
   isWorkspaceNotStarted: (error: unknown) =>
     error instanceof WorkspaceNotStartedError,
-  whenHostReady: () => Promise.resolve(client),
 }));
 vi.mock("../lib/tell-host", () => ({ postToHost: vi.fn() }));
 
-const { emitHostEnd } = await import("../lib/workspace-host-runs");
-const { isScheduledRunUnderWay } = await import("./runs-under-way");
 const { scheduledChatsQuitStops, startSchedules } =
   await import("./start-schedules");
 
@@ -164,11 +122,6 @@ const HERE = "dev_7Q2M4K9X" as DeviceId;
 const NEWS = "2026-12-01-morning-news" as ChatId;
 /** 8 AM on Dec 7 in New York, a run time of NEWS's. */
 const EIGHT_AM = Date.parse("2026-12-07T08:00:00-05:00");
-
-function tell(next: Told) {
-  told.push(next);
-  wake?.();
-}
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -186,43 +139,63 @@ afterAll(() => {
 });
 
 describe("main's side of the scheduled runs", () => {
-  it("holds the computer awake while a run is under way, until it ends or its run of the host process does, its lost stream included, and has the next run take that run up", async () => {
-    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+  /** How the workspace says it stands: the runs under way, and whether any chat is scheduled. */
+  const facts = (
+    underWay: RunUnderWay[],
+    any: "not read" | boolean = true,
+  ): KnownFacts => ({
+    atWork: { chats: [], pages: [] },
+    schedules: { any, underWay },
+  });
+  const CRASHED = {
+    cutOff: true,
+    pid: 4242,
+    reason: "crashed",
+    run: 1,
+  } as const;
+  const start = () => startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+  // A test double: only the scheduler's start is asked of it here.
+  const opened = (reader: AgentReader) => {
+    reader.opened?.(client as unknown as HostClient);
+  };
+
+  it("holds the computer awake while a run is under way, until it ends or its run of the host process does, and has the next run take that run up", async () => {
+    startedAs.length = 0;
+    tookUp.length = 0;
+    const reader = start();
+    opened(reader);
     await settle();
     expect(startedAs).toEqual([HERE]);
 
-    tell({ runs: [{ chatId: NEWS }], type: "underWay" });
-    await settle();
-    expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([1, true]);
-
-    tell({ runs: [], type: "underWay" });
-    await settle();
-    expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
-
-    tell({ runs: [{ chatId: NEWS, due: EIGHT_AM }], type: "underWay" });
-    await settle();
+    reader.facts?.(facts([{ chatId: NEWS }]));
     expect(held.size).toBe(1);
-    // A crash can close the run's ports, losing the stream, before the end of
-    // the run is told: the cut-off notice reads the run as under way then.
-    tell({ type: "end" });
+    reader.facts?.(facts([]));
+    expect(held.size).toBe(0);
+
+    const underWay = facts([{ chatId: NEWS, due: EIGHT_AM }]);
+    reader.facts?.(underWay);
+    expect(held.size).toBe(1);
+    reader.ended?.(underWay, CRASHED);
+    expect(held.size).toBe(0);
+
+    // The run died under its start, so the one after takes the run up.
+    starts.fail = new WorkspaceNotStartedError();
+    opened(reader);
     await settle();
-    expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([1, true]);
-    emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
-
-    expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
-
-    // The next run's stream opens, and its scheduler starts.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(tookUp).toEqual([[], [{ chatId: NEWS, due: EIGHT_AM }]]);
+    opened(reader);
+    await settle();
+    opened(reader);
+    await settle();
+    const cutOff = [{ chatId: NEWS, due: EIGHT_AM }];
+    expect(tookUp).toEqual([[], cutOff, cutOff, []]);
   });
 
-  it("notes whether anything is scheduled each time the workspace says", async () => {
-    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
-    await settle();
-    scheduled.push(true, false);
-    wakeScheduled?.();
-    await settle();
-
+  it("notes whether anything is scheduled once it is known, and as it changes", () => {
+    noted.length = 0;
+    const reader = start();
+    for (const any of ["not read", true, true, false] as const) {
+      reader.facts?.(facts([], any));
+    }
     expect(noted).toEqual([true, false]);
   });
 

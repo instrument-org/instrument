@@ -49,6 +49,17 @@ What main tells the host one way goes through the inbox, through `postToHost` in
 
 **The notice lane** is the other direction: a function the workspace calls and does not wait on (`notice` in `MAIN_ROWS`) goes to main in batches, in the order it was called, and main applies each batch before the next is posted.
 
+## What the workspace tells main
+
+What happens in the workspace reaches main in one stream, `internal.events.agent` (`followAgent` in [`follow-agent.ts`](../../packages/workspace/src/lib/follow-agent.ts)), of two kinds of word:
+
+- **Facts** (`AgentFacts`, [`agent-facts.ts`](../../packages/workspace/src/lib/agent-facts.ts)): how things stand. The chats at work, the pages an agent with a turn running has worked in, whether any chat is scheduled, and the scheduled runs under way. Sent whole as the stream opens and whole again whenever they differ. What takes reading the chats says it is not read yet until it has been, and what main knew before stands until then.
+- **News** (`AgentNews`, [`agent-news.ts`](../../packages/workspace/src/lib/agent-news.ts)): what happened, in order. A message written or taken back, a turn ended, a chat settled, a card a task put up, a scheduled run that ended on the person, a request our platform refused. Each carries what main does something with, read as it happened, so main asks nothing more of it: a settled chat comes with its last words, its cards and its title. News is told to no one while no stream is open, except that a message written whose turn is not over is told again as one opens.
+
+Main keeps the facts ([`agent-facts.ts`](../../apps/studio/src/electron-main/lib/agent-facts.ts)), which a page's dialog, the agent's pointer, an extension's reload and a tab's opening read at once (`isAgentAtWorkIn`, `isScheduledRunUnderWay`), and hands both to its readers ([`follow-agent.ts`](../../apps/studio/src/electron-main/lib/follow-agent.ts)): the drafts, the notifications, the scheduled chats, the titles of links and the platform's refusals. Each reader takes its news in a line of its own, so one that is slow holds up no other, and what one throws is reported as its own. Each also hears the stream open, on a new run or again on one still up, and a run end, with how things stood as it did, before main counts nothing as at work.
+
+When an agent last worked in each page is main's own (`noteAgentWork` in [`agent-work.ts`](../../apps/studio/src/electron-main/browser-view/agent-work.ts)): each command an agent sends goes through main, which notes it before the page has it. It stands whatever becomes of the host, and each run hears it with the pages that are up (`registerTabGuests`), so a page an agent left a moment before its run ended keeps its minutes awake.
+
 ## Who may wait on whom
 
 The host may ask main at any time. Main never waits on the host while it answers it: the host is waiting on that answer, so a slow host would hold up both. What the host asks for is answered from what main has, and a value main needs from the host is told to it, or goes with the call. So main's side of the host is two files: [`tell-host.ts`](../../apps/studio/src/electron-main/lib/tell-host.ts) waits for nothing, and [`workspace-host-client.ts`](../../apps/studio/src/electron-main/lib/workspace-host-client.ts) asks.
@@ -65,11 +76,11 @@ A run that ends is followed by the next after 1, 5 and then 15 seconds, up to th
 
 When a run ends:
 
-- A call in flight on it fails with `LinkClosedError` and is never made again, since calls are not idempotent. The launch's upgrades, each step idempotent, are the exception: a step the run ended under throws that on, and the upgrades are made again, once, on the next run (`againOnNextRun`), so a chat on its database alone stays out of the list. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
+- A call in flight on it fails with `LinkClosedError` and is never made again, since most calls are not idempotent. A send of a draft a phone asked for is made once more on the next run (`againOnNextRun`), since a message sent twice for one draft is written once ([drafts.md](drafts.md)). The launch's upgrades, each step idempotent, are the other exception: a step the run ended under throws that on, and the upgrades are made again, once, on the next run, so a chat on its database alone stays out of the list. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
 - Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again.
 - Main ends the process trees the run started (`processes.treeStarted`) and its shells.
 - The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.
-- After an end that cut off its run (`CUT_OFF`: a crash, or a kill from outside the app such as Force Quit or the system ending it for memory, outside the quit), each chat the host last said was at work (`internal.chats.atWork`, by `Chat.working`, so a chat waiting on a question while a task of its works counts) gets the notification its settling would have, saying it was interrupted (`notifyTurnsCutOff`): no settle comes for a turn cut off, and the run that could be asked has ended.
+- After an end that cut off its run (`CUT_OFF`: a crash, or a kill from outside the app such as Force Quit or the system ending it for memory, outside the quit), each chat the facts last had at work (by `Chat.working`, so a chat waiting on a question while a task of its works counts) gets the notification its settling would have, saying it was interrupted (`notifyTurnsCutOff`): no settle comes for a turn cut off, and the run that could be asked has ended.
 
 ## Quit
 
@@ -91,23 +102,23 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (75 rows). |
+| `call` | host to main | Answered once by main (74 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (6 rows: the browser's events, four of the copier's and the browser coming back from a sign-in to an app). |
-| `notice` | host to main | Told one way through the notice lane (20 rows). |
+| `notice` | host to main | Told one way through the notice lane (16 rows). |
 | `mirror` | main to host | Read synchronously from the host's copy of main's state (27 functions). |
 | `host` | none | Answered in the host from its start, its own reads of the system and its own files (the model caches and routes, and the apps' keys, sign-ins and connections, among them), and the web search it makes of what main hands it for each (38 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 100 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 95 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
 | `electron` | 46 | Only Electron's main process has it: the in-app browser's views and sessions (22 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
-| `secret` | 8 | A credential main keeps encrypted: the Instrument account, its state and the connection made of its token, what a web search is sent with, signed with the account's token, a request signed with it (location), the platform's refusals (refusal reports, a search refused for the plan), and the report of an error the person has no sign of. |
-| `main-store` | 19 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the drafts, the tabless pages and setup guides, the person's history, the workspace's layout marks, main's log. |
+| `secret` | 6 | A credential main keeps encrypted: the Instrument account, its state and the connection made of its token, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
+| `main-store` | 16 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the tabless pages and setup guides, the person's history, the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |
 | `person` | 2 | It waits on, or is attributed to, the person at the app: a tab's ask, and a permission macOS asks on the app's behalf. |
 | `studio-code` | 7 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names, the installed Mac apps, our API's sign-in setup, and Claude Code's sign-ins, whether main has read them yet, and their usage. Each is asked rarely, and a host without the app goes without them. |
@@ -144,9 +155,9 @@ What such a process provides:
 - The launch's upgrades, from `@instrument-org/workspace/upgrade`: `upgradeWorkspace` before the first `start`, and `upgradeWorkspaceStores` once the copier has looked through the workspace folder, each given its host client's `bootMigrations` and its own steps (`settleDrafts`, `withholdChats`, where notices and timings go).
 - A reporter (`installReporter`), where the workspace's errors go. The host's boot installs one that tells main; an eval or a script that starts the workspace itself installs its own beside its config, and a report before one is installed throws.
 - Main's state (`MainState`), all of it first and then each change through the inbox.
-- Its services (`MainServices`), served through `serveMain`: the twelve the workspace config is built of (the browser, the models and the rest), the records copier, a way to start the agent's shell (a child process in place of a utility process), the log, the layout marks and the process trees. A row it leaves out answers that main has none, and a stand-in left for later work answers that it is not served (`notServedYet`). The `electron` and `person` rows are the ones a process without windows answers differently or not at all: no in-app browser, printing, window camera or tab asks. The `secret` rows need a store of its own, and `shared-limit` a copier and a process list.
+- Its services (`MainServices`), served through `serveMain`: the eleven the workspace config is built of (the browser, the models and the rest), the records copier, a way to start the agent's shell (a child process in place of a utility process), the log, the layout marks and the process trees. A row it leaves out answers that main has none, and a stand-in left for later work answers that it is not served (`notServedYet`). The `electron` and `person` rows are the ones a process without windows answers differently or not at all: no in-app browser, printing, window camera or tab asks. The `secret` rows need a store of its own, and `shared-limit` a copier and a process list.
 
-Studio's main answers every row, so the host's config has every function, and code that reads an optional one (`getUser?.()`) calls it. A process that leaves a row out has it answer that main has no such row, which fails what calls it: one that runs turns answers, at least, `getUser`, `imageModelURI`, `videoModelURI`, `noteConnections`, `noteSignedOut`, `appSettings`, `approximateLocation`, `readBrowserSites`, `browserHasSiteData` and `lookUpSentLinkTitles`, as the test does.
+Studio's main answers every row, so the host's config has every function, and code that reads an optional one (`getUser?.()`) calls it. A process that leaves a row out has it answer that main has no such row, which fails what calls it: one that runs turns answers, at least, `getUser`, `imageModelURI`, `videoModelURI`, `noteConnections`, `noteSignedOut`, `appSettings`, `approximateLocation`, `readBrowserSites` and `browserHasSiteData`, as the test does.
 
 ## Request context
 

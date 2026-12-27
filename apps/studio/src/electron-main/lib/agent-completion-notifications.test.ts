@@ -4,17 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type Ask,
-  type Chat,
   type ChatAtWork,
   ChatIdSchema,
-  chatsAtWorkOf,
   newDeviceId,
 } from "@instrument-org/workspace/electron";
+import { type AgentNews } from "@instrument-org/workspace/workspace-host-protocol";
 
-import { answerRunsUnderWay } from "../schedules/runs-under-way";
+import { type KnownFacts } from "./agent-facts";
 
 /** The notifications put up, as title and body, and what the app and the setting say. */
 const electron = vi.hoisted(() => ({
+  /** How many times the host was asked for anything. */
+  asked: 0,
   inFront: false,
   followed: new Map<string, (item: unknown) => Promise<void> | void>(),
   idleState: "active" as "active" | "locked",
@@ -30,8 +31,16 @@ vi.mock("electron", () => ({
       return true;
     }
     readonly #shows: string;
-    constructor({ body, title }: { body: string; title: string }) {
-      this.#shows = `${title}: ${body}`;
+    constructor({
+      body,
+      subtitle,
+      title,
+    }: {
+      body: string;
+      subtitle?: string;
+      title: string;
+    }) {
+      this.#shows = [title, subtitle, body].filter(Boolean).join(": ");
     }
     close() {}
     on() {}
@@ -50,6 +59,12 @@ vi.mock("./follow-host", () => ({
     electron.followed.set(what, each);
   },
 }));
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => {
+    electron.asked += 1;
+    throw new Error("The host was asked");
+  },
+}));
 vi.mock("@/electron-main/windows/app-in-front", () => ({
   isAppInFront: () => Promise.resolve(electron.inFront),
 }));
@@ -61,9 +76,8 @@ const {
   cardNotice,
   cardsAtRest,
   cardToAnswer,
-  createChatsAtWork,
   needsYouNotice,
-  notifyTurnsCutOff,
+  markTurnFromPhone,
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
@@ -372,6 +386,97 @@ describe("cardsAtRest", () => {
   });
 });
 
+const CHAT = ChatIdSchema.parse("2026-12-23-flights");
+
+/** The notifications' reader of what the workspace tells main, started afresh. */
+function startReader({
+  onFinished = () => undefined,
+}: { onFinished?: () => void } = {}) {
+  return startAgentCompletionNotifications({
+    canRevealChat: () => true,
+    deviceId: newDeviceId(),
+    onFinished,
+    revealChat: () => undefined,
+    whenOtherDevice: () => Promise.resolve(false),
+    whenPhone: () => Promise.resolve(false),
+  });
+}
+
+describe("what the workspace tells of a chat", () => {
+  type Settled = Extract<AgentNews, { type: "chatSettled" }>;
+  const settled = (change: Partial<Settled> = {}): Settled => ({
+    asks: [],
+    askedByPhone: false,
+    chatId: CHAT,
+    lastWords: "Two flights fit.",
+    scheduledRun: false,
+    status: "idle",
+    title: "Flights",
+    type: "chatSettled",
+    ...change,
+  });
+  beforeEach(() => {
+    electron.asked = 0;
+    electron.shown = [];
+    electron.inFront = false;
+    electron.mode = "unfocused";
+  });
+
+  it("notifies of a settled chat from the news alone, asking the host nothing more", async () => {
+    const onFinished = vi.fn();
+    await startReader({ onFinished }).news?.(settled());
+    expect(electron.shown).toEqual(["Flights: Two flights fit."]);
+    expect(onFinished).toHaveBeenCalledOnce();
+    expect(electron.asked).toBe(0);
+  });
+
+  it("says nothing of a chat the person stopped", async () => {
+    const onFinished = vi.fn();
+    await startReader({ onFinished }).news?.(settled({ by: "person" }));
+    expect(electron.shown).toEqual([]);
+    expect(onFinished).not.toHaveBeenCalled();
+  });
+
+  it("notifies of a scheduled run with the app in front, and of no other chat", async () => {
+    electron.inFront = true;
+    const reader = startReader();
+    await reader.news?.(settled());
+    expect(electron.shown).toEqual([]);
+    await reader.news?.(settled({ scheduledRun: true }));
+    expect(electron.shown).toEqual(["Flights: Two flights fit."]);
+  });
+
+  it("leaves the reply to a phone's draft to the phone, but for a card to answer here, once", async () => {
+    const reader = startReader();
+    markTurnFromPhone(CHAT);
+    await reader.news?.(settled());
+    expect(electron.shown).toEqual([]);
+    markTurnFromPhone(CHAT);
+    await reader.news?.(settled({ asks: [questionAsk()] }));
+    expect(electron.shown).toHaveLength(1);
+    // The mark was for the one turn.
+    await reader.news?.(settled());
+    expect(electron.shown).toHaveLength(2);
+  });
+
+  it("tells of a task's card once, the chat's settling telling of its reply alone", async () => {
+    const reader = startReader();
+    const ask = folderAsk();
+    await reader.news?.({
+      ask,
+      chatId: CHAT,
+      title: "Flights",
+      type: "taskAsked",
+    });
+    await reader.news?.(settled({ asks: [ask] }));
+    expect(electron.shown).toEqual([
+      "Flights: Can Instrument use “Documents”?",
+      "Flights: Two flights fit.",
+    ]);
+    expect(electron.asked).toBe(0);
+  });
+});
+
 const cases: {
   expected: boolean;
   input: Parameters<typeof shouldShowAgentCompletionNotification>[0];
@@ -437,14 +542,7 @@ describe("a notice of another computer's chat", () => {
     change: { at?: number; kind?: "done" | "needs-you" } = {},
     times = 1,
   ) => {
-    startAgentCompletionNotifications({
-      canRevealChat: () => true,
-      deviceId: newDeviceId(),
-      onFinished: () => undefined,
-      revealChat: () => undefined,
-      whenOtherDevice: () => Promise.resolve(false),
-      whenPhone: () => Promise.resolve(false),
-    });
+    startReader();
     const each = electron.followed.get(
       "the notices of the person's other computers",
     );
@@ -540,13 +638,18 @@ function chatAtWork(title: string): ChatAtWork {
   return { id: ChatIdSchema.parse(`2026-12-23-${title.toLowerCase()}`), title };
 }
 
-/** A chat in the host's list, with only what `chatsAtWorkOf` reads set. */
-function listed(
-  title: string,
-  { status, working }: Pick<Chat, "status" | "working">,
-): Chat {
-  // A test double: the fields left out are filler `chatsAtWorkOf` never reads.
-  return { ...chatAtWork(title), status, working } as Chat;
+/** How the workspace stood, with `chats` at work and a scheduled run under way in the ones `scheduled` names. */
+function standing(
+  chats: ChatAtWork[],
+  scheduled: ChatAtWork[] = [],
+): KnownFacts {
+  return {
+    atWork: { chats, pages: [] },
+    schedules: {
+      any: scheduled.length > 0,
+      underWay: scheduled.map(({ id }) => ({ chatId: id })),
+    },
+  };
 }
 
 describe("the turns a crash of the host cuts off", () => {
@@ -554,65 +657,46 @@ describe("the turns a crash of the host cuts off", () => {
     electron.inFront = false;
     electron.mode = "unfocused";
     electron.shown.length = 0;
-    answerRunsUnderWay(() => false);
   });
 
-  /** What the notifications say once a run of the host ends as `end`, the chats being `chats`. */
-  async function notifiedAfter(
-    atWork: ReturnType<typeof createChatsAtWork>,
-    end: { cutOff?: true },
-  ) {
-    await notifyTurnsCutOff({
-      canRevealChat: () => true,
-      chats: atWork.ended(end),
-      revealChat: () => undefined,
+  /** What the notifications say once a run of the host that stood as `was` ends as `end`. */
+  async function notifiedAfter(was: KnownFacts, end: { cutOff?: true }) {
+    startReader().ended?.(was, {
+      ...end,
+      pid: 4242,
+      reason: "crashed",
+      run: 1,
     });
+    // Whether the app is in front is asked first.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     return [...electron.shown];
   }
 
-  it("tells of each chat at work once, for the run it cut off", async () => {
-    const atWork = createChatsAtWork();
-    atWork.note([chatAtWork("Flights"), chatAtWork("Recipes")]);
-
-    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
+  it("tells of each chat at work once", async () => {
+    expect(
+      await notifiedAfter(
+        standing([chatAtWork("Flights"), chatAtWork("Recipes")]),
+        { cutOff: true },
+      ),
+    ).toEqual([
       "Flights: Interrupted when Instrument ran into a problem",
       "Recipes: Interrupted when Instrument ran into a problem",
     ]);
-    // The next run crashed before its list said anything.
-    expect(await notifiedAfter(atWork, { cutOff: true })).toHaveLength(2);
   });
 
   it("tells of nothing after the quit", async () => {
-    const atWork = createChatsAtWork();
-    atWork.note([chatAtWork("Flights")]);
-
-    expect(await notifiedAfter(atWork, {})).toEqual([]);
-  });
-
-  it("tells of a chat waiting on a question while a task of its works, and of no other waiting chat", async () => {
-    const atWork = createChatsAtWork();
-    atWork.note(
-      chatsAtWorkOf([
-        listed("Flights", { status: "waiting", working: true }),
-        listed("Garden", { status: "waiting", working: false }),
-        listed("Recipes", { status: "stopped", working: false }),
-      ]),
+    expect(await notifiedAfter(standing([chatAtWork("Flights")]), {})).toEqual(
+      [],
     );
-
-    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
-      "Flights: Interrupted when Instrument ran into a problem",
-    ]);
   });
 
   it("tells of nothing with the app in front, but a scheduled run", async () => {
     electron.inFront = true;
-    const atWork = createChatsAtWork();
     const daily = chatAtWork("Daily");
-    atWork.note([chatAtWork("Flights"), daily]);
-    answerRunsUnderWay((id) => id === daily.id);
-
-    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
-      "Daily: Interrupted when Instrument ran into a problem",
-    ]);
+    expect(
+      await notifiedAfter(standing([chatAtWork("Flights"), daily], [daily]), {
+        cutOff: true,
+      }),
+    ).toEqual(["Daily: Interrupted when Instrument ran into a problem"]);
   });
 });

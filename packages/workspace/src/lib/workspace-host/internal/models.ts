@@ -6,7 +6,6 @@ import {
   type DefaultChoiceTime,
   type DefaultingAccount,
   type DefaultReplacing,
-  effectiveDefaultModelURI,
   endDefaultModelStandIn,
   isDefaultModelChosen,
   saveDefaultModelAsPerson,
@@ -32,11 +31,6 @@ async function readMainConnections(): Promise<void> {
  * main for its connections (`readMainConnections`).
  */
 export const models = {
-  /** The model a new chat starts on (`effectiveDefaultModelURI`). */
-  effectiveDefault: base.handler(async () => {
-    await readMainConnections();
-    return effectiveDefaultModelURI();
-  }),
   /** Forgets that an account was turned off, as signing out of it does, so a sign-in again starts it on. */
   forgetTurnedOff: base
     .input(type<{ id: string }>())

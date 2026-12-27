@@ -48,6 +48,9 @@ import { z } from "zod";
 
 // The contract's types that live beside their code.
 export type { WorkspaceRouter } from "../../rpc";
+export type { AgentFacts } from "../agent-facts";
+export type { AgentNews } from "../agent-news";
+export type { AgentWord } from "../follow-agent";
 export type {
   BrowserConfig,
   BrowserEvent,
@@ -79,7 +82,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 22;
+export const HOST_PROTOCOL_VERSION = 23;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -457,7 +460,7 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
 
 /*
  * Main's services: what the host asks of main, each with its rows. The
- * twelve the workspace config is built of take the config's own names for
+ * eleven the workspace config is built of take the config's own names for
  * their functions.
  */
 
@@ -499,17 +502,6 @@ const browserRows = {
   zoomOutForAgent: "call",
 } as const satisfies RowTable<BrowserService>;
 
-/** The drafts, which main writes. */
-export type DraftsService = Pick<
-  WorkspaceConfig,
-  "draftReleased" | "draftSent"
->;
-
-const draftsRows = {
-  draftReleased: "notice",
-  draftSent: "call",
-} as const satisfies RowTable<DraftsService>;
-
 /**
  * What the system says of the person's files and drives, and the Mac bridge
  * to their apps. The rest of what main has of the files the host answers
@@ -526,15 +518,11 @@ const filesRows = {
   macAppAccess: "call",
 } as const satisfies RowTable<FilesService>;
 
-/** The hosted limiter, and the platform's refusals of a search for the account's plan. */
-export type HostedService = Pick<
-  WorkspaceConfig,
-  "hostedLimiter" | "noteHostedRefusal"
->;
+/** The hosted limiter. */
+export type HostedService = Pick<WorkspaceConfig, "hostedLimiter">;
 
 const hostedRows = {
   hostedLimiter: { acquire: "call", release: "notice" },
-  noteHostedRefusal: "notice",
 } as const satisfies RowTable<HostedService>;
 
 /**
@@ -597,7 +585,6 @@ export type PersonDataService = Pick<
   WorkspaceConfig,
   | "approximateLocation"
   | "browserHasSiteData"
-  | "lookUpSentLinkTitles"
   | "readBrowserSites"
   | "readPersonHistory"
 >;
@@ -605,7 +592,6 @@ export type PersonDataService = Pick<
 const personDataRows = {
   approximateLocation: "call",
   browserHasSiteData: "call",
-  lookUpSentLinkTitles: "notice",
   readBrowserSites: "call",
   readPersonHistory: "call",
 } as const satisfies RowTable<PersonDataService>;
@@ -661,15 +647,14 @@ const tabHostRows = {
   windowCamera: { capture: "call", frame: "call", pageShows: "call" },
 } as const satisfies RowTable<TabHostService>;
 
-/** Where the workspace reports its errors and the platform's refusals. */
+/** Where the workspace reports its errors. */
 export type TelemetryService = Pick<
   WorkspaceConfig,
-  "captureException" | "reportPlatformRefusal" | "reportUnseenError"
+  "captureException" | "reportUnseenError"
 >;
 
 const telemetryRows = {
   captureException: "notice",
-  reportPlatformRefusal: "notice",
   reportUnseenError: "notice",
 } as const satisfies RowTable<TelemetryService>;
 
@@ -842,7 +827,6 @@ export interface ShellService {
 export interface MainServices {
   browser: BrowserService;
   copier: CopierService;
-  drafts: DraftsService;
   files: FilesService;
   hosted: HostedService;
   hostSetup: HostSetupService;
@@ -883,7 +867,6 @@ export const MAIN_ROWS = {
       takeIn: "call",
       takeInOwn: "call",
     },
-    drafts: draftsRows,
     files: filesRows,
     hosted: hostedRows,
     hostSetup: {
@@ -989,8 +972,6 @@ export const WHY_IN_MAIN = {
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
   "services.copier.takeInOwn": "shared-limit",
-  "services.drafts.draftReleased": "main-store",
-  "services.drafts.draftSent": "main-store",
   "services.files.driveNames": "studio-code",
   "services.files.ensureOutputFolderIcon": "studio-code",
   "services.files.macAppAccess": "person",
@@ -999,7 +980,6 @@ export const WHY_IN_MAIN = {
   "services.hostSetup.startValues": "electron",
   "services.hosted.hostedLimiter.acquire": "shared-limit",
   "services.hosted.hostedLimiter.release": "shared-limit",
-  "services.hosted.noteHostedRefusal": "secret",
   "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
   "services.models.accountState.read": "secret",
@@ -1026,7 +1006,6 @@ export const WHY_IN_MAIN = {
   "services.models.videoModelURI": "main-store",
   "services.personData.approximateLocation": "secret",
   "services.personData.browserHasSiteData": "electron",
-  "services.personData.lookUpSentLinkTitles": "main-store",
   "services.personData.readBrowserSites": "electron",
   "services.personData.readPersonHistory": "main-store",
   "services.preferences.appSettings.list": "main-store",
@@ -1048,7 +1027,6 @@ export const WHY_IN_MAIN = {
   "services.tabHost.windowCamera.frame": "electron",
   "services.tabHost.windowCamera.pageShows": "electron",
   "services.telemetry.captureException": "electron",
-  "services.telemetry.reportPlatformRefusal": "secret",
   "services.telemetry.reportUnseenError": "secret",
   "services.trash.putBackFromTrash": "electron",
   "services.trash.trashItem": "electron",
@@ -1063,11 +1041,10 @@ export const WHY_IN_MAIN = {
  */
 
 /**
- * Where the rows of the twelve services the workspace config is built of
+ * Where the rows of the eleven services the workspace config is built of
  * sit in that config, by the config's own names.
  */
 export const ROWS_IN_CONFIG = {
-  ...draftsRows,
   ...filesRows,
   ...hostedRows,
   ...modelsRows,
@@ -1249,8 +1226,16 @@ export type InboxMessage =
     }
   /** The login shell answered: `path` is the PATH programs run with now (`programSearchPath`). */
   | { path: string; type: "programSearchPath" }
-  /** Guests main's browser has up: every one but its spares as a run starts, then each window tab's as it attaches. */
-  | { targetIds: BrowserTargetId[]; type: "registerTabGuests" }
+  /**
+   * Guests main's browser has up: every one but its spares as a run starts,
+   * then each window tab's as it attaches. `agentAt` is when an agent last
+   * worked in each one, in ms, as main kept it through the runs before.
+   */
+  | {
+      agentAt?: Map<BrowserTargetId, number>;
+      targetIds: BrowserTargetId[];
+      type: "registerTabGuests";
+    }
   /** The computer woke from sleep: every schedule is looked at at once. */
   | { type: "scheduledChatsResume" }
   /** A window of the app came forward (`front`), or the last went behind. */
@@ -1359,10 +1344,7 @@ export interface Notice {
  * nothing else is.
  */
 export const HOST_STREAMS = [
-  "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",
-  "internal.schedules.liveHasScheduledChats",
-  "internal.schedules.runs",
   "internal.tray.view",
   "workspace.devices.notices",
   "workspace.devices.running",

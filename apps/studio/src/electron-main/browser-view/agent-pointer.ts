@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 
 import { isPageWork } from "@instrument-org/workspace/electron";
+import { isAgentAtWorkIn } from "@/electron-main/lib/agent-facts";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { noop } from "radashi";
@@ -8,7 +9,6 @@ import { noop } from "radashi";
 import type { BrowserEntry } from "./entry";
 
 import { emulationScaleOf } from "./device-emulation";
-import { isDrivenByWorkingAgent } from "./workspace-browser";
 
 /**
  * The agent's pointer: a dart drawn in the page where an agent works, so the
@@ -259,17 +259,13 @@ function arrive(entry: BrowserEntry, state: PointerState) {
   state.present = true;
   clearInterval(state.watch);
   state.watch = setInterval(() => {
-    void stillDriven(entry, state);
+    checkStillDriven(entry, state);
   }, PRESENCE_CHECK_MS);
 }
 
-async function stillDriven(entry: BrowserEntry, state: PointerState) {
+function checkStillDriven(entry: BrowserEntry, state: PointerState) {
   const wc = entry.webContents;
-  const driven =
-    !!wc &&
-    !wc.isDestroyed() &&
-    // A tab whose drivers cannot be read keeps its pointer until they can.
-    (await isDrivenByWorkingAgent(entry.targetId).catch(() => true));
+  const driven = !!wc && !wc.isDestroyed() && isAgentAtWorkIn(entry.targetId);
   if (driven && state.present && pointerSizeIn(entry, wc) !== state.size) {
     // The page's zoom or the app's changed under a pointer at rest, which no
     // act of the agent's would resize until its next.

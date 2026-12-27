@@ -22,10 +22,6 @@ it.each([
     call: "endDefaultStandIn",
   },
   {
-    ask: (models: Models) => models.effectiveDefault(),
-    call: "effectiveDefault",
-  },
-  {
     ask: (models: Models) => models.isDefaultChosen({ when: "launch" }),
     call: "isDefaultChosen",
   },

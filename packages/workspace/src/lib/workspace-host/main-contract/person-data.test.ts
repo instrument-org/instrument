@@ -70,21 +70,4 @@ describe("what the person did, as the host reaches it through main", () => {
 
     expect(served.readPersonHistory).toBeUndefined();
   });
-
-  it("tells main the words of a sent message, in the order they were sent", async () => {
-    const told: string[] = [];
-    const served = configOverPort({
-      captureException: () => undefined,
-      lookUpSentLinkTitles: (text) => {
-        told.push(text);
-      },
-    });
-
-    served.lookUpSentLinkTitles?.("see https://tasky.example");
-    served.lookUpSentLinkTitles?.("and https://app.tasky.example");
-
-    await expect
-      .poll(() => told)
-      .toEqual(["see https://tasky.example", "and https://app.tasky.example"]);
-  });
 });

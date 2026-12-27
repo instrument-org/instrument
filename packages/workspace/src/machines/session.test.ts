@@ -17,6 +17,7 @@ import {
   expect,
   it,
   type Mock,
+  onTestFinished,
   vi,
 } from "vitest";
 import {
@@ -58,10 +59,7 @@ import {
 import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { sessionToShorthand } from "../test/helpers/session-to-shorthand";
 import { type WhenDoneSend } from "../lib/chat/when-done";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { onAgentNews } from "../lib/agent-news";
 import { TOOLS } from "../tools/all";
 import { sessionMachine, type SessionMachineParentEvent } from "./session";
 import {
@@ -1683,6 +1681,19 @@ describe("sessionMachine", () => {
       expect(shorthand.match(/<session-context/g)).toHaveLength(2);
     });
 
+    /** The drafts the app is told are the person's again, from now on. */
+    function draftsGivenBack(): string[] {
+      const givenBack: string[] = [];
+      onTestFinished(
+        onAgentNews((news) => {
+          if (news.type === "messageTakenBack") {
+            givenBack.push(news.draft);
+          }
+        }),
+      );
+      return givenBack;
+    }
+
     /** A message sent to go once the turn ends, written into the chat as it goes. */
     function whenDoneSend(
       chatId: ChatId,
@@ -1769,8 +1780,7 @@ describe("sessionMachine", () => {
         finishChunks,
         finishChunks,
       ]);
-      const draftReleased = vi.fn();
-      setWorkspaceConfig({ ...getWorkspaceConfig(), draftReleased });
+      const givenBack = draftsGivenBack();
       result.actor.send({
         send: whenDoneSend(result.chatId, "Then summarize it", "draft-1"),
         type: "sendWhenDone",
@@ -1782,13 +1792,12 @@ describe("sessionMachine", () => {
 
       const shorthand = sessionToShorthand(await runTestMachine(result));
       expect(shorthand).not.toContain("summarize");
-      expect(draftReleased).toHaveBeenCalledWith("draft-1");
+      expect(givenBack).toEqual(["draft-1"]);
     });
 
     it("gives back the drafts a failed write leaves unsent, and only those", async () => {
       const result = await startTurn([writeFileChunks, finishChunks]);
-      const draftReleased = vi.fn();
-      setWorkspaceConfig({ ...getWorkspaceConfig(), draftReleased });
+      const givenBack = draftsGivenBack();
       result.actor.send({
         send: whenDoneSend(result.chatId, "Then summarize it", "draft-1"),
         type: "sendWhenDone",
@@ -1806,7 +1815,7 @@ describe("sessionMachine", () => {
       });
 
       await runTestMachine(result);
-      expect(draftReleased.mock.calls).toEqual([["draft-2"], ["draft-3"]]);
+      expect(givenBack).toEqual(["draft-2", "draft-3"]);
     });
 
     describe("a message typed into a chat's working turn", () => {

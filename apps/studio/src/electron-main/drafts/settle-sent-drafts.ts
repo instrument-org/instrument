@@ -10,8 +10,6 @@ import {
   type SentDraftsSettled,
 } from "@instrument-org/workspace/electron";
 
-import { onHostEnd, onHostStarted } from "../lib/workspace-host-runs";
-
 /** The chat a draft is pointed at: the one it is on its way into, else the one a reply is for. */
 function chatOf(draft: Draft): ChatId | undefined {
   return draft.send?.stage === "sending" || draft.send?.stage === "sent"
@@ -19,34 +17,52 @@ function chatOf(draft: Draft): ChatId | undefined {
     : draft.chatId;
 }
 
+/** The computer sending a draft that is on its way, where the draft names it. */
+function senderOf(draft: Draft): string | undefined {
+  return draft.send?.stage === "sending" || draft.send?.stage === "sent"
+    ? draft.send.device
+    : undefined;
+}
+
 /**
- * Settles the drafts a launch finds pointed at a chat, by the rule
- * `lib/drafts/send.ts` gives (`settleSentDrafts`): a draft whose chat holds
- * its message is finished, and one on its way whose chat holds none is the
- * person's again. Runs in main, the drafts' one writer, as ops.
+ * Settles the drafts pointed at a chat, by the rule `lib/drafts/send.ts`
+ * gives (`settleSentDrafts`): a draft whose chat holds its message is
+ * finished, and one on its way whose chat holds none is the person's again.
+ * Runs in main, the drafts' one writer, as ops: at a launch, over every
+ * draft the launch finds, and each time the workspace's word to the app is
+ * heard again (`draftsReader`), when what was told of a draft meanwhile was
+ * told to no one.
  *
  * Waits for the drafts' first read and for the records copier's first look:
  * until then the local copy can be missing a message another computer
  * wrote, and a draft it sent would read as never sent. Only a draft still as
- * the first read found it is changed, so one this run has claimed, edited
- * or read anew since is left to its turn's end or the next launch, and
- * where `updatedBefore` is given, so is one last updated at or after it.
+ * it was found is changed, so one claimed, edited or read anew since is left
+ * to its turn's end or the next settling.
+ *
+ * Where `claimedBefore` is given, a draft last updated at or after it may
+ * still be on its way to the workspace, its message in no chat yet, so it is
+ * finished where its message is there and never given back.
  */
-export async function settleSentDraftsAtLaunch({
+export async function settleSends({
   apply,
+  claimedBefore = Number.POSITIVE_INFINITY,
+  deviceId,
+  isBeingSent = () => false,
   lookedOnce,
   settle,
-  updatedBefore,
   watch,
 }: {
   /** Changes the drafts, as a window's ops would. */
   apply: (ops: DraftOp[]) => void;
+  claimedBefore?: number;
+  /** This computer's device id, which a draft it sends names as its `send.device`. */
+  deviceId: string;
+  /** Whether main is sending the draft now, which settles it itself. */
+  isBeingSent?: (draftId: string) => boolean;
   /** Answers once the records copier has looked through the workspace folder. */
   lookedOnce: () => Promise<void>;
-  /** The rule, over the chats' records in the local copy. */
+  /** The rule, over the chats' records. */
   settle: (drafts: DraftToSettle[]) => Promise<SentDraftsSettled>;
-  /** Settles only the drafts last updated before it (`updatedAt`), where given. */
-  updatedBefore?: number;
   /** Hears the drafts as they are and at each change; answers the stop. */
   watch: (listener: (snapshot: DraftsSnapshot) => void) => () => void;
 }): Promise<SentDraftsSettled> {
@@ -64,44 +80,42 @@ export async function settleSentDraftsAtLaunch({
   });
   try {
     const read = await firstRead;
+    const isEarlier = (draft: Draft) => draft.updatedAt < claimedBefore;
+    const found = read.filter(
+      (draft) =>
+        !isBeingSent(draft.id) &&
+        (isEarlier(draft) ||
+          (isOnItsWay(draft) && (senderOf(draft) ?? deviceId) === deviceId)),
+    );
     await lookedOnce();
-    const found =
-      updatedBefore === undefined
-        ? read
-        : read.filter((draft) => draft.updatedAt < updatedBefore);
-    const updatedSince = read
-      .filter((draft) => !found.includes(draft))
-      .map((draft) => ({
-        id: draft.id,
-        reason: "it was updated after the run before ended",
-      }));
     const settled = await settle(
       found.flatMap((draft): DraftToSettle[] => {
         const chatId = chatOf(draft);
-        if (chatId === undefined) {
-          return [];
-        }
-        const sender =
-          draft.send?.stage === "sending" || draft.send?.stage === "sent"
-            ? draft.send.device
-            : undefined;
-        return [
-          {
-            chatId,
-            id: draft.id,
-            isOnItsWay: isOnItsWay(draft),
-            ...(sender === undefined ? {} : { sender }),
-            updatedAt: draft.updatedAt,
-          },
-        ];
+        const sender = senderOf(draft);
+        return chatId === undefined
+          ? []
+          : [
+              {
+                chatId,
+                id: draft.id,
+                isOnItsWay: isOnItsWay(draft),
+                ...(sender === undefined ? {} : { sender }),
+                updatedAt: draft.updatedAt,
+              },
+            ];
       }),
     );
     // The store keeps a draft's object until the draft changes.
     const unchanged = new Set(
       found.filter((draft) => now.includes(draft)).map((draft) => draft.id),
     );
+    const mayGiveBack = new Set(
+      found.filter(isEarlier).map((draft) => draft.id),
+    );
     const finished = settled.finished.filter((id) => unchanged.has(id));
-    const released = settled.released.filter((id) => unchanged.has(id));
+    const released = settled.released.filter(
+      (id) => unchanged.has(id) && mayGiveBack.has(id),
+    );
     const ops = [
       ...finished.map((id): DraftOp => ({ id, type: "finish" })),
       ...released.map((id): DraftOp => ({ id, type: "release" })),
@@ -111,44 +125,16 @@ export async function settleSentDraftsAtLaunch({
     }
     const changed = [...settled.finished, ...settled.released]
       .filter((id) => !unchanged.has(id))
-      .map((id) => ({ id, reason: "it changed since the launch read it" }));
+      .map((id) => ({ id, reason: "it changed since it was read" }));
+    const onTheirWay = settled.released
+      .filter((id) => unchanged.has(id) && !mayGiveBack.has(id))
+      .map((id) => ({ id, reason: "its message may still be on its way" }));
     return {
       finished,
-      left: [...settled.left, ...changed, ...updatedSince],
+      left: [...settled.left, ...changed, ...onTheirWay],
       released,
     };
   } finally {
     unwatch();
   }
-}
-
-/**
- * Settles the drafts again (`settle`, the launch's rule) as each run of the
- * workspace's host process that starts from now on does: a turn that ended
- * while no run was up was heard by nothing, so its drafts would wait for
- * the next launch. Only the drafts last updated before the run before
- * ended (`updatedBefore`): one claimed since is on its way to the run that
- * starts, which may not have written its message yet. The first run is the
- * launch's, which settles them itself; a later run with no end heard takes
- * this call's own time as the cutoff, which no draft claimed since passes.
- * Answers the stop.
- */
-export function settleSentDraftsOnLaterRuns(
-  settle: (updatedBefore: number) => Promise<unknown>,
-): () => void {
-  const subscribedAt = Date.now();
-  let endedAt: number | undefined;
-  const stopHearingEnds = onHostEnd(() => {
-    endedAt = Date.now();
-  });
-  const stopHearingStarts = onHostStarted((run) => {
-    if (run === 1) {
-      return;
-    }
-    void settle(endedAt ?? subscribedAt);
-  });
-  return () => {
-    stopHearingEnds();
-    stopHearingStarts();
-  };
 }

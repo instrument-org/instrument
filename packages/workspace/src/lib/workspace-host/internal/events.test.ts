@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
-import { publisher } from "../../../rpc/publisher";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { StoreId } from "../../../schemas/store-id";
 import { recordChanged } from "../../record-changes";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
@@ -70,18 +68,16 @@ describe("the events main hears from the host", () => {
 
   it("ends a stream once main's signal aborts", async () => {
     const controller = new AbortController();
-    const ends = await events().turnEnds(undefined, {
+    const words = await events().agent(undefined, {
       signal: controller.signal,
     });
-    const next = ends.next();
-    const ended = {
-      id: ChatIdSchema.parse("events-abort"),
-      sessionId: StoreId.newSessionId(),
-    };
-    publisher.publish("session.done", ended);
-    expect((await next).value).toEqual(ended);
-    const after = ends.next();
+    expect((await words.next()).value).toMatchObject({ type: "facts" });
+    const after = (async () => {
+      for await (const _word of words) {
+        // Until it ends.
+      }
+    })();
     controller.abort();
-    await expect(after).rejects.toThrow();
+    await after;
   });
 });

@@ -64,6 +64,7 @@ import {
   keepScheduleStop,
   ScheduleChangeSchema,
 } from "../../lib/schedule/change-schedule";
+import { runScheduledChatNow } from "../../lib/schedule/run-schedules";
 import { ScheduleSchema } from "../../schemas/schedule";
 import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
@@ -580,6 +581,18 @@ const changeScheduleRoute = base
     await refreshChatRow(chatId);
     return changed;
   });
+
+/**
+ * The person's Run Now on a scheduled chat (`runScheduledChatNow`): a run
+ * starts at once unless the chat is working, and the next run time stays as
+ * it was.
+ */
+const runScheduleNowRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(z.object({ started: z.boolean() }))
+  .handler(async ({ input }) => ({
+    started: await runScheduledChatNow(input.id),
+  }));
 
 /**
  * The computer a schedule runs on (its `runsOn`): whether it is this one,
@@ -1369,6 +1382,7 @@ export const chats = {
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
   },
   changeSchedule: changeScheduleRoute,
+  runScheduleNow: runScheduleNowRoute,
   scheduleComputer: scheduleComputerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,

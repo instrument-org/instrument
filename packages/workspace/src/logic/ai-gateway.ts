@@ -10,6 +10,7 @@ import {
 } from "@instrument-org/shared";
 import { Hono } from "hono";
 
+import { tellApp } from "../lib/agent-news";
 import { type HostedLeases, type WorkspaceConfig } from "../types";
 import { joinHostedLine } from "../lib/hosted-line";
 import { report } from "../lib/reporter";
@@ -50,7 +51,6 @@ export function aiGatewayFetchOf({
     | "hostedLimiter"
     | "refreshExpiredCredentials"
     | "replaceRefusedCredential"
-    | "reportPlatformRefusal"
   >;
 }): Fetch {
   const app = new Hono();
@@ -75,7 +75,9 @@ export function aiGatewayFetchOf({
         ...context,
       });
     });
-    c.set("reportPlatformRefusal", workspaceConfig.reportPlatformRefusal);
+    c.set("reportPlatformRefusal", (refusal) => {
+      tellApp({ refusal, type: "requestRefused" });
+    });
     if (workspaceConfig.hostedLimiter) {
       c.set("hostedLimiter", limiterOverLeases(workspaceConfig.hostedLimiter));
       c.set("joinHostedLine", joinHostedLine);

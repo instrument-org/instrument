@@ -72,7 +72,9 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );
-  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
+  const runNow = useMutation(
+    rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
+  );
   const putInBox = useSetAtom(appendToPromptAtom);
   const computer = useOtherComputer(schedule?.runsOn);
   const runs = schedule ? nextRunTimes(schedule.rule, now, RUNS_LISTED) : [];

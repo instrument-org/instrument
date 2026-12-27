@@ -1,6 +1,6 @@
 import { stopRunningProcesses } from "../background-processes";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { forgetDraft, letGoOfDraft } from "../drafts/under-way";
 import { type Workspace } from "../workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
@@ -161,9 +161,11 @@ export async function stopChat(
   const whenDoneDrafts = whenDone.flatMap(({ fromDraft }) =>
     fromDraft === undefined ? [] : [fromDraft],
   );
-  if (!takeBack) {
-    for (const draftId of whenDoneDrafts) {
-      getWorkspaceConfig().draftReleased?.(draftId);
+  for (const draftId of whenDoneDrafts) {
+    if (takeBack) {
+      forgetDraft(draftId);
+    } else {
+      letGoOfDraft(draftId, chatId);
     }
   }
   // The user's stop, which the task's page ends on. Every task it ends,

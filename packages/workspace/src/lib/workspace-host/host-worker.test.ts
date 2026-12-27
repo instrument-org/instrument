@@ -103,7 +103,6 @@ describe("the host in a worker thread", () => {
       browserHasSiteData: () => Promise.resolve(false),
       getUser: () => Promise.resolve(undefined),
       imageModelURI: () => Promise.resolve(undefined),
-      lookUpSentLinkTitles: () => undefined,
       modelCache: noopModelCache,
       noteConnections: () => undefined,
       noteSignedOut: () => undefined,

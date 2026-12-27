@@ -1,7 +1,6 @@
 import { writeGuidesAs } from "../browser-view/page-guides";
 import { openBookmarks } from "../bookmarks/serve-bookmarks";
 import {
-  type ChatId,
   type CopierClient,
   type DeviceId,
   localRecordsLayout,
@@ -16,19 +15,18 @@ import {
   startBrowserExtensions,
 } from "../browser-view/guest-session";
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
-import { startReplyLinkTitles } from "../browser-view/link-titles";
-import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
-import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
+import { linkTitlesReader } from "../browser-view/link-titles";
+import { draftsReader } from "../drafts/follow-sent-drafts";
 import {
-  settleSentDraftsAtLaunch,
-  settleSentDraftsOnLaterRuns,
-} from "../drafts/settle-sent-drafts";
+  isSendingAskedDraft,
+  startSendingAskedDrafts,
+} from "../drafts/send-asked-drafts";
+import { settleSends } from "../drafts/settle-sent-drafts";
 import {
   applyDraftOpsInMain,
   openDrafts,
   watchDrafts,
 } from "../drafts/serve-drafts";
-import { effectiveDefaultModelURI } from "./set-default-model";
 import { getAppWindow, listChatFromPhone } from "../windows/app-window";
 import { startAppIconAttention } from "./app-icon-attention";
 import { startTabGroupsFile } from "../windows/tab-groups-file";
@@ -50,7 +48,7 @@ import {
 import { startPhoneRequestTiming } from "./phone-request-timing";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
-import { followHost } from "./follow-host";
+import { type AgentReader, followAgent } from "./follow-agent";
 import { checkDisks } from "./notices";
 import {
   getWorkspaceFolder,
@@ -61,7 +59,12 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { noteStarting, startRun } from "./workspace-run";
-import { hostClient, runEndedUnder } from "./workspace-host-client";
+import { platformRefusalsReader } from "./platform-refusals";
+import {
+  againOnNextRun,
+  hostClient,
+  isWorkspaceNotStarted,
+} from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
 import { startTray } from "../tray/tray";
 
@@ -72,6 +75,9 @@ let deviceIdOfRun: DeviceId | undefined;
 
 /** Main's starters of the workspace that finished this app run, by name (`startOnce`). */
 const startersDone = new Set<string>();
+
+/** Who reads what the workspace tells main (`followAgent`), as the starters add them. */
+const agentReaders: AgentReader[] = [];
 
 /**
  * Runs `start`, one of main's starters of the workspace, once for the app's
@@ -183,16 +189,8 @@ export function startWorkspace(): Promise<void> {
       });
     });
     startOnce("settleLaunchSends", () =>
-      settleLaunchSends(deviceId, recordsCopier),
+      settleSendsOf(deviceId, recordsCopier),
     );
-    // A turn that ended while no run of the workspace's host process was up
-    // was heard by nothing, so each later run settles the drafts again as a
-    // launch does.
-    startOnce("settleSentDraftsOnLaterRuns", () => {
-      settleSentDraftsOnLaterRuns((updatedBefore) =>
-        settleLaunchSends(deviceId, recordsCopier, updatedBefore),
-      );
-    });
     // Says in the workspace whether this computer is awake to answer, for a
     // phone choosing which computer sends its draft.
     startStepOnce("startDeviceStatus", () =>
@@ -203,8 +201,8 @@ export function startWorkspace(): Promise<void> {
         deviceId,
       }),
     );
-    // A draft a phone asked this computer to send, which it sends on the
-    // chat's own model, or a new chat's on the default, as a window would.
+    // A draft a phone asked this computer to send, on the chat's own model,
+    // or a new chat's on the default (`message.create`).
     startStepOnce("startSendingAskedDrafts", () =>
       startSendingAskedDrafts({
         apply: applyDraftOpsInMain,
@@ -217,24 +215,26 @@ export function startWorkspace(): Promise<void> {
             rootDir: getWorkspaceFolder(),
           }),
         deviceId,
+        // A run of the host that ends under it leaves nothing to say
+        // whether the message was written, for the next opening to read.
+        mayBeSent: isWorkspaceNotStarted,
         send: async ({ asks, chatId, draftId, projectId, viewing, words }) => {
-          const modelURI =
-            (await hostClient().internal.chatInfo.chatModelURI({ chatId })) ??
-            (await effectiveDefaultModelURI());
-          if (!modelURI) {
-            throw new Error("No model is chosen to send with");
-          }
-          markTurnFromPhone(chatId);
           try {
-            await hostClient().workspace.message.create({
-              ...(asks ? { asks } : {}),
-              fromDraft: draftId,
-              id: chatId,
-              modelURI,
-              prompt: words,
-              ...(projectId ? { project: projectId } : {}),
-              ...(viewing ? { viewing } : {}),
+            // Asked again, the same draft makes no second message.
+            const { answered } = await againOnNextRun(() => {
+              markTurnFromPhone(chatId);
+              return hostClient().workspace.message.create({
+                ...(asks ? { asks } : {}),
+                fromDraft: draftId,
+                id: chatId,
+                prompt: words,
+                ...(projectId ? { project: projectId } : {}),
+                ...(viewing ? { viewing } : {}),
+              });
             });
+            if (answered) {
+              unmarkTurnFromPhone(chatId);
+            }
           } catch (error) {
             unmarkTurnFromPhone(chatId);
             throw error;
@@ -248,101 +248,23 @@ export function startWorkspace(): Promise<void> {
           });
           return id;
         },
-        // A run of the host that ended under the send may have stored the
-        // message first: the chat, read from the next run, says which.
-        storedAnyway: async ({ chatId, draftId, error }) => {
-          if (!runEndedUnder(error)) {
-            return false;
-          }
-          try {
-            return (await draftMessagesInChat(chatId)).has(draftId);
-          } catch {
-            return false;
-          }
-        },
         watch: watchDrafts,
       }),
     );
-    // A draft this computer sent is kept until the turn its message started
-    // ends, whichever window sent it.
-    startStepOnce("startFinishingAnsweredDrafts", () =>
-      startFinishingAnsweredDrafts({
-        apply: applyDraftOpsInMain,
-        deviceId,
-        followTurnEnds: (each, signal) => {
-          followHost(
-            (host, opened) =>
-              host.internal.events.turnEnds(undefined, { signal: opened }),
-            {
-              each,
-              signal,
-              what: "the turns that end",
-            },
-          );
-        },
-        messagesIn: draftMessagesInChat,
-        watch: watchDrafts,
-      }),
-    );
-    // A message sent to another computer settles when its turn there ends.
-    startStepOnce("startFinishingDraftsAnsweredElsewhere", () =>
-      startFinishingAnsweredDrafts({
-        apply: applyDraftOpsInMain,
-        deviceId,
-        followTurnEnds: (each, signal) => {
-          followHost(
-            (host, opened) =>
-              host.internal.events.turnEndsElsewhere(undefined, {
-                signal: opened,
-              }),
-            {
-              each,
-              signal,
-              what: "the turns that end on another computer",
-            },
-          );
-        },
-        messagesIn: draftMessagesInChat,
-        watch: watchDrafts,
-      }),
-    );
-    // Links to hosted pages in a reply read as the pages' titles, whichever
-    // computer ran the turn.
-    startStepOnce("startReplyLinkTitles", () => {
-      for (const [ends, what] of [
-        ["turnEnds", "the turns that end, for their links"],
-        [
-          "turnEndsElsewhere",
-          "the turns that end on another computer, for their links",
-        ],
-      ] as const) {
-        startReplyLinkTitles({
-          followTurnEnds: (each, signal) => {
-            followHost(
-              (host, opened) =>
-                host.internal.events[ends](undefined, { signal: opened }),
-              { each, signal, what },
-            );
-          },
-          repliesIn: (ended) =>
-            hostClient().internal.chats.latestTurnReplies({
-              chatId: ended.id,
-              sessionId: ended.sessionId,
-            }),
-        });
-      }
-    });
     startStepOnce("startAgentCompletionNotifications", () =>
-      startAgentCompletionNotifications({
-        // With no window, a notification's click opens one where the app stays
-        // running; elsewhere no window means the app is quitting.
-        canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
-        deviceId,
-        onFinished: askOnceChatFinished,
-        revealChat,
-        whenOtherDevice: () => whenOtherDeviceUsesWorkspace(deviceId),
-        whenPhone: whenPhoneUsesWorkspace,
-      }),
+      agentReaders.push(
+        startAgentCompletionNotifications({
+          // With no window, a notification's click opens one where the app
+          // stays running; elsewhere no window means the app is quitting.
+          canRevealChat: () =>
+            !quitsWithLastWindow() || getAppWindow() !== null,
+          deviceId,
+          onFinished: askOnceChatFinished,
+          revealChat,
+          whenOtherDevice: () => whenOtherDeviceUsesWorkspace(deviceId),
+          whenPhone: whenPhoneUsesWorkspace,
+        }),
+      ),
     );
     startOnce("startPhoneRequestTiming", () =>
       startPhoneRequestTiming({ whenPhone: whenPhoneUsesWorkspace }),
@@ -351,8 +273,20 @@ export function startWorkspace(): Promise<void> {
       startAppIconAttention({ appWindow: getAppWindow });
     });
     // Chats this computer runs on a schedule, each run a turn of its own.
-    startStepOnce("startSchedules", () => {
-      startSchedules({ deviceId, revealChat });
+    startStepOnce("startSchedules", () =>
+      agentReaders.push(startSchedules({ deviceId, revealChat })),
+    );
+    startStepOnce("followAgent", () => {
+      followAgent([
+        draftsReader({
+          apply: applyDraftOpsInMain,
+          settle: (claimedBefore) =>
+            settleSendsOf(deviceId, recordsCopier, claimedBefore),
+        }),
+        ...agentReaders,
+        linkTitlesReader,
+        platformRefusalsReader,
+      ]);
     });
     startStepOnce("startAppUse", () => {
       startAppUse();
@@ -447,30 +381,28 @@ type QuitsWhileStarting = {
   isHandled: () => boolean;
 };
 
-/** The messages in a chat that name the draft they came from, by draft id. */
-function draftMessagesInChat(chatId: ChatId) {
-  return hostClient().internal.chats.draftMessagesIn({ chatId });
-}
-
 /**
- * Finishes or gives back each draft a launch finds on its way, by what its
- * chat's records say, once the drafts are read and the copier's first look
- * has taken in what the workspace folder had. In the background: until
- * then a draft on its way is in no window's list or box. Where
- * `updatedBefore` is given, for a run of the host after the first, only the
- * drafts last updated before it, each chat's messages asked of that run,
- * which folds the chat's records on its own thread. The launch's own
- * settling reads them here, since it runs whether or not a run starts.
+ * Finishes or gives back each draft on its way, by what its chat's records
+ * say (`settleSends`), once the drafts are read and the copier's first look
+ * has taken in what the workspace folder had. In the background: until then
+ * a draft on its way is in no window's list or box. The launch's own
+ * settling reads the records here, since it runs whether or not a run of
+ * the host starts. Where `claimedBefore` is given, as the workspace's word
+ * is heard again, the run up is asked for each chat's messages, which folds
+ * the chat's records on its own thread and knows what it is sending now.
  */
-async function settleLaunchSends(
+async function settleSendsOf(
   deviceId: DeviceId,
   records: Pick<CopierClient, "lookedOnce">,
-  updatedBefore?: number,
+  claimedBefore?: number,
 ) {
   const rootDir = getWorkspaceFolder();
   try {
-    const settled = await settleSentDraftsAtLaunch({
+    const settled = await settleSends({
       apply: applyDraftOpsInMain,
+      ...(claimedBefore === undefined ? {} : { claimedBefore }),
+      deviceId,
+      isBeingSent: isSendingAskedDraft,
       lookedOnce: () => records.lookedOnce(),
       settle: (drafts) =>
         settleSentDrafts({
@@ -478,11 +410,13 @@ async function settleLaunchSends(
           deviceId,
           drafts,
           folderChatsDir: workspaceLayout(rootDir).chatsDir,
-          ...(updatedBefore === undefined
+          ...(claimedBefore === undefined
             ? {}
-            : { messagesIn: draftMessagesInChat }),
+            : {
+                messagesIn: (chatId) =>
+                  hostClient().internal.chats.draftMessagesIn({ chatId }),
+              }),
         }),
-      ...(updatedBefore === undefined ? {} : { updatedBefore }),
       watch: watchDrafts,
     });
     if (settled.finished.length > 0) {

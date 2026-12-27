@@ -1,5 +1,6 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { joinTabGroups } from "@/shared/window/tab-members";
+import { lastAgentWork } from "@/electron-main/browser-view/agent-work";
 import { noteRestored } from "@/electron-main/browser-view/history-intents";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -191,7 +192,9 @@ export function followTabsWithGuests() {
  * main's browser has up but its spares (`listTargets`), to register as it
  * registers one that attaches while it runs (`openTabGuest`): a run hears of
  * no guest that attached before it started otherwise, so those pages would
- * never sleep, be discarded or be closed for memory.
+ * never sleep, be discarded or be closed for memory. With them goes when an
+ * agent last worked in each (`lastAgentWork`), so a page one left a moment
+ * before the run before ended is kept as long as it would have been.
  */
 export function registerGuestsWithEachRun() {
   onHostStarted(() => {
@@ -202,8 +205,14 @@ export function registerGuestsWithEachRun() {
           const id = parseBrowserTargetId(target.id);
           return id === null ? [] : [id];
         });
+        const agentAt = new Map(
+          targetIds.flatMap((id) => {
+            const at = lastAgentWork(id);
+            return at === undefined ? [] : [[id, at] as const];
+          }),
+        );
         if (targetIds.length > 0 && isHostRunStarted()) {
-          postToHost({ targetIds, type: "registerTabGuests" });
+          postToHost({ agentAt, targetIds, type: "registerTabGuests" });
         }
       });
   });

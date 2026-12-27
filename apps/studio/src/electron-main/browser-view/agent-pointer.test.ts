@@ -19,8 +19,8 @@ import { setDeviceEmulation } from "./device-emulation";
 import { type BrowserEntry, createEntry } from "./entry";
 
 const driven = vi.hoisted(() => ({ value: true }));
-vi.mock("./workspace-browser", () => ({
-  isDrivenByWorkingAgent: () => Promise.resolve(driven.value),
+vi.mock("@/electron-main/lib/agent-facts", () => ({
+  isAgentAtWorkIn: () => driven.value,
 }));
 
 /** CDP's `modifiers` bits. */

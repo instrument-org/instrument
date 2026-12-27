@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { tellApp } from "../../lib/agent-news";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { mainState, mainStateOf } from "../../lib/workspace-host/main-state";
 import { type WorkspaceRPCContext } from "../../rpc/base";
-import { publisher } from "../../rpc/publisher";
-import { StoreId } from "../../schemas/store-id";
 import { assertCrossesPort, crossPort } from "./crosses-port";
 import { hostClientInProcess } from "./host-client-in-process";
 import { nextInboxBatch } from "./inbox-batch";
@@ -84,16 +83,24 @@ describe("the in-process client", () => {
 
   it("refuses an item of a stream that could not cross a port", async () => {
     const { internal } = hostClientInProcess(context());
-    const ends = await internal.events.turnEnds();
-    const next = ends.next();
+    const words = await internal.events.agent();
+    const facts = await words.next();
+    expect(facts.value).toMatchObject({ type: "facts" });
     // An error where an id belongs.
-    publisher.publish("session.done", {
-      id: new Error("not an id") as never,
-      sessionId: StoreId.newSessionId(),
+    tellApp({
+      chatId: new Error("not an id") as never,
+      ended: "waiting",
+      type: "scheduledRunEnded",
     });
 
-    await expect(next).rejects.toThrow(
-      "An item of internal.events.turnEnds can't cross to another process: id is an instance of Error",
+    await expect(
+      (async () => {
+        for await (const _word of words) {
+          // Until the item that can't cross.
+        }
+      })(),
+    ).rejects.toThrow(
+      "An item of internal.events.agent can't cross to another process: news.chatId is an instance of Error",
     );
   });
 });

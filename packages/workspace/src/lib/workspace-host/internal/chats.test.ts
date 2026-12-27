@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
@@ -8,6 +8,7 @@ import { type SessionMessage } from "../../../schemas/session/message";
 import { recordAsk } from "../../chat/asks";
 import { ChatWrites } from "../../chat-writes";
 import { createSession } from "../../create-session";
+import { forgetDraft, noteDraftWaits } from "../../drafts/under-way";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
@@ -70,71 +71,44 @@ it("hands main the asks raised since a time, for every chat named in one call", 
   expect(later).toEqual([{ asks: [], chatId: waiting }]);
 });
 
-/** A message of `role` in the session, with one text part per text. */
+/** A message the person sent from the draft. */
 function said(
   sessionId: StoreId.Session,
-  role: "assistant" | "user",
-  ...texts: string[]
-): SessionMessage.WithParts {
+  text: string,
+  fromDraft: string,
+): SessionMessage.UserWithParts {
   const id = StoreId.newMessageId();
   const metadata = { createdAt: new Date(), sessionId };
   return {
     id,
-    metadata:
-      role === "user"
-        ? metadata
-        : {
-            ...metadata,
-            finishReason: "stop",
-            modelId: "test-model",
-            providerId: "test-provider",
-          },
-    parts: texts.map((text) => ({
-      metadata: { ...metadata, id: StoreId.newPartId(), messageId: id },
-      text,
-      type: "text",
-    })),
-    role,
-  } as SessionMessage.WithParts;
+    metadata: { ...metadata, fromDraft },
+    parts: [
+      {
+        metadata: { ...metadata, id: StoreId.newPartId(), messageId: id },
+        text,
+        type: "text",
+      },
+    ],
+    role: "user",
+  };
 }
 
-it("hands main a session's last words as a notification reads them", async () => {
+it("hands main a chat's messages from drafts, and the drafts a send is under way for", async () => {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   (await createSession({ chatId, sessionId }))._unsafeUnwrap();
-  for (const message of [
-    said(sessionId, "user", "Is the report done?"),
-    said(sessionId, "assistant", "Checking the **folder**."),
-    said(sessionId, "assistant", "Yes, it is done."),
-  ]) {
-    const saved = await ChatWrites.saveMessageWithParts(message, chatId);
-    expect(saved.isOk() ? undefined : saved.error).toBeUndefined();
-  }
-
-  expect(await chats().latestTurnText({ chatId, sessionId })).toBe(
-    "Yes, it is done.",
+  const saved = await ChatWrites.saveMessageWithParts(
+    said(sessionId, "Plan the garden beds.", "garden"),
+    chatId,
   );
-});
+  expect(saved.isOk() ? undefined : saved.error).toBeUndefined();
+  noteDraftWaits("orchard", chatId, { sessionId, whenDone: "w1" });
+  onTestFinished(() => {
+    forgetDraft("orchard");
+  });
 
-it("hands main only the replies of the session's last turn, for their links", async () => {
-  const sessionId = StoreId.newSessionId();
-  const chatId = await chatFor(sessionId);
-  (await createSession({ chatId, sessionId }))._unsafeUnwrap();
-  const page =
-    "https://abcdefghijkl.instrument.page/abcdefghijklmnop-spring-market-plan/";
-  for (const message of [
-    said(sessionId, "user", "Draft the plan."),
-    said(sessionId, "assistant", "Here is a draft: https://example.com/draft"),
-    said(sessionId, "user", "Share it."),
-    said(sessionId, "assistant", "Publishing it."),
-    said(sessionId, "assistant", `Here it is: ${page}`),
-  ]) {
-    const saved = await ChatWrites.saveMessageWithParts(message, chatId);
-    expect(saved.isOk() ? undefined : saved.error).toBeUndefined();
-  }
-
-  expect(await chats().latestTurnReplies({ chatId, sessionId })).toEqual([
-    "Publishing it.",
-    `Here it is: ${page}`,
-  ]);
+  expect(await chats().draftMessagesIn({ chatId })).toEqual({
+    messages: new Map([["garden", { isUnanswered: true, sessionId }]]),
+    underWay: ["orchard"],
+  });
 });

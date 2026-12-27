@@ -13,10 +13,6 @@ import path from "node:path";
 import { followHost } from "../lib/follow-host";
 import { workspaceWorkFoldersDir } from "../lib/get-workspace-folder";
 import { postToHost } from "../lib/tell-host";
-import {
-  hostClientNow,
-  isWorkspaceNotStarted,
-} from "../lib/workspace-host-client";
 
 /**
  * What the in-app browser tells and asks the running workspace of the
@@ -39,26 +35,6 @@ function followMap<K, V>(
     },
     what,
   });
-}
-
-/** When an agent last worked in each guest, as the workspace last said. */
-const agentActivity = new Map<BrowserTargetId, number>();
-
-/**
- * Keeps the last agent activity in each guest as the workspace says it,
- * from once it has started, so `lastBrowserAgentActivity` answers at once.
- */
-export function followBrowserAgentActivity(): void {
-  followMap(agentActivity, "the agents' activity in the browser", (host) =>
-    host.internal.browser.live.agentActivity(),
-  );
-}
-
-/** When an agent last worked in a guest, in ms, or nothing when none has since launch. */
-export function lastBrowserAgentActivity(
-  targetId: BrowserTargetId,
-): number | undefined {
-  return agentActivity.get(targetId);
 }
 
 /**
@@ -107,27 +83,6 @@ export function agentDownloadsFolder(
     return undefined;
   }
   return folder;
-}
-
-/**
- * Whether an agent with a turn running right now has driven the tab a page
- * draws; false where no workspace answers now (`isWorkspaceNotStarted`),
- * when none can have: before the start, and between two runs of the host
- * process, whose turns ended with the run.
- */
-export async function isDrivenByWorkingAgent(
-  targetId: BrowserTargetId,
-): Promise<boolean> {
-  try {
-    return await hostClientNow().internal.browser.isDrivenByWorkingAgent({
-      targetId,
-    });
-  } catch (error) {
-    if (isWorkspaceNotStarted(error)) {
-      return false;
-    }
-    throw error;
-  }
 }
 
 /**

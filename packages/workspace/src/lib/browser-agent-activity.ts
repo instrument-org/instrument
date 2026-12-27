@@ -38,16 +38,27 @@ export function browserAgentActivityTargets(): BrowserTargetId[] {
  * already exists) knows how long ago it was.
  */
 export function noteBrowserAgentActivity(targetId: BrowserTargetId): void {
+  keepBrowserAgentActivity(targetId, Date.now());
+  publisher.publish("browser.agentActivity", { targetId });
+  for (const listener of listeners) {
+    listener(targetId);
+  }
+}
+
+/** Keeps that an agent worked in a guest at `at`, where it is not known to have since. */
+export function keepBrowserAgentActivity(
+  targetId: BrowserTargetId,
+  at: number,
+): void {
+  if (at < (lastAt.get(targetId) ?? 0)) {
+    return;
+  }
   lastAt.delete(targetId);
-  lastAt.set(targetId, Date.now());
+  lastAt.set(targetId, at);
   for (const oldest of lastAt.keys()) {
     if (lastAt.size <= KEPT) {
       break;
     }
     lastAt.delete(oldest);
-  }
-  publisher.publish("browser.agentActivity", { targetId });
-  for (const listener of listeners) {
-    listener(targetId);
   }
 }

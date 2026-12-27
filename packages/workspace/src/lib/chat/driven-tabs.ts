@@ -1,8 +1,12 @@
 import { type BrowserTargetId } from "../../types";
 import { type ChatId } from "../../schemas/chat-id";
+import { type StoreId } from "../../schemas/store-id";
 import {
+  actsIn,
   latestTurnTabs,
   pageOfTab,
+  pagesOfActedTabs,
+  type TabAct,
   tabOfPage,
   usedThisTurn,
 } from "../tab-activity";
@@ -18,6 +22,25 @@ export function isDrivenByWorkingAgent(
   targetId: BrowserTargetId,
 ): Promise<boolean> {
   return Promise.resolve(workingIn(tabOfPage(targetId)).length > 0);
+}
+
+/**
+ * The pages drawing a tab an agent with a turn running right now has driven
+ * (`isDrivenByWorkingAgent`), in the order of their ids.
+ */
+export function pagesWorkedIn(): BrowserTargetId[] {
+  // A session may have acted in many tabs, and the answer is worked out at
+  // every command.
+  const working = new Map<StoreId.Session, boolean>();
+  const works = (act: TabAct) => {
+    const known = working.get(act.sessionId) ?? isWorkingNow(act);
+    working.set(act.sessionId, known);
+    return known;
+  };
+  return pagesOfActedTabs()
+    .filter(({ tabId }) => actsIn(tabId).some(works))
+    .map(({ targetId }) => targetId)
+    .toSorted();
 }
 
 /**

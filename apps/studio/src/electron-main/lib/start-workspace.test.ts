@@ -7,14 +7,16 @@ const { calls, settling, startTray, workspaceActor } = vi.hoisted(() => {
     calls: started,
     /** What the drafts' settling was handed, as it was. */
     settling: {
-      atLaunch: [] as {
-        settle: (drafts: never[]) => Promise<unknown>;
-      }[],
       host: undefined as unknown,
-      onLaterRuns: undefined as
-        | ((updatedBefore: number) => Promise<unknown>)
+      /** What the drafts' reader settles them with as the workspace's word opens. */
+      onOpening: undefined as
+        | ((claimedBefore: number) => Promise<unknown>)
         | undefined,
       rule: [] as { messagesIn?: (chatId: string) => Promise<unknown> }[],
+      sends: [] as {
+        claimedBefore?: number;
+        settle: (drafts: never[]) => Promise<unknown>;
+      }[],
     },
     startTray: { fails: false },
     workspaceActor: {
@@ -22,6 +24,21 @@ const { calls, settling, startTray, workspaceActor } = vi.hoisted(() => {
     },
   };
 });
+
+/** Who reads what the workspace tells main, each time it was followed. */
+const followed = vi.hoisted((): string[][] => []);
+/** How a draft a phone asked for is sent, as the start wired it. */
+const asked = vi.hoisted(() => ({
+  options: undefined as
+    | undefined
+    | {
+        send: (reply: {
+          chatId: string;
+          draftId: string;
+          words: string;
+        }) => Promise<void>;
+      },
+}));
 
 /** A stand-in that counts its calls under `name`. */
 function counted(name: string, answer?: () => unknown) {
@@ -53,28 +70,33 @@ vi.mock("../browser-view/guest-session", () => ({
   startBrowserExtensions: counted("startBrowserExtensions"),
 }));
 vi.mock("../browser-view/link-titles", () => ({
-  startReplyLinkTitles: counted("startReplyLinkTitles"),
+  linkTitlesReader: { what: "link titles" },
 }));
 vi.mock("../drafts/asked-draft-carries", () => ({
   askedDraftCarries: vi.fn(),
 }));
-vi.mock("../drafts/finish-answered-drafts", () => ({
-  startFinishingAnsweredDrafts: counted("startFinishingAnsweredDrafts"),
+vi.mock("../drafts/follow-sent-drafts", () => ({
+  draftsReader: ({
+    settle,
+  }: {
+    settle: NonNullable<typeof settling.onOpening>;
+  }) => {
+    settling.onOpening = settle;
+    return { what: "drafts" };
+  },
 }));
 vi.mock("../drafts/send-asked-drafts", () => ({
-  startSendingAskedDrafts: counted("startSendingAskedDrafts"),
+  isSendingAskedDraft: () => false,
+  startSendingAskedDrafts: (options: typeof asked.options) => {
+    calls.push("startSendingAskedDrafts");
+    asked.options = options;
+  },
 }));
 vi.mock("../drafts/settle-sent-drafts", () => ({
-  settleSentDraftsAtLaunch: (options: (typeof settling.atLaunch)[number]) => {
-    calls.push("settleSentDraftsAtLaunch");
-    settling.atLaunch.push(options);
+  settleSends: (options: (typeof settling.sends)[number]) => {
+    calls.push("settleSends");
+    settling.sends.push(options);
     return Promise.resolve({ finished: [], released: [] });
-  },
-  settleSentDraftsOnLaterRuns: (
-    settle: NonNullable<typeof settling.onLaterRuns>,
-  ) => {
-    calls.push("settleSentDraftsOnLaterRuns");
-    settling.onLaterRuns = settle;
   },
 }));
 vi.mock("../drafts/serve-drafts", () => ({
@@ -83,7 +105,6 @@ vi.mock("../drafts/serve-drafts", () => ({
   watchDrafts: vi.fn(),
 }));
 vi.mock("./app-use", () => ({ startAppUse: vi.fn() }));
-vi.mock("./set-default-model", () => ({ effectiveDefaultModelURI: vi.fn() }));
 vi.mock("../windows/app-window", () => ({
   getAppWindow: () => null,
   listChatFromPhone: vi.fn(),
@@ -99,6 +120,7 @@ vi.mock("./agent-completion-notifications", () => ({
   markTurnFromPhone: vi.fn(),
   startAgentCompletionNotifications: counted(
     "startAgentCompletionNotifications",
+    () => ({ what: "notifications" }),
   ),
   unmarkTurnFromPhone: vi.fn(),
 }));
@@ -133,7 +155,15 @@ vi.mock("./feedback-question", () => ({ askOnceChatFinished: vi.fn() }));
 vi.mock("./phone-request-timing", () => ({
   startPhoneRequestTiming: vi.fn(),
 }));
-vi.mock("./follow-host", () => ({ followHost: vi.fn() }));
+vi.mock("./follow-agent", () => ({
+  followAgent: (readers: { what: string }[]) => {
+    calls.push("followAgent");
+    followed.push(readers.map(({ what }) => what));
+  },
+}));
+vi.mock("./platform-refusals", () => ({
+  platformRefusalsReader: { what: "refusals" },
+}));
 vi.mock("./get-workspace-folder", () => ({
   getWorkspaceFolder: () => "workspace",
   workspaceMachineDir: () => "machine",
@@ -164,11 +194,18 @@ vi.mock("./workspace-run", () => ({
   startRun: counted("startRun"),
 }));
 vi.mock("./workspace-host-client", () => ({
+  againOnNextRun: async (call: () => Promise<unknown>) => {
+    try {
+      return await call();
+    } catch {
+      return call();
+    }
+  },
   hostClient: () => settling.host,
-  runEndedUnder: vi.fn(),
+  isWorkspaceNotStarted: vi.fn(),
 }));
 vi.mock("../schedules/start-schedules", () => ({
-  startSchedules: counted("startSchedules"),
+  startSchedules: counted("startSchedules", () => ({ what: "schedules" })),
 }));
 vi.mock("../tray/tray", () => ({
   startTray: counted("startTray", () => {
@@ -177,6 +214,9 @@ vi.mock("../tray/tray", () => ({
     }
   }),
 }));
+
+const { markTurnFromPhone, unmarkTurnFromPhone } =
+  await import("./agent-completion-notifications");
 
 /** The module afresh, so each test starts on an app run with nothing started. */
 async function load() {
@@ -196,9 +236,10 @@ function counts() {
 
 beforeEach(() => {
   calls.length = 0;
-  settling.atLaunch.length = 0;
+  followed.length = 0;
   settling.rule.length = 0;
-  settling.onLaterRuns = undefined;
+  settling.sends.length = 0;
+  settling.onOpening = undefined;
   startTray.fails = false;
   workspaceActor.next = undefined;
 });
@@ -225,14 +266,12 @@ describe("the workspace's start in main", () => {
       logWorkspacePlace: 1,
       openBookmarks: 1,
       openDrafts: 1,
-      settleSentDraftsAtLaunch: 1,
-      settleSentDraftsOnLaterRuns: 1,
+      followAgent: 1,
+      settleSends: 1,
       startAgentCompletionNotifications: 1,
       startAppIconAttention: 1,
       startBrowserExtensions: 1,
       startDeviceStatus: 1,
-      startFinishingAnsweredDrafts: 2,
-      startReplyLinkTitles: 2,
       startRun: 1,
       startSchedules: 1,
       startSendingAskedDrafts: 1,
@@ -240,18 +279,50 @@ describe("the workspace's start in main", () => {
       startTray: 2,
       writeGuidesAs: 1,
     });
+    expect(followed).toEqual([
+      ["drafts", "notifications", "schedules", "link titles", "refusals"],
+    ]);
   });
 
-  it("settles the drafts on a later run of the host by asking that run for each chat's messages, and at launch from the records here", async () => {
+  it("sends a phone's draft again where the run it reached ended, on the chat's own model, marking the turn its phone's each time", async () => {
+    const create = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("The run ended"))
+      .mockResolvedValueOnce({ sessionId: "ses_1" });
+    settling.host = { workspace: { message: { create } } };
+    const { startWorkspace } = await load();
+    await startWorkspace();
+    await asked.options?.send({
+      chatId: "2026-10-14-quiet-dishwashers",
+      draftId: "d1",
+      words: "Which is quietest?",
+    });
+
+    const sent = {
+      fromDraft: "d1",
+      id: "2026-10-14-quiet-dishwashers",
+      prompt: "Which is quietest?",
+    };
+    expect(create.mock.calls).toEqual([[sent], [sent]]);
+    expect(markTurnFromPhone).toHaveBeenCalledTimes(2);
+    expect(unmarkTurnFromPhone).not.toHaveBeenCalled();
+  });
+
+  it("settles the drafts as the workspace's word opens by asking the run up for each chat's messages, and at launch from the records here", async () => {
     const draftMessagesIn = vi.fn(() => Promise.resolve(new Map()));
     settling.host = { internal: { chats: { draftMessagesIn } } };
     const { startWorkspace } = await load();
     await startWorkspace();
-    await settling.onLaterRuns?.(Date.parse("2026-10-14T18:22:04.000Z"));
-    for (const { settle } of settling.atLaunch) {
+    const claimedBefore = Date.parse("2026-10-14T18:22:04.000Z");
+    await settling.onOpening?.(claimedBefore);
+    for (const { settle } of settling.sends) {
       await settle([]);
     }
 
+    expect(settling.sends.map((sends) => sends.claimedBefore)).toEqual([
+      undefined,
+      claimedBefore,
+    ]);
     const [atLaunch, onLaterRun] = settling.rule;
     expect(atLaunch?.messagesIn).toBeUndefined();
     await onLaterRun?.messagesIn?.("2026-10-14-quiet-dishwashers");

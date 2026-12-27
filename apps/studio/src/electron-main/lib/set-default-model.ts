@@ -86,10 +86,3 @@ export async function saveDefaultModelAsPerson(
     ...(standsInFor && { standsInFor }),
   });
 }
-
-/** The model new chats start on. */
-export async function effectiveDefaultModelURI(): Promise<
-  AIGatewayModelURI.Type | undefined
-> {
-  return hostModels().effectiveDefault();
-}

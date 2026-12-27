@@ -13,7 +13,6 @@ export function personDataFromMain({
   WorkspaceInput,
   | "approximateLocation"
   | "browserHasSiteData"
-  | "lookUpSentLinkTitles"
   | "readBrowserSites"
   | "readPersonHistory"
 > {

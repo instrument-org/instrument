@@ -23,8 +23,8 @@ vi.mock("electron", () => ({
   webFrameMain: { fromId: () => undefined },
 }));
 vi.mock("./log", () => ({ log: { info: vi.fn() } }));
-vi.mock("./workspace-browser", () => ({
-  lastBrowserAgentActivity: (targetId: string) => agentAt.get(targetId),
+vi.mock("./agent-work", () => ({
+  lastAgentWork: (targetId: string) => agentAt.get(targetId),
 }));
 
 import { type BrowserEntry } from "./entry";

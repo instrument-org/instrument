@@ -190,6 +190,11 @@ const RegistryEntrySchema = z.object({
        */
       leftAside: z.literal(true).optional().catch(undefined),
       to: z.string().min(1),
+      /**
+       * Set once a launch has found the disk `from` is on away: records still
+       * whole there may have been used on another computer since.
+       */
+      waitedForDisk: z.literal(true).optional().catch(undefined),
     })
     .optional()
     .catch(undefined),

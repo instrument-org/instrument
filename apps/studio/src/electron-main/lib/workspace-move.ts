@@ -521,7 +521,9 @@ const MOVE_FAILURES = 3;
  * everything where it was; after it, the records stay at the target, the
  * stored paths are written there, and whatever of the old folder had not
  * moved stays in it. A launch that finds the records at the target and the
- * old folder's disk away leaves the rest pending and counts no failure.
+ * old folder's disk away leaves the rest pending and counts no failure. Once
+ * a launch has, records still whole in the old folder are left there, by
+ * their own name: the disk may have been used on another computer meanwhile.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -619,6 +621,9 @@ function makeMove({
     // it is only unplugged.
     if ((pointed || placed) && isAway(from)) {
       at = moved;
+      if (!pending.waitedForDisk) {
+        updatePendingMove(userDataDir, workspace.id, { waitedForDisk: true });
+      }
       done.push(
         `left what is still in ${from}, whose disk is not here now; the next launch tries again`,
         ...rewriteStoredPaths({
@@ -776,6 +781,10 @@ function makeMove({
       if (entryExists(fromData)) {
         if (isSameFolder(fromData, toData)) {
           done.push(`left ${fromData}, which is the target's own records`);
+        } else if (pending.waitedForDisk) {
+          done.push(
+            `left ${fromData}, which may have been used on another computer while its disk was away`,
+          );
         } else if (isRecordsOf(fromData, entry.workspaceId)) {
           setAsideSync(fromData);
         } else {
@@ -943,6 +952,7 @@ function updatePendingMove(
     copyMark?: string;
     failures?: number;
     leftAside?: true;
+    waitedForDisk?: true;
   },
 ) {
   updateRegistry(userDataDir, (current) => ({

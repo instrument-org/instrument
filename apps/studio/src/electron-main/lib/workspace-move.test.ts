@@ -740,48 +740,100 @@ describe("finishPendingMove", () => {
     });
   });
 
-  it("waits for the old folder's disk, however many launches it is away, then moves the rest", () => {
-    const disk = path.join(root, "disk");
-    const from = path.join(disk, "Instrument");
-    fs.mkdirSync(disk);
-    fs.renameSync(workspace.path, from);
-    updateRegistry(userDataDir, (registry) => ({
-      ...registry,
-      workspaces: registry.workspaces.map((entry) => ({
-        ...entry,
-        path: from,
-      })),
-    }));
+  describe("with the old folder on a disk that comes and goes", () => {
+    let disk: string;
+    let from: string;
+
+    beforeEach(() => {
+      disk = path.join(root, "disk");
+      from = path.join(disk, "Instrument");
+      fs.mkdirSync(disk);
+      fs.renameSync(workspace.path, from);
+      updateRegistry(userDataDir, (registry) => ({
+        ...registry,
+        workspaces: registry.workspaces.map((entry) => ({
+          ...entry,
+          path: from,
+        })),
+      }));
+      requestMove(picked);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const opened = () =>
+      resolveWorkspace({ pin: undefined, userDataDir }).workspace;
+    const requestMove = (target: string) => {
+      requestWorkspaceMove({ target, userDataDir, workspace: opened() });
+    };
     const launch = () =>
       finishPendingMove({
         temporaryDirs: [],
         userDataDir,
-        workspace: resolveWorkspace({ pin: undefined, userDataDir }).workspace,
+        workspace: opened(),
       });
-    requestWorkspaceMove({
-      target: picked,
-      userDataDir,
-      workspace: { ...workspace, path: from },
+    const unplug = () => {
+      fs.renameSync(disk, `${disk} away`);
+    };
+    const plugIn = () => {
+      fs.renameSync(`${disk} away`, disk);
+    };
+    const pendingMove = () =>
+      readRegistry(userDataDir).workspaces[0]?.pendingMove;
+
+    /** A launch whose disk drops once the records are at the target. */
+    const launchLosingTheDisk = () => {
+      failWhen("renameSync", (entry) => entry === path.join(from, "downloads"));
+      launch();
+      vi.restoreAllMocks();
+      unplug();
+    };
+
+    /** A launch that copies the records across volumes and then fails `at` a rename. */
+    const launchFailingAt = (at: (from: string, to: string) => boolean) => {
+      failWhen(
+        "renameSync",
+        (entry, to) =>
+          entry === workspaceLayout(from).dataDir &&
+          to === workspaceLayout(picked).dataDir,
+        "EXDEV",
+      );
+      failWhen("renameSync", at);
+      launch();
+      vi.restoreAllMocks();
+      unplug();
+    };
+
+    it("waits for the disk, however many launches it is away, then moves the rest", () => {
+      launchLosingTheDisk();
+
+      for (let n = 1; n <= 4; n++) {
+        const { done, workspace: at } = launch();
+        expect(at.path).toBe(picked);
+        expect(done.join("\n")).toContain("the next launch tries again");
+      }
+      plugIn();
+      launch();
+
+      expect(fs.existsSync(path.join(picked, "downloads", "a.zip"))).toBe(true);
+      expect(fs.existsSync(from)).toBe(false);
+      expect(pendingMove()).toBeUndefined();
     });
-    // The disk drops once the records are at the target.
-    failWhen("renameSync", (entry) => entry === path.join(from, "downloads"));
-    launch();
-    vi.restoreAllMocks();
 
-    fs.renameSync(disk, `${disk} away`);
-    for (let n = 1; n <= 4; n++) {
-      const { done, workspace: opened } = launch();
-      expect(opened.path).toBe(picked);
-      expect(done.join("\n")).toContain("the next launch tries again");
-    }
-    fs.renameSync(`${disk} away`, disk);
-    launch();
+    it("leaves records still whole on the disk, which may have been used elsewhere meanwhile", () => {
+      launchFailingAt((_entry, to) => to.includes(".instrument.moved-"));
+      launch();
+      plugIn();
+      const elsewhere = path.join(workspaceLayout(from).chatsDir, "c2");
+      fs.mkdirSync(elsewhere);
+      launch();
 
-    expect(fs.existsSync(path.join(picked, "downloads", "a.zip"))).toBe(true);
-    expect(fs.existsSync(from)).toBe(false);
-    expect(
-      readRegistry(userDataDir).workspaces[0]?.pendingMove,
-    ).toBeUndefined();
+      expect(fs.existsSync(elsewhere)).toBe(true);
+      expect(fs.existsSync(path.join(picked, "downloads", "a.zip"))).toBe(true);
+      expect(pendingMove()).toBeUndefined();
+    });
   });
 
   // The folder that holds a Windows drive is the drive itself.

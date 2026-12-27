@@ -94,7 +94,7 @@ async function freshMain(
 
 /** What the host calls of main here, as it crosses: a row's arguments in, its answer as main stamped it out. */
 type MainOverPort = {
-  config: {
+  services: {
     browser: {
       whenTargetDestroyed: Client<
         Record<never, never>,
@@ -103,8 +103,6 @@ type MainOverPort = {
         Error
       >;
     };
-  };
-  services: {
     hostSetup: {
       startValues: Client<
         Record<never, never>,
@@ -341,10 +339,10 @@ describe("main's side of each run of the host process", () => {
     await settle();
     tracked.length = 0;
 
-    // No browser is in this config, so the call fails once it is in.
+    // No browser is among these services, so the call fails once it is in.
     await first
       .main()
-      ?.config.browser.whenTargetDestroyed({ args: ["tab_1"], signals: [] })
+      ?.services.browser.whenTargetDestroyed({ args: ["tab_1"], signals: [] })
       .catch(() => undefined);
 
     expect(tracked).toEqual([]);

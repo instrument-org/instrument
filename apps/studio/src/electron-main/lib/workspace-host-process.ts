@@ -20,6 +20,7 @@ import {
 import {
   type HostPortGrant,
   type HostClient,
+  type MainRowPath,
   type MainServices,
   type MainState,
 } from "@instrument-org/workspace/workspace-host-protocol";
@@ -71,8 +72,8 @@ export const HOST_LINK_WAIT_MS = ms("2 minutes");
  * The calls a run makes of main that wait for as long as what they watch
  * lives: the shell's whole life, a tab's until it is gone.
  */
-const UNTRACKED_FOR_STALLS = new Set([
-  "config.browser.whenTargetDestroyed",
+const UNTRACKED_FOR_STALLS: ReadonlySet<string> = new Set<MainRowPath>([
+  "services.browser.whenTargetDestroyed",
   "services.shell.exited",
 ]);
 

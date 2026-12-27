@@ -226,21 +226,25 @@ it("lists no models, cached or fresh, until Claude Code's status is known, and a
   await stream.return?.();
 });
 
-it("refreshes an account's expired token before listing its models", async () => {
-  const chatgpt = {
-    apiKey: "token",
+it("lists an account's models with the token its expired one is refreshed to", async () => {
+  let chatgpt = {
+    apiKey: "expired",
     cacheIdentifier: "c",
     id: "c",
     type: "chatgpt-account",
   } as AIGatewayProviderConfig.Type;
-  const refresh = vi.fn(() => Promise.resolve(false));
+  const refresh = vi.fn(() => {
+    chatgpt = { ...chatgpt, apiKey: "fresh" };
+    return Promise.resolve(true);
+  });
   const context = contextWith({ configs: () => [chatgpt, google], refresh });
 
   await call(models.list, undefined, { context });
 
   expect(refresh).toHaveBeenCalledExactlyOnceWith("c");
-  expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
-    mocks.fetchModels.mock.invocationCallOrder[0] ?? 0,
+  expect(mocks.fetchModels).toHaveBeenCalledExactlyOnceWith(
+    [{ ...chatgpt, apiKey: "fresh" }, google],
+    expect.anything(),
   );
 });
 

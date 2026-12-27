@@ -108,11 +108,12 @@ export async function fetchModels(config: ModelListConfig): Promise<{
   models: AIGatewayModel.Type[];
   providers: AIGatewayProviderConfig.Type[];
 }> {
+  await refreshExpired(config, config.getAIProviderConfigs());
+  // Read after the refresh: each connection is a copy, with its token of then.
   const providers = config.getAIProviderConfigs();
   if (providers.length === 0) {
     return { errors: [], hasFailed: false, models: [], providers };
   }
-  await refreshExpired(config, providers);
   const results = await fetchModelResultsForProviders(providers, {
     captureException: config.captureException,
     modelCache: config.modelCache,

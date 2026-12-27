@@ -113,7 +113,7 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### M. Cut-off scheduled runs are lost if the restarted host crashes before `started.start(cutOff)` finishes
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [start-schedules.ts:109](/apps/studio/src/electron-main/schedules/start-schedules.ts#L109), [run-schedules.ts:157](/packages/workspace/src/lib/schedule/run-schedules.ts#L157)
 - What: On host restart, main sends `cutOff` via `await host.internal.schedules.start({ cutOff: takenUp, deviceId })` and immediately deletes every chat in `takenUp` from `cutOff`. On the host, `startScheduler` is synchronous and kicks off `started.start(cutOff)` fire-and-forget; `started.start` must await `listSchedules()` and `lastRunPart(chatId)` before publishing `{ type: "underWay", runs }`. If host run 2 crashes in that window, both `cutOff` and `underWayInRun` in main are empty, so host run 3 never checks or nudges the cut-off run.

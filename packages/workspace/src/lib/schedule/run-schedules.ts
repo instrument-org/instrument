@@ -15,6 +15,8 @@ import { noteRunUnderWay } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
 
 let scheduler: Scheduler | undefined;
+/** The scheduler's start, which has taken up the runs it was given once it settles. */
+let starting: Promise<void> | undefined;
 
 /**
  * Starts running this computer's scheduled chats, as `deviceId`, for as
@@ -22,6 +24,7 @@ let scheduler: Scheduler | undefined;
  * at start, the runs of `cutOff` that a run of the host process that ended
  * had under way taken up, each chat's read again when its settings change, and each
  * run's turn started through the wake queue with a `scheduledRun` part.
+ * Settles once those runs are taken up, which reads each one's chat.
  */
 export function startScheduler({
   cutOff,
@@ -31,9 +34,9 @@ export function startScheduler({
   cutOff: readonly RunUnderWay[];
   deviceId: DeviceId;
   workspaceRef: Workspace;
-}): void {
-  if (scheduler) {
-    return;
+}): Promise<void> {
+  if (starting) {
+    return starting;
   }
   const log = (message: string) => {
     console.info(`[schedules] ${message}`);
@@ -120,9 +123,10 @@ export function startScheduler({
       log(`Could not settle ${id}'s run: ${String(error)}`);
     });
   });
-  started.start(cutOff).catch((error: unknown) => {
+  starting = started.start(cutOff).catch((error: unknown) => {
     log(`Could not start the scheduler: ${String(error)}`);
   });
+  return starting;
 }
 
 /** The computer woke: the scheduler looks at every schedule at once, where it runs. */

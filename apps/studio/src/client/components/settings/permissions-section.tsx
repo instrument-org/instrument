@@ -282,6 +282,60 @@ export function PermissionsSection() {
     );
   };
 
+  const resetDialog = (
+    <AlertDialog onOpenChange={setConfirmingReset} open={confirmingReset}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {`Every folder and app goes back to how it was when you installed ${APP_NAME}, and chats will ask again before using anything you allowed in them.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              reset.mutate(undefined);
+            }}
+            variant="destructive"
+          >
+            Reset
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  if (view.unread) {
+    return (
+      <SettingsPageBody>
+        <SettingsPageHead title="Permissions" />
+        <Alert role="alert" variant="warning-note">
+          <ShieldWarningIcon />
+          <div className="flex gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Your permissions couldn’t be read</p>
+              <p className="text-muted-foreground">
+                Chats can’t use the folders or apps on this computer until you
+                reset permissions.
+              </p>
+            </div>
+            <Button
+              className="self-center"
+              onClick={() => {
+                setConfirmingReset(true);
+              }}
+              size="sm"
+              {...settingAnchor("reset-permissions")}
+            >
+              Reset permissions…
+            </Button>
+          </div>
+        </Alert>
+        {resetDialog}
+      </SettingsPageBody>
+    );
+  }
+
   return (
     <SettingsPageBody>
       <SettingsPageHead title="Permissions">
@@ -498,27 +552,7 @@ export function PermissionsSection() {
           </Button>
         )}
       </div>
-      <AlertDialog onOpenChange={setConfirmingReset} open={confirmingReset}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`Every folder and app goes back to how it was when you installed ${APP_NAME}, and chats will ask again before using anything you allowed in them.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                reset.mutate(undefined);
-              }}
-              variant="destructive"
-            >
-              Reset
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {resetDialog}
       <AlertDialog
         onOpenChange={setConfirmingWithoutAsking}
         open={confirmingWithoutAsking}

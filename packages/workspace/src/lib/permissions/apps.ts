@@ -13,7 +13,8 @@ import {
   readChatPermissions,
   updateChatPermissions,
 } from "./rules";
-import { readPermissionSettings } from "./rules";
+import { PERMISSIONS_UNREAD } from "./permissions-file";
+import { readablePermissionSettings } from "./rules";
 import { PERMISSION_LEVEL_WORDS } from "../screen-words";
 
 const execFileAsync = promisify(execFile);
@@ -48,14 +49,18 @@ export async function appDenied(chatId: ChatId, app: string): Promise<boolean> {
  * from a card, which a closed app never shows, so a grant wins over the rule
  * as a folder's does.
  *
+ * No app is open while the settings can't be read, since one may be closed.
+ *
  * An app's grant covers every route to it: the command that drives it, and
  * any other way the agent acts on the app, which asks here by the app's
  * bundle id.
  */
 async function appReach(chatId: ChatId, app: string): Promise<Level> {
-  const rule = (await readPermissionSettings()).apps.find((known) =>
-    isFor(known, app),
-  );
+  const settings = await readablePermissionSettings();
+  if (settings === undefined) {
+    return "never";
+  }
+  const rule = settings.apps.find((known) => isFor(known, app));
   // An Always allow, given in Settings or from any chat's card, outranks a
   // chat's earlier "Not now".
   if (rule?.level !== "allow" && (await appDenied(chatId, app))) {
@@ -156,6 +161,9 @@ export async function appRefusal(
     return undefined;
   }
   if (level === "never") {
+    if ((await readablePermissionSettings()) === undefined) {
+      return `${app.name} is closed: ${PERMISSIONS_UNREAD}`;
+    }
     return (await appDenied(chatId, app.name)) ||
       (await appDenied(chatId, app.bundleId))
       ? `the person said not now to ${app.name} in this chat. Don't look for another way to use it; say what you skipped without it.`

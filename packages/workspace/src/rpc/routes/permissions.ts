@@ -19,13 +19,15 @@ import {
 } from "../../lib/permissions/places";
 import {
   type PermissionSettings,
-  readPermissionSettings,
+  defaultPermissionSettings,
+  readablePermissionSettings,
   resetPermissionSettings,
   updatePermissionSettings,
 } from "../../lib/permissions/rules";
 import { appBundleId } from "../../lib/permissions/apps";
 import { cloudFolders as readCloudFolders } from "../../lib/permissions/cloud-folders";
 import {
+  type LocationPermissions,
   readLocationPermissions,
   setLocationLevel,
 } from "../../lib/permissions/location";
@@ -94,6 +96,12 @@ const PermissionsViewSchema = z.object({
   /** Whether every chat may have the person's approximate location, asks first, or never does. */
   location: LevelSchema,
   /**
+   * Set while the settings can't be read, when chats use nothing they could
+   * close and only a reset helps; the rest of the view is then a new
+   * install's.
+   */
+  unread: z.literal(true).optional(),
+  /**
    * Whether every rule is still a new install's, in Settings and in every
    * chat and project, so there is nothing for a reset to undo.
    */
@@ -101,10 +109,13 @@ const PermissionsViewSchema = z.object({
 });
 
 async function view(
-  settings: PermissionSettings,
+  read: PermissionSettings | undefined,
 ): Promise<z.output<typeof PermissionsViewSchema>> {
+  const settings = read ?? defaultPermissionSettings();
   const home = os.homedir();
-  const location = await readLocationPermissions();
+  const location: LocationPermissions = read
+    ? await readLocationPermissions()
+    : { chats: {}, level: "ask" };
   const places = placePaths(home);
   return {
     alwaysOpen: {
@@ -128,7 +139,9 @@ async function view(
     })),
     dangerouslyAllowEveryFolder: settings.dangerouslyAllowEveryFolder,
     location: location.level,
+    ...(read === undefined && { unread: true }),
     untouched:
+      read !== undefined &&
       location.level === "ask" &&
       Object.keys(location.chats).length === 0 &&
       settings.apps.length === 0 &&
@@ -152,7 +165,7 @@ const DID_OF_LEVEL = {
 /** Settings › Permissions as the page draws it. */
 const get = base
   .output(PermissionsViewSchema)
-  .handler(async () => view(await readPermissionSettings()));
+  .handler(async () => view(await readablePermissionSettings()));
 
 /**
  * What macOS keeps the app out of among what the person allowed, for
@@ -167,7 +180,8 @@ const macos = base
     if (process.platform !== "darwin") {
       return { apps: [], folders: [] };
     }
-    const allowed = (await readPermissionSettings()).apps.filter(
+    const settings = await readablePermissionSettings();
+    const allowed = (settings?.apps ?? []).filter(
       (app) => app.level === "allow",
     );
     const refused = await Promise.all(
@@ -262,7 +276,8 @@ const removeFolder = base
 /** Puts every rule back as a new install has it, in Settings and in every chat. */
 const reset = base.output(PermissionsViewSchema).handler(async () => {
   // What the chats answered goes with their rules; History keeps it.
-  await keepAnswersOf(Object.keys((await readPermissionSettings()).chats));
+  const settings = await readablePermissionSettings();
+  await keepAnswersOf(Object.keys(settings?.chats ?? {}));
   const updated = await resetPermissionSettings();
   recordAction({ did: "reset", kind: "permission" });
   return view(updated);
@@ -331,7 +346,7 @@ const setLocation = base
       name: "Approximate location",
       value: PERMISSION_LEVEL_WORDS[input.level],
     });
-    return view(await readPermissionSettings());
+    return view(await readablePermissionSettings());
   });
 
 /** Removes an app's rule, so the agent asks about it again. */

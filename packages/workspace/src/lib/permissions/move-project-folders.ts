@@ -11,7 +11,8 @@ import {
 } from "../chat/project-file";
 import { readJsonRecordSync, updateJsonRecordSync } from "../json-record-file";
 import { rewriteFileSync } from "../rewrite-file";
-import { permissionSettingsOf, permissionsFileIn } from "./rules";
+import { permissionSettingsOf } from "./rules";
+import { permissionsFileIn } from "./permissions-file";
 import { addedProjectFolders } from "./project-folders";
 
 /**

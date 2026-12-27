@@ -161,6 +161,22 @@ export function updateJsonRecordSync(
   return next;
 }
 
+/**
+ * Renames a file that is there and will not read as a JSON object to
+ * `<file>.unreadable-<ms>`, for a person who asked to start it again; a file
+ * that reads, or is not there, is left as it is.
+ */
+export function setAsideUnreadableRecord(file: string): Promise<void> {
+  return enqueue(file, async () => {
+    if ((await readJsonRecord(file)).kind === "unreadable") {
+      await renameWhenAllowed(
+        file,
+        `${file}.unreadable-${Date.now().toString()}`,
+      );
+    }
+  });
+}
+
 function isBusy(error: unknown): boolean {
   return (
     error instanceof Error &&

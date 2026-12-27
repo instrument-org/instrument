@@ -30,6 +30,8 @@ import {
 } from "../model-text/commands/app-command";
 import { sessionRole } from "../lib/chat/children";
 import { chatRules } from "../lib/permissions/chat-rules";
+import { PERMISSIONS_UNREAD_WHY } from "../lib/permissions/permissions-file";
+import { readablePermissionSettings } from "../lib/permissions/rules";
 import { folderAsk } from "../lib/permissions/rules-fs";
 import { hostPathOf, shellPath } from "../lib/workspace-fs-layout";
 import { WINDOW_ID } from "../schemas/window-id";
@@ -332,6 +334,14 @@ async function appToAsk(
     };
   }
   if (level === "never") {
+    if ((await readablePermissionSettings()) === undefined) {
+      return {
+        inSettings: true,
+        message: (await appRefusal(chatId, app, undefined)) ?? "",
+        state: "refused",
+        why: PERMISSIONS_UNREAD_WHY,
+      };
+    }
     const saidNotNow =
       (await appDenied(chatId, app.name)) ||
       (await appDenied(chatId, app.bundleId));

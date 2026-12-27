@@ -33,7 +33,7 @@ vi.mock(import("./projects"), async (importOriginal) => ({
 }));
 vi.mock(import("../permissions/rules"), async (importOriginal) => ({
   ...(await importOriginal()),
-  readPermissionSettings: () =>
+  readablePermissionSettings: () =>
     Promise.resolve({
       apps: [],
       chats: {},

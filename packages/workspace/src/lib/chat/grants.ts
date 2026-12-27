@@ -1,6 +1,6 @@
 import {
   type ChatGrant,
-  readChatPermissions,
+  readablePermissionSettings,
   updateChatPermissions,
 } from "../permissions/rules";
 import { type ChatId } from "../../schemas/chat-id";
@@ -11,11 +11,12 @@ import { getCurrentDate } from "../get-current-date";
  * The folders granted in a chat, oldest first.
  *
  * Kept on this computer rather than in the chat, since every one of them
- * names a folder here; see `chats` in the permission settings.
+ * names a folder here; see `chats` in the permission settings. None while
+ * those can't be read, when they open nothing.
  */
 export async function chatGrants(chatId: ChatId): Promise<ChatGrant[]> {
-  const held = await readChatPermissions(chatId);
-  return held.grants;
+  const settings = await readablePermissionSettings();
+  return settings?.chats[chatId]?.grants ?? [];
 }
 
 /**

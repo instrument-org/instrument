@@ -34,7 +34,7 @@ import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
 import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
-import { readPermissionSettings } from "../permissions/rules";
+import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
@@ -711,8 +711,8 @@ async function otherChatsAllowing(
   if (on !== "folder" && on !== "app") {
     return 0;
   }
-  const { chats } = await readPermissionSettings();
-  return Object.entries(chats).filter(
+  const settings = await readablePermissionSettings();
+  return Object.entries(settings?.chats ?? {}).filter(
     ([id, held]) =>
       id !== chatId &&
       (on === "folder"

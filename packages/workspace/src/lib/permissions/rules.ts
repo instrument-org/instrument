@@ -1,4 +1,3 @@
-import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { lstatSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,10 +16,16 @@ import {
   withoutShellEscapes,
   withoutTrailingDots,
 } from "../host-path";
-import { readJsonRecord, updateJsonRecord } from "../json-record-file";
+import { TypedError } from "../errors";
+import { updateJsonRecord } from "../json-record-file";
 import { type Asker } from "../chat/asks";
-import { workspaceMachineDir } from "../workspace-machine-dir";
 import { forgetChatLocation, resetLocationPermissions } from "./location";
+import {
+  PERMISSIONS_UNREAD,
+  permissionsFile,
+  readPermissionsFile,
+  setAsideUnreadablePermissions,
+} from "./permissions-file";
 import {
   appFolderParents,
   type Level,
@@ -83,9 +88,12 @@ function readableEntries<T extends z.ZodType>(entry: T) {
     );
 }
 
+/** A rule's level as kept, one this build doesn't know read as Not allowed. */
+const KeptLevelSchema = LevelSchema.catch("never");
+
 const PlaceLevelsSchema = z.partialRecord(
   PlaceIdSchema.exclude(["output"]),
-  LevelSchema,
+  KeptLevelSchema,
 );
 
 export const ChatPermissionsSchema = z.object({
@@ -118,14 +126,14 @@ const PermissionSettingsShape = z.object({
     z.object({
       addedAt: z.coerce.date(),
       bundleId: z.string().optional(),
-      level: LevelSchema,
+      level: KeptLevelSchema,
       name: z.string().min(1),
     }),
   ).default([]),
   folders: readableEntries(
     z.object({
       addedAt: z.coerce.date(),
-      level: LevelSchema,
+      level: KeptLevelSchema,
       path: AbsolutePathSchema,
     }),
   ).default([]),
@@ -207,29 +215,40 @@ const PermissionSettingsSchema = z.preprocess(
 
 export type PermissionSettings = z.output<typeof PermissionSettingsSchema>;
 
-/**
- * Where Settings › Permissions is kept: on this computer's side of the
- * workspace, since its folder rules name this computer's paths.
- */
-function permissionsFile(): string {
-  return permissionsFileIn(workspaceMachineDir());
-}
-
-/** The same file for a machine folder named outright, for the launch's steps. */
-export function permissionsFileIn(machineDir: string): string {
-  return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.permissions);
-}
-
 /** Settings › Permissions from a record, for the launch steps that read the file themselves. */
 export function permissionSettingsOf(record: unknown): PermissionSettings {
   return PermissionSettingsSchema.parse(record);
 }
 
+/**
+ * Settings › Permissions, to decide by. Throws while the file can't be read,
+ * since what it closes is then unknown, with the reason the agent is told.
+ */
 export async function readPermissionSettings(): Promise<PermissionSettings> {
-  const read = await readJsonRecord(permissionsFile());
-  return PermissionSettingsSchema.parse(
-    read.kind === "read" ? read.record : {},
-  );
+  const settings = await readablePermissionSettings();
+  if (settings === undefined) {
+    throw new TypedError.FileSystem(PERMISSIONS_UNREAD);
+  }
+  return settings;
+}
+
+/**
+ * Settings › Permissions, or undefined while the file can't be read: for the
+ * rules, which then open nothing it could close (`Rules.unread`), and for
+ * lists that open nothing themselves.
+ */
+export async function readablePermissionSettings(): Promise<
+  PermissionSettings | undefined
+> {
+  const read = await readPermissionsFile();
+  return read.kind === "unreadable"
+    ? undefined
+    : PermissionSettingsSchema.parse(read.kind === "read" ? read.record : {});
+}
+
+/** Every rule as a new install has it. */
+export function defaultPermissionSettings(): PermissionSettings {
+  return PermissionSettingsSchema.parse({});
 }
 
 export async function updatePermissionSettings(
@@ -245,13 +264,15 @@ export async function updatePermissionSettings(
  * Every rule as a new install has it: the places at their defaults, none of
  * the person's own folders or apps, location back to Ask first, asking
  * switched back on, and nothing allowed or refused in any chat or granted
- * under any project, so each chat asks again.
+ * under any project, so each chat asks again. A file that can't be read is
+ * kept beside the new one, under another name.
  */
 export async function resetPermissionSettings(): Promise<PermissionSettings> {
+  await setAsideUnreadablePermissions();
   let chats: string[] = [];
   const reset = await updatePermissionSettings((settings) => {
     chats = Object.keys(settings.chats);
-    return PermissionSettingsSchema.parse({});
+    return defaultPermissionSettings();
   });
   await resetLocationPermissions();
   for (const chatId of chats) {
@@ -372,6 +393,12 @@ export interface Rules {
   home: string;
   rules: Rule[];
   dangerouslyAllowEveryFolder: boolean;
+  /**
+   * Set while Settings › Permissions can't be read, when what the person
+   * closed is unknown: only the app's own rules open anything, and no
+   * program runs.
+   */
+  unread?: true;
 }
 
 /**
@@ -385,7 +412,7 @@ export function rulesFor({
   extraReadOnly = [],
   grants = [],
   home = os.homedir(),
-  settings,
+  settings: given,
 }: {
   /** Folders the person said not now to in this chat. */
   denials?: readonly string[];
@@ -400,8 +427,10 @@ export function rulesFor({
   extraReadOnly?: readonly string[];
   grants?: readonly ChatGrant[];
   home?: string;
-  settings: PermissionSettings;
+  /** Undefined while they can't be read (`Rules.unread`). */
+  settings: PermissionSettings | undefined;
 }): Rules {
+  const settings = given ?? defaultPermissionSettings();
   const rules: Rule[] = [];
   // A program that looks its home up in the user database (ssh does) finds
   // the account's, which is not `home` when HOME points elsewhere, as it
@@ -409,7 +438,7 @@ export function rulesFor({
   const accountHome = os.userInfo().homedir;
   const homes =
     accountHome && accountHome !== home ? [home, accountHome] : [home];
-  if (homes.length > 1) {
+  if (homes.length > 1 && given !== undefined) {
     rules.push({ level: "readOnly", path: accountHome, source: "system" });
   }
   for (const each of homes) {
@@ -450,6 +479,7 @@ export function rulesFor({
     home,
     rules,
     dangerouslyAllowEveryFolder: settings.dangerouslyAllowEveryFolder,
+    ...(given === undefined && { unread: true }),
   };
 }
 
@@ -518,6 +548,8 @@ export interface Reach {
   rule?: Rule;
   /** Set for a path through an NTFS stream, which no rule opens. */
   stream?: true;
+  /** Set for a path closed because the person's own rules can't be read (`Rules.unread`). */
+  unread?: true;
 }
 
 const SOURCE_RANK = {
@@ -581,7 +613,8 @@ export function levelAllowingEveryFolder<L extends Access>(
  * without them, and a path through an NTFS stream, which is a second name
  * for a file or folder, is closed. A spelling of the app's own data with a
  * shell's escapes left in is the app's own data too, closed rather than
- * asked for.
+ * asked for. While the person's rules can't be read, only the app's own open
+ * anything.
  */
 export function reachOf(
   rules: Rules,
@@ -627,6 +660,9 @@ export function reachOf(
     ) {
       best = { depth: held, rule };
     }
+  }
+  if (rules.unread && best?.rule.source !== "system") {
+    return { level: "never", unread: true };
   }
   // An allow on a folder that holds the home folder (a temp folder holding
   // a test's planted home) opens nothing in the home to change, as the

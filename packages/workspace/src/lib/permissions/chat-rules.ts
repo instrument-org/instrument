@@ -7,15 +7,13 @@ import { type StoreId } from "../../schemas/store-id";
 import { type MountedFolder } from "../../schemas/mounted-folder";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { folderReach } from "../chat/folder-reach";
-import { chatGrants } from "../chat/grants";
 import { FFMPEG_DIR } from "../ffmpeg";
-import { chatDenials } from "./denials";
 import { type NativeReach } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
 import { skillSourceRoots } from "../skills";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
-import { readPermissionSettings, type Rules, rulesFor } from "./rules";
+import { readablePermissionSettings, type Rules, rulesFor } from "./rules";
 
 /**
  * The rules one chat's shell is held to: Settings › Permissions, the chat's
@@ -37,6 +35,8 @@ export async function chatRules({
   sessionId?: StoreId.Session;
 }): Promise<Rules> {
   const home = os.homedir();
+  const settings = await readablePermissionSettings();
+  const held = chatId === WINDOW_ID ? undefined : settings?.chats[chatId];
   const rules = rulesFor({
     extraAllows: Object.values(folders)
       .map((folder) => folder.path)
@@ -46,12 +46,12 @@ export async function chatRules({
     extraReadOnly: skillSourceRoots(getWorkspaceConfig())
       .filter((root) => root.readOnly)
       .map((root) => root.dir),
-    denials: (await chatDenials(chatId))
+    denials: (held?.denials ?? [])
       .filter((denial) => denial.kind === "folder")
       .map((denial) => denial.target),
-    grants: chatId === WINDOW_ID ? [] : await chatGrants(chatId),
+    grants: held?.grants ?? [],
     home,
-    settings: await readPermissionSettings(),
+    settings,
   });
   return sessionId
     ? {

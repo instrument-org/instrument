@@ -38,6 +38,7 @@ import {
 } from "./rules";
 import { PERMISSION_LEVEL_WORDS } from "../screen-words";
 import { TOOL_NAMES } from "../../tools/name";
+import { PERMISSIONS_UNREAD, PERMISSIONS_UNREAD_WHY } from "./permissions-file";
 import { placePaths } from "./places";
 
 /**
@@ -282,6 +283,9 @@ function homeRefusal(
  */
 function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
   const rule = reach.rule;
+  if (reach.unread) {
+    return { inSettings: true, why: PERMISSIONS_UNREAD_WHY };
+  }
   if (reach.stream) {
     return {};
   }
@@ -309,11 +313,14 @@ function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
 
 /**
  * What the agent reads about a path the rules never open to it this way,
- * by why: a path through an NTFS stream, the person's not now in this chat, a folder only read, a file
+ * by why: the person's rules can't be read, a path through an NTFS stream, the person's not now in this chat, a folder only read, a file
  * that runs when they log in, or a place closed in Settings. Only the last
  * is something a setting changes, so only it sends the person there.
  */
 export function closedNote(reach: Reach, shown: string): string {
+  if (reach.unread) {
+    return `${shown} is closed: ${PERMISSIONS_UNREAD}`;
+  }
   if (reach.stream) {
     return `${shown} names a file or folder by one of its streams (the part after a ":"), a second name no rule opens. Use its own path.`;
   }

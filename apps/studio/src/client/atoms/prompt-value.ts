@@ -11,17 +11,24 @@ import {
   keepNewChatBoxAtom,
   newChatBoxesAtom,
   newChatWordsKey,
+  screenOfTab,
 } from "@/client/drafts/new-chat-box";
 import { flushWords, settleWords } from "@/client/drafts/settle-words";
-import { draftsAtom, updateDraftAtom } from "@/client/drafts/store";
+import {
+  applyDraftOpsAtom,
+  draftsAtom,
+  updateDraftAtom,
+} from "@/client/drafts/store";
+import { type Draft, isOnItsWay } from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { appendDictatedText } from "@/client/lib/dictation-text";
 import { keptByIdAtom, withKept } from "@/client/lib/kept-by-id";
 import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { dictatedToken } from "@instrument-org/shared/dictated-text";
-import { atom } from "jotai";
+import { atom, type Getter } from "jotai";
 import { atomFamily } from "jotai/utils";
 import { isEqual } from "radashi";
+import { ulid } from "ulid";
 import { z } from "zod";
 
 // A composer writes into one of four things:
@@ -68,6 +75,28 @@ const transientWordsAtom = keptByIdAtom(
   z.string(),
 );
 
+/** The draft a composer writes into, while there is one. A transient composer has none. */
+function draftWritten(get: Getter, key: PromptDraftKey): Draft | undefined {
+  switch (key.scope) {
+    case "chat": {
+      return replyInBox(get(draftsAtom), get(chatBoxesAtom), key.chatId);
+    }
+    case "draft": {
+      return get(draftsAtom).find((draft) => draft.id === key.draftId);
+    }
+    case "newChat": {
+      return draftInNewChatBox(
+        get(draftsAtom),
+        get(newChatBoxesAtom),
+        key.tabId,
+      );
+    }
+    case "transient": {
+      return undefined;
+    }
+  }
+}
+
 /**
  * The words a composer's draft has, as last written: what a composer starts
  * from as it mounts, and what is added to when no composer is mounted. The
@@ -75,31 +104,11 @@ const transientWordsAtom = keptByIdAtom(
  */
 export const storedWordsAtom = atomFamily(
   (key: PromptDraftKey) =>
-    atom((get) => {
-      switch (key.scope) {
-        case "chat": {
-          return (
-            replyInBox(get(draftsAtom), get(chatBoxesAtom), key.chatId)
-              ?.words ?? ""
-          );
-        }
-        case "draft": {
-          return (
-            get(draftsAtom).find((draft) => draft.id === key.draftId)?.words ??
-            ""
-          );
-        }
-        case "newChat": {
-          return (
-            draftInNewChatBox(get(draftsAtom), get(newChatBoxesAtom), key.tabId)
-              ?.words ?? ""
-          );
-        }
-        case "transient": {
-          return get(transientWordsAtom)[key.id] ?? "";
-        }
-      }
-    }),
+    atom((get) =>
+      key.scope === "transient"
+        ? (get(transientWordsAtom)[key.id] ?? "")
+        : (draftWritten(get, key)?.words ?? ""),
+    ),
   isEqual,
 );
 
@@ -221,6 +230,117 @@ export const appendToPromptAtom = atom(
     editor.insertText(text);
   },
 );
+
+/** What a take was spoken into: a composer, and the draft it was writing into as the take began. */
+export interface SpokenInto {
+  /** Absent for a composer writing into no draft yet. */
+  draftId?: string;
+  key: PromptDraftKey;
+  /** When the take began: a draft its composer has made since is the take's too. */
+  startedAt: number;
+}
+
+/** What a take beginning now in a composer is spoken into. */
+export const spokenIntoAtom = atom(
+  null,
+  (get, _set, key: PromptDraftKey): SpokenInto => {
+    // Words typed a moment before are the draft's by now, or make it.
+    flushWords(draftKeyString(key));
+    const draftId = draftWritten(get, key)?.id;
+    return {
+      ...(draftId === undefined ? {} : { draftId }),
+      key,
+      startedAt: Date.now(),
+    };
+  },
+);
+
+/**
+ * Where a take's words go as they land: its composer, while that writes into
+ * the draft it did as the take began, or one it has made since; else that
+ * draft, wherever it is. With that draft gone, or none there yet, and the
+ * composer writing into another by now, nowhere there is: they need a draft
+ * of their own. A new chat sent since has them in its chat's box.
+ */
+function placeOfTake(
+  get: Getter,
+  { draftId, key, startedAt }: SpokenInto,
+): PromptDraftKey | undefined {
+  if (key.scope === "draft" || key.scope === "transient") {
+    return key;
+  }
+  const written = draftWritten(get, key);
+  const inBox = written && !isOnItsWay(written) ? written : undefined;
+  if (draftId !== undefined && inBox?.id !== draftId) {
+    const spokenFor = get(draftsAtom).find((draft) => draft.id === draftId);
+    if (spokenFor !== undefined && !isOnItsWay(spokenFor)) {
+      return keyWriting(get, draftId);
+    }
+  }
+  if (inBox !== undefined) {
+    return inBox.id === draftId || inBox.createdAt >= startedAt
+      ? key
+      : undefined;
+  }
+  const screen = key.scope === "newChat" ? screenOfTab(key.tabId) : undefined;
+  if (screen?.kind === "chat") {
+    return { chatId: screen.chat, scope: "chat" };
+  }
+  return screen === undefined || screen.kind === "inbox" ? key : undefined;
+}
+
+/** Whether a take's words would land in the composer it was spoken into, as it is now. */
+export const landsInItsBoxAtom = atom(
+  null,
+  (get, _set, spoken: SpokenInto): boolean => {
+    const place = placeOfTake(get, spoken);
+    return (
+      place !== undefined &&
+      draftKeyString(place) === draftKeyString(spoken.key)
+    );
+  },
+);
+
+/** Where a take's words go as they land ({@link placeOfTake}), with a draft made for them where they need one. */
+export const landingKeyAtom = atom(
+  null,
+  (get, set, spoken: SpokenInto): PromptDraftKey => {
+    const place = placeOfTake(get, spoken);
+    if (place !== undefined) {
+      return place;
+    }
+    const { key } = spoken;
+    const now = Date.now();
+    const projectId =
+      key.scope === "newChat"
+        ? get(newChatBoxesAtom)[key.tabId]?.projectId
+        : undefined;
+    const draft: Draft = {
+      ...(key.scope === "chat" && { chatId: key.chatId }),
+      createdAt: now,
+      id: ulid(),
+      ...(projectId !== undefined && { projectId }),
+      updatedAt: now,
+      words: "",
+    };
+    // Kept, since no tab names it.
+    void set(applyDraftOpsAtom, [
+      { draft, type: "create" },
+      { id: draft.id, type: "keep" },
+    ]);
+    return { draftId: draft.id, scope: "draft" };
+  },
+);
+
+/** The composer writing into a draft: a new chat's, in the tab it is open in, or its own. */
+function keyWriting(get: Getter, draftId: string): PromptDraftKey {
+  const tab = Object.entries(get(newChatBoxesAtom)).find(
+    ([, box]) => box?.draftId === draftId,
+  );
+  return tab
+    ? { scope: "newChat", tabId: tab[0] }
+    : { draftId, scope: "draft" };
+}
 
 /**
  * Dictated words for a draft: at the end, after a space on its last line,

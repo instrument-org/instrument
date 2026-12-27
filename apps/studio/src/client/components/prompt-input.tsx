@@ -144,10 +144,14 @@ import { featuresAtom } from "../atoms/features";
 import {
   appendDictationToPromptAtom,
   draftKeyString,
+  landingKeyAtom,
+  landsInItsBoxAtom,
   type PromptDraftKey,
   promptDraftRefAtom,
   releasePromptDraftRefAtom,
   removeTransientDraftAtom,
+  spokenIntoAtom,
+  type SpokenInto,
 } from "../atoms/prompt-value";
 import { useComposerWords } from "../drafts/use-composer-words";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
@@ -496,6 +500,13 @@ export const PromptInput = ({
   useLayoutEffect(() => {
     shownDraft.current = draftKeyed;
   });
+  const speakInto = useSetAtom(spokenIntoAtom);
+  const landingKey = useSetAtom(landingKeyAtom);
+  const landsInItsBox = useSetAtom(landsInItsBoxAtom);
+  // What the take under way was spoken into, and whether its words landed in
+  // this box: only then does a Send that waited for them go.
+  const spokenInto = useRef<SpokenInto>({ key: draftKey, startedAt: 0 });
+  const landedHere = useRef(false);
   // The words land in this composer's own editor while it still shows the
   // draft it was recording for, since another tab can show that draft in an
   // editor of its own. Finished even if the composer goes away mid-recording:
@@ -503,12 +514,15 @@ export const PromptInput = ({
   const dictation = useDictation({
     finishOnUnmount: true,
     onText: (text) => {
+      const key = landingKey(spokenInto.current);
       const editor = promptEditorRef.current;
-      if (editor && shownDraft.current === draftKeyed) {
+      landedHere.current =
+        editor !== null && shownDraft.current === draftKeyString(key);
+      if (editor && landedHere.current) {
         editor.appendDictation(text);
         return;
       }
-      appendDictation({ key: draftKey, text });
+      appendDictation({ key, text });
     },
     surface: "composer",
   });
@@ -613,6 +627,14 @@ export const PromptInput = ({
   // Escape, which would stop the chat instead.
   const cancelable =
     dictation.phase.kind === "recording" || dictation.phase.kind === "starting";
+  const noteTake = useEffectEvent(() => {
+    spokenInto.current = speakInto(draftKey);
+  });
+  useEffect(() => {
+    if (cancelable) {
+      noteTake();
+    }
+  }, [cancelable]);
   const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const { target } = event;
     if (
@@ -1305,7 +1327,7 @@ export const PromptInput = ({
   };
 
   // Enter pressed while recording waits for the words, then sends them with
-  // whatever else is in the box. It goes on the render that has them, since
+  // whatever else is in the box, where they landed in it. It goes on the render that has them, since
   // the send reads the draft as rendered.
   const sendWhenLanded = useRef<{ how: SendHow }>(undefined);
   const submitLanded = useEffectEvent((how: SendHow) => {
@@ -1328,9 +1350,21 @@ export const PromptInput = ({
         break;
       }
       case "land-then-send": {
+        // The box has moved on from what the take was spoken into, so its
+        // words go there and the send is of what the box has.
+        if (
+          draftKeyString(spokenInto.current.key) !== draftKeyed ||
+          !landsInItsBox(spokenInto.current)
+        ) {
+          dictation.stop();
+          handleSubmit(how);
+          break;
+        }
         dictation.stop({
           onLanded: () => {
-            sendWhenLanded.current = { how };
+            if (landedHere.current) {
+              sendWhenLanded.current = { how };
+            }
           },
         });
         break;

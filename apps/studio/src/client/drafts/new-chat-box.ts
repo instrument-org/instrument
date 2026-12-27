@@ -140,10 +140,15 @@ export function closingNewChat(
   };
 }
 
+/** The screen a new chat's tab shows, by the address its router is at now: one sent became its chat. */
+export function screenOfTab(tabId: string) {
+  const href = getGroupTabRouter(tabId)?.history.location.href;
+  return href === undefined ? undefined : matchScreen(href);
+}
+
 /** The project whose page a tab is, by the address its router is at now. */
 function projectPageOfTab(tabId: string): string | undefined {
-  const href = getGroupTabRouter(tabId)?.history.location.href;
-  const screen = href === undefined ? undefined : matchScreen(href);
+  const screen = screenOfTab(tabId);
   return screen?.kind === "inbox" ? screen.project : undefined;
 }
 

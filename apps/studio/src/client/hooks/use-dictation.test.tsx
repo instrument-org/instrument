@@ -706,14 +706,14 @@ describe("useDictation", () => {
     );
   });
 
-  it("still sends after Try Again when Send ended the take", async () => {
+  it("lands without sending after Try Again when Send ended the take", async () => {
     mocks.open.mockResolvedValue(fakeCapture());
     mocks.transcribe.mockResolvedValueOnce({
       failure: { kind: "connection" },
       ok: false,
     });
     const sent = vi.fn();
-    const { result } = setup();
+    const { onText, result } = setup();
     await startRecording(result);
 
     act(() => {
@@ -722,13 +722,13 @@ describe("useDictation", () => {
     await waitFor(() => {
       expect(mocks.toast.error).toHaveBeenCalled();
     });
-    expect(sent).not.toHaveBeenCalled();
     act(() => {
       toastOptions(mocks.toast.error.mock.calls[0]).action.onClick();
     });
     await waitFor(() => {
-      expect(sent).toHaveBeenCalledTimes(1);
+      expect(onText).toHaveBeenCalledWith("Hello there.");
     });
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it("keeps a take billing refused, offers its upgrade, and Try Again sends it", async () => {

@@ -66,6 +66,8 @@ export interface AppTestReport {
   keyRefused?: boolean;
   passed: boolean;
   slug: string;
+  /** How many tools an MCP app's server listed. */
+  toolCount?: number;
 }
 
 interface AppTestCheck {
@@ -117,9 +119,9 @@ export async function runAppTest({
   signal: AbortSignal;
   slug: string;
   /**
-   * Keys to test in place of the stored ones, on a connected app: one that
-   * fails leaves the connection as it stands, since the stored keys are the
-   * ones it still has.
+   * Keys to test in place of the stored ones. How they do leaves the
+   * connection as it stands, since the stored keys are the ones the app still
+   * has: a caller that keeps one that passed records it.
    */
   trying?: GivenKey[];
 }): Promise<AppTestReport> {
@@ -545,21 +547,24 @@ export async function runAppTest({
     const connection = await recordConnection(slug, (current) =>
       isStill() ? patch(current) : undefined,
     );
-    return connection === undefined
-      ? {
-          checks: [
-            ...result.checks,
-            {
-              name: "credential",
-              ...failure(
-                "This app’s key or sign-in changed during the test. Test it again.",
-              ),
-            },
-          ],
-          passed: false,
-          slug,
-        }
-      : result;
+    return connection === undefined ? dropped(result) : result;
+  }
+
+  /** `result` as a failure, since it is about a key or sign-in the app no longer has. */
+  function dropped(result: AppTestReport): AppTestReport {
+    return {
+      checks: [
+        ...result.checks,
+        {
+          name: "credential",
+          ...failure(
+            "This app’s key or sign-in changed during the test. Test it again.",
+          ),
+        },
+      ],
+      passed: false,
+      slug,
+    };
   }
 
   /** A command is connected by its steps alone; any app waits on the ones not done, `doubted` among them. */
@@ -641,15 +646,15 @@ export async function runAppTest({
       ...tested,
       ...(account !== undefined && { account }),
       ...(keyRefused && { keyRefused }),
+      ...(toolCount !== undefined && { toolCount }),
     };
-    if (trying && !result.passed) {
-      return result;
+    if (trying) {
+      return result.passed && !isStill() ? dropped(result) : result;
     }
     if (result.passed) {
       return recorded(result, (current) => ({
-        // A name the person or a chat gave stays; a key tried in another's
-        // place is not the app's until its caller keeps it.
-        ...((trying ?? current?.account) === undefined &&
+        // A name the person or a chat gave stays.
+        ...(current?.account === undefined &&
           account !== undefined && { account }),
         connectedAt: Date.now(),
         error: undefined,

@@ -123,7 +123,7 @@ An address is an exact https origin on another computer (`keyAddress`): plain ht
 
 The person allows an address in one of two ways. A key's field names every address the directory lists for the API, on the service's site or not, and saving the key keeps them with it; main refuses a key whose card did not show one of them. Or `connect_app` asks about further `addresses` of a connected app: a card naming the key and each address whole, with Allow and nothing to paste, which main takes only for the origin the card showed the key going to (`allowKeyHosts`). Not now is kept on the card and in the connection's `declinedHosts`, on this computer alone, and changes nothing else of the app.
 
-A key pasted over a saved one is tested before it is kept, so one the service refuses replaces nothing (`setCredential`, `replaceCredential`).
+A key pasted over a saved one is tested before it is kept, so one the service refuses replaces nothing, and the app is recorded as connected with it only once it is kept (`setCredential`, `replaceCredential`).
 
 ## Soft layer
 

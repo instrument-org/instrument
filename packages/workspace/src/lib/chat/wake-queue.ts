@@ -211,6 +211,11 @@ export function hasWakeOnItsWay(chatId: ChatId): boolean {
   return false;
 }
 
+/** The chats with a wake on its way (`hasWakeOnItsWay`). */
+export function chatsWithWakeOnItsWay(): ChatId[] {
+  return [...onItsWay.keys()].filter((chatId) => hasWakeOnItsWay(chatId));
+}
+
 /**
  * Counts something toward the chat's wake being on its way until the
  * returned release is called, which is safe to call twice. The chat's row

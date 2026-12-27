@@ -1947,6 +1947,7 @@ export class ChatRecords {
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {
         publisher.publish("sessions.cutOff", {
+          at: now,
           id: chat.id,
           sessionIds: cutOff,
         });

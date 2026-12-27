@@ -994,6 +994,7 @@ describe("what a task has used", () => {
       "is cut off by the app closing",
       (chatId: ChatId, sessionId: StoreId.Session) => {
         publisher.publish("sessions.cutOff", {
+          at: new Date(),
           id: chatId,
           sessionIds: [sessionId],
         });
@@ -1330,6 +1331,7 @@ describe("a task a crash cut off", () => {
     // As the store's open-time sweep names what it settled, the chat's own
     // session among them.
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: chatId,
       sessionIds: [chatSession, taskSession],
     });
@@ -1405,6 +1407,7 @@ describe("a task a crash cut off", () => {
     );
 
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: chatId,
       sessionIds: [taskSession],
     });
@@ -1437,6 +1440,35 @@ describe("a task a crash cut off", () => {
     });
   });
 
+  it("is left as it is where it was sent more before the note was written", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const at = new Date();
+    await vi.waitFor(() => {
+      expect(Date.now()).toBeGreaterThan(at.getTime());
+    });
+    await taskTurn(chatId, taskSession, "Carrying on.");
+    publisher.publish("sessions.cutOff", {
+      at,
+      id: chatId,
+      sessionIds: [taskSession],
+    });
+    // Behind it in the same queue.
+    const { chatId: other, taskSession: otherTask } = await chatWithTask();
+    publisher.publish("sessions.cutOff", {
+      at: new Date(),
+      id: other,
+      sessionIds: [otherTask],
+    });
+    await vi.waitFor(async () => {
+      expect(await notesIn(other)).toHaveLength(1);
+    }, 5000);
+
+    expect(await notesIn(chatId)).toEqual([]);
+    expect(
+      await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
+    ).toEqual({ kind: "done", line: "Carrying on." });
+  });
+
   it("says nothing of a task whose turn a stop already ended", async () => {
     const { chatId, taskSession } = await chatWithTask();
     publisher.publish("session.done", {
@@ -1449,6 +1481,7 @@ describe("a task a crash cut off", () => {
     });
 
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: chatId,
       sessionIds: [taskSession],
     });
@@ -1456,6 +1489,7 @@ describe("a task a crash cut off", () => {
     // that does write lands after this one would have.
     const { chatId: other, taskSession: otherTask } = await chatWithTask();
     publisher.publish("sessions.cutOff", {
+      at: new Date(),
       id: other,
       sessionIds: [otherTask],
     });

@@ -429,7 +429,9 @@ describe("ChatRecords", () => {
     const reply = chat?.messages[1];
     // Named once settled, and only the sessions this device's process left.
     await vi.waitFor(() => {
-      expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
+      expect(cutOff).toEqual([
+        { at: NOW, id: CHAT, sessionIds: [chatSession] },
+      ]);
     });
     stopListening();
 
@@ -776,7 +778,9 @@ describe("ChatRecords", () => {
       });
       await endAtNextOpen();
       await vi.waitFor(() => {
-        expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
+        expect(cutOff).toEqual([
+          { at: NOW, id: CHAT, sessionIds: [chatSession] },
+        ]);
       });
       stopListening();
     });

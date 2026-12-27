@@ -209,9 +209,9 @@ export function startChatWake(
   });
   // A crash ends tasks without the quit's note, so the chat hears of them
   // as the next launch finds them cut off, in the same note a quit writes.
-  publisher.subscribe("sessions.cutOff", ({ id, sessionIds }) => {
+  publisher.subscribe("sessions.cutOff", (cutOff) => {
     previous = previous
-      .then(() => noteTasksCutOffByCrash(id, sessionIds))
+      .then(() => noteTasksCutOffByCrash(cutOff))
       .catch((error: unknown) => {
         report(error);
       });
@@ -424,14 +424,20 @@ export async function noteTasksInterruptedByQuit(
 /**
  * Writes a chat the note a quit writes, for its tasks a process that ended
  * without quitting (a crash, a force quit, the power going) left cut off,
- * and marks each as stopped by the app. A task whose turn already ended on
- * a stop is left out: the quit or the person that stopped it said so. The
- * note starts no turn, as the quit's does.
+ * and marks each as stopped by the app when it was found so (`at`). A task
+ * whose turn already ended on a stop is left out: the quit or the person that
+ * stopped it said so. So is one sent more since, which has gone on. The note
+ * starts no turn, as the quit's does.
  */
-async function noteTasksCutOffByCrash(
-  id: ChatId,
-  sessionIds: readonly StoreId.Session[],
-): Promise<void> {
+async function noteTasksCutOffByCrash({
+  at,
+  id,
+  sessionIds,
+}: {
+  at: Date;
+  id: ChatId;
+  sessionIds: readonly StoreId.Session[];
+}): Promise<void> {
   const chatId = resolveChat(id);
   const chatSessionId = chatId ? sessionOfChat(chatId) : undefined;
   if (
@@ -445,7 +451,12 @@ async function noteTasksCutOffByCrash(
     await Promise.all(
       sessionIds.map(async (sessionId) => {
         const task = await childTask(chatId, sessionId);
-        return task && task.stoppedBy === undefined ? task : undefined;
+        const turns = await ChatReads.turns({ chatId, sessionId });
+        return task &&
+          task.stoppedBy === undefined &&
+          !turns.unwrapOr([]).some((turn) => turn.at > at)
+          ? task
+          : undefined;
       }),
     )
   ).filter((task) => task !== undefined);
@@ -456,7 +467,7 @@ async function noteTasksCutOffByCrash(
     (await reportedHere(tasks)).map(interruptedEvent),
   );
   await Promise.all(
-    tasks.map((task) => markTaskStopped(chatId, task.id, "app")),
+    tasks.map((task) => markTaskStopped(chatId, task.id, "app", at)),
   );
   if (events.length === 0) {
     return;

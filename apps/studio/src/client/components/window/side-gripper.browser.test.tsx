@@ -4,6 +4,7 @@ import { renderAppWindow } from "@/tests/app-window";
 import { groupLayoutOf } from "@/shared/window/tab-model";
 import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { currentDrag } from "./drag/session";
 import { runWindowCommand } from "./use-window-commands";
@@ -96,4 +97,31 @@ it("carries all of a side's tabs by its gripper, to the other side and into a gr
     { tabs: [...(was?.tabs ?? []), ...(right?.tabs ?? [])], up: right?.up },
   ]);
   expect(up()).toBe(other);
+});
+
+it("opens a menu at a click on the gripper, which swaps the sides or moves the side to a new group", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  const split = up();
+  runWindowCommand("newTabInSplit");
+  await settled();
+  runWindowCommand("newTab");
+  await settled();
+  const [left, right] = sidesOf(split);
+  const pick = async (nth: 0 | 1, name: string) => {
+    await userEvent.click(
+      page.getByRole("button", { name: "Move side" }).nth(nth),
+    );
+    await userEvent.click(page.getByRole("menuitem", { name }));
+    await settled();
+  };
+
+  await pick(1, "Swap Sides");
+  expect(sidesOf(split)).toEqual([right, left]);
+
+  await pick(0, "Move to New Tab Group");
+  expect(sidesOf(split)).toEqual([left]);
+  expect(up()).not.toBe(split);
+  expect(sidesOf(up())).toEqual([right]);
 });

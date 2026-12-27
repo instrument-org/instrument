@@ -599,6 +599,19 @@ export function useTabGroupActions() {
     }
   };
 
+  /** All of the tabs on one side of a split into another group, in their order, the one up still up. */
+  const moveSide = (from: string, side: 0 | 1, group: string) => {
+    const { sides } = groupLayoutOf(store.get(windowTabsAtom), from);
+    const moving = sides.length === 2 ? sides[side] : undefined;
+    if (moving?.up === undefined) {
+      return;
+    }
+    for (const tab of moving.tabs) {
+      moveTab(tab.id, group);
+    }
+    windowTabs.select(moving.up);
+  };
+
   /**
    * Moves tabs as an agent asks, in the order given (`moveTab`): into a
    * group, onto a side of one, or to a place beside a tab. The tab the
@@ -1376,6 +1389,7 @@ export function useTabGroupActions() {
     listGettingStarted,
     make,
     moveOff,
+    moveSide,
     moveTab,
     moveTabs,
     moveToNewWindow,

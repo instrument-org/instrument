@@ -1,3 +1,13 @@
+import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import { MOVE_TO_NEW_TAB_GROUP } from "@instrument-org/workspace/client";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
@@ -250,7 +260,7 @@ export function GroupView({ group }: { group: string | undefined }) {
             // (kept-screens.browser.test.tsx).
             className={cn(
               "absolute inset-0 flex min-h-0 min-w-0",
-              !isUp && "invisible opacity-0 skip-contents",
+              !isUp && "skip-contents invisible opacity-0",
             )}
             inert={!isUp}
             key={each}
@@ -1355,6 +1365,11 @@ const SideCard = memo(function SideCard({
     groupTabCount === 1 &&
     (listedGroups ?? []).every((listed) => listed === group);
   const [firstHere] = tabs;
+  /** Where a group made from this one goes: in its project, under its row unless it is pinned. */
+  const besideThisGroup = () => ({
+    project: windowTabs.groupOwn[group]?.project ?? null,
+    ...(windowTabs.groupOwn[group]?.pinned ? {} : { place: { after: group } }),
+  });
   // What the side's strip and its menus do, each one function for as long as
   // the side is drawn: they close over the tabs as they are, which change
   // with every switch, and the strip draws every tab again for a new one.
@@ -1378,10 +1393,7 @@ const SideCard = memo(function SideCard({
         ? (tab) => {
             groups.make({
               moving: tab.id,
-              project: windowTabs.groupOwn[group]?.project ?? null,
-              ...(windowTabs.groupOwn[group]?.pinned
-                ? {}
-                : { place: { after: group } }),
+              ...besideThisGroup(),
             });
           }
         : undefined,
@@ -1519,7 +1531,21 @@ const SideCard = memo(function SideCard({
   const splitControl =
     layout.sides.length === 2 ? (
       <div className="flex shrink-0 items-center gap-0.5">
-        <SideGripper group={group} side={sideIndex} />
+        <SideGripper
+          group={group}
+          onMoveToNewGroup={() => {
+            groups.make({
+              fill: (made) => {
+                groups.moveSide(group, sideIndex, made);
+              },
+              ...besideThisGroup(),
+            });
+          }}
+          onSwapSides={() => {
+            windowTabs.swapSides(group);
+          }}
+          side={sideIndex}
+        />
         <TabRowControl
           chord="closeSplit"
           disabled={split.onCloseSplit === undefined}
@@ -1670,7 +1696,7 @@ const SideCard = memo(function SideCard({
                 // sight as a group behind the one up is (`GroupView`).
                 className={cn(
                   "absolute inset-0",
-                  !isTabUp && "invisible opacity-0 skip-contents",
+                  !isTabUp && "skip-contents invisible opacity-0",
                 )}
                 inert={!isTabUp}
                 key={visitIdOf(tab)}
@@ -1737,31 +1763,71 @@ const SideCard = memo(function SideCard({
   );
 });
 
-/** The dots before a split side's ×, which hold all of its tabs as one to drag. */
-function SideGripper({ group, side }: { group: string; side: 0 | 1 }) {
+/** The dots before a split side's ×, which hold all of its tabs as one to drag, and open a menu when clicked. */
+function SideGripper({
+  group,
+  onMoveToNewGroup,
+  onSwapSides,
+  side,
+}: {
+  group: string;
+  onMoveToNewGroup: () => void;
+  onSwapSides: () => void;
+  side: 0 | 1;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
   return (
-    <ToolbarTooltip label="Drag to move">
-      <div
-        className="grid size-7 shrink-0 touch-none place-items-center rounded-md text-foreground/60 [-webkit-app-region:no-drag] hover:bg-foreground/8 hover:text-foreground"
-        data-side-gripper=""
-        onPointerDown={(event) => {
-          pressSideGripper(event, { group, side });
-        }}
-        role="img"
-      >
-        <svg
-          aria-hidden
-          className="size-4"
-          fill="currentColor"
-          viewBox="0 0 16 16"
-        >
-          <circle cx="5.5" cy="5.5" r="1.25" />
-          <circle cx="10.5" cy="5.5" r="1.25" />
-          <circle cx="5.5" cy="10.5" r="1.25" />
-          <circle cx="10.5" cy="10.5" r="1.25" />
-        </svg>
-      </div>
-    </ToolbarTooltip>
+    // Not modal, so a click into a web page while it is up lands there.
+    <DropdownMenu modal={false} onOpenChange={setIsOpen} open={isOpen}>
+      <ToolbarTooltip label="Drag to move">
+        <DropdownMenuTrigger asChild>
+          <button
+            aria-label="Move side"
+            className={cn(
+              TOOLBAR_ICON_BUTTON_CLASSNAME,
+              "touch-none [-webkit-app-region:no-drag]",
+            )}
+            data-side-gripper=""
+            onClick={() => {
+              setIsOpen(!isOpen);
+            }}
+            onMouseDown={(event) => {
+              // The keyboard stays where it is, through a drag and the menu.
+              event.preventDefault();
+            }}
+            onPointerDown={(event) => {
+              // A menu opens on the press; this one waits for the click, as
+              // the press may become a drag.
+              event.preventDefault();
+              pressSideGripper(event, { group, side });
+            }}
+            type="button"
+          >
+            <svg
+              aria-hidden
+              className="size-4"
+              fill="currentColor"
+              viewBox="0 0 16 16"
+            >
+              <circle cx="5.5" cy="5.5" r="1.25" />
+              <circle cx="10.5" cy="5.5" r="1.25" />
+              <circle cx="5.5" cy="10.5" r="1.25" />
+              <circle cx="10.5" cy="10.5" r="1.25" />
+            </svg>
+          </button>
+        </DropdownMenuTrigger>
+      </ToolbarTooltip>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onSwapSides}>
+          <ArrowsLeftRightIcon className="size-4" />
+          Swap Sides
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onMoveToNewGroup}>
+          <TabGroupIcon className="size-4" />
+          {MOVE_TO_NEW_TAB_GROUP}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

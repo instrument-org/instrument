@@ -72,7 +72,6 @@ import {
   type Opens,
   opensOf,
   tabsOfHeldGroup,
-  tabsOfHeldSide,
 } from "./held-tabs";
 import { outcomeOf } from "./letting-go";
 import { carriesFiles, whenUnheard } from "./native-drag";
@@ -364,23 +363,19 @@ function useLander(
     }
   };
 
-  /** A split's side traded with the other, or its tabs moved to a group, in their order, the one up still up. */
-  const moveSide = (
+  /** A split's side traded with the other, or its tabs moved to a group (`moveSide`). */
+  const landSide = (
     held: Extract<Held, { kind: "side" }>,
     landing: Landing,
   ) => {
-    const { front, tabs } = tabsOfHeldSide(
-      held,
-      groupLayoutOf(store.get(windowTabsAtom), held.group),
-    );
-    if (front === undefined) {
+    // Closed from under the drag, the split has no side to move.
+    if (
+      groupLayoutOf(store.get(windowTabsAtom), held.group).sides.length !== 2
+    ) {
       return;
     }
     const fill = (group: string) => {
-      for (const tab of tabs) {
-        groups.moveTab(tab.id, group);
-      }
-      windowTabs.select(front);
+      groups.moveSide(held.group, held.side, group);
     };
     switch (landing.kind) {
       case "swap": {
@@ -523,7 +518,7 @@ function useLander(
       }
       case "move": {
         if (landing && held.kind === "side") {
-          moveSide(held, landing);
+          landSide(held, landing);
         } else if (landing && (held.kind === "tab" || held.kind === "group")) {
           moveTo(held, landing);
         }

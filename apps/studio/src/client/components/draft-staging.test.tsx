@@ -37,7 +37,11 @@ function sending(name: string) {
 
 function staging() {
   return renderHook(() =>
-    useDraftStaging({ apply: () => undefined, draftFor: () => "d1" }),
+    useDraftStaging({
+      apply: () => undefined,
+      draftFor: () => "d1",
+      input: { current: null },
+    }),
   );
 }
 
@@ -101,7 +105,11 @@ describe("a paste that lands after the box moved on", () => {
     let box = "d1";
     const drafts = draftsMoved(["d1", "d2"]);
     const { result } = renderHook(() =>
-      useDraftStaging({ apply: drafts.apply, draftFor: () => box }),
+      useDraftStaging({
+        apply: drafts.apply,
+        draftFor: () => box,
+        input: { current: null },
+      }),
     );
 
     act(() => {
@@ -130,7 +138,11 @@ describe("an item the box no longer holds", () => {
     stage.mockResolvedValue({ path: "/ws/Drafts/d1/image.png", size: 2 });
     const drafts = draftsMoved(["d1"]);
     const { result } = renderHook(() =>
-      useDraftStaging({ apply: drafts.apply, draftFor: () => "d1" }),
+      useDraftStaging({
+        apply: drafts.apply,
+        draftFor: () => "d1",
+        input: { current: null },
+      }),
     );
     const paste = pasted("i1", "image.png");
     const quote = fromDisk("f", "/Users/sam/quote.pdf");
@@ -241,6 +253,89 @@ describe("an item taken out of the box", () => {
       path: "/ws/Drafts/d/image.png",
     });
     expect(result.current.knows("/ws/Drafts/d/image.png")).toBe(false);
+  });
+
+  /** A box writing into `d1`, with an item just taken out whose move to the Trash has not answered. */
+  async function takenOut(item: AttachedItem) {
+    let answer: { move: () => void; refuse: () => void } | undefined;
+    trash.mockReturnValue(
+      new Promise((resolve, reject) => {
+        answer = {
+          move: resolve,
+          refuse: () => {
+            reject(new Error("In use"));
+          },
+        };
+      }),
+    );
+    stage.mockResolvedValue({ path: "/ws/Drafts/d1/image.png", size: 2 });
+    const mergeItems = vi.fn<PromptInputRef["mergeItems"]>();
+    const { rerender, result } = renderHook(
+      ({ box }) =>
+        useDraftStaging({
+          apply: () => undefined,
+          draftFor: () => box,
+          input: { current: { mergeItems } },
+        }),
+      { initialProps: { box: "d1" } },
+    );
+    act(() => {
+      result.current.keepItems([item]);
+    });
+    await settle();
+    result.current.removeItem(item);
+    const back = () =>
+      mergeItems.mock.calls.flatMap(([{ added }]) =>
+        added.map((each) => "path" in each && each.path),
+      );
+    return { answer, back, rerender, result };
+  }
+
+  it("holds its draft's send until it is out of the folder, and no other's", async () => {
+    const { answer, back, result } = await takenOut(
+      fromDisk("f", "/ws/Drafts/d1/quote.pdf"),
+    );
+    let isReady = false;
+    void result.current.whenRemoved("d1").then(() => {
+      isReady = true;
+    });
+    await result.current.whenRemoved("d2");
+    await settle();
+    expect(isReady).toBe(false);
+
+    answer?.move();
+    await settle();
+    expect(isReady).toBe(true);
+    expect(back()).toEqual([]);
+  });
+
+  it.each([
+    ["a file from disk", fromDisk("f", "/ws/Drafts/d1/quote.pdf")],
+    ["a paste", pasted("i1", "image.png")],
+  ])(
+    "is back in the box, and its send stopped, where %s could not be moved",
+    async (_case, item) => {
+      const { answer, back, result } = await takenOut(item);
+      const ready = result.current.whenRemoved("d1");
+      answer?.refuse();
+
+      await expect(ready).rejects.toThrow("In use");
+      expect(back()).toEqual([
+        "path" in item ? item.path : "/ws/Drafts/d1/image.png",
+      ]);
+      // Said once: the item is in the box, so the next send takes it.
+      await expect(result.current.whenRemoved("d1")).resolves.toEqual([]);
+    },
+  );
+
+  it("stays out of a box that has moved on to another draft", async () => {
+    const { answer, back, rerender } = await takenOut(
+      fromDisk("f", "/ws/Drafts/d1/quote.pdf"),
+    );
+    rerender({ box: "d2" });
+    answer?.refuse();
+    await settle();
+    expect(back()).toEqual([]);
   });
 });
 

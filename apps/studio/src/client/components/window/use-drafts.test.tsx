@@ -115,6 +115,50 @@ describe("starting a chat from a new chat's tab", () => {
   });
 });
 
+describe("a chat whose send waits on a file taken off", () => {
+  it.each([
+    ["writes its message once the file has gone", true],
+    ["writes none, and is the draft again, where the file could not go", false],
+  ])("%s", async (_case, goes) => {
+    calls.create.mockClear();
+    calls.turn.mockClear();
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, { tabId: TAB.id, words: "Hi" });
+    let resolve = () => {};
+    let reject = (_error: Error) => {};
+    const ready = new Promise<void>((went, stayed) => {
+      resolve = went;
+      reject = stayed;
+    });
+    drafts?.startChat(id, { modelURI: MODEL, prompt: "Hi" }, TAB.id, { ready });
+    await waitFor(() => {
+      expect(calls.turn).toHaveBeenCalledWith(
+        chatHref(ChatIdSchema.parse(calls.chat)),
+      );
+    });
+    expect(calls.create).not.toHaveBeenCalled();
+
+    if (goes) {
+      resolve();
+    } else {
+      reject(new Error("In use"));
+    }
+    await waitFor(() => {
+      expect(calls.create).toHaveBeenCalledTimes(goes ? 1 : 0);
+      expect(calls.turn).toHaveBeenLastCalledWith(
+        goes ? chatHref(ChatIdSchema.parse(calls.chat)) : newChatHref(id),
+      );
+    });
+  });
+});
+
 describe("a new chat's link followed again", () => {
   const WORDS = "Plan the trip";
 

@@ -1135,6 +1135,7 @@ export function ChatConversation({
       // it is on disk the moment it arrives, so the reply is made for it.
       return make ? makeReply({ chatId: draftKey.chatId }) : undefined;
     },
+    input: promptInputRef,
   });
   useFolderItems({
     draft: replyDraft,
@@ -1953,7 +1954,12 @@ export function ChatConversation({
         // The message names the draft it came from, so the draft names the
         // chat on disk before the message is written: a launch after a crash
         // finds the message by the chat its draft names.
-        void Promise.all([sendContext(), marked, outgoing?.claimed]).then(
+        void Promise.all([
+          sendContext(),
+          marked,
+          outgoing?.claimed,
+          outgoing && staging.whenRemoved(outgoing.draftId),
+        ]).then(
           ([viewing, asksSent, isClaimed]) => {
             if (outgoing && isClaimed === false) {
               dropPending();

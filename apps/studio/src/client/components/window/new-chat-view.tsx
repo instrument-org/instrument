@@ -382,6 +382,7 @@ export function NewChatView({
     },
     // A paste is on disk the moment it arrives, so it makes the draft.
     draftFor: (make) => draft?.id ?? (make ? makeDraft({ tabId }) : undefined),
+    input: inputRef,
   });
   useFolderItems({ draft, input: inputRef, staging });
 
@@ -1315,6 +1316,7 @@ export function NewChatView({
                     },
                   },
               tabId,
+              { ready: staging.whenRemoved(id) },
             );
           }}
           placeholder={

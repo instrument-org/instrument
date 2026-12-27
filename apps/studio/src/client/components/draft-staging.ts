@@ -10,7 +10,13 @@ import {
 } from "@/shared/drafts";
 import type { FileUpload } from "@instrument-org/workspace/client";
 import { unique } from "radashi";
-import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { ulid } from "ulid";
 
 import { type AttachedItem, type PromptInputRef } from "./prompt-input";
@@ -43,11 +49,13 @@ interface Sending {
  * relaunch, and the one copy in the draft's folder is the copy that goes to
  * the chat when the draft is sent. Taking an item out of the box takes it out
  * of the draft's folder too, to the Trash, since everything in the folder
- * goes with the message.
+ * goes with the message: a send waits for that (`whenRemoved`), and an item
+ * that could not be moved is back in the box.
  */
 export function useDraftStaging({
   apply,
   draftFor,
+  input,
 }: {
   /** Sends ops to the drafts: what the box was given or had taken out, each against the draft it was for. */
   apply: (ops: DraftOp[]) => void;
@@ -58,20 +66,46 @@ export function useDraftStaging({
    * the words have settled into a draft.
    */
   draftFor: (make: boolean) => string | undefined;
+  /** The box, which an item that could not be moved to the Trash goes back in. */
+  input: RefObject<null | Pick<PromptInputRef, "mergeItems">>;
 }) {
   const staged = useRef(new Map<string, DraftAttachment | null>());
   /** What the box held when it last said. */
   const shown = useRef<AttachedItem[]>([]);
+  /** Pastes still being written, by item id: each settles as its write has, and its move to the Trash where it was taken out. */
+  const writing = useRef(new Map<string, Promise<void>>());
   /** Pastes taken out of the box before their write landed, by item id, with the draft they were for. */
   const takenOut = useRef(new Map<string, string>());
+  /** What was taken out of the box and is on its way out of its draft's folder, with that draft. */
+  const removing = useRef(new Map<Promise<void>, string>());
+  // The draft the box writes into when a move answers, which may be another
+  // than when it was asked for.
+  const boxDraft = useRef(draftFor);
+  useLayoutEffect(() => {
+    boxDraft.current = draftFor;
+  });
 
-  const trash = (draftId: string, path: string) => {
-    trashFromDraft({ draftId, path }).catch((error: unknown) => {
+  const trash = async (draftId: string, item: DraftAttachment) => {
+    try {
+      await trashFromDraft({ draftId, path: item.path });
+    } catch (error) {
       toast.error(`Couldn’t move the file to the ${osConventions().trash}`, {
         cause: error,
-        line: fileLine({ path }),
+        line: fileLine({ path: item.path }),
       });
-    });
+      if (boxDraft.current(false) === draftId) {
+        input.current?.mergeItems({ added: [itemOf(item)], gone: [] });
+      }
+      throw error;
+    }
+  };
+
+  const waitFor = (draftId: string, removed: Promise<void>) => {
+    removing.current.set(removed, draftId);
+    const settled = () => {
+      removing.current.delete(removed);
+    };
+    removed.then(settled, settled);
   };
 
   const attach = (draftId: string, items: DraftAttachment[]) => {
@@ -165,20 +199,13 @@ export function useDraftStaging({
           continue;
         }
         staged.current.set(item.id, null);
-        void stageIntoDraft({
+        const landed = stageIntoDraft({
           content: item.content,
           draftId,
           itemId: item.id,
           name: item.name,
-        })
-          .then(({ path, size }) => {
-            const outOf = takenOut.current.get(item.id);
-            if (outOf !== undefined) {
-              takenOut.current.delete(item.id);
-              staged.current.delete(item.id);
-              trash(outOf, path);
-              return;
-            }
+        }).then(
+          async ({ path, size }) => {
             const written: DraftAttachment = {
               kind: "file",
               mediaType: item.mimeType,
@@ -186,12 +213,25 @@ export function useDraftStaging({
               path,
               size,
             };
+            const outOf = takenOut.current.get(item.id);
+            if (outOf !== undefined) {
+              takenOut.current.delete(item.id);
+              staged.current.delete(item.id);
+              await trash(outOf, written);
+              return;
+            }
             staged.current.set(item.id, written);
             attach(draftId, [written]);
-          })
-          .catch(() => {
+          },
+          () => {
             staged.current.delete(item.id);
-          });
+          },
+        );
+        writing.current.set(item.id, landed);
+        const settled = () => {
+          writing.current.delete(item.id);
+        };
+        landed.then(settled, settled);
       }
       const now = keptOf(items);
       attach(
@@ -235,18 +275,37 @@ export function useDraftStaging({
       if (draftId === undefined) {
         return;
       }
-      if ("path" in item) {
-        trash(draftId, item.path);
+      const [onDisk] = attachmentOf(item);
+      if (onDisk) {
+        waitFor(draftId, trash(draftId, onDisk));
         return;
       }
       const written = staged.current.get(item.id);
-      if (written === null) {
-        takenOut.current.set(item.id, draftId);
-      } else if (written !== undefined) {
+      const landing = writing.current.get(item.id);
+      if (written) {
         staged.current.delete(item.id);
         detach(draftId, [written.path]);
-        trash(draftId, written.path);
+        waitFor(draftId, trash(draftId, written));
+      } else if (landing) {
+        takenOut.current.set(item.id, draftId);
+        waitFor(draftId, landing);
       }
+    },
+
+    /**
+     * Answers once everything taken out of the box by now has left the
+     * draft's folder, which goes with the message whole. Fails where one
+     * could not be moved.
+     */
+    whenRemoved: (draftId: string): Promise<unknown> => {
+      const removed = Promise.all(
+        [...removing.current].flatMap(([move, of]) =>
+          of === draftId ? [move] : [],
+        ),
+      );
+      // The send reads it once it is ready to go, which can be after it fails.
+      removed.catch(() => undefined);
+      return removed;
     },
   };
 }

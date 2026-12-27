@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-96 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+93 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -67,9 +67,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.claudeAccount.status` | call | studio-code |
 | `services.models.claudeAccount.statusKnown` | call | studio-code |
 | `services.models.claudeAccount.usage` | call | studio-code |
-| `services.models.forgetMediaModelsOf` | notice | main-store |
 | `services.models.getUser` | call | secret |
-| `services.models.imageModelURI` | call | main-store |
 | `services.models.keyFiles.canSave` | call | electron |
 | `services.models.keyFiles.read` | call | electron |
 | `services.models.keyFiles.write` | call | electron |
@@ -84,7 +82,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.platformSearchRequest` | call | secret |
 | `services.models.storedModelRoutes.read` | call | main-store |
 | `services.models.storedModelRoutes.remember` | notice | main-store |
-| `services.models.videoModelURI` | call | main-store |
 | `services.personData.approximateLocation` | call | secret |
 | `services.personData.bookmarks.change` | call | main-store |
 | `services.personData.bookmarks.list` | call | main-store |
@@ -160,6 +157,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `getAIProviderConfigs` | mirror |
 | `imageModelCache.read` | host |
 | `imageModelCache.write` | host |
+| `imageModelURI` | host |
 | `isDataless` | host |
 | `isFeatureOn` | mirror |
 | `isHostedFeatureAvailable` | mirror |
@@ -183,11 +181,12 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `tablessPages.list` | mirror |
 | `videoModelCache.read` | host |
 | `videoModelCache.write` | host |
+| `videoModelURI` | host |
 | `webSearch` | host |
 
 ## Host port: main calls the workspace
 
-86 procedures only main may call, and the 231 of the window port below.
+86 procedures only main may call, and the 237 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -304,7 +303,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-231 procedures, served to each window on a port of its own and to main on the host port.
+237 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -437,6 +436,9 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.grokAccount.signOut` | call |
 | `workspace.imageModels.list` | call |
 | `workspace.imageModels.live.list` | stream |
+| `workspace.imageModels.live.modelURI` | stream |
+| `workspace.imageModels.live.reset` | stream |
+| `workspace.imageModels.setModelURI` | call |
 | `workspace.instructions.create` | call |
 | `workspace.instructions.file` | call |
 | `workspace.memory.forget` | call |
@@ -538,4 +540,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.storage.workingFiles.trash` | call |
 | `workspace.videoModels.list` | call |
 | `workspace.videoModels.live.list` | stream |
+| `workspace.videoModels.live.modelURI` | stream |
+| `workspace.videoModels.live.reset` | stream |
+| `workspace.videoModels.setModelURI` | call |
 | `workspace.window.ensure` | call |

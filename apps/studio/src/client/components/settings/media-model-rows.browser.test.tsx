@@ -52,7 +52,11 @@ const answers = vi.hoisted(() => ({
 }));
 const calls = vi.hoisted(() => [] as { input: unknown; path: string }[]);
 
+/** Whether the workspace's process runs. */
+const workspace = vi.hoisted(() => ({ isUp: true }));
 vi.mock("@/client/rpc/client", async () => ({
+  isWorkspaceUp: () => workspace.isUp,
+  onWorkspaceUpChange: () => () => undefined,
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
@@ -73,18 +77,18 @@ beforeEach(() => {
   answers.query.clear();
   answers.call.set("providerConfig.metadata.list", []);
   calls.length = 0;
+  workspace.isUp = true;
   openLogin.mockReset();
 });
 
 /** Each model saved, in order. */
-const saved = () =>
-  calls.filter(({ path }) => path.startsWith("preferences.set"));
+const saved = () => calls.filter(({ path }) => path.endsWith(".setModelURI"));
 
 describe("ImageModelRow", () => {
   it("stores a second Grok account's model, chosen from the account menu, with that account's id", async () => {
     answers.query.set("auth.live.hasToken", true);
     answers.query.set("workspace.imageModels.live.list", CONNECTED);
-    answers.query.set("preferences.live.imageModelURI", auto.uri);
+    answers.query.set("workspace.imageModels.live.modelURI", auto.uri);
     const screen = await renderInBrowser(<ImageModelRow />);
 
     const trigger = screen.getByRole("combobox", { name: "Image model" });
@@ -114,9 +118,20 @@ describe("ImageModelRow", () => {
     expect(saved()).toEqual([
       {
         input: { modelURI: grokImagine("grok-b").uri },
-        path: "preferences.setImageModelURI",
+        path: "workspace.imageModels.setModelURI",
       },
     ]);
+  });
+
+  it("can't be changed while the workspace's process is down", async () => {
+    workspace.isUp = false;
+    answers.query.set("auth.live.hasToken", true);
+    answers.query.set("workspace.imageModels.live.list", CONNECTED);
+    answers.query.set("workspace.imageModels.live.modelURI", auto.uri);
+    const screen = await renderInBrowser(<ImageModelRow />);
+    const trigger = screen.getByRole("combobox", { name: "Image model" });
+    await expect.element(trigger).toHaveTextContent("Auto");
+    await expect.element(trigger).toBeDisabled();
   });
 
   it("makes Instrument's first model the image model once signed in, and leaves a key's to the sheet", async () => {
@@ -149,7 +164,7 @@ describe("ImageModelRow", () => {
       expect(saved()).toEqual([
         {
           input: { modelURI: auto.uri },
-          path: "preferences.setImageModelURI",
+          path: "workspace.imageModels.setModelURI",
         },
       ]);
     });
@@ -181,7 +196,7 @@ describe("ImageModelRow", () => {
         nanoBanana2,
       ],
     });
-    answers.query.set("preferences.live.imageModelURI", nanoBanana2.uri);
+    answers.query.set("workspace.imageModels.live.modelURI", nanoBanana2.uri);
     const screen = await renderInBrowser(<ImageModelRow />);
 
     await expect
@@ -207,7 +222,7 @@ describe("ImageModelRow", () => {
     expect(saved()).toEqual([
       {
         input: { modelURI: nanoBanana3.uri },
-        path: "preferences.setImageModelURI",
+        path: "workspace.imageModels.setModelURI",
       },
     ]);
   });
@@ -321,7 +336,10 @@ describe("VideoModelRow", () => {
       errors: [],
       models: [plain, video("omni", "Omni", true)],
     });
-    answers.query.set("preferences.live.videoModelURI", video("omni", "").uri);
+    answers.query.set(
+      "workspace.videoModels.live.modelURI",
+      video("omni", "").uri,
+    );
     await renderInBrowser(<VideoModelRow />);
 
     await expect.element(row()).toHaveTextContent("Omni");
@@ -334,7 +352,7 @@ describe("VideoModelRow", () => {
     expect(saved()).toEqual([
       {
         input: { modelURI: plain.uri },
-        path: "preferences.setVideoModelURI",
+        path: "workspace.videoModels.setModelURI",
       },
     ]);
   });

@@ -381,12 +381,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   owner: "owner.json",
   /**
-   * The image model Settings › Image model names, as a model URI on its
-   * connection. A file of its own: a build that predates it rewrites
-   * `preferences.json` whole with only the keys it knows.
+   * The image model as builds before `agentState` had it kept it, read once
+   * from here (`model-picks.ts` in the workspace package) and left as it is
+   * for such a build opened again.
    */
   imageModel: "image-model.json",
-  /** The video model Settings › Video model names, kept as `imageModel` is. */
+  /** The video model, as `imageModel`. */
   videoModel: "video-model.json",
   /**
    * The videos AI providers are making for this computer's chats, by the call
@@ -398,15 +398,14 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * What the workspace last knew on this computer of a choice in its
    * `settings` store, for until the store is read
    * (`lib/settings/suggest-next-message.ts` in the workspace package), and
-   * the model this computer uses, whoever chose it (`model-picks.ts` there).
+   * the models this computer uses, whoever chose them (`model-picks.ts` there).
    */
   agentState: "agent-state.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */
   permissions: "permissions.json",
   /**
    * What the person chose for the workspace on this computer: theme,
-   * developer mode, notifications, the default model, the experimental
-   * flags.
+   * developer mode, notifications, the experimental flags.
    */
   preferences: "preferences.json",
   /**

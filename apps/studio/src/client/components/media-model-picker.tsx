@@ -111,7 +111,10 @@ type MediaModelsProps = {
  * model. Nothing makes any: the row reads None, and the panel offers Add a
  * provider, and for images the trial.
  */
-export function MediaModelPicker(props: MediaModelsProps) {
+export function MediaModelPicker({
+  disabled = false,
+  ...props
+}: MediaModelsProps & { disabled?: boolean }) {
   const { isError, isLoading, kind, models, modelURI, onValueChange } = props;
   const [open, setOpen] = useState(false);
   const rail = useMediaRail(props);
@@ -132,7 +135,7 @@ export function MediaModelPicker(props: MediaModelsProps) {
           aria-label={WORDS[kind].label}
           className={cn(selectTriggerStyles, "max-w-72 min-w-0 text-left")}
           data-size="sm"
-          disabled={isLoading}
+          disabled={disabled || isLoading}
           role="combobox"
           type="button"
         >

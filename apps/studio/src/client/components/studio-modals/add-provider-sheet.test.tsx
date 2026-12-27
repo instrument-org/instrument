@@ -228,10 +228,8 @@ vi.mock("@/client/rpc/client", async () => ({
               models: gateway.videoModels,
             }),
         },
+        setModelURI: { call: gateway.setVideoModelURI },
       },
-    },
-    preferences: {
-      setVideoModelURI: { call: gateway.setVideoModelURI },
     },
     claudeAccount: { live: { status: live("claude", { kind: "signed-out" }) } },
     providerConfig: {

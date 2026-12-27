@@ -302,16 +302,20 @@ async function bootHost(
       // It never started.
     }
     if (isStarted) {
-      // The start's last write, made once the settings store has opened and
-      // its file is there: one landing later meets the test's folder being
-      // removed.
+      // The start's last writes, made once the settings store has opened: one
+      // landing later meets the test's folder being removed.
       const file = path.join(
         main.machineDir,
         WORKSPACE_MACHINE_ENTRIES.agentState,
       );
       await vi.waitFor(
         () => {
-          expect(fs.existsSync(file)).toBe(true);
+          expect(JSON.parse(fs.readFileSync(file, "utf8"))).toMatchObject({
+            chatModel: {},
+            imageModel: {},
+            suggestNextMessage: expect.any(Boolean),
+            videoModel: {},
+          });
         },
         { timeout: 5000 },
       );

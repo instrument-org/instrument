@@ -10,8 +10,6 @@ import {
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { drawCornerDot } from "@/electron-main/lib/dev-dock-icon";
 import { logger } from "@/electron-main/lib/electron-logger";
-import { storeFirstImageModel } from "@/electron-main/lib/image-model";
-import { storeFirstVideoModel } from "@/electron-main/lib/video-model";
 import { startVideoProviderWatch } from "@/electron-main/lib/video-provider-watch";
 import {
   isDefaultModelChosen,
@@ -690,14 +688,6 @@ async function bootstrapPrimaryInstance() {
       });
     })().catch(captureServerException);
     startVideoProviderWatch();
-    // A workspace with no image or video model yet takes the first that
-    // something connected makes, so Settings names the one each is made with.
-    try {
-      storeFirstImageModel();
-      storeFirstVideoModel();
-    } catch (error) {
-      captureServerException(error);
-    }
     void keepClaudeCodeCurrent();
     app.on("browser-window-focus", () => {
       void refreshClaudeAccountStatus();

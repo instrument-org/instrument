@@ -1,6 +1,8 @@
 import { ModelChoiceSchema } from "@instrument-org/ai-gateway/schemas";
 import {
   DEFAULT_MODEL_SETTING,
+  IMAGE_MODEL_SETTING,
+  VIDEO_MODEL_SETTING,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import fs from "node:fs";
@@ -36,12 +38,10 @@ const EPOCH = new Date(0);
 
 const dir = withTempDir("model-picks");
 const machineDir = () => path.join(dir.path, "machine");
-const machineFile = (entry: "agentState" | "preferences") =>
+type MachineFile = "agentState" | "imageModel" | "preferences" | "videoModel";
+const machineFile = (entry: MachineFile) =>
   path.join(machineDir(), WORKSPACE_MACHINE_ENTRIES[entry]);
-const write = (
-  entry: "agentState" | "preferences",
-  content: object | string,
-) => {
+const write = (entry: MachineFile, content: object | string) => {
   fs.mkdirSync(machineDir(), { recursive: true });
   fs.writeFileSync(
     machineFile(entry),
@@ -103,12 +103,12 @@ afterEach(() => {
 });
 
 /** The action log's line for a change of the default model. */
-function logged(model: string, by?: "app") {
+function logged(model: string, by?: "app", name = DEFAULT_MODEL_SETTING) {
   const log = new ActionLog(actionsDir(machineDir()), { now: () => PICKED_AT });
   log.record({
     ...(by && { by }),
     kind: "setting",
-    name: DEFAULT_MODEL_SETTING,
+    name,
     value: modelWords(model),
   });
   log.close();
@@ -177,7 +177,7 @@ describe("the default model as an earlier build kept it", () => {
   it("is taken once, none included, whatever an earlier build changes it to since", async () => {
     write("preferences", { theme: "dark" });
     await (await launch()).settle();
-    expect(kept()).toEqual({ chatModel: {} });
+    expect(kept()).toEqual({ chatModel: {}, imageModel: {}, videoModel: {} });
 
     write("preferences", { defaultModelURI: GPT });
     await (await launch()).settle();
@@ -201,13 +201,49 @@ describe("the default model as an earlier build kept it", () => {
     await picks.settle();
     expect(picks.isRead(KIND)).toBe(false);
     expect(reports).toHaveBeenCalledTimes(1);
-    expect(fs.existsSync(machineFile("agentState"))).toBe(false);
+    expect(kept()).not.toHaveProperty("chatModel");
 
     write("preferences", { defaultModelURI: GPT });
     await vi.advanceTimersByTimeAsync(60_000);
     vi.useRealTimers();
     await vi.waitFor(() => expect(inUse()?.model).toBe(GPT));
   });
+});
+
+describe("the image and video models as an earlier build kept them", () => {
+  it.each([
+    {
+      field: "imageModelURI",
+      file: "imageModel",
+      kind: "image-model",
+      name: IMAGE_MODEL_SETTING,
+    },
+    {
+      field: "videoModelURI",
+      file: "videoModel",
+      kind: "video-model",
+      name: VIDEO_MODEL_SETTING,
+    },
+  ] as const)(
+    "$name is the person's, in the store under this computer's id",
+    async ({ field, file, kind, name }) => {
+      const model = "google/omni?provider=google&providerConfigId=key";
+      write(file, { [field]: model });
+      logged(model, undefined, name);
+      // A later change of another kind says nothing of this one.
+      logged(GPT, "app");
+
+      await (await launch()).settle();
+      expect(modelPicks().inUse(kind)).toMatchObject({ from: "own", model });
+      expect(inUse()).toBeUndefined();
+      const store = await openStore();
+      const key = modelPickKey(kind, DEVICE_A);
+      expect({
+        at: store.changedAt(key),
+        pick: modelPickIn(store, key),
+      }).toEqual({ at: new Date(PICKED_AT), pick: { by: "person", model } });
+    },
+  );
 });
 
 describe("a model somebody chose", () => {

@@ -5,3 +5,9 @@
  * spelling.
  */
 export const DEFAULT_MODEL_SETTING = "Default model";
+
+/** The same for the image model, which an earlier build kept in `image-model.json`. */
+export const IMAGE_MODEL_SETTING = "Image model";
+
+/** The same for the video model, which an earlier build kept in `video-model.json`. */
+export const VIDEO_MODEL_SETTING = "Video model";

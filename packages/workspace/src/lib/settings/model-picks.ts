@@ -5,6 +5,8 @@ import {
 } from "@instrument-org/ai-gateway/schemas";
 import {
   DEFAULT_MODEL_SETTING,
+  IMAGE_MODEL_SETTING,
+  VIDEO_MODEL_SETTING,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import ms from "ms";
@@ -35,11 +37,32 @@ import {
   settingsStore,
 } from "./settings-store";
 
-/** Each kind's field in the machine folder's `agent-state.json`. */
-const FIELDS = { "chat-model": "chatModel" } as const satisfies Record<
-  ModelKind,
-  string
->;
+/**
+ * What each kind is kept and said under: the event a change of the one in use
+ * is published as, its field in the machine folder's `agent-state.json`, the
+ * name the action log keeps a change of it under, and the file and field
+ * builds before `agent-state.json` had it kept it in.
+ */
+const KINDS = {
+  "chat-model": {
+    changed: "defaultModel.changed",
+    field: "chatModel",
+    name: DEFAULT_MODEL_SETTING,
+    old: { entry: "preferences", field: "defaultModelURI" },
+  },
+  "image-model": {
+    changed: "imageModel.changed",
+    field: "imageModel",
+    name: IMAGE_MODEL_SETTING,
+    old: { entry: "imageModel", field: "imageModelURI" },
+  },
+  "video-model": {
+    changed: "videoModel.changed",
+    field: "videoModel",
+    name: VIDEO_MODEL_SETTING,
+    old: { entry: "videoModel", field: "videoModelURI" },
+  },
+} as const satisfies Record<ModelKind, object>;
 
 /** How long after a try at the store or a file here failed the next one is. */
 const RETRY_MS = ms("1 minute");
@@ -70,10 +93,10 @@ const KeptSchema = z.object({
     .optional()
     .catch(undefined),
 });
-export type KeptModel = z.output<typeof KeptSchema>;
+type KeptModel = z.output<typeof KeptSchema>;
 
 /** A model in use, and which of `KeptModel`'s it is. */
-export interface ModelInUse {
+interface ModelInUse {
   choice: ModelChoice | undefined;
   from: keyof KeptModel;
   model: AIGatewayModelURI.Type;
@@ -138,6 +161,29 @@ class ModelPicks {
       }
       await this.#write(kind, next);
       this.#set(kind, next);
+      return true;
+    });
+  }
+
+  /**
+   * Leaves a kind with no model, failing with nothing changed where that is
+   * not saved. Only while the model in use is still `model`. Answers whether
+   * it was.
+   */
+  async forget(
+    kind: ModelKind,
+    model: AIGatewayModelURI.Type,
+  ): Promise<boolean> {
+    return this.#inTurn(async () => {
+      if (this.inUse(kind)?.model !== model) {
+        return false;
+      }
+      if (this.#readOf(kind).own) {
+        await this.#choose(kind, undefined, {});
+      } else {
+        await this.#write(kind, {});
+        this.#set(kind, {});
+      }
       return true;
     });
   }
@@ -331,7 +377,7 @@ class ModelPicks {
     });
   }
 
-  #file(entry: "agentState" | "preferences"): string {
+  #file(entry: keyof typeof WORKSPACE_MACHINE_ENTRIES): string {
     return path.join(
       this.#place.workspaceMachineDir,
       WORKSPACE_MACHINE_ENTRIES[entry],
@@ -362,9 +408,9 @@ class ModelPicks {
     const state = await recordIn(this.#file("agentState"));
     await eachOf(
       unread.map((kind) => async () => {
-        const field = state[FIELDS[kind]];
+        const field = state[KINDS[kind].field];
         if (field === undefined) {
-          const taken = await this.#takenFrom();
+          const taken = await this.#takenFrom(kind);
           this.#unwritten.add(kind);
           this.#set(kind, taken);
         } else {
@@ -416,20 +462,21 @@ class ModelPicks {
     this.#kept.set(kind, kept);
     this.#replaced.delete(kind);
     if (!this.#isStopped && !isEqual(this.inUse(kind), before)) {
-      publisher.publish("defaultModel.changed", null);
+      publisher.publish(KINDS[kind].changed, null);
     }
   }
 
   /**
-   * The chat model as builds before `agent-state.json` had it kept it, in
-   * `preferences.json`, told apart by the action log's newest change of it:
-   * the app's, the person's as of then, or, where the log has no such line,
-   * nobody can say whose, dated at the epoch. One that stood in for another
-   * stands in for it still.
+   * The model of a kind as builds before `agent-state.json` had it kept it,
+   * told apart by the action log's newest change of it: the app's, the
+   * person's as of then, or, where the log has no such line, nobody can say
+   * whose, dated at the epoch. A chat model that stood in for another stands
+   * in for it still.
    */
-  async #takenFrom(): Promise<KeptModel> {
-    const old = await recordIn(this.#file("preferences"));
-    const model = textIn(old, "defaultModelURI");
+  async #takenFrom(kind: ModelKind): Promise<KeptModel> {
+    const { name, old: from } = KINDS[kind];
+    const old = await recordIn(this.#file(from.entry));
+    const model = textIn(old, from.field);
     if (model === undefined) {
       return {};
     }
@@ -443,8 +490,7 @@ class ModelPicks {
     }
     const change = await newestActionIn(
       this.#place.workspaceMachineDir,
-      (action) =>
-        action.kind === "setting" && action.name === DEFAULT_MODEL_SETTING,
+      (action) => action.kind === "setting" && action.name === name,
     ).catch(() => undefined);
     if (change?.kind !== "setting" || change.value !== modelWords(model)) {
       return { own: { at: 0, by: "unknown", choice, model } };
@@ -455,7 +501,7 @@ class ModelPicks {
   }
 
   async #write(kind: ModelKind, kept: KeptModel): Promise<void> {
-    const field = FIELDS[kind];
+    const { field } = KINDS[kind];
     await updateJsonRecord(this.#file("agentState"), (state) => ({
       [field]: withUnknownFieldsOf(state[field], { ...kept }, KeptSchema.shape),
     }));
@@ -484,7 +530,7 @@ function modelInUse({ app, own, standIn }: KeptModel): ModelInUse | undefined {
 
 function kinds(): ModelKind[] {
   // Object.keys widens the keys of a const object to string.
-  return Object.keys(FIELDS) as ModelKind[];
+  return Object.keys(KINDS) as ModelKind[];
 }
 
 /** What the store has of a pick, its choice left out where there is none. */

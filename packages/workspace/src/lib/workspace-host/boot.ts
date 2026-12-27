@@ -44,6 +44,7 @@ import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { tellMainDefaultModel } from "../model-access/default-model";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
+import { setFirstMediaModels } from "../model-access/media-model";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
 import {
@@ -194,6 +195,7 @@ export async function startInHost(): Promise<void> {
     }),
   );
   tellMainDefaultModel(fromMain.noteDefaultModel);
+  void setFirstMediaModels();
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
   void forgetThenPublish();

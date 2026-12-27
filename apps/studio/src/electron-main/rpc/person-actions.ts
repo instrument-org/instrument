@@ -1,13 +1,9 @@
-import { IMAGE_MODEL_SETTING, VIDEO_MODEL_SETTING } from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
 import { APP_NAME } from "@instrument-org/shared";
-import {
-  type ActionInput,
-  modelWords,
-} from "@instrument-org/workspace/electron";
+import { type ActionInput } from "@instrument-org/workspace/electron";
 import path from "node:path";
 import { z } from "zod";
 
@@ -239,29 +235,6 @@ const ROUTES = {
     "Block ads",
     z.object({ enabled: z.boolean(), site: z.string() }),
     ({ enabled, site }) => `${onOff(enabled)} on ${site}`,
-  ),
-  // A pick of the model already set changes nothing, so isn't kept.
-  "preferences.setImageModelURI": mapper(
-    z.object({ modelURI: z.string() }),
-    z.object({ changed: z.literal(true) }),
-    ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: IMAGE_MODEL_SETTING,
-        value: modelWords(modelURI),
-      },
-    ],
-  ),
-  "preferences.setVideoModelURI": mapper(
-    z.object({ modelURI: z.string() }),
-    z.object({ changed: z.literal(true) }),
-    ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: VIDEO_MODEL_SETTING,
-        value: modelWords(modelURI),
-      },
-    ],
   ),
   "preferences.setDeveloperMode": setting(
     "Developer mode",

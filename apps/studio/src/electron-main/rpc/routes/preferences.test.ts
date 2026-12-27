@@ -29,15 +29,9 @@ vi.mock("electron-store", async (importOriginal) => {
 });
 // What the other routes act through, which this one never reaches.
 vi.mock("@/electron-main/lib/agent-completion-notifications", () => ({}));
-vi.mock("@/electron-main/lib/image-model", () => ({
-  effectiveImageModelURI: vi.fn(),
-}));
 vi.mock("@/electron-main/lib/notification-settings", () => ({}));
 vi.mock("@/electron-main/lib/relaunch", () => ({}));
 vi.mock("@/electron-main/lib/update-asker", () => ({}));
-vi.mock("@/electron-main/lib/video-model", () => ({
-  effectiveVideoModelURI: vi.fn(),
-}));
 vi.mock("@/electron-main/platform-api/base-url", () => ({}));
 vi.mock("@/electron-main/tray/keeps-running", () => ({}));
 vi.mock("@/electron-main/tray/login-item", () => ({}));

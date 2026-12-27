@@ -21,8 +21,9 @@ const SETTINGS = {
 };
 
 /**
- * The model one computer uses, under `chat-model/<device>`, as somebody
- * chose it there. Everyone sharing the workspace can read it.
+ * The model one computer uses, under its kind and the computer's device id
+ * (`chat-model/<device>`), as somebody chose it there. Everyone sharing the
+ * workspace can read it.
  */
 export const ModelPickSchema = z.object({
   /** Who chose it: the person, a sign-in they made to use its plan, or nobody can say. */
@@ -34,8 +35,11 @@ export const ModelPickSchema = z.object({
 });
 export type ModelPick = z.output<typeof ModelPickSchema>;
 
-/** The kinds of model a computer has one of. */
-export type ModelKind = "chat-model";
+/**
+ * The kinds of model a computer has one of: the one new chats start with,
+ * and the ones every chat makes images and videos with.
+ */
+export type ModelKind = "chat-model" | "image-model" | "video-model";
 
 /** The key of a computer's own model. */
 export function modelPickKey(kind: ModelKind, device: DeviceId): string {

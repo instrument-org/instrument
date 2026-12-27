@@ -24,6 +24,11 @@ import {
   storedDefaultModelURI,
 } from "../../lib/model-access/default-model";
 import {
+  effectiveMediaModelURI,
+  type MediaModelKind,
+  saveMediaModelAsPerson,
+} from "../../lib/model-access/media-model";
+import {
   cachedModelList,
   claudeStatusKnown,
   imageModels as imageModelsOf,
@@ -31,6 +36,7 @@ import {
   type MediaModels,
   videoModels as videoModelsOf,
 } from "../../lib/model-access/model-list";
+import { MediaModelResetSchema } from "../../schemas/media-model-reset";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
@@ -173,9 +179,75 @@ async function* liveMediaModels<Model>(
 
 export const models = { list, live, setDefaultModelURI };
 
+/**
+ * What the image and the video model have alike: the one set, a change of it,
+ * and word of one cleared.
+ */
+function mediaModelRoutes({
+  changed,
+  kind,
+  makes,
+  reset,
+}: {
+  changed: "imageModel.changed" | "videoModel.changed";
+  kind: MediaModelKind;
+  makes: string;
+  reset: "imageModel.reset" | "videoModel.reset";
+}) {
+  return {
+    /** The one used: the one set, or with none set, the one the next use would set. */
+    modelURI: base
+      .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+      .handler(async function* ({ signal }) {
+        yield* liveRead({
+          changes: [
+            publisher.subscribe(changed, { signal }),
+            publisher.subscribe("models.changed", { signal }),
+          ],
+          read: () => Promise.resolve(effectiveMediaModelURI(kind)),
+        });
+      }),
+    /** Each time it is cleared with the connection it was on. */
+    reset: base
+      .output(eventIterator(MediaModelResetSchema))
+      .handler(async function* ({ signal }) {
+        yield* publisher.subscribe(reset, { signal });
+      }),
+    /** Saves the one the person picked, and answers whether that changed it. */
+    setModelURI: base
+      .input(z.object({ modelURI: AIGatewayModelURI.Schema }))
+      .output(z.object({ changed: z.boolean() }))
+      .handler(async ({ errors, input: { modelURI } }) => {
+        try {
+          return { changed: await saveMediaModelAsPerson(kind, modelURI) };
+        } catch (error) {
+          throw toORPCError(
+            new TypedError.Storage(`The ${makes} model was not saved`, {
+              cause: error,
+            }),
+            errors,
+          );
+        }
+      }),
+  };
+}
+
+const imageModel = mediaModelRoutes({
+  changed: "imageModel.changed",
+  kind: "image-model",
+  makes: "image",
+  reset: "imageModel.reset",
+});
+const videoModel = mediaModelRoutes({
+  changed: "videoModel.changed",
+  kind: "video-model",
+  makes: "video",
+  reset: "videoModel.reset",
+});
+
 const ImageModelListSchema = mediaModelListSchema(AIGatewayImageModel.Schema);
 
-/** The connections that make images and their models, for Settings › Image model. */
+/** The connections that make images, their models and the one set, for Settings › Image model. */
 export const imageModels = {
   list: base
     .output(ImageModelListSchema)
@@ -186,12 +258,15 @@ export const imageModels = {
       .handler(({ context, signal }) =>
         liveMediaModels(imageModelsOf(context.workspaceConfig), signal),
       ),
+    modelURI: imageModel.modelURI,
+    reset: imageModel.reset,
   },
+  setModelURI: imageModel.setModelURI,
 };
 
 const VideoModelListSchema = mediaModelListSchema(AIGatewayVideoModel.Schema);
 
-/** The connections that make videos and their models, for Settings › Video model. */
+/** The connections that make videos, their models and the one set, for Settings › Video model. */
 export const videoModels = {
   list: base
     .output(VideoModelListSchema)
@@ -202,5 +277,8 @@ export const videoModels = {
       .handler(({ context, signal }) =>
         liveMediaModels(videoModelsOf(context.workspaceConfig), signal),
       ),
+    modelURI: videoModel.modelURI,
+    reset: videoModel.reset,
   },
+  setModelURI: videoModel.setModelURI,
 };

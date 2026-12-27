@@ -42,6 +42,7 @@ export { describeMessageError } from "./lib/describe-message-error";
 export { PLAN_NOT_ELIGIBLE_CODES } from "./lib/plan-not-eligible-codes";
 export { usageLimitResetsAt } from "./lib/usage-limit-reset";
 export { UNTIMED_LIMIT_MS } from "./lib/chat/usage-limit-lifts";
+export { type MediaModelReset } from "./schemas/media-model-reset";
 export {
   CLOUD_SERVICE_NAMES,
   type CloudService,

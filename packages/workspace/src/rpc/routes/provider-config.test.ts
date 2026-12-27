@@ -17,6 +17,7 @@ import { type WorkspaceRPCContext } from "../base";
 import { providerConfig } from "./provider-config";
 
 const mocks = vi.hoisted(() => ({
+  forgetMediaModelsOf: vi.fn(() => Promise.resolve()),
   grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
   setDefaultModel: vi.fn(() => Promise.resolve()),
   verifyAPIKey: vi.fn(),
@@ -31,6 +32,13 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal()),
     setDefaultModel: mocks.setDefaultModel,
+  }),
+);
+vi.mock(
+  import("../../lib/model-access/media-model"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    forgetMediaModelsOf: mocks.forgetMediaModelsOf,
   }),
 );
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -52,7 +60,6 @@ const file = {
   saved: () => Promise.resolve({ saved: true }),
   text: undefined as string | undefined,
 };
-const forgetMediaModelsOf = vi.fn();
 
 const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
   canSave: () => Promise.resolve(file.canSave),
@@ -73,7 +80,6 @@ const context = {
   workspaceConfig: {
     ...getWorkspaceConfig(),
     allAIProviderConfigs: () => [grokAccount, ...keyConnections()],
-    forgetMediaModelsOf,
     getAIProviderConfigs: () =>
       [grokAccount, ...keyConnections()].filter(
         ({ id }) => !disabledConnectionIds().has(id),
@@ -133,7 +139,7 @@ describe("providerConfig.remove", () => {
       { context },
     );
     expect(sealed()).toEqual([key("k2")]);
-    expect(forgetMediaModelsOf).toHaveBeenCalledWith(key("k1"));
+    expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(key("k1"));
   });
 });
 

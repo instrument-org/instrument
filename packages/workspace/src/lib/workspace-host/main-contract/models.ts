@@ -7,6 +7,7 @@ import {
   refreshExpiredGrokTokens,
   replaceRefusedGrokToken,
 } from "../../model-access/grok-account";
+import { mediaModelURIForUse } from "../../model-access/media-model";
 import { modelRoutes } from "../../model-access/model-routes";
 import {
   accountConnections,
@@ -23,8 +24,9 @@ import { type FromMain } from "./from-main";
  * state. The saved keys and the connections turned off are the host's own,
  * in the key file main seals (`provider-connections.ts`), as are the
  * routes, which main keeps (`model-routes.ts`), and the default a new chat
- * starts on is worked out here (`effectiveDefaultModelURI`). The model
- * caches are the host's files (`model-caches.ts`).
+ * starts on and the image and video models are worked out here
+ * (`effectiveDefaultModelURI`, `mediaModelURIForUse`). The model caches are
+ * the host's files (`model-caches.ts`).
  */
 export function modelsFromMain(
   main: FromMain,
@@ -35,7 +37,6 @@ export function modelsFromMain(
   | "claudeAccount"
   | "defaultModelURI"
   | "disabledProviderConfigIds"
-  | "forgetMediaModelsOf"
   | "getAIProviderConfigs"
   | "getUser"
   | "imageModelURI"
@@ -64,9 +65,6 @@ export function modelsFromMain(
     },
     defaultModelURI: effectiveDefaultModelURI,
     disabledProviderConfigIds: disabledConnectionIds,
-    forgetMediaModelsOf: (removed) => {
-      void rows.forgetMediaModelsOf(removed);
-    },
     allAIProviderConfigs: () => [
       ...main.state.current().providerConfigs,
       ...accountConnections(),
@@ -83,7 +81,7 @@ export function modelsFromMain(
       ].filter(({ id }) => !disabled.has(id));
     },
     getUser: rows.getUser,
-    imageModelURI: rows.imageModelURI,
+    imageModelURI: () => mediaModelURIForUse("image-model"),
     keyFiles: rows.keyFiles,
     mainConnections: async () => {
       const now = await rows.mainConnections();
@@ -134,6 +132,6 @@ export function modelsFromMain(
         void rows.storedModelRoutes.remember(key, providerConfigId);
       },
     },
-    videoModelURI: rows.videoModelURI,
+    videoModelURI: () => mediaModelURIForUse("video-model"),
   };
 }

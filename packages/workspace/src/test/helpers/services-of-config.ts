@@ -50,9 +50,7 @@ export function servicesOfConfig(
       ...pick(config, [
         "accountState",
         "claudeAccount",
-        "forgetMediaModelsOf",
         "getUser",
-        "imageModelURI",
         "keyFiles",
         "mainConnections",
         "noteConnections",
@@ -61,7 +59,6 @@ export function servicesOfConfig(
         "planSignIns",
         "platformSearchRequest",
         "storedModelRoutes",
-        "videoModelURI",
       ]),
     },
     personData: pick(config, [

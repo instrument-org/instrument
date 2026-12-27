@@ -22,12 +22,4 @@ export const WINDOW_ACTION_KINDS = [
   "screen",
 ] as const;
 
-export { DEFAULT_MODEL_SETTING } from "@instrument-org/shared";
-
-/** The name the action log keeps a change of the image model under. */
-export const IMAGE_MODEL_SETTING = "Image model";
-
-/** The name the action log keeps a change of the video model under. */
-export const VIDEO_MODEL_SETTING = "Video model";
-
 export type WindowActionKind = (typeof WINDOW_ACTION_KINDS)[number];

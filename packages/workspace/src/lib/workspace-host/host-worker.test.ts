@@ -102,14 +102,12 @@ describe("the host in a worker thread", () => {
       approximateLocation: () => Promise.resolve(undefined),
       browserHasSiteData: () => Promise.resolve(false),
       getUser: () => Promise.resolve(undefined),
-      imageModelURI: () => Promise.resolve(undefined),
       modelCache: noopModelCache,
       noteConnections: () => undefined,
       noteDefaultModel: () => undefined,
       noteSignedOut: () => undefined,
       readBrowserSites: () => Promise.resolve([]),
       trashItem: () => Promise.resolve(),
-      videoModelURI: () => Promise.resolve(undefined),
     } satisfies MainAsConfig;
     const start = {
       build: "0.0.0-test",

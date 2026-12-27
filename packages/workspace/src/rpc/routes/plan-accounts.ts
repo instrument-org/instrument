@@ -22,6 +22,7 @@ import {
   signInWithGrok,
   signOutOfGrok,
 } from "../../lib/model-access/grok-account";
+import { forgetMediaModelsOf } from "../../lib/model-access/media-model";
 import {
   accountConnections,
   setConnectionEnabled,
@@ -207,7 +208,7 @@ export const grokAccount = {
     ),
   signOut: base
     .input(z.object({ accountId: z.string() }))
-    .handler(async ({ context, input }) => {
+    .handler(async ({ input }) => {
       const account = accountConnections().find(
         (connection) => connection.id === input.accountId,
       );
@@ -215,7 +216,7 @@ export const grokAccount = {
       await forgetTurnedOff(input.accountId);
       recordAction({ did: "signed out", kind: "account", name: "Grok" });
       if (account) {
-        context.workspaceConfig.forgetMediaModelsOf?.(account);
+        await forgetMediaModelsOf(account);
       }
     }),
 };

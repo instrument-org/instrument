@@ -718,18 +718,11 @@ export interface WorkspaceConfig {
     usage(accountId: string): Promise<ClaudeAccountUsage | null>;
   };
   /**
-   * Clears Settings' image and video models where they are on a connection
-   * just removed, saying so with the ones that take their place.
-   */
-  forgetMediaModelsOf?: (
-    removed: Pick<AIGatewayProviderConfig.Type, "displayName" | "id" | "type">,
-  ) => void;
-  /**
    * The image model every chat makes images with, as Settings › Image model
-   * has it: a model on one connection. With none stored, the host stores the
-   * one `firstImageModelURI` picks from the connections that make images,
-   * and answers undefined only when none does. Absent, that pick is used
-   * and stored nowhere.
+   * has it: a model on one connection. With none set, it sets the one
+   * `firstImageModelURI` picks from the connections that make images, and
+   * answers undefined only when none does (`mediaModelURIForUse`). Absent,
+   * that pick is used and set nowhere.
    */
   imageModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /**
@@ -740,7 +733,7 @@ export interface WorkspaceConfig {
   imageModelCache?: ImageModelCache;
   /**
    * The video model every chat makes videos with, as Settings › Video model
-   * has it, stored and picked as `imageModelURI` is.
+   * has it, set and picked as `imageModelURI` is.
    */
   videoModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /** Each connection's video models as last listed, as `imageModelCache`. */

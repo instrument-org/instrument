@@ -66,7 +66,6 @@ function makeConfig() {
       acquire: () => Promise.resolve({ lease: "lease-1" }),
       release: () => undefined,
     },
-    imageModelURI: () => Promise.resolve(undefined),
     modelRoutes: {
       read: () => ({}),
       remember: () => undefined,
@@ -79,7 +78,6 @@ function makeConfig() {
         told.push({ remember: key, providerConfigId });
       },
     },
-    videoModelURI: () => Promise.resolve(undefined),
     platformSearchRequest: () => {
       told.push({ searchRequestAsked: true });
       return Promise.resolve({

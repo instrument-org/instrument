@@ -17,7 +17,7 @@ import {
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
-import { models } from "./models";
+import { imageModels, models, videoModels } from "./models";
 
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -93,3 +93,28 @@ it("says a pick that did not save was not saved, and records none", async () => 
   });
   expect(recordAction).not.toHaveBeenCalled();
 });
+
+it.each([
+  { kind: "Image model", routes: imageModels },
+  { kind: "Video model", routes: videoModels },
+])(
+  "saves a pick of the $kind, tells a window, and records only one that changed it",
+  async ({ kind, routes }) => {
+    const live = await call(routes.live.modelURI, undefined, {
+      context: context(),
+      signal: controller.signal,
+    });
+    expect((await live.next()).value).toBeUndefined();
+    const pick = () =>
+      call(routes.setModelURI, { modelURI: GPT }, { context: context() });
+
+    expect(await pick()).toEqual({ changed: true });
+    expect((await live.next()).value).toBe(GPT);
+    expect(await pick()).toEqual({ changed: false });
+    expect(recordAction).toHaveBeenCalledExactlyOnceWith({
+      kind: "setting",
+      name: kind,
+      value: "openai/gpt-5.5 via OpenAI",
+    });
+  },
+);

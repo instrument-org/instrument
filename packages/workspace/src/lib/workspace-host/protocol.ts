@@ -87,7 +87,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 31;
+export const HOST_PROTOCOL_VERSION = 32;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -540,7 +540,6 @@ const hostedRows = {
 export type ModelsService = Pick<
   WorkspaceConfig,
   | "getUser"
-  | "imageModelURI"
   | "keyFiles"
   | "mainConnections"
   | "noteConnections"
@@ -549,19 +548,15 @@ export type ModelsService = Pick<
   | "planSignIns"
   | "platformSearchRequest"
   | "storedModelRoutes"
-  | "videoModelURI"
 > & {
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
   claudeAccount?: Omit<NonNullable<WorkspaceConfig["claudeAccount"]>, "isRead">;
-  forgetMediaModelsOf?: WorkspaceConfig["forgetMediaModelsOf"];
 };
 
 const modelsRows = {
   accountState: { read: "call" },
   claudeAccount: { status: "call", statusKnown: "call", usage: "call" },
-  forgetMediaModelsOf: "notice",
   getUser: "call",
-  imageModelURI: "call",
   keyFiles: { canSave: "call", read: "call", write: "call" },
   mainConnections: "call",
   noteConnections: "notice",
@@ -575,7 +570,6 @@ const modelsRows = {
   },
   platformSearchRequest: "call",
   storedModelRoutes: { read: "call", remember: "notice" },
-  videoModelURI: "call",
 } as const satisfies RowTable<ModelsService>;
 
 /** What the app knows of the person: their bookmarks, history, sites and location. */
@@ -978,9 +972,7 @@ export const WHY_IN_MAIN = {
   "services.models.claudeAccount.status": "studio-code",
   "services.models.claudeAccount.statusKnown": "studio-code",
   "services.models.claudeAccount.usage": "studio-code",
-  "services.models.forgetMediaModelsOf": "main-store",
   "services.models.getUser": "secret",
-  "services.models.imageModelURI": "main-store",
   "services.models.keyFiles.canSave": "electron",
   "services.models.keyFiles.read": "electron",
   "services.models.keyFiles.write": "electron",
@@ -995,7 +987,6 @@ export const WHY_IN_MAIN = {
   "services.models.platformSearchRequest": "secret",
   "services.models.storedModelRoutes.read": "main-store",
   "services.models.storedModelRoutes.remember": "main-store",
-  "services.models.videoModelURI": "main-store",
   "services.personData.approximateLocation": "secret",
   "services.personData.bookmarks.change": "main-store",
   "services.personData.bookmarks.list": "main-store",
@@ -1100,6 +1091,7 @@ export const ANSWERED_IN_HOST = {
   getAIProviderConfigs: "mirror",
   "imageModelCache.read": "host",
   "imageModelCache.write": "host",
+  imageModelURI: "host",
   isDataless: "host",
   isFeatureOn: "mirror",
   isHostedFeatureAvailable: "mirror",
@@ -1123,6 +1115,7 @@ export const ANSWERED_IN_HOST = {
   "tablessPages.list": "mirror",
   "videoModelCache.read": "host",
   "videoModelCache.write": "host",
+  videoModelURI: "host",
   webSearch: "host",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 

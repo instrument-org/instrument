@@ -96,10 +96,11 @@ async function fileOf(name: string, { inCloud }: { inCloud: boolean }) {
   return file;
 }
 
-const get = (file: string) =>
+const get = async (file: string, init?: RequestInit) =>
   handleComputerFileRequest(
     new Request(
       `${computerFileBase()}/${file.split(path.sep).filter(Boolean).map(encodeURIComponent).join("/")}`,
+      init,
     ),
   );
 
@@ -131,6 +132,40 @@ it("reads four files from the cloud at a time, answering each once it is here an
     answers.map(async (answer) => (await (await answer).text()).trimEnd()),
   );
   expect(bodies).toEqual(names);
+});
+
+it("downloads none of a closed note's pictures still waiting their turn, asked after or not", async () => {
+  const pictures = await Promise.all(
+    Array.from({ length: 8 }, (_, n) =>
+      fileOf(`closed-${n}.jpg`, { inCloud: true }),
+    ),
+  );
+  const note = new AbortController();
+  const answers = pictures.map((file) => get(file, { signal: note.signal }));
+  await vi.waitFor(() => {
+    expect(cloud.reads.size).toBe(4);
+  });
+  const reading = new Set(cloud.reads.keys());
+  // What the note asks of each picture that is slow to load, which keeps it
+  // in line until the note would have asked again.
+  const lapse = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(lapse.signal);
+  await Promise.all(pictures.map((file) => get(file, { method: "HEAD" })));
+
+  note.abort();
+  lapse.abort();
+  await Promise.all(answers);
+  const next = get(await fileOf("next.md", { inCloud: true }));
+  for (const file of reading) {
+    cloud.reads.get(file)?.();
+  }
+  await vi.waitFor(() => {
+    expect([...cloud.reads.keys()]).toEqual([path.join(folder, "next.md")]);
+  });
+  cloud.reads.get(path.join(folder, "next.md"))?.();
+  expect((await next).status).toBe(200);
+  expect(pictures.filter((file) => cloud.files.has(file))).toHaveLength(4);
+  cloud.files.clear();
 });
 
 it("says where a file that can't be downloaded now stands, for nobody to keep", async () => {

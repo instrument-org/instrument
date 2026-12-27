@@ -1,5 +1,6 @@
 import {
   type OnBeforeRequestListenerDetails,
+  type Session,
   type WebContents,
   type WebFrameMain,
 } from "electron";
@@ -13,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { guests } from "./guest-registry";
 import {
+  confineLocalPagesToTheirFolder,
   isAllowedGuestRequest,
   isAllowedLocalDownload,
   isAllowedLocalRequest,
@@ -26,9 +28,9 @@ const { downloads, downloadToRead, liveFrames, userData } = vi.hoisted(() => ({
   /** The person's Downloads folder, where a page reaches only itself. */
   downloads: { dir: "/mock/downloads" },
   /** The wait for a file kept by name only, which every file here is not. */
-  downloadToRead: vi.fn<(file: string) => Promise<boolean>>(() =>
-    Promise.resolve(false),
-  ),
+  downloadToRead: vi.fn<
+    (file: string, signal?: AbortSignal) => Promise<boolean>
+  >(() => Promise.resolve(false)),
   liveFrames: new Set<string>(),
   /** Electron's userData, this computer's folder. */
   userData: { dir: "/mock/user/data" },
@@ -451,7 +453,10 @@ describe("a symlink beside the page", () => {
         answer = response;
       });
       await vi.waitFor(() => {
-        expect(downloadToRead).toHaveBeenLastCalledWith(path.join(root, name));
+        expect(downloadToRead).toHaveBeenLastCalledWith(
+          path.join(root, name),
+          undefined,
+        );
       });
       expect(answer).toBeUndefined();
       await whileDownloading();
@@ -471,6 +476,44 @@ describe("a symlink beside the page", () => {
         );
       }),
     ).toEqual({ cancel: true });
+  });
+
+  it("stops waiting for a picture only in iCloud once its page has gone", async () => {
+    const g = guest();
+    const main = g.frame();
+    g.load(main, at("site/page.html"));
+    const webRequest = {
+      onBeforeRequest: vi.fn(),
+      onErrorOccurred: vi.fn(),
+    };
+    confineLocalPagesToTheirFolder(
+      // `as`: the two listeners the policy sets.
+      { webRequest } as unknown as Session,
+      () => ({}),
+    );
+    const signals: (AbortSignal | undefined)[] = [];
+    for (const id of [1, 2]) {
+      downloadToRead.mockImplementationOnce((_file, signal) => {
+        signals.push(signal);
+        return withResolvers<boolean>().promise;
+      });
+      webRequest.onBeforeRequest.mock.lastCall?.[1](
+        {
+          frame: main,
+          id,
+          resourceType: "image",
+          url: at("site/data.json"),
+          webContentsId: g.contents.id,
+        },
+        vi.fn(),
+      );
+    }
+    await vi.waitFor(() => {
+      expect(signals).toHaveLength(2);
+    });
+
+    webRequest.onErrorOccurred.mock.lastCall?.[1]({ id: 1 });
+    expect(signals.filter((signal) => signal?.aborted)).toHaveLength(1);
   });
 
   it("reaches only where it really leads", async () => {

@@ -202,6 +202,47 @@ describe("downloadToRead", () => {
     expect(opens).toHaveBeenCalledOnce();
   });
 
+  it("drops a file waiting its turn once everyone who asked has gone", async () => {
+    const opens = holdOpens();
+    const stats = vi.spyOn(fs, "stat");
+    const [a, b, c, d, left, shared] = await Promise.all(
+      ["a", "b", "c", "d", "left", "shared"].map((name) =>
+        fileOf(`${name}.png`),
+      ),
+    );
+    const page = new AbortController();
+    const reads = [a, b, c, d].map((file) => downloadToRead(file!));
+    await vi.waitFor(() => {
+      expect(opens.spy).toHaveBeenCalledTimes(4);
+    });
+    reads.push(downloadToRead(shared!));
+    const gone = Promise.allSettled(
+      [left, left, shared].map((file) => downloadToRead(file!, page.signal)),
+    );
+    // Each is in line once its size is known.
+    await vi.waitFor(() => {
+      expect(stats).toHaveBeenCalledTimes(8);
+    });
+    await Promise.all(stats.mock.results.map(({ value }) => value));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    page.abort("closed");
+    expect((await gone).map(({ status }) => status)).toEqual([
+      "rejected",
+      "rejected",
+      "rejected",
+    ]);
+    await opens.releaseAll(5);
+    await Promise.all(reads);
+    expect(opens.spy.mock.lastCall?.[0]).toBe(shared);
+    expect(opens.spy).toHaveBeenCalledTimes(5);
+
+    // Asked for again, it takes a new place.
+    const again = downloadToRead(left!);
+    await opens.releaseAll(6);
+    await expect(again).resolves.toBe(true);
+  });
+
   it("fails as the read does, and gives its turn back", async () => {
     const files = await Promise.all(
       ["a", "b", "c", "d", "e"].map((name) => fileOf(`${name}.png`)),

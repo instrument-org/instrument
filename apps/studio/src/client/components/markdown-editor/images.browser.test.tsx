@@ -8,6 +8,7 @@ import {
   openMarkdownEditor,
 } from "@/tests/markdown-editor";
 import { ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
+import { withResolvers } from "radashi";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 /** Each watch of a picture's file still open, by the function that tells it what the file is now. */
@@ -204,4 +205,17 @@ it("says a picture whose file iCloud Drive hasn't delivered is waiting for it", 
       "Waiting for iCloud Drive",
     );
   });
+});
+
+it("never follows a picture whose address is found after its document closed", async () => {
+  const found = withResolvers<string>();
+  await openMarkdownEditor("![icon](icon.png)\n", {
+    findImageSrc: () => found.promise,
+  });
+  await closeMarkdownEditors();
+
+  found.resolve(getComputerFileAddress(ICON));
+  await found.promise;
+  await Promise.resolve();
+  expect(watches.size).toBe(0);
 });

@@ -39,3 +39,11 @@ it("leaves a picture that loads while its file is asked after without a label", 
   expect(onAbsence).toHaveBeenLastCalledWith(undefined);
   stop();
 });
+
+it("gives up a picture's load when its document closes", () => {
+  const img = document.createElement("img");
+  vi.spyOn(img, "complete", "get").mockReturnValue(false);
+  img.src = "instrument://computer/pictures/harbor.png";
+  followPictureFile(img, "/pictures/harbor.png", vi.fn())();
+  expect(img.hasAttribute("src")).toBe(false);
+});

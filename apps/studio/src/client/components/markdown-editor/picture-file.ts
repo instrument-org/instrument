@@ -35,7 +35,8 @@ export function pictureFileOf(src: string): string | undefined {
  * few seconds; it hears nothing once the file is here and once the picture
  * loads. A file only in the cloud has its load held until it is here, so a
  * load that takes longer than a moment is asked about as a failed one is;
- * the held one draws it, and one that failed is loaded again.
+ * the held one draws it, and one that failed is loaded again. Stopping gives
+ * up a load still under way.
  */
 export function followPictureFile(
   img: HTMLImageElement,
@@ -138,5 +139,9 @@ export function followPictureFile(
   return () => {
     clearTimeout(recheck);
     controller.abort();
+    // An image taken out of the page still loads its address.
+    if (!img.complete) {
+      img.removeAttribute("src");
+    }
   };
 }

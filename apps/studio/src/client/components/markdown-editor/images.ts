@@ -394,6 +394,7 @@ export function imageView(
     let name: string | undefined;
     // The file of a picture on this computer, followed while it is shown.
     let watch: { hostPath: string; stop: () => void } | undefined;
+    let isDestroyed = false;
     const stopWatching = () => {
       watch?.stop();
       watch = undefined;
@@ -444,9 +445,10 @@ export function imageView(
       if (typeof src === "string") {
         show(src);
       } else {
-        // Shown once found, unless the image says another picture by then.
+        // Shown once found, unless the image is gone or says another picture
+        // by then.
         void src.then((found) => {
-          if (String(current.attrs.src ?? "") === raw) {
+          if (!isDestroyed && String(current.attrs.src ?? "") === raw) {
             show(found);
           }
         });
@@ -522,7 +524,10 @@ export function imageView(
     });
 
     return {
-      destroy: stopWatching,
+      destroy: () => {
+        isDestroyed = true;
+        stopWatching();
+      },
       dom: frame,
       ignoreMutation: () => true,
       stopEvent: (event) =>

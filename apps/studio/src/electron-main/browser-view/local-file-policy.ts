@@ -54,6 +54,14 @@ export function confineLocalPagesToTheirFolder(
     details: OnBeforeRequestListenerDetails,
   ) => CallbackResponse | Promise<CallbackResponse>,
 ) {
+  // The requests waiting for an answer, to stop each whose page goes first.
+  const asked = new Map<number, AbortController>();
+  browserSession.webRequest.onErrorOccurred(
+    { urls: ["file:///*"] },
+    ({ id }) => {
+      asked.get(id)?.abort();
+    },
+  );
   browserSession.webRequest.onBeforeRequest(
     { urls: ["<all_urls>"] },
     (details, callback) => {
@@ -66,7 +74,12 @@ export function confineLocalPagesToTheirFolder(
         }
         return;
       }
-      void localFileResponse(details).then(callback);
+      const controller = new AbortController();
+      asked.set(details.id, controller);
+      void localFileResponse(details, controller.signal).then((response) => {
+        asked.delete(details.id);
+        callback(response);
+      });
     },
   );
 }
@@ -75,13 +88,14 @@ export function confineLocalPagesToTheirFolder(
  * The answer to one `file:` request from a contents the guest registry
  * knows: refused for a popup's page or anything outside the requesting
  * page's folder, by name and by where the name really leads, and otherwise
- * given once the file is here to read.
+ * given once the file is here to read, which `signal` stops waiting for.
  */
 export async function localFileResponse(
   details: Pick<
     OnBeforeRequestListenerDetails,
     "frame" | "resourceType" | "url" | "webContentsId"
   >,
+  signal?: AbortSignal,
 ): Promise<CallbackResponse> {
   const role =
     details.webContentsId === undefined
@@ -107,7 +121,7 @@ export async function localFileResponse(
   // again after the wait, which leaves time to put a link in the name's place.
   const hasWaited =
     requested !== undefined &&
-    (await downloadToRead(requested).catch(() => true));
+    (await downloadToRead(requested, signal).catch(() => true));
   return !hasWaited || (await isAllowed()) ? {} : { cancel: true };
 }
 

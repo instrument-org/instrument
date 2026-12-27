@@ -225,6 +225,9 @@
     "@instrument-org/workspace/html-to-markdown-worker?nodeWorker": [
       "lib/create-workspace-actor.ts"
     ],
+    "@instrument-org/workspace/office-text-worker?nodeWorker": [
+      "lib/create-workspace-actor.ts"
+    ],
     "@instrument-org/workspace/pdf-pages-worker?nodeWorker": [
       "lib/create-workspace-actor.ts"
     ],
@@ -423,6 +426,7 @@
     "setAccountLook": ["rpc/routes/apps.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/create-workspace-actor.ts"],
+    "setOfficeTextWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setPdfWorker": ["lib/create-workspace-actor.ts"],
     "setUpAgainIfUnreachable": ["rpc/routes/apps.ts"],
     "setUpFromDirectory": ["rpc/routes/apps.ts"],

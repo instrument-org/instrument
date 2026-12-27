@@ -3,10 +3,11 @@ import { z } from "zod";
 
 import { cropRegion, type RegionInput } from "../image-preview";
 import { PREVIEW_LIMITS } from "../image-view-size";
+import { runs } from "../office-text/phrases";
 import { measureImage, renderImage } from "../render-image";
 import { estimatedTokensOf } from "../tool-result-clearing";
 import { type PdfPages, pdfPictures, pdfText } from "./pdf-pages";
-import { type PageRange, pagesIn } from "./pdfium";
+import { type PageRange, pagesIn } from "./page-ranges";
 
 /** The most pages one read shows as pictures. */
 export const MAX_PAGE_PICTURES = 20;
@@ -334,20 +335,6 @@ export async function zoomPdfPage({
       ? { ...crop, page, pageCount: answer.pageCount, view: { height, width } }
       : undefined,
   );
-}
-
-/** Page numbers as runs: 1, 8-9, 12. */
-function runs(pages: number[]): string {
-  const out: [number, number][] = [];
-  for (const page of pages) {
-    const last = out.at(-1);
-    if (last && last[1] === page - 1) {
-      last[1] = page;
-    } else {
-      out.push([page, page]);
-    }
-  }
-  return out.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(", ");
 }
 
 const pagesNamed = (pages: number[]) =>

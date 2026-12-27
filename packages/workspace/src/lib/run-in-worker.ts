@@ -1,4 +1,8 @@
-import { type Worker, type WorkerOptions } from "node:worker_threads";
+import {
+  type ResourceLimits,
+  type Worker,
+  type WorkerOptions,
+} from "node:worker_threads";
 
 /**
  * Starts a worker. The host supplies it because only the host knows where the
@@ -26,6 +30,7 @@ export function runInWorker<Answer>({
   doing: string;
   name: string;
   onProgress?: (message: unknown) => boolean;
+  resourceLimits?: ResourceLimits;
   signal: AbortSignal | undefined;
   start: WorkerFactory;
   timeoutMs: number;

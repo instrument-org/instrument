@@ -96,6 +96,7 @@ import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
+import createOfficeTextWorker from "@instrument-org/workspace/office-text-worker?nodeWorker";
 import createPdfPagesWorker from "@instrument-org/workspace/pdf-pages-worker?nodeWorker";
 import {
   attachChats,
@@ -113,6 +114,7 @@ import {
   setBashWorkerFactory,
   stopBashWorker,
   setHtmlToMarkdownWorkerFactory,
+  setOfficeTextWorkerFactory,
   setPdfWorker,
   setWorkspaceInFront,
   startRecordArrivals,
@@ -228,6 +230,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   warmBashWorker();
   // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+  setOfficeTextWorkerFactory(createOfficeTextWorker);
   setPdfWorker({
     start: createPdfPagesWorker,
     wasmPath: getResourcePath("vendor", "pdfium.wasm"),

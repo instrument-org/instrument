@@ -230,6 +230,15 @@ export function createOfficeCommand(chatId: ChatId) {
   });
 }
 
+interface InputFile {
+  extension: string;
+  host: string;
+  /** The shell's spelling of its path. */
+  spelled: string;
+  /** Its name without the extension. */
+  stem: string;
+}
+
 /** One `office` call: its shell's folders, environment and output. */
 class OfficeRun {
   private readonly env: Record<string, string>;
@@ -256,10 +265,67 @@ class OfficeRun {
     return relative && !relative.startsWith("..") ? relative : shellSpelled;
   }
 
-  private async input(operand: string | undefined, kinds: ReadonlySet<string>) {
-    if (operand === undefined) {
+  /** Every file named, or none: a wrong name stops the call before it writes. */
+  private async inputs(
+    operands: readonly string[],
+    kinds: ReadonlySet<string>,
+  ): Promise<InputFile[]> {
+    if (operands.length === 0) {
       throw new UsageError("name a file");
     }
+    const files: InputFile[] = [];
+    for (const operand of operands) {
+      files.push(await this.input(operand, kinds));
+    }
+    return files;
+  }
+
+  /** Runs each file in turn, going on past one that fails. */
+  private async each(
+    files: readonly InputFile[],
+    run: (file: InputFile) => Promise<void>,
+  ) {
+    for (const file of files) {
+      try {
+        await run(file);
+      } catch (error) {
+        if (files.length === 1 || this.ctx.signal?.aborted) {
+          throw error;
+        }
+        this.out.problems.push(
+          `office: ${this.display(file.spelled)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  /** Refuses two files whose output would have one name in one folder. */
+  private refuseSameOutput(
+    files: readonly InputFile[],
+    folderOf: (file: InputFile) => string,
+    extension: string,
+  ) {
+    const taken = new Map<string, InputFile>();
+    for (const file of files) {
+      const target = nodePath.posix.join(
+        folderOf(file),
+        `${file.stem}.${extension}`,
+      );
+      const key = target.toLowerCase();
+      const other = taken.get(key);
+      if (other) {
+        throw new UsageError(
+          `${this.display(other.spelled)} and ${this.display(file.spelled)} would both be written to ${this.display(target)}; run them apart, each with its own --out`,
+        );
+      }
+      taken.set(key, file);
+    }
+  }
+
+  private async input(
+    operand: string,
+    kinds: ReadonlySet<string>,
+  ): Promise<InputFile> {
     const spelled = this.shellPathOf(operand);
     const extension = nodePath.posix.extname(spelled).toLowerCase();
     if (!kinds.has(extension)) {
@@ -338,9 +404,30 @@ class OfficeRun {
   async render(args: string[]) {
     const { options, positional } = parseArgs(args, ["--pages", "--out"], []);
     const pages = pageRange(options.get("--pages"));
-    const file = await this.input(positional[0], RENDERS);
+    const out = options.get("--out");
+    const files = await this.inputs(positional, RENDERS);
+    this.refuseSameOutput(
+      files,
+      (file) =>
+        out === undefined
+          ? nodePath.posix.dirname(file.spelled)
+          : this.shellPathOf(out),
+      "pdf",
+    );
+    const install = await this.office();
+    await this.each(files, (file) =>
+      this.renderFile(install, file, pages, out),
+    );
+  }
+
+  private async renderFile(
+    install: OfficeInstall,
+    file: InputFile,
+    pages: PageRange | null,
+    out: string | undefined,
+  ) {
     const outDir = await this.outFolder(
-      options.get("--out"),
+      out,
       nodePath.posix.dirname(file.spelled),
     );
     const pdfName = `${file.stem}.pdf`;
@@ -348,7 +435,6 @@ class OfficeRun {
     // A PDF of the same name already there is replaced, and one LibreOffice
     // left as it was is not this render's.
     const before = (await this.modifiedTimes(outDir.spelled)).get(pdfName);
-    const install = await this.office();
     const result = await this.soffice(install, [
       "--convert-to",
       "pdf",
@@ -450,15 +536,27 @@ class OfficeRun {
     if (to === undefined || !CONVERTS_TO.has(to)) {
       throw new UsageError(`--to takes ${[...CONVERTS_TO].sort().join(" ")}`);
     }
-    const file = await this.input(
-      positional[0],
+    const files = await this.inputs(
+      positional,
       new Set([...RENDERS, ".csv", ".html", ".txt"]),
     );
     const outDir = await this.outFolder(options.get("--out"), this.ctx.cwd);
+    this.refuseSameOutput(files, () => outDir.spelled, to);
+    const install = await this.office();
+    await this.each(files, (file) =>
+      this.convertFile(install, file, to, outDir),
+    );
+  }
+
+  private async convertFile(
+    install: OfficeInstall,
+    file: InputFile,
+    to: string,
+    outDir: { host: string; spelled: string },
+  ) {
     // Each file's time before the call, so a file written over one of the
     // same name counts as written and one left as it was does not.
     const before = await this.modifiedTimes(outDir.spelled);
-    const install = await this.office();
     const result = await this.soffice(install, [
       "--convert-to",
       to === "csv" ? CSV_EVERY_SHEET : to,
@@ -497,9 +595,17 @@ class OfficeRun {
   async recalc(args: string[]) {
     const { options, positional } = parseArgs(args, [], ["--check"]);
     const check = options.has("--check");
-    const file = await this.input(positional[0], new Set([".xlsm", ".xlsx"]));
-    const original = await this.ctx.fs.readFileBuffer(file.spelled);
+    const files = await this.inputs(positional, new Set([".xlsm", ".xlsx"]));
     const install = await this.office();
+    await this.each(files, (file) => this.recalcFile(install, file, check));
+  }
+
+  private async recalcFile(
+    install: OfficeInstall,
+    file: InputFile,
+    check: boolean,
+  ) {
+    const original = await this.ctx.fs.readFileBuffer(file.spelled);
     const temp = await fs.mkdtemp(
       nodePath.join(this.tempRoot(), "office-recalc-"),
     );

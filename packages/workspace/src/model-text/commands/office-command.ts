@@ -15,13 +15,13 @@ export const SOFFICE_COMMAND = {
 } as const;
 
 export const OFFICE_USAGE = `Usage:
-  office render <file> [--pages <n|n-m|none>] [--out <dir>]
+  office render <file>... [--pages <n|n-m|none>] [--out <dir>]
       PDF beside the file, and <name>-pages/page-N.png (at most 30 pages).
       .docx .doc .odt .rtf .pptx .ppt .odp .xlsx .xls .ods
-  office recalc <file.xlsx> [--check]
+  office recalc <file.xlsx>... [--check]
       Computes every formula, writes the values into the file and nothing else, and lists
       each saved value that was out of date; --check only reports.
-  office convert <file> --to <ext> [--out <dir>]
+  office convert <file>... --to <ext> [--out <dir>]
       Into the current folder unless --out. csv writes one file per sheet.
 A render shows what LibreOffice draws, which is close to but not exactly what Word, PowerPoint or Excel draw.
 `;

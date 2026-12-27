@@ -1553,16 +1553,21 @@ describe("prepareModelMessages", () => {
         ).toEqual(withoutProviderOptions(first.request));
       });
 
-      it("tells it through a nudge, once where the reply it told failed", async () => {
+      it("tells it through a nudge where the reply it told failed, again only once it is far later", async () => {
         await starts();
         await save(failedMessage());
-        await starts(TOMORROW, 1);
-        const first = await requestAt(TOMORROW);
-        expect(first.late).toHaveLength(1);
+        await starts(at(18, 6), 1);
+        const first = await requestAt(at(18, 6));
+        expect(first.late.map(({ text }) => text)).toEqual([
+          expect.stringContaining("so this run is 6 minutes late"),
+        ]);
         await answer(first.request, "", 0, failedMessage());
-        await starts(TOMORROW, 2);
+        await starts(at(18, 7), 2);
 
-        expect((await requestAt(TOMORROW)).late).toEqual([]);
+        expect((await requestAt(at(18, 7))).late).toEqual([]);
+        expect(
+          (await requestAt(TOMORROW)).late.map(({ text }) => text),
+        ).toEqual([expect.stringContaining("so this run is 13 hours late")]);
       });
 
       it("tells it where only another computer has replied since, which finished a turn of its own", async () => {

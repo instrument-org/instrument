@@ -2791,7 +2791,8 @@ export namespace SessionMessageDataPart {
     ]),
     /**
      * Which of its kind the note is, which says when to record the next: a
-     * time notice's wait and since when, or the run time a late run was for.
+     * time notice's wait and since when, or how late a late run was and for
+     * which run time.
      */
     status: z.string().optional(),
     text: z.string(),

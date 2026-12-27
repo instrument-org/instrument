@@ -1,3 +1,5 @@
+import ms from "ms";
+
 import { lateRunNote } from "../../model-text/notes/scheduled-run-model-text";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
@@ -11,11 +13,13 @@ import { LATE_RUN_MS } from "./run-times";
  * The note a scheduled run's next request is due when the run waited after
  * its own note was written, for the internet or behind another computer's
  * turn, long enough that what that note says of the time is wrong
- * (`LATE_RUN_MS`); the `status` says which run it is for, whose session is
- * told once. Due only to a run started here, until this computer's first
- * finished reply to it: another computer's is of the turn the run waited
- * behind. Due to none the person has written after, who is there to say what
- * they want of it.
+ * (`LATE_RUN_MS`). The `status` says which run it is for and how late, in
+ * steps that double, so a session told the note of one step, in a reply that
+ * then failed, is told again at the next.
+ *
+ * Due only to a run started here, until this computer's first finished reply
+ * to it: another computer's is of the turn the run waited behind. Due to none
+ * the person has written after, who is there to say what they want of it.
  */
 export async function lateRunNoteDue({
   chatId,
@@ -60,9 +64,11 @@ export async function lateRunNoteDue({
         each.metadata.error === undefined &&
         isWrittenHere(each),
     );
+  const lateMs = now.getTime() - due;
+  const step = LATE_RUN_MS * 2 ** Math.floor(Math.log2(lateMs / LATE_RUN_MS));
   return isWrittenHere(message) && !hasReplied
     ? {
-        status: `due ${new Date(due).toISOString()}`,
+        status: `${ms(step)} past ${new Date(due).toISOString()}`,
         text: lateRunNote({ due, now, timeZone }),
       }
     : undefined;

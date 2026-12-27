@@ -1006,8 +1006,8 @@ let lastNamedAppAccounts: string[] = [];
  * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
  * While no run of the host answers, as before setup places a workspace or
- * while chats are stopped, the ones it last named and this computer's own,
- * read from the host's file. A run still starting is waited for, as the
+ * while chats are stopped, the ones it last named and those read from the
+ * workspace's files on this computer (`connectedAccountsIn`). A run still starting is waited for, as the
  * chats' ids are (`reportKnownValues`): the supervisor bounds that wait.
  */
 async function appAccounts(): Promise<{

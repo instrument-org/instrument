@@ -1404,12 +1404,15 @@ async function clearExtensionStorage(
 
 /**
  * Makes a tab guest a tab the extensions see, in the window that hosts it,
- * and hands it to an extension waiting on a tab it asked for. Returns what
- * takes the tab away again, which runs while the guest is alive.
+ * and hands it to an extension waiting on a tab it asked for. `closedItself`
+ * is told as a page in an extension's own window closes, with the tab it
+ * opened beside. Returns what takes the tab away again, which runs while the
+ * guest is alive.
  */
 export function registerExtensionTab(
   guest: WebContents,
   targetId: BrowserTargetId,
+  closedItself: (besideId: BrowserTargetId) => void,
 ): () => void {
   if (!extensions) {
     return noop;
@@ -1435,10 +1438,7 @@ export function registerExtensionTab(
   const closeSelf = () => {
     const tab = tabs?.get(guest);
     if (tab) {
-      publisher.publish("browser.popup-closed", {
-        openerId: tab.besideId,
-        targetId: tab.targetId,
-      });
+      closedItself(tab.besideId);
     }
   };
   if (tabs) {

@@ -770,8 +770,24 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return [...liveHosts].find((host) => host.id === id) ?? null;
   };
-  const isHostLive = (id: null | number) =>
-    [...liveHosts].some((host) => host.id === id);
+  // A popup's page ended by itself, or a page did in a window an extension
+  // opened (`closedItself`), for its window to close the tab. One that ended
+  // with its window, or as the window's pages close ahead of it, keeps its
+  // tab for when the window comes back.
+  const tellClosedItself = (entry: BrowserEntry, openerId: BrowserTargetId) => {
+    const { hostId, targetId } = entry;
+    if (
+      hostId !== null &&
+      !closingHosts.has(hostId) &&
+      [...liveHosts].some((host) => host.id === hostId)
+    ) {
+      publisher.publish("browser.popup-closed", { openerId, targetId });
+    }
+  };
+  const registerPageTab = (entry: BrowserEntry, guest: WebContents) =>
+    registerExtensionTab(guest, entry.targetId, (besideId) => {
+      tellClosedItself(entry, besideId);
+    });
   const liveGuestOf = (targetId: BrowserTargetId) => {
     const guest = entries.get(targetId)?.webContents;
     return guest && !guest.isDestroyed() ? guest : null;
@@ -1832,7 +1848,7 @@ function createBrowserViewManager(): BrowserViewManager {
       entry.disposers.add(
         popupWindow
           ? registerPopupTab(guest, popupWindow)
-          : registerExtensionTab(guest, targetId),
+          : registerPageTab(entry, guest),
       );
     }
     // A tab shown before its guest came is the active one in its window, and
@@ -2017,13 +2033,7 @@ function createBrowserViewManager(): BrowserViewManager {
       settlePopup(entry);
     });
     popup.once("destroyed", () => {
-      // Ended with its window, its tab stays for when the window comes back.
-      if (isHostLive(entry.hostId)) {
-        publisher.publish("browser.popup-closed", {
-          openerId: opener.targetId,
-          targetId,
-        });
-      }
+      tellClosedItself(entry, opener.targetId);
     });
     notifyEntriesChanged();
     if (place) {
@@ -2616,7 +2626,7 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.spare = false;
     const guest = entry.webContents;
     if (guest && !guest.isDestroyed()) {
-      entry.disposers.add(registerExtensionTab(guest, entry.targetId));
+      entry.disposers.add(registerPageTab(entry, guest));
       if (entry.shown) {
         selectExtensionTab(guest);
       }

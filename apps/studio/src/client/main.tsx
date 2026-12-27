@@ -7,6 +7,7 @@ import { App } from "./app";
 import { featuresAtom } from "./atoms/features";
 import { FileSystemIconSpriteSheet } from "./components/extend/file-system-icons";
 import { AppWindow } from "./components/window/app-window";
+import { signInsWaitingAtom } from "./components/window/use-sign-in-landing";
 import { chatUpAtom } from "./components/window/window-tabs";
 import { initBeforeLeaving } from "./lib/before-leaving";
 import { initBrowserNavigationNotices } from "./lib/browser-navigation-notices";
@@ -28,7 +29,7 @@ import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift
 import { watchOpenOverlays } from "./lib/window-drag-overlays";
 import { sharedQueryClient } from "./lib/tab-router";
 import { queryClient } from "./router";
-import { refetchQueriesCutOffByHost } from "./rpc/client";
+import { onHostRun, refetchQueriesCutOffByHost } from "./rpc/client";
 
 declare global {
   var __studioRoot: Root | undefined;
@@ -92,6 +93,10 @@ function start() {
     watchLayoutShifts();
     const frames = watchSlowFrames();
     const store = getDefaultStore();
+    // A sign-in to an app ends with the run of the host it started in.
+    onHostRun(() => {
+      store.set(signInsWaitingAtom, new Map());
+    });
     watchSlowChatOpens({
       chatUp: () => store.get(chatUpAtom),
       subscribe: (onChange) => store.sub(chatUpAtom, onChange),

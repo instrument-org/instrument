@@ -76,6 +76,11 @@ export function refetchQueriesCutOffByHost(queryClient: QueryClient): void {
   }
 }
 
+/** Calls `listener` as each run of the host is reached, the first included. */
+export function onHostRun(listener: () => void): void {
+  hostLink?.onPort(listener);
+}
+
 /**
  * `workspace.*` goes to the workspace's host process over a port of its
  * own, which the preload hands this page for each run of the host, and the

@@ -1569,6 +1569,7 @@ const SYNC_FILE_CHECKS = new Set([
   "isDataless",
   "lstatSync",
   "presenceOfSync",
+  "realpathSync",
   "statSync",
 ]);
 

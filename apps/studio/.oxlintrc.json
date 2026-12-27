@@ -482,7 +482,8 @@
             "src/electron-main/browser-view/browser-sites.ts": 1,
             "src/electron-main/browser-view/downloads.ts": 1,
             "src/electron-main/browser-view/extension-button-icon.ts": 1,
-            "src/electron-main/browser-view/history-store.ts": 1
+            "src/electron-main/browser-view/history-store.ts": 1,
+            "src/electron-main/browser-view/local-file-policy.ts": 3
           }
         ]
       }

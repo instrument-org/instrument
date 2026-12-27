@@ -303,6 +303,15 @@ new RuleTester({
       ],
     },
     {
+      code: `import { realpathSync } from "node:fs"; realpathSync(file);`,
+      errors: [
+        {
+          data: { allowed: "0", count: "1", name: "realpathSync" },
+          messageId: "syncCheck",
+        },
+      ],
+    },
+    {
       code: `isDataless(file);`,
       errors: [
         {

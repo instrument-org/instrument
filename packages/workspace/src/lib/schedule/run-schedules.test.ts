@@ -19,13 +19,27 @@ vi.mock("../chat/wake-queue", async (actual) => ({
   enqueueWake: () => Promise.resolve(),
 }));
 
+/** Whether the next read of the chats fails. */
+const chats = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
+vi.mock(import("../chat/chats"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    listChats: () => {
+      const { fail } = chats;
+      chats.fail = undefined;
+      return fail ? Promise.reject(fail) : actual.listChats();
+    },
+  };
+});
+
 beforeEach(() => {
   setWorkspaceRef(recordingWorkspace());
 });
 
 const DUE = Date.parse("2026-12-07T13:00:00Z");
 
-it("settles once the runs it was given are taken up, asked again meanwhile too, so main can let go of them", async () => {
+it("fails where the chats can't be read, and asked again settles once the runs it was given are taken up, so main can let go of them", async () => {
   const { deviceId } = getWorkspaceConfig();
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
@@ -72,6 +86,11 @@ it("settles once the runs it was given are taken up, asked again meanwhile too, 
       workspaceRef: recordingWorkspace(),
     });
 
+  chats.fail = new Error("too many open files");
+  await expect(start()).rejects.toThrow("too many open files");
+  expect(noted).toEqual([]);
+
+  // The second while the first takes them up.
   void start();
   await start();
 

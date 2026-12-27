@@ -150,6 +150,52 @@ async function turnAskStates(
   });
 }
 
+/** Whether any computer was asked to run the chat's turn for the message, however that ask stands. */
+export async function isTurnAskedFor(
+  chatId: ChatId,
+  message: StoreId.Message,
+): Promise<boolean> {
+  return (await turnAskStates(chatId)).some(
+    ({ ask }) => ask.turn.message === message,
+  );
+}
+
+/**
+ * Whether every reply since a message is another computer's, in a turn it
+ * began before the message, and no computer was asked to run the message's
+ * own turn: what was written then is no answer to it.
+ */
+export async function onlyEarlierTurnsElsewhereRepliedSince({
+  chatId,
+  message,
+  messages,
+  sessionId,
+}: {
+  chatId: ChatId;
+  message: StoreId.Message;
+  messages: readonly SessionMessage.WithParts[];
+  sessionId: StoreId.Session;
+}): Promise<boolean> {
+  const turns = await ChatReads.turns({ chatId, sessionId });
+  if (turns.isErr()) {
+    return false;
+  }
+  const since = new Set(
+    messages
+      .slice(messages.findIndex(({ id }) => id === message))
+      .map(({ id }) => id),
+  );
+  const replied = turns.value.filter(({ replies }) =>
+    replies.some(({ id }) => since.has(id)),
+  );
+  const here = getWorkspaceConfig().deviceId;
+  return (
+    replied.length > 0 &&
+    replied.every((turn) => turn.device !== here && !since.has(turn.message)) &&
+    !(await isTurnAskedFor(chatId, message))
+  );
+}
+
 /** Takes a turn ask back, so the computer it named no longer runs it. */
 export async function withdrawTurnAsk(
   chatId: ChatId,

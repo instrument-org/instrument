@@ -190,6 +190,26 @@ describe("main's side of the scheduled runs", () => {
     expect(tookUp).toEqual([[], cutOff, cutOff, []]);
   });
 
+  it("starts the scheduler again a minute after a run still up failed to, with the runs it was to take up", async () => {
+    tookUp.length = 0;
+    const reader = start();
+    reader.ended?.(facts([{ chatId: NEWS, due: EIGHT_AM }]), CRASHED);
+    starts.fail = new Error("too many open files");
+    opened(reader);
+    await settle();
+    const cutOff = [{ chatId: NEWS, due: EIGHT_AM }];
+    expect(tookUp).toEqual([cutOff]);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tookUp).toEqual([cutOff, cutOff]);
+
+    // The start that went through is the last, and let go of them.
+    await vi.advanceTimersByTimeAsync(60_000);
+    opened(reader);
+    await settle();
+    expect(tookUp).toEqual([cutOff, cutOff, []]);
+  });
+
   it("notes whether anything is scheduled once it is known, and as it changes", () => {
     noted.length = 0;
     const reader = start();

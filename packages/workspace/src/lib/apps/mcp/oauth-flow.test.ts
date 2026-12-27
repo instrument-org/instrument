@@ -253,6 +253,29 @@ describe("a sign-in to an MCP server", () => {
     expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
   });
 
+  it("keeps a second sign-in's tokens where the first is still trying the ones it had when they are refused", async () => {
+    const { browser, store } = await setUp({ refusal: 403 });
+    const { state } = await startedSignIn({ slug });
+    await browser.comeBack({ code: "old", state });
+    const refused = new StreamableHTTPError(403, "no");
+    // The server is slow to refuse the first, and the second is done by then.
+    vi.spyOn(Client.prototype, "connect").mockImplementationOnce(async () => {
+      const second = await startedSignIn({ slug });
+      takeSignIns();
+      expect(
+        await browser.comeBack({ code: "second", state: second.state }),
+      ).toMatchObject({ kind: "connected" });
+      throw refused;
+    });
+
+    const first = await startSignIn({ opensIn: "app", slug });
+
+    expect(first._unsafeUnwrap()).toEqual({ kind: "ended" });
+    expect((await store.getTokens(slug))?.value.access_token).toBe(
+      "access-second",
+    );
+  });
+
   // A service may drop a client nobody finished a sign-in with, and only its
   // own page says so.
   it("registers again when the last sign-in was never finished", async () => {

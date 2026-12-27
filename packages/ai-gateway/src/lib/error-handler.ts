@@ -12,9 +12,11 @@ import { type AIGatewayEnv } from "../types";
  * accept, and the exception reaches the host's reporter, unless the provider
  * could not be reached at all: that is the network, or a server on this
  * computer that is not running, and the chat already says it couldn't connect.
+ * A request its caller gave up on is not reported either: the throw is the
+ * request ending, and nobody reads the answer.
  */
 export const gatewayErrorHandler: ErrorHandler<AIGatewayEnv> = (error, c) => {
-  if (!isExpectedNetworkError(error)) {
+  if (!c.req.raw.signal.aborted && !isExpectedNetworkError(error)) {
     c.var.captureException(error);
   }
   return c.json(

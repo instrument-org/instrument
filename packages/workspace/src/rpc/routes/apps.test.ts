@@ -448,15 +448,66 @@ describe("the keys a person gives an app", () => {
     account?: string;
     keyRefused?: boolean;
     passed: boolean;
+    toolCount?: number;
   }) => {
     tested.mockResolvedValueOnce({ checks: [], slug: "keyed", ...report });
   };
+  const REFUSED = { keyRefused: true, status: "failed" } as const;
+  /** Has the next save of the app's keys fail. */
+  const failToSave = () =>
+    vi
+      .spyOn(getWorkspaceConfig().apps, "saveCredentials")
+      .mockRejectedValueOnce(new Error("disk full"));
   const rewrittenMidTest = () => {
     tested.mockImplementationOnce(async () => {
       await seed("keyed", { ...KEYED, test: { path: "/you" } });
       return { checks: [], passed: true, slug: "keyed" };
     });
   };
+
+  it.each([
+    {
+      give: () =>
+        call(
+          apps.setCredential,
+          { keys: [{ value: "n3w" }], origin: OWN, slug: "keyed" },
+          options(),
+        ),
+      where: "a card",
+    },
+    {
+      give: () =>
+        call(
+          apps.replaceCredential,
+          { key: { value: "n3w" }, origin: OWN, slug: "keyed" },
+          options(),
+        ),
+      where: "its page",
+    },
+  ])(
+    "connect the app once one that passed, given on $where, is kept",
+    async ({ give }) => {
+      await withKey(undefined, REFUSED);
+
+      failToSave();
+      answers({ passed: true });
+      await expect(give()).rejects.toThrow("disk full");
+      expect(await saved()).toEqual([OLD]);
+      expect(await readConnection("keyed")).toMatchObject(REFUSED);
+
+      answers({ passed: true, toolCount: 3 });
+      await give();
+      expect(await saved()).toEqual([NEW]);
+      const { manifestHash } = (await loadApp("keyed"))._unsafeUnwrap();
+      const connection = await readConnection("keyed");
+      expect(connection).toMatchObject({
+        manifestHash,
+        status: "connected",
+        toolCount: 3,
+      });
+      expect(connection?.keyRefused).toBeUndefined();
+    },
+  );
 
   describe("setCredential", () => {
     const give = (

@@ -7,6 +7,7 @@ import {
   renameWhenAllowed,
   updateJsonRecord,
 } from "../json-record-file";
+import { appAccountsOfDevices } from "../local-records/app-accounts-of-devices";
 import { workspaceMachineDir } from "../workspace-machine-dir";
 import {
   type AppConnection,
@@ -165,18 +166,25 @@ export async function appsWithConnection(): Promise<string[]> {
 }
 
 /**
- * Whom the apps are signed in as on this computer, read straight from the
- * file of the workspace at `machineDir`, for main to take out of an error
- * report while no host answers. None where the file can't be read.
+ * The accounts the apps are named with, read straight from the files of the
+ * workspace at `machineDir`, for main to take out of an error report while no
+ * host answers: whom each is signed in as on this computer, and those every
+ * computer's files name (`appAccountsOfDevices`). A file that can't be read
+ * names none.
  */
 export async function connectedAccountsIn(
   machineDir: string,
 ): Promise<string[]> {
-  const read = await readJsonRecord(connectionsFileIn(machineDir));
-  return read.kind === "read"
-    ? Object.values(entriesOf(read.record)).flatMap((entry) => {
-        const account = get(entry, "account");
-        return typeof account === "string" ? [account] : [];
-      })
-    : [];
+  const [read, named] = await Promise.all([
+    readJsonRecord(connectionsFileIn(machineDir)),
+    appAccountsOfDevices(machineDir),
+  ]);
+  const connected =
+    read.kind === "read"
+      ? Object.values(entriesOf(read.record)).flatMap((entry) => {
+          const account = get(entry, "account");
+          return typeof account === "string" ? [account] : [];
+        })
+      : [];
+  return [...new Set([...connected, ...named])];
 }

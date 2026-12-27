@@ -210,15 +210,11 @@ export async function nameAppAccount(
 
 /**
  * Drops the account this computer's connection was named with, for a key
- * just given, which may be another account's, taking the one the service
- * says the key is for where its test has answered that. A sign-in drops it
- * with the connection it records.
+ * just given, which may be another account's. A sign-in, or a key that
+ * passed its test, drops it with the connection it records.
  */
-export async function forgetAccount(
-  slug: AppSlug,
-  answered?: string,
-): Promise<void> {
-  await recordAccount(slug, answered);
+export async function forgetAccount(slug: AppSlug): Promise<void> {
+  await recordAccount(slug, undefined);
 }
 
 async function recordAccount(

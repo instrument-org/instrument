@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   buildExceptionEvent,
@@ -33,7 +33,7 @@ const {
   systemProxy,
   userData,
 } = vi.hoisted(() => ({
-  // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
+  // The accounts the workspace's apps are signed in as.
   appAccounts: [] as string[],
   // The workspace's chats, the deleted ones apart, and the record folder `chatDir` gives for any of them.
   chats: {
@@ -127,9 +127,6 @@ function stoppedHost(): unknown {
 // `now` is who is known without asking, `later` who asking adds.
 vi.mock("./get-workspace-folder", () => ({
   workspaceMachineDir: () => userData.dir,
-}));
-vi.mock("@/electron-main/lib/apps-ready", () => ({
-  appsReady: () => appAccounts.length > 0,
 }));
 vi.mock("@/electron-main/lib/get-signed-in-user", () => ({
   knownSignedInPeople: () => signedIn.now,
@@ -735,20 +732,39 @@ describe("problem reports", () => {
     expect(details).toContain(expected);
   });
 
+  /** Two apps signed in to on this computer, as the host's file has them. */
+  const signInApps = () => {
+    fs.mkdirSync(path.join(userData.dir, "keys"));
+    fs.writeFileSync(
+      path.join(userData.dir, "keys", "app-connections.json"),
+      JSON.stringify({
+        connections: {
+          slack: { account: "robin-handle", status: "connected" },
+          gmail: { account: "ops@acme.example", status: "connected" },
+        },
+      }),
+    );
+  };
+
+  it("takes the apps' accounts out of an error report before any run of the host has started", async () => {
+    signInApps();
+    chats.notStarted = true;
+    onTestFinished(() => {
+      chats.notStarted = false;
+    });
+
+    expect(
+      await reports.reportTitleAsSent(
+        "Post as robin-handle for ops@acme.example failed",
+      ),
+    ).toBe("Post as [account] for [email] failed");
+  });
+
   it.each([
     {
       name: "this computer's sign-ins",
       before: () => {
-        fs.mkdirSync(path.join(userData.dir, "keys"));
-        fs.writeFileSync(
-          path.join(userData.dir, "keys", "app-connections.json"),
-          JSON.stringify({
-            connections: {
-              slack: { account: "robin-handle", status: "connected" },
-              gmail: { account: "ops@acme.example", status: "connected" },
-            },
-          }),
-        );
+        signInApps();
         return Promise.resolve();
       },
     },

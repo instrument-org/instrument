@@ -12,7 +12,6 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
-import { appsReady } from "@/electron-main/lib/apps-ready";
 import {
   FEEDBACK_ACTIONS_MS,
   FEEDBACK_TOO_LARGE,
@@ -1006,16 +1005,15 @@ let lastNamedAppAccounts: string[] = [];
  * The accounts the workspace's apps are named with, on this computer and the
  * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
- * While no run of the host answers, as while chats are stopped, the ones it
- * last named and this computer's own, read from the host's file.
+ * While no run of the host answers, as before setup places a workspace or
+ * while chats are stopped, the ones it last named and those read from the
+ * workspace's files on this computer (`connectedAccountsIn`). A run still starting is waited for, as the
+ * chats' ids are (`reportKnownValues`): the supervisor bounds that wait.
  */
 async function appAccounts(): Promise<{
   names: string[];
   people: { email: string }[];
 }> {
-  if (!appsReady()) {
-    return { names: [], people: [] };
-  }
   let accounts: string[];
   try {
     accounts = await hostClient().internal.appConnections.namedAppAccounts();

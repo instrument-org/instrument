@@ -1,4 +1,5 @@
 import { AI_GATEWAY_API_PATH, APP_NAME_SLUG } from "@instrument-org/shared";
+import { withResolvers } from "radashi";
 
 import { PROVIDERS_PATH } from "../constants";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
@@ -45,14 +46,33 @@ export function gatewayEndpoint(
 /**
  * A fetch that hands each request to `app` in this process, as a server would.
  * The request's `signal` is the app's to watch, and canceling the reply's body
- * cancels the app's. `duplex` lets a request carry a streamed body, which
- * `RequestInit`'s DOM type does not list.
+ * cancels the app's. A caller that aborts before the reply is failed at once
+ * with why, as `fetch` fails it, whatever the app then answers. `duplex` lets
+ * a request carry a streamed body, which `RequestInit`'s DOM type does not
+ * list.
  */
 export function inProcessFetch(app: {
   fetch: (request: Request) => Promise<Response> | Response;
 }): Fetch {
   return async (input, init) => {
     const streaming = { ...init, duplex: "half" as const };
-    return app.fetch(new Request(input, streaming));
+    const request = new Request(input, streaming);
+    const { signal } = request;
+    signal.throwIfAborted();
+    const reply = Promise.resolve(app.fetch(request));
+    const givenUp = withResolvers<never>();
+    const giveUp = () => {
+      givenUp.reject(signal.reason);
+      // Nobody reads a reply that comes after this.
+      reply
+        .then((late) => late.body?.cancel(signal.reason))
+        .catch(() => undefined);
+    };
+    signal.addEventListener("abort", giveUp, { once: true });
+    try {
+      return await Promise.race([reply, givenUp.promise]);
+    } finally {
+      signal.removeEventListener("abort", giveUp);
+    }
   };
 }

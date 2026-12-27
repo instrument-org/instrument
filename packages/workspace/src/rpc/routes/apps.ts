@@ -28,6 +28,7 @@ import {
   forgetAccount,
   nameAppAccount,
   readConnection,
+  recordConnection,
   recordHostsAnswered,
 } from "../../lib/apps/connection";
 import {
@@ -79,6 +80,7 @@ import {
   AppStandingsSchema,
   readAppList,
 } from "../../lib/apps/app-list";
+import { watchSignIn } from "../../lib/apps/sign-in-watch";
 import { type AppTestReport, runAppTest } from "../../lib/apps/test-app";
 import { waitInChat } from "../../lib/chat/asks";
 import { appListChanges } from "../../lib/host-events";
@@ -408,6 +410,32 @@ async function isSetUpAs(slug: AppSlug, manifestHash: string) {
 }
 
 /**
+ * Keeps keys that passed the app's test in place of its saved ones, and then
+ * connects the app with them, as the account the service said they are for.
+ */
+async function keepTestedKeys(
+  slug: AppSlug,
+  given: Parameters<typeof saveGivenKeys>[1],
+  manifestHash: string,
+  { account, toolCount }: AppTestReport,
+): Promise<void> {
+  await saveGivenKeys(slug, given);
+  const isStill = watchSignIn(slug);
+  await recordConnection(slug, () =>
+    isStill()
+      ? {
+          account,
+          connectedAt: Date.now(),
+          error: undefined,
+          manifestHash,
+          status: "connected",
+          toolCount,
+        }
+      : undefined,
+  );
+}
+
+/**
  * An app's keys, straight into the encrypted store, then the test: the agent
  * wrote the manifest and asked, and a green test is what turns the keys into
  * a connection. The agent hears the outcome, never a key. A key left out
@@ -487,11 +515,17 @@ const setCredential = appBase
     if (input.chatId !== undefined) {
       await waitInChat(slug, input.chatId);
     }
-    await saveGivenKeys(slug, { hosts, keys, origin });
-    await forgetAccount(slug, tried?.account);
-    const report = tried?.passed
-      ? tried
-      : await runAppTest({ signal: withDeadline(signal, 60_000), slug });
+    let report = tried;
+    if (report?.passed) {
+      await keepTestedKeys(slug, { hosts, keys, origin }, manifestHash, report);
+    } else {
+      await saveGivenKeys(slug, { hosts, keys, origin });
+      await forgetAccount(slug);
+      report = await runAppTest({
+        signal: withDeadline(signal, 60_000),
+        slug,
+      });
+    }
     if (report.passed) {
       await appChanged(slug, {
         detail: "the key was tested and works",
@@ -598,9 +632,12 @@ const replaceCredential = appBase
     if (!(await isSetUpAs(slug, manifestHash))) {
       return { outcome: "failed" } as const;
     }
-    await saveGivenKeys(slug, { hosts, keys: [key], origin });
-    await forgetAccount(slug, report.account);
-    await appChanged(slug);
+    await keepTestedKeys(
+      slug,
+      { hosts, keys: [key], origin },
+      manifestHash,
+      report,
+    );
     return { outcome: "replaced" } as const;
   });
 

@@ -2,11 +2,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { localRecordsLayout } from "../local-records/local-layout";
 import { workspaceMachineDir } from "../workspace-machine-dir";
 import { writesSettled } from "../writes-under-way";
 import { type AppConnection } from "./connection";
 import {
   appsWithConnection,
+  connectedAccountsIn,
   setAsideDamagedConnections,
   storedConnections,
 } from "./stored-connections";
@@ -123,4 +125,27 @@ it("sets aside a file a power cut left with no JSON in it, so apps can be connec
     "app-connections.json",
     expect.stringMatching(/^app-connections\.json\.unreadable-\d+$/),
   ]);
+});
+
+it("reads the accounts of every computer's apps from the files alone, past a line cut short", async () => {
+  await write({ mail: { ...CONNECTED, account: "sam@example.com" } });
+  const { devicesDir } = localRecordsLayout(workspaceMachineDir());
+  const other = path.join(devicesDir, "dev_7Q2M4K9X");
+  await fs.mkdir(other, { recursive: true });
+  await fs.writeFile(
+    path.join(other, "apps.jsonl"),
+    [
+      JSON.stringify({ value: { setup: { account: "Garden Club" } } }),
+      JSON.stringify({ value: { account: "sam@garden.example" } }),
+      '{"value":{"account":"half',
+    ].join("\n"),
+  );
+
+  expect(await connectedAccountsIn(workspaceMachineDir())).toEqual([
+    "sam@example.com",
+    "Garden Club",
+    "sam@garden.example",
+  ]);
+
+  await fs.rm(other, { force: true, recursive: true });
 });

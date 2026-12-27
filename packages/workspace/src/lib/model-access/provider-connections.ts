@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { underWayUntilSettled } from "../writes-under-way";
 import {
   chatGPTAccountPeople,
   chatGPTAccountProviderConfigs,
@@ -65,7 +66,7 @@ let files: KeyFiles | undefined;
 let readFailed: unknown;
 let reading: Promise<void> | undefined;
 let current: Connections = EMPTY;
-/** The writes in the order they were made, so the file ends as the last one left it. */
+/** The last change asked for, saved or not, which the next one waits for. */
 let writes: Promise<unknown> = Promise.resolve();
 
 /**
@@ -137,12 +138,12 @@ function told() {
 }
 
 /**
- * Changes the saved keys or the connections turned off, read at once by
- * everything in the host, then sealed by main. The entries and fields this
- * build doesn't know are written back as they were read. Answers whether
- * main kept it on disk: without a keyring it lasts until the app quits.
- * Fails, in words a person can read, where the file couldn't be read or
- * written.
+ * Changes the saved keys or the connections turned off: sealed by main, then
+ * read by everything in the host, one change after another, each made to what
+ * the one before it left. The entries and fields this build doesn't know are
+ * written back as they were read. Answers whether main kept it on disk:
+ * without a keyring it lasts until the app quits. Fails, in words a person
+ * can read, where the file couldn't be read or written, and nothing changes.
  */
 export function saveProviderConnections(
   change: (connections: {
@@ -155,28 +156,33 @@ export function saveProviderConnections(
     readAgainAfterFailure();
     return Promise.reject(new Error(KEYS_NOT_READ, { cause }));
   }
-  const { disabled, keys } = change({
-    disabled: current.disabled,
-    keys: current.keys,
-  });
-  const file: ProvidersFile = {
-    ...current.file,
-    disabled,
-    providers: [...keys, ...current.unread],
-  };
-  current = { disabled, file, keys, unread: current.unread };
-  told();
-  const json = JSON.stringify(file);
-  const written = writes.then(() =>
-    files ? files.write(FILE, json) : { saved: false },
+  const saving = underWayUntilSettled(
+    writes.then(async () => {
+      const { disabled, keys } = change({
+        disabled: current.disabled,
+        keys: current.keys,
+      });
+      const file: ProvidersFile = {
+        ...current.file,
+        disabled,
+        providers: [...keys, ...current.unread],
+      };
+      const { saved } = await writeFile(file);
+      current = { disabled, file, keys, unread: current.unread };
+      told();
+      return saved;
+    }),
   );
-  writes = written.catch(() => undefined);
-  return written.then(
-    ({ saved }) => saved,
-    (error: unknown) => {
-      throw new Error(KEYS_NOT_WRITTEN, { cause: error });
-    },
-  );
+  writes = saving.catch(() => undefined);
+  return saving;
+}
+
+async function writeFile(file: ProvidersFile): Promise<{ saved: boolean }> {
+  try {
+    return (await files?.write(FILE, JSON.stringify(file))) ?? { saved: false };
+  } catch (error) {
+    throw new Error(KEYS_NOT_WRITTEN, { cause: error });
+  }
 }
 
 /** Turns a connection off without removing it, or back on. */

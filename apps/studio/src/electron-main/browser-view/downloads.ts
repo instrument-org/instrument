@@ -16,7 +16,7 @@ import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
 import { log } from "./log";
-import { openingOfPage } from "./page-sessions";
+import { notePageShown, openingOfPage } from "./page-sessions";
 import { agentDownloadsFolder, notePageDownload } from "./workspace-browser";
 
 /**
@@ -264,7 +264,9 @@ function takeAnsweredSave(item: DownloadItem) {
 // driving the tab (`agentFolderOf`) under its own name, goes on the list as
 // the agent's, and is named in that session's next result. Where it was all
 // there was at the address an agent, or a page of its, sent a new page to
-// (`openingOfPage`), the page's tab closes. A
+// (`openingOfPage`), the page's tab closes once the file has a place, but
+// for a file the agent's own `download` waits on, which hears of its end
+// through the page. A
 // person's download from a guest that never committed a page leaves its tab
 // with nothing to show, and `pageBecameDownload` says so once the file has a
 // place, or the person declined to give it one, as Chromium's
@@ -442,6 +444,16 @@ export function routeGuestDownloads(
     const agentFolder = agentStartedIt
       ? agentFolderOf(entry.targetId)
       : undefined;
+    // Its tab shows what it did before, whose next download is its own. The
+    // page still up in it can start a download of its own while the address
+    // is slow to answer, and the file there is then still to come.
+    if (
+      opening !== undefined &&
+      keptTab !== undefined &&
+      cameFrom(item, opening.address)
+    ) {
+      notePageShown(entry.targetId);
+    }
     const owner =
       asked === "saveAs"
         ? "asked"
@@ -488,10 +500,25 @@ export function routeGuestDownloads(
           });
         }),
       );
-    } else if (opening && keptTab === undefined) {
-      agentTabBecameDownload(entry.targetId);
+    } else if (opening && keptTab === undefined && owner !== "agent") {
+      whenPlaced(item, () => {
+        agentTabBecameDownload(entry.targetId);
+      });
     }
   });
+}
+
+function isBlank(address: string): boolean {
+  return address === "" || address === "about:blank";
+}
+
+// Whether a download is what an address led to, through its redirects; a
+// blank address, which its opener sends on, may lead anywhere.
+function cameFrom(item: DownloadItem, address: string): boolean {
+  const href = URL.parse(address)?.href ?? address;
+  return (
+    isBlank(address) || [...item.getURLChain(), item.getURL()].includes(href)
+  );
 }
 
 // The guest of the one tab showing the address a download came from, when
@@ -552,10 +579,9 @@ function saveForAgentPage(
     ...(opening === undefined
       ? {}
       : {
-          opening:
-            opening.address === "" || opening.address === "about:blank"
-              ? (item.getURLChain()[0] ?? item.getURL())
-              : opening.address,
+          opening: isBlank(opening.address)
+            ? (item.getURLChain()[0] ?? item.getURL())
+            : opening.address,
         }),
     path: savePath,
   };

@@ -5,6 +5,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { powerMonitor, powerSaveBlocker } from "electron";
+import ms from "ms";
 
 import { notifyRunStalled } from "../lib/agent-completion-notifications";
 import { captureServerException } from "../lib/capture-server-exception";
@@ -52,6 +53,9 @@ export async function scheduledChatsQuitStops(
   }
 }
 
+/** How long a start that failed in a run of the host still up waits to be made again. */
+const START_AGAIN_MS = ms("1 minute");
+
 /** Runs a run of the host process that ended had under way, by chat, for the next run's scheduler to take up. */
 const cutOff = new Map<ChatId, RunUnderWay>();
 /** The power-save blocker held while any run is under way. */
@@ -89,7 +93,7 @@ export function startSchedules({
   let anyScheduled: boolean | undefined;
 
   // Once in each run: the host lets one asked again in the same run be.
-  const startScheduler = async (host: HostClient) => {
+  const startScheduler = async (host: HostClient, isAgain = false) => {
     const takenUp = [...cutOff.values()];
     try {
       await host.internal.schedules.start({ cutOff: takenUp, deviceId });
@@ -97,7 +101,12 @@ export function startSchedules({
       // Where the run ended under it, the next run's opening starts its own.
       if (!isWorkspaceNotStarted(error)) {
         log.error("Could not start the scheduled chats", error);
-        captureServerException(error);
+        if (!isAgain) {
+          captureServerException(error);
+        }
+        setTimeout(() => {
+          void startScheduler(host, true);
+        }, START_AGAIN_MS).unref();
       }
       return;
     }

@@ -234,6 +234,26 @@ describe("an API app's key", () => {
     expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
   });
 
+  it("fails when the app is disconnected while a key is tried in its place", async () => {
+    await putApp(slug, "Keyed", {
+      auth: { kind: "bearer" },
+      type: "mcp",
+      url: `${approved.origin}/mcp`,
+    });
+    vi.mocked(withAppMcpClient).mockImplementationOnce(async () => {
+      await disconnectApp(slug);
+      return answered([]);
+    });
+
+    const report = await runAppTest({
+      signal: AbortSignal.timeout(10_000),
+      slug,
+      trying: [{ value: "n3w" }],
+    });
+
+    expect(report.passed).toBe(false);
+  });
+
   it("is not sent once the manifest points at another origin", async () => {
     await putApp(slug, "Keyed", manifestAt(elsewhere.origin));
 
@@ -327,15 +347,22 @@ describe("the account an API's test names", () => {
     );
   });
 
-  it("is told but not recorded for a key only being tried", async () => {
+  it("is told, with nothing recorded, for a key only being tried", async () => {
+    const { connections } = getWorkspaceConfig().apps;
+    const refused = await connections.change(slug, () => ({
+      keyRefused: true,
+      status: "failed",
+      updatedAt: 1,
+    }));
+
     const report = await runAppTest({
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: KEY }],
     });
-    expect(report.account).toBe("sam@example.com");
-    const connection = await getWorkspaceConfig().apps.connections.get(slug);
-    expect(connection?.account).toBeUndefined();
+
+    expect(report).toMatchObject({ account: "sam@example.com", passed: true });
+    expect(await connections.get(slug)).toEqual(refused);
   });
 });
 

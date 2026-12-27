@@ -184,8 +184,9 @@ function makeEntry(targetId: BrowserTargetId = TARGET_ID): BrowserEntry {
 
 function makeFakeItem({
   filename = "report.pdf",
+  sentTo,
   url = "https://example.com/report.pdf",
-}: { filename?: string; url?: string } = {}): FakeItem {
+}: { filename?: string; sentTo?: string; url?: string } = {}): FakeItem {
   const emitter = new EventEmitter();
   const item: FakeItem = Object.assign(emitter, {
     canResume: () => false,
@@ -197,7 +198,7 @@ function makeFakeItem({
     getSavePath: () => item.savePath,
     getTotalBytes: () => 1024,
     getURL: () => url,
-    getURLChain: () => [url],
+    getURLChain: () => (sentTo === undefined ? [url] : [sentTo, url]),
     isPaused: () => false,
     on: emitter.on.bind(emitter),
     savePath: "",
@@ -1554,18 +1555,33 @@ describe("a page an agent asked for at an address", () => {
   /** A download starting in a page sent to its address a minute ago. */
   function opened({
     address = ADDRESS,
+    authorized,
     becameDownload,
     goBack,
+    hasFolder = true,
     isShown = false,
+    sentTo = address,
   }: {
     address?: string;
+    /** The folder the agent's own `download` command saves to. */
+    authorized?: string;
     becameDownload?: (ended: Promise<void>) => void;
     goBack?: () => string | undefined;
+    /** Whether the chat has a downloads folder to save to. */
+    hasFolder?: boolean;
     isShown?: boolean;
+    /** The address that led to the file, where the page's own was another. */
+    sentTo?: string;
   } = {}) {
     const folder = path.join(home.dir, "work", "chat", "downloads");
     const entry = makeEntry(browserTargetOf(StoreId.newTabId()));
     entry.lastAgentCommandAt = Date.now() - 60_000;
+    if (authorized !== undefined) {
+      applyDownloadBehavior(entry, {
+        behavior: "allow",
+        downloadPath: authorized,
+      });
+    }
     notePageOpening(entry.targetId, {
       address,
       ...(becameDownload === undefined ? {} : { becameDownload }),
@@ -1583,7 +1599,7 @@ describe("a page an agent asked for at an address", () => {
         recordOf(entry, { committed: isShown }),
       ]),
       {
-        agentFolderOf: () => folder,
+        agentFolderOf: () => (hasFolder ? folder : undefined),
         agentTabBecameDownload,
         noteAgentDownload: (_from, _id, download) => {
           noted.push(download);
@@ -1591,10 +1607,16 @@ describe("a page an agent asked for at an address", () => {
       },
     );
 
-    const item = makeFakeItem();
+    const item = makeFakeItem({ sentTo });
     trigger(item, entry);
     return {
       agentTabBecameDownload,
+      /** Another download the same page starts. */
+      downloadAgain: (from?: string) => {
+        const next = makeFakeItem({ sentTo: from });
+        trigger(next, entry);
+        return next;
+      },
       item,
       noted,
       savedAt: path.join(folder, "report.pdf"),
@@ -1647,6 +1669,37 @@ describe("a page an agent asked for at an address", () => {
     ]);
   });
 
+  it("downloads as a page like any once its tab went back to what it showed before", () => {
+    const goBack = vi.fn(() => "tab-1");
+    const { downloadAgain, item, noted } = opened({ goBack });
+    item.emit("done", {}, "completed");
+    const notedOfFile = noted.length;
+
+    const next = downloadAgain();
+
+    expect(next.savePath).toBe(path.join(home.downloads, "report.pdf"));
+    expect(noted).toHaveLength(notedOfFile);
+    expect(goBack).toHaveBeenCalledOnce();
+  });
+
+  it("is still the agent's download where the page still up in its tab downloads something first", () => {
+    const { downloadAgain, item, noted, savedAt } = opened({
+      goBack: () => "tab-1",
+      sentTo: "https://example.com/export",
+    });
+    item.emit("done", {}, "completed");
+
+    const file = downloadAgain(ADDRESS);
+
+    expect(file.savePath).toBe(savedAt);
+    expect(noted.at(-1)).toEqual({
+      keptTab: "tab-1",
+      opening: ADDRESS,
+      path: savedAt,
+      state: "running",
+    });
+  });
+
   it("closes a tab that had nothing to go back to", () => {
     const { agentTabBecameDownload, noted } = opened({
       goBack: () => undefined,
@@ -1654,6 +1707,29 @@ describe("a page an agent asked for at an address", () => {
 
     expect(agentTabBecameDownload).toHaveBeenCalledOnce();
     expect(noted).toEqual([expect.objectContaining({ closedTab: true })]);
+  });
+
+  it("leaves its tab to the agent whose own download command the file answers", () => {
+    const { agentTabBecameDownload, item } = opened({
+      authorized: path.join(home.dir, "work", "chat"),
+    });
+    item.emit("done", {}, "completed");
+
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
+  });
+
+  it("keeps its tab until the person answers where a file with no chat folder goes", () => {
+    home.downloads = unwritableDir();
+    const { agentTabBecameDownload, item, targetId } = opened({
+      hasFolder: false,
+    });
+    item.emit("updated", {}, "progressing");
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
+
+    item.savePath = path.join(home.dir, "Desktop", "report.pdf");
+    item.emit("updated", {}, "progressing");
+
+    expect(agentTabBecameDownload).toHaveBeenCalledExactlyOnceWith(targetId);
   });
 
   it("is named by the file's address where a page opened it blank and sent it on", () => {

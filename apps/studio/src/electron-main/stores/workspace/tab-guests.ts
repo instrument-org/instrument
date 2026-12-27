@@ -313,7 +313,9 @@ export async function openTabGuest(opening: GuestOpening): Promise<void> {
 /**
  * Loads the page of `opening` in its guest: `url` whatever the guest is on,
  * since it is the page the person just asked for, else `restoreUrl` where the
- * guest is blank, so a page already up is never disturbed. Reports a failure.
+ * guest is blank, so a page already up is never disturbed. A popup's page
+ * goes where its opener sent it, and stays blank where that was a file, which
+ * loading the address again would download twice. Reports a failure.
  */
 async function sendToItsPage({ restoreUrl, targetId, url }: GuestOpening) {
   const manager = getBrowserViewManager();
@@ -328,6 +330,7 @@ async function sendToItsPage({ restoreUrl, targetId, url }: GuestOpening) {
     const targets = await manager.browser.listTargets();
     if (
       targets.find(({ id }) => id === targetId)?.url !== "about:blank" ||
+      manager.popupOf(targetId) !== null ||
       pagesOnTheirWay.has(targetId)
     ) {
       return;

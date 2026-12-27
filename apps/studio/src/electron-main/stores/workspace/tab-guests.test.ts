@@ -118,6 +118,9 @@ const manager = vi.hoisted(() => {
       };
     },
     onTargetDestroyed: () => () => undefined,
+    popupOf: (target: string) => (fake.popups.has(target) ? {} : null),
+    /** The guests that are popups' own pages. */
+    popups: new Set<string>(),
   };
   return fake;
 });
@@ -292,6 +295,7 @@ beforeEach(() => {
   host.started = true;
   manager.guests.clear();
   manager.kept.clear();
+  manager.popups.clear();
   manager.commit();
   vi.clearAllMocks();
 });
@@ -336,6 +340,17 @@ describe("openTabGuest", () => {
 
     expect(loads()).toEqual([PAGE.kept]);
     expect(takeRestored(targetId, [PAGE.kept])).toBe(true);
+  });
+
+  it("leaves a popup's page where its opener sent it, blank where that was a file", async () => {
+    manager.popups.add(targetId);
+    const opened = openTabGuest({ restoreUrl: PAGE.kept, targetId });
+    manager.attach(targetId);
+    await settled();
+    manager.commit();
+    await opened;
+
+    expect(loads()).toEqual([]);
   });
 
   it("leaves a page already up alone", async () => {

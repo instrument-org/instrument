@@ -677,7 +677,7 @@ function PickerPanel({
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const engaged = usePanelEngaged();
-  const detailsCards = useDetailsCards();
+  const detailsCard = useDetailsCard();
 
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
@@ -728,7 +728,7 @@ function PickerPanel({
       label="Search models"
       onKeyDown={(event) => {
         if (!movesHighlight(event.nativeEvent)) {
-          detailsCards.showForKeys(undefined);
+          detailsCard.showForKeys(undefined);
         }
         if (event.key !== "ArrowRight" || !rowChoices) {
           return;
@@ -752,15 +752,18 @@ function PickerPanel({
       }}
       onKeyUp={(event) => {
         if (movesHighlight(event.nativeEvent)) {
-          detailsCards.showForKeys(
-            event.currentTarget
-              .querySelector('[data-slot="command-item"][data-selected="true"]')
-              ?.getAttribute("data-value") ?? undefined,
+          const uri = event.currentTarget
+            .querySelector('[data-slot="command-item"][data-selected="true"]')
+            ?.getAttribute("data-value");
+          // Auto and Show all models have no card.
+          detailsCard.showForKeys(
+            rows.find((row) => row.type === "model" && row.model.uri === uri) &&
+              (uri ?? undefined),
           );
         }
       }}
       onPointerMove={() => {
-        detailsCards.showForKeys(undefined);
+        detailsCard.showForKeys(undefined);
       }}
       shouldFilter={false}
     >
@@ -866,7 +869,7 @@ function PickerPanel({
                 />
               ) : (
                 <VirtualRows
-                  detailsCards={detailsCards}
+                  detailsCard={detailsCard}
                   offer={offer}
                   onAction={onAction}
                   onOpenLink={onOpenLink}
@@ -1287,7 +1290,7 @@ function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
 }
 
 function VirtualRows({
-  detailsCards,
+  detailsCard,
   offer,
   onAction,
   onOpenLink,
@@ -1298,7 +1301,7 @@ function VirtualRows({
   scrollRef,
   selectedModel,
 }: {
-  detailsCards: DetailsCards;
+  detailsCard: DetailsCard;
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
   onOpenLink: () => void;
@@ -1388,6 +1391,14 @@ function VirtualRows({
     virtualizer.scrollToIndex(chosenIndex, { align: "center" });
   });
 
+  const detailsIndex = rows.findIndex(
+    (row) => row.type === "model" && row.model.uri === detailsCard.shown?.uri,
+  );
+  const detailsRow = rows[detailsIndex];
+  const detailsItem = virtualizer
+    .getVirtualItems()
+    .find((item) => item.index === detailsIndex);
+
   return (
     <div
       className="relative w-full"
@@ -1443,10 +1454,9 @@ function VirtualRows({
             ) : (
               <ModelRow
                 chosen={selectedModel?.uri === row.model.uri}
-                detailsCards={detailsCards}
+                detailsCard={detailsCard}
                 offer={selectedModel?.uri === row.model.uri ? offer : undefined}
                 onAction={onAction}
-                onOpenLink={onOpenLink}
                 onPick={onPick}
                 row={row}
                 rowLevels={rowLevels}
@@ -1455,6 +1465,62 @@ function VirtualRows({
           </div>
         );
       })}
+      {detailsRow?.type === "model" && detailsItem && (
+        <HoverCard
+          onOpenChange={(open) => {
+            if (!open) {
+              detailsCard.dismiss();
+            }
+          }}
+          open
+        >
+          {/* Stands over the card's row, so the card moves without remounting. */}
+          <HoverCardTrigger asChild>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-0 right-0 left-0"
+              style={{
+                height: `${String(detailsItem.size)}px`,
+                transform: `translateY(${String(detailsItem.start - scrollMargin)}px)`,
+              }}
+            />
+          </HoverCardTrigger>
+          {/* Off the picker's right edge, level with the row. */}
+          <HoverCardContent
+            align="start"
+            alignOffset={-12}
+            className="w-68 rounded-2xl p-3"
+            data-glides={detailsCard.shown?.glides || undefined}
+            // The list's timers decide when it goes; prevented, Radix's own
+            // don't run beside them.
+            onPointerEnter={(event) => {
+              event.preventDefault();
+              detailsCard.enterCard();
+            }}
+            onPointerLeave={(event) => {
+              event.preventDefault();
+              const selection = document.getSelection();
+              const selecting =
+                event.buttons !== 0 ||
+                (selection?.isCollapsed === false &&
+                  event.currentTarget.contains(selection.anchorNode));
+              if (!selecting) {
+                detailsCard.leaveCard();
+              }
+            }}
+            side="right"
+            sideOffset={20}
+            // The row it stands beside changes while it is up.
+            updatePositionStrategy="always"
+          >
+            <ModelDetailsCard
+              key={detailsRow.model.uri}
+              model={detailsRow.model}
+              onOpenLink={onOpenLink}
+            />
+          </HoverCardContent>
+        </HoverCard>
+      )}
     </div>
   );
 }
@@ -1594,8 +1660,10 @@ function AutoOnly({
 
 /** How long the pointer or the keys rest on a row before its details card opens. */
 const DETAILS_OPEN_DELAY_MS = 300;
-/** How long after a card closes the next row's opens at once. */
+/** How long after the card closes the next row's opens at once. */
 const DETAILS_WARM_MS = 500;
+/** How long the card stays after the pointer leaves, to cross the gap to it. */
+const DETAILS_LINGER_MS = 100;
 
 /** The keys that move the list's highlight, after which its row shows its card. */
 function movesHighlight(event: KeyboardEvent) {
@@ -1606,95 +1674,144 @@ function movesHighlight(event: KeyboardEvent) {
   );
 }
 
-type DetailsCards = ReturnType<typeof useDetailsCards>;
+type DetailsCard = ReturnType<typeof useDetailsCard>;
+
+interface ShownDetails {
+  /** What put the card on this row, and so what takes it down. */
+  by: "keys" | "pointer";
+  /** Whether it slides from the row it was on before. */
+  glides: boolean;
+  uri: string;
+}
 
 /**
- * When the list's rows show their details cards: the row the pointer rests
- * on, or the row the arrow keys stopped on. The first card waits, and while
- * one is open or just closed the next opens at once, as tooltips do, so
- * moving down the list keeps a card up.
+ * The list's one details card, and the row it is on: the one the pointer rests
+ * on, or the one the arrow keys stopped on, whichever came last. The first
+ * waits, and while it is up or just closed the next row's shows at once.
  */
-function useDetailsCards() {
-  const [warm, setWarm] = useState(false);
-  // The row the keys stopped on, once its wait is over.
-  const [keyedFor, setKeyedFor] = useState<string>();
-  const hoveredFor = useRef<string>(undefined);
-  const cooling = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const keyWait = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(cooling.current);
-      clearTimeout(keyWait.current);
-    },
-    [],
-  );
-  const cool = () => {
-    clearTimeout(cooling.current);
-    cooling.current = setTimeout(() => {
-      setWarm(false);
-    }, DETAILS_WARM_MS);
+function useDetailsCard() {
+  const [shown, setShown] = useState<ShownDetails>();
+  const shownRef = useRef<ShownDetails>(undefined);
+  const pending = useRef<Pick<ShownDetails, "by" | "uri">>(undefined);
+  const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hiddenAt = useRef(-Infinity);
+  // The row under the pointer, and whether its card was dismissed there.
+  const over = useRef<{ dismissed: boolean; uri: string }>(undefined);
+
+  const clearTimers = () => {
+    clearTimeout(openTimer.current);
+    clearTimeout(closeTimer.current);
+    pending.current = undefined;
   };
-  const open = () => {
-    clearTimeout(cooling.current);
-    setWarm(true);
+  const put = (next: ShownDetails | undefined) => {
+    shownRef.current = next;
+    setShown(next);
   };
-  return {
-    keyedFor,
-    /** A row's card opened or closed under the pointer, or was dismissed. */
-    onOpenChange: (uri: string, isOpen: boolean) => {
-      if (isOpen) {
-        hoveredFor.current = uri;
-        open();
-        return;
+  const show = (uri: string, by: ShownDetails["by"]) => {
+    clearTimers();
+    put({ by, glides: shownRef.current !== undefined, uri });
+  };
+  const hide = () => {
+    clearTimers();
+    if (shownRef.current) {
+      hiddenAt.current = performance.now();
+      put(undefined);
+    }
+  };
+  const reach = (uri: string, by: ShownDetails["by"]) => {
+    const now = shownRef.current;
+    if (now?.uri === uri) {
+      clearTimeout(closeTimer.current);
+      if (now.by !== by) {
+        put({ ...now, by });
       }
-      if (keyedFor === uri) {
-        setKeyedFor(undefined);
+    } else if (now || performance.now() - hiddenAt.current < DETAILS_WARM_MS) {
+      show(uri, by);
+    } else if (pending.current?.uri !== uri || pending.current.by !== by) {
+      clearTimers();
+      pending.current = { by, uri };
+      openTimer.current = setTimeout(() => {
+        show(uri, by);
+      }, DETAILS_OPEN_DELAY_MS);
+    }
+  };
+  const leave = () => {
+    if (pending.current?.by === "pointer") {
+      clearTimers();
+    }
+    if (shownRef.current?.by === "pointer") {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = setTimeout(hide, DETAILS_LINGER_MS);
+    }
+  };
+
+  const [actions] = useState(() => ({
+    /** Escape, or a press outside the card: it stays away until the pointer leaves the row. */
+    dismiss: () => {
+      if (over.current) {
+        over.current.dismissed = true;
       }
-      // The card left behind closes after the next one opened.
-      if (hoveredFor.current === uri) {
-        hoveredFor.current = undefined;
-        cool();
+      hide();
+    },
+    enterCard: () => {
+      if (shownRef.current) {
+        reach(shownRef.current.uri, "pointer");
       }
     },
-    openDelay: warm ? 0 : DETAILS_OPEN_DELAY_MS,
+    leaveCard: leave,
+    leaveRow: () => {
+      over.current = undefined;
+      leave();
+    },
+    pointAt: (uri: string) => {
+      if (over.current?.uri !== uri) {
+        over.current = { dismissed: false, uri };
+      }
+      if (!over.current.dismissed) {
+        reach(uri, "pointer");
+      }
+    },
+    /** The row at `uri` left the list, which sends no pointer leave. */
+    rowGone: (uri: string) => {
+      if (over.current?.uri === uri) {
+        over.current = undefined;
+      }
+      if (shownRef.current?.uri === uri || pending.current?.uri === uri) {
+        hide();
+      }
+    },
     /** The row the keys stopped on, or none once the pointer or another key takes over. */
     showForKeys: (uri: string | undefined) => {
-      clearTimeout(keyWait.current);
-      if (uri === undefined) {
-        if (keyedFor !== undefined) {
-          setKeyedFor(undefined);
-          cool();
-        }
-      } else if (warm) {
-        setKeyedFor(uri);
-        open();
-      } else {
-        setKeyedFor(undefined);
-        keyWait.current = setTimeout(() => {
-          setKeyedFor(uri);
-          open();
-        }, DETAILS_OPEN_DELAY_MS);
+      if (uri !== undefined) {
+        reach(uri, "keys");
+      } else if (
+        shownRef.current?.by === "keys" ||
+        pending.current?.by === "keys"
+      ) {
+        hide();
       }
     },
-  };
+  }));
+  useEffect(() => clearTimers, []);
+
+  return { ...actions, shown };
 }
 
 function ModelRow({
   chosen,
-  detailsCards,
+  detailsCard,
   offer,
   onAction,
-  onOpenLink,
   onPick,
   row,
   rowLevels,
 }: {
   chosen: boolean;
-  detailsCards: DetailsCards;
+  detailsCard: DetailsCard;
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
-  onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
   row: Extract<PickerRow, { type: "model" }>;
   rowLevels?: RowLevels;
@@ -1705,146 +1822,136 @@ function ModelRow({
   // recommends says so on its row, as Auto does.
   const recommended =
     isOurOwnModel(model) && model.tags.includes("recommended");
-  const [hovered, setHovered] = useState(false);
+  const { rowGone } = detailsCard;
+  useEffect(
+    () => () => {
+      rowGone(model.uri);
+    },
+    [model.uri, rowGone],
+  );
   return (
-    <HoverCard
-      closeDelay={100}
-      onOpenChange={(open) => {
-        setHovered(open);
-        detailsCards.onOpenChange(model.uri, open);
+    <CommandItem
+      data-chosen={chosen || undefined}
+      className={cn(
+        "group/row flex items-center gap-2.5 rounded-xl px-2.5",
+        row.sub ? "py-1.5" : "min-h-9",
+        chosen && CHOSEN,
+      )}
+      disabled={Boolean(model.restricted)}
+      onSelect={() => {
+        onPick(model);
       }}
-      open={hovered || detailsCards.keyedFor === model.uri}
-      openDelay={detailsCards.openDelay}
+      onPointerLeave={detailsCard.leaveRow}
+      onPointerMove={(event) => {
+        // The row's effort menu is a portal, whose moves reach here too.
+        if (
+          event.pointerType !== "touch" &&
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ) {
+          detailsCard.pointAt(model.uri);
+        }
+      }}
+      value={model.uri}
     >
-      <HoverCardTrigger asChild>
-        <CommandItem
-          data-chosen={chosen || undefined}
-          className={cn(
-            "group/row flex items-center gap-2.5 rounded-xl px-2.5",
-            row.sub ? "py-1.5" : "min-h-9",
-            chosen && CHOSEN,
-          )}
-          disabled={Boolean(model.restricted)}
-          onSelect={() => {
-            onPick(model);
-          }}
-          value={model.uri}
-        >
-          <ModelMakerIcon author={model.maker ?? model.author} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className={cn("truncate text-sm", chosen && "font-medium")}>
-                <FuzzyHighlight
-                  ranges={row.nameRanges ?? null}
-                  text={model.name.trim()}
-                />
-              </span>
-              {recommended && (
-                <span className="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-300">
-                  Recommended
-                </span>
-              )}
-              {model.note && (
-                <span
-                  className={cn(
-                    "truncate text-xs",
-                    chosen ? "opacity-80" : "text-muted-foreground",
-                  )}
-                >
-                  {model.note}
-                </span>
-              )}
+      <ModelMakerIcon author={model.maker ?? model.author} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className={cn("truncate text-sm", chosen && "font-medium")}>
+            <FuzzyHighlight
+              ranges={row.nameRanges ?? null}
+              text={model.name.trim()}
+            />
+          </span>
+          {recommended && (
+            <span className="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-300">
+              Recommended
             </span>
-            {row.sub && (
-              <span className="flex min-w-0 items-center gap-2 text-xs">
-                <span
-                  className={cn(
-                    "truncate",
-                    chosen ? "opacity-80" : "text-muted-foreground",
-                  )}
-                >
-                  {row.sub}
-                </span>
-                {offer && (
-                  <button
-                    className="shrink-0 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
-                    onClick={(event) => {
-                      // The row picks the model it names; this picks its successor.
-                      event.stopPropagation();
-                      onAction(offer);
-                    }}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                    }}
-                    type="button"
-                  >
-                    {offer.label}
-                  </button>
-                )}
-              </span>
+          )}
+          {model.note && (
+            <span
+              className={cn(
+                "truncate text-xs",
+                chosen ? "opacity-80" : "text-muted-foreground",
+              )}
+            >
+              {model.note}
+            </span>
+          )}
+        </span>
+        {row.sub && (
+          <span className="flex min-w-0 items-center gap-2 text-xs">
+            <span
+              className={cn(
+                "truncate",
+                chosen ? "opacity-80" : "text-muted-foreground",
+              )}
+            >
+              {row.sub}
+            </span>
+            {offer && (
+              <button
+                className="shrink-0 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+                onClick={(event) => {
+                  // The row picks the model it names; this picks its successor.
+                  event.stopPropagation();
+                  onAction(offer);
+                }}
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                }}
+                type="button"
+              >
+                {offer.label}
+              </button>
             )}
           </span>
-          {rowLevels && model.choices && (
-            <>
-              <ModelChoiceMenu
-                choice={chosen ? rowLevels.choice : undefined}
-                model={model}
-                onChange={(next) => {
-                  rowLevels.onChoose(model, next);
-                }}
-                onClosed={rowLevels.onClosed}
-                onLevelChosen={rowLevels.onLevelChosen}
-                onOpenChange={(open) => {
-                  rowLevels.setOpenFor(open ? model.uri : undefined);
-                }}
-                open={rowLevels.openFor === model.uri}
-                side="bottom"
-                tooltip={
-                  <span className="flex items-center gap-2">
-                    Change effort and speed
-                    <ShortcutKeys accelerator="Right" aria-hidden />
-                  </span>
-                }
-              >
-                <button
-                  aria-label={`Change effort and speed for ${model.name.trim()}`}
-                  className={cn(
-                    "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
-                    chosen
-                      ? "grid"
-                      : "hidden group-data-[selected=true]/row:grid",
-                  )}
-                  data-chosen={chosen || undefined}
-                  data-levels
-                  type="button"
-                >
-                  <SlidersHorizontalIcon className="size-4" />
-                </button>
-              </ModelChoiceMenu>
-            </>
-          )}
-          {chosen && (
-            <>
-              <CheckIcon
-                aria-hidden
-                className="size-4 shrink-0 text-foreground"
-              />
-              <span className="sr-only">(chosen)</span>
-            </>
-          )}
-        </CommandItem>
-      </HoverCardTrigger>
-      {/* Off the picker's right edge, level with the row. */}
-      <HoverCardContent
-        align="start"
-        alignOffset={-12}
-        className="w-68 rounded-2xl p-3"
-        side="right"
-        sideOffset={20}
-      >
-        <ModelDetailsCard model={model} onOpenLink={onOpenLink} />
-      </HoverCardContent>
-    </HoverCard>
+        )}
+      </span>
+      {rowLevels && model.choices && (
+        <>
+          <ModelChoiceMenu
+            choice={chosen ? rowLevels.choice : undefined}
+            model={model}
+            onChange={(next) => {
+              rowLevels.onChoose(model, next);
+            }}
+            onClosed={rowLevels.onClosed}
+            onLevelChosen={rowLevels.onLevelChosen}
+            onOpenChange={(open) => {
+              rowLevels.setOpenFor(open ? model.uri : undefined);
+            }}
+            open={rowLevels.openFor === model.uri}
+            side="bottom"
+            tooltip={
+              <span className="flex items-center gap-2">
+                Change effort and speed
+                <ShortcutKeys accelerator="Right" aria-hidden />
+              </span>
+            }
+          >
+            <button
+              aria-label={`Change effort and speed for ${model.name.trim()}`}
+              className={cn(
+                "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
+                chosen ? "grid" : "hidden group-data-[selected=true]/row:grid",
+              )}
+              data-chosen={chosen || undefined}
+              data-levels
+              type="button"
+            >
+              <SlidersHorizontalIcon className="size-4" />
+            </button>
+          </ModelChoiceMenu>
+        </>
+      )}
+      {chosen && (
+        <>
+          <CheckIcon aria-hidden className="size-4 shrink-0 text-foreground" />
+          <span className="sr-only">(chosen)</span>
+        </>
+      )}
+    </CommandItem>
   );
 }
 

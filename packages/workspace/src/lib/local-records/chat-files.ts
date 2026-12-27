@@ -109,7 +109,8 @@ function notHidden(name: string): boolean {
  * in, is moved out of the local copy, and out of `arriving/` too, where a
  * chat put back can have lines written here that were never sent; but not
  * one some computer purged: that is held (`isHeld`), or stays here
- * (`staysHere`).
+ * (`staysHere`). Nor where the workspace folder is missing or lost most of
+ * its chats at once (`RecordsCopy`).
  */
 export function chatsLayout({
   arrivingDir,

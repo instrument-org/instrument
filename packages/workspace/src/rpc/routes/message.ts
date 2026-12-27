@@ -4,13 +4,12 @@ import {
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway";
 import { eventIterator, type } from "@orpc/server";
-import { isEqual } from "radashi";
 import { z } from "zod";
 
 import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
-import { resolveChat, sessionOfChat } from "../../lib/record-folders";
+import { sessionOfChat } from "../../lib/record-folders";
 import { withCopiesHere } from "../../lib/chat/turn-file-versions";
 import { withVersionNumbers } from "../../lib/chat/version-records";
 import { asNewVersion, beginEdit } from "../../lib/chat/edit-message";
@@ -18,11 +17,6 @@ import { TypedError } from "../../lib/errors";
 import { ensureChatSession } from "../../lib/create-session";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import { nameChat } from "../../lib/chat/chat-name";
-import { sessionDeveloperNotes } from "../../lib/chat/session-developer-notes";
-import {
-  type DeveloperNote,
-  type DeveloperNoteBody,
-} from "../../lib/transcript/developer-notes";
 import {
   findInTranscript,
   type TurnMatches,
@@ -90,9 +84,6 @@ import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
 import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
-
-/** How often a session's notes are worked out again while it moves. */
-const NOTES_AT_MOST_EVERY_MS = 400;
 
 const listWithParts = base
   .input(
@@ -1128,78 +1119,11 @@ const liveWhole = base
     }
   });
 
-/**
- * What a developer reads beside a session's transcript, as it changes. Worked
- * out from the whole session, so what a page of turns doesn't hold still counts,
- * and sent again only when it says something new.
- */
-const liveDeveloperNotes = base
-  .input(z.object({ id: ChatIdSchema, sessionId: StoreId.SessionSchema }))
-  .output(eventIterator(type<DeveloperNote[]>()))
-  .handler(async function* ({ errors, input, signal }) {
-    const batches = changedMessageBatches({ ...input, live: true }, signal);
-    const read = async () => {
-      const notes = await sessionDeveloperNotes({
-        chatId: input.id,
-        sessionId: input.sessionId,
-      });
-      if (notes.isErr()) {
-        throw toORPCError(notes.error, errors);
-      }
-      return notes.value.notes;
-    };
-    try {
-      let last = await read();
-      yield last;
-      for await (const _batch of batches) {
-        // Changes that land meanwhile join the next batch, so a reply
-        // streaming costs a read at this rate rather than one per token.
-        await new Promise((resolve) => {
-          setTimeout(resolve, NOTES_AT_MOST_EVERY_MS);
-        });
-        // A chat put in the trash has no notes left to read.
-        if (resolveChat(input.id) === undefined) {
-          return;
-        }
-        const next = await read();
-        if (!isEqual(next, last)) {
-          last = next;
-          yield next;
-        }
-      }
-    } finally {
-      await batches.return();
-    }
-  });
-
-/** What one note's card shows, read when the card opens. */
-const developerNoteBody = base
-  .input(
-    z.object({
-      id: ChatIdSchema,
-      note: z.string(),
-      sessionId: StoreId.SessionSchema,
-    }),
-  )
-  .output(type<DeveloperNoteBody | null>())
-  .handler(async ({ errors, input }) => {
-    const notes = await sessionDeveloperNotes({
-      chatId: input.id,
-      sessionId: input.sessionId,
-    });
-    if (notes.isErr()) {
-      throw toORPCError(notes.error, errors);
-    }
-    return notes.value.bodies.get(input.note) ?? null;
-  });
-
 export const message = {
   create,
-  developerNoteBody,
   find,
   list: listWithParts,
   live: {
-    developerNotes: liveDeveloperNotes,
     feed: liveFeed,
     whole: liveWhole,
   },

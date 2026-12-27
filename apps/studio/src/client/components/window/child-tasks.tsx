@@ -1,4 +1,3 @@
-import { useTabDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import {
   MessageScroller,
@@ -54,7 +53,6 @@ export function ChildTranscript({
   /** Who stopped its last turn, which the transcript ends by saying. */
   stoppedBy?: "agent" | "app" | "person";
 }) {
-  const isDeveloperMode = useTabDeveloperMode();
   const feed = useTranscriptFeed({ id: chat, sessionId });
   const kept = useKeptTranscript(sessionId);
 
@@ -93,7 +91,6 @@ export function ChildTranscript({
                     <Transcript
                       chatId={chat}
                       hasOlder={feed.data.hasOlder}
-                      isDeveloperMode={isDeveloperMode}
                       isLoadingOlder={feed.isLoadingOlder}
                       isRunning={isWorking}
                       keptOpen={kept.open}

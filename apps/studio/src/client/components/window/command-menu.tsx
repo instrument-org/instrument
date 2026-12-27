@@ -7,7 +7,6 @@ import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
-import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { AddressMark } from "@/client/components/window/app-chip";
@@ -111,10 +110,6 @@ import { useRestartToUpdate } from "@/client/components/update-status-indicator"
 import { ProjectMark } from "@/client/components/window/project-mark";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
-import {
-  developerStripHiddenAtom,
-  toggleDeveloperStrip,
-} from "@/client/atoms/developer-strip";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   locateTypedPath,
@@ -463,9 +458,7 @@ export function useCommandMenuRows({
   const toggleDevTools = useMutation(
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
-  const isStripHidden = useAtomValue(developerStripHiddenAtom);
   const pageBehind = useAtomValue(commandMenuPageAtom);
-  const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
   const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -613,22 +606,6 @@ export function useCommandMenuRows({
               setDeveloperMode.mutate({ enabled: false });
               toast("Developer mode off");
             },
-          },
-          {
-            icon: <WrenchIcon />,
-            id: "toggle-chat-notes",
-            label: isChatNotesOn ? "Turn Off Chat Notes" : "Turn On Chat Notes",
-            run: () => {
-              setIsChatNotesOn(!isChatNotesOn);
-            },
-          },
-          {
-            icon: <WrenchIcon />,
-            id: "toggle-developer-strip",
-            label: isStripHidden
-              ? "Show Developer Strip"
-              : "Hide Developer Strip",
-            run: toggleDeveloperStrip,
           },
           {
             icon: <WrenchIcon />,

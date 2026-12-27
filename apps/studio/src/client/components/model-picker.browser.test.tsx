@@ -691,6 +691,68 @@ describe("ModelPicker in a browser", () => {
     await expect.poll(card).toBeNull();
   });
 
+  it("moves one details card from row to row, for the pointer and the keys", async () => {
+    const haiku = anthropic({
+      canonicalId: "claude-haiku-4.5",
+      name: "Claude Haiku 4.5",
+    });
+    await openPicker(sonnet, { models: [sonnet, olderSonnet, haiku] });
+    const cards = () => [
+      ...document.querySelectorAll("[data-slot=hover-card-content]"),
+    ];
+    const olderRow = /^Claude Sonnet 5(?!\.)/;
+    const chosenRow = /^Claude Sonnet 5\.5/;
+    const haikuRow = /^Claude Haiku 4\.5/;
+    /** What the card eases on its way to its next place; the setup zeroes the time. */
+    const slide = () => {
+      const box = cards()[0]?.parentElement;
+      return box ? getComputedStyle(box).transitionProperty : undefined;
+    };
+    let most = 0;
+    const observer = new MutationObserver(() => {
+      most = Math.max(most, cards().length);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => {
+      observer.disconnect();
+    });
+    const besideRow = (name: RegExp) => {
+      const row = page.getByRole("option", { name }).element();
+      const card = cards()[0];
+      return card
+        ? Math.round(
+            card.getBoundingClientRect().top - row.getBoundingClientRect().top,
+          )
+        : undefined;
+    };
+
+    await userEvent.hover(page.getByRole("option", { name: olderRow }));
+    await expect.poll(() => besideRow(olderRow)).toBe(-12);
+    expect(slide()).toBe("all");
+    const [first] = cards();
+
+    await userEvent.hover(page.getByRole("option", { name: haikuRow }));
+    await expect
+      .poll(() => cards()[0]?.textContent)
+      .toMatch(/^Claude Haiku 4\.5/);
+    await expect.poll(() => besideRow(haikuRow)).toBe(-12);
+
+    expect(slide()).toBe("transform");
+
+    // The keys take the card from a row the pointer still rests on.
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => besideRow(chosenRow)).toBe(-12);
+    expect(cards()).toEqual([first]);
+    expect(most).toBe(1);
+
+    // Escape puts the card away and leaves the picker open.
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(cards).toEqual([]);
+    await expect
+      .element(page.getByRole("option", { name: haikuRow }))
+      .toBeVisible();
+  });
+
   // Any pointer movement in the panel used to count as using it, so crossing
   // the provider rail on the way to a row lit the first row beside the chosen
   // one.

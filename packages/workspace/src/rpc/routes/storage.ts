@@ -141,6 +141,8 @@ const RecordsSyncSchema = z
         title: z.string().optional(),
       }),
     ),
+    /** Whether the workspace folder is missing, so copying waits until it is back. */
+    folderMissing: z.boolean(),
     /** Whether the workspace folder is not answering, so copying waits on it. */
     heldUp: z.boolean(),
     /** Whether the whole workspace folder has been looked through since the app started. */
@@ -192,6 +194,7 @@ async function recordsSync(
     arrivingTotal: 0,
     downloads: 0,
     failed: [],
+    folderMissing: false,
     heldUp: false,
     lookedOnce: false,
     toSend: 0,

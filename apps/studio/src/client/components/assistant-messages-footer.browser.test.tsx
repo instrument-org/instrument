@@ -14,13 +14,17 @@ const messageId = StoreId.newMessageId();
 /** Whether the reply's file still holds what the reply left. */
 const file = vi.hoisted(() => ({ isAsLeft: true }));
 const info = vi.hoisted(() => vi.fn());
+const developerMode = vi.hoisted(() => ({ isOn: false }));
+const success = vi.hoisted(() => vi.fn());
+const errorsForAgent = vi.hoisted(() => vi.fn(() => "The errors, whole"));
 
-vi.mock("@/client/lib/toast", () => ({ toast: { info } }));
+vi.mock("@/client/lib/toast", () => ({ toast: { info, success } }));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
+        errorsForAgent: { call: errorsForAgent },
         undoableReplies: {
           queryOptions: () => ({
             queryFn: () =>
@@ -52,6 +56,10 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
   }),
+}));
+vi.mock("@/client/hooks/use-developer-mode", () => ({
+  useDeveloperMode: () => developerMode.isOn,
+  useTabDeveloperMode: () => developerMode.isOn,
 }));
 vi.mock("@/client/hooks/use-agent-session-status", () => ({
   useAgentSessionStatus: () => ({ isChatRunning: false }),
@@ -260,5 +268,71 @@ describe("AssistantMessagesFooter's sources", () => {
     await expect
       .element(screen.getByText("Tide tables"))
       .not.toBeInTheDocument();
+  });
+});
+
+describe("AssistantMessagesFooter's count of errors", () => {
+  const errors = [
+    {
+      afterMs: 48_000,
+      asked: "instrument app sheets read | head",
+      lastedMs: 1000,
+      messageId,
+      said: "Unknown option --sheet",
+      title: "instrument failed (exit 3)",
+    },
+  ];
+
+  it.each([true, false])("with developer mode %s", async (isOn) => {
+    developerMode.isOn = isOn;
+    const screen = await renderInBrowser(
+      <div style={{ width: 428 }}>
+        <AssistantMessagesFooter errors={errors} messages={[reply]} />
+      </div>,
+    );
+    const count = screen.getByRole("button", { name: "1 error" });
+    if (!isOn) {
+      await expect.element(count).not.toBeInTheDocument();
+      return;
+    }
+    // The count is up while the buttons beside it wait for the pointer.
+    const opacity = (element: Element) =>
+      element.checkVisibility({ opacityProperty: true });
+    expect(opacity(count.element())).toBe(true);
+    expect(
+      opacity(screen.getByRole("button", { name: "Copy" }).element()),
+    ).toBe(false);
+    await count.click();
+    await expect.element(screen.getByText("0:48")).toBeVisible();
+    await expect
+      .element(screen.getByText("Unknown option --sheet"))
+      .toBeVisible();
+  });
+
+  it("copies the errors for an agent", async () => {
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue();
+    onTestFinished(() => {
+      writeText.mockRestore();
+    });
+    developerMode.isOn = true;
+    const screen = await renderInBrowser(
+      <AssistantMessagesFooter
+        chatId={"chat" as never}
+        errors={errors}
+        messages={[reply]}
+      />,
+    );
+    await screen.getByRole("button", { name: "1 error" }).click();
+    await screen.getByRole("button", { name: "Copy for an agent" }).click();
+    await expect
+      .poll(() => writeText.mock.calls)
+      .toEqual([["The errors, whole"]]);
+    expect(errorsForAgent).toHaveBeenCalledWith({
+      errors: [{ messageId, title: "instrument failed (exit 3)" }],
+      id: "chat",
+      sessionId,
+    });
   });
 });

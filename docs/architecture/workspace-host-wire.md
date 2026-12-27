@@ -188,7 +188,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-88 procedures only main may call, and the 229 of the window port below.
+88 procedures only main may call, and the 227 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -307,7 +307,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-229 procedures, served to each window on a port of its own and to main on the host port.
+227 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -362,6 +362,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.changeSchedule` | call |
 | `workspace.chats.declineSignIn` | call |
 | `workspace.chats.ensure` | call |
+| `workspace.chats.errorsForAgent` | call |
 | `workspace.chats.feedbackPicture` | call |
 | `workspace.chats.fileVersions` | call |
 | `workspace.chats.files.computersHolding` | call |
@@ -423,7 +424,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.computer.locate` | call |
 | `workspace.computer.places` | call |
 | `workspace.computer.titles` | call |
-| `workspace.debug.developerNotes` | call |
 | `workspace.debug.runBash` | call |
 | `workspace.decision.ask` | call |
 | `workspace.decision.available` | call |
@@ -450,10 +450,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.memory.sources` | call |
 | `workspace.memory.undoChanges` | call |
 | `workspace.message.create` | call |
-| `workspace.message.developerNoteBody` | call |
 | `workspace.message.find` | call |
 | `workspace.message.list` | call |
-| `workspace.message.live.developerNotes` | stream |
 | `workspace.message.live.feed` | stream |
 | `workspace.message.live.whole` | stream |
 | `workspace.message.older` | call |

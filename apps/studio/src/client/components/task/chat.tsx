@@ -56,7 +56,6 @@ import {
 import { captureException } from "@/client/lib/capture-exception";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
-import { useTabDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
@@ -551,7 +550,6 @@ export function ChatConversation({
     }
   };
 
-  const isDeveloperMode = useTabDeveloperMode();
   const keptTranscript = useKeptTranscript(selectedSessionId);
   const messagesQuery = useTranscriptFeed({
     id,
@@ -2234,7 +2232,6 @@ export function ChatConversation({
                                   isAccountNoted={
                                     note?.isAboutInstrument === true
                                   }
-                                  isDeveloperMode={isDeveloperMode}
                                   isLoadingOlder={messagesQuery.isLoadingOlder}
                                   isRunning={isTranscriptRunning}
                                   keptOpen={keptTranscript.open}

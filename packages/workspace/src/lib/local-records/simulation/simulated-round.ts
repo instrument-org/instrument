@@ -6,6 +6,7 @@ import { vi } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
 import { type StoreId } from "../../../schemas/store-id";
+import { removeEntrySync } from "../../move-entry";
 import { type TurnOutcome } from "../../records/recorded-turns";
 import { createRandom, type Random } from "../../records/seeded-random";
 import { DEVICE_A, DEVICE_B, messageId } from "../../records/test-records";
@@ -33,6 +34,7 @@ const TROUBLES = [
   "clocks apart",
   "crashes",
   "evicted files",
+  "folder lost",
   "other builds",
   "trash",
 ] as const;
@@ -47,6 +49,8 @@ const TURNS_UNTIL_EVEN = 4;
 const STEPS = [
   "die",
   "evict",
+  "folder back",
+  "folder lost",
   "look",
   "newer build",
   "older build",
@@ -111,6 +115,8 @@ class Round {
   readonly #computers: SimulatedComputer[];
   readonly #files: SimulatedFiles;
   readonly #folderDir: string;
+  /** While the workspace folder is lost, the chats each computer listed as it went. */
+  #listedAsLost: ReadonlyMap<SimulatedComputer, readonly ChatId[]> | undefined;
   /** How often each kind of step comes, in this round. */
   readonly #odds: ReadonlyMap<Step, number>;
   readonly #putBack: () => void;
@@ -213,6 +219,12 @@ class Round {
         computer.evicted.add(file);
         return;
       }
+      case "folder back":
+        this.#bringFolderBack();
+        return;
+      case "folder lost":
+        this.#loseFolder();
+        return;
       case "look":
         this.#tell(`${name} looks for changes`);
         await this.#finishOrLeave(computer.look());
@@ -276,6 +288,8 @@ class Round {
     const can: Record<Step, boolean> = {
       die: has("crashes"),
       evict: has("evicted files") && this.#filesOfFolder().length > 0,
+      "folder back": this.#listedAsLost !== undefined,
+      "folder lost": has("folder lost") && this.#listedAsLost === undefined,
       look: true,
       "newer build": has("other builds") && isHere,
       "older build":
@@ -362,8 +376,74 @@ class Round {
     }
   }
 
+  /**
+   * The workspace folder goes: moved in Finder or its drive pulled, so it is
+   * not there, or emptied by the service, which leaves the folders in it.
+   */
+  #loseFolder(): void {
+    const isEmptied = this.#random.chance(0.5);
+    this.#tell(
+      `The workspace folder is ${isEmptied ? "emptied" : "moved away"}`,
+    );
+    this.#listedAsLost = new Map(
+      this.#computers.map((computer) => [
+        computer,
+        this.#chats.filter((chat) => computer.has(chat)),
+      ]),
+    );
+    fs.renameSync(this.#folderDir, this.#lostDir());
+    if (isEmptied) {
+      fs.mkdirSync(path.join(this.#folderDir, "chats"), { recursive: true });
+    }
+  }
+
+  /**
+   * The folder is back as it was, and no computer took a chat off its list
+   * or wrote in the folder's place meanwhile, but for the one file each may
+   * have been sending as it went: the service brings the two together, the
+   * longer of a file in both the later.
+   */
+  #bringFolderBack(): void {
+    this.#tell("The workspace folder is back");
+    const written = filesUnder(this.#folderDir);
+    if (written.length > this.#computers.length) {
+      this.#broke(
+        `${written.join(", ")} was written while the folder was lost`,
+      );
+    }
+    for (const file of written) {
+      const to = path.join(
+        this.#lostDir(),
+        path.relative(this.#folderDir, file),
+      );
+      if (!fs.existsSync(to) || fs.statSync(to).size < fs.statSync(file).size) {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.renameSync(file, to);
+      }
+    }
+    for (const [computer, chats] of this.#listedAsLost ?? []) {
+      for (const chat of chats) {
+        if (!this.#trashed.has(chat) && !computer.has(chat)) {
+          this.#broke(
+            `${nameOf(chat)} left ${computer.name}'s list while the folder was lost`,
+          );
+        }
+      }
+    }
+    this.#listedAsLost = undefined;
+    removeEntrySync(this.#folderDir);
+    fs.renameSync(this.#lostDir(), this.#folderDir);
+  }
+
+  #lostDir(): string {
+    return `${this.#folderDir} elsewhere`;
+  }
+
   /** Has every computer finish what it was doing and hear of all the others did, with nothing going wrong. */
   async #goQuiet(): Promise<void> {
+    if (this.#listedAsLost !== undefined) {
+      this.#bringFolderBack();
+    }
     for (const computer of this.#computers) {
       computer.dieNoMore();
     }

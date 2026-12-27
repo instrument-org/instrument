@@ -30,7 +30,7 @@ import { tallyWrites, WRITES_EVERY_MS } from "./copy-writes";
 import { DEVICES_KINDS } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
-import { type CopiedKind, RecordsCopy } from "./records-copy";
+import { type CopiedKind, GOING_MS, RecordsCopy } from "./records-copy";
 import { watchGroups } from "./watch-groups";
 import {
   rowsInDatabase,
@@ -58,6 +58,11 @@ import {
  * failed is looked at again every 15 seconds, since nothing says when a
  * download the service finished late lands. A folder another device made can
  * arrive by name only too, and its listing is asked for the same way.
+ *
+ * While the workspace folder is missing, or has lost the workspace's record
+ * (`workspace.json`), nothing is sent and no folder is made in its place;
+ * the copier looks for it every 15 seconds, and what waits goes out once it
+ * is back.
  *
  * Once its first look is done, it removes the task records splitting a
  * chat's records set aside once they are four weeks old, there and in the
@@ -138,6 +143,7 @@ export function runCopier(
   const local = localRecordsLayout(start.machineDir);
   const folderDevices = path.join(start.folderDataDir, "devices");
   const folderChats = path.join(start.folderDataDir, "chats");
+  const workspaceRecord = path.join(start.folderDataDir, "workspace.json");
   const onError = options.onError ?? (() => undefined);
   const rows = options.database
     ? rowsInDatabase(options.database, onError, options.databaseRetryMs)
@@ -190,6 +196,7 @@ export function runCopier(
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
     takenIn: rows.takenIn,
+    workspaceRecord,
   });
   /** Every chat arriving since none were, those that came between two statuses too. */
   const arrivingSeen = new Set<string>();
@@ -237,6 +244,8 @@ export function runCopier(
     takenIn: rowsUnder(rows.takenIn, "chats/"),
     removedDir: local.removedDir,
     trashedFromFolderDir: local.trashedFromFolderDir,
+    unlistedDir: local.unlistedDir,
+    workspaceRecord,
   });
   const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));
   const kindOf = (id: string): CopiedKind => {
@@ -299,19 +308,44 @@ export function runCopier(
   /**
    * Drops what was kept of each chat trashed here, and the local copy moved
    * aside of each chat trashed on another device, once it has been in the
-   * Trash past `TRASHED_KEPT_MS`.
+   * Trash past `TRASHED_KEPT_MS`. One moved aside is this computer's last
+   * copy, so it stays while the workspace folder is missing, and where more
+   * chats were moved aside with it than are left here: a folder that lost
+   * them, which builds before `unlisted/` read as deletes.
    */
   const forgetOldKept = async () => {
+    const chatsIn = (dir: string) => fs.promises.readdir(dir).catch(() => []);
     for (const keptDir of [local.trashedFromFolderDir, local.removedDir]) {
-      for (const chat of await fs.promises.readdir(keptDir).catch(() => [])) {
-        const kept = path.join(keptDir, chat);
-        const stats = await fs.promises.stat(kept).catch(() => undefined);
-        if (
-          stats &&
-          Date.now() - stats.mtimeMs > TRASHED_KEPT_MS &&
-          !fs.existsSync(path.join(local.chatsDir, chat))
-        ) {
-          await fs.promises.rm(kept, { force: true, recursive: true });
+      const kept = (
+        await Promise.all(
+          (
+            await chatsIn(keptDir)
+          ).map(async (chat) => {
+            const dir = path.join(keptDir, chat);
+            const stats = await fs.promises.stat(dir).catch(() => undefined);
+            return stats ? [{ at: stats.mtimeMs, chat, dir }] : [];
+          }),
+        )
+      ).flat();
+      const old = kept.filter(
+        ({ at, chat }) =>
+          Date.now() - at > TRASHED_KEPT_MS &&
+          !fs.existsSync(path.join(local.chatsDir, chat)),
+      );
+      const isLastCopy = keptDir === local.removedDir;
+      if (
+        old.length === 0 ||
+        (isLastCopy && !(await chats.isWorkspaceThere()))
+      ) {
+        continue;
+      }
+      const left = (await chatsIn(local.chatsDir)).length;
+      for (const { at, dir } of old) {
+        const together = kept.filter(
+          (each) => Math.abs(each.at - at) < GOING_MS,
+        );
+        if (!isLastCopy || together.length <= left) {
+          await fs.promises.rm(dir, { force: true, recursive: true });
         }
       }
     }
@@ -493,17 +527,28 @@ export function runCopier(
 
   const stops: (() => void)[] = [stopChanged, stopChatsChanged];
   if (options.watch ?? true) {
+    const makes = [workspaceRecord, placeholderOf(workspaceRecord)].some(
+      (file) => fs.existsSync(file),
+    );
     stops.push(
-      watchGroups(folderDevices, (groups) => {
-        if (rowsRead && groups.size > 0) {
-          void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
-        }
-      }),
-      watchGroups(folderChats, (groups) => {
-        for (const chat of rowsRead ? groups : []) {
-          void chats.takeInGroup(chat).catch(() => undefined);
-        }
-      }),
+      watchGroups(
+        folderDevices,
+        (groups) => {
+          if (rowsRead && groups.size > 0) {
+            void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
+          }
+        },
+        { makes },
+      ),
+      watchGroups(
+        folderChats,
+        (groups) => {
+          for (const chat of rowsRead ? groups : []) {
+            void chats.takeInGroup(chat).catch(() => undefined);
+          }
+        },
+        { makes },
+      ),
       watchGroups(local.chatsDir, (groups) => {
         for (const chat of rowsRead ? groups : []) {
           void chats.sendGroup(chat).catch(() => undefined);
@@ -537,6 +582,10 @@ export function runCopier(
     if (rowsRead) {
       void devices.takeInNotDownloaded().catch(onError);
       void chats.takeInNotDownloaded().catch(onError);
+      if (chats.isFolderMissing) {
+        // Nothing watched says the folder is back.
+        void lookAtAll().catch(onError);
+      }
     }
   }, RECHECK_EVERY_MS);
   rechecking.unref();
@@ -573,11 +622,17 @@ export function runCopier(
     for (const chat of arriving) {
       arrivingSeen.add(chat);
     }
+    const unlisted: string[] = await fs.promises
+      .readdir(local.unlistedDir)
+      // oxlint-disable-next-line studio/no-read-error-as-missing -- only counted, for the status Settings shows
+      .catch(() => []);
     const downloads = devicesWaiting.downloads + chatsWaiting.downloads;
     const toSend = devicesWaiting.toSend + chatsWaiting.toSend;
     const matchesNow =
       lookedOnce &&
       !gate.isShut &&
+      !chats.isFolderMissing &&
+      unlisted.length === 0 &&
       arriving.length === 0 &&
       downloads === 0 &&
       toSend === 0;
@@ -590,7 +645,13 @@ export function runCopier(
       arriving,
       arrivingTotal: arrivingSeen.size,
       downloads,
-      failed: [...failed].map(([chat, error]) => ({ chat, error })),
+      failed: [
+        ...[...failed].filter(([chat]) => !unlisted.includes(chat)),
+        ...unlisted
+          .toSorted()
+          .map((chat) => [chat, "Missing from the workspace folder"] as const),
+      ].map(([chat, error]) => ({ chat, error })),
+      folderMissing: chats.isFolderMissing,
       heldUp: gate.isShut,
       lookedOnce,
       ...(syncedAt !== undefined && { syncedAt }),

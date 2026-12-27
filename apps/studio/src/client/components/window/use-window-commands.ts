@@ -14,7 +14,6 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
-import { toggleDeveloperStrip } from "@/client/atoms/developer-strip";
 import { requestCapture } from "@/client/components/captures/capture-store";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
 import { helpMenuReport } from "@/client/lib/problem-reports";
@@ -100,7 +99,6 @@ const MODAL_SAFE_COMMANDS = new Set([
   "openShortcutGuide",
   "reloadPage",
   "takeCapture",
-  "toggleDeveloperStrip",
   "toggleSidebar",
   "zoomIn",
   "zoomOut",
@@ -504,10 +502,6 @@ export function useWindowCommands(
         }
         case "takeCapture": {
           requestCapture();
-          break;
-        }
-        case "toggleDeveloperStrip": {
-          toggleDeveloperStrip();
           break;
         }
         case "showActivity": {

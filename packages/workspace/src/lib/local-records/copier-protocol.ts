@@ -70,6 +70,8 @@ const CopyStatusSchema = z.object({
   downloads: z.number(),
   /** Chats a file of which could not be copied, with why. */
   failed: z.array(z.object({ chat: z.string(), error: z.string() })),
+  /** Whether the workspace folder, or the workspace's record in it, was not there at the last look, so nothing is sent. */
+  folderMissing: z.boolean(),
   /** Whether the copier has looked through the whole workspace folder once. */
   lookedOnce: z.boolean(),
   /** Whether two operations on the workspace folder are past their time, so the copier waits on it. */

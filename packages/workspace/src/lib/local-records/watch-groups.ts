@@ -10,17 +10,21 @@ const WATCH_SETTLE_MS = ms("1 second");
  * Watches a folder and everything under it, telling which groups (the
  * folders at its top: a device's, a chat's) changed, a burst at a time. A
  * folder that cannot be watched is left to the copy's pass over the local
- * copy and its looks at the workspace folder. Answers the stop.
+ * copy and its looks at the workspace folder, and so is one not there that
+ * is not to be made (`makes`). Answers the stop.
  */
 export function watchGroups(
   dir: string,
   onGroups: (groups: ReadonlySet<string>) => void,
+  { makes = true }: { makes?: boolean } = {},
 ): () => void {
   let waiting = new Set<string>();
   let timer: NodeJS.Timeout | undefined;
   let watcher: Watcher | undefined;
   try {
-    fs.mkdirSync(dir, { recursive: true });
+    if (makes) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     watcher = watch(dir, { recursive: true }, (_event, filename) => {
       if (watchedFolderGone(dir, filename)) {
         // Left to the timer, as a folder that cannot be watched is.

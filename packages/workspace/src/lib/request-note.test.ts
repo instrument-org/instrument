@@ -9,7 +9,6 @@ import {
   requestNote as requestNoteMessage,
   requestNotesIn,
 } from "./prepare-model-messages";
-import { developerNotesWithBodies } from "./transcript/developer-notes";
 import { transcriptMessage } from "./transcript/transcript-message";
 
 const sessionId = StoreId.newSessionId();
@@ -118,19 +117,6 @@ describe("a request's note, as a hidden part", () => {
     );
     expect(read.type).toBe("data-unknown");
     expect(dataPartVisibility(read as SessionMessagePart.DataPart)).toBe("dev");
-  });
-
-  it("shows beside the message that had no row before it, on the right", () => {
-    const sent = message("user", (id) => [said(id, "Do it")]);
-    const reply = message("assistant", (id) => [
-      requestNote(id),
-      said(id, "Done."),
-    ]);
-    const { bodies, notes } = developerNotesWithBodies([sent, reply], {
-      sessionId,
-    });
-    expect(notes).toMatchObject([{ row: `message:${sent.id}`, side: "right" }]);
-    expect(bodies.get(notes[0]?.id ?? "")?.wasSent).toBe(true);
   });
 });
 

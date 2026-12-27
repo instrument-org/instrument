@@ -116,6 +116,7 @@ export class SimulatedComputer {
     ]) {
       fs.mkdirSync(dir, { recursive: true });
     }
+    fs.writeFileSync(path.join(this.#folderDir, "workspace.json"), "{}");
     this.#closeDatabase = this.#database.close.bind(this.#database);
     this.#database.close = () => undefined;
     this.#database.exec(

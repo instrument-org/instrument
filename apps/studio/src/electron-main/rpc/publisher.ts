@@ -299,7 +299,6 @@ export type WindowCommand =
   | "savePage"
   | "sharePage"
   | "takeCapture"
-  | "toggleDeveloperStrip"
   | "search"
   | "searchChats"
   | "showActivity"

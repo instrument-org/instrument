@@ -212,10 +212,7 @@ export {
   messageFenceOf,
   messageSentAt,
 } from "./lib/message-card-sends";
-export {
-  type DeveloperNote,
-  type DeveloperNoteBody,
-} from "./lib/transcript/developer-notes";
+export { type ReplyError } from "./lib/transcript/reply-errors";
 export {
   chatFilePageFromHref,
   chatFilePathFromHref,

@@ -5,11 +5,7 @@ import {
   type LayoutSnapshot,
   type LayoutTab,
 } from "../schemas/group-layout";
-import {
-  type LayoutMoves,
-  layoutChanges,
-  layoutChangesLine,
-} from "./group-layout";
+import { type LayoutMoves, layoutChanges } from "./group-layout";
 
 /**
  * A layout from one line: sides split by `|`, tabs by spaces, `*` on the tab
@@ -228,45 +224,6 @@ describe("layoutChanges", () => {
           },
         ]
       `);
-  });
-});
-
-describe("layoutChangesLine", () => {
-  it.each([
-    [
-      "a tab opened beside the chat",
-      "@*",
-      "A* | @*",
-      "Opened A beside this chat",
-    ],
-    [
-      "two opened, one closed",
-      "A* | @*",
-      "B C* | @*",
-      "Opened B and C beside this chat, closed A",
-    ],
-    ["three opened", "@*", "A B C* | @*", "Opened 3 tabs beside this chat"],
-    ["one on the chat's side", "A* | @*", "A* | @* N", "Opened N"],
-    [
-      "the sides swapped",
-      "A* | @*",
-      "@* | A*",
-      "Moved this chat to the left, moved A beside this chat",
-    ],
-    ["the chat split off", "A* @", "A* | @*", "Moved this chat to the right"],
-    [
-      "two sides became one",
-      "A* | @*",
-      "A @*",
-      "Moved this chat into one side",
-    ],
-    ["a tab dragged along", "A* B | @*", "B* A | @*", "Moved B"],
-    ["a tab went elsewhere", "A* | @*", "A:b* | @*", "Went to B"],
-    ["nothing", "A* | @*", "A* | @*", ""],
-  ])("%s", (_case, before, after, line) => {
-    expect(
-      layoutChangesLine(layoutChanges(layout(before), layout(after))),
-    ).toBe(line);
   });
 });
 

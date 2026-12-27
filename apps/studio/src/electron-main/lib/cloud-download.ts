@@ -205,7 +205,10 @@ async function follow() {
           untrack(filePath);
           return false;
         }
-        const percent = await downloadPercent(filePath);
+        const said = await downloadPercent(filePath);
+        // Never past the whole file, whatever the system says: the screen
+        // works out the bytes here from it.
+        const percent = said === undefined ? undefined : Math.min(said, 100);
         const entry = followed.get(filePath);
         if (!entry) {
           return false;

@@ -682,6 +682,17 @@
               },
               {
                 "allowTypeImports": true,
+                "group": [
+                  "@instrument-org/workspace/*",
+                  "!@instrument-org/workspace/client",
+                  "!@instrument-org/workspace/report-outline",
+                  "!@instrument-org/workspace/browser-target-id",
+                  "!@instrument-org/workspace/package.json"
+                ],
+                "message": "This entry of @instrument-org/workspace is not meant for the window. Use @instrument-org/workspace/client; to allow another that imports no Node module, list it beside report-outline."
+              },
+              {
+                "allowTypeImports": true,
                 "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
                 "regex": "^@phosphor-icons/react$"
               },

@@ -81,6 +81,7 @@ const VALUES = {
   "browser.hasNoWindow": "start",
   chatsDir: "host",
   deviceId: "start",
+  directoryIconsDir: "start",
   knownFolders: "start",
   legacyTasksDir: "host",
   macAppsServer: "start",

@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import {
   AlertDialog,
@@ -56,7 +57,7 @@ import {
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { hostsInWords } from "@instrument-org/shared/key-address-copy";
 import { APP_NAME } from "@instrument-org/shared";
 import { ownWayId } from "@instrument-org/workspace/client";
@@ -66,7 +67,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
 import { useState } from "react";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
 type Offer = App["offers"][number];
 
 /**

@@ -275,7 +275,7 @@ rpc.answers["apps.live.catalogMarks"] = [
   { name: "<app>", offersAnotherAccount: true, slug: "app" },
   { domain: "example.org", name: "<service>", slug: "service" },
 ];
-rpc.answers["apps.live.list"] = {
+rpc.answers["workspace.apps.live.list"] = {
   apps: [{ ...APP, home: PAGE.url, type: "web" }],
   invalid: [],
 };

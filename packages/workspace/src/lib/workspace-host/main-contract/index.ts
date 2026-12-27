@@ -6,6 +6,7 @@ import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
 import { type Snapshot } from "../../snapshot";
 import { applyMainStateChange } from "../main-state";
+import { appListsReads } from "../main-state/app-lists";
 import { browserReads } from "../main-state/browser";
 import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";
@@ -153,6 +154,7 @@ export function configFromMain({
   const models = modelsFromMain(parts);
   return {
     ...appCredentialsFromMain(parts),
+    ...appListsReads(parts.state),
     ...draftsFromMain(parts),
     ...filesFromMain(parts),
     ...hosted,

@@ -37,7 +37,7 @@ vi.mock("@/client/rpc/client", async () => ({
           case "browserExtensions.live.list": {
             return [];
           }
-          case "apps.live.list": {
+          case "workspace.apps.live.list": {
             return {
               apps: served.apps.map(listedApp),
               commandLines: [],
@@ -154,12 +154,15 @@ function setApps(
   app: object,
 ) {
   act(() => {
-    queryClient.setQueryData(rpcClient.apps.live.list.experimental_liveKey(), {
-      apps: [listedApp(app)],
-      commandLines: [],
-      invalid: [],
-      toSetUp: [],
-    });
+    queryClient.setQueryData(
+      rpcClient.workspace.apps.live.list.experimental_liveKey(),
+      {
+        apps: [listedApp(app)],
+        commandLines: [],
+        invalid: [],
+        toSetUp: [],
+      },
+    );
   });
 }
 

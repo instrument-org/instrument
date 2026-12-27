@@ -561,6 +561,17 @@ export interface WorkspaceConfig {
    */
   deviceId: DeviceId;
   /**
+   * How much each app is used, by slug, an AI's by its service's: the order
+   * the person's lists of apps are in. Absent where nothing measures it.
+   */
+  appUse?: () => Record<string, number>;
+  /**
+   * How macOS styles its apps' icons now, as one string to compare, which the
+   * address a Mac app's icon is drawn from names. Undefined off macOS, and
+   * absent where no window draws one.
+   */
+  macIconStyle?: () => string | undefined;
+  /**
    * The window that answers what a chat asks of its tabs, and mounts the pages
    * it makes, where a host has several: exactly one must, or a tab an agent
    * opens would open once per window. Every window answers where this is not
@@ -1152,6 +1163,9 @@ export interface WorkspaceConfig {
   // sandbox (`shell-commands/unsandboxed-uutils.ts`). Off, every call runs
   // sandboxed, which is what a test gets unless it asks.
   uutilsOutsideSandbox?: boolean;
+  // The directory's icons the app ships, one file for each service that has
+  // one (`readDirectoryIcons`); absent, a service is drawn with its site's.
+  directoryIconsDir?: AbsolutePath;
   // The bundled Mac helper behind the Calendar, Reminders and Contacts apps'
   // server and iCloud Drive's app folders; absent off macOS and in builds that
   // do not carry it.

@@ -1,8 +1,8 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { withoutWww } from "@instrument-org/shared";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { type RPCOutput } from "@/client/rpc/client";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 
 /**

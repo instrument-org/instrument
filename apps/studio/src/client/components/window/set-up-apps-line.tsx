@@ -92,7 +92,7 @@ export function SetUpAppsLine({
   tabId: string;
 }) {
   const list = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   ).data;
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),

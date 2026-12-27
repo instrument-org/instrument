@@ -1,6 +1,7 @@
 import { publisher } from "../../../rpc/publisher";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { type MainState } from "../protocol";
+import { appListsStateOf } from "./app-lists";
 import { browserStateOf } from "./browser";
 import { filesStateOf } from "./files";
 import { hostedStateOf } from "./hosted";
@@ -27,8 +28,8 @@ const READ_FOR_THE_DEFAULT = [
 
 /**
  * Writes the fields of main's state that changed over `copy`, saying so to
- * what reads them: a model list (`models.changed`) and the default model
- * (`defaultModel.changed`).
+ * what reads them: a model list (`models.changed`), the default model
+ * (`defaultModel.changed`) and a list of apps (`app.updated`).
  */
 export function applyMainStateChange(
   copy: Snapshot<MainState>,
@@ -41,10 +42,14 @@ export function applyMainStateChange(
   if (READ_FOR_THE_DEFAULT.some((key) => Object.hasOwn(changed, key))) {
     publisher.publish("defaultModel.changed", null);
   }
+  if (Object.hasOwn(changed, "appLists")) {
+    publisher.publish("app.updated", null);
+  }
 }
 
 /** The members of a config `MainState` is read from. */
-type MainStateConfig = Parameters<typeof browserStateOf>[0] &
+type MainStateConfig = Parameters<typeof appListsStateOf>[0] &
+  Parameters<typeof browserStateOf>[0] &
   Parameters<typeof filesStateOf>[0] &
   Parameters<typeof hostedStateOf>[0] &
   Parameters<typeof modelsStateOf>[0] &
@@ -57,6 +62,7 @@ type MainStateConfig = Parameters<typeof browserStateOf>[0] &
  */
 export function mainStateOf(config: MainStateConfig): MainState {
   return {
+    ...appListsStateOf(config),
     ...browserStateOf(config),
     ...filesStateOf(config),
     ...hostedStateOf(config),

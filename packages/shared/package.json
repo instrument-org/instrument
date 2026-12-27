@@ -17,6 +17,8 @@
     "./agent-browser-binary": "./src/agent-browser-binary.ts",
     "./alarms": "./src/alarms.ts",
     "./app-directory": "./src/app-directory.ts",
+    "./app-icon": "./src/app-icon.ts",
+    "./app-order": "./src/app-order.ts",
     "./constants": "./src/constants.ts",
     "./decision-bars": "./src/decision-bars.ts",
     "./dictated-text": "./src/dictated-text.ts",

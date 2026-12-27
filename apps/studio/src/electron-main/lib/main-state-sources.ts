@@ -3,6 +3,7 @@ import {
   type MainStateSource,
 } from "@instrument-org/workspace/workspace-host-protocol";
 
+import { appListsState } from "./main-state/app-lists";
 import { browserState } from "./main-state/browser";
 import { filesState } from "./main-state/files";
 import { hostedState } from "./main-state/hosted";
@@ -13,6 +14,7 @@ import { timeZoneState } from "./main-state/time-zone";
 
 /** Where main reads each service's part of the state the host reads synchronously. */
 const sources: MainStateSource<Partial<MainState>>[] = [
+  appListsState,
   browserState,
   filesState,
   hostedState,
@@ -25,6 +27,7 @@ const sources: MainStateSource<Partial<MainState>>[] = [
 /** All of main's state the host reads synchronously: the first batch of each run. */
 export function fullMainState(): MainState {
   return {
+    ...appListsState.full(),
     ...browserState.full(),
     ...filesState.full(),
     ...hostedState.full(),

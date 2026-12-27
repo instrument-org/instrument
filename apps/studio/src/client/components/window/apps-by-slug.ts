@@ -1,4 +1,9 @@
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import {
+  type AppListItem as App,
+  type AppListItem,
+  type AppList,
+} from "@instrument-org/workspace/client";
+import { rpcClient } from "@/client/rpc/client";
 import { ownWayId, splitWay } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -6,16 +11,11 @@ import { type AccountFace, accountName, isPlain } from "./account-mark";
 import { keptApps } from "./kept-sidebar";
 import { type SignInDestination } from "./use-sign-in-landing";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-
 /**
  * The app a slug names, a command line that no list shows included, or the
  * one of its connections a further slug does (`asana.api`).
  */
-export function findApp(
-  list: RPCOutput["apps"]["list"] | undefined,
-  slug: string,
-) {
+export function findApp(list: AppList | undefined, slug: string) {
   const { app: base, way } = splitWay(slug);
   const app = [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
     (each) => each.slug === base,
@@ -33,7 +33,7 @@ export function findApp(
  * has their passkeys, saved passwords and extensions.
  */
 export function firstSignInDestination(
-  app: RPCOutput["apps"]["list"]["apps"][number] | undefined,
+  app: AppListItem | undefined,
 ): SignInDestination {
   const isSiteSignedIn =
     app?.type === "web"
@@ -88,7 +88,9 @@ export type AppOfSlug = {
  * are read, the apps the window's tabs stand on are as it last had them.
  */
 export function useAppsBySlug(): AppsBySlug {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );

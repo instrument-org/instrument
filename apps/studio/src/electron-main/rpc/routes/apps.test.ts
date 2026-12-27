@@ -1,20 +1,11 @@
 import { call, os } from "@orpc/server";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type AppInfo,
   applyServedAppCatalog,
   AppSlugSchema,
   getAppCatalog,
-  newDeviceId,
 } from "@instrument-org/workspace/electron";
 
 import { type InitialRPCContext } from "../context";
@@ -724,142 +715,6 @@ describe("live.catalogMarks", () => {
       expect.objectContaining({ name: "GitHub", slug: "github" }),
     );
   });
-});
-
-/** Asana on its own server, and the key to its API beside it. */
-async function writeAsana() {
-  await writeApp("Asana", "asana", {
-    auth: { kind: "oauth" },
-    type: "mcp",
-    url: "https://mcp.asana.com/v2/mcp",
-  });
-  await writeApp("Asana", "asana.api", {
-    auth: { kind: "bearer" },
-    test: { path: "/users/me" },
-    type: "api",
-    url: "https://app.asana.com/api/1.0",
-  });
-}
-
-describe("list", () => {
-  it("lists an app once, connected here by its key alone, with its further connection inside it", async () => {
-    await writeAsana();
-    mocks.standing.set("asana.api", "connected");
-    mocks.connectedOn.set("asana", ["Mac Studio"]);
-
-    const { apps: listed, commandLines } = await call(
-      apps.list,
-      undefined,
-      options,
-    );
-    expect(
-      listed.map((app) => ({
-        connectedHere: app.connectedHere,
-        connectedOn: app.connectedOn,
-        offers: app.offers.map(({ id }) => id),
-        slug: app.slug,
-        status: app.status,
-        ways: app.ways.map(({ slug, status }) => ({ slug, status })),
-      })),
-    ).toEqual([
-      {
-        connectedHere: true,
-        connectedOn: undefined,
-        offers: ["api"],
-        slug: "asana",
-        status: "untested",
-        ways: [{ slug: "asana.api", status: "connected" }],
-      },
-    ]);
-    expect(commandLines).toEqual([]);
-  });
-
-  it("lists the most used app first", async () => {
-    for (const name of ["Asana", "Notion"]) {
-      await writeApp(name, name.toLowerCase(), {
-        type: "web",
-        url: `https://${name.toLowerCase()}.test`,
-      });
-    }
-    mocks.use = { notion: 3 };
-    onTestFinished(() => {
-      mocks.use = {};
-    });
-    const { apps: listed } = await call(apps.list, undefined, options);
-    expect(listed.map(({ slug }) => slug)).toEqual(["notion", "asana"]);
-  });
-
-  it("names the computers any of an app's connections works on, while none works here", async () => {
-    await writeAsana();
-    mocks.connectedOn.set("asana", ["Mac Studio"]);
-    mocks.connectedOn.set("asana.api", ["Mac Studio", "Sam’s Laptop"]);
-
-    const {
-      apps: [asana],
-    } = await call(apps.list, undefined, options);
-    expect(asana).toMatchObject({
-      connectedHere: false,
-      connectedOn: ["Mac Studio", "Sam’s Laptop"],
-      offers: [],
-    });
-  });
-
-  it.each([
-    ["https://app.asana.com/api/1.0", { keyHelp: expect.any(Object) }],
-    ["https://asana.example.com/api", { unlisted: true }],
-  ])(
-    "says where a key is made only for a listed address: %s",
-    async (url, expected) => {
-      await writeApp("Asana", "asana", {
-        auth: { kind: "bearer" },
-        test: { path: "/users/me" },
-        type: "api",
-        url,
-      });
-      const {
-        apps: [asana],
-      } = await call(apps.list, undefined, options);
-      const { keyHelp, unlisted } = asana as {
-        keyHelp?: unknown;
-        unlisted?: true;
-      };
-      expect({
-        ...(keyHelp !== undefined && { keyHelp }),
-        ...(unlisted !== undefined && { unlisted }),
-      }).toEqual(expected);
-    },
-  );
-});
-
-describe("live.signInsOn", () => {
-  it.each([
-    [
-      "connected by its key alone",
-      { asana: "needs-sign-in", "asana.api": "connected" },
-      "connected",
-    ],
-    ["signed out", { asana: "needs-sign-in" }, "needs-sign-in"],
-  ])(
-    "gives an app one row on another computer: %s",
-    async (_, there, status) => {
-      await writeAsana();
-      for (const [slug, each] of Object.entries(there)) {
-        mocks.signInsOn.set(slug, {
-          manifestHash: `hash-of-${slug}`,
-          status: each,
-          updatedAt: 1,
-        });
-      }
-      const read = await call(
-        apps.live.signInsOn,
-        { device: newDeviceId() },
-        options,
-      );
-      const { value } = await read.next();
-      await read.return(undefined);
-      expect(value).toEqual([{ current: true, slug: "asana", status }]);
-    },
-  );
 });
 
 describe("addConnection", () => {

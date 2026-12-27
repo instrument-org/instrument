@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { AccountDialog } from "@/client/components/window/account-dialog";
 import { AppLead } from "@/client/components/toast-leads";
 import {
@@ -46,7 +47,7 @@ import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { WindowContext } from "@/client/components/window/context";
 import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { APP_NAME } from "@instrument-org/shared";
@@ -60,8 +61,6 @@ import {
   useEffect,
   useState,
 } from "react";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 type AppMenuProps = {
   app: App;

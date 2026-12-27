@@ -38,6 +38,7 @@ import {
   startAgentCompletionNotifications,
   unmarkTurnFromPhone,
 } from "./agent-completion-notifications";
+import { startAppUse } from "./app-use";
 import { askOnceChatFinished } from "./feedback-question";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
@@ -352,6 +353,9 @@ export function startWorkspace(): Promise<void> {
     // Chats this computer runs on a schedule, each run a turn of its own.
     startStepOnce("startSchedules", () => {
       startSchedules({ deviceId, revealChat });
+    });
+    startStepOnce("startAppUse", () => {
+      startAppUse();
     });
     startStepOnce("startTray", () => {
       startTray({ deviceId, revealChat });

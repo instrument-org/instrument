@@ -1,5 +1,5 @@
+import { type AppListItem as ListedApp } from "@instrument-org/workspace/client";
 import { keyTitle } from "@/client/components/window/app-connection-words";
-import { type RPCOutput } from "@/client/rpc/client";
 import {
   type ConnectAppResult,
   splitWay,
@@ -7,8 +7,6 @@ import {
 import { unique } from "radashi";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
-
-type ListedApp = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * What a card calls a further connection of an app the person has already, a

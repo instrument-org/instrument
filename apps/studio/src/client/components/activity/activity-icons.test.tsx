@@ -24,7 +24,7 @@ const at = "2026-11-05T20:00:00.000Z";
 
 beforeEach(() => {
   data.clear();
-  data.set("apps.live.list", { apps: [], commandLines: [] });
+  data.set("workspace.apps.live.list", { apps: [], commandLines: [] });
   data.set("apps.live.catalogMarks", [
     { domain: "notion.so", icon: NOTION, name: "Notion", slug: "notion" },
     { domain: "ledger.test", icon: LEDGER, name: "Ledger", slug: "ledger" },

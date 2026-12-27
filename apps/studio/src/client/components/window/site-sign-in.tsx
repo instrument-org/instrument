@@ -1,7 +1,8 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { toast } from "@/client/lib/toast";
-import { type RPCOutput, rpcClient } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
   onSameSite,
@@ -42,10 +43,10 @@ export function useSiteSignIns(): ReadonlyMap<string, SiteSignIn> {
   );
 }
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-
 function useApp(slug: string | undefined) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   return slug === undefined
     ? undefined
     : apps.data?.apps.find((app) => app.slug === slug);
@@ -247,7 +248,9 @@ function openedAtOf(tab: WindowTab): number {
 export function useSiteSignInsEnd() {
   const signIns = useSiteSignIns();
   const windowTabs = useWindowTabs();
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drop = useEffectEvent((slugs: string[]) => {
     for (const slug of slugs) {
       const tab = signIns.get(slug)?.tab;

@@ -13,6 +13,7 @@ import type { CopyStatus } from "../local-records/copier-protocol";
 import type { TakenIn } from "../local-records/records-copy";
 import type { ViewRule } from "../refused-files";
 import type { ProxyRoute } from "../system-proxy";
+import type { AppListsState } from "./main-state/app-lists";
 import type { BrowserReadName, BrowserState } from "./main-state/browser";
 import type { FilesState } from "./main-state/files";
 import type { HostedState } from "./main-state/hosted";
@@ -67,6 +68,7 @@ export type { MapChanges } from "./map-changes";
 export type { HostClient } from "./host-router";
 export type { MainStateSource } from "./main-state";
 export type {
+  AppListsState,
   BrowserState,
   FilesState,
   HostedState,
@@ -77,7 +79,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 19;
+export const HOST_PROTOCOL_VERSION = 20;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -377,7 +379,8 @@ export type HostResponse = z.output<typeof HostResponseSchema>;
  */
 
 /** What main keeps that the workspace reads synchronously, pushed to the host as it changes. */
-export type MainState = BrowserState &
+export type MainState = AppListsState &
+  BrowserState &
   FilesState &
   HostedState &
   ModelsState &
@@ -727,6 +730,7 @@ export type StartValues = Pick<
   WorkspaceInput,
   | "appVersion"
   | "deviceId"
+  | "directoryIconsDir"
   | "knownFolders"
   | "legacyTasks"
   | "macAppsServer"
@@ -1092,6 +1096,7 @@ export const ROWS_IN_CONFIG = {
 export const ANSWERED_IN_HOST = {
   "accountState.lastRead": "mirror",
   allAIProviderConfigs: "mirror",
+  appUse: "mirror",
   "apps.connections.change": "host",
   "apps.connections.get": "host",
   "apps.connections.list": "host",
@@ -1132,6 +1137,7 @@ export const ANSWERED_IN_HOST = {
   isHostedFeatureAvailable: "mirror",
   isPlatformSearchForEveryModel: "mirror",
   isRefusedFile: "host",
+  macIconStyle: "mirror",
   macosPromptOnScreen: "host",
   mayKeepHistory: "mirror",
   mayOfferFeedback: "mirror",
@@ -1369,7 +1375,6 @@ export interface Notice {
  * nothing else is.
  */
 export const HOST_STREAMS = [
-  "internal.apps.appListChanges",
   "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",
   "internal.schedules.liveHasScheduledChats",

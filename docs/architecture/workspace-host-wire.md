@@ -130,6 +130,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | --- | --- |
 | `accountState.lastRead` | mirror |
 | `allAIProviderConfigs` | mirror |
+| `appUse` | mirror |
 | `apps.connections.change` | host |
 | `apps.connections.get` | host |
 | `apps.connections.list` | host |
@@ -170,6 +171,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `isHostedFeatureAvailable` | mirror |
 | `isPlatformSearchForEveryModel` | mirror |
 | `isRefusedFile` | host |
+| `macIconStyle` | mirror |
 | `macosPromptOnScreen` | host |
 | `mayKeepHistory` | mirror |
 | `mayOfferFeedback` | mirror |
@@ -194,7 +196,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-125 procedures only main may call, and the 214 of the window port below.
+118 procedures only main may call, and the 216 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -223,20 +225,15 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.appStore.findAppIcon` | call |
 | `internal.appStore.listApps` | call |
 | `internal.appStore.listServicesToSetUp` | call |
-| `internal.appStore.listWays` | call |
 | `internal.appStore.loadApp` | call |
 | `internal.appStore.readConnection` | call |
-| `internal.apps.accountLooks` | call |
+| `internal.apps.accountPicture` | call |
 | `internal.apps.addAppToWorkspace` | call |
 | `internal.apps.addServicesToSetUp` | call |
 | `internal.apps.addWay` | call |
-| `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
 | `internal.apps.callMcpTool` | call |
-| `internal.apps.computersConnectedOn` | call |
-| `internal.apps.connections` | call |
 | `internal.apps.dropServiceToSetUp` | call |
-| `internal.apps.keyHosts` | call |
 | `internal.apps.listMcpTools` | call |
 | `internal.apps.markSignedOutOfSite` | call |
 | `internal.apps.nameAppAccount` | call |
@@ -246,8 +243,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.setAccountLook` | call |
 | `internal.apps.setUpAgainIfUnreachable` | call |
 | `internal.apps.setUpSite` | call |
-| `internal.apps.shownKeys` | call |
-| `internal.apps.signInsOn` | call |
 | `internal.apps.signedInOnSite` | call |
 | `internal.apps.stepUndoneAfterFailedCall` | call |
 | `internal.apps.switchWayIn` | call |
@@ -350,7 +345,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-214 procedures, served to each window on a port of its own and to main on the host port.
+216 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -361,6 +356,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.disconnect` | call |
 | `workspace.apps.dismiss` | call |
 | `workspace.apps.dropToSetUp` | call |
+| `workspace.apps.live.list` | stream |
+| `workspace.apps.live.signInsOn` | stream |
 | `workspace.apps.remove` | call |
 | `workspace.apps.replaceCredential` | call |
 | `workspace.apps.setCredential` | call |

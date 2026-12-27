@@ -38,6 +38,11 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
     why: "A page's dialog, the agent's pointer and an extension's reload ask whether an agent at work drives the tab, until the host tells main which chats are at work (step 7). The agents' activity and downloads folders are followed until the agent's one attachment to a page says both (step 10).",
   },
   {
+    endsWithStep: "stays",
+    file: "lib/app-icons.ts",
+    why: "Reached only from lib/app-protocol.ts, which asks the host for an app's own icon as a window loads its address, and never while main answers the host.",
+  },
+  {
     endsWithStep: 10,
     file: "lib/follow-host.ts",
     why: "Reached only from browser-view/workspace-browser.ts, whose two streams it follows from the launch.",

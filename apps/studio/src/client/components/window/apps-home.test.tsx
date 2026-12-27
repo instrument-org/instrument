@@ -69,15 +69,17 @@ vi.mock("@/client/rpc/client", async () => {
         },
         live: {
           catalog: live("catalog", () => served.catalog),
-          list: live("list", () => ({
-            apps: served.apps.map(listedApp),
-            invalid: [],
-            toSetUp: served.toSetUp,
-          })),
         },
       },
       workspace: {
         apps: {
+          live: {
+            list: live("list", () => ({
+              apps: served.apps.map(listedApp),
+              invalid: [],
+              toSetUp: served.toSetUp,
+            })),
+          },
           dropToSetUp: {
             mutationOptions: () => ({ mutationFn: served.dropPick }),
           },

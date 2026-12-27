@@ -23,7 +23,6 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
 import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
 import { resetServedAppCatalog } from "../../apps/catalog";
-import { appChanged } from "../../apps/changed";
 import { readConnection, recordConnection } from "../../apps/connection";
 import { saveGivenKeys } from "../../apps/credential-origin";
 import { AppSlugSchema } from "../../apps/manifest";
@@ -172,19 +171,6 @@ describe("the inspector's calls to an MCP app", () => {
       message: "site is not an MCP app.",
     });
   });
-});
-
-it("hears of a change to the apps made as soon as the call to listen resolves", async () => {
-  const stop = new AbortController();
-  const changes = await host().appListChanges(undefined, {
-    signal: stop.signal,
-  });
-
-  await appChanged("tracker");
-
-  const next = await changes.next();
-  expect(next.done).toBe(false);
-  stop.abort();
 });
 
 it("ends an app's test that never answers once its timeout passes, though the call has a signal", async () => {

@@ -93,7 +93,9 @@ export function useUnlistedPackageLine(
   slug: string,
   asksToRun: boolean,
 ): string | undefined {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const app = findApp(apps.data, slug);
   const isUnlisted = asksToRun && app?.type === "mcp-local" && !app.inDirectory;
   const { data: published } = useQuery(
@@ -202,7 +204,9 @@ export function ConnectControls({
   };
   const fixRef = useRef<HTMLButtonElement>(null);
   const [fixInMenu, setFixInMenu] = useState(false);
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const listed = findApp(apps.data, slug);
   const unlistedLine = useUnlistedPackageLine(slug, kind === "run");
   // Where a key or sign-in given here goes. It is shown, and sent back with

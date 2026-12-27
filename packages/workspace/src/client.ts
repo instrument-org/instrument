@@ -72,6 +72,7 @@ export {
 } from "./lib/screen-words";
 export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
+export type { AppList, AppListItem } from "./lib/apps/app-list";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
 export { ownWayId, splitWay } from "./lib/apps/app-ways";
 export { isSameRow, rowAsk } from "./lib/apps/card-row";

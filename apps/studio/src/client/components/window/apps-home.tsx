@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { titleCutName } from "@/client/lib/title-cut-name";
 import { displayLocale } from "@/client/lib/display-locale";
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
@@ -91,7 +92,6 @@ import {
   useState,
 } from "react";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 /**
  * One place among the person's apps: an app of the workspace's with how many
@@ -922,7 +922,7 @@ const NO_APPS: App[] = [];
 export function useDirectory() {
   // The data alone: a query's own result is a new object on every render.
   const list = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   ).data;
   const catalog = useQuery(
     rpcClient.apps.live.catalog.experimental_liveOptions(),

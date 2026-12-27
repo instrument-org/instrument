@@ -43,26 +43,6 @@ vi.mock("@/client/rpc/client", async () => ({
       cancelOAuth: mutation(() => Promise.resolve()),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
-        list: query("apps", () =>
-          Promise.resolve({
-            apps: APPS.map(([slug, name, type]) => ({
-              authKind: "oauth",
-              connection: { status: "needs-sign-in", updatedAt: 1 },
-              credentialOrigin: `https://${slug}.example.com`,
-              hasCredential: false,
-              keys: [{ isSaved: false }],
-              look: { color: "#007fc3", isChosen: false },
-              name,
-              ...(type === "web"
-                ? { signIn: `https://${slug}.example.com/login` }
-                : {}),
-              site: `https://${slug}.example.com`,
-              slug,
-              status: "needs-sign-in",
-              type,
-            })),
-          }),
-        ),
       },
       markWebSignedIn: mutation(mocks.markWebSignedIn),
       startOAuth: mutation(() =>
@@ -72,6 +52,28 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     workspace: {
       apps: {
+        live: {
+          list: query("apps", () =>
+            Promise.resolve({
+              apps: APPS.map(([slug, name, type]) => ({
+                authKind: "oauth",
+                connection: { status: "needs-sign-in", updatedAt: 1 },
+                credentialOrigin: `https://${slug}.example.com`,
+                hasCredential: false,
+                keys: [{ isSaved: false }],
+                look: { color: "#007fc3", isChosen: false },
+                name,
+                ...(type === "web"
+                  ? { signIn: `https://${slug}.example.com/login` }
+                  : {}),
+                site: `https://${slug}.example.com`,
+                slug,
+                status: "needs-sign-in",
+                type,
+              })),
+            }),
+          ),
+        },
         setCredential: mutation(() => Promise.resolve()),
         allow: mutation(() => Promise.resolve()),
         dismiss: mutation(() => Promise.resolve()),

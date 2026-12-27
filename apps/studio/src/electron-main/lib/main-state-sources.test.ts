@@ -12,6 +12,9 @@ function source(_name: string) {
   };
 }
 
+vi.mock("./main-state/app-lists", () => ({
+  appListsState: source("app lists"),
+}));
 vi.mock("./main-state/browser", () => ({ browserState: source("browser") }));
 vi.mock("./main-state/files", () => ({ filesState: source("files") }));
 vi.mock("./main-state/hosted", () => ({ hostedState: source("hosted") }));

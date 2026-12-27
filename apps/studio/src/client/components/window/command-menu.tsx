@@ -401,7 +401,7 @@ export function useCommandMenuRows({
   // the directory is no place to go yet.
   const appsBySlug = useAppsBySlug();
   const installed = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   // The skills a person keeps, theirs and other agents', which open as
   // folders the way Settings' rows do; the ones Instrument ships have no

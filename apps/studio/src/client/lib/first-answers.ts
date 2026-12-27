@@ -37,7 +37,7 @@ export function firstAnswers(): Promise<void> {
   // Never settles: it follows the list for as long as the window is up.
   void client.prefetchQuery(chatListOptions());
   void client.prefetchQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   void client.prefetchQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),

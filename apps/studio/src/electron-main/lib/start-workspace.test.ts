@@ -82,6 +82,7 @@ vi.mock("../drafts/serve-drafts", () => ({
   openDrafts: counted("openDrafts"),
   watchDrafts: vi.fn(),
 }));
+vi.mock("./app-use", () => ({ startAppUse: vi.fn() }));
 vi.mock("./set-default-model", () => ({ effectiveDefaultModelURI: vi.fn() }));
 vi.mock("../windows/app-window", () => ({
   getAppWindow: () => null,

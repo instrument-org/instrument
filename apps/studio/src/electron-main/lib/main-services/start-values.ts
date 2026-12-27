@@ -14,6 +14,7 @@ import {
   macHelperBinPath,
   seatbeltHelperPath,
 } from "@/electron-main/lib/mac-native";
+import { getDirectoryIconsDir } from "@/electron-main/lib/directory-icons";
 import { getRegistryDir } from "@/electron-main/lib/registry-dir";
 import { getRuntimeDir } from "@/electron-main/lib/runtime-dir";
 import {
@@ -59,6 +60,7 @@ export function appStartValues({
     },
     machineDir: workspaceMachineDir(),
     programs: {
+      directoryIconsDir: getDirectoryIconsDir(),
       ...(process.platform === "darwin"
         ? {
             // The Mac apps' MCP server, run as Node by this executable, so

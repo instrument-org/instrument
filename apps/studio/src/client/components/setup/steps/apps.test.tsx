@@ -49,17 +49,23 @@ vi.mock("@/client/rpc/client", async () => {
         },
         live: {
           catalog: live("catalog", () => served.catalog),
-          list: live("list", () => ({
-            apps: served.apps.map(listedApp),
-            invalid: [],
-            toSetUp: [],
-          })),
         },
         onThisMac: {
           queryOptions: () => ({
             queryFn: () => served.onThisMac,
             queryKey: ["onThisMac"],
           }),
+        },
+      },
+      workspace: {
+        apps: {
+          live: {
+            list: live("list", () => ({
+              apps: served.apps.map(listedApp),
+              invalid: [],
+              toSetUp: [],
+            })),
+          },
         },
       },
     }),

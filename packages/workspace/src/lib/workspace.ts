@@ -504,6 +504,7 @@ export class Workspace {
 
 /** The config's paths, which a caller passes as plain strings. */
 type WorkspaceInputPath =
+  | "directoryIconsDir"
   | "macHelperBinPath"
   | "mxcExecPath"
   | "outputDir"
@@ -564,6 +565,7 @@ export function workspaceConfigOf(input: WorkspaceInput): WorkspaceConfig {
     ...(input.legacyTasks && {
       legacyTasksDir: absolutePathJoin(rootDir, TASKS_DIR_NAME),
     }),
+    directoryIconsDir: optionalPath(input.directoryIconsDir),
     macHelperBinPath: optionalPath(input.macHelperBinPath),
     mxcExecPath: optionalPath(input.mxcExecPath),
     outputDir: optionalPath(input.outputDir),

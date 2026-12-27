@@ -65,20 +65,6 @@ vi.mock("@/client/rpc/client", async () => {
         connectBannerShown: {
           mutationOptions: mutation(mocks.connectBannerShown),
         },
-        live: {
-          list: {
-            experimental_liveOptions: () => ({
-              queryFn: async () => {
-                const { apps, commandLines = [] } = await mocks.apps();
-                return {
-                  apps: apps.map(listedApp),
-                  commandLines: commandLines.map(listedApp),
-                };
-              },
-              queryKey: ["apps"],
-            }),
-          },
-        },
         markWebSignedIn: { mutationOptions: mutation(mocks.markWebSignedIn) },
         serviceAt: {
           queryOptions: (options: { input: unknown }) => ({
@@ -91,6 +77,20 @@ vi.mock("@/client/rpc/client", async () => {
       },
       workspace: {
         apps: {
+          live: {
+            list: {
+              experimental_liveOptions: () => ({
+                queryFn: async () => {
+                  const { apps, commandLines = [] } = await mocks.apps();
+                  return {
+                    apps: apps.map(listedApp),
+                    commandLines: commandLines.map(listedApp),
+                  };
+                },
+                queryKey: ["apps"],
+              }),
+            },
+          },
           remove: { call: mocks.remove },
           setUp: { mutationOptions: mutation(mocks.setUp) },
         },

@@ -107,6 +107,7 @@ export {
 } from "./lib/apps/way-in";
 export { bundledMacApp, macosRefusalError } from "./lib/apps/bundled-mac-app";
 export { type AppInfo, APP_NAME_MAX_LENGTH, listApps } from "./lib/apps/store";
+export { pictureVersion } from "./lib/apps/icon";
 export { splitWay } from "./lib/apps/app-ways";
 export { shownAppName } from "./lib/apps/app-file";
 export { isXApp } from "./lib/apps/x-site";

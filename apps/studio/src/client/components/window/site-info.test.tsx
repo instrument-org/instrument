@@ -31,9 +31,6 @@ vi.mock("@/client/rpc/client", async () => {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
         addSite: { mutationOptions: mutation(mocks.addSite) },
-        live: {
-          list: { experimental_liveOptions: () => query("apps", { apps: [] }) },
-        },
         markWebSignedIn: {
           mutationOptions: mutation(mocks.markWebSignedIn),
         },
@@ -73,6 +70,11 @@ vi.mock("@/client/rpc/client", async () => {
       },
       workspace: {
         apps: {
+          live: {
+            list: {
+              experimental_liveOptions: () => query("apps", { apps: [] }),
+            },
+          },
           remove: { mutationOptions: mutation(() => Promise.resolve()) },
           setUp: { mutationOptions: mutation(mocks.setUp) },
         },

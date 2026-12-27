@@ -31,7 +31,6 @@ interface PublisherEvents {
   // found at start, sent, or dismissed.
   "problems.updated": null;
   // A picture an account shows to anyone at its service arrived.
-  "apps.account-pictures-changed": null;
   // The in-app browser's download list changed: a download began, moved
   // along, ended, or was taken off the list. The agent's own downloads report
   // through agent-browser instead and are not on it.

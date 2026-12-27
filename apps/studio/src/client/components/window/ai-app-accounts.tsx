@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import {
   claudeWaitingLine,
   grokWaitingLine,
@@ -24,7 +25,7 @@ import {
   GROK_CONNECT_COPY,
 } from "@/client/lib/connect-copy";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { capitalize } from "radashi";
@@ -41,8 +42,6 @@ import {
   type SignInDestinationOrLink,
   type SignInDestination,
 } from "./use-sign-in-landing";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * An AI's two accounts on its app's page, each signed in to on its own: its

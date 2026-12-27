@@ -1,3 +1,4 @@
+import { type AppListItem as ListedApp } from "@instrument-org/workspace/client";
 import {
   ChatBoxActions,
   ChatBoxHead,
@@ -13,7 +14,7 @@ import {
 import { WindowContext } from "@/client/components/window/context";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   hostsInWords,
   sendKeyRow,
@@ -25,8 +26,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useContext } from "react";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
-
-type ListedApp = RPCOutput["apps"]["list"]["apps"][number];
 
 /** A row asking for an app's saved key to go to further addresses of its service. */
 export type AddressRow = Row & { hosts: string[] };
@@ -92,7 +91,9 @@ export function KeyAddressRow({
   row: AddressRow;
   status: "connected" | "declined" | "open" | "removed";
 }) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drawn = useAppsBySlug().get(row.slug);
   const askedIn = useContext(WindowContext)?.chatId;
   const app = findApp(apps.data, row.slug);

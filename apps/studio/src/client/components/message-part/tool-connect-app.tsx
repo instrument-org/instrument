@@ -162,7 +162,7 @@ function RemoteSignInCard({
   // An app moved to the web signs in there, as the asking computer reads it
   // from the app's folder, which syncs.
   const listed = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   ).data;
   const onWeb =
     listed?.apps.find((entry) => entry.slug === only?.slug)?.type === "web";

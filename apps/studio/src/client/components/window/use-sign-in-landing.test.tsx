@@ -14,7 +14,7 @@ vi.mock("@/client/rpc/client", async () => ({
     {},
     {
       query: (route) =>
-        route === "apps.live.list"
+        route === "workspace.apps.live.list"
           ? { apps: served.apps.map(listedApp), commandLines: [] }
           : [],
     },

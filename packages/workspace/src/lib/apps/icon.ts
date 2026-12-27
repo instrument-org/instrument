@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { type AppSlug } from "./manifest";
 import { readAppIcon, writeAppIcon } from "./store";
 
@@ -79,6 +81,21 @@ export async function findAppIcon(
   return icon
     ? { bytes: Buffer.from(icon.data, "base64"), fileName: icon.fileName }
     : undefined;
+}
+
+/** What an address naming an icon or a picture has of its bytes, so a changed one is a new address. */
+export function pictureVersion({
+  bytes,
+  fileName,
+}: {
+  bytes: Uint8Array;
+  fileName: IconFileName;
+}): string {
+  return createHash("sha256")
+    .update(fileName)
+    .update(bytes)
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /** Draws the app with the icon, replacing whichever one it had. */

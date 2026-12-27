@@ -1,6 +1,4 @@
-import { type RPCOutput } from "@/client/rpc/client";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 
 /** Whether an app has several connections to show, or one its page can add. */
 export function hasSeveral(app: Pick<App, "offers" | "ways">): boolean {

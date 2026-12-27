@@ -1,3 +1,4 @@
+import { type AppListItem as ListedApp } from "@instrument-org/workspace/client";
 import {
   ChatBox,
   ChatBoxActions,
@@ -42,7 +43,7 @@ import { connectLine } from "@/client/lib/connect-copy";
 import { macAppPermission } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   keyMayGoLine,
   SEND_KEYS_TITLE,
@@ -76,8 +77,6 @@ import {
 } from "react";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
-
-type ListedApp = RPCOutput["apps"]["list"]["apps"][number];
 
 /** Where a row stands, from its app's connection record. */
 type RowStatus =
@@ -125,7 +124,9 @@ export function ConnectAppCard({
   reason?: string | undefined;
   rows: Row[];
 }) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drawn = useAppsBySlug();
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   const siteSignIns = useSiteSignIns();
@@ -621,7 +622,9 @@ function ConnectRow({
   row: Row;
   status: RowStatus;
 }) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const drawn = useAppsBySlug().get(row.slug);
   const appWindow = useContext(WindowContext);
   const askedIn = appWindow?.chatId;

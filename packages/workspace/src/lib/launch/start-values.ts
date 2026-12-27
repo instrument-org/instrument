@@ -4,11 +4,12 @@ import { unchosenOutputFolder, workspaceDbFileOf } from "./workspaces";
 /**
  * The programs and folders the process that starts the workspace ships or
  * keeps, each where it is in that process: the bundled binaries, the
- * runtime and registry folders, the system skills, the Mac launcher of the
+ * runtime and registry folders, the directory's icons, the system skills, the Mac launcher of the
  * Mac apps' server, and what a program it starts as Node needs.
  */
 export type WorkspacePrograms = Pick<
   StartValues,
+  | "directoryIconsDir"
   | "macAppsServer"
   | "macHelperBinPath"
   | "mxcExecPath"

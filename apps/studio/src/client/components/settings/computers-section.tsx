@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { featuresAtom } from "@/client/atoms/features";
 import {
   SettingsButtonRow,
@@ -188,8 +189,6 @@ function sinceWords(date: Date, now: number): string {
   return days < 7 ? weekday(date, "long") : dayOfYear(date, now);
 }
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
-
 type AskedWork =
   RPCOutput["workspace"]["devices"]["running"] extends AsyncIterable<
     (infer Work)[]
@@ -198,7 +197,7 @@ type AskedWork =
     : never;
 
 type SignInThere =
-  RPCOutput["apps"]["live"]["signInsOn"] extends AsyncIterable<
+  RPCOutput["workspace"]["apps"]["live"]["signInsOn"] extends AsyncIterable<
     (infer Standing)[]
   >
     ? Standing
@@ -241,12 +240,12 @@ export function ComputerPage({
     }),
   );
   const { data: signIns } = useQuery(
-    rpcClient.apps.live.signInsOn.experimental_liveOptions({
+    rpcClient.workspace.apps.live.signInsOn.experimental_liveOptions({
       input: { device: computer.device },
     }),
   );
   const { data: list } = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   const now = getSharedNow();
   const state = computer.state;

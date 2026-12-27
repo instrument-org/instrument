@@ -1,4 +1,7 @@
-import { directoryIconUrl, DIRECTORY_ICON_HOST } from "@/shared/directory-icon";
+import {
+  directoryIconUrl,
+  DIRECTORY_ICON_HOST,
+} from "@instrument-org/shared/app-icon";
 import { INK_SAMPLE_SIDE, inkOf } from "@/shared/icon-fit";
 import {
   type IconLook,
@@ -26,6 +29,7 @@ import {
   siteIconDeps,
   storePng,
 } from "./app-protocol";
+import { drawnFrom } from "./app-icons";
 import { directoryCutoutUrl, getDirectoryIconsDir } from "./directory-icons";
 import { createScopedLogger } from "./electron-logger";
 import { recordedPageIcon } from "./page-icons";
@@ -168,14 +172,14 @@ export async function measureIconLooks(keys: string[]): Promise<IconLooks> {
 }
 
 async function lookAt(key: string): Promise<IconLook | undefined> {
-  let url: URL;
-  try {
-    url = new URL(key);
-  } catch {
+  // An app's icon named by an address that says nothing of its bytes, else
+  // the address the icon is served at itself.
+  const url = URL.parse((await drawnFrom(key)) ?? key);
+  if (!url) {
     return undefined;
   }
   if (url.hostname === DIRECTORY_ICON_HOST) {
-    return (await shippedLooks())[key];
+    return (await shippedLooks())[url.href];
   }
   const icon = await iconBytes(url);
   if (!icon) {

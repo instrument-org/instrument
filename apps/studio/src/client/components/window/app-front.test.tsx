@@ -41,7 +41,7 @@ vi.mock("@/client/rpc/client", async () => ({
           case "apps.live.catalog":
           case "apps.live.catalogMarks":
             return served.catalog;
-          case "apps.live.list":
+          case "workspace.apps.live.list":
             return {
               apps: served.apps.map(listedApp),
               commandLines: served.commandLines.map(listedApp),
@@ -157,11 +157,14 @@ function setApps(
   apps: object[],
 ) {
   act(() => {
-    queryClient.setQueryData(rpcClient.apps.live.list.experimental_liveKey(), {
-      apps: apps.map(listedApp),
-      invalid: [],
-      toSetUp: [],
-    });
+    queryClient.setQueryData(
+      rpcClient.workspace.apps.live.list.experimental_liveKey(),
+      {
+        apps: apps.map(listedApp),
+        invalid: [],
+        toSetUp: [],
+      },
+    );
   });
 }
 
@@ -316,7 +319,7 @@ describe("a service's command line", () => {
 
     act(() => {
       const list: readonly unknown[] =
-        rpcClient.apps.live.list.experimental_liveKey();
+        rpcClient.workspace.apps.live.list.experimental_liveKey();
       queryClient.setQueryData(list, {
         apps: [],
         commandLines: [

@@ -1,5 +1,5 @@
 import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
-import { ORPCError } from "@orpc/server";
+import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
 import { forgetSharedLook } from "../../lib/apps/account-look";
@@ -47,11 +47,20 @@ import {
   loadApp,
   removeApp,
 } from "../../lib/apps/store";
+import {
+  AppListSchema,
+  appStandingsOn,
+  AppStandingsSchema,
+  readAppList,
+} from "../../lib/apps/app-list";
 import { type AppTestReport, runAppTest } from "../../lib/apps/test-app";
 import { waitInChat } from "../../lib/chat/asks";
+import { appListChanges } from "../../lib/host-events";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { type WorkspaceConfig } from "../../types";
 import { keyBase } from "../key-base";
+import { liveRead } from "../live-read";
 
 const appBase = keyBase.errors({ API_ERROR: {} });
 
@@ -636,12 +645,35 @@ const dropToSetUp = appBase
   .input(z.object({ service: z.string().min(1) }))
   .handler(({ input }) => dropServiceToSetUp(input.service));
 
+/** Streams the apps the workspace lists, read again on each change to any. */
+const live = {
+  list: appBase.output(eventIterator(AppListSchema)).handler(async function* ({
+    signal,
+  }) {
+    yield* liveRead({
+      changes: [appListChanges(signal)],
+      read: () => readAppList(),
+    });
+  }),
+  /** Where each app stands on another of the workspace's computers (`appStandingsOn`). */
+  signInsOn: appBase
+    .input(z.object({ device: DeviceIdSchema }))
+    .output(eventIterator(AppStandingsSchema))
+    .handler(async function* ({ input, signal }) {
+      yield* liveRead({
+        changes: [appListChanges(signal)],
+        read: () => appStandingsOn(input.device),
+      });
+    }),
+};
+
 export const apps = {
   allow,
   allowKeyHosts,
   disconnect,
   dismiss,
   dropToSetUp,
+  live,
   remove,
   replaceCredential,
   setCredential,

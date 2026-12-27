@@ -50,7 +50,9 @@ export function useSignInLanding(
   openScreen: (href: string, options?: OpenAsk) => void,
 ) {
   const [waiting, setWaiting] = useAtom(signInsWaitingAtom);
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const appsBySlug = useAppsBySlug();
 
   const land = useEffectEvent(() => {

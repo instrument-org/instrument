@@ -1,13 +1,14 @@
+import { type AppListItem } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Destination } from "@/client/components/window/connect-destination";
 import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 
-export type AppKey = RPCOutput["apps"]["list"]["apps"][number]["keys"][number];
+export type AppKey = AppListItem["keys"][number];
 
 /**
  * The keys an app asks for: one field alone beside its Save, or a labeled

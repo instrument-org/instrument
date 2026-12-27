@@ -30,14 +30,6 @@ const { mocks } = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      live: {
-        list: {
-          experimental_liveOptions: () => ({
-            queryFn: mocks.apps,
-            queryKey: ["apps"],
-          }),
-        },
-      },
       markWebSignedIn: {
         mutationOptions: (options: object) => ({
           ...options,
@@ -46,6 +38,18 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       startWebSignIn: {
         mutationOptions: () => ({ mutationFn: mocks.startWebSignIn }),
+      },
+    },
+    workspace: {
+      apps: {
+        live: {
+          list: {
+            experimental_liveOptions: () => ({
+              queryFn: mocks.apps,
+              queryKey: ["apps"],
+            }),
+          },
+        },
       },
     },
   }),

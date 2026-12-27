@@ -670,7 +670,7 @@ export const PromptInput = ({
   // The apps the workspace has, for a slash to name: any standing, since a
   // message can be about an app before it is connected.
   const { data: appList } = useQuery(
-    rpcClient.apps.live.list.experimental_liveOptions(),
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   const appsBySlug = useAppsBySlug();
   // Named with the account where the service has several, so two Gmails read apart.

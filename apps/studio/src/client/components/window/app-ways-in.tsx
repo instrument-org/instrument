@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import { hasSeveral } from "@/client/components/window/app-connection-words";
 import { AppConnections } from "@/client/components/window/app-connections";
@@ -16,15 +17,13 @@ import {
   type CloudFolder,
   useCloudFolderLevel,
 } from "@/client/components/window/use-cloud-folders";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useMutation } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * Whether an account has more than one way in to show: several connections,

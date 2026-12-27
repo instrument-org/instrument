@@ -1,4 +1,4 @@
-import { directoryIconUrl } from "@/shared/directory-icon";
+import { directoryIconUrl } from "@instrument-org/shared/app-icon";
 import { SHIPPED_CUTOUTS_DIR } from "@/shared/icon-look";
 import {
   DIRECTORY_ICON_FILE_PATTERN,

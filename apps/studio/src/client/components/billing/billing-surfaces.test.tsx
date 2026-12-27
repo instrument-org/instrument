@@ -129,15 +129,6 @@ const { dismissed } = vi.hoisted(() => ({
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    apps: {
-      live: {
-        list: {
-          experimental_liveOptions: query("apps", () => ({
-            apps: platform.apps,
-          })),
-        },
-      },
-    },
     auth: {
       live: {
         hasToken: {
@@ -168,6 +159,15 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      apps: {
+        live: {
+          list: {
+            experimental_liveOptions: query("apps", () => ({
+              apps: platform.apps,
+            })),
+          },
+        },
+      },
       models: {
         live: {
           defaultModelURI: {

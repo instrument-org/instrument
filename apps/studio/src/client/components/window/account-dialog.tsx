@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
@@ -31,13 +32,12 @@ import { appMentionToken } from "@/client/lib/app-mention";
 import { squarePicture } from "@/client/lib/square-picture";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { rpcClient, type RPCInput, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useContext, useRef, useState } from "react";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
 type ChosenMark = NonNullable<RPCInput["apps"]["setLook"]["mark"]>;
 
 /** How long an account's name may run, as the workspace takes it. */

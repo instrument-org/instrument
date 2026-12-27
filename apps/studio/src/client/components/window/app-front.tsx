@@ -1,3 +1,4 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import {
   Dialog,
   DialogContent,
@@ -120,7 +121,6 @@ import { useAtom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
 
-type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 
 /**
@@ -167,7 +167,9 @@ export function AppFront({
   const ask = (line: string) => {
     askWindow(line, { from: groupTabId });
   };
-  const list = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const list = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const all = [...(list.data?.apps ?? []), ...(list.data?.commandLines ?? [])];
   const openedApp = all.find((entry) => entry.slug === openedFor);
   // The service stays the page's once the account it was opened for is

@@ -63,14 +63,6 @@ vi.mock("@/client/rpc/client", async () => ({
       cancelOAuth: mutation(),
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
-        list: query("apps", async () => {
-          const served = (await mocks.apps()) as
-            | { apps?: object[] }
-            | undefined;
-          return served?.apps
-            ? { ...served, apps: served.apps.map(listedApp) }
-            : served;
-        }),
       },
       markWebSignedIn: {
         mutationOptions: (options: object) => ({
@@ -96,6 +88,16 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     workspace: {
       apps: {
+        live: {
+          list: query("apps", async () => {
+            const served = (await mocks.apps()) as
+              | { apps?: object[] }
+              | undefined;
+            return served?.apps
+              ? { ...served, apps: served.apps.map(listedApp) }
+              : served;
+          }),
+        },
         allowKeyHosts: {
           mutationOptions: (options: object) => ({
             ...options,

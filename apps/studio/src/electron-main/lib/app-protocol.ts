@@ -1,7 +1,13 @@
 import { capturePath, captureThumbnail } from "@/electron-main/lib/captures";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import { CAPTURE_NAME_PATTERN, CAPTURES_HOST } from "@/shared/captures";
-import { DIRECTORY_ICON_HOST } from "@/shared/directory-icon";
+import {
+  ACCOUNT_PICTURE_HOST,
+  DIRECTORY_ICON_HOST,
+  MAC_APP_ICON_HOST,
+  OWN_APP_ICON_HOST,
+  PUBLIC_PICTURE_HOST,
+} from "@instrument-org/shared/app-icon";
 import {
   pictureBytes,
   TAB_PICTURE_HOST,
@@ -74,7 +80,7 @@ const IMMUTABLE_CACHE_SECONDS = 365 * 24 * 60 * 60;
 /**
  * Serve `app:` on a session. The default session and the workspace's app
  * session each need it: protocol handlers belong to a session, not to the app.
- * The handlers that read the workspace (directory icons, the person's files)
+ * The handlers that read the workspace (app icons, the person's files)
  * are imported on their first request, since the first window is made on the
  * app session before the workspace loads, and no page asks for either until
  * then.
@@ -83,6 +89,12 @@ export function registerAppProtocol(ses: Session) {
   ses.protocol.handle(APP_PROTOCOL, async (request) => {
     const url = new URL(request.url);
     switch (url.hostname) {
+      case ACCOUNT_PICTURE_HOST:
+      case MAC_APP_ICON_HOST:
+      case OWN_APP_ICON_HOST:
+      case PUBLIC_PICTURE_HOST: {
+        return handleAppIconRequest({ request, url });
+      }
       case CAPTURES_HOST: {
         return handleCaptureRequest({ request, url });
       }
@@ -241,6 +253,34 @@ export async function readFileOpenIcon(
   return fs
     .readFile(path.join(iconDirectory(), filename))
     .catch(() => undefined);
+}
+
+/**
+ * An app's icon or an account's picture by the address it is named by
+ * (`drawnFrom`), served with the bytes it is drawn from now.
+ */
+async function handleAppIconRequest({
+  request,
+  url,
+}: {
+  request: Request;
+  url: URL;
+}) {
+  const { drawnFrom } = await import("./app-icons");
+  const drawn =
+    request.method === "GET" ? await drawnFrom(url.href) : undefined;
+  if (drawn === undefined) {
+    return new Response(null, { status: 404 });
+  }
+  const at = { request, url: new URL(drawn) };
+  const { handleDirectoryIconRequest } = await import("./directory-icons");
+  const response = await (at.url.hostname === DIRECTORY_ICON_HOST
+    ? handleDirectoryIconRequest(at)
+    : handleFileOpenIconRequest(at));
+  // The same address may be drawn from other bytes later: a Mac app updated,
+  // or one drawn as its stand-in until its own icon can be had.
+  response.headers.set("Cache-Control", "no-cache");
+  return response;
 }
 
 async function handleFileOpenIconRequest({

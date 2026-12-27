@@ -1,7 +1,7 @@
-import { type AppConnection } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
-import { statusOf } from "./app-connection";
+import { statusOf } from "./app-status";
+import { type AppConnection } from "./connection-record";
 
 function connection(patch: Partial<AppConnection>): AppConnection {
   return { status: "connected", updatedAt: 0, ...patch };

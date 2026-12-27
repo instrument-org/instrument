@@ -1,8 +1,9 @@
+import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { useProviderSwitch } from "@/client/components/settings/provider-switch";
 import { Button } from "@/client/components/ui/button";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { connectLine } from "@/client/lib/connect-copy";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentProps, useContext } from "react";
@@ -19,8 +20,6 @@ import { SignInButton, SignInWaitingLine } from "./sign-in-button";
 import { useSiteSignIn } from "./site-sign-in";
 import { useSetUpThenSignIn } from "./use-set-up-then-sign-in";
 import { type SignInDestinationOrLink } from "./use-sign-in-landing";
-
-type App = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
  * The Grok plan X's search runs on, as the workspace counts it: `account`,

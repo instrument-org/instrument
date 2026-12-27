@@ -9,25 +9,15 @@ import {
   recordConnection,
 } from "../../apps/connection";
 import { watchSignIn } from "../../apps/sign-in-watch";
-import { getWorkspaceConfig } from "../../workspace-config";
 import {
   AccountLookRefused,
   accountLooks,
   setAccountLook,
 } from "../../apps/account-look";
-import {
-  keyOrigins,
-  otherKeyHosts,
-  requireAppKeys,
-  sentAppKeys,
-  shownAppKeys,
-} from "../../apps/credential-origin";
-import { credentialOrigin } from "../../apps/origin-bound";
+import { requireAppKeys } from "../../apps/credential-origin";
 import { KeyFileError } from "../../model-access/key-store";
 import { keyBase } from "../../../rpc/key-base";
-import { computersConnectedOn, signInsOn } from "../../apps/elsewhere";
-import { connectionsAsMacosSays } from "../../apps/mac-app";
-import { isMcpManifest } from "../../apps/manifest";
+import { type AppSlug, isMcpManifest } from "../../apps/manifest";
 import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
 import { toWireError } from "../../bash-worker/protocol";
 import { signedInOnSite } from "../../apps/settle-connection";
@@ -43,14 +33,12 @@ import {
   AccountNameRefused,
   addAppToWorkspace,
   addServicesToSetUp,
-  type AppInfo,
   AppRenameRefused,
   dropServiceToSetUp,
   loadApp,
   renameApp,
 } from "../../apps/store";
 import { runAppTest } from "../../apps/test-app";
-import { appListChanges } from "../../host-events";
 
 /**
  * Whether a tool may be pressed from the inspector: the server says it only
@@ -172,10 +160,15 @@ function untilSignalOrTimeout(
 
 /** The apps main lists, adds, sets up, tests and removes, and the MCP tools it calls for them. */
 export const apps = {
-  /** Each app's account's look that has one, by slug. */
-  accountLooks: base
-    .input(type<{ apps: AppInfo[] }>())
-    .handler(({ input }) => accountLooks(input.apps)),
+  /** The picture kept for the account the app `slug` is signed in to, for main to draw (`accountPictureUrl`). */
+  accountPicture: base
+    .input(type<{ slug: AppSlug }>())
+    .handler(async ({ input: { slug } }) => {
+      const loaded = await loadApp(slug);
+      return loaded.isOk()
+        ? (await accountLooks([loaded.value])).get(slug)?.picture
+        : undefined;
+    }),
   addAppToWorkspace: base
     .input(type<{ slug: Parameters<typeof addAppToWorkspace>[0] }>())
     .handler(({ input }) => addAppToWorkspace(input.slug)),
@@ -186,12 +179,6 @@ export const apps = {
   addWay: base
     .input(type<{ id: string; slug: string }>())
     .handler(({ input, signal }) => addWay(input.slug, input.id, { signal })),
-  /**
-   * Fires each time the workspace's apps change, until the call's signal
-   * aborts. Subscribed as it is called, so a read made after the call
-   * resolves misses no change.
-   */
-  appListChanges: base.handler(({ signal }) => appListChanges(signal)),
   /**
    * Where the steps of an app's way stand now (`appSteps`), looked at until
    * the call's signal aborts or `timeoutMs` passes.
@@ -257,47 +244,9 @@ export const apps = {
         slug: input.slug,
       }),
     ),
-  computersConnectedOn: base
-    .input(type<{ apps: Parameters<typeof computersConnectedOn>[0] }>())
-    .handler(({ input }) => computersConnectedOn(input.apps)),
-  /** Where each app stands on this computer, by slug, as macOS has it for one of the Mac's own (`connectionsAsMacosSays`). */
-  connections: base
-    .input(type<{ apps: Parameters<typeof connectionsAsMacosSays>[0] }>())
-    .handler(async ({ input }) =>
-      connectionsAsMacosSays(
-        input.apps,
-        await getWorkspaceConfig().apps.connections.list(),
-      ),
-    ),
   dropServiceToSetUp: base
     .input(type<{ service: string }>())
     .handler(({ input }) => dropServiceToSetUp(input.service)),
-  /**
-   * The further addresses of each app's service its key goes to, by slug:
-   * those one given now would go to as well (`given`), and those the saved
-   * one goes to (`saved`), none where no key is saved.
-   */
-  keyHosts: base
-    .input(type<{ apps: Pick<AppInfo, "manifest" | "slug">[] }>())
-    .handler(
-      async ({ input }) =>
-        new Map(
-          await Promise.all(
-            input.apps.map(async ({ manifest, slug }) => {
-              const own = credentialOrigin(manifest);
-              const saved =
-                manifest.type === "api" &&
-                (await sentAppKeys(slug, manifest)).length > 0
-                  ? (await keyOrigins(slug, manifest)).filter(
-                      (origin) => origin !== own,
-                    )
-                  : [];
-              const given = await otherKeyHosts(slug, manifest);
-              return [slug, { given, saved }] as const;
-            }),
-          ),
-        ),
-    ),
   /** An MCP app's tools as the inspector reads them, each with whether it may be pressed there. */
   listMcpTools: keyBase
     .input(type<{ slug: string }>())
@@ -394,20 +343,6 @@ export const apps = {
   setUpSite: base
     .input(type<Parameters<typeof setUpSite>[0]>())
     .handler(({ input }) => setUpSite(input)),
-  /** Each app's keys as a window may show them (`shownAppKeys`), by slug. */
-  shownKeys: keyBase
-    .input(type<{ apps: Pick<AppInfo, "manifest" | "slug">[] }>())
-    .handler(
-      async ({ input }) =>
-        new Map(
-          await Promise.all(
-            input.apps.map(
-              async ({ manifest, slug }) =>
-                [slug, await shownAppKeys(slug, manifest)] as const,
-            ),
-          ),
-        ),
-    ),
   /** The person said they signed in on the app's site, whose sign-in left cookies on `cookieSites` (`signedInOnSite`). */
   signedInOnSite: base
     .input(type<Parameters<typeof signedInOnSite>[1] & { slug: string }>())
@@ -418,9 +353,6 @@ export const apps = {
       }
       await signedInOnSite(loaded.value, signedIn);
     }),
-  signInsOn: base
-    .input(type<{ device: Parameters<typeof signInsOn>[0] }>())
-    .handler(({ input }) => signInsOn(input.device)),
   stepUndoneAfterFailedCall: base
     .input(
       type<{

@@ -94,25 +94,37 @@ export function scoreAppUse({
 }
 
 /**
- * How much each app is used (`scoreAppUse`), worked out once a day in the
- * background and kept across launches, so an app's place in a list holds
- * through the day. The last answer stands until the day's is in.
+ * How much each app is used (`scoreAppUse`), as last worked out: the last
+ * day's answer until the day's is in, so an app's place in a list holds
+ * through the day.
  */
 export function appUse(): Record<string, number> {
-  const kept = readAppUse();
-  if (kept?.day !== dayOf(Date.now())) {
+  return readAppUse()?.scores ?? {};
+}
+
+/**
+ * Has how much each app is used worked out in the background, once a day and
+ * kept across launches: now where the day's is not kept yet, then as each
+ * day begins, and again when the person takes pages off their history, so
+ * what they cleared stops counting.
+ */
+export function startAppUse(): void {
+  getHistoryStore().changes.subscribe("removed", () => {
+    // One under way may have read the pages before they went.
+    void (underWay ?? Promise.resolve()).then(() => workOutAppUse());
+  });
+  if (readAppUse()?.day === dayOf(Date.now())) {
+    againTomorrow();
+  } else {
     void workOutAppUse();
   }
-  return kept?.scores ?? {};
 }
 
 let underWay: Promise<void> | undefined;
 let tomorrow: ReturnType<typeof setTimeout> | undefined;
-let followsRemovals = false;
 
 /** Works out the day's use again, one time at once. */
 function workOutAppUse(): Promise<void> {
-  followRemovals();
   underWay ??= (async () => {
     try {
       const now = Date.now();
@@ -136,18 +148,6 @@ function workOutAppUse(): Promise<void> {
     }
   })();
   return underWay;
-}
-
-/** Works it out again when the person takes pages off their history, so what they cleared stops counting. */
-function followRemovals(): void {
-  if (followsRemovals) {
-    return;
-  }
-  followsRemovals = true;
-  getHistoryStore().changes.subscribe("removed", () => {
-    // One under way may have read the pages before they went.
-    void (underWay ?? Promise.resolve()).then(() => workOutAppUse());
-  });
 }
 
 /** Works it out again as the next day begins, for an app left running. */

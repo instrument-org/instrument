@@ -123,7 +123,7 @@ export function useWarmAppsStep(isOn: boolean) {
     enabled: isOn,
   });
   useQuery({
-    ...rpcClient.apps.live.list.experimental_liveOptions(),
+    ...rpcClient.workspace.apps.live.list.experimental_liveOptions(),
     enabled: isOn,
   });
   useQuery({

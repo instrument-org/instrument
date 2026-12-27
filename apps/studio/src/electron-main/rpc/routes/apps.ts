@@ -8,11 +8,6 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openExternal } from "@/electron-main/lib/open-external";
 import {
-  storeFileOpenIcon,
-  storeFileOpenSvgIcon,
-} from "@/electron-main/lib/app-protocol";
-import {
-  APP_ICON_SIZE,
   getInstalledMacApps,
   getMacAppIconUrl,
   macAppsOpenedSince,
@@ -21,7 +16,6 @@ import { directoryIconFor } from "@/electron-main/lib/directory-icons";
 import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
-import { hostChanges } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
@@ -37,18 +31,11 @@ import {
   connectBannerHostsOffering,
 } from "@/electron-main/lib/connect-banner";
 import {
-  AppConnectionSchema,
-  appHomeFor,
   credentialOrigin,
-  appSiteFor,
-  appOffers,
   AppSlugSchema,
-  describeLocalLaunch,
-  isPackageInDirectory,
   packageFirstPublished,
   catalogEntryIconApp,
   isDesktopAppOnly,
-  isListedAddress,
   isOfferedOn,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
@@ -56,51 +43,31 @@ import {
   catalogEntryForApp,
   catalogEntryOfferedAt,
   catalogMacBundleIds,
-  catalogKeyHelp,
   getAppCatalog,
   APP_NAME_MAX_LENGTH,
   accountLabel,
   ACCOUNT_NAME_MAX_LENGTH,
-  type AccountLook,
-  accountPictureSource,
-  nextIconColor,
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
-  connectedElsewhereClauses,
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
   wayOfApp,
-  type AppInfo,
-  type AppOffer,
-  type AppSlug,
-  shownAppName,
-  DeviceIdSchema,
-  splitWay,
   ChatIdSchema,
-  type AppManifest,
-  commandSignInFor,
-  isConnected,
-  isServicesOnlyApp,
   isWebAppAddress,
-  isXApp,
 } from "@instrument-org/workspace/electron";
-import { byUse } from "@/shared/app-order";
-import { appUse } from "@/electron-main/lib/app-use";
-import { call, eventIterator, ORPCError } from "@orpc/server";
+import { eventIterator, ORPCError } from "@orpc/server";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
   openStepsWindow,
   type StepsWindow,
 } from "@/electron-main/windows/steps-window";
-import { type BrowserWindow, net } from "electron";
-import { createHash } from "node:crypto";
+import { type BrowserWindow } from "electron";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
-import { AppStatusSchema, statusOf } from "../../lib/app-connection";
 import { usedInBrowser } from "@/electron-main/browser-view/browser-sites";
 import { readSiteNames } from "@/electron-main/browser-view/site-names";
 import { siteAppName } from "@/electron-main/lib/site-app-name";
@@ -109,307 +76,6 @@ import {
   finishSignInCookies,
   startSignInCookies,
 } from "@/electron-main/browser-view/sign-in-cookies";
-
-/**
- * A saved key shows the day it was saved, and its last four characters where
- * it is long enough that four give little of it away. Never more of it.
- */
-const AppKeySchema = z.object({
-  endsIn: z.string().optional(),
-  isSaved: z.boolean(),
-  label: z.string().optional(),
-  savedAt: z.number().optional(),
-});
-
-/**
- * How an account is told from the service's others: the name the person gave
- * it and the mark on the app's icon, chosen or found.
- */
-const AccountLookSchema = z.object({
-  /** The color its icon wears, or would if it were given one. */
-  color: z.string(),
-  emoji: z.string().optional(),
-  icon: z.string().optional(),
-  /** Whether the mark, or none at all, was chosen rather than found. */
-  isChosen: z.boolean(),
-  name: z.string().optional(),
-  /** The address of its picture as it is drawn. */
-  picture: z.string().optional(),
-  /** With no picture of its own, the site whose icon marks it: its company's, from its email. */
-  site: z.string().optional(),
-});
-
-const AppListItemBaseSchema = z.object({
-  /** Which account of the service the app is signed in as, when the agent or the user named it. */
-  account: z.string().optional(),
-  look: AccountLookSchema,
-  connection: AppConnectionSchema.optional(),
-  /**
-   * Where a key or sign-in given now would go: the card shows it and sends it
-   * back with the key, so the user approves the place along with the secret.
-   */
-  credentialOrigin: z.string(),
-  /** The service's other addresses the key would go to, shown and sent back the same way. */
-  credentialHosts: z.array(z.string()).optional(),
-  /** The service's other addresses its saved key goes to as things stand. */
-  keyHosts: z.array(z.string()).optional(),
-  /**
-   * Where the app is connected on the workspace's other computers while it
-   * isn't here, as words: "connected on Sam's MacBook Air as sam@example.com".
-   */
-  elsewhere: z.string().optional(),
-  /**
-   * The workspace's other computers the app is connected on while it isn't
-   * here, by name ("Mac Studio"), for Ready to set up. An app connected
-   * nowhere here has the ones any of its connections is on.
-   */
-  connectedOn: z.array(z.string()).optional(),
-  /** API base URL, MCP server URL, or the package a local server runs from. */
-  endpoint: z.string(),
-  hasCredential: z.boolean(),
-  /** The keys its setup asks for, in its order, with what may be shown of the one saved. */
-  keys: z.array(AppKeySchema),
-  /** Not connected on any computer since it was set up: Your apps leaves it out, and its service's page finds it. */
-  neverConnected: z.boolean().optional(),
-  /** Its page offers another way to connect it than the sign-in it waits on. */
-  hasOtherWays: z.boolean().optional(),
-  /** The signed-in web app, for the page's primary action. */
-  home: z.string().optional(),
-  /** The app's own icon, else its Mac app's for a local server that drives one, else the directory's; drawn in place of the site's. */
-  icon: z.string().optional(),
-  /** What the app is called on screen (`shownAppName`): a second account's numbered name reads as the service's. */
-  name: z.string(),
-  /** The directory's slug for the service the app reaches, shared by every app of that service. */
-  service: z.string().optional(),
-  /** The service's origin, for its icon. */
-  site: z.string().optional(),
-  slug: z.string(),
-  status: AppStatusSchema,
-  /** Whether its key goes to an address the app directory does not list for the service. */
-  unlisted: z.literal(true).optional(),
-});
-
-/**
- * For an app opened with a key, what the directory calls the key, and where
- * the user makes one and what to do there when it is made on a page.
- */
-const KeyHelpSchema = z
-  .object({
-    keyName: z.string().optional(),
-    page: z.string().optional(),
-    steps: z.string().optional(),
-  })
-  .optional();
-
-const AppConnectionItemSchema = z.discriminatedUnion("type", [
-  AppListItemBaseSchema.extend({
-    authKind: z.enum([
-      "basic",
-      "bearer",
-      "header",
-      "keys",
-      "none",
-      "oauth",
-      "query",
-    ]),
-    keyHelp: KeyHelpSchema,
-    type: z.literal("api"),
-  }),
-  AppListItemBaseSchema.extend({
-    authKind: z.enum(["bearer", "header", "keys", "none", "oauth"]),
-    keyHelp: KeyHelpSchema,
-    type: z.literal("mcp"),
-  }),
-  AppListItemBaseSchema.extend({
-    authKind: z.enum(["env", "keys", "none"]),
-    /** One of the Mac's own apps, on the server the app ships for it: nothing to install. */
-    bundled: z.boolean(),
-    /** Whether the server is a program inside an installed app, which nothing installs. */
-    inApp: z.boolean(),
-    /** Whether what it runs is one the app directory names, or the app's own. */
-    inDirectory: z.boolean(),
-    keyHelp: KeyHelpSchema,
-    /** What runs on this computer, in words. */
-    runs: z.string(),
-    type: z.literal("mcp-local"),
-  }),
-  AppListItemBaseSchema.extend({
-    /** The command a chat runs, as it is typed. */
-    command: z.string(),
-    /** Whether connecting it gives chats the sign-in the command has, as `gh` does (`commandSignIn`). */
-    givesSignIn: z.boolean(),
-    type: z.literal("cli"),
-  }),
-  AppListItemBaseSchema.extend({
-    /** For an app on X's site, the plan its search runs on, which signs in apart from the site. */
-    plan: z.literal("grok").optional(),
-    /** The page its sign-in opens in the window's browser. */
-    signIn: z.string(),
-    type: z.literal("web"),
-  }),
-]);
-
-/** A connection an app's page can add beside the one it has (`appOffers`). */
-const AppOfferSchema = z.object({
-  adds: z.string().optional(),
-  id: z.string(),
-  keyName: z.string().optional(),
-  kind: z.enum(["key", "sign-in"]),
-}) satisfies z.ZodType<AppOffer>;
-
-type AppListItem = z.output<typeof AppConnectionItemSchema> & {
-  /** Whether any connection of the app works here: its own, or a further one. */
-  connectedHere: boolean;
-  /** The connections its page can add; none while it is connected nowhere here. */
-  offers: AppOffer[];
-  /** Its further connections, each an app as far as its key, sign-in and status go. */
-  ways: AppListItem[];
-};
-
-const AppListItemSchema: z.ZodType<AppListItem> = AppConnectionItemSchema.and(
-  z.object({
-    connectedHere: z.boolean(),
-    offers: z.array(AppOfferSchema),
-    ways: z.array(z.lazy(() => AppListItemSchema)),
-  }),
-);
-
-/**
- * The app's own icon, else its Mac app's, else the icon the directory's entry
- * for the service it reaches is drawn with; none leaves the site's to draw.
- */
-async function iconFor(app: {
-  manifest: AppManifest;
-  slug: AppSlug;
-}): Promise<{ icon?: string }> {
-  const own = await hostClient()
-    .internal.appStore.findAppIcon({ slug: app.slug })
-    .catch(() => undefined);
-  const url = own
-    ? await storedOwnIcon(own)
-    : app.manifest.type !== "web" && app.manifest.macApp
-      ? await getMacAppIconUrl(app.manifest.macApp).catch(() => null)
-      : null;
-  if (url) {
-    return { icon: url };
-  }
-  const entry = catalogEntryForApp(app.slug, app.manifest);
-  const directory = entry ? await catalogIconFor(entry) : undefined;
-  return directory ? { icon: directory } : {};
-}
-
-/**
- * Where an app's own icon is stored to be drawn, by its bytes: `list` reads
- * again on every change to any app, and only a changed icon needs decoding
- * and resizing again. A failure is dropped so the next read
- * tries again.
- */
-const ownIcons = new Map<string, Promise<null | string>>();
-
-/** Drawn at 44px in the dialog that changes it, and far smaller everywhere else. */
-const ACCOUNT_PICTURE_SIZE = 128;
-
-/** An account's look as the window draws it. */
-async function lookFor(
-  app: AppInfo,
-  account: string | undefined,
-  look: AccountLook | undefined,
-  nextColor: string,
-): Promise<z.output<typeof AccountLookSchema>> {
-  const named = {
-    color: nextColor,
-    ...(look?.name !== undefined && { name: look.name }),
-  };
-  const mark = look?.mark;
-  switch (mark?.type) {
-    case "emoji": {
-      return { ...named, emoji: mark.emoji, isChosen: true };
-    }
-    case "icon": {
-      return { ...named, color: mark.color, icon: mark.icon, isChosen: true };
-    }
-    case "none": {
-      return { ...named, isChosen: true };
-    }
-    case "picture": {
-      const url = look?.picture && (await storedOwnIcon(look.picture));
-      return { ...named, ...(url && { picture: url }), isChosen: true };
-    }
-    case undefined: {
-      const source = accountPictureSource(app, account);
-      if (source === undefined || "site" in source) {
-        return { ...named, ...source, isChosen: false };
-      }
-      const picture = publicPicture(source.picture);
-      return { ...named, ...(picture && { picture }), isChosen: false };
-    }
-  }
-}
-
-/** Pictures a service shows to anyone, by address: null once one could not be had. */
-const publicPictures = new Map<string, null | string>();
-
-/**
- * A picture at a public address, once it is here. The list never waits on
- * the network for one: it is read again when the picture arrives, and one
- * that could not be had is not asked for again until the next launch.
- */
-function publicPicture(address: string): string | undefined {
-  const known = publicPictures.get(address);
-  if (known === undefined) {
-    publicPictures.set(address, null);
-    void fetchPicture(address).then((url) => {
-      if (url !== null) {
-        publicPictures.set(address, url);
-        publisher.publish("apps.account-pictures-changed", null);
-      }
-    });
-  }
-  return known ?? undefined;
-}
-
-async function fetchPicture(address: string): Promise<null | string> {
-  try {
-    const response = await net.fetch(address, {
-      credentials: "omit",
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (
-      !response.ok ||
-      response.headers.get("content-type")?.startsWith("image/") !== true
-    ) {
-      return null;
-    }
-    const bytes = Buffer.from(await response.arrayBuffer());
-    return await storeFileOpenIcon(
-      bytes.toString("base64"),
-      ACCOUNT_PICTURE_SIZE,
-    );
-  } catch {
-    return null;
-  }
-}
-
-function storedOwnIcon(own: { bytes: Uint8Array; fileName: string }) {
-  const key = `${own.fileName}:${createHash("sha256").update(own.bytes).digest("hex")}`;
-  const cached = ownIcons.get(key);
-  if (cached) {
-    return cached;
-  }
-  const bytes = Buffer.from(own.bytes);
-  const pending = (
-    own.fileName === "icon.svg"
-      ? storeFileOpenSvgIcon(bytes)
-      : storeFileOpenIcon(bytes.toString("base64"), APP_ICON_SIZE)
-  ).catch(() => null);
-  ownIcons.set(key, pending);
-  void pending.then((url) => {
-    if (url === null && ownIcons.get(key) === pending) {
-      ownIcons.delete(key);
-    }
-  });
-  return pending;
-}
 
 /** The icon of the Mac app an entry is drawn as (`catalogEntryIconApp`), where it is installed. */
 async function macAppIconFor(
@@ -421,327 +87,12 @@ async function macAppIconFor(
     : undefined;
 }
 
-/**
- * What the key for an app opened with one is called and where it is made,
- * when the directory knows, and whether it lists the address the key goes to.
- */
-function keyHelpFor(
-  slug: string,
-  manifest: AppManifest,
-): { keyHelp?: ReturnType<typeof catalogKeyHelp>; unlisted?: true } {
-  if (
-    manifest.type === "web" ||
-    manifest.type === "cli" ||
-    manifest.auth.kind === "none" ||
-    manifest.auth.kind === "oauth"
-  ) {
-    return {};
-  }
-  const keyHelp = catalogKeyHelp(
-    slug,
-    manifest.type === "mcp-local" ? manifest.package : manifest.url,
-  );
-  return {
-    ...(keyHelp && { keyHelp }),
-    ...(manifest.type !== "mcp-local" &&
-      !isListedAddress(catalogEntryForApp(slug, manifest), manifest.url) && {
-        unlisted: true,
-      }),
-  };
-}
-
-function withService(service: string | undefined): { service?: string } {
-  return service === undefined ? {} : { service };
-}
-
-const AppListSchema = z.object({
-  apps: z.array(AppListItemSchema),
-  /**
-   * Command lines that give chats their sign-in and are no app of their own
-   * in a list: one beside another app of its service, or not connected here.
-   * Their service's page and the card asking for them show them.
-   */
-  commandLines: z.array(AppListItemSchema),
-  invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
-  /** The directory's services the person means to set up on this computer, oldest first. */
-  toSetUp: z.array(z.string()),
-  /**
-   * How much each app is used, by slug, an AI's by its service's (`appUse`):
-   * the order `apps` is in. Empty until it is first worked out.
-   */
-  use: z.record(z.string(), z.number()),
-});
-
-const withHosts = (credentialHosts: string[]) =>
-  credentialHosts.length === 0 ? {} : { credentialHosts };
-
-const withKeyHosts = (keyHosts: string[]) =>
-  keyHosts.length === 0 ? {} : { keyHosts };
-
-const list = base.output(AppListSchema).handler(async () => {
-  const host = hostClient().internal;
-  const [{ apps, invalid }, ways] = await Promise.all([
-    host.appStore.listApps(),
-    host.appStore.listWays(),
-  ]);
-  const connections = await host.apps.connections({ apps });
-  const computers = await host.apps.computersConnectedOn({ apps });
-  const elsewhere = connectedElsewhereClauses(computers);
-  const looks = await host.apps.accountLooks({ apps });
-  const keyHosts = await host.apps.keyHosts({ apps: [...apps, ...ways] });
-  const shownKeys = await host.apps.shownKeys({ apps: [...apps, ...ways] });
-  const nextColor = nextIconColor(looks.values());
-  const items = await Promise.all(
-    [...apps, ...ways].map(async (app) => {
-      const connection = connections[app.slug];
-      const status = statusOf(connection, app.manifestHash);
-      const elsewhereClause =
-        status === "connected" ? undefined : elsewhere.get(app.slug);
-      const entry = catalogEntryForApp(app.slug, app.manifest);
-      const signIn = commandSignInFor(app.manifest);
-      const account = accountLabel(app, connection);
-      const listed = {
-        ...(account ? { account } : {}),
-        look: await lookFor(
-          app,
-          account,
-          looks.get(splitWay(app.slug).app),
-          nextColor,
-        ),
-        connection,
-        credentialOrigin: credentialOrigin(app.manifest),
-        ...withHosts(keyHosts.get(app.slug)?.given ?? []),
-        ...withKeyHosts(keyHosts.get(app.slug)?.saved ?? []),
-        ...(elsewhereClause === undefined
-          ? {}
-          : {
-              connectedOn: (computers.get(app.slug) ?? []).map(
-                ({ computer }) => computer,
-              ),
-              elsewhere: elsewhereClause,
-            }),
-        hasCredential: shownKeys.get(app.slug)?.hasKey === true,
-        keys: shownKeys.get(app.slug)?.keys ?? [],
-        ...(app.neverConnected && { neverConnected: true }),
-        ...(app.neverConnected &&
-          splitWay(app.slug).way === undefined &&
-          (app.manifest.type === "api" || app.manifest.type === "mcp") &&
-          entry !== undefined &&
-          directoryKeyWay(entry) !== undefined && { hasOtherWays: true }),
-        home: appHomeFor(app.slug, app.manifest),
-        ...(await iconFor(app)),
-        name:
-          signIn !== undefined && isServicesOnlyApp(signIn, apps)
-            ? (entry?.name ?? app.name)
-            : shownAppName(app.name, entry?.name),
-        ...withService(entry?.slug),
-        site: appSiteFor(app.slug, app.manifest),
-        slug: app.slug,
-        status,
-      };
-      const { manifest } = app;
-      switch (manifest.type) {
-        case "api": {
-          return {
-            ...listed,
-            authKind: manifest.auth.kind,
-            endpoint: manifest.url,
-            ...keyHelpFor(app.slug, manifest),
-            type: manifest.type,
-          };
-        }
-        case "cli": {
-          return {
-            ...listed,
-            command: manifest.command,
-            givesSignIn: signIn !== undefined,
-            endpoint: manifest.command,
-            type: manifest.type,
-          };
-        }
-        case "mcp": {
-          return {
-            ...listed,
-            authKind: manifest.auth.kind,
-            endpoint: manifest.url,
-            ...keyHelpFor(app.slug, manifest),
-            type: manifest.type,
-          };
-        }
-        case "mcp-local": {
-          return {
-            ...listed,
-            authKind: manifest.auth.kind,
-            bundled: manifest.runtime === "bundled",
-            endpoint: manifest.package,
-            inApp: manifest.runtime === "app",
-            inDirectory:
-              manifest.runtime === "app" ||
-              manifest.runtime === "bundled" ||
-              isPackageInDirectory({
-                package: manifest.package,
-                runtime: manifest.runtime,
-              }),
-            ...keyHelpFor(app.slug, manifest),
-            runs: describeLocalLaunch(manifest, app.name),
-            type: manifest.type,
-          };
-        }
-        case "web": {
-          // A web app has no auth binding: the user signs in on the site.
-          return {
-            ...listed,
-            endpoint: manifest.url,
-            ...(isXApp(manifest) && { plan: "grok" as const }),
-            signIn: manifest.signIn ?? manifest.url,
-            type: manifest.type,
-          };
-        }
-      }
-    }),
-  );
-  const connectionOf = new Map(items.map((item) => [item.slug, item]));
-  const itemOf = (app: AppInfo): AppListItem[] => {
-    const item = connectionOf.get(app.slug);
-    if (item === undefined) {
-      return [];
-    }
-    const further = ways
-      .filter(
-        ({ slug }) => slug !== app.slug && splitWay(slug).app === app.slug,
-      )
-      .flatMap(itemOf);
-    const connectedHere = [item, ...further].some(
-      ({ status }) => status === "connected",
-    );
-    const connectedOn = [item, ...further].flatMap(
-      (each) => each.connectedOn ?? [],
-    );
-    return [
-      {
-        ...item,
-        connectedOn:
-          connectedHere || connectedOn.length === 0
-            ? undefined
-            : [...new Set(connectedOn)],
-        connectedHere,
-        offers:
-          connectedHere && splitWay(app.slug).way === undefined
-            ? appOffers(app)
-            : [],
-        ways: further,
-      },
-    ];
-  };
-  const isCommandLine = ({ manifest, manifestHash, slug }: AppInfo) => {
-    const signIn = commandSignInFor(manifest);
-    return (
-      signIn !== undefined &&
-      (!isConnected(connections[slug], manifestHash) ||
-        !isServicesOnlyApp(signIn, apps))
-    );
-  };
-  const use = appUse();
-  return {
-    apps: byUse(use, apps.filter((app) => !isCommandLine(app)).flatMap(itemOf)),
-    commandLines: apps.filter(isCommandLine).flatMap(itemOf),
-    invalid,
-    toSetUp: await host.appStore.listServicesToSetUp(),
-    use,
-  };
-});
-
-/**
- * Each change to the apps the workspace lists, followed through each run of
- * its host process, a new run counting as one (`hostChanges`), until
- * `signal` aborts.
- */
-function appListChanges(signal: AbortSignal | undefined) {
-  return hostChanges({
-    open: (host, opened) =>
-      host.internal.apps.appListChanges(undefined, { signal: opened }),
-    signal: signal ?? new AbortController().signal,
-    what: "the apps' changes",
-  });
-}
-
 /** Fires each time macOS restyles its apps' icons, until `signal` aborts. */
 function macIconRestyles(signal: AbortSignal | undefined) {
   return publisher.subscribe("apps.mac-icons-restyled", { signal });
 }
 
 const live = {
-  list: base.output(eventIterator(AppListSchema)).handler(async function* ({
-    context,
-    signal,
-  }) {
-    yield* liveRead({
-      changes: [
-        await appListChanges(signal),
-        macIconRestyles(signal),
-        publisher.subscribe("apps.account-pictures-changed", { signal }),
-        publisher.subscribe("apps.use-updated", { signal }),
-      ],
-      read: () => call(list, {}, { context, signal }),
-    });
-  }),
-  /**
-   * Where each of the workspace's apps stands on another of its computers,
-   * as that computer last published it: its status there, the account, and
-   * whether it stands for the app's setup as it is here (`current`), since
-   * one on an earlier setup may be for another site. An app with several
-   * connections is one row, connected where any of them is. Apps not in the
-   * workspace's store are left out.
-   */
-  signInsOn: base
-    .input(z.object({ device: DeviceIdSchema }))
-    .output(
-      eventIterator(
-        z.array(
-          z.object({
-            account: z.string().optional(),
-            current: z.boolean(),
-            slug: z.string(),
-            status: z.string(),
-          }),
-        ),
-      ),
-    )
-    .handler(async function* ({ input, signal }) {
-      const host = hostClient().internal;
-      yield* liveRead({
-        changes: [await appListChanges(signal)],
-        read: async () => {
-          const [{ apps }, ways, standings] = await Promise.all([
-            host.appStore.listApps(),
-            host.appStore.listWays(),
-            host.apps.signInsOn({ device: input.device }),
-          ]);
-          return apps.flatMap(({ slug }) => {
-            const stood = [...apps, ...ways].flatMap((each) => {
-              const standing = standings.get(each.slug);
-              return standing && splitWay(each.slug).app === slug
-                ? [
-                    {
-                      ...(standing.account === undefined
-                        ? {}
-                        : { account: standing.account }),
-                      current: standing.manifestHash === each.manifestHash,
-                      slug,
-                      status: standing.status,
-                    },
-                  ]
-                : [];
-            });
-            const shown =
-              stood.find(
-                (each) => each.current && each.status === "connected",
-              ) ?? stood[0];
-            return shown ? [shown] : [];
-          });
-        },
-      });
-    }),
   /**
    * The directory: what the product knows how to reach before anyone
    * connects it, each service with the icon the build ships for it, if any.
@@ -1866,7 +1217,6 @@ export const apps = {
   fromBrowser,
   iconLooks,
   inspect,
-  list,
   live,
   markWebSignedIn,
   measureIcons,

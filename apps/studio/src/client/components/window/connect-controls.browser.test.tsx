@@ -10,7 +10,7 @@ const SIGN_IN_URL = "https://auth.example.com/authorize?state=abc";
 
 /** What each query or mutation answers, by its path under `rpcClient`. */
 const ANSWERS: Record<string, unknown> = {
-  "apps.live.list": {
+  "workspace.apps.live.list": {
     apps: [
       {
         credentialOrigin: "https://mcp.example.com",

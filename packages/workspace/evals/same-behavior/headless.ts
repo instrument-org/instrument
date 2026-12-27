@@ -160,6 +160,7 @@ const COPIER_FLUSH_MS = 5000;
 const START_VALUE_NAMES = Object.keys({
   appVersion: true,
   deviceId: true,
+  directoryIconsDir: true,
   knownFolders: true,
   legacyTasks: true,
   macAppsServer: true,

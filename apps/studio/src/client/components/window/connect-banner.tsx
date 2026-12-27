@@ -93,7 +93,9 @@ export function ConnectBanner({
       retry: false,
     }),
   );
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const { mutate: noteShown } = useMutation(
     rpcClient.apps.connectBannerShown.mutationOptions(),
   );
@@ -183,7 +185,9 @@ function WaitingAppStrip({
       staleTime: Infinity,
     }),
   );
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const setSignInsDue = useSetAtom(signInsDueAtom);
   const showAppPage = useShowAppPage();
   const slug = service.data?.slug;
@@ -290,7 +294,9 @@ export function useAddOnSite(
     onFailed,
   }: { onAdded?: (slug: string) => void; onFailed?: () => void } = {},
 ) {
-  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const apps = useQuery(
+    rpcClient.workspace.apps.live.list.experimental_liveOptions(),
+  );
   const isAdded = apps.data?.apps.some(
     (candidate) =>
       candidate.service === offer.slug && candidate.neverConnected !== true,

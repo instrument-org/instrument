@@ -1,5 +1,6 @@
-import { type AppConnection } from "@instrument-org/workspace/electron";
 import { z } from "zod";
+
+import { type AppConnection } from "./connection-record";
 
 /** Where an app stands, as the Apps screen draws it. */
 export const AppStatusSchema = z.enum([

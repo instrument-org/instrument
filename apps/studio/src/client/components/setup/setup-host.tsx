@@ -1,6 +1,8 @@
 import { SetupNetworkStatusPill } from "@/client/components/network-status/network-status-pill";
 import { Toaster } from "@/client/components/ui/toaster";
 import { useHoldWindow } from "@/client/hooks/use-hold-window";
+import { HelpMenu } from "@/client/components/window/app-menu-bar";
+import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { SETUP_STEPS, type SetupStep } from "@/shared/setup";
@@ -153,6 +155,12 @@ function SetupScreen({
         }}
       >
         <SetupNetworkStatusPill />
+        {/* Level with the system's buttons, in the band's top 32px. */}
+        {!isMacOS() && (
+          <div className="flex h-8 items-center self-start">
+            <HelpMenu />
+          </div>
+        )}
       </div>
       <SetupPageSwitch depth={SETUP_STEPS.indexOf(step)} page={step}>
         <Page

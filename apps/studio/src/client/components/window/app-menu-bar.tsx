@@ -19,29 +19,79 @@ import { type MenuBarRow } from "@/shared/menu-bar";
 import { safe } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { useRef } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 
 /** A label as it reads: its access key's `&` dropped, `&&` kept as one. */
 const bareLabel = (label: string) => label.replaceAll(/&(.)/g, "$1");
 
 /**
  * The window's menu as a bar of its own across the top, where Windows and
- * Linux show no menu bar for a window without the system's frame: the rows
- * main built, drawn as it built them, and a pick run there by its id. The
- * pick waits for the keyboard to be back where it was when the menu opened,
- * so Copy and Paste act on the field or page they would from the system's.
+ * Linux show no menu bar for a window without the system's frame.
  */
 export function AppMenuBar() {
-  const { data: menus = [] } = useQuery(
+  const menus = useWindowMenus();
+  const [open, setOpen] = useAtom(menuBarOpenAtom);
+  const [first] = menus;
+  return (
+    <WindowMenus
+      className="absolute top-1 z-30 [-webkit-app-region:no-drag]"
+      menus={menus}
+      onOpenChange={setOpen}
+      open={open === MENU_BAR_FIRST && first ? String(first.id) : open}
+      style={{
+        left: "calc(env(titlebar-area-x, 0px) + 6px)",
+      }}
+    />
+  );
+}
+
+/**
+ * The Help menu alone, for setup, which covers the window's bar off the Mac:
+ * the way to Skip Setup there.
+ */
+export function HelpMenu() {
+  const menus = useWindowMenus();
+  const [open, setOpen] = useState("");
+  return (
+    <WindowMenus
+      align="end"
+      menus={menus.filter((menu) => bareLabel(menu.label) === "Help")}
+      onOpenChange={setOpen}
+      open={open}
+    />
+  );
+}
+
+/** The menus main built for the window, as they change. */
+function useWindowMenus() {
+  const { data = [] } = useQuery(
     rpcClient.window.live.menuBar.experimental_liveOptions(),
   );
-  const [open, setOpen] = useAtom(menuBarOpenAtom);
+  return data.filter((menu) => menu.type !== "separator");
+}
+
+/**
+ * Menus drawn as main built them, and a pick run there by its id. The pick
+ * waits for the keyboard to be back where it was when the menu opened, so
+ * Copy and Paste act on the field or page they would from the system's.
+ */
+function WindowMenus({
+  align,
+  className,
+  menus,
+  onOpenChange,
+  open,
+  style,
+}: {
+  align?: "end" | "start";
+  className?: string;
+  menus: ReturnType<typeof useWindowMenus>;
+  onOpenChange: (open: string) => void;
+  /** The open menu's id, or empty for none. */
+  open: string;
+  style?: CSSProperties;
+}) {
   const picked = useRef<number | undefined>(undefined);
-  const [first] = menus;
-  const value =
-    open === MENU_BAR_FIRST && first && first.type !== "separator"
-      ? String(first.id)
-      : open;
   const pick = (id: number) => {
     picked.current = id;
   };
@@ -57,35 +107,32 @@ export function AppMenuBar() {
   };
   return (
     <Menubar
-      className="absolute top-1 z-30 [-webkit-app-region:no-drag]"
-      onValueChange={setOpen}
-      style={{
-        left: "calc(env(titlebar-area-x, 0px) + 6px)",
-      }}
-      value={value}
+      className={className}
+      onValueChange={onOpenChange}
+      style={style}
+      value={open}
     >
-      {menus.map((menu) =>
-        menu.type === "separator" ? null : (
-          <MenubarMenu key={menu.id} value={String(menu.id)}>
-            <MenubarTrigger
-              // The keyboard stays where it is, so the menu hands it back
-              // there and a pick acts on it.
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-            >
-              {bareLabel(menu.label)}
-            </MenubarTrigger>
-            <MenubarContent
-              onCloseAutoFocus={() => {
-                runPicked();
-              }}
-            >
-              <Rows onPick={pick} rows={menu.submenu ?? []} />
-            </MenubarContent>
-          </MenubarMenu>
-        ),
-      )}
+      {menus.map((menu) => (
+        <MenubarMenu key={menu.id} value={String(menu.id)}>
+          <MenubarTrigger
+            // The keyboard stays where it is, so the menu hands it back
+            // there and a pick acts on it.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+          >
+            {bareLabel(menu.label)}
+          </MenubarTrigger>
+          <MenubarContent
+            align={align}
+            onCloseAutoFocus={() => {
+              runPicked();
+            }}
+          >
+            <Rows onPick={pick} rows={menu.submenu ?? []} />
+          </MenubarContent>
+        </MenubarMenu>
+      ))}
     </Menubar>
   );
 }

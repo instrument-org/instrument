@@ -9,7 +9,7 @@
  */
 export const UPGRADE_INTROS = [
   { before: "2.1.0-0", id: "tab-groups" },
-  { before: "3.1.18-0", id: "text-size" },
+  { before: "3.1.18-beta.1", id: "text-size" },
 ] as const satisfies readonly { before: string; id: string }[];
 
 export type UpgradeIntroId = (typeof UPGRADE_INTROS)[number]["id"];

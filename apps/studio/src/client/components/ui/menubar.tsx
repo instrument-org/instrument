@@ -50,6 +50,7 @@ function MenubarTrigger({
 }
 
 function MenubarContent({
+  align = "start",
   className,
   collisionPadding,
   onCloseAutoFocus,
@@ -63,7 +64,7 @@ function MenubarContent({
   return (
     <MenubarPrimitive.Portal container={container}>
       <MenubarPrimitive.Content
-        align="start"
+        align={align}
         className={cn(
           "max-h-(--radix-menubar-content-available-height)",
           SURFACE,

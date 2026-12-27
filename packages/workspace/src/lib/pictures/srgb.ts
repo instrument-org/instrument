@@ -69,12 +69,15 @@ function curveOf(profile: Buffer, signature: string) {
   let curve: ((value: number) => number) | undefined;
   if (tag.type === "curv" && body.length >= 12) {
     const count = body.readUInt32BE(8);
+    if (body.length < 12 + count * 2) {
+      return undefined;
+    }
     if (count === 0) {
       curve = (value) => value;
     } else if (count === 1) {
       const gamma = body.readUInt16BE(12) / 256;
       curve = (value) => value ** gamma;
-    } else if (body.length >= 12 + count * 2) {
+    } else {
       curve = (value) => {
         const place = value * (count - 1);
         const below = Math.floor(place);

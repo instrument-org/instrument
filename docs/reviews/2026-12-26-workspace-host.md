@@ -164,11 +164,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### S. `srgbConversionOf` throws `RangeError` on a truncated single-gamma (`count === 1`) ICC `curv` tag
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [srgb.ts:70](/packages/workspace/src/lib/pictures/srgb.ts#L70)
 - What: `curveOf` checks `body.length >= 12` and then enters `else if (count === 1)` and calls `body.readUInt16BE(12)` without verifying `body.length >= 14`. A 12- or 13-byte `curv` tag throws `RangeError` and aborts `joinedPng`/`joinedBitmap` instead of returning `undefined` and falling back to copying color chunks.
 - Fix: Guard `else if (count === 1 && body.length >= 14)`.
+- Note: a nit rather than Important: the only profiles read are ones Chromium wrote, whose curves are whole.
 
 ### T. Wave 2 Nits (data, browser, pictures, and docs)
 

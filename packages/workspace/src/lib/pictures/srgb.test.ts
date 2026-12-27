@@ -43,4 +43,17 @@ describe("srgbConversionOf", () => {
 
     expect(srgbConversionOf(profile)).toBeUndefined();
   });
+
+  it("reads no conversion from a gamma curve that ends before its gamma", () => {
+    const profile = displayP3Profile();
+    // The red curve, the fourth tag, as a `curv` of one value and no room
+    // for it.
+    const entry = 132 + 3 * 12;
+    const curve = profile.readUInt32BE(entry + 4);
+    profile.writeUInt32BE(12, entry + 8);
+    profile.write("curv", curve, "latin1");
+    profile.writeUInt32BE(1, curve + 8);
+
+    expect(srgbConversionOf(profile)).toBeUndefined();
+  });
 });

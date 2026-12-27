@@ -78,6 +78,7 @@ export function keptAs(
     case "folder":
     case "rows":
     case "section":
+    case "side":
     case "well": {
       return [];
     }

@@ -90,6 +90,7 @@ function Pages({ left = 0, sides }: { left?: number; sides: 1 | 2 }) {
     >
       {layout.sides.map((_, side) => (
         <div
+          data-group-side=""
           data-side-page={side}
           key={side}
           style={{ height: 600, width: 400 }}
@@ -674,4 +675,30 @@ it("leaves files over a page to its message box, but one kept out of sight, and 
   box.style.visibility = "hidden";
   expect(holdFilesAt(200, 400)).toMatchObject({ kind: "side" });
   endFromElsewhere("native");
+});
+
+it("trades a split's side with the other one, anywhere on its page, and lands it nowhere on its own", async () => {
+  const landed = vi.fn();
+  setLander(landed);
+  await renderInBrowser(<Pages sides={2} />);
+  const held = { group: "up", kind: "side", side: 0 } as const;
+  pressToDrag(
+    { button: 0, clientX: 380, clientY: 20, isPrimary: true },
+    () => ({ grab: { x: 0, y: 0 }, held }),
+  );
+  pointer("pointermove", 370, 40);
+  pointer("pointermove", 200, 400);
+  expect(currentDrag()?.landing).toBeUndefined();
+  const swap = {
+    group: "up",
+    kind: "swap",
+    lit: { height: 600, left: 400, top: 100, width: 400 },
+    side: 1,
+  };
+  for (const x of [410, 600, 795]) {
+    pointer("pointermove", x, 400);
+    expect(currentDrag()?.landing).toEqual(swap);
+  }
+  pointer("pointerup", 795, 400);
+  expect(landed).toHaveBeenCalledWith(held, swap);
 });

@@ -256,10 +256,13 @@ const WINDOW_LANDING: Landing = { kind: "window" };
 /**
  * Where what is held lands let go where nothing takes it, in the window or
  * past its edge: a place of Favorites out of Favorites, as Finder's sidebar lets
- * go of one; past the edge, any other link in a window of its own. Any
+ * go of one; past the edge, any other link, or a split's side, in a window of its own. Any
  * other place, and anything over nothing in the window, lands nowhere.
  */
 function landingOverNothing(held: Held, isPast: boolean): Landing | undefined {
+  if (held.kind === "side") {
+    return isPast ? WINDOW_LANDING : undefined;
+  }
   if (held.kind !== "link") {
     return undefined;
   }

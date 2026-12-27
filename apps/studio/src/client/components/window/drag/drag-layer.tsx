@@ -17,11 +17,12 @@ import { useTabTitle } from "../tab-title";
 import { type TabGroup } from "../tab-groups";
 import { useWindowTabs } from "../window-tabs";
 import { ownLinkInAir } from "./content-drag";
-import { heldTabsOf } from "./held-tabs";
+import { heldTabsOf, tabsOfHeldSide } from "./held-tabs";
 import { type Rect } from "./landing";
 import { type Drag, dragAtom, dragPoint, useDragFrame } from "./session";
 import { DROP_LOOK, HELD_LOOK } from "./tone";
 import { outcomeOf } from "./letting-go";
+import { type Held } from "./types";
 import { isPulledFree } from "./use-sidebar-drag";
 
 /** How far left of the pointer a chip's mark stands, and above it the chip's top, at most. */
@@ -70,7 +71,8 @@ export function DragLayer({
   const lit =
     row?.lit ??
     ((landing?.kind === "side" && !landing.isMiddle) ||
-    landing?.kind === "newTab"
+    landing?.kind === "newTab" ||
+    landing?.kind === "swap"
       ? landing.lit
       : undefined);
   // The place last lit, which the light fades out over.
@@ -491,7 +493,7 @@ function WindowPicture({
   );
 }
 
-/** A held tab's (a whole group's tab up), files' or link's mark and name, files saying how many more go with the first. */
+/** A held tab's (a whole group's or a split's side's tab up), files' or link's mark and name, files and a side saying how many more go with the first. */
 function HeldChip({
   chatTitles,
   drag,
@@ -532,10 +534,20 @@ function HeldChip({
       </>
     );
   }
+  /** A split's side's tabs, the one up first, which names them. */
+  const sideTabsOf = (side: Extract<Held, { kind: "side" }>) => {
+    const { front, tabs: own } = tabsOfHeldSide(side, layoutOf(side.group));
+    return [
+      ...own.filter((tab) => tab.id === front),
+      ...own.filter((tab) => tab.id !== front),
+    ];
+  };
   const tabs =
     held.kind === "group"
       ? upTabOf(held.group, held.half)
-      : heldTabsOf(held, allTabs);
+      : held.kind === "side"
+        ? sideTabsOf(held)
+        : heldTabsOf(held, allTabs);
   const [first] = tabs;
   if (!first) {
     return held.kind === "files" ? (

@@ -1,3 +1,4 @@
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
 import {
@@ -87,6 +88,7 @@ import { PaneTopContext } from "./pane-top";
 import { SideErrorBoundary } from "./side-error-boundary";
 import { TabRowControl } from "./tab-location-row";
 import {
+  pressSideGripper,
   pressSideTab,
   useSidePagesTarget,
   useSideStrip,
@@ -1516,15 +1518,18 @@ const SideCard = memo(function SideCard({
   const sidePanel = useSidePanel(group);
   const splitControl =
     layout.sides.length === 2 ? (
-      <TabRowControl
-        chord="closeSplit"
-        disabled={split.onCloseSplit === undefined}
-        icon={<XIcon className="size-4" />}
-        label="Close Split"
-        onClick={() => {
-          split.onCloseSplit?.();
-        }}
-      />
+      <div className="flex shrink-0 items-center gap-0.5">
+        <SideGripper group={group} side={sideIndex} />
+        <TabRowControl
+          chord="closeSplit"
+          disabled={split.onCloseSplit === undefined}
+          icon={<XIcon className="size-4" />}
+          label="Close Split"
+          onClick={() => {
+            split.onCloseSplit?.();
+          }}
+        />
+      </div>
     ) : sidePanel.isShown ? null : (
       <ShowSidePanelControl
         onClick={() => {
@@ -1731,6 +1736,34 @@ const SideCard = memo(function SideCard({
     </div>
   );
 });
+
+/** The dots before a split side's ×, which hold all of its tabs as one to drag. */
+function SideGripper({ group, side }: { group: string; side: 0 | 1 }) {
+  return (
+    <ToolbarTooltip label="Drag to move">
+      <div
+        className="grid size-7 shrink-0 touch-none place-items-center rounded-md text-foreground/60 [-webkit-app-region:no-drag] hover:bg-foreground/8 hover:text-foreground"
+        data-side-gripper=""
+        onPointerDown={(event) => {
+          pressSideGripper(event, { group, side });
+        }}
+        role="img"
+      >
+        <svg
+          aria-hidden
+          className="size-4"
+          fill="currentColor"
+          viewBox="0 0 16 16"
+        >
+          <circle cx="5.5" cy="5.5" r="1.25" />
+          <circle cx="10.5" cy="5.5" r="1.25" />
+          <circle cx="5.5" cy="10.5" r="1.25" />
+          <circle cx="10.5" cy="10.5" r="1.25" />
+        </svg>
+      </div>
+    </ToolbarTooltip>
+  );
+}
 
 /**
  * The group's grounds: a strip darker than the toolbar under it, as a

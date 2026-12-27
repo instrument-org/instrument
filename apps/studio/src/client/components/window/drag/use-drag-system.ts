@@ -72,6 +72,7 @@ import {
   type Opens,
   opensOf,
   tabsOfHeldGroup,
+  tabsOfHeldSide,
 } from "./held-tabs";
 import { outcomeOf } from "./letting-go";
 import { carriesFiles, whenUnheard } from "./native-drag";
@@ -356,7 +357,55 @@ function useLander(
       case "favorite":
       case "into":
       case "section":
+      case "swap":
       case "unfavorite": {
+        return;
+      }
+    }
+  };
+
+  /** A split's side traded with the other, or its tabs moved to a group, in their order, the one up still up. */
+  const moveSide = (
+    held: Extract<Held, { kind: "side" }>,
+    landing: Landing,
+  ) => {
+    const { front, tabs } = tabsOfHeldSide(
+      held,
+      groupLayoutOf(store.get(windowTabsAtom), held.group),
+    );
+    if (front === undefined) {
+      return;
+    }
+    const fill = (group: string) => {
+      for (const tab of tabs) {
+        groups.moveTab(tab.id, group);
+      }
+      windowTabs.select(front);
+    };
+    switch (landing.kind) {
+      case "swap": {
+        windowTabs.swapSides(held.group);
+        return;
+      }
+      case "sidebar": {
+        const { drop } = landing;
+        // The window follows the tabs, as it does one tab moved there.
+        if (drop.kind === "into") {
+          fill(drop.group);
+          groups.show(drop.group);
+        } else {
+          fillRoom(groups.make({ fill, place: drop.place }));
+        }
+        return;
+      }
+      case "window": {
+        groups.moveToNewWindow(
+          groups.make({ fill, isShownHere: false }),
+          openGroups,
+        );
+        return;
+      }
+      default: {
         return;
       }
     }
@@ -473,7 +522,9 @@ function useLander(
         return;
       }
       case "move": {
-        if (landing && (held.kind === "tab" || held.kind === "group")) {
+        if (landing && held.kind === "side") {
+          moveSide(held, landing);
+        } else if (landing && (held.kind === "tab" || held.kind === "group")) {
           moveTo(held, landing);
         }
         return;

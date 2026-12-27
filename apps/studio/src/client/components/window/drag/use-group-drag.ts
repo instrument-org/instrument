@@ -47,6 +47,21 @@ const SIDE_HEAD_PX = 40;
 const HEAD_LINE_INSET_PX = 8;
 const HEAD_LINE_PX = 2;
 
+/** Where a split's side held lands on the side `on` is in: it trades places with the other side, and stays put on its own. */
+function swapLandingOf(
+  held: Extract<Held, { kind: "side" }>,
+  {
+    group,
+    on,
+    side,
+  }: { group: string; on: Element | null | undefined; side: 0 | 1 },
+): Landing | undefined {
+  const lit = rectOf(on?.closest("[data-group-side]"));
+  return lit && held.group === group && held.side !== side
+    ? { group, kind: "swap", lit, side }
+    : undefined;
+}
+
 /** The part of a rect inside another, if any. */
 function clipped(rect: Rect, by: Rect): Rect | undefined {
   const left = Math.max(rect.left, by.left);
@@ -253,6 +268,9 @@ export function useStripTarget({
       ? {
           landingAt: (point, { grab, held }) => {
             const root = strip();
+            if (held.kind === "side") {
+              return swapLandingOf(held, { group, on: root ?? page(), side });
+            }
             // A group lands its tabs in another group's strip, as at a
             // split target, from this window or another.
             if (held.kind === "group" && held.group === group) {
@@ -521,6 +539,11 @@ export function useSidePagesTarget({
             const sides = pages();
             const point = onPages(reached, sides);
             const at = sides.findIndex((rect) => holds(rect, point));
+            if (held.kind === "side") {
+              return at === 0 || at === 1
+                ? swapLandingOf(held, { group, on: pageOf(at), side: at })
+                : undefined;
+            }
             const up = upOf(at);
             const was = currentDrag()?.landing;
             const heldIn = heldInGroup(held, group, layout);
@@ -609,4 +632,12 @@ export function pressSideTab(
     kind: "tab",
     side,
   }));
+}
+
+/** A press on a side's gripper, which past the start becomes the whole side held. */
+export function pressSideGripper(
+  event: React.PointerEvent<HTMLElement>,
+  { group, side }: { group: string; side: 0 | 1 },
+) {
+  pressToHold(event, () => ({ group, kind: "side", side }));
 }

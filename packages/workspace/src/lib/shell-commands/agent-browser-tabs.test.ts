@@ -107,17 +107,13 @@ function windowSays(ask: TabAsk): undefined | WindowTabAnswer {
   return { tabId: StoreId.newSessionId() };
 }
 
-/** The browser: a target exists once something creates it, until the test closes it. */
+/** The browser: a page is there while it is among the test's `live` ones. */
 function browserOfLiveTargets() {
   const config = getWorkspaceConfig();
   setWorkspaceConfig({
     ...config,
     browser: {
       ...config.browser,
-      createTarget: (targetId) => {
-        live.add(targetId);
-        return Promise.resolve();
-      },
       getTargetMeta: (targetId) =>
         live.has(targetId)
           ? { partitionDir: AbsolutePathSchema.parse(rootDir) }

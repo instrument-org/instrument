@@ -35,6 +35,7 @@ import { type Bitmap } from "./lib/pictures/png";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./lib/page-lifetime";
 import { type AgentBookmarks } from "./schemas/bookmark-change";
+import { type Refused } from "./schemas/refused";
 import { type BrowserSiteRead } from "./schemas/browser-site";
 import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";
@@ -126,28 +127,6 @@ export interface BrowserConfig {
     ) => Promise<Uint8Array>;
     release: (targetId: BrowserTargetId) => void;
   };
-  closeTarget: (targetId: BrowserTargetId) => Promise<void>;
-  createTarget: (
-    targetId: BrowserTargetId,
-    partitionDir: AbsolutePath,
-    /**
-     * The window the call came from, whose renderer mounts a guest made for
-     * it, and whether that window takes a guest another window has: `parked`
-     * unless the other window is showing it, `always` either way.
-     */
-    host?: { take?: "always" | "parked"; webContentsId: number },
-    /**
-     * Where the tab stands. A guest discarded there comes back with the pages
-     * behind it.
-     */
-    restoreUrl?: string,
-    /**
-     * The downloads folder of the chat a page is made for, where a download
-     * its first address starts goes: that can start before the host has said
-     * who drives the page.
-     */
-    downloadsFolder?: string,
-  ) => Promise<void>;
   /** Closes a tab's guest while its tab stays, to come back as it is next shown. A page a window shows is kept. */
   discardTarget: (targetId: BrowserTargetId) => Promise<void>;
   /**
@@ -553,21 +532,16 @@ export interface WorkspaceConfig {
    * absent where no window draws one.
    */
   macIconStyle?: () => string | undefined;
-  /** The window that mounts the pages a chat's agent makes, by its web contents; none with no window open. */
-  windowForChat?: (chatId: string | undefined) => number | undefined;
-  /** The tab a chat's agent works from, by its id, as the app reads it from the tabs it keeps; none for a chat with no tab. */
-  chatTabOf?: (chatId: ChatId) => string | undefined;
+  /** Opens pages for agents to work in with no tab in the window. Absent where the app keeps no tabs. */
+  pages?: AgentPages;
   /**
-   * The pages agents opened to work in with no tab in the window (`tabless`),
-   * which the host keeps as page tabs in no group, each its chat's: `keep`
-   * keeps one whose page is made already, until its page goes or an ask
-   * gives it its tab (`tabs`); `list` reads them, oldest first. None
-   * outlives a relaunch. Absent where the host keeps no tabs.
+   * The pages agents opened to work in with no tab in the window
+   * (`pages.open`), which the app keeps as page tabs in no group, each its
+   * chat's, until its page goes or an ask gives it its tab (`tabs`): `list`
+   * reads them, oldest first. None outlives a relaunch. Absent where the
+   * app keeps no tabs.
    */
-  tablessPages?: {
-    keep: (page: { chatId: ChatId; tabId: StoreId.Tab; url: string }) => void;
-    list: () => readonly TablessPage[];
-  };
+  tablessPages?: { list: () => readonly TablessPage[] };
   /** The app's tabs, as an agent reads and changes them. Absent where the app keeps none. */
   tabs?: AgentTabs;
   /** The person's bookmarks, as `instrument bookmarks` reads and changes them. Absent where the app keeps none. */
@@ -1147,6 +1121,44 @@ type CdpSendArgs<M extends CdpMethod> =
       : CdpParams<M> extends [(infer P)?]
         ? [params?: P]
         : never;
+
+/** A session of a chat whose agent does something: the chat's own conversation, or one of its tasks. */
+export interface AgentSession {
+  chatId: ChatId;
+  sessionId: StoreId.Session;
+}
+
+/** A page a session asks for to work in, with no tab in the window. */
+export interface PageToOpen {
+  /** Where it goes; a blank page without one. */
+  address?: string;
+  by: AgentSession;
+  /** The chat's downloads folder, where what the page downloads goes: its address can be a download. */
+  downloadsTo?: string;
+  /** The id agents name it by, which it keeps as it gets a tab. */
+  tabId: StoreId.Tab;
+}
+
+/**
+ * The pages an agent works in with no tab in the window, as the app makes,
+ * loads and keeps them. Until `open` has answered, a call that aborts and a
+ * run of the workspace that ends each leave no page.
+ */
+export interface AgentPages {
+  /** Closes a blank page that has not gone anywhere. One that has is the chat's, a tab like any other (`tabs`), and stays. */
+  close: (tabId: StoreId.Tab) => Promise<void>;
+  /**
+   * Opens a page at an address, kept as the chat's once it has loaded
+   * (`tablessPages`), or a blank one, which becomes the chat's as it first
+   * goes to an address, and is closed with the run that asked for it until
+   * then. An address that is a file to download keeps no page: the file is
+   * the chat's, and its session is told of it as of any its pages download.
+   */
+  open: (
+    page: PageToOpen,
+    signal?: AbortSignal,
+  ) => Promise<Refused | { address: string } | { download: true }>;
+}
 
 /**
  * A page a chat's agent opened to work in that has no tab in the window

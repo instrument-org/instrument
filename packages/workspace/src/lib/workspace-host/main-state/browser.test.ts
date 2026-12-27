@@ -8,9 +8,12 @@ import {
   type BrowserConfig,
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  browserTargetOf,
   type WorkspaceConfig,
 } from "../../../types";
+import { ChatIdSchema } from "../../../schemas/chat-id";
 import { type AbsolutePath } from "../../../schemas/paths";
+import { StoreId } from "../../../schemas/store-id";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
@@ -115,8 +118,8 @@ describe("the host's copy of main's browser views", () => {
     expect(host.pageTabCount?.()).toBe(main.browser.pageTabCount?.());
   });
 
-  it("has a guest main made in the host's copy once main's answer to making it resolves", async () => {
-    // Main's state and the guests main keeps, which `createTarget` adds to.
+  it("has a guest main made in the host's copy once main's answer to opening its page resolves", async () => {
+    // Main's state and the guests main keeps, which `pages.open` adds to.
     const kept = new Set<BrowserTargetId>();
     const main = {
       ...createStubBrowserConfig(),
@@ -145,10 +148,11 @@ describe("the host's copy of main's browser views", () => {
 
     const config: WorkspaceConfig = {
       ...getWorkspaceConfig(),
-      browser: {
-        ...main,
-        createTarget: (targetId: BrowserTargetId) => {
-          kept.add(targetId);
+      browser: main,
+      pages: {
+        close: () => Promise.resolve(),
+        open: ({ tabId }) => {
+          kept.add(browserTargetOf(tabId));
           // Pushed as the guest is made, before the answer.
           post([
             {
@@ -156,7 +160,7 @@ describe("the host's copy of main's browser views", () => {
               type: "mainStateChanged",
             },
           ]);
-          return Promise.resolve();
+          return Promise.resolve({ address: "about:blank" });
         },
       },
       captureException: (error: unknown) => {
@@ -187,11 +191,19 @@ describe("the host's copy of main's browser views", () => {
         hasWindow: true,
       },
       state: mainState,
-    }).browser;
+    });
+    const tabId = StoreId.newTabId();
+    const targetId = browserTargetOf(tabId);
 
-    expect(host.getTargetMeta(awake)).toBeNull();
-    await host.createTarget(awake, partitionDir);
-    expect(host.getTargetMeta(awake)).toEqual({ partitionDir });
+    expect(host.browser.getTargetMeta(targetId)).toBeNull();
+    await host.pages?.open({
+      by: {
+        chatId: ChatIdSchema.parse("read-the-menu"),
+        sessionId: StoreId.newSessionId(),
+      },
+      tabId,
+    });
+    expect(host.browser.getTargetMeta(targetId)).toEqual({ partitionDir });
     await Promise.all(posted);
   });
 });

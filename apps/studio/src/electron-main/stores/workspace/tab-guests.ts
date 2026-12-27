@@ -32,9 +32,9 @@ import { tabMembersIn } from "./tab-service";
  * holds it, a window's own pages included, as what it shows or as a step back
  * or forward in a tab's history.
  *
- * A guest no tab has held yet is an agent's page that has not gone anywhere,
- * which gets its tab as it does, and is the agent's to close, so it is left
- * alone.
+ * A guest no tab has held yet is an agent's page still opening, or a blank
+ * one that has not gone anywhere, which is kept as it has (`agentPages`) and
+ * ends with whoever asked for it, so it is left alone.
  */
 
 /** How many tabs that went are remembered, for a guest that comes up after its tab went. */
@@ -59,6 +59,19 @@ export function keptTabIds(
     }
   }
   return { steps, up };
+}
+
+/** Whether a tab in a group, or one drawn inside a surface, shows a page or has it a step away in its history. */
+export function isPageInTab(targetId: BrowserTargetId): boolean {
+  return everyKeptTabs().some(({ file, keys }) =>
+    joinTabGroups(new Map(tabMembersIn(file, keys))).tabs.some(
+      (tab) =>
+        (tab.group !== undefined || tab.drawnIn !== undefined) &&
+        [tab, ...(tab.past ?? []), ...(tab.future ?? [])].some(
+          (visit) => browserTargetOrNull(visitIdOf(visit)) === targetId,
+        ),
+    ),
+  );
 }
 
 /** How many page tabs are kept anywhere, a discarded page's included and not the steps of a tab's history. */
@@ -269,7 +282,7 @@ function pageOnItsWay(targetId: BrowserTargetId): () => void {
  * All of it is main's own, whatever the workspace's host process is doing.
  * The host is told of the guest once it has attached (`registerTabGuests`),
  * never of one that failed to, and before main answers anything that waited
- * on the attach, such as an agent's `createTarget` for the same tab. While no
+ * on the attach, such as an agent's `restore` of the same tab. While no
  * run has started it is told nothing: each run hears of every guest up as it
  * starts (`registerGuestsWithEachRun`).
  */
@@ -339,10 +352,9 @@ async function sendToItsPage({ restoreUrl, targetId, url }: GuestOpening) {
  * the window `host` names by its web contents, where the open says
  * (`TabGuestOpen`): a page already loaded goes nowhere.
  *
- * The open has asked the browser for the guest by the time this returns:
- * an agent bringing back a tab whose page was let go asks for the same
- * guest itself right after its restore is answered, and has to find this
- * one already on its way with its window and its kept history.
+ * The open has asked the browser for the guest by the time this returns, so
+ * an agent's `restore`, which waits for the guest, finds this one already on
+ * its way with its window and its kept history.
  */
 export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   const targetId = browserTargetOrNull(guest.id);

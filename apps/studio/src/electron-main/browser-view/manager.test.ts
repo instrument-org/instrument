@@ -3,6 +3,7 @@ import {
   type AbsolutePath,
   type BrowserTargetId,
   browserTargetOf,
+  ChatIdSchema,
   DocumentChangedError,
   StoreId,
 } from "@instrument-org/workspace/electron";
@@ -12,12 +13,25 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { registerExtensionTab } from "./extensions";
-import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
+import {
+  getBrowserViewManager,
+  type PopupPlace,
+  SESSION_STORAGE_READ_MS,
+} from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
+import { notePageSession, sessionOfPage } from "./page-sessions";
 import { SPARE_DELAY_MS } from "./spare-guests";
 import { lastAgentWork } from "./agent-work";
 import { notePersonUsedTab } from "./workspace-browser";
@@ -913,6 +927,53 @@ describe("getBrowserViewManager", () => {
           },
         ]);
       }
+    });
+
+    it("hands what a page with no tab opens to its place, as its session's, though no agent has used the page yet", () => {
+      const host = Object.assign(hostWith(1257), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      const session = {
+        by: {
+          chatId: ChatIdSchema.parse("2026-12-01-read-the-menu"),
+          sessionId: StoreId.newSessionId(),
+        },
+      };
+      notePageSession(targetId, session);
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1257 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12570);
+      guests.track(guest as unknown as WebContents, "webview");
+      const place = vi.fn<PopupPlace>();
+      manager.whenTablessPageOpens((opener) =>
+        opener === targetId ? place : undefined,
+      );
+      onTestFinished(() => {
+        manager.whenTablessPageOpens(() => undefined);
+      });
+      vi.mocked(publisher.publish).mockClear();
+      const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+      const url = "https://example.com/share";
+      openFromPage({
+        disposition: "new-window",
+        features: "noopener,width=600,height=400",
+        frameName: "",
+        url,
+      });
+
+      expect(place.mock.calls).toEqual([
+        [{ isLoaded: false, tabId: expect.any(String), url }],
+      ]);
+      const popup = place.mock.calls[0]?.[0].tabId;
+      expect(popup && sessionOfPage(browserTargetOf(popup))).toEqual(session);
+      expect(publisher.publish).not.toHaveBeenCalledWith(
+        "browser.open-in-new-tab",
+        expect.anything(),
+      );
     });
 
     it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {

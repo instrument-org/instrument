@@ -4,6 +4,7 @@ import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
   browserTargetOf,
   browserTargetOrNull,
+  type ChatId,
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/electron";
@@ -17,8 +18,8 @@ import { askTabsInMain } from "./serve-tab-asks";
 import { tabMembersIn } from "./tab-service";
 
 /**
- * The pages agents opened to work in with no tab in the window (`tabless`
- * to the workspace, `WorkspaceConfig.tablessPages`), kept as page tabs in no
+ * The pages agents opened to work in with no tab in the window (`agentPages`;
+ * `tabless` to the workspace, `WorkspaceConfig.tablessPages`), kept as page tabs in no
  * group (`NO_GROUP_MEMBER`), each opened by its chat (`openedBy`): listed
  * for that chat's agents, given a group as the agent shows one or works in
  * it (`agentTabs`), keeping its id, back to no group where the act it was
@@ -26,12 +27,16 @@ import { tabMembersIn } from "./tab-service";
  * nothing else. None outlives a launch (`noGroupMemberAtLaunch`).
  */
 
-/** Keeps a page an agent made with no tab, opened by its chat, until its guest goes. */
-function keep({
+/** Keeps a page an agent has with no tab, opened by its chat, until its guest goes. */
+export function keepTablessPage({
   chatId,
   tabId,
   url,
-}: Parameters<NonNullable<WorkspaceConfig["tablessPages"]>["keep"]>[0]) {
+}: {
+  chatId: ChatId;
+  tabId: StoreId.Tab;
+  url: string;
+}): void {
   askTabsInMain({
     args: [{ id: tabId, openedAt: Date.now(), openedBy: chatId, url }],
     op: "keepPageWithNoGroup",
@@ -64,6 +69,6 @@ function list(): TablessPage[] {
   });
 }
 
-export const tablessPages = { keep, list } satisfies NonNullable<
+export const tablessPages = { list } satisfies NonNullable<
   WorkspaceConfig["tablessPages"]
 >;

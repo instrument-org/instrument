@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-97 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+96 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -23,9 +23,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.capture.hold` | call | electron |
 | `services.browser.capture.printToPDF` | call | electron |
 | `services.browser.capture.release` | notice | electron |
-| `services.browser.closeTarget` | call | electron |
 | `services.browser.contentBlocking` | call | electron |
-| `services.browser.createTarget` | call | electron |
 | `services.browser.discardTarget` | call | electron |
 | `services.browser.events` | stream | electron |
 | `services.browser.getLoadedDocumentUrl` | call | electron |
@@ -105,7 +103,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.signInPages.expectPage` | call | electron |
 | `services.signInPages.listen` | stream | electron |
 | `services.tabHost.guideStepOf` | call | main-store |
-| `services.tabHost.tablessPages.keep` | notice | main-store |
+| `services.tabHost.pages.close` | call | electron |
+| `services.tabHost.pages.open` | call | electron |
 | `services.tabHost.tabs.act` | call | person |
 | `services.tabHost.tabs.read` | call | person |
 | `services.tabHost.windowCamera.capture` | call | electron |
@@ -153,7 +152,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `browser.pageTabCount` | mirror |
 | `browser.personInputAt` | mirror |
 | `browser.tabsWithSoundNews` | mirror |
-| `chatTabOf` | mirror |
 | `cloudServiceOf` | host |
 | `defaultModelURI` | host |
 | `disabledProviderConfigIds` | host |
@@ -187,11 +185,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `videoModelCache.read` | host |
 | `videoModelCache.write` | host |
 | `webSearch` | host |
-| `windowForChat` | mirror |
 
 ## Host port: main calls the workspace
 
-87 procedures only main may call, and the 228 of the window port below.
+87 procedures only main may call, and the 227 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -297,6 +294,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `mainStateChanged` | wait | covered |
 | `noteConnection` | wait | again |
 | `notePageDownload` | drop | once |
+| `notePageKept` | drop | once |
 | `notePageOpenedTab` | drop | once |
 | `notePageRefusedPicker` | drop | once |
 | `notePersonUsedTab` | drop | once |
@@ -308,7 +306,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-228 procedures, served to each window on a port of its own and to main on the host port.
+227 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -340,7 +338,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.switchWay` | call |
 | `workspace.apps.test` | call |
 | `workspace.bookmarks.markUndone` | call |
-| `workspace.browser.close` | call |
 | `workspace.browser.live.agentActivity` | stream |
 | `workspace.browser.live.inUse` | stream |
 | `workspace.browser.live.presence` | stream |

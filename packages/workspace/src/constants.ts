@@ -13,7 +13,7 @@ export const BROWSER_FOLDER_NAMES = {
   // agent-browser's `$HOME`: its managed config and the provider plugin
   // (getAgentBrowserHomeDir).
   agentHome: "agent-browser-home",
-  // The in-app browser's Chromium profile (getBrowserSessionDir).
+  // The in-app browser's Chromium profile (`browserSessionDir` in Studio's main process).
   session: "browser-session",
 } as const;
 

@@ -17,7 +17,11 @@ import {
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
 import { createSnapshot } from "../../lib/snapshot";
-import { type BrowserTargetId, type WorkspaceConfig } from "../../types";
+import {
+  type BrowserTargetId,
+  browserTargetOf,
+  type WorkspaceConfig,
+} from "../../types";
 import {
   type MainServices,
   type MainState,
@@ -128,7 +132,7 @@ function ownOf<
  * (`servicesOfConfig`), with `services` where given, then read back through
  * `configFromMain`.
  * The host's copy of main's state is read from `config`'s own functions, the
- * browser's for each target it was asked to create, and read again after
+ * browser's for each page it was asked to open, and read again after
  * each call and notice main answers, as main pushes a change to it before
  * that answer arrives. `start` says what main has beyond every main, by
  * default what `config` has. A function `config` leaves out, the host's
@@ -153,15 +157,18 @@ export function configThroughMain(
   main: MainClient;
 } {
   const targets = new Set<BrowserTargetId>();
+  const { pages } = config;
   const served: MainAsConfig = {
     ...config,
-    browser: {
-      ...config.browser,
-      createTarget: (targetId, ...rest) => {
-        targets.add(targetId);
-        return config.browser.createTarget(targetId, ...rest);
+    ...(pages && {
+      pages: {
+        ...pages,
+        open: (page, signal) => {
+          targets.add(browserTargetOf(page.tabId));
+          return pages.open(page, signal);
+        },
       },
-    },
+    }),
   };
   const stateNow = (): MainState => ({
     ...mainStateOf(config),

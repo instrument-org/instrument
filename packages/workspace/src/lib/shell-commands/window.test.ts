@@ -144,10 +144,16 @@ vi.mock(import("../capabilities/projects"), async (importOriginal) => ({
 
 // The pages opened with no tab, by their addresses.
 const openedTabless: string[] = [];
+/** What takes back the last of them. */
+let tablessSignal: AbortSignal | undefined;
 vi.mock(import("../chat/open-tabless-page"), async (importOriginal) => ({
   ...(await importOriginal()),
-  openTablessPage: ({ url }) => {
+  openTablessPage: ({ signal, url }) => {
     openedTabless.push(url);
+    if (url.endsWith(".pdf")) {
+      return Promise.resolve({ download: true });
+    }
+    tablessSignal = signal;
     const tabId = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1F");
     return Promise.resolve({ tabId, targetId: browserTargetOf(tabId) });
   },
@@ -894,9 +900,17 @@ describe("window show, for something new", () => {
     });
   });
 
-  it("opens it in no tab with --behind while the chat is alone, asking the window nothing more", async () => {
+  it("opens it in no tab with --behind while the chat is alone, asking the window nothing more, until its command is stopped", async () => {
     chatAlone = true;
-    const result = await run({}, "show", "https://example.com/", "--behind");
+    const stop = new AbortController();
+    const result = await run(
+      { signal: stop.signal },
+      "show",
+      "https://example.com/",
+      "--behind",
+    );
+    stop.abort();
+    expect(tablessSignal?.aborted).toBe(true);
 
     expect(result.exitCode).toBe(0);
     expect(openedTabless).toEqual(["https://example.com/"]);
@@ -904,6 +918,25 @@ describe("window show, for something new", () => {
     expect(result.stdout).toMatchInlineSnapshot(`
       "Opened https://example.com/ (tab tab_01M8FKN7EM04DCR24XDM65DP1F): in no tab, out of the user's sight; it gets a tab beside you when you click or type in it, or with \`instrument window show tab_01M8FKN7EM04DCR24XDM65DP1F\`.
       "
+    `);
+  });
+
+  it("says an address that is a file is one, in place of a tab for it", async () => {
+    chatAlone = true;
+    const result = await run(
+      {},
+      "show",
+      "https://example.com/menu.pdf",
+      "--behind",
+    );
+
+    expect(result).toMatchInlineSnapshot(`
+      {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "https://example.com/menu.pdf is a file to download, so no tab opened for it.
+      ",
+      }
     `);
   });
 
@@ -1457,7 +1490,7 @@ describe("window list", () => {
       },
     });
     for (const tabId of [reading, blank]) {
-      tabless.tablessPages.keep({ chatId, tabId, url: "about:blank" });
+      tabless.keep({ chatId, tabId });
     }
     holders.set(reading, {
       id: "t1",
@@ -1495,10 +1528,9 @@ describe("window list", () => {
       tabs: tabsAnswering(() => ({ windows: [{ groups: [] }] })),
     });
     const none = await run({}, "list");
-    tabless.tablessPages.keep({
+    tabless.keep({
       chatId,
       tabId: StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H"),
-      url: "about:blank",
     });
 
     setWorkspaceConfig({
@@ -2374,11 +2406,10 @@ describe("window group, move, history and restore", () => {
             ]),
         },
       });
-      tabless.tablessPages.keep({
+      tabless.keep({
         chatId:
           owner === "this chat" ? chatId : ChatIdSchema.parse("other-chat"),
         tabId: signIn,
-        url: "https://example.com/login",
       });
 
       const result = await run(

@@ -959,13 +959,7 @@ export function useOpeners({
     targetId: string;
     url: string;
   }) => {
-    // A popup from an agent's page with no tab, kept in no group, opens
-    // behind its chat's tab.
-    const opener = tabOfPage(targetId);
-    const asking =
-      byAgent && opener?.group === undefined && opener?.openedBy !== undefined
-        ? windowTabs.chatTab(opener.openedBy)
-        : opener;
+    const asking = tabOfPage(targetId);
     // An address the app opens itself, as a bookmark of it opens: in a tab
     // of its own for an extension, and where a page's menu picked for a
     // link into the app, its Open Link in the page's own tab.
@@ -1003,8 +997,7 @@ export function useOpeners({
     }
     // A tab the workspace names to the session that worked in the page
     // opens under that id: a popup, whose page is open already, or a tab an
-    // extension asked for. An agent's popup never makes a group: from a page
-    // with no tab it opens behind its chat's tab, else nothing.
+    // extension asked for. An agent's popup never makes a group.
     const popup = {
       ...(tabId === undefined ? {} : { id: tabId }),
       ...(isLoaded ? { isLoaded } : {}),

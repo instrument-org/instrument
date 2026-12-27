@@ -1765,7 +1765,6 @@ describe("permissions.answer", () => {
           getTargetAddress: () => "https://example.com/review",
         },
         tablessPages: {
-          keep: () => undefined,
           list: () => [{ chatId, tabId, targetId: browserTargetOf(tabId) }],
         },
         tabs: tabsAnswering(() => ({ windows: [] })),

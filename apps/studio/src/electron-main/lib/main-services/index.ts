@@ -24,7 +24,8 @@ import { trashService } from "./trash";
 /**
  * What main serves the workspace's host process, one service per file, for
  * the run of the host whose link `closed` ends: what the link left on the
- * browser's pages and the hosted limiter's leases it held go with it.
+ * browser's pages, the pages it has opening for an agent and the hosted
+ * limiter's leases it held go with it.
  */
 export function mainServices({
   closed,
@@ -49,7 +50,7 @@ export function mainServices({
     processes: processesService(),
     shell: shellService(),
     signInPages: signInPagesService(),
-    tabHost: tabHostService(),
+    tabHost: tabHostService(closed),
     telemetry: telemetryService(),
     trash: trashService(),
   };

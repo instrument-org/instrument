@@ -61,7 +61,7 @@ beforeEach(() => {
   listed = [];
   filesDir = path.join(os.tmpdir(), "window-tab");
   resolved.dir = filesDir;
-  const { tablessPages } = createTablessPagesHost();
+  const { keep, tablessPages } = createTablessPagesHost();
   setWorkspaceConfig({
     ...before,
     browser: {
@@ -74,7 +74,7 @@ beforeEach(() => {
       return ask.action.kind === "list" ? { pages: listed } : {};
     }),
   });
-  tablessPages.keep({ chatId, tabId, url: "https://example.com/menu" });
+  keep({ chatId, tabId });
 });
 
 afterEach(() => {

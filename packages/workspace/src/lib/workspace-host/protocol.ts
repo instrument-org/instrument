@@ -1,5 +1,7 @@
 import type { WorkspaceInput } from "../workspace";
+import type { StoreId } from "../../schemas/store-id";
 import type {
+  AgentSession,
   BrowserConfig,
   BrowserTargetId,
   WorkspaceConfig,
@@ -52,6 +54,7 @@ export type { AgentFacts } from "../agent-facts";
 export type { AgentNews } from "../agent-news";
 export type { AgentWord } from "../follow-agent";
 export type {
+  AgentPages,
   BrowserConfig,
   BrowserEvent,
   BrowserTarget,
@@ -61,6 +64,7 @@ export type {
   KeyFileRead,
   PageFiles,
   PageLayout,
+  PageToOpen,
   TablessPage,
   TabSound,
   TabSoundNews,
@@ -82,7 +86,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 26;
+export const HOST_PROTOCOL_VERSION = 27;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -111,8 +115,8 @@ export const HostStartSchema = z.object({
   /** Whether main's person data answers `readPersonHistory`. */
   hasPersonHistory: z.boolean(),
   /**
-   * Whether main has windows: what the config's `windowForChat` reads, and
-   * whether main's browser has a window behind it.
+   * Whether main has windows: whether its tab host opens agents' pages
+   * (`pages`), and its browser has a window behind it.
    */
   hasWindow: z.boolean(),
   /**
@@ -482,9 +486,7 @@ const browserRows = {
     printToPDF: "call",
     release: "notice",
   },
-  closeTarget: "call",
   contentBlocking: "call",
-  createTarget: "call",
   discardTarget: "call",
   events: "stream",
   getLoadedDocumentUrl: "call",
@@ -628,20 +630,17 @@ const signInPagesRows = {
 } as const satisfies RowTable<SignInPages>;
 
 /**
- * The windows and tabs main keeps. Which window and tab each chat works in,
- * and the pages with no tab, the host reads from its copy of main's state
- * (`TabHostState`).
+ * The windows and tabs main keeps. The pages with no tab the host reads from
+ * its copy of main's state (`TabHostState`).
  */
 export type TabHostService = Pick<
   WorkspaceConfig,
-  "guideStepOf" | "tabs" | "windowCamera"
-> & {
-  tablessPages?: Pick<NonNullable<WorkspaceConfig["tablessPages"]>, "keep">;
-};
+  "guideStepOf" | "pages" | "tabs" | "windowCamera"
+>;
 
 const tabHostRows = {
   guideStepOf: "call",
-  tablessPages: { keep: "notice" },
+  pages: { close: "call", open: "call" },
   tabs: { act: "call", read: "call" },
   windowCamera: { capture: "call", frame: "call", pageShows: "call" },
 } as const satisfies RowTable<TabHostService>;
@@ -939,9 +938,7 @@ export const WHY_IN_MAIN = {
   "services.browser.capture.hold": "electron",
   "services.browser.capture.printToPDF": "electron",
   "services.browser.capture.release": "electron",
-  "services.browser.closeTarget": "electron",
   "services.browser.contentBlocking": "electron",
-  "services.browser.createTarget": "electron",
   "services.browser.discardTarget": "electron",
   "services.browser.events": "electron",
   "services.browser.getLoadedDocumentUrl": "electron",
@@ -1021,7 +1018,8 @@ export const WHY_IN_MAIN = {
   "services.signInPages.expectPage": "electron",
   "services.signInPages.listen": "electron",
   "services.tabHost.guideStepOf": "main-store",
-  "services.tabHost.tablessPages.keep": "main-store",
+  "services.tabHost.pages.close": "electron",
+  "services.tabHost.pages.open": "electron",
   "services.tabHost.tabs.act": "person",
   "services.tabHost.tabs.read": "person",
   "services.tabHost.windowCamera.capture": "electron",
@@ -1098,7 +1096,6 @@ export const ANSWERED_IN_HOST = {
   "browser.pageTabCount": "mirror",
   "browser.personInputAt": "mirror",
   "browser.tabsWithSoundNews": "mirror",
-  chatTabOf: "mirror",
   cloudServiceOf: "host",
   defaultModelURI: "host",
   disabledProviderConfigIds: "host",
@@ -1132,7 +1129,6 @@ export const ANSWERED_IN_HOST = {
   "videoModelCache.read": "host",
   "videoModelCache.write": "host",
   webSearch: "host",
-  windowForChat: "mirror",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 
 /** How one function of the workspace config reaches the host. */
@@ -1198,17 +1194,32 @@ export type InboxMessage =
   | { changed: Partial<MainState>; type: "mainStateChanged" }
   /** The app's network status changed at `at` (`noteConnection`). */
   | { at: number; connected: boolean; type: "noteConnection" }
-  /** A download a page an agent drives started or ended (`notePageDownload`). */
+  /**
+   * A download a page an agent drives started or ended (`notePageDownload`).
+   * `by` is the session the page was opened for, where main opened it for
+   * one; `opening` the address asked for where the page came to nothing but
+   * the file, and is not kept.
+   */
   | {
+      by?: AgentSession;
       from: BrowserTargetId;
       id: string;
+      opening?: string;
       path: string;
       state: Parameters<typeof notePageDownload>[2]["state"];
       type: "notePageDownload";
     }
-  /** A page asked for a window of its own, opened as the tab `tabId` (`notePageOpenedTab`). */
+  /** The blank page opened as `tabId` for the session `by` went to its first address, and is kept as the chat's (`notePageKept`). */
+  | { by: AgentSession; tabId: StoreId.Tab; type: "notePageKept" }
+  /**
+   * A page asked for a window of its own, opened as the tab `tabId`
+   * (`notePageOpenedTab`), for the session `by` where main opened the page
+   * that asked for one. `noTab` where main kept it with no tab.
+   */
   | {
+      by?: AgentSession;
       from: BrowserTargetId;
+      noTab?: true;
       tabId: string;
       type: "notePageOpenedTab";
       url: string;
@@ -1282,6 +1293,7 @@ export interface InboxRule {
  * | `setWorkspaceInFront`       | wait         | Kept as whether a window is in front, which the lookers read        |
  * | `lookAgainAtBundledMacApps` | drop         | Nothing to look again at: no Mac app is looked at before the start  |
  * | `notePageDownload`          | drop         | No agent drives a page before the start, so it noted nothing        |
+ * | `notePageKept`              | drop         | Main opens no page for an agent before the start                    |
  * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
@@ -1305,6 +1317,7 @@ export const INBOX = {
   mainStateChanged: { beforeStart: "wait", eachRun: "covered" },
   noteConnection: { beforeStart: "wait", eachRun: "again" },
   notePageDownload: { beforeStart: "drop", eachRun: "once" },
+  notePageKept: { beforeStart: "drop", eachRun: "once" },
   notePageOpenedTab: { beforeStart: "drop", eachRun: "once" },
   notePageRefusedPicker: { beforeStart: "drop", eachRun: "once" },
   notePersonUsedTab: { beforeStart: "drop", eachRun: "once" },

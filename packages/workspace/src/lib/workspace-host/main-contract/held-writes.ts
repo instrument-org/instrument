@@ -11,8 +11,8 @@ type HeldWrite = (state: MainState) => Partial<MainState>;
  * (`hold`), each until main has applied the notice it stands for. Main
  * pushes what the notice changed before it answers the notice's batch
  * (`stampInboxSeq`), so from then on what main `sent` is the whole of it,
- * and a write main's state did not take (a page already gone, a notice
- * that failed) is read no more.
+ * and a write main's state did not take (a notice that failed) is read no
+ * more.
  */
 export function heldWrites(sent: { current(): MainState }): {
   hold: (write: HeldWrite, applied: Promise<void>) => void;

@@ -127,6 +127,7 @@ export {
 } from "./lib/drafts/send";
 export { DocumentChangedError } from "./lib/document-changed-error";
 export { createEventStream } from "./lib/event-stream";
+export { loadInNewTab, onFirstAddress, whyNoPage } from "./lib/new-tab-load";
 export { moveMemoriesToFolder } from "./lib/memory/move";
 export { moveSkillsToFolder } from "./lib/skills-move";
 export {
@@ -244,7 +245,6 @@ export { filesStateOf } from "./lib/workspace-host/main-state/files";
 export { hostedStateOf } from "./lib/workspace-host/main-state/hosted";
 export { modelsStateOf } from "./lib/workspace-host/main-state/models";
 export { preferencesStateOf } from "./lib/workspace-host/main-state/preferences";
-export { tabHostReads } from "./lib/workspace-host/main-state/tab-host";
 export { timeZoneStateOf } from "./lib/workspace-host/main-state/time-zone";
 export {
   rethrowWireErrors,
@@ -273,6 +273,7 @@ export { type AgentBookmarks } from "./schemas/bookmark-change";
 export { type Refused } from "./schemas/refused";
 export {
   type AgentTabs,
+  NO_PAGE_OPENED,
   NO_WINDOW_OPEN,
   type TabAct,
   type TabAsk,

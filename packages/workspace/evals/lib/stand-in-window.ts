@@ -90,7 +90,9 @@ const CHAT_ALONE: LayoutSnapshot = {
 export function createStandInWindow(chrome?: SharedChrome) {
   const tabs = new Map<string, StandInTab>();
   /** The pages the chat's agents opened with no tab, as the app keeps them. */
-  const tabless = createTablessPagesHost();
+  const tabless = createTablessPagesHost(
+    chrome && { closePage: chrome.remove, makePage: chrome.ensure },
+  );
   /** The tab in front: the last one opened, shown or moved in. */
   let front: string | undefined;
   /** The case's tab group, where a page the chat opens lands as the app places it (`placed`). */
@@ -713,10 +715,9 @@ export function createStandInWindow(chrome?: SharedChrome) {
 
   /** Takes the tab a page was given back, so it has none again. */
   const takeTabBack = ({ chatId, tabId }: TablessPage) => {
-    const at = tabs.get(tabId)?.at ?? "about:blank";
     tabs.delete(tabId);
     unlay(tabId);
-    tabless.tablessPages.keep({ chatId, tabId, url: at });
+    tabless.keep({ chatId, tabId });
   };
 
   /**
@@ -742,7 +743,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
       .filter((page) => page.chatId === askedBy && named.includes(page.tabId));
     const [page] = pages;
     if (page !== undefined && action.kind === "close") {
-      await getWorkspaceConfig().browser.closeTarget(page.targetId);
+      await chrome?.remove(page.targetId);
       return { tabId: page.tabId };
     }
     if (page !== undefined && action.kind === "restore") {
@@ -853,7 +854,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
 
   return {
     bookmarks: agentBookmarks,
-    /** The pages with no tab, as the app keeps them (`WorkspaceConfig.tablessPages`). */
+    /** Keeps a page that is up as a chat's with no tab. */
+    keepPage: tabless.keep,
+    /** The pages with no tab, as the app opens and keeps them (`WorkspaceConfig.pages`, `tablessPages`). */
+    pages: tabless.pages,
     tablessPages: tabless.tablessPages,
     /** The browser config with the window's page tabs live. */
     browser(base: BrowserConfig): BrowserConfig {

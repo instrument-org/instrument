@@ -4,13 +4,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { NO_WINDOW_OPEN } from "../../../schemas/window-tab";
-import {
-  browserTargetOf,
-  type TablessPage,
-  type WorkspaceConfig,
-} from "../../../types";
+import { browserTargetOf, type WorkspaceConfig } from "../../../types";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
-import { createSnapshot, type Snapshot } from "../../snapshot";
+import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
@@ -31,28 +27,6 @@ const chat = ChatIdSchema.parse("trip-plans");
 const otherChat = ChatIdSchema.parse("garden-notes");
 const keptTab = StoreId.newTabId();
 
-/** A page with no tab of `chat`'s, as main lists it. */
-function pageOf(tabId: StoreId.Tab): TablessPage {
-  return { chatId: chat, tabId, targetId: browserTargetOf(tabId) };
-}
-
-/** The page with no tab main lists from the start, `otherChat`'s. */
-const otherPage: TablessPage = {
-  chatId: otherChat,
-  tabId: keptTab,
-  targetId: browserTargetOf(keptTab),
-};
-
-/** `config`'s pages with no tab, which every test config has. */
-function tablessPagesOf(
-  config: WorkspaceConfig,
-): NonNullable<WorkspaceConfig["tablessPages"]> {
-  if (!config.tablessPages) {
-    throw new Error("The config has no pages with no tab");
-  }
-  return config.tablessPages;
-}
-
 /** Main's windows and tabs, noting what reached them. */
 function makeConfig() {
   const told: unknown[] = [];
@@ -62,7 +36,6 @@ function makeConfig() {
     captureException: (error: unknown) => {
       told.push({ captured: error });
     },
-    chatTabOf: (chatId) => (chatId === chat ? "tab-1" : undefined),
     guideStepOf: ({ draftId }) =>
       Promise.resolve(
         draftId === "draft-1"
@@ -73,10 +46,21 @@ function makeConfig() {
             }
           : undefined,
       ),
-    tablessPages: {
-      keep: (page) => {
-        told.push({ keep: page });
+    pages: {
+      close: () => Promise.resolve(),
+      open: (page, signal) => {
+        told.push({ open: page });
+        // A blank page, which this one never answers for.
+        return page.address === undefined
+          ? new Promise(() => {
+              signal?.addEventListener("abort", () => {
+                told.push({ withdrawn: page.tabId });
+              });
+            })
+          : Promise.resolve({ address: page.address });
       },
+    },
+    tablessPages: {
       list: () => [
         {
           chatId: otherChat,
@@ -118,7 +102,6 @@ function makeConfig() {
           hasFrameField: false,
         }),
     },
-    windowForChat: (chatId) => (chatId === chat ? 4 : 3),
   };
   // The members above over the tests' own config, whose every member a
   // `Partial` spread leaves typed as optional.
@@ -229,97 +212,39 @@ describe("the tab host across a port", () => {
       .toEqual([{ asked: "t1" }, { withdrawn: "t1" }]);
   });
 
-  it("tells main each page kept with no tab, and keeps a kept page in the host's copy at once", async () => {
+  it("answers an open of a page as main does, and closes the page a call taken back was for", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
-    const tabId = StoreId.newTabId();
+    const page = {
+      address: "https://example.com/",
+      by: { chatId: chat, sessionId: StoreId.newSessionId() },
+      downloadsTo: "/downloads",
+      tabId: StoreId.newTabId(),
+    };
 
-    host.tablessPages?.keep({
-      chatId: chat,
-      tabId,
-      url: "https://example.com/",
+    await expect(host.pages?.open(page)).resolves.toEqual({
+      address: "https://example.com/",
     });
+    expect(told).toEqual([{ open: page }]);
 
-    expect(host.tablessPages?.list()).toEqual([
-      { chatId: otherChat, tabId: keptTab, targetId: browserTargetOf(keptTab) },
-      { chatId: chat, tabId, targetId: browserTargetOf(tabId) },
-    ]);
-    await expect
-      .poll(() => told)
-      .toEqual([
-        { keep: { chatId: chat, tabId, url: "https://example.com/" } },
-      ]);
-
-    // Kept again, it is listed once.
-    host.tablessPages?.keep({
-      chatId: chat,
-      tabId,
-      url: "https://example.com/",
-    });
-    expect(host.tablessPages?.list()).toHaveLength(2);
+    const slow = { by: page.by, tabId: StoreId.newTabId() };
+    const stop = new AbortController();
+    const opening = host.pages?.open(slow, stop.signal);
+    await expect.poll(() => told).toHaveLength(2);
+    stop.abort(new Error("stopped"));
+    await expect(opening).rejects.toThrow();
+    await expect.poll(() => told).toHaveLength(3);
+    expect(told.at(-1)).toEqual({ withdrawn: slow.tabId });
   });
 
-  it("lists a page the host kept at once, over main's pushes, until main has applied the keep, then as main lists it", async () => {
-    const { config } = makeConfig();
-    const taken = StoreId.newTabId();
-    const refused = StoreId.newTabId();
-    let pushed: Snapshot<MainState> | undefined;
-    // Main lists a page it kept once it applies the keep, and pushes it
-    // before it answers; a page already gone comes to nothing.
-    const { host, state } = linked({
-      ...config,
-      tablessPages: {
-        ...tablessPagesOf(config),
-        keep: ({ tabId }) => {
-          if (tabId === taken && pushed) {
-            const { tabs } = pushed.current();
-            pushed.update({
-              tabs: { ...tabs, tabless: [...tabs.tabless, pageOf(tabId)] },
-            });
-          }
-        },
-      },
-    });
-    pushed = state;
-
-    host.tablessPages?.keep({ chatId: chat, tabId: taken, url: "" });
-    host.tablessPages?.keep({ chatId: chat, tabId: refused, url: "" });
-    // Main pushes a change of its own, with the pages it lists, before it
-    // has applied either keep.
-    state.update({
-      tabs: { ...state.current().tabs, frontWindow: 4, tabless: [otherPage] },
-    });
-    expect(host.tablessPages?.list()).toEqual([
-      otherPage,
-      pageOf(taken),
-      pageOf(refused),
-    ]);
-
-    await expect
-      .poll(() => host.tablessPages?.list())
-      .toEqual([otherPage, pageOf(taken)]);
-    expect(host.windowForChat?.(otherChat)).toBe(4);
-  });
-
-  it("reads the window and tab of each chat from the host's copy of main's state", () => {
+  it("lists the pages with no tab from the host's copy of main's state", () => {
     const { config } = makeConfig();
     const { host, state } = linked(config);
+    expect(host.tablessPages?.list()).toEqual(config.tablessPages?.list());
 
-    expect(host.windowForChat?.(chat)).toBe(3);
-    state.update({
-      tabs: {
-        ...state.current().tabs,
-        tabOfChat: { [chat]: "tab-1" },
-        windowOfChat: { [chat]: 4 },
-      },
-    });
+    state.update({ tabs: { tabless: [] } });
 
-    for (const asked of [chat, otherChat, undefined]) {
-      expect(host.windowForChat?.(asked)).toBe(config.windowForChat?.(asked));
-    }
-    for (const asked of [chat, otherChat, ChatIdSchema.parse("constructor")]) {
-      expect(host.chatTabOf?.(asked)).toBe(config.chatTabOf?.(asked));
-    }
+    expect(host.tablessPages?.list()).toEqual([]);
   });
 
   it("leaves out what main has no windows, camera or tab asks for", () => {
@@ -333,8 +258,7 @@ describe("the tab host across a port", () => {
 
     expect(host).not.toHaveProperty("tabs");
     expect(host).not.toHaveProperty("windowCamera");
-    expect(host).not.toHaveProperty("windowForChat");
-    expect(host).not.toHaveProperty("chatTabOf");
+    expect(host).not.toHaveProperty("pages");
     expect(host).not.toHaveProperty("tablessPages");
     expect(host).not.toHaveProperty("guideStepOf");
   });

@@ -1,16 +1,20 @@
 import { type TabHostService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { guideStepOf } from "@/electron-main/browser-view/page-guides";
-import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
+import { agentPages } from "@/electron-main/windows/agent-pages";
 import { agentTabs } from "@/electron-main/windows/agent-tab-asks";
 import { windowCamera } from "@/electron-main/windows/window-camera";
 
-/** The windows and tabs a chat's agent works in. */
-export function tabHostService(): TabHostService {
+/**
+ * The windows and tabs a chat's agent works in, as one run's link reaches
+ * them: the pages it still has opening, or blank, go once `closed` aborts
+ * (`agentPages`).
+ */
+export function tabHostService(closed: AbortSignal): TabHostService {
   return {
-    tabs: agentTabs,
-    tablessPages,
-    windowCamera,
     guideStepOf,
+    pages: agentPages(closed),
+    tabs: agentTabs,
+    windowCamera,
   };
 }

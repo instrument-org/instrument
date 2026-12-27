@@ -36,7 +36,7 @@ function standIn(
     tabs: window.agentTabs,
   });
   for (const page of pages) {
-    window.tablessPages.keep({ chatId, ...page });
+    window.keepPage({ chatId, tabId: page.tabId });
   }
   return pages.map(({ tabId }) => tabId);
 }

@@ -16,15 +16,6 @@ import { absolutePathJoin } from "./absolute-path-join";
 import { type DeviceId } from "./records/device-id";
 import { workspaceMachineDir } from "./workspace-machine-dir";
 
-/** The in-app browser's Chromium profile, on this computer's side of the workspace. */
-export function getBrowserSessionDir(): AbsolutePath {
-  return absolutePathJoin(
-    workspaceMachineDir(),
-    WORKSPACE_MACHINE_ENTRIES.browser,
-    BROWSER_FOLDER_NAMES.session,
-  );
-}
-
 /**
  * `agent-browser`'s home: the managed config and provider plugin it runs
  * with, and anything it keeps under `$HOME`. On this computer's side of the

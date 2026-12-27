@@ -56,9 +56,6 @@ const machineDir = fs.mkdtempSync(
 const noop = () => {
   return;
 };
-const rejectBrowserTarget = () => {
-  return Promise.reject(new Error("browser not available in test setup"));
-};
 
 // Install a workspace config for every test, the way startWorkspace does
 // at boot in production. Without it, code that reads getWorkspaceConfig() would
@@ -75,14 +72,12 @@ setWorkspaceConfig({
   apps: createMemoryAppsConfig(),
   appVersion: "0.0.0-test",
   browser: {
-    closeTarget: () => Promise.resolve(),
     hasNoWindow: false,
     guestCost: () => null,
     isGuestAsleep: () => false,
     personInputAt: () => undefined,
     isGuestBusy: () => false,
     isGuestEdited: () => false,
-    createTarget: rejectBrowserTarget,
     discardTarget: () => Promise.resolve(),
     contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
     tabSound: () => Promise.resolve({ state: "silent" }),

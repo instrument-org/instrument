@@ -15,12 +15,17 @@ import { hostClientInProcess } from "../../../test/helpers/host-client-in-proces
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 
 const noted = vi.hoisted(() => ({
+  notePageKept: vi.fn(),
   notePageDownload: vi.fn(),
   notePageOpenedTab: vi.fn(),
   notePageRefusedPicker: vi.fn(),
   notePersonUsedTab: vi.fn(
     (_targetId: string, _openerOf: () => string | undefined) => undefined,
   ),
+}));
+vi.mock(import("../../chat/open-tabless-page"), async (original) => ({
+  ...(await original()),
+  notePageKept: noted.notePageKept,
 }));
 vi.mock(import("../../chat/page-downloads"), async (original) => ({
   ...(await original()),
@@ -57,14 +62,29 @@ beforeEach(() => {
 describe("what main tells the host of the in-app browser", () => {
   it("reaches each note with what main said", async () => {
     const page = newPage();
+    const by = {
+      chatId: ChatIdSchema.parse("2026-11-27-reports"),
+      sessionId: StoreId.newSessionId(),
+    };
+    const blank = StoreId.newTabId();
     await browser().inbox.post(
       nextInboxBatch([
         { keptOpener: "chat-a", targetId: page, type: "notePersonUsedTab" },
         { targetId: page, type: "notePersonUsedTab" },
-        { from: page, tabId: "tab-b", type: "notePageOpenedTab", url: "u" },
+        { by, tabId: blank, type: "notePageKept" },
         {
+          by,
+          from: page,
+          noTab: true,
+          tabId: "tab-b",
+          type: "notePageOpenedTab",
+          url: "u",
+        },
+        {
+          by,
           from: page,
           id: "d1",
+          opening: "https://example.com/latest",
           path: "/d/report.csv",
           state: "running",
           type: "notePageDownload",
@@ -79,14 +99,21 @@ describe("what main tells the host of the in-app browser", () => {
       "chat-a",
       undefined,
     ]);
-    expect(noted.notePageOpenedTab).toHaveBeenCalledWith(page, {
-      tabId: "tab-b",
-      url: "u",
-    });
-    expect(noted.notePageDownload).toHaveBeenCalledWith(page, "d1", {
-      path: "/d/report.csv",
-      state: "running",
-    });
+    expect(noted.notePageKept).toHaveBeenCalledWith(by, blank);
+    expect(noted.notePageOpenedTab).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ by, noTab: true, tabId: "tab-b", url: "u" }),
+    );
+    expect(noted.notePageDownload).toHaveBeenCalledWith(
+      page,
+      "d1",
+      expect.objectContaining({
+        by,
+        opening: "https://example.com/latest",
+        path: "/d/report.csv",
+        state: "running",
+      }),
+    );
     expect(noted.notePageRefusedPicker).toHaveBeenCalledWith(page, "print");
   });
 });

@@ -21,6 +21,7 @@ import {
   takeFailedPageRequests,
   watchPageRequests,
 } from "../../../lib/page-requests";
+import { endOpensWith } from "../../../lib/chat/open-tabless-page";
 import { armStrictRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
@@ -65,13 +66,19 @@ vi.mock("../../../lib/workspace-config", async (importOriginal) => {
         browser: bridgeConfig.config.browser,
         tabs: bridgeConfig.config.tabs,
       }),
+      pages: tablessHost.pages,
       tablessPages: tablessHost.tablessPages,
     }),
   };
 });
 
-/** The chat's pages with no tab, as the host keeps them. */
-const tablessHost = createTablessPagesHost();
+/** Making and ending a page's guest in the latest connection's browser. */
+let guests: Required<NonNullable<Parameters<typeof createTablessPagesHost>[0]>>;
+/** The chat's pages with no tab, as the app keeps them. */
+const tablessHost = createTablessPagesHost({
+  closePage: (targetId) => guests.closePage(targetId),
+  makePage: (targetId) => guests.makePage(targetId),
+});
 
 function tablessPagesOf(chatId: string) {
   return tablessHost.tablessPages
@@ -137,9 +144,6 @@ vi.mock("../../../lib/record-folders", () => ({
 vi.mock("../../../lib/chat/tab-cap", () => ({
   closeTabsOverCap: () => Promise.resolve(),
 }));
-vi.mock("../../../lib/chat-dir-utils", () => ({
-  getBrowserSessionDir: () => "/tmp/profile",
-}));
 // The chats whose folders were read for a gate.
 const { layoutsReadFor } = vi.hoisted(() => ({
   layoutsReadFor: [] as string[],
@@ -166,13 +170,12 @@ let restoreUnanswered = false;
 /** What the app answers an ask of its tabs: a page of the chat's with no tab closed or brought back without asking the window. */
 async function appAnswer(
   action: WindowTabAction,
-  browser: WorkspaceConfig["browser"],
 ): Promise<undefined | WindowTabAnswer> {
   const page = tablessHost.tablessPages
     .list()
     .find((each) => "tabId" in action && each.tabId === action.tabId);
   if (page !== undefined && action.kind === "close") {
-    await browser.closeTarget(page.targetId);
+    await guests.closePage(page.targetId);
     return { tabId: page.tabId };
   }
   if (page !== undefined && action.kind === "restore") {
@@ -229,16 +232,22 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
   const sendCommand = vi.fn(
     (..._args: unknown[]): Promise<unknown> => Promise.resolve({ ok: true }),
   );
+  guests = {
+    closePage: (targetId) => {
+      live.delete(targetId);
+      closedPages.push(targetId);
+      for (const listener of destroyedListeners.get(targetId) ?? []) {
+        listener();
+      }
+      return Promise.resolve();
+    },
+    makePage: (targetId) => {
+      live.add(targetId);
+      return Promise.resolve();
+    },
+  };
   const config: WorkspaceConfig = {
     browser: {
-      closeTarget: (targetId: BrowserTargetId) => {
-        live.delete(targetId);
-        closedPages.push(targetId);
-        for (const listener of destroyedListeners.get(targetId) ?? []) {
-          listener();
-        }
-        return Promise.resolve();
-      },
       whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
         destroyedListeners.set(targetId, [
           ...(destroyedListeners.get(targetId) ?? []),
@@ -246,10 +255,6 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         ]);
         return () => undefined;
       }),
-      createTarget: (targetId: BrowserTargetId) => {
-        live.add(targetId);
-        return Promise.resolve();
-      },
       getTargetMeta: (targetId: BrowserTargetId) =>
         live.has(targetId) ? { partitionDir: "/tmp/profile" } : null,
       getTargetAddress: (targetId: BrowserTargetId) =>
@@ -287,7 +292,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         return vi.fn();
       }, loadedDocumentOf),
     },
-    tabs: tabsAnswering(({ action }) => appAnswer(action, config.browser)),
+    tabs: tabsAnswering(({ action }) => appAnswer(action)),
   } as unknown as WorkspaceConfig;
   bridgeConfig.config = config;
   handleTaskCdpClient(
@@ -792,6 +797,20 @@ describe("a session's browser", () => {
     ).toContain(made.result?.targetId);
   });
 
+  it("closes, for the chat's agents, a page with no tab a run ended before writing down", async () => {
+    tab();
+    const { closedPages, command } = connect();
+    const tabId = StoreId.newTabId();
+    await guests.makePage(browserTargetOf(tabId));
+    tablessHost.keep({ chatId: TASK_ID, tabId });
+
+    const targets = await command("Target.getTargets");
+    await command("Target.closeTarget", { targetId: tabId });
+
+    expect(JSON.stringify(targets.result)).toContain(tabId);
+    expect(closedPages).toContain(browserTargetOf(tabId));
+  });
+
   it("closes a page with no tab when the agent closes it, with everything kept of it", async () => {
     tab();
     const { closedPages, command } = connect();
@@ -828,6 +847,60 @@ describe("a session's browser", () => {
     expect(tablessPagesOf(TASK_ID)).toEqual([]);
     expect(asked).toEqual([]);
     expect(record.openedTabs).toEqual([]);
+  });
+
+  it.each(["its connection ends", "the command it was for is stopped"])(
+    "leaves no page still opening as %s",
+    async (ending) => {
+      tab();
+      const { closedPages, command, disconnects, sendCommand } = connect();
+      let answer: (navigated: unknown) => void = () => undefined;
+      sendCommand.mockImplementation((...args: unknown[]) =>
+        args[1] === "Page.navigate"
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : Promise.resolve({}),
+      );
+      const stop = new AbortController();
+      const finished = endOpensWith(SESSION_ID, stop.signal);
+      onTestFinished(finished);
+      await command("Target.createTarget", { url: "https://example.org/" });
+
+      if (ending === "its connection ends") {
+        await disconnects();
+      } else {
+        stop.abort(new Error("Stopped"));
+      }
+      answer({});
+      await flush();
+
+      expect(closedPages).toHaveLength(1);
+      expect(tablessPagesOf(TASK_ID)).toEqual([]);
+      expect(record.openedTabs).toEqual([]);
+    },
+  );
+
+  it("says an address that is a file is one, and opens no page for it", async () => {
+    tab();
+    const { closedPages, command, sendCommand } = connect();
+    sendCommand.mockImplementation((...args: unknown[]) =>
+      Promise.resolve(
+        args[1] === "Page.navigate"
+          ? { errorText: "net::ERR_ABORTED", isDownload: true }
+          : {},
+      ),
+    );
+
+    const made = await command("Target.createTarget", {
+      url: "https://example.org/menu.pdf",
+    });
+
+    expect(made.error?.message).toMatchInlineSnapshot(
+      `"https://example.org/menu.pdf is a file to download, so no tab opened for it."`,
+    );
+    expect(closedPages).toHaveLength(1);
+    expect(tablessPagesOf(TASK_ID)).toEqual([]);
   });
 
   it("makes a page asked for with no address the chat's, still with no tab, once it goes somewhere", async () => {

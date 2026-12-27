@@ -1,0 +1,467 @@
+import { type TabCommand } from "@/shared/window/tab-ops";
+import { joinTabGroups } from "@/shared/window/tab-members";
+import {
+  type BrowserTargetId,
+  browserTargetOf,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/electron";
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type PopupPlace } from "@/electron-main/browser-view/manager";
+import {
+  notePageSession,
+  openingOfPage,
+} from "@/electron-main/browser-view/page-sessions";
+import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
+import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
+
+import { agentPages, placeTablessPopups } from "./agent-pages";
+
+/** What the browser answers a page's first navigation with, by its address. */
+type Navigated = () => Promise<{
+  errorText?: string;
+  isDownload?: boolean;
+  loaderId?: string;
+}>;
+
+const main = vi.hoisted(() => ({
+  /** The groups every window shares, as main keeps them. */
+  groups: {} as Record<string, unknown>,
+  /** The pages with a guest up, each with what hears it. */
+  guests: new Map<string, EventEmitter>(),
+  /** The pages a tab's guest was made for in main, by the tab's id. */
+  madeForTabs: [] as string[],
+  /** What each address does as a page is sent there. */
+  navigates: new Map<string, unknown>(),
+  placeOf: undefined as unknown,
+  /** What main told the host. */
+  posted: [] as unknown[],
+}));
+
+vi.mock("electron", async () => {
+  const { EventEmitter: Emitter } = await import("node:events");
+  return {
+    BrowserWindow: { fromWebContents: () => null },
+    ipcMain: new Emitter(),
+    webContents: { fromId: () => undefined },
+  };
+});
+vi.mock("@/electron-main/lib/main-place", () => ({
+  browserSessionDir: () => process.cwd(),
+}));
+vi.mock("@/electron-main/lib/tell-host", () => ({
+  postToHost: (message: unknown) => main.posted.push(message),
+}));
+vi.mock("@/electron-main/lib/follow-host", () => ({ followHost: () => {} }));
+vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
+  workspaceWorkFoldersDir: () => process.cwd(),
+}));
+vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
+  isGroupInClosedWindow: () => false,
+  isGroupWaitingForWindow: () => false,
+  keptTabsOf: () => ({ groups: main.groups, own: {} }),
+}));
+vi.mock("@/electron-main/stores/workspace/serve-tab-asks", async () => {
+  const { outcomeOfAsk, tabMembersIn: membersIn } =
+    await import("@/electron-main/stores/workspace/tab-service");
+  return {
+    askTabsInMain: ({ args, op }: TabCommand) => {
+      const { changes, value } = outcomeOfAsk(
+        new Map(membersIn("groups", main.groups)),
+        { command: { args, op }, id: "main" },
+      );
+      const groups = { ...main.groups };
+      for (const [, key, member] of changes) {
+        if (member === undefined) {
+          delete groups[key];
+        } else {
+          groups[key] = member;
+        }
+      }
+      main.groups = groups;
+      return value;
+    },
+  };
+});
+vi.mock("@/electron-main/stores/workspace/tab-guests", async () => {
+  const { joinTabGroups: join } = await import("@/shared/window/tab-members");
+  const { tabMembersIn: membersIn } =
+    await import("@/electron-main/stores/workspace/tab-service");
+  return {
+    guestArrived: () => Promise.resolve(),
+    isPageInTab: (targetId: string) =>
+      join(new Map(membersIn("groups", main.groups))).tabs.some(
+        ({ group, id }) => group !== undefined && id === targetId,
+      ),
+    makeTabGuest: ({ id }: { id: string }) => main.madeForTabs.push(id),
+  };
+});
+vi.mock("@/electron-main/windows/app-window", () => ({
+  hostWindowForGroup: () => undefined,
+  isListedOpen: () => true,
+}));
+vi.mock("@/electron-main/windows/ask-window-tabs", () => ({}));
+vi.mock("@/electron-main/windows/page-host", () => ({ pageHostId: () => 2 }));
+vi.mock("@/electron-main/browser-view/page-capture", () => ({
+  listCaptures: () => [],
+}));
+vi.mock("@/electron-main/browser-view/manager", () => {
+  const { guests } = main;
+  const onTargetDestroyed = (target: string, listener: () => void) => {
+    const guest = guests.get(target);
+    if (guest === undefined) {
+      listener();
+      return () => {};
+    }
+    guest.once("destroyed", listener);
+    return () => guest.off("destroyed", listener);
+  };
+  const manager = {
+    browser: {
+      closeTarget: (target: string) => {
+        const guest = guests.get(target);
+        guests.delete(target);
+        guest?.emit("destroyed");
+        return Promise.resolve();
+      },
+      createTarget: (target: string) => {
+        guests.set(target, new Emitter());
+        return Promise.resolve();
+      },
+      events: async (target: string, signal: AbortSignal) => {
+        const guest = guests.get(target)!;
+        return (async function* () {
+          for (;;) {
+            const event = await new Promise((resolve) => {
+              guest.once("event", resolve);
+              guest.once("destroyed", () => {
+                resolve({ type: "detached" });
+              });
+              signal.addEventListener("abort", () => {
+                resolve(undefined);
+              });
+            });
+            if (event === undefined) {
+              return;
+            }
+            yield event;
+          }
+        })();
+      },
+      getTargetAddress: () => undefined,
+      getTargetMeta: (target: string) => (guests.has(target) ? {} : null),
+      sendCommand: (
+        _target: string,
+        method: string,
+        { url }: { url?: string },
+      ) =>
+        method === "Page.navigate"
+          ? (main.navigates.get(url!) as Navigated)()
+          : Promise.resolve({}),
+    },
+    onTargetDestroyed,
+    whenTablessPageOpens: (placeOf: unknown) => {
+      main.placeOf = placeOf;
+    },
+  };
+  return { getBrowserViewManager: () => manager };
+});
+const { EventEmitter: Emitter } = await vi.hoisted(() => import("node:events"));
+
+const chatId = ChatIdSchema.parse("2026-12-01-read-the-menu");
+const by = { chatId, sessionId: StoreId.newSessionId() };
+const URL_AT = "https://example.com/menu";
+const FILE_AT = "https://example.com/menu.pdf";
+
+const keptTabs = () => tablessPages.list().map(({ tabId }) => tabId);
+const pagesUp = () => [...main.guests.keys()];
+/** The tabs of the chat's group, in order. */
+const chatsTabs = () =>
+  joinTabGroups(new Map(tabMembersIn("groups", main.groups))).tabs.flatMap(
+    ({ group, id }) => (group === "group:a" ? [id] : []),
+  );
+
+/** Tells a page's debugger that its main frame went to an address, or stopped loading. */
+async function hears(tabId: StoreId.Tab, method: string, params: unknown) {
+  main.guests
+    .get(browserTargetOf(tabId))
+    ?.emit("event", { method, params, type: "cdp" });
+  await vi.advanceTimersByTimeAsync(0);
+}
+async function goesTo(tabId: StoreId.Tab, url: string) {
+  await hears(tabId, "Page.frameNavigated", { frame: { id: "main", url } });
+}
+async function loads(tabId: StoreId.Tab, url: string) {
+  await goesTo(tabId, url);
+  await hears(tabId, "Page.frameStoppedLoading", { frameId: "main" });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  main.groups = {};
+  main.guests.clear();
+  main.madeForTabs = [];
+  main.navigates = new Map<string, Navigated>([
+    [URL_AT, () => Promise.resolve({ loaderId: "loader" })],
+  ]);
+  main.posted = [];
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("a page an agent opens with no tab", () => {
+  it("is kept as its chat's once it has loaded, whatever becomes of the run after", async () => {
+    const run = new AbortController();
+    const tabId = StoreId.newTabId();
+    const opened = agentPages(run.signal).open({ address: URL_AT, by, tabId });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(keptTabs()).toEqual([]);
+    await loads(tabId, URL_AT);
+
+    await expect(opened).resolves.toEqual({ address: URL_AT });
+    run.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(keptTabs()).toEqual([tabId]);
+    expect(pagesUp()).toEqual([tabId]);
+  });
+
+  it.each(["the call is taken back", "the run ends"])(
+    "is closed where %s as it loads, and the one opening beside it is not",
+    async (ending) => {
+      const run = new AbortController();
+      const stop = new AbortController();
+      const stopped = StoreId.newTabId();
+      const other = StoreId.newTabId();
+      const ended = agentPages(run.signal)
+        .open({ address: URL_AT, by, tabId: stopped }, stop.signal)
+        .catch((error: unknown) => error);
+      const beside = agentPages(new AbortController().signal).open({
+        address: URL_AT,
+        by,
+        tabId: other,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pagesUp()).toEqual([stopped, other]);
+
+      (ending === "the run ends" ? run : stop).abort(new Error("Ended"));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(await ended).toEqual(new Error("Ended"));
+      expect(pagesUp()).toEqual([other]);
+      await loads(other, URL_AT);
+      await beside;
+      expect(keptTabs()).toEqual([other]);
+    },
+  );
+
+  it("is closed where the browser refuses its address, saying why", async () => {
+    main.navigates.set("nonsense", () =>
+      Promise.reject(new Error("Cannot navigate to invalid URL")),
+    );
+
+    await expect(
+      agentPages(new AbortController().signal).open({
+        address: "nonsense",
+        by,
+        tabId: StoreId.newTabId(),
+      }),
+    ).resolves.toEqual({
+      refused: "nonsense did not open: Cannot navigate to invalid URL",
+    });
+    expect(pagesUp()).toEqual([]);
+    expect(keptTabs()).toEqual([]);
+  });
+
+  it("is refused where it closes as it loads", async () => {
+    const tabId = StoreId.newTabId();
+    const opened = agentPages(new AbortController().signal).open({
+      address: URL_AT,
+      by,
+      tabId,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const guest = main.guests.get(browserTargetOf(tabId));
+    main.guests.clear();
+    guest?.emit("destroyed");
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(opened).resolves.toEqual({
+      refused: "The browser did not open a page. Try again.",
+    });
+    expect(keptTabs()).toEqual([]);
+  });
+
+  it("is none for an address that is a file, answered as a small one has ended", async () => {
+    const tabId = StoreId.newTabId();
+    let end: () => void = () => {};
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    main.navigates.set(FILE_AT, () => {
+      openingOfPage(browserTargetOf(tabId))?.becameDownload(ended);
+      return Promise.resolve({
+        errorText: "net::ERR_ABORTED",
+        isDownload: true,
+      });
+    });
+    const answered = vi.fn();
+    const opened = agentPages(new AbortController().signal)
+      .open({ address: FILE_AT, by, tabId })
+      .then(answered);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(answered).not.toHaveBeenCalled();
+    end();
+    await opened;
+
+    expect(answered).toHaveBeenCalledWith({ download: true });
+    expect(pagesUp()).toEqual([]);
+    expect(keptTabs()).toEqual([]);
+  });
+
+  it("answers for a file still on its way after a second", async () => {
+    const tabId = StoreId.newTabId();
+    main.navigates.set(FILE_AT, () => {
+      openingOfPage(browserTargetOf(tabId))?.becameDownload(
+        new Promise(() => undefined),
+      );
+      return Promise.resolve({ isDownload: true });
+    });
+    const opened = agentPages(new AbortController().signal).open({
+      address: FILE_AT,
+      by,
+      tabId,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(opened).resolves.toEqual({ download: true });
+  });
+});
+
+describe("a blank page an agent opens", () => {
+  async function openBlank() {
+    const run = new AbortController();
+    const pages = agentPages(run.signal);
+    const tabId = StoreId.newTabId();
+    await expect(pages.open({ by, tabId })).resolves.toEqual({
+      address: "about:blank",
+    });
+    expect(pagesUp()).toEqual([tabId]);
+    expect(keptTabs()).toEqual([]);
+    return { pages, run, tabId };
+  }
+
+  it("goes with its run, or as it is closed, while it has gone nowhere", async () => {
+    const ended = await openBlank();
+    ended.run.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pagesUp()).toEqual([]);
+
+    const closed = await openBlank();
+    await closed.pages.close(closed.tabId);
+    expect(pagesUp()).toEqual([]);
+  });
+
+  it("is its chat's from its first address, and stays past its run and a close of it as blank", async () => {
+    const { pages, run, tabId } = await openBlank();
+    await goesTo(tabId, URL_AT);
+
+    expect(keptTabs()).toEqual([tabId]);
+    expect(main.posted).toEqual([{ by, tabId, type: "notePageKept" }]);
+    await pages.close(tabId);
+    run.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pagesUp()).toEqual([tabId]);
+  });
+});
+
+describe("what a page with no tab opens", () => {
+  const placeOf = (opener: BrowserTargetId) => {
+    placeTablessPopups();
+    // Main's own registration, handed over as the manager keeps it.
+    const place = main.placeOf as (
+      target: BrowserTargetId,
+    ) => PopupPlace | undefined;
+    return place(opener);
+  };
+  const openerPage = () => {
+    const tabId = StoreId.newTabId();
+    const targetId = browserTargetOf(tabId);
+    notePageSession(targetId, { by });
+    return targetId;
+  };
+  const popup = StoreId.newTabId();
+  const chatTab = {
+    "tab-groups.v4/group:a": {
+      focused: 0,
+      sides: [
+        {
+          tabs: [
+            { href: `/chats/${chatId}`, id: "chat-tab", kind: "screen" },
+            { href: "/settings", id: "settings", kind: "screen" },
+          ],
+          up: "settings",
+        },
+      ],
+    },
+  };
+
+  it("is kept with no tab while its chat has none, its guest made in main, and its session told", () => {
+    const opener = openerPage();
+    main.guests.set(browserTargetOf(popup), new Emitter());
+
+    placeOf(opener)?.({ isLoaded: false, tabId: popup, url: URL_AT });
+
+    expect(keptTabs()).toEqual([popup]);
+    expect(main.madeForTabs).toEqual([popup]);
+    expect(main.posted).toEqual([
+      {
+        by,
+        from: opener,
+        noTab: true,
+        tabId: popup,
+        type: "notePageOpenedTab",
+        url: URL_AT,
+      },
+    ]);
+  });
+
+  it("goes behind its chat's tab where that has one, the tab up staying up", () => {
+    main.groups = chatTab;
+    const opener = openerPage();
+
+    placeOf(opener)?.({ isLoaded: false, tabId: popup, url: URL_AT });
+
+    expect(chatsTabs()).toEqual(["chat-tab", popup, "settings"]);
+    expect(main.groups["tab-groups.v4/group:a"]).toMatchObject({
+      sides: [{ up: "settings" }],
+    });
+    expect(keptTabs()).toEqual([]);
+    expect(main.posted).toEqual([
+      {
+        by,
+        from: opener,
+        tabId: popup,
+        type: "notePageOpenedTab",
+        url: URL_AT,
+      },
+    ]);
+  });
+
+  it("is its window's to place where a tab shows the page, or no agent opened it", () => {
+    const opener = openerPage();
+    main.groups = {
+      "tab-groups.v4/group:a": {
+        focused: 0,
+        sides: [
+          { tabs: [{ id: opener, kind: "page", url: URL_AT }], up: opener },
+        ],
+      },
+    };
+
+    expect(placeOf(opener)).toBeUndefined();
+    expect(placeOf(browserTargetOf(StoreId.newTabId()))).toBeUndefined();
+  });
+});

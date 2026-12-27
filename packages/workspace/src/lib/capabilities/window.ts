@@ -86,6 +86,7 @@ import {
 import { closeTabsOverCap } from "../chat/tab-cap";
 import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
+import { pageIsDownloadModelText } from "../../model-text/commands/page-is-download-model-text";
 import { liveTabTitles } from "../chat/tab-page";
 import { noteTabCommand, pageOfTab } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
@@ -896,10 +897,18 @@ async function showOne(
     const opened = await openTablessPage({
       chatId: ctx.chatId,
       sessionId: ctx.sessionId,
+      signal: ctx.signal,
       url: target.url,
     });
-    if (typeof opened === "string") {
-      return { failed: true, said: opened, target: arg };
+    if ("refused" in opened) {
+      return { failed: true, said: opened.refused, target: arg };
+    }
+    if ("download" in opened) {
+      return {
+        failed: false,
+        said: pageIsDownloadModelText(target.url),
+        target: arg,
+      };
     }
     const note = await signedOutAppNoteFor({
       address: arg,

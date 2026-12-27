@@ -10,9 +10,7 @@ import { type BrowserConfig, type BrowserEvent } from "../../types";
  */
 export function createStubBrowserConfig(): BrowserConfig {
   return {
-    closeTarget: () => Promise.resolve(),
     discardTarget: () => Promise.resolve(),
-    createTarget: () => Promise.resolve(),
     contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
     tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],

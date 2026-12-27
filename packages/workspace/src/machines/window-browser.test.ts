@@ -32,9 +32,7 @@ it("has main carry out what the clocks decide, and hears an agent's commands", a
   const slept: BrowserTargetId[] = [];
   const closed: BrowserTargetId[] = [];
   const browser: BrowserConfig = {
-    closeTarget: () => Promise.resolve(),
     contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
-    createTarget: () => Promise.resolve(),
     discardTarget: (targetId) => {
       closed.push(targetId);
       return Promise.resolve();

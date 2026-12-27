@@ -138,7 +138,6 @@ import { windowsMayOpen } from "@/electron-main/windows/launch";
 import {
   type WindowForChats,
   windowForChatAmong,
-  windowsOfChats,
 } from "@/electron-main/windows/chat-windows";
 import { windowOnActiveSpace } from "@/electron-main/windows/window-on-space";
 import { macIsOnActiveSpace } from "@/electron-main/lib/mac-native";
@@ -253,7 +252,6 @@ function stopListening(webContentsId: number) {
     spare.isUp = false;
   }
   listening.delete(webContentsId);
-  tellAppWindowsChanged();
   phoneChatGroups.stopped(webContentsId);
   if (gettingStartedAskedOf === webContentsId) {
     gettingStartedAskedOf = undefined;
@@ -624,48 +622,6 @@ function windowsForChats(): WindowForChats<BrowserWindow>[] {
       window,
     };
   });
-}
-
-/**
- * The window each chat's asks go to (`appWindowForChat`), by its web
- * contents: `frontWindow` for every chat `windowOfChat` does not name.
- */
-export function chatWindows(): {
-  frontWindow?: number;
-  windowOfChat: Record<string, number>;
-} {
-  const { frontWindow, windowOfChat } = windowsOfChats(
-    windowsForChats(),
-    keptGroupedTabs,
-    homedir(),
-  );
-  return {
-    ...(frontWindow === undefined
-      ? {}
-      : { frontWindow: frontWindow.webContents.id }),
-    windowOfChat: Object.fromEntries(
-      [...windowOfChat].map(([chat, window]) => [chat, window.webContents.id]),
-    ),
-  };
-}
-
-const appWindowsListeners = new Set<() => void>();
-
-/**
- * Hears every change to which windows are open, their order front to back,
- * and which of them hear the command stream; answers what stops it.
- */
-export function onAppWindowsChanged(listener: () => void): () => void {
-  appWindowsListeners.add(listener);
-  return () => {
-    appWindowsListeners.delete(listener);
-  };
-}
-
-function tellAppWindowsChanged() {
-  for (const listener of appWindowsListeners) {
-    listener();
-  }
 }
 
 /**
@@ -1149,7 +1105,6 @@ export function adoptSpareWindow(adopted: SpareWindow) {
   }
   openWindows.set(id, window);
   inFront = inFront.toSpliced(1, 0, window);
-  tellAppWindowsChanged();
   // Under the window in front, as it stands: remembered in the order they are in.
   for (const each of inFront.toReversed()) {
     const eachId = appWindowIdOfWindow(each);
@@ -1493,7 +1448,6 @@ function createAppWindow(
   const open = openWindows.get(id);
   if (open && !open.isDestroyed()) {
     inFront = [open, ...inFront.filter((each) => each !== open)];
-    tellAppWindowsChanged();
     rememberWindowInFront(id);
     return open;
   }
@@ -1523,7 +1477,6 @@ function createAppWindow(
   if (!isSpare) {
     openWindows.set(id, window);
     inFront = [window, ...inFront];
-    tellAppWindowsChanged();
     rememberWindowInFront(id);
     publisher.publish("windows.changed", null);
     waitingSpare.keepReady();
@@ -1726,7 +1679,6 @@ function createAppWindow(
     waitingSpare.closed(window);
     openWindows.delete(id);
     inFront = inFront.filter((each) => each !== window);
-    tellAppWindowsChanged();
     if (comingToFront === window) {
       comingToFront = null;
     }
@@ -1775,7 +1727,6 @@ function createAppWindow(
       return;
     }
     inFront = [window, ...inFront.filter((each) => each !== window)];
-    tellAppWindowsChanged();
     rememberWindowInFront(id);
     publisher.publish("window.focus-changed", { webContentsId });
   });
@@ -1875,7 +1826,6 @@ export function takePendingAppWindowAsks(
   }
   adoptedBeforeUp.delete(webContentsId);
   listening.add(webContentsId);
-  tellAppWindowsChanged();
   phoneChatGroups.offer();
   offerGettingStarted();
   const opening = asksForOpening.get(webContentsId) ?? [];

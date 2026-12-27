@@ -1,4 +1,6 @@
-import { type BrowserTargetId } from "../../../../types";
+import { type StoreId } from "../../../../schemas/store-id";
+import { type AgentSession, type BrowserTargetId } from "../../../../types";
+import { notePageKept } from "../../../chat/open-tabless-page";
 import { notePageDownload } from "../../../chat/page-downloads";
 import {
   notePageRefusedPicker,
@@ -14,27 +16,23 @@ export const browserInbox = {
   notePageDownload: ({
     from,
     id,
-    path,
-    state,
-  }: {
+    ...download
+  }: Parameters<typeof notePageDownload>[2] & {
     from: BrowserTargetId;
     id: string;
-    path: string;
-    state: Parameters<typeof notePageDownload>[2]["state"];
   }) => {
-    notePageDownload(from, id, { path, state });
+    notePageDownload(from, id, download);
+  },
+  /** A blank page opened for a session is the chat's from its first address (`notePageKept`). */
+  notePageKept: ({ by, tabId }: { by: AgentSession; tabId: StoreId.Tab }) => {
+    notePageKept(by, tabId);
   },
   /** A page asked for a window of its own, opened as the tab `tabId` (`notePageOpenedTab`). */
   notePageOpenedTab: ({
     from,
-    tabId,
-    url,
-  }: {
-    from: BrowserTargetId;
-    tabId: string;
-    url: string;
-  }) => {
-    notePageOpenedTab(from, { tabId, url });
+    ...opened
+  }: Parameters<typeof notePageOpenedTab>[1] & { from: BrowserTargetId }) => {
+    notePageOpenedTab(from, opened);
   },
   /** A picker the page was refused while an agent drove it (`notePageRefusedPicker`). */
   notePageRefusedPicker: ({

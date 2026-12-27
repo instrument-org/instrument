@@ -264,6 +264,9 @@ export interface AgentTabs {
 export const NO_WINDOW_OPEN =
   "no window is open, so that waits until the user opens one.";
 
+/** Why an agent that asked for a page has none. */
+export const NO_PAGE_OPENED = "The browser did not open a page. Try again.";
+
 /** Why nothing was read, or done, where no window heard the ask or said what it reads. */
 export const WINDOW_DID_NOT_ANSWER = "the window did not answer.";
 

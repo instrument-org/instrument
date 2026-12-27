@@ -77,12 +77,7 @@ export function servicesOfConfig(
     shell: notServedYetGroup("services.shell"),
     signInPages:
       config.apps?.oauth?.pages ?? notServedYetGroup("services.signInPages"),
-    tabHost: pick(config, [
-      "guideStepOf",
-      "tablessPages",
-      "tabs",
-      "windowCamera",
-    ]),
+    tabHost: pick(config, ["guideStepOf", "pages", "tabs", "windowCamera"]),
     telemetry: pick(config, ["captureException", "reportUnseenError"]),
     trash: pick(config, ["putBackFromTrash", "trashItem", "trashItemUndoably"]),
     ...services,

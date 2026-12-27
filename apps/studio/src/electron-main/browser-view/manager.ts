@@ -165,6 +165,7 @@ import {
 } from "./tab-session-storage";
 import { isAgentInput, isAgentKey } from "./agent-input";
 import { lastAgentWork, noteAgentWork } from "./agent-work";
+import { notePageSession, sessionOfPage } from "./page-sessions";
 import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
@@ -320,6 +321,33 @@ const SENT_ASLEEP: ReadonlySet<string> = new Set([
   "Target.setAutoAttach",
 ]);
 
+/** Puts a popup where it goes: `isLoaded` for one whose page is up already, and the rest, whose page is still to be made at `url`. */
+export type PopupPlace = (popup: {
+  isLoaded: boolean;
+  tabId: StoreId.Tab;
+  url: string;
+}) => void;
+
+/** Making a page's guest, and ending it. */
+interface GuestsMade {
+  closeTarget: (targetId: BrowserTargetId) => Promise<void>;
+  createTarget: (
+    targetId: BrowserTargetId,
+    partitionDir: AbsolutePath,
+    /**
+     * The window the call came from, whose renderer mounts a guest made for
+     * it, and whether that window takes a guest another window has: `parked`
+     * unless the other window is showing it, `always` either way.
+     */
+    host?: { take?: "always" | "parked"; webContentsId: number },
+    /**
+     * Where the tab stands. A guest discarded there comes back with the pages
+     * behind it.
+     */
+    restoreUrl?: string,
+  ) => Promise<void>;
+}
+
 export interface BrowserViewManager {
   // Register the `<webview>` attach lifecycle on a window's webContents.
   // Called once the window exists, whether or not a workspace has started:
@@ -343,9 +371,17 @@ export interface BrowserViewManager {
       url: string;
     }) => void,
   ) => void;
+  // Has `placeOf` asked, as a page opens another, whether it is an agent's
+  // page with no tab, and where what it opens goes then: the manager hands
+  // it there in place of the window's word of it.
+  whenTablessPageOpens: (
+    placeOf: (opener: BrowserTargetId) => PopupPlace | undefined,
+  ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
-  browser: BrowserConfig;
+  // What an agent reaches of the browser, and what only main does with it:
+  // it makes each page's guest and ends it.
+  browser: GuestsMade & BrowserConfig;
   // Sends a guest to an address on the app's own behalf: a page the person
   // opened, or one brought back to where its tab was. Unlike
   // `browser.sendCommand`, it does not count as an agent working in the
@@ -672,6 +708,10 @@ function createBrowserViewManager(): BrowserViewManager {
   const closingHosts = new Set<number>();
   // Called when a page has no window to go to (`whenNoHost`).
   let openHost: (() => void) | undefined;
+  // Where what an agent's page with no tab opens goes (`whenTablessPageOpens`).
+  let tablessPopupPlace:
+    | Parameters<BrowserViewManager["whenTablessPageOpens"]>[0]
+    | undefined;
   // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
   let hiddenPageChanged:
     | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
@@ -1049,11 +1089,16 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
-      const byAgent = agentUsedPageLast({
-        guarded: focusGuard.isGuarded(targetId),
-        lastAgentCommandAt: entry.lastAgentCommandAt,
-        userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
-      });
+      // No person has a page with no tab in front of them, so what it opens
+      // is its agent's.
+      const place = tablessPopupPlace?.(targetId);
+      const byAgent =
+        place !== undefined ||
+        agentUsedPageLast({
+          guarded: focusGuard.isGuarded(targetId),
+          lastAgentCommandAt: entry.lastAgentCommandAt,
+          userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
+        });
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
@@ -1063,7 +1108,7 @@ function createBrowserViewManager(): BrowserViewManager {
         return {
           action: "allow",
           createWindow: (options) =>
-            adoptPopup(entry, options, { byAgent, url: details.url }),
+            adoptPopup(entry, options, { byAgent, place, url: details.url }),
         };
       }
       const response: WindowOpenHandlerResponse = { action: "deny" };
@@ -1089,6 +1134,11 @@ function createBrowserViewManager(): BrowserViewManager {
       if (newTab && byAgent && mayOpenFromPage(newTab.url)) {
         const { url } = newTab;
         const { tabId = StoreId.newTabId() } = signInTab(url);
+        opensForAgent(targetId, tabId);
+        if (place) {
+          place({ isLoaded: false, tabId, url });
+          return response;
+        }
         publisher.publish("browser.open-in-new-tab", {
           background: true,
           byAgent: true,
@@ -1782,6 +1832,14 @@ function createBrowserViewManager(): BrowserViewManager {
     }
   }
 
+  /** A page an agent's page opens as `tabId` belongs to the session that one does (`sessionOfPage`). */
+  function opensForAgent(opener: BrowserTargetId, tabId: StoreId.Tab) {
+    const session = sessionOfPage(opener);
+    if (session) {
+      notePageSession(BrowserTargetIdSchema.parse(tabId), session);
+    }
+  }
+
   /**
    * A page's popup as a tab of its own beside the page that opened it. The
    * popup's page is Chromium's own, handed over by `createWindow`, so the page
@@ -1789,13 +1847,18 @@ function createBrowserViewManager(): BrowserViewManager {
    * only where it is drawn is ours. It goes in a view in the opener's window,
    * hidden until a slot shows its tab (`placePopup`), and is bound as an entry
    * with no `<webview>` to attach, so an agent reaches it as any tab. An
-   * agent's popup opens behind, named in its next result; a person's opens in
-   * front, as a browser's does.
+   * agent's popup opens behind, or where `place` puts one from a page with no
+   * tab, named in its next result; a person's opens in front, as a browser's
+   * does.
    */
   function adoptPopup(
     opener: BrowserEntry,
     options: BrowserWindowConstructorOptions,
-    { byAgent, url }: { byAgent: boolean; url: string },
+    {
+      byAgent,
+      place,
+      url,
+    }: { byAgent: boolean; place: PopupPlace | undefined; url: string },
   ): WebContents {
     // Electron puts the popup's page in the options it hands `createWindow`,
     // a key its typings leave out of the window options.
@@ -1825,6 +1888,12 @@ function createBrowserViewManager(): BrowserViewManager {
     });
     entry.popupView = view;
     entry.shown = !byAgent;
+    if (byAgent) {
+      opensForAgent(opener.targetId, tabId);
+      // The work of the command its opener last had, so what it does before
+      // its agent reaches it is no person's.
+      entry.lastAgentCommandAt = opener.lastAgentCommandAt;
+    }
     entry.disposers.add(() => {
       window?.contentView.removeChildView(view);
       if (!popup.isDestroyed()) {
@@ -1849,6 +1918,10 @@ function createBrowserViewManager(): BrowserViewManager {
       });
     });
     notifyEntriesChanged();
+    if (place) {
+      place({ isLoaded: true, tabId, url });
+      return popup;
+    }
     publisher.publish("browser.open-in-new-tab", {
       background: byAgent,
       byAgent,
@@ -2360,7 +2433,6 @@ function createBrowserViewManager(): BrowserViewManager {
     partitionDir: AbsolutePath,
     host?: { take?: "always" | "parked"; webContentsId: number },
     restoreUrl?: string,
-    downloadsFolder?: string,
   ): Promise<void> {
     const existing = entries.get(targetId);
     if (existing) {
@@ -2398,7 +2470,6 @@ function createBrowserViewManager(): BrowserViewManager {
       noteRestored(targetId, returnUrl);
     }
     const entry = createEntry({
-      downloadsFolder: downloadsFolder ?? null,
       hostId: host?.webContentsId ?? null,
       partitionDir,
       returnTo,
@@ -2649,7 +2720,7 @@ function createBrowserViewManager(): BrowserViewManager {
     },
   };
 
-  const browser: BrowserConfig = {
+  const browser: BrowserViewManager["browser"] = {
     capture,
     hasNoWindow: false,
     closeTarget: (targetId) => {
@@ -2988,10 +3059,8 @@ function createBrowserViewManager(): BrowserViewManager {
           tellGuestsChanged();
         },
       },
-      closeTarget: (targetId) => answered(browser.closeTarget(targetId)),
       contentBlocking: (targets, blocking) =>
         answered(browser.contentBlocking(targets, blocking)),
-      createTarget: (...page) => answered(browser.createTarget(...page)),
       discardTarget: (targetId) => answered(browser.discardTarget(targetId)),
       events: (targetId, signal, options) =>
         browser.events(targetId, AbortSignal.any([signal, closed]), options),
@@ -3197,6 +3266,9 @@ function createBrowserViewManager(): BrowserViewManager {
     bindHost,
     whenNoHost: (open) => {
       openHost = open;
+    },
+    whenTablessPageOpens: (placeOf) => {
+      tablessPopupPlace = placeOf;
     },
     whenHiddenPageChanges: (changed) => {
       hiddenPageChanged = changed;

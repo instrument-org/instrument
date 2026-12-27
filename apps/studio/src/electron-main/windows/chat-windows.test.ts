@@ -1,13 +1,7 @@
 import { type TabsModel, TabIdSchema } from "@/shared/tabs";
-import { tabHostReads } from "@instrument-org/workspace/electron";
-import { type TabHostState } from "@instrument-org/workspace/workspace-host-protocol";
 import { describe, expect, it } from "vitest";
 
-import {
-  type WindowForChats,
-  windowForChatAmong,
-  windowsOfChats,
-} from "./chat-windows";
+import { type WindowForChats, windowForChatAmong } from "./chat-windows";
 
 const HOME = "/Users/mac-user";
 
@@ -43,26 +37,8 @@ function asRead(windows: readonly FakeWindow[]): WindowForChats<number>[] {
   }));
 }
 
-/** The host's read of `windowForChat`, from the state main would send for `windows`. */
-function mirrored(windows: readonly FakeWindow[]) {
-  const { frontWindow, windowOfChat } = windowsOfChats(
-    asRead(windows),
-    () => GROUPED,
-    HOME,
-  );
-  const state: TabHostState = {
-    tabs: {
-      tabOfChat: {},
-      tabless: [],
-      windowOfChat: Object.fromEntries(windowOfChat),
-      ...(frontWindow === undefined ? {} : { frontWindow }),
-    },
-  };
-  return tabHostReads({ current: () => state }).windowForChat;
-}
-
-describe("the window each chat's asks go to, as the host reads it", () => {
-  it("answers as main does across a window opening, coming to the front, changing route and closing", () => {
+describe("the window each chat's asks go to", () => {
+  it("follows a window opening, coming to the front, changing route and closing", () => {
     const chats = ["c1", "c2", "c3", "c4", "c5", "c6", undefined];
     const steps: [string, FakeWindow[]][] = [];
     const first: FakeWindow = {
@@ -94,25 +70,13 @@ describe("the window each chat's asks go to, as the host reads it", () => {
     steps.push(["a route change in the second", [behind, routed]]);
     steps.push(["the first closed", [routed]]);
 
-    for (const [, windows] of steps) {
-      const read = mirrored(windows);
-      for (const chat of chats) {
-        expect({ chat, window: read(chat) }).toEqual({
-          chat,
-          window: windowForChatAmong(
-            chat,
-            asRead(windows),
-            () => GROUPED,
-            HOME,
-          ),
-        });
-      }
-    }
     // The steps reach every way a chat's window is found.
     expect(
       steps.map(([step, windows]) => [
         step,
-        chats.map((chat) => mirrored(windows)(chat)),
+        chats.map((chat) =>
+          windowForChatAmong(chat, asRead(windows), () => GROUPED, HOME),
+        ),
       ]),
     ).toEqual([
       [

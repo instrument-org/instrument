@@ -16,6 +16,7 @@ import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
 import { log } from "./log";
+import { openingOfPage } from "./page-sessions";
 import { agentDownloadsFolder, notePageDownload } from "./workspace-browser";
 
 /**
@@ -422,11 +423,18 @@ export function routeGuestDownloads(
         });
       }
     };
+    // What an agent asked for at an address is the agent's however long its
+    // server takes to answer. A page that has come up since is what was there,
+    // and what it downloads as it loads is its own.
+    const shown = record?.mainDocument?.url ?? "about:blank";
+    const opening =
+      shown === "about:blank" ? openingOfPage(entry.targetId) : undefined;
     const agentStartedIt =
-      Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
-      (record?.userInputAt ?? 0) <= entry.lastAgentCommandAt;
+      opening !== undefined ||
+      (Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
+        (record?.userInputAt ?? 0) <= entry.lastAgentCommandAt);
     const agentFolder = agentStartedIt
-      ? agentFolderOf(entry.targetId, entry.downloadsFolder)
+      ? agentFolderOf(entry.targetId)
       : undefined;
     const owner =
       asked === "saveAs"
@@ -458,12 +466,20 @@ export function routeGuestDownloads(
       saveForAgentPage(entry, item, {
         folder: agentFolder,
         noteAgentDownload,
+        opening: opening?.address,
         origin,
       });
     } else {
       saveForPerson(item, origin, filename);
       onceItHasAPlace();
     }
+    opening?.becameDownload(
+      new Promise((resolve) => {
+        item.once("done", () => {
+          resolve();
+        });
+      }),
+    );
   });
 }
 
@@ -494,10 +510,13 @@ function saveForAgentPage(
   {
     folder,
     noteAgentDownload,
+    opening,
     origin,
   }: {
     folder: string;
     noteAgentDownload: typeof notePageDownload;
+    /** The address the page was asked for at, where it is this file. */
+    opening: string | undefined;
     origin: DownloadOrigin;
   },
 ) {
@@ -515,10 +534,14 @@ function saveForAgentPage(
   saveAt(item, savePath);
   trackDownload(item, savePath, { agent: true, origin });
   const id = crypto.randomUUID();
-  noteAgentDownload(entry.targetId, id, { path: savePath, state: "running" });
+  const download = {
+    ...(opening === undefined ? {} : { opening }),
+    path: savePath,
+  };
+  noteAgentDownload(entry.targetId, id, { ...download, state: "running" });
   item.once("done", (_event, state) => {
     noteAgentDownload(entry.targetId, id, {
-      path: savePath,
+      ...download,
       state:
         state === "completed"
           ? "completed"

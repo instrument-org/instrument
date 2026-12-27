@@ -14,13 +14,13 @@ import { noteAgentWork } from "@/electron-main/browser-view/agent-work";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { listCaptures } from "@/electron-main/browser-view/page-capture";
 import { isScheduledRunUnderWay } from "@/electron-main/lib/agent-facts";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import {
   agentPageInNamedGroup,
   agentPageOpen,
   chatGroupGiven,
   groupsWorkedIn,
   tablessPagePlace,
-  workingTabsOf,
 } from "@/electron-main/stores/workspace/agent-page-opens";
 import { agentGroupChange } from "@/electron-main/stores/workspace/agent-group-changes";
 import {
@@ -60,6 +60,7 @@ import {
 import { askWindowTabs } from "@/electron-main/windows/ask-window-tabs";
 import { pageHostId } from "@/electron-main/windows/page-host";
 import {
+  AbsolutePathSchema,
   type AgentTabs,
   browserTargetOrNull,
   type ChatId,
@@ -133,6 +134,9 @@ async function act(
   if (page !== undefined && action.kind === "restore") {
     return { answer: { tabId: page.tabId, targetId: page.targetId } };
   }
+  if (action.kind === "restore") {
+    return onceItsPageIsUp(await actOnTabs(ask, { isWindowOpen, signal }));
+  }
   const isWorkedInNow = action.kind === "bringAcross";
   const given =
     isWindowOpen || isWorkedInNow
@@ -154,6 +158,30 @@ async function act(
     takeTabsBack();
   }
   return came;
+}
+
+/**
+ * What a page tab's `restore` came to, answered once the guest it brings
+ * back has attached, so the agent's next command finds it. Asking the
+ * browser for a guest already on its way waits for that one.
+ */
+async function onceItsPageIsUp(
+  came: Awaited<ReturnType<AgentTabs["act"]>>,
+): ReturnType<AgentTabs["act"]> {
+  const targetId =
+    "answer" in came ? parseBrowserTargetId(came.answer.targetId ?? "") : null;
+  if (targetId === null) {
+    return came;
+  }
+  return getBrowserViewManager()
+    .browser.createTarget(
+      targetId,
+      AbsolutePathSchema.parse(browserSessionDir()),
+    )
+    .then(
+      () => came,
+      () => ({ refused: "its page did not come back." }),
+    );
 }
 
 /** An act on tabs that each have one, by main or by a window. */
@@ -259,10 +287,7 @@ function askOf(
   { action, chatId, deadline, file }: TabAsk,
   contents: WebContents,
 ): Omit<AgentTabAsk, "id"> {
-  const chatTab =
-    chatId === undefined
-      ? undefined
-      : workingTabOf(keptGroupsTabs(), chatId, groupsWorkedInBy(chatId))?.id;
+  const chatTab = chatId === undefined ? undefined : agentChatTab(chatId)?.id;
   return {
     action,
     ...(chatId === undefined ? {} : { chatId }),
@@ -381,28 +406,9 @@ function placeWithGroup(
   return place();
 }
 
-/**
- * The tab each chat's agent works from, as main reads it (`workingTabsOf`),
- * by chat, for every chat with one: what the host reads `chatTabOf` from,
- * which an ask a window answers carries.
- */
-export function agentChatTabs(): Record<string, string> {
-  const once = (read: (group: string) => boolean) => {
-    const answers = new Map<string, boolean>();
-    return (group: string) => {
-      const known = answers.get(group);
-      if (known !== undefined) {
-        return known;
-      }
-      const answer = read(group);
-      answers.set(group, answer);
-      return answer;
-    };
-  };
-  return workingTabsOf(keptGroupsTabs(), {
-    isInClosedWindow: once(isGroupInClosedWindow),
-    isOpen: once(isWorkedIn),
-  });
+/** The tab a chat's agent works from, in one of the groups it works in; none for a chat with no tab in any. */
+export function agentChatTab(chat: ChatId) {
+  return workingTabOf(keptGroupsTabs(), chat, groupsWorkedInBy(chat));
 }
 
 /** The acts main does itself, whether or not a window is open (`agentTabs`). */
@@ -672,7 +678,10 @@ function groupsWorkedInBy(chat: ChatId | undefined) {
  * a group only a window closed to come back lists, where the page waits for
  * a window to show the group, else the one `hostWindowForGroup` picks.
  */
-function guestHostOf(group: string | undefined, chat: string | undefined) {
+export function guestHostOf(
+  group: string | undefined,
+  chat: string | undefined,
+) {
   return (
     (group !== undefined && isGroupInClosedWindow(group)
       ? pageHostId()

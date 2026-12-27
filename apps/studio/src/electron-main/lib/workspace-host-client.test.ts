@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * passes it along, so the tabs alone stand for all of it.
  */
 const fullState = {
-  tabs: { tabOfChat: {}, tabless: [], windowOfChat: { "chat-a": 1 } },
+  tabs: { tabless: [] },
 } satisfies Partial<MainState> as never;
 
 // Only what the client reads of the package, loaded once, here, where no
@@ -123,6 +123,14 @@ const ONE_OF_EACH = {
     path: "/downloads/a.pdf",
     state: "running",
     type: "notePageDownload",
+  },
+  notePageKept: {
+    // Ids the client only passes along.
+    ...({
+      by: { chatId: "chat-a", sessionId: "session" },
+      tabId: "tab",
+    } as unknown as Pick<InboxMessageOf<"notePageKept">, "by" | "tabId">),
+    type: "notePageKept",
   },
   notePageOpenedTab: {
     from: page,

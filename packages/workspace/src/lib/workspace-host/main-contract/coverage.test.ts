@@ -6,7 +6,6 @@ import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { StoreId } from "../../../schemas/store-id";
 import { type WorkspaceConfig } from "../../../types";
 import { createSnapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
@@ -237,7 +236,6 @@ const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
   "hostedLimiter.acquire": [{ key: "" }],
   reportUnseenError: ["error", {}],
   "storedDefaultModel.save": ["model", {}],
-  "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
 };
 
 /** Whether `at` is a model cache's, which the host reads from its own files beside this config (`loadModelCaches`). */

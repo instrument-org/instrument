@@ -3,7 +3,7 @@ import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { outcomeOfAsk, tabMembersIn } from "./tab-service";
-import { tablessPages } from "./tabless-pages";
+import { keepTablessPage, tablessPages } from "./tabless-pages";
 
 /** The groups every window shares, as main keeps them. */
 const kept = vi.hoisted(() => ({ groups: {} as Record<string, unknown> }));
@@ -79,7 +79,7 @@ beforeEach(() => {
 
 describe("a page an agent opened with no tab", () => {
   it("is listed as its chat's, a page tab in no group, until its guest goes", () => {
-    tablessPages.keep({ chatId, tabId, url });
+    keepTablessPage({ chatId, tabId, url });
 
     expect(tablessPages.list()).toEqual([{ chatId, tabId, targetId: tabId }]);
     expect(kept.groups["tab-groups.v4/-"]).toMatchObject({
@@ -93,7 +93,7 @@ describe("a page an agent opened with no tab", () => {
   });
 
   it("stays as its guest goes once it has its group", () => {
-    tablessPages.keep({ chatId, tabId, url });
+    keepTablessPage({ chatId, tabId, url });
     change({
       args: [{ ask: { chatTab: "chat-tab", agent: "work" }, id: tabId }],
       op: "adoptPageBesideChat",

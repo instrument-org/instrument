@@ -1,6 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { type BrowserTargetId } from "../../types";
+import { type AgentSession, type BrowserTargetId } from "../../types";
 import { getDownloadsDir } from "../chat-dir-utils";
 import { shellPath } from "../shell-path";
 import { actsIn, pagesOfActedTabs, tabOfPage } from "../tab-activity";
@@ -10,6 +10,8 @@ import { workDir } from "../work-dir";
 interface PageDownload {
   /** The tab whose page started it, by the id agents name it by where a command or list named it, else the page's. */
   from: string;
+  /** The address of a page that is not kept, the file being all there was at it: what its line names in place of the tab. */
+  opening?: string;
   /** Where it is saved, as the agent's shell names it. */
   path: string;
   state: "canceled" | "completed" | "failed" | "running";
@@ -61,23 +63,40 @@ export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
 /**
  * A download a page an agent drives started, saved at `path` in the chat's
  * downloads folder (`agentDownloadsFolders`): kept for the next result of the
- * session that last acted in the tab, once as it begins and again as it
- * ends, each told once. `id` is the app's for the download, which ties its
- * end to its beginning.
+ * session that last acted in the tab, or that its page was opened for
+ * (`by`), once as it begins and again as it ends, each told once. `id` is
+ * the app's for the download, which ties its end to its beginning.
+ * `opening` is the address of a page that is not kept
+ * (`PageDownload.opening`).
  */
 export function notePageDownload(
   from: BrowserTargetId,
   id: string,
-  { path, state }: { path: string; state: PageDownload["state"] },
+  {
+    by,
+    opening,
+    path,
+    state,
+  }: {
+    by?: AgentSession;
+    opening?: string;
+    path: string;
+    state: PageDownload["state"];
+  },
 ): void {
   const tabId = tabOfPage(from);
-  const [driver] = actsIn(tabId);
+  const driver = actsIn(tabId)[0] ?? by;
   if (!driver) {
     return;
   }
   const downloads =
     owed.get(driver.sessionId) ?? new Map<string, PageDownload>();
-  downloads.set(id, { from: tabId, path: shellPath(path), state });
+  downloads.set(id, {
+    from: tabId,
+    ...(opening === undefined ? {} : { opening }),
+    path: shellPath(path),
+    state,
+  });
   owed.set(driver.sessionId, downloads);
 }
 
@@ -99,23 +118,24 @@ export function pageDownloadsNote({
   return `${downloads.map((download) => pageDownloadLine(download)).join("\n")}\n`;
 }
 
-/** A download's line, its page named by the id agents name its tab by (`from`). */
+/** A download's line, its page named by the id agents name its tab by (`from`), or by its address where it is not kept. */
 function pageDownloadLine({
   from,
+  opening,
   path,
   state,
-}: Omit<PageDownload, "from"> & { from: string }): string {
+}: PageDownload): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   switch (state) {
     case "canceled":
     case "failed": {
-      return `The download of ${name} the page in tab ${from} started ${state === "canceled" ? "was canceled" : "failed"}.`;
+      return `The download of ${name} ${opening === undefined ? `the page in tab ${from} started` : `from ${opening}`} ${state === "canceled" ? "was canceled" : "failed"}.`;
     }
     case "completed": {
-      return `The page in tab ${from} downloaded ${name} to ${path}.`;
+      return `${opening ?? `The page in tab ${from}`} downloaded ${name} to ${path}.`;
     }
     case "running": {
-      return `The page in tab ${from} is downloading ${name} to ${path}; the file is incomplete until a later result says it finished.`;
+      return `${opening ?? `The page in tab ${from}`} is downloading ${name} to ${path}; the file is incomplete until a later result says it finished.`;
     }
   }
 }

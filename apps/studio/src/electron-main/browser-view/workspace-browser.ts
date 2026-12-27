@@ -13,6 +13,7 @@ import path from "node:path";
 import { followHost } from "../lib/follow-host";
 import { workspaceWorkFoldersDir } from "../lib/get-workspace-folder";
 import { postToHost } from "../lib/tell-host";
+import { sessionOfPage } from "./page-sessions";
 
 /**
  * What the in-app browser tells and asks the running workspace of the
@@ -56,9 +57,9 @@ export function followAgentDownloadsFolders(): void {
 
 /**
  * The downloads folder of the chat whose session last acted in the tab a
- * page draws, or while the workspace has named none, the folder the page was
- * made with (`madeWith`), made where it is missing, where a download the
- * agent's own click or navigation started goes. Undefined for a page no
+ * page draws, or while the workspace has named none, of the one the page was
+ * opened for (`sessionOfPage`), made where it is missing, where a download
+ * the agent's own click or navigation started goes. Undefined for a page no
  * session acted in, whose downloads are the person's, and for a folder reached through a
  * link or that cannot be made, whose download goes to the person's place
  * too: the browser saves there as the app, outside every sandbox, and a
@@ -67,10 +68,10 @@ export function followAgentDownloadsFolders(): void {
  */
 export function agentDownloadsFolder(
   targetId: BrowserTargetId,
-  madeWith: null | string = null,
 ): string | undefined {
-  const folder = agentDownloadsFolders.get(targetId) ?? madeWith;
-  if (folder === null) {
+  const folder =
+    agentDownloadsFolders.get(targetId) ?? sessionOfPage(targetId)?.downloadsTo;
+  if (folder === undefined) {
     return undefined;
   }
   try {
@@ -101,24 +102,42 @@ export function notePersonUsedTab(
   });
 }
 
-/** A page asked for a window of its own, which the app opened as the tab `tabId`. */
+/** A page asked for a window of its own, which the app opened as the tab `tabId`, or keeps with no tab (`noTab`). */
 export function notePageOpenedTab(
   from: BrowserTargetId,
-  { tabId, url }: { tabId: string; url: string },
+  opened: { noTab?: true; tabId: string; url: string },
 ): void {
-  postToHost({ from, tabId, type: "notePageOpenedTab", url });
+  const by = sessionOfPage(from)?.by;
+  postToHost({
+    ...(by === undefined ? {} : { by }),
+    from,
+    ...opened,
+    type: "notePageOpenedTab",
+  });
 }
 
-/** A download a page an agent drives started at `path`, or ended; `id` ties its end to its beginning. */
+/**
+ * A download a page an agent drives started at `path`, or ended; `id` ties
+ * its end to its beginning. `opening` is the address the page was asked for
+ * at, where the file is all there was at it.
+ */
 export function notePageDownload(
   from: BrowserTargetId,
   id: string,
-  {
-    path: file,
-    state,
-  }: { path: string; state: "canceled" | "completed" | "failed" | "running" },
+  download: {
+    opening?: string;
+    path: string;
+    state: "canceled" | "completed" | "failed" | "running";
+  },
 ): void {
-  postToHost({ from, id, path: file, state, type: "notePageDownload" });
+  const by = sessionOfPage(from)?.by;
+  postToHost({
+    ...(by === undefined ? {} : { by }),
+    from,
+    id,
+    ...download,
+    type: "notePageDownload",
+  });
 }
 
 /** A picker the page in tab `from` was refused while an agent drove it. */

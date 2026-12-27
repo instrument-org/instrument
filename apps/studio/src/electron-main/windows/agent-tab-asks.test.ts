@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
-import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
+import { keepTablessPage } from "@/electron-main/stores/workspace/tabless-pages";
 
 import { agentTabs } from "./agent-tab-asks";
 
@@ -32,6 +32,8 @@ const main = vi.hoisted(() => ({
   /** The page of the open window that hears agents, where one is open. */
   page: undefined as WindowPage | undefined,
   pageText: "",
+  /** What a page's guest coming up settles as. */
+  pageUp: () => Promise.resolve(),
 }));
 
 /** A window's page, as main sends to it: what it was told, answered by a test. */
@@ -83,6 +85,9 @@ vi.mock("electron", async () => {
     webContents: { fromId: () => undefined },
   };
 });
+vi.mock("@/electron-main/lib/main-place", () => ({
+  browserSessionDir: () => process.cwd(),
+}));
 vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
   isGroupInClosedWindow: () => false,
   isGroupWaitingForWindow: () => false,
@@ -132,6 +137,7 @@ vi.mock("@/electron-main/browser-view/page-capture", () => ({
 }));
 vi.mock("@/electron-main/browser-view/manager", () => ({
   getBrowserViewManager: () => ({
+    browser: { createTarget: () => main.pageUp() },
     onTargetDestroyed: () => () => {},
     pageLoaded: () => Promise.resolve(),
     readPageText: () => Promise.resolve(main.pageText),
@@ -174,7 +180,7 @@ beforeEach(() => {
       ],
     },
   };
-  tablessPages.keep({
+  keepTablessPage({
     chatId,
     tabId: page,
     url: "https://example.com/menu",
@@ -292,6 +298,52 @@ it("gives a page an agent works in its tab, which it keeps though the window nev
 
   await expect(came).resolves.toEqual({ noAnswer: true });
   expect(chatsTabs(main.groups)).toEqual(["chat-tab", page]);
+});
+
+describe("bringing back a tab's page that was unloaded", () => {
+  const restored = StoreId.newTabId();
+  const restore = () => {
+    main.groups = {
+      "tab-groups.v4/group:a": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              { id: restored, kind: "page", url: "https://example.com/menu" },
+            ],
+            up: restored,
+          },
+        ],
+      },
+    };
+    return agentTabs.act(ask({ kind: "restore", tabId: restored }));
+  };
+
+  it("answers once its page is up", async () => {
+    let up: () => void = () => {};
+    main.pageUp = () =>
+      new Promise((resolve) => {
+        up = resolve;
+      });
+    const answered = vi.fn();
+    const came = restore().then(answered);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(answered).not.toHaveBeenCalled();
+    up();
+    await came;
+
+    expect(answered).toHaveBeenCalledWith({
+      answer: { tabId: restored, targetId: restored },
+    });
+  });
+
+  it("is refused where its page does not come up", async () => {
+    main.pageUp = () => Promise.reject(new Error("The window closed"));
+
+    await expect(restore()).resolves.toEqual({
+      refused: "its page did not come back.",
+    });
+  });
 });
 
 it("does nothing main can do itself once stopped", async () => {

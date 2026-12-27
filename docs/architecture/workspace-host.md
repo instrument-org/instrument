@@ -39,7 +39,7 @@ A run that does not answer `hello` in a minute, or `start` in 2 minutes, is kill
 
 ## Main's state and the inbox
 
-The workspace reads some of main's state synchronously: the connections main signs in to (Instrument's, with the sign-in's token, and Claude Code's accounts) and the accounts signed out, preferences and flags, which chat drives which tab, the browser's guests, how much each app is used and the style macOS gives apps' icons. The host keeps a copy (`MainState`): main sends each run all of it first and then each change (`mainStateChanged`), and the config the host runs on answers those reads from the copy (`mirror` in `CROSSINGS`).
+The workspace reads some of main's state synchronously: the connections main signs in to (Instrument's, with the sign-in's token, and Claude Code's accounts) and the accounts signed out, preferences and flags, the pages agents have with no tab, the browser's guests, how much each app is used and the style macOS gives apps' icons. The host keeps a copy (`MainState`): main sends each run all of it first and then each change (`mainStateChanged`), and the config the host runs on answers those reads from the copy (`mirror` in `CROSSINGS`).
 
 Main's time zone goes the same way. Chromium follows a change of the system's zone in main and not in a utility process, so main reads its zone again as the computer wakes, as a window comes to the front and once a minute, and the host, told a zone other than its own, reads its zone again by setting `TZ` and deleting it (`followTimeZone` in [`time-zone.ts`](../../packages/workspace/src/lib/workspace-host/main-state/time-zone.ts)). Each shell command carries the host's zone to the shell's process, which takes it the same way, so the shell's `TZ` and the programs it starts follow too.
 
@@ -79,6 +79,7 @@ A run that ends is followed by the next after 1, 5 and then 15 seconds, up to th
 When a run ends:
 
 - A call in flight on it fails with `LinkClosedError` and is never made again, since most calls are not idempotent. A send of a draft a phone asked for is made once more on the next run (`againOnNextRun`), since a message sent twice for one draft is written once ([drafts.md](drafts.md)). The launch's upgrades, each step idempotent, are the other exception: a step the run ended under throws that on, and the upgrades are made again, once, on the next run, so a chat on its database alone stays out of the list. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
+- A page an agent was opening closes, and so does a blank one that never went to an address, since only that run knew of either; one an open answered with is its chat's, and stays ([in-app browser](in-app-browser.md)).
 - Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again.
 - Main ends the process trees the run started (`processes.treeStarted`) and its shells.
 - The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.
@@ -104,23 +105,23 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (77 rows). |
+| `call` | host to main | Answered once by main (76 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (6 rows: the browser's events, four of the copier's and the browser coming back from a sign-in to an app). |
-| `notice` | host to main | Told one way through the notice lane (15 rows). |
-| `mirror` | main to host | Read synchronously from the host's copy of main's state (27 functions). |
+| `notice` | host to main | Told one way through the notice lane (13 rows). |
+| `mirror` | main to host | Read synchronously from the host's copy of main's state (25 functions). |
 | `host` | none | Answered in the host from its start, its own reads of the system and its own files (the model caches and routes, and the apps' keys, sign-ins and connections, among them), and the web search it makes of what main hands it for each (38 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 97 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 96 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
-| `electron` | 46 | Only Electron's main process has it: the in-app browser's views and sessions (22 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
+| `electron` | 46 | Only Electron's main process has it: the in-app browser's views and sessions and the pages agents open with no tab (22 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
 | `secret` | 6 | A credential main keeps encrypted: the Instrument account, its state and the connection made of its token, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
-| `main-store` | 17 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the tabless pages and setup guides, the person's history and bookmarks, the workspace's layout marks, main's log. |
+| `main-store` | 16 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the setup guides, the person's history and bookmarks, the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |
 | `person` | 3 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, and a permission macOS asks on the app's behalf. |
 | `studio-code` | 7 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names, the installed Mac apps, our API's sign-in setup, and Claude Code's sign-ins, whether main has read them yet, and their usage. Each is asked rarely, and a host without the app goes without them. |

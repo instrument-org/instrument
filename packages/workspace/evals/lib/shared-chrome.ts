@@ -514,8 +514,6 @@ export async function launchSharedChrome(
     },
     browser: (base) => ({
       ...base,
-      closeTarget: (targetId) => remove(targetId),
-      createTarget: (targetId) => ensure(targetId),
       discardTarget: (targetId) => remove(targetId),
       getTargetAddress: (targetId) => pages.get(targetId)?.url,
       getTargetMeta: (targetId) =>

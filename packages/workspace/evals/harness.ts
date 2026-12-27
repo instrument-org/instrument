@@ -1240,6 +1240,7 @@ export async function buildEvalWorkspace(
       }),
       bookmarks: standInWindow.bookmarks,
       windowCamera: standInWindow.camera,
+      pages: standInWindow.pages,
       tablessPages: standInWindow.tablessPages,
       tabs: standInWindow.agentTabs,
       readPersonHistory: readSeededHistory,

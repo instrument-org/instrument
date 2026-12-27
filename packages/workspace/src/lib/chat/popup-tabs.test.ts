@@ -1,13 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { noteTabCommand, noteTabPages, takePopups } from "../tab-activity";
-import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { notePageOpenedTab } from "./popup-tabs";
-import { tablessPagesOf } from "./window-tab";
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
 vi.mock(import("./chat-tabs"), async (importOriginal) => ({
@@ -17,12 +14,26 @@ vi.mock(import("./chat-tabs"), async (importOriginal) => ({
     return Promise.resolve();
   },
 }));
+// The pages whose clock was started.
+const clocked = vi.hoisted(() => [] as string[]);
+vi.mock(import("../workspace-ref"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getWorkspaceRef: () =>
+    // Only the clock is reached of the workspace here.
+    ({
+      registerBrowserTarget: (targetId: string) => clocked.push(targetId),
+    }) as never,
+}));
 vi.mock(import("./tab-cap"), async (importOriginal) => ({
   ...(await importOriginal()),
   closeTabsOverCap: () => Promise.resolve(),
 }));
 
 const CHAT = ChatIdSchema.parse("2026-11-27-popups");
+
+beforeEach(() => {
+  opened.length = 0;
+});
 
 describe("a popup a page opened", () => {
   it("is the work of the session that drove its tab, from the page that draws the tab now", () => {
@@ -47,32 +58,29 @@ describe("a popup a page opened", () => {
     expect(opened).toEqual([{ id: popup, session }]);
   });
 
-  // With a tab of the chat's in a group, the window opens the popup behind it.
-  it.each([
-    { chatTab: undefined, kept: true },
-    { chatTab: "tab_chat", kept: false },
-  ])(
-    "from a page with no tab is kept with none while the chat is in no group ($kept)",
-    ({ chatTab, kept }) => {
-      const before = getWorkspaceConfig();
-      const { tablessPages } = createTablessPagesHost();
-      setWorkspaceConfig({ ...before, chatTabOf: () => chatTab, tablessPages });
-      const opener = StoreId.newTabId();
-      tablessPages.keep({ chatId: CHAT, tabId: opener, url: "" });
-      noteTabCommand(
-        { tabId: opener, targetId: browserTargetOf(opener) },
-        { chatId: CHAT, sessionId: StoreId.newSessionId() },
-      );
-      const popup = StoreId.newTabId();
+  it("is the work of the session its page was opened for, while none has acted there, and has a clock where it has no tab", () => {
+    const by = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+    const from = browserTargetOf(StoreId.newTabId());
+    const [inTab, withNone] = [StoreId.newTabId(), StoreId.newTabId()];
+    const url = "https://example.com/";
 
-      notePageOpenedTab(browserTargetOf(opener), {
-        tabId: popup,
-        url: "https://example.com/",
-      });
+    notePageOpenedTab(from, { by, tabId: inTab, url });
+    notePageOpenedTab(from, { by, noTab: true, tabId: withNone, url });
 
-      const pages = tablessPagesOf(CHAT).map((page) => page.tabId);
-      setWorkspaceConfig(before);
-      expect(pages).toEqual(kept ? [opener, popup] : [opener]);
-    },
-  );
+    expect(takePopups(by.sessionId).map(({ tabId }) => tabId)).toEqual([
+      inTab,
+      withNone,
+    ]);
+    expect(opened.map(({ id }) => id)).toEqual([inTab, withNone]);
+    expect(clocked).toEqual([withNone]);
+  });
+
+  it("is the person's where its page is no session's", () => {
+    notePageOpenedTab(browserTargetOf(StoreId.newTabId()), {
+      tabId: StoreId.newTabId(),
+      url: "https://example.com/",
+    });
+
+    expect(opened).toEqual([]);
+  });
 });

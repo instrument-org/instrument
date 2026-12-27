@@ -4,7 +4,11 @@ import type {
 } from "@instrument-org/workspace/electron";
 import type { Session, WebContents } from "electron";
 
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import {
+  browserTargetOf,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/electron";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -24,6 +28,7 @@ import {
 } from "./downloads";
 import { type BrowserEntry, createEntry } from "./entry";
 import { type GuestRecord } from "./guest-registry";
+import { notePageOpening, notePageSession } from "./page-sessions";
 import {
   agentDownloadsFolder,
   followAgentDownloadsFolders,
@@ -110,6 +115,11 @@ vi.mock("@/electron-main/stores/workspace/downloads", () => ({
 }));
 
 const TARGET_ID = browserTargetOf(StoreId.newTabId());
+/** The session of a chat a page is opened for. */
+const SESSION = {
+  chatId: ChatIdSchema.parse("2026-12-01-read-the-menu"),
+  sessionId: StoreId.newSessionId(),
+};
 
 beforeEach(() => {
   home.dir = fs.mkdtempSync(path.join(os.tmpdir(), "downloads-test-"));
@@ -1268,14 +1278,10 @@ describe("a download right after an agent's command, in the folder the workspace
     );
   });
 
-  it("lands in the folder the page was made with, before the workspace names one", () => {
+  it("lands in the folder of the session the page was opened for, before the workspace names one", () => {
     const folder = path.join(home.dir, "work", "chat", "downloads");
-    const entry = createEntry({
-      downloadsFolder: folder,
-      partitionDir: "/tmp/partition" as AbsolutePath,
-      targetId: browserTargetOf(StoreId.newTabId()),
-    });
-    entry.webContents = { id: ++webContentsCounter } as WebContents;
+    const entry = makeEntry(browserTargetOf(StoreId.newTabId()));
+    notePageSession(entry.targetId, { by: SESSION, downloadsTo: folder });
     entry.lastAgentCommandAt = Date.now();
     const { session, trigger } = makeSession();
     routeGuestDownloads(
@@ -1535,6 +1541,73 @@ describe("a download that was all a page's first navigation did", () => {
     trigger(makeFakeItem(), entry);
 
     expect(pageBecameDownload).not.toHaveBeenCalled();
+  });
+});
+
+describe("a page an agent asked for at an address", () => {
+  /** A page sent to its address a minute ago, showing `shown` as a download starts in it. */
+  function opened(shown: string) {
+    const folder = path.join(home.dir, "work", "chat", "downloads");
+    const entry = makeEntry(browserTargetOf(StoreId.newTabId()));
+    entry.lastAgentCommandAt = Date.now() - 60_000;
+    const becameDownload = vi.fn();
+    const address = "https://example.com/latest";
+    const stop = notePageOpening(entry.targetId, { address, becameDownload });
+    const noted: unknown[] = [];
+    const { session, trigger } = makeSession();
+    routeGuestDownloads(
+      session,
+      lookupIn(new Map([[entry.targetId, entry]]), [
+        {
+          ...recordOf(entry, { committed: true }),
+          mainDocument: {
+            committedAt: 0,
+            id: 1,
+            isChallenge: false,
+            status: 200,
+            url: shown,
+          },
+        },
+      ]),
+      {
+        agentFolderOf: () => folder,
+        noteAgentDownload: (_from, _id, download) => {
+          noted.push(download);
+        },
+      },
+    );
+
+    const item = makeFakeItem();
+    trigger(item, entry);
+    stop();
+    return { address, becameDownload, folder, item, noted };
+  }
+
+  it("is the agent's download however long its server took, and says so to what opened it", async () => {
+    // The document a guest is made with.
+    const { address, becameDownload, folder, item, noted } =
+      opened("about:blank");
+    const ended = vi.fn();
+    void becameDownload.mock.calls[0]?.[0].then(ended);
+    await Promise.resolve();
+    expect(ended).not.toHaveBeenCalled();
+    item.emit("done", {}, "completed");
+    await vi.waitFor(() => {
+      expect(ended).toHaveBeenCalled();
+    });
+
+    const savedAt = path.join(folder, "report.pdf");
+    expect(noted).toEqual([
+      { opening: address, path: savedAt, state: "running" },
+      { opening: address, path: savedAt, state: "completed" },
+    ]);
+  });
+
+  it("is a page like any once it has come up, whatever it downloads as it loads", () => {
+    const { becameDownload, noted } = opened("https://example.com/latest");
+
+    expect(becameDownload).not.toHaveBeenCalled();
+    expect(noted).toEqual([]);
   });
 });
 

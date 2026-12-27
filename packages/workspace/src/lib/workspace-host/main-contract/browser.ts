@@ -38,9 +38,7 @@ export function browserFromMain(
         void browser.capture.release(...args);
       },
     },
-    closeTarget: browser.closeTarget,
     contentBlocking: browser.contentBlocking,
-    createTarget: browser.createTarget,
     discardTarget: browser.discardTarget,
     events: async (targetId, signal, options) => {
       try {

@@ -111,6 +111,29 @@ describe("a download a page an agent drives starts", () => {
     expect(told(session)?.replace(tab, "<tab>")).toContain(line);
   });
 
+  it.each([
+    ["running", "https://example.com/latest is downloading report.csv to "],
+    ["completed", "https://example.com/latest downloaded report.csv to "],
+    [
+      "failed",
+      "The download of report.csv from https://example.com/latest failed.",
+    ],
+  ] as const)(
+    "is told, %s, to the session a page that is not kept was opened for, by its address",
+    (state, line) => {
+      const by = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+
+      notePageDownload(newTab(), "d1", {
+        by,
+        opening: "https://example.com/latest",
+        path: "/w/downloads/report.csv",
+        state,
+      });
+
+      expect(told(by.sessionId)).toContain(line);
+    },
+  );
+
   it("tells nobody of a tab no session acted in", () => {
     const session = StoreId.newSessionId();
     notePageDownload(newTab(), "d1", { path: "/x.csv", state: "completed" });

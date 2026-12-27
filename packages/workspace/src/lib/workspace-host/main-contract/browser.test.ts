@@ -66,19 +66,11 @@ function makeConfig() {
       Promise.resolve({ method, params, result: { value: "page text" } }),
   );
   const browser: BrowserConfig = {
-    closeTarget: (target) => {
-      told.push({ closeTarget: target });
-      return Promise.resolve();
-    },
     contentBlocking: (targets, blocking) =>
       Promise.resolve({
         task: blocking ?? targets.length > 0,
         workspace: true,
       }),
-    createTarget: (target, partition, host, restoreUrl) => {
-      told.push({ createTarget: [target, partition, host, restoreUrl] });
-      return Promise.resolve();
-    },
     discardTarget: (target) => {
       told.push({ discardTarget: target });
       return Promise.resolve();
@@ -201,7 +193,6 @@ describe("the in-app browser across a port", () => {
   it("answers each call as main does", async () => {
     const { browser, config, guest, told } = makeConfig();
     const { host } = linked(config);
-    const window = { take: "parked", webContentsId: 7 } as const;
 
     for (const [asked, inProcess] of [
       [
@@ -238,26 +229,13 @@ describe("the in-app browser across a port", () => {
       expect(await asked).toEqual(await inProcess);
     }
 
-    await host.createTarget(
-      targetId,
-      partitionDir,
-      window,
-      "https://example.com/",
-    );
-    await host.createTarget(otherTarget, partitionDir);
     await host.setAgentFileRoots(targetId, [TASK]);
     await host.setAgentFileRoots(targetId, null);
     await host.discardTarget(targetId);
-    await host.closeTarget(targetId);
     expect(told).toEqual([
-      {
-        createTarget: [targetId, partitionDir, window, "https://example.com/"],
-      },
-      { createTarget: [otherTarget, partitionDir, undefined, undefined] },
       { setAgentFileRoots: [targetId, [TASK]] },
       { setAgentFileRoots: [targetId, null] },
       { discardTarget: targetId },
-      { closeTarget: targetId },
     ]);
   });
 

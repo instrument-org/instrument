@@ -1,152 +1,96 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  frontWindow: 1 as number | undefined,
-  kept: new Set<(file: string, key: string) => void>(),
+  kept: new Set<(file: string) => void>(),
+  pages: [] as string[],
   reads: 0,
-  tabOfChat: {} as Record<string, string>,
-  windows: new Set<() => void>(),
 }));
 
 vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
-  onKeptStateSet: (listener: (file: string, key: string) => void) => {
+  onKeptStateSet: (listener: (file: string) => void) => {
     state.kept.add(listener);
     return () => state.kept.delete(listener);
   },
-  PHONE_CHATS_KEY: "phone-chats.v1",
 }));
 vi.mock("@/electron-main/stores/workspace/tabless-pages", () => ({
-  tablessPages: { list: () => [] },
-}));
-vi.mock("@/electron-main/windows/agent-tab-asks", () => ({
-  agentChatTabs: () => ({ ...state.tabOfChat }),
-}));
-vi.mock("@/electron-main/windows/app-window", () => ({
-  chatWindows: () => {
-    state.reads += 1;
-    return {
-      ...(state.frontWindow === undefined
-        ? {}
-        : { frontWindow: state.frontWindow }),
-      windowOfChat: {},
-    };
-  },
-  onAppWindowsChanged: (listener: () => void) => {
-    state.windows.add(listener);
-    return () => state.windows.delete(listener);
+  tablessPages: {
+    list: () => {
+      state.reads += 1;
+      return state.pages;
+    },
   },
 }));
 
 const { tabHostState } = await import("./tab-host");
-const { APP_TABS_KEY, TAB_GROUPS_KEY } = await import("@/shared/kept-state");
 
-function keptSet(file: string, key: string) {
+function keptSet(file: string) {
   for (const listener of state.kept) {
-    listener(file, key);
+    listener(file);
   }
 }
 
-function windowsChanged() {
-  for (const listener of state.windows) {
-    listener();
-  }
-}
-
-describe("main's state of each chat's window and tab", () => {
+describe("main's state of the pages agents opened with no tab", () => {
   beforeEach(() => {
-    state.frontWindow = 1;
+    state.pages = [];
     state.reads = 0;
-    state.tabOfChat = {};
   });
 
-  it("pushes the tabs once for the changes made in one go, and only when they read otherwise", async () => {
+  it("is pushed once for the changes made in one go, and only when it reads otherwise", async () => {
     const pushed: unknown[] = [];
     const stop = tabHostState.changes((changed) => pushed.push(changed));
 
-    state.frontWindow = 2;
-    windowsChanged();
-    keptSet("window", APP_TABS_KEY);
+    state.pages = ["page-1"];
+    keptSet("groups");
+    state.pages = ["page-1", "page-2"];
+    keptSet("groups");
     await Promise.resolve();
-    windowsChanged();
-    await Promise.resolve();
-    state.tabOfChat = { "chat-a": "tab-1" };
-    keptSet("groups", "tabs/g1");
+    keptSet("groups");
     await Promise.resolve();
 
-    expect(pushed).toEqual([
-      {
-        tabs: {
-          frontWindow: 2,
-          tabOfChat: {},
-          tabless: [],
-          windowOfChat: {},
-        },
-      },
-      {
-        tabs: {
-          frontWindow: 2,
-          tabOfChat: { "chat-a": "tab-1" },
-          tabless: [],
-          windowOfChat: {},
-        },
-      },
-    ]);
+    expect(pushed).toEqual([{ tabs: { tabless: ["page-1", "page-2"] } }]);
     stop();
   });
 
-  it("tells a change against the tabs last read whole, so a run sent them mid-change hears the change undone", async () => {
+  it("is told against what was last read whole, so a run sent it mid-change hears the change undone", async () => {
     const pushed: unknown[] = [];
     const stop = tabHostState.changes((changed) => pushed.push(changed));
 
-    state.frontWindow = 2;
-    windowsChanged();
+    state.pages = ["page-1"];
+    keptSet("groups");
     const sentWhole = tabHostState.full();
-    state.frontWindow = 1;
-    windowsChanged();
+    state.pages = [];
+    keptSet("groups");
     await Promise.resolve();
 
-    expect(sentWhole.tabs.frontWindow).toBe(2);
-    expect(pushed).toEqual([
-      {
-        tabs: {
-          frontWindow: 1,
-          tabOfChat: {},
-          tabless: [],
-          windowOfChat: {},
-        },
-      },
-    ]);
+    expect(sentWhole).toEqual({ tabs: { tabless: ["page-1"] } });
+    expect(pushed).toEqual([{ tabs: { tabless: [] } }]);
     stop();
   });
 
-  it("reads again on the kept values the tabs are read from, and on no other", async () => {
+  it("is read again on a change to the kept tab groups, and to nothing else kept", async () => {
     const stop = tabHostState.changes(() => undefined);
-    const readAfter = async (change: () => void) => {
+    const readAfter = async (file: string) => {
       const before = state.reads;
-      change();
+      keptSet(file);
       await Promise.resolve();
       return state.reads - before;
     };
 
-    expect(await readAfter(() => keptSet("groups", "tabs/g1"))).toBe(1);
-    expect(await readAfter(() => keptSet("window", APP_TABS_KEY))).toBe(1);
-    expect(await readAfter(() => keptSet("window", TAB_GROUPS_KEY))).toBe(1);
-    expect(await readAfter(() => keptSet("layout", "phone-chats.v1"))).toBe(1);
-    expect(await readAfter(() => keptSet("view", "zoom.v1"))).toBe(0);
+    expect(await readAfter("groups")).toBe(1);
+    expect(await readAfter("window")).toBe(0);
     stop();
   });
 
-  it("pushes nothing once stopped, even for a change made before", async () => {
+  it("is not pushed once stopped, even for a change made before", async () => {
     const pushed: unknown[] = [];
     const stop = tabHostState.changes((changed) => pushed.push(changed));
 
-    state.frontWindow = 3;
-    windowsChanged();
+    state.pages = ["page-1"];
+    keptSet("groups");
     stop();
     await Promise.resolve();
 
     expect(pushed).toEqual([]);
-    expect(state.windows.size).toBe(0);
     expect(state.kept.size).toBe(0);
   });
 });

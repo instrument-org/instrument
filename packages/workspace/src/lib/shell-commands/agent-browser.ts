@@ -39,6 +39,7 @@ import {
   getScreenshotsDir,
 } from "../chat-dir-utils";
 import { chatPageTabs, pageTabNamed } from "../chat/chat-tabs";
+import { endOpensWith } from "../chat/open-tabless-page";
 import { bringAcrossOnInput } from "../chat/tab-bring-across";
 import {
   announceChatTab,
@@ -1583,6 +1584,12 @@ export function createAgentBrowserCommand({
     const endRequestWatch = drivesChatTabs
       ? watchRequestsOf(resolvedArgs, sessionId)
       : undefined;
+    // agent-browser's daemon asks the bridge for a new tab, and goes on once
+    // the CLI is stopped.
+    const letOpensFinish =
+      drivesChatTabs && ctx.signal
+        ? endOpensWith(sessionId, ctx.signal)
+        : undefined;
     try {
       if (downloadFile !== undefined) {
         result = await downloadThroughTab({
@@ -1653,6 +1660,7 @@ export function createAgentBrowserCommand({
       }
     } finally {
       endRequestWatch?.();
+      letOpensFinish?.();
       if (drivesChatTabs) {
         await recordDrivenTabHosts({
           callPartId,

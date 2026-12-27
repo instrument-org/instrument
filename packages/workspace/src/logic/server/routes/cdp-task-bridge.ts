@@ -2,19 +2,22 @@ import type { Protocol } from "devtools-protocol";
 
 import { WebSocket } from "ws";
 
-import { watchBrowserEvents } from "../../../lib/browser-events";
+import {
+  onTargetDestroyed,
+  watchBrowserEvents,
+} from "../../../lib/browser-events";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
 import { actOnTabs } from "../../../lib/chat/act-on-tabs";
 import {
-  keepOpenedPage,
+  closeBlankPage,
+  openBlankPage,
   openTablessPage,
+  whenPageKept,
 } from "../../../lib/chat/open-tabless-page";
-import { chatDownloadsFolder } from "../../../lib/chat/page-downloads";
 import { sessionLayout } from "../../../lib/session-layout";
 import { chatPageTabs, forgetOpenedTabs } from "../../../lib/chat/chat-tabs";
 import { liveTabTitles, tabPage } from "../../../lib/chat/tab-page";
-import { getBrowserSessionDir } from "../../../lib/chat-dir-utils";
 import { getChatState } from "../../../lib/chat-record";
 import {
   forgetTab,
@@ -28,13 +31,9 @@ import {
 } from "../../../lib/tab-activity";
 import { forgetPageRequests, notePageEvent } from "../../../lib/page-requests";
 import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
-import { StoreId } from "../../../schemas/store-id";
+import { type StoreId } from "../../../schemas/store-id";
 import { type ChatId } from "../../../schemas/chat-id";
-import {
-  type BrowserTargetId,
-  browserTargetOf,
-  type WorkspaceConfig,
-} from "../../../types";
+import { type BrowserTargetId, type WorkspaceConfig } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import {
   type CdpEventFrame,
@@ -51,11 +50,14 @@ import {
   type TargetSession,
 } from "./cdp-bridge";
 import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
+import { pageIsDownloadModelText } from "../../../model-text/commands/page-is-download-model-text";
 import { report } from "../../../lib/reporter";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
   tabId: string;
+  /** Whether the window has no tab for it, which only a page an agent opened is. */
+  tabless?: true;
   targetId: BrowserTargetId;
   /** The page's title while it has no guest, as the window keeps it. */
   title: string;
@@ -137,10 +139,11 @@ function logSharedPage({ tabId, targetId }: Tab): void {
  * with no such tab gets a blank page of its own to start in, so its first
  * `open` never takes a page someone else is on. A page the agent opens has
  * no tab in the window (`WorkspaceConfig.tablessPages`) until it is shown or the agent
- * clicks or types in it: one opened at an address is the chat's at once,
- * and a blank page, the start page or one asked for with no address,
- * becomes the chat's as it first goes somewhere (`keep`); one that never
- * does is closed with the connection. Closing one an agent
+ * clicks or types in it: one opened at an address is the chat's once it has
+ * loaded, and a blank page, the start page or one asked for with no
+ * address, becomes the chat's as it first goes somewhere (`whenPageKept`);
+ * one that never does is closed with the connection, as one still opening
+ * is. Closing one an agent
  * opened closes it; closing any other only lets go of it, since that tab is
  * the user's.
  * agent-browser refuses to close the only tab it has, so the wrapper asks
@@ -176,15 +179,20 @@ export function handleTaskCdpClient(
   /** A download setting the agent asked for, applied to every tab it attaches to. */
   let downloadBehavior: unknown;
   let closed = false;
+  /** Aborts as the connection ends, which takes back the pages still opening for it. */
+  const ended = new AbortController();
   /** Whether this connection has looked for a tab for the session to start in. */
   let started = false;
   /** The blank page the session was given to start in, until it gets a tab or closes. */
   let startTab: Tab | undefined;
   /**
-   * The blank pages this connection made that have not gone anywhere yet,
-   * each with the watch that makes it the chat's as it does.
+   * The blank pages this connection opened that have not gone anywhere yet,
+   * each with what stops the wait for it to become the chat's as it does.
    */
-  const pending = new Map<string, { stop: () => void; tab: Tab }>();
+  const pending = new Map<
+    string,
+    { stop: () => void; tab: Tab & { tabId: StoreId.Tab } }
+  >();
   // Browser-level commands and events run in arrival order; a page's own
   // commands run in their session's order, beside the others.
   let queue = Promise.resolve();
@@ -230,6 +238,7 @@ export function handleTaskCdpClient(
             .filter((tab) => !listed.some((entry) => entry.id === tab.tabId)),
           ...listed.map((tab) => ({
             tabId: tab.id,
+            ...(tab.tabless ? { tabless: true as const } : {}),
             targetId: tab.targetId,
             title: tab.title,
             url: browser.getTargetAddress(tab.targetId) ?? tab.url,
@@ -258,13 +267,7 @@ export function handleTaskCdpClient(
       askedBy: chatId,
       group: resolveChat(chatId),
     });
-    if (!("answer" in restored) || restored.answer.tabId === undefined) {
-      return false;
-    }
-    // The window opens the guest; asking here as well waits for it to
-    // attach, and asking twice for one tab makes one guest.
-    await browser.createTarget(tab.targetId, getBrowserSessionDir());
-    return true;
+    return "answer" in restored && restored.answer.tabId !== undefined;
   };
 
   const targetInfo = (
@@ -340,81 +343,57 @@ export function handleTaskCdpClient(
    * (`openTablessPage`), kept as one this session opened.
    */
   const openTab = async (address: string): Promise<string | Tab> => {
-    const opened = await openTablessPage({ chatId, sessionId, url: address });
-    return typeof opened === "string"
-      ? opened
+    const opened = await openTablessPage({
+      ...actor,
+      signal: ended.signal,
+      url: address,
+    });
+    if ("refused" in opened) {
+      return opened.refused;
+    }
+    return "download" in opened
+      ? pageIsDownloadModelText(address)
       : { ...opened, title: "", url: address };
   };
 
   /**
-   * Makes a blank page of this connection's, which becomes the chat's, still
-   * with no tab, the first time its main frame goes somewhere (`keep`), so
-   * every session can drive it.
+   * Opens a blank page of this connection's, which becomes the chat's, still
+   * with no tab, as it first goes to an address (`whenPageKept`), so it
+   * outlives the connection and every session can drive it.
    */
   const openPage = async (): Promise<string | Tab> => {
-    const tabId = StoreId.newTabId();
-    const targetId = browserTargetOf(tabId);
-    const made = await browser
-      .createTarget(
-        targetId,
-        getBrowserSessionDir(),
-        undefined,
-        undefined,
-        chatDownloadsFolder(chatId),
-      )
-      .then(() => true)
-      .catch(() => false);
-    if (!made) {
-      return "The browser did not open a page. Try again.";
+    const opened = await openBlankPage({ ...actor, signal: ended.signal });
+    if ("refused" in opened) {
+      return opened.refused;
     }
-    const tab: Tab = { tabId, targetId, title: "", url: "about:blank" };
-    const stop = watchBrowserEvents(browser, targetId, {
-      onDetach: () => {
-        pending.get(tabId)?.stop();
-        pending.delete(tabId);
-      },
-      onEvent: (method, params, frame) => {
-        if (
-          frame === undefined &&
-          method === "Page.frameNavigated" &&
-          isMainFrame(params) &&
-          frameUrl(params) !== "about:blank"
-        ) {
-          queue = queue.then(() => keep(tabId)).catch(report);
-        }
-      },
+    const { tabId, targetId } = opened;
+    const tab = { tabId, targetId, title: "", url: "about:blank" };
+    const stopWaiting = whenPageKept(tabId, (kept) => {
+      pending.get(tabId)?.stop();
+      pending.delete(tabId);
+      agentOpened.add(tabId);
+      if (startTab?.tabId === tabId) {
+        startTab = undefined;
+      }
+      // What reads which tabs the chat's agents opened comes after this one
+      // is written down as one.
+      queue = queue.then(() => kept).catch(report);
     });
-    pending.set(tabId, { stop, tab });
-    // Its navigations are what make it the chat's, whether or not the agent
-    // switches the Page domain on.
-    await browser.sendCommand(targetId, "Page.enable", {}).catch(noop);
+    const stopWatching = onTargetDestroyed(browser, targetId, () => {
+      pending.get(tabId)?.stop();
+      pending.delete(tabId);
+    });
+    pending.set(tabId, {
+      stop: () => {
+        stopWaiting();
+        stopWatching();
+      },
+      tab,
+    });
     return tab;
   };
 
-  /**
-   * Keeps a page of this connection's that went somewhere as the chat's,
-   * with no tab (`keepOpenedPage`), so it outlives the connection.
-   */
-  const keep = async (tabId: StoreId.Tab) => {
-    const waiting = pending.get(tabId);
-    if (!waiting || closed) {
-      return;
-    }
-    waiting.stop();
-    pending.delete(tabId);
-    agentOpened.add(tabId);
-    if (startTab?.tabId === tabId) {
-      startTab = undefined;
-    }
-    await keepOpenedPage({
-      chatId,
-      sessionId,
-      tabId,
-      targetId: waiting.tab.targetId,
-    });
-  };
-
-  /** Closes a page of this connection's that never got a tab: it has only its guest. */
+  /** Closes a page of this connection's that never went anywhere: it has only its guest. */
   const closePage = async (tabId: string) => {
     const waiting = pending.get(tabId);
     if (!waiting) {
@@ -422,8 +401,8 @@ export function handleTaskCdpClient(
     }
     waiting.stop();
     pending.delete(tabId);
-    forgetTab(waiting.tab.tabId);
-    await browser.closeTarget(waiting.tab.targetId).catch(noop);
+    forgetTab(tabId);
+    await closeBlankPage(waiting.tab.tabId);
   };
 
   /**
@@ -986,6 +965,7 @@ export function handleTaskCdpClient(
       return;
     }
     closed = true;
+    ended.abort();
     forgetPageRequests(sessionId);
     stopAnnouncing();
     stopClosing();
@@ -998,8 +978,7 @@ export function handleTaskCdpClient(
       entry.leavePage?.();
     }
     attached.clear();
-    // A page that never went anywhere never had a tab, and nothing else
-    // would close it.
+    // A page that never went anywhere is only this connection's.
     for (const tabId of pending.keys()) {
       void closePage(tabId);
     }
@@ -1020,12 +999,6 @@ function notYourTab({ tabId }: Tab): string {
  */
 const NO_PAGE_SESSION = "Session with given id not found";
 
-/** The address a `Page.frameNavigated` names. */
-function frameUrl(params: unknown): string | undefined {
-  const url = (params as undefined | { frame?: { url?: unknown } })?.frame?.url;
-  return typeof url === "string" ? url : undefined;
-}
-
 function isMainFrame(params: unknown): boolean {
   const frame = (params as undefined | { frame?: { parentId?: unknown } })
     ?.frame;
@@ -1036,9 +1009,11 @@ function noop() {
   // A best-effort command on a guest that may already be gone.
 }
 
-/** Whether the chat's state keeps a tab as one an agent opened: by the tab's id, or by its page's, as an earlier build kept it. */
+/** Whether an agent opened a tab: one the window has no tab for, or one the chat's state keeps, by the tab's id, or by its page's, as an earlier build kept it. */
 function isOpened(opened: ReadonlySet<string>, tab: Tab): boolean {
-  return opened.has(tab.tabId) || opened.has(tab.targetId);
+  return (
+    tab.tabless === true || opened.has(tab.tabId) || opened.has(tab.targetId)
+  );
 }
 
 function noPageYet(): string | undefined {

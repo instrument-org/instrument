@@ -204,19 +204,7 @@ const showPage = base
     });
   });
 
-/**
- * Closes a window tab's guest for good: the guest goes, and a chat holding
- * the tab is told on its next turn that its page is gone. What closing one of
- * the window's tabs means, as against hiding the panel it is drawn in.
- */
-const close = base
-  .input(z.object({ targetId: BrowserTargetIdSchema }))
-  .handler(async ({ context, input }) => {
-    await context.workspaceConfig.browser.closeTarget(input.targetId);
-  });
-
 export const browser = {
-  close,
   live: {
     agentActivity,
     inUse,

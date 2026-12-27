@@ -23,7 +23,7 @@ import { hostLoopsSeen } from "./host-loops-seen";
  * only keeps it, so the tabs alone stand for all of it.
  */
 const fullState = {
-  tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} },
+  tabs: { tabless: [] },
 } satisfies Partial<MainState> as never;
 
 // As themselves, but loaded once for the whole file: a mocked module is kept
@@ -319,7 +319,7 @@ describe("main's side of each run of the host process", () => {
 
   it("stamps each answer to a run with the batch that carries what the call changed", async () => {
     const main = await freshMain();
-    const changed = { tabs: { tabOfChat: {}, tabless: [], windowOfChat: {} } };
+    const changed = { tabs: { tabless: [] } };
     const { runs } = serveRuns(main, { changedOnAnswer: changed });
     const first = hostRun(1);
     void runs.linked(first.served);

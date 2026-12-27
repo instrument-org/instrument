@@ -1224,7 +1224,11 @@ describe("the copier, through main's client", () => {
     const chatHere = path.join(local().chatsDir, CHAT);
     const mine = path.join(chatHere, `${sessionId(1)}.${DEVICE_A}.jsonl`);
     const settings = path.join(chatHere, settingsFileName(DEVICE_A));
-    const setting = { device: DEVICE_A, session: sessionId(1), t: "set" };
+    const setting = {
+      device: DEVICE_A,
+      session: sessionId(1),
+      t: "set",
+    } as const;
     write(mine, logLine(0));
     write(
       settings,

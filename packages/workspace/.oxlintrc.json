@@ -467,6 +467,14 @@
       }
     },
     {
+      // What Studio's main process may import of the package, by the part of
+      // the workspace it belongs to.
+      "files": ["src/entries/**"],
+      "rules": {
+        "studio/named-re-exports": "error"
+      }
+    },
+    {
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",

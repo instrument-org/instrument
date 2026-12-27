@@ -3706,9 +3706,51 @@ const noInstalledValue = defineRule({
   },
 });
 
+/** The most names one entry re-exports. */
+const MOST_NAMES = 45;
+
+/**
+ * An entry of a package that holds anything but `export { name } from`: the
+ * entries are where what another package may import is read by name, one entry
+ * for each part.
+ */
+const namedReExports = defineRule({
+  create(context) {
+    return {
+      Program(node) {
+        let count = 0;
+        for (const statement of node.body) {
+          if (statement.type === "ExportNamedDeclaration" && statement.source) {
+            count += statement.specifiers.length;
+          } else {
+            context.report({ messageId: "other", node: statement });
+          }
+        }
+        if (count > MOST_NAMES) {
+          context.report({
+            data: { count: String(count), most: String(MOST_NAMES) },
+            messageId: "tooMany",
+            node,
+          });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      other:
+        'An entry is a list of `export { name } from "…"` and nothing else, so it says by name what another package may import. Write each name out where this is `export *`, and put code in a module of its own the entry re-exports from.',
+      tooMany:
+        "This entry has {{count}} names, and {{most}} is the most. Move the ones that belong to another part of the package to that part's entry.",
+    },
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
+    "named-re-exports": namedReExports,
     "native-command-helper": nativeCommandHelper,
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,

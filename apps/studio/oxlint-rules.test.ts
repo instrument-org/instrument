@@ -1396,3 +1396,32 @@ new RuleTester({
     },
   ],
 });
+
+const entryRule = plugin.rules["named-re-exports"];
+if (!entryRule) {
+  throw new Error("The plugin has no studio/named-re-exports rule");
+}
+/** An entry with `count` names, over two statements. */
+const entryOf = (count: number) => {
+  const names = Array.from({ length: count - 1 }, (_, index) => `name${index}`);
+  return `export { type First } from "./a"; export { ${names.join(", ")} } from "./b";`;
+};
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("named-re-exports", entryRule, {
+  invalid: [
+    ...[
+      `export * from "../lib/reporter";`,
+      `export * as reporter from "../lib/reporter";`,
+      `export const LIMIT = 1;`,
+      `import "../lib/reporter";`,
+    ].map((code) => ({ code, errors: [{ messageId: "other" }] })),
+    {
+      code: `import { report } from "../lib/reporter"; export { report };`,
+      errors: [{ messageId: "other" }, { messageId: "other" }],
+    },
+    { code: entryOf(46), errors: [{ messageId: "tooMany" }] },
+  ],
+  valid: [entryOf(45)],
+});

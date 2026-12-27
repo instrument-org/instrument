@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
+import { downloadToRead } from "@/electron-main/lib/cloud-download";
 import { computerFileBase as computerFileBaseUrl } from "@/electron-main/lib/computer-files";
 import {
   defaultBrowserName,
@@ -658,6 +659,7 @@ const copyFileToClipboard = base
     }
     let buffer: Buffer;
     try {
+      await downloadToRead(input.filePath);
       buffer = await fs.readFile(input.filePath);
     } catch {
       throw errors.FILE_NOT_FOUND();

@@ -91,6 +91,9 @@ const launch = (deviceId: DeviceId = DEVICE_A) =>
 
 const inUse = () => modelPicks().inUse(KIND);
 
+/** Settles once a retry under way has written all it will: `settle` runs one at a time. */
+const retried = () => modelPicks().settle();
+
 beforeEach(async () => {
   await openStore();
 });
@@ -207,6 +210,7 @@ describe("the default model as an earlier build kept it", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     vi.useRealTimers();
     await vi.waitFor(() => expect(inUse()?.model).toBe(GPT));
+    await retried();
   });
 
   it("is used, and kept as nobody's yet, while the log can't say whose it is", async () => {
@@ -235,6 +239,7 @@ describe("the default model as an earlier build kept it", () => {
     await vi.waitFor(() =>
       expect(kept()).toMatchObject({ chatModel: { app: { model: AUTO } } }),
     );
+    await retried();
     expect(inUse()?.from).toBe("app");
     expect(stored(await openStore()).pick).toBe("unset");
   });
@@ -363,6 +368,7 @@ describe("a model somebody chose", () => {
     await vi.waitFor(() =>
       expect(inUse()).toMatchObject({ from: "standIn", model: GPT }),
     );
+    await retried();
     expect(kept()).toMatchObject({ chatModel: { own, standIn } });
   });
 
@@ -407,6 +413,7 @@ describe("a model somebody chose", () => {
     await vi.waitFor(() =>
       expect(kept()).toMatchObject({ chatModel: { own: { model: GPT } } }),
     );
+    await retried();
   });
 
   it("goes to the store only as the device this computer keeps", async () => {

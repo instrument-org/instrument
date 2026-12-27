@@ -235,7 +235,7 @@ const KEPT_VALUES = 8;
  * secret store) decodes again on a later launch, and the copy is then the
  * only place its other keys and sign-ins are.
  */
-export function setAsideUndecodable(
+function setAsideUndecodable(
   file: string,
   log: { error: (...data: unknown[]) => void },
 ): void {

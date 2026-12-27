@@ -21,17 +21,22 @@ it.each([
       "product-guide-places.test.tsx",
       "product-guide.test.ts",
       "settings-index.test.ts",
+      "window-ask-imports.test.ts",
     ],
   ],
   [
     "apps/studio/src/client/components/toolbar.tsx",
     "<div />",
-    ["product-guide-places.test.tsx"],
+    ["product-guide-places.test.tsx", "window-ask-imports.test.ts"],
   ],
   [
     "apps/studio/src/client/components/toolbar.tsx",
     "<TooltipTrigger>",
-    ["icon-button-accessible-name.test.ts", "product-guide-places.test.tsx"],
+    [
+      "icon-button-accessible-name.test.ts",
+      "product-guide-places.test.tsx",
+      "window-ask-imports.test.ts",
+    ],
   ],
   [
     "apps/studio/src/electron-main/rpc/routes/a.ts",

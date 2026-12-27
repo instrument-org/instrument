@@ -7,6 +7,7 @@ import {
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { useQuery } from "@tanstack/react-query";
 import { isEqual } from "radashi";
 import { type ReactNode, useContext, useState } from "react";
@@ -78,7 +79,11 @@ export function ChatChangesNote({
     <ChangeCard
       heading={chatChangesHeading(changes)}
       hidden={byChat.length - shown.length}
-      icon={BroomIcon}
+      icon={
+        changes.every((change) => change.field === "schedule")
+          ? ClockIcon
+          : BroomIcon
+      }
       onShowMore={() => {
         setExpanded(true);
       }}

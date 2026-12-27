@@ -7,6 +7,7 @@ import path from "node:path";
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { workDir } from "./work-dir";
 import { errAsync, ResultAsync } from "neverthrow";
+import { sift } from "radashi";
 import {
   afterEach,
   beforeEach,
@@ -36,6 +37,7 @@ import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
+import { createMemoryPart } from "./create-memory-part";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
@@ -1955,6 +1957,61 @@ describe("prepareModelMessages", () => {
           // Memory is the workspace's, which every other test here shares.
           await forgetMemory(memoryDir(), "units");
           await forgetMemory(memoryDir(), "city");
+        }
+      });
+
+      /** The memory note a message sent now would carry. */
+      async function memoryNoteNow(messageId = StoreId.newMessageId()) {
+        return createMemoryPart({
+          createdAt: new Date(),
+          history: (
+            await ChatReads.history({ chatId, sessionId })
+          )._unsafeUnwrap(),
+          messageId,
+          sessionId,
+        });
+      }
+
+      // The whole note a rollover saves is on the person's newest message,
+      // which the boundary comes after.
+      it("tells memory on the turn that rolls over and not on the next message", async () => {
+        // Only the chat's own session is told memory.
+        forgetChat(chatId);
+        placeChat(chatId, sessionId);
+        await saveMemory(memoryDir(), {
+          name: "units",
+          text: "Prefers metric units.",
+        });
+        const first = userMessage("First question");
+        const note = await memoryNoteNow(first.id);
+        await save({ ...first, parts: [...first.parts, ...sift([note])] });
+        await save(userMessage("Second question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        // A message sent as the boundary is drawn reads the history then.
+        let toldAtBoundary: unknown = "no rollover";
+        const drawBoundary = ChatWrites.rollover;
+        const rollover = vi
+          .spyOn(ChatWrites, "rollover")
+          .mockImplementation((boundary) =>
+            drawBoundary(boundary).map(async () => {
+              toldAtBoundary = await memoryNoteNow();
+            }),
+          );
+
+        try {
+          const texts = modelTexts(await prepare(smallWindowModel));
+
+          expect(
+            texts.filter((text) => text.includes("Prefers metric units.")),
+          ).toHaveLength(1);
+          expect(await memoryNoteNow()).toBeUndefined();
+          expect(toldAtBoundary).toBeUndefined();
+        } finally {
+          rollover.mockRestore();
+          // Memory is the workspace's, which every other test here shares.
+          await forgetMemory(memoryDir(), "units");
         }
       });
 

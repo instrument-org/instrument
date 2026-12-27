@@ -64,6 +64,7 @@ import { siteIconDeps } from "@/electron-main/lib/app-protocol";
 import { rememberRecordedPageIcon } from "@/electron-main/lib/page-icons";
 import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
+import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { base } from "@/electron-main/rpc/base";
 import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -87,6 +88,47 @@ import { z } from "zod";
 function currentTargets(webContentsId: number): BrowserGuestTarget[] {
   return getBrowserViewManager().getTargets(webContentsId);
 }
+
+/**
+ * Opens the guest of a tab the window draws with none, or sends one to an
+ * address (`openTabGuest`), mounted in the window that asked. The guest may
+ * not exist yet when the click happens, so the address comes with the open
+ * and the window never waits for its `<webview>` itself.
+ */
+const open = base
+  .errors({
+    BROWSER_OPEN_FAILED: {
+      message: "Failed to open the browser",
+    },
+  })
+  .input(
+    z.object({
+      /** Where a tab that comes up blank goes: the address the window remembers it at. */
+      restoreUrl: z.string().min(1).optional(),
+      /**
+       * Whether this window takes the page from another that has its guest,
+       * which reloads it here: `parked` unless the other window is showing
+       * it, `always` when the person asked for it here.
+       */
+      take: z.enum(["always", "parked"]).optional(),
+      targetId: BrowserTargetIdSchema,
+      url: z.string().min(1).optional(),
+    }),
+  )
+  .handler(async ({ context, errors, input }) => {
+    const { take, ...opening } = input;
+    await openTabGuest({
+      ...opening,
+      host: {
+        ...(take === undefined ? {} : { take }),
+        webContentsId: context.webContentsId,
+      },
+    }).catch((error: unknown) => {
+      throw errors.BROWSER_OPEN_FAILED({
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    });
+  });
 
 /** Whether what is asked of a guest is for this window, which mounts it. */
 function isForHost(webContentsId: number, targetId: BrowserTargetId) {
@@ -1298,6 +1340,7 @@ export const browser = {
   lastLoad,
   askLocalNetworkAccess,
   live,
+  open,
   page,
   pageMarks,
   popup,

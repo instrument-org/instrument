@@ -136,7 +136,6 @@ const ONE_OF_EACH = {
     type: "notePageRefusedPicker",
   },
   notePersonUsedTab: { targetId: page, type: "notePersonUsedTab" },
-  openTabGuest: { targetId: page, type: "openTabGuest" },
   programSearchPath: { path: "/runtime/bin", type: "programSearchPath" },
   registerTabGuests: { targetIds: [page], type: "registerTabGuests" },
   scheduledChatsResume: { type: "scheduledChatsResume" },

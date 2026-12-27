@@ -1,20 +1,21 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { joinTabGroups } from "@/shared/window/tab-members";
+import { noteRestored } from "@/electron-main/browser-view/history-intents";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { onHostStarted } from "@/electron-main/lib/workspace-host-runs";
 import { isHostRunStarted, postToHost } from "@/electron-main/lib/tell-host";
-import { whenHostReady } from "@/electron-main/lib/workspace-host-client";
 import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import {
+  AbsolutePathSchema,
   type BrowserTargetId,
   browserTargetOrNull,
-  createTabGuestTarget,
+  CdpCommandTimeoutError,
   parseBrowserTargetId,
   type VisitId,
 } from "@instrument-org/workspace/electron";
-import { type InboxMessage } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 
 import { logger } from "../../lib/electron-logger";
@@ -185,29 +186,12 @@ export function followTabsWithGuests() {
   })();
 }
 
-/** How the guest of `guest` opens, in the window `host` names: a page already loaded goes nowhere. */
-function openOf(
-  guest: TabGuestOpen,
-  host: number | undefined,
-  targetId: BrowserTargetId,
-) {
-  return {
-    ...(host === undefined ? {} : { host: { webContentsId: host } }),
-    ...(guest.restoreUrl === undefined || guest.isLoaded
-      ? {}
-      : { restoreUrl: guest.restoreUrl }),
-    targetId,
-    ...(guest.url === undefined || guest.isLoaded ? {} : { url: guest.url }),
-  };
-}
-
 /**
  * Tells each run of the workspace's host process, as it starts, every guest
  * main's browser has up but its spares (`listTargets`), to register as it
- * registers one a tab opens (`registerTabGuests`): a run that starts after
- * another ended hears of no guest otherwise, so the pages that stayed up
- * through the restart would never sleep, be discarded or be closed for
- * memory.
+ * registers one that attaches while it runs (`openTabGuest`): a run hears of
+ * no guest that attached before it started otherwise, so those pages would
+ * never sleep, be discarded or be closed for memory.
  */
 export function registerGuestsWithEachRun() {
   onHostStarted(() => {
@@ -225,61 +209,150 @@ export function registerGuestsWithEachRun() {
   });
 }
 
+/** How a window tab's guest opens: where it goes, and the window that mounts it. */
+interface GuestOpening {
+  /** Whether the page may play sound; every guest starts muted. */
+  allowSound?: boolean;
+  /** The window that mounts the guest, by its web contents, and whether it takes one another window has. */
+  host?: { take?: "always" | "parked"; webContentsId: number };
+  /** Where the tab stood, which a guest that comes up blank goes back to. */
+  restoreUrl?: string;
+  targetId: BrowserTargetId;
+  /** The address the tab was opened at. */
+  url?: string;
+}
+
 /**
- * Makes the guest of a page tab an ask opened, mounted in the window `host`
- * names by its web contents, and sends it where the open says
- * (`TabGuestOpen`). Nothing while no run of the workspace's host process
- * has started, as before the start; the tab's page is opened when it is
- * shown then.
+ * How many opens at an address are under way for each target, from the
+ * moment the open arrives until its load is answered. A window opening a tab
+ * at a page also draws that tab, and a tab drawn with no guest asks for a
+ * restore of the same target at the same moment. The restore stands aside:
+ * it would load the guest a second time and mark the person's own visit as a
+ * reopening, which the history leaves out.
+ */
+const pagesOnTheirWay = new Map<BrowserTargetId, number>();
+
+/**
+ * Notes that a page the person asked for is on its way to `targetId`; the
+ * function it returns says it arrived or failed.
+ */
+function pageOnItsWay(targetId: BrowserTargetId): () => void {
+  pagesOnTheirWay.set(targetId, (pagesOnTheirWay.get(targetId) ?? 0) + 1);
+  return () => {
+    const left = (pagesOnTheirWay.get(targetId) ?? 1) - 1;
+    if (left === 0) {
+      pagesOnTheirWay.delete(targetId);
+    } else {
+      pagesOnTheirWay.set(targetId, left);
+    }
+  };
+}
+
+/**
+ * Makes (or reuses) the guest of a window tab and sends it where the tab is:
+ * `url` when the tab was opened at an address, else back to the page it last
+ * stood on, `restoreUrl` where nothing is kept for it. A guest is made once
+ * per tab, so an agent's later commands reuse the same page, cookies and
+ * debugger. Rejects when no guest could be made; a load that fails once the
+ * guest is up is reported, never thrown, since the tab is open as asked and
+ * only came up blank.
+ *
+ * All of it is main's own, whatever the workspace's host process is doing.
+ * The host is told of the guest once it has attached (`registerTabGuests`),
+ * never of one that failed to, and before main answers anything that waited
+ * on the attach, such as an agent's `createTarget` for the same tab. While no
+ * run has started it is told nothing: each run hears of every guest up as it
+ * starts (`registerGuestsWithEachRun`).
+ */
+export async function openTabGuest(opening: GuestOpening): Promise<void> {
+  const { allowSound, host, restoreUrl, targetId, url } = opening;
+  const manager = getBrowserViewManager();
+  // Noted before the attach, so a restore of the same target sent beside
+  // this open, as a window drawing the tab it just opened sends one, finds
+  // it there and stands aside.
+  const arrived = url === undefined ? undefined : pageOnItsWay(targetId);
+  try {
+    await manager.browser.createTarget(
+      targetId,
+      AbsolutePathSchema.parse(browserSessionDir()),
+      host,
+      url === undefined ? restoreUrl : undefined,
+    );
+    postToHost({ targetIds: [targetId], type: "registerTabGuests" });
+    if (allowSound === true) {
+      manager.allowSound(targetId);
+    }
+    await sendToItsPage(opening);
+  } finally {
+    arrived?.();
+  }
+}
+
+/**
+ * Loads the page of `opening` in its guest: `url` whatever the guest is on,
+ * since it is the page the person just asked for, else `restoreUrl` where the
+ * guest is blank, so a page already up is never disturbed. Reports a failure.
+ */
+async function sendToItsPage({ restoreUrl, targetId, url }: GuestOpening) {
+  const manager = getBrowserViewManager();
+  try {
+    if (url !== undefined) {
+      await manager.loadPage(targetId, url);
+      return;
+    }
+    if (restoreUrl === undefined || restoreUrl === "about:blank") {
+      return;
+    }
+    const targets = await manager.browser.listTargets();
+    if (
+      targets.find(({ id }) => id === targetId)?.url !== "about:blank" ||
+      pagesOnTheirWay.has(targetId)
+    ) {
+      return;
+    }
+    noteRestored(targetId, restoreUrl);
+    await manager.loadPage(targetId, restoreUrl);
+  } catch (error) {
+    // A load that timed out is a slow server rather than a bug, and carries
+    // on in the guest, so only other failures are reported. A tab closed
+    // while its load was in flight fails it too, and is gone as asked.
+    if (
+      !(error instanceof CdpCommandTimeoutError) &&
+      manager.browser.getTargetMeta(targetId) !== null
+    ) {
+      captureServerException(error);
+    }
+  }
+}
+
+/**
+ * Opens the guest of a page tab an ask opened (`openTabGuest`), mounted in
+ * the window `host` names by its web contents, where the open says
+ * (`TabGuestOpen`): a page already loaded goes nowhere.
  *
  * The open has asked the browser for the guest by the time this returns:
  * an agent bringing back a tab whose page was let go asks for the same
  * guest itself right after its restore is answered, and has to find this
  * one already on its way with its window and its kept history.
- *
- * Main makes the guest in its own browser, in its own browser profile, and
- * once it has attached tells the started run to send it where the open
- * says (`openTabGuest`). Told after the attach, so the host never registers
- * a guest that failed to attach; and before main answers anything that
- * waited on it (an agent's `createTarget` for the same tab, a window's
- * restore), which the host holds until it has applied the message. A guest
- * that attaches after its run ended is told to the next run once it has
- * started.
  */
 export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   const targetId = browserTargetOrNull(guest.id);
-  if (!isHostRunStarted() || targetId === null) {
+  if (targetId === null) {
     return;
   }
-  const open = openOf(guest, host, targetId);
-  const manager = getBrowserViewManager();
-  const made = createTabGuestTarget(open, {
-    browser: manager.browser,
-    sessionDir: browserSessionDir(),
+  const { restoreUrl, url } = guest.isLoaded ? {} : guest;
+  const made = openTabGuest({
+    ...(guest.allowSound === undefined ? {} : { allowSound: guest.allowSound }),
+    ...(host === undefined ? {} : { host: { webContentsId: host } }),
+    ...(restoreUrl === undefined ? {} : { restoreUrl }),
+    targetId,
+    ...(url === undefined ? {} : { url }),
   })
-    .then(() => {
-      const message: InboxMessage = {
-        targetId,
-        type: "openTabGuest",
-        ...(open.restoreUrl === undefined
-          ? {}
-          : { restoreUrl: open.restoreUrl }),
-        ...(open.url === undefined ? {} : { url: open.url }),
-      };
-      if (isHostRunStarted()) {
-        postToHost(message);
-      } else {
-        void whenHostReady().then(() => {
-          postToHost(message);
-        });
-      }
-      if (guest.allowSound) {
-        manager.allowSound(targetId);
-      }
-      return open.url === undefined && open.restoreUrl === undefined
+    .then(() =>
+      url === undefined && restoreUrl === undefined
         ? undefined
-        : pageArrived(targetId);
-    })
+        : pageArrived(targetId),
+    )
     .catch((error: unknown) => {
       logger.warn(
         `Could not open the page of a tab, targetId=${targetId}`,
@@ -295,16 +368,16 @@ export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
 }
 
 /**
- * How long main waits at most for the page the host sends a guest main
- * made to, before it stops counting the guest as on its way.
+ * How long main waits at most for a guest's page to commit once its load was
+ * answered or its history given back, before it stops counting the guest as
+ * on its way.
  */
 const PAGE_ARRIVAL_WAIT_MS = ms("30 seconds");
 
 /**
  * Resolves once the guest of `targetId` is on a page other than the blank
- * one it attaches on, as the host's navigate or restore commits, or once it
- * has gone; after `PAGE_ARRIVAL_WAIT_MS` at most, for a page that failed to
- * load or a message its run never applied.
+ * one it attaches on, or once it has gone; after `PAGE_ARRIVAL_WAIT_MS` at
+ * most, for a page that failed to load.
  */
 function pageArrived(targetId: BrowserTargetId): Promise<void> {
   const manager = getBrowserViewManager();

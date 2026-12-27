@@ -101,11 +101,11 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 102 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 100 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
-| `electron` | 48 | Only Electron's main process has it: the in-app browser's views and sessions (24 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
+| `electron` | 46 | Only Electron's main process has it: the in-app browser's views and sessions (22 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
 | `secret` | 8 | A credential main keeps encrypted: the Instrument account, its state and the connection made of its token, what a web search is sent with, signed with the account's token, a request signed with it (location), the platform's refusals (refusal reports, a search refused for the plan), and the report of an error the person has no sign of. |
 | `main-store` | 19 | A store main writes and its windows read: the agent's settings, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the drafts, the tabless pages and setup guides, the person's history, the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |

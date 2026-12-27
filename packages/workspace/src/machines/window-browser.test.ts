@@ -62,7 +62,6 @@ function makeBrowser() {
     isGuestBusy: (targetId) => busy.has(targetId),
     isGuestEdited: (targetId) => edited.has(targetId),
     listTargets: () => Promise.resolve([]),
-    loadPage: () => Promise.resolve(),
     whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
       destroyed.set(targetId, listener);
       return () => {

@@ -59,7 +59,6 @@ export function browserFromMain(
     // Main's browser has a window behind it wherever main has windows.
     hasNoWindow: !main.start.hasWindow,
     listTargets: browser.listTargets,
-    loadPage: browser.loadPage,
     sendCommand: browser.sendCommand,
     setAgentFileRoots: browser.setAgentFileRoots,
     sleepGuest: (...args) => {
@@ -79,9 +78,6 @@ export function browserFromMain(
       humanCheck: browser.humanCheck,
       humanCheckPassed: browser.humanCheckPassed,
       memoryLevel: browser.memoryLevel,
-      noteRestore: (...args) => {
-        void browser.noteRestore(...args);
-      },
       pageLayout: browser.pageLayout,
       zoomOutForAgent: browser.zoomOutForAgent,
     }),

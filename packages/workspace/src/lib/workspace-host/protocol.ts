@@ -79,7 +79,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 21;
+export const HOST_PROTOCOL_VERSION = 22;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -488,9 +488,7 @@ const browserRows = {
   humanCheck: "call",
   humanCheckPassed: "call",
   listTargets: "call",
-  loadPage: "call",
   memoryLevel: "call",
-  noteRestore: "notice",
   pageLayout: "call",
   sendCommand: "json",
   setAgentFileRoots: "call",
@@ -968,9 +966,7 @@ export const WHY_IN_MAIN = {
   "services.browser.humanCheck": "electron",
   "services.browser.humanCheckPassed": "electron",
   "services.browser.listTargets": "electron",
-  "services.browser.loadPage": "electron",
   "services.browser.memoryLevel": "electron",
-  "services.browser.noteRestore": "electron",
   "services.browser.pageLayout": "electron",
   "services.browser.sendCommand": "electron",
   "services.browser.setAgentFileRoots": "electron",
@@ -1251,19 +1247,9 @@ export type InboxMessage =
       targetId: BrowserTargetId;
       type: "notePersonUsedTab";
     }
-  /**
-   * Main made the guest of a window tab in its own browser and it attached
-   * (`createTabGuestTarget`): the host's part of opening it (`sendTabGuest`).
-   */
-  | {
-      restoreUrl?: string;
-      targetId: BrowserTargetId;
-      type: "openTabGuest";
-      url?: string;
-    }
   /** The login shell answered: `path` is the PATH programs run with now (`programSearchPath`). */
   | { path: string; type: "programSearchPath" }
-  /** The guests main's browser has up as a run starts, spares aside. */
+  /** Guests main's browser has up: every one but its spares as a run starts, then each window tab's as it attaches. */
   | { targetIds: BrowserTargetId[]; type: "registerTabGuests" }
   /** The computer woke from sleep: every schedule is looked at at once. */
   | { type: "scheduledChatsResume" }
@@ -1313,9 +1299,8 @@ export interface InboxRule {
  * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
- * | `openTabGuest`              | drop         | Main tells only a started run, and waits for the next between runs  |
  * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
- * | `registerTabGuests`         | drop         | Main tells each run once it has started                             |
+ * | `registerTabGuests`         | drop         | Main tells each run every guest up once it has started              |
  * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
  * | `applyServedModelSettings`  | wait         | The served settings were used whether the workspace had started     |
@@ -1337,7 +1322,6 @@ export const INBOX = {
   notePageOpenedTab: { beforeStart: "drop", eachRun: "once" },
   notePageRefusedPicker: { beforeStart: "drop", eachRun: "once" },
   notePersonUsedTab: { beforeStart: "drop", eachRun: "once" },
-  openTabGuest: { beforeStart: "drop", eachRun: "once" },
   programSearchPath: { beforeStart: "wait", eachRun: "once" },
   registerTabGuests: { beforeStart: "drop", eachRun: "onStart" },
   scheduledChatsResume: { beforeStart: "drop", eachRun: "once" },

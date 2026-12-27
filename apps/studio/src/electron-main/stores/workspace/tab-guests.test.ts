@@ -1,44 +1,116 @@
 import { splitTabGroups } from "@/shared/window/tab-members";
 import { WINDOW_TABS_KEY } from "@/shared/kept-state";
+import { takeRestored } from "@/electron-main/browser-view/history-intents";
 import {
   browserTargetOf,
+  CdpCommandTimeoutError,
   VisitIdSchema,
 } from "@instrument-org/workspace/electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Main's browser-view manager, as far as making a tab's guest in it goes. */
+const PAGE = vi.hoisted(() => ({
+  asked: "https://example.com/asked",
+  blank: "about:blank",
+  kept: "https://example.com/kept",
+}));
+
+/**
+ * Main's browser-view manager as far as opening a tab's guest goes: the
+ * first `createTarget` of a target makes its entry, taking the history kept
+ * for it, and every later one waits on the same attach. A guest that took a
+ * kept history stands on its page, any other on the blank one, and a load
+ * answers as it commits (`commit`) or fails (`fail`).
+ */
 const manager = vi.hoisted(() => {
+  interface Guest {
+    address: string;
+    attach: Promise<void>;
+    attached: () => void;
+    failed: (error: Error) => void;
+  }
   const changed = new Set<() => void>();
-  let attached: () => void = () => undefined;
+  const guests = new Map<string, Guest>();
+  const loading: { fail: (error: Error) => void; commit: () => void }[] = [];
   const fake = {
-    /** Where the guest stands, as the manager reads its address. */
-    address: "about:blank" as string | undefined,
-    allowSound: (_targetId: unknown) => undefined,
-    attach: () => {
-      attached();
-    },
-    browser: {
-      createTarget: vi.fn(
-        (..._args: unknown[]) =>
-          new Promise<void>((resolve) => {
-            attached = resolve;
-          }),
-      ),
-      getTargetAddress: () => fake.address,
-      getTargetMeta: () => ({ partitionDir: "" }),
-      /** Every guest up but the spares. */
-      listTargets: () =>
-        Promise.resolve(
-          fake.listed.map((id) => ({ id, title: "", type: "page", url: "" })),
-        ),
-    },
-    listed: [] as string[],
-    /** The manager telling its listeners a guest changed. */
-    guestsChanged: () => {
+    allowSound: vi.fn(),
+    /** The guest of `target` commits a page at `url`. */
+    arrive: (target: string, url: string) => {
+      const guest = guests.get(target);
+      if (guest) {
+        guest.address = url;
+      }
       for (const listener of changed) {
         listener();
       }
     },
+    /** The guest of `target` attaches. */
+    attach: (target: string) => {
+      guests.get(target)?.attached();
+    },
+    browser: {
+      createTarget: vi.fn(
+        (target: string, _dir: string, _host: unknown, restoreUrl?: string) => {
+          const existing = guests.get(target);
+          if (existing) {
+            return existing.attach;
+          }
+          let attached: () => void = () => undefined;
+          let failed: (error: Error) => void = () => undefined;
+          const attach = new Promise<void>((resolve, reject) => {
+            attached = resolve;
+            failed = reject;
+          });
+          guests.set(target, {
+            address:
+              restoreUrl !== undefined && fake.kept.has(target)
+                ? restoreUrl
+                : PAGE.blank,
+            attach,
+            attached,
+            failed,
+          });
+          return attach;
+        },
+      ),
+      getTargetAddress: (target: string) => guests.get(target)?.address,
+      getTargetMeta: (target: string) =>
+        guests.has(target) ? { partitionDir: "" } : null,
+      /** Every guest up but the spares. */
+      listTargets: () =>
+        Promise.resolve(
+          [...guests].map(([id, { address }]) => ({
+            id,
+            title: "",
+            type: "page",
+            url: address,
+          })),
+        ),
+    },
+    commit: () => {
+      for (const load of loading.splice(0)) {
+        load.commit();
+      }
+    },
+    fail: (error: Error) => {
+      for (const load of loading.splice(0)) {
+        load.fail(error);
+      }
+    },
+    guests,
+    /** The targets a history is kept for. */
+    kept: new Set<string>(),
+    loadPage: vi.fn(
+      (target: string, url: string) =>
+        new Promise<void>((resolve, reject) => {
+          loading.push({
+            commit: () => {
+              fake.arrive(target, url);
+              resolve();
+            },
+            fail: reject,
+          });
+        }),
+    ),
     onGuestsChanged: (listener: () => void) => {
       changed.add(listener);
       return () => {
@@ -56,21 +128,12 @@ vi.mock("./kept-state", () => ({}));
 vi.mock("@/electron-main/lib/main-place", () => ({
   browserSessionDir: () => "/machine/browser/session",
 }));
+const captured = vi.hoisted(() => vi.fn());
+vi.mock("@/electron-main/lib/capture-server-exception", () => ({
+  captureServerException: captured,
+}));
 /** The host process as main reaches it. */
-const host = vi.hoisted(() => {
-  let ready: () => void = () => undefined;
-  return {
-    postToHost: vi.fn(),
-    ready: () => {
-      ready();
-    },
-    started: false,
-    whenHostReady: () =>
-      new Promise<void>((resolve) => {
-        ready = resolve;
-      }),
-  };
-});
+const host = vi.hoisted(() => ({ postToHost: vi.fn(), started: false }));
 const runs = vi.hoisted(() => ({ started: new Set<() => void>() }));
 vi.mock("@/electron-main/lib/workspace-host-runs", () => ({
   onHostStarted: (listener: () => void) => {
@@ -82,9 +145,6 @@ vi.mock("@/electron-main/lib/tell-host", () => ({
   isHostRunStarted: () => host.started,
   postToHost: host.postToHost,
 }));
-vi.mock("@/electron-main/lib/workspace-host-client", () => ({
-  whenHostReady: host.whenHostReady,
-}));
 
 const {
   guestArrived,
@@ -92,6 +152,7 @@ const {
   keptTabIds,
   makeTabGuest,
   NO_TAB_GUESTS,
+  openTabGuest,
   registerGuestsWithEachRun,
 } = await import("./tab-guests");
 
@@ -219,95 +280,194 @@ describe("guestsToEnd", () => {
   });
 });
 
-describe("makeTabGuest", () => {
-  const targetId = browserTargetOf(open);
-  /** Lets every promise already settled run on. */
-  const settled = () => new Promise(setImmediate);
+const targetId = browserTargetOf(open);
+/** Lets every promise already settled run on. */
+const settled = () => new Promise(setImmediate);
+/** What was loaded in the guest, in turn. */
+const loads = () => manager.loadPage.mock.calls.map(([, url]) => url);
 
-  beforeEach(() => {
-    host.started = true;
-    host.postToHost.mockClear();
-    manager.browser.createTarget.mockClear();
-    manager.address = "about:blank";
+beforeEach(() => {
+  host.started = true;
+  manager.guests.clear();
+  manager.kept.clear();
+  manager.commit();
+  vi.clearAllMocks();
+});
+
+describe("openTabGuest", () => {
+  it("leaves the page to an address opened beside a restore of the same tab, whichever came first", async () => {
+    // A window opening a tab at an address also draws it, and a tab drawn
+    // with no guest asks for a restore of where it stands.
+    const restores = [
+      openTabGuest({ restoreUrl: PAGE.kept, targetId }),
+      openTabGuest({ targetId, url: PAGE.asked }),
+      openTabGuest({ restoreUrl: PAGE.kept, targetId }),
+    ];
+    manager.attach(targetId);
+    await settled();
+    manager.commit();
+    await Promise.all(restores);
+
+    expect(loads()).toEqual([PAGE.asked]);
+    expect(takeRestored(targetId, [PAGE.kept])).toBe(false);
   });
 
-  it("makes the guest in main's own browser by the time it returns, and tells the started run once it has attached", async () => {
-    makeTabGuest({ id: open, restoreUrl: "https://example.com/" }, 7);
+  it("lets the address opened last win", async () => {
+    const opens = [
+      openTabGuest({ targetId, url: "https://example.com/first" }),
+      openTabGuest({ targetId, url: PAGE.asked }),
+    ];
+    manager.attach(targetId);
+    await settled();
+    manager.commit();
+    await Promise.all(opens);
 
-    expect(manager.browser.createTarget).toHaveBeenCalledWith(
+    expect(loads().at(-1)).toBe(PAGE.asked);
+  });
+
+  it("sends a tab that comes up blank back where it stood, as a reopening and no visit", async () => {
+    const opened = openTabGuest({ restoreUrl: PAGE.kept, targetId });
+    manager.attach(targetId);
+    await settled();
+    manager.commit();
+    await opened;
+
+    expect(loads()).toEqual([PAGE.kept]);
+    expect(takeRestored(targetId, [PAGE.kept])).toBe(true);
+  });
+
+  it("leaves a page already up alone", async () => {
+    const first = openTabGuest({ targetId, url: PAGE.asked });
+    manager.attach(targetId);
+    await settled();
+    manager.commit();
+    await first;
+    manager.loadPage.mockClear();
+
+    await openTabGuest({ restoreUrl: PAGE.kept, targetId });
+
+    expect(loads()).toEqual([]);
+  });
+
+  it("tells the host nothing of a guest that failed to attach, and fails", async () => {
+    const opened = openTabGuest({ targetId, url: PAGE.asked });
+    manager.guests.get(targetId)?.failed(new Error("attach timed out"));
+
+    await expect(opened).rejects.toThrow("attach timed out");
+    expect(host.postToHost).not.toHaveBeenCalled();
+    expect(loads()).toEqual([]);
+  });
+
+  it.each([
+    ["reports a load that failed", new Error("no frame"), true, 1],
+    [
+      "does not report a server slow to answer",
+      new CdpCommandTimeoutError("Page.navigate", "timed out"),
+      true,
+      0,
+    ],
+    [
+      "does not report the load of a tab closed under it",
+      new Error("target closed"),
+      false,
+      0,
+    ],
+  ])("%s, the tab open as asked", async (_, error, isUp, reports) => {
+    const opened = openTabGuest({ targetId, url: PAGE.asked });
+    manager.attach(targetId);
+    await settled();
+    if (!isUp) {
+      manager.guests.delete(targetId);
+    }
+    manager.fail(error);
+
+    await opened;
+    expect(captured).toHaveBeenCalledTimes(reports);
+  });
+});
+
+describe("makeTabGuest", () => {
+  it("makes one page for a let-go tab an agent asks for at the same moment, with its window and history, and has told the host of it by the agent's answer", async () => {
+    manager.kept.add(targetId);
+    makeTabGuest({ id: open, restoreUrl: PAGE.kept }, 7);
+    // The agent's own ask for the page, right after its restore is answered.
+    const toldByAnswer = manager.browser
+      .createTarget(targetId, "/machine/browser/session", undefined)
+      .then(() => host.postToHost.mock.calls.length);
+
+    expect(manager.browser.createTarget.mock.calls[0]).toEqual([
       targetId,
       "/machine/browser/session",
       { webContentsId: 7 },
-      "https://example.com/",
-    );
+      PAGE.kept,
+    ]);
+    expect(manager.guests.size).toBe(1);
     await settled();
     expect(host.postToHost).not.toHaveBeenCalled();
 
-    manager.attach();
-    await settled();
-    expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
-      restoreUrl: "https://example.com/",
-      targetId,
-      type: "openTabGuest",
+    manager.attach(targetId);
+    expect(await toldByAnswer).toBe(1);
+    expect(host.postToHost).toHaveBeenCalledWith({
+      targetIds: [targetId],
+      type: "registerTabGuests",
     });
-  });
-
-  it("tells the next run of a guest that attached after its run ended, once that run has started", async () => {
-    makeTabGuest({ id: open, url: "https://example.com/asked" }, 7);
-    host.started = false;
-    manager.attach();
     await settled();
-    expect(host.postToHost).not.toHaveBeenCalled();
-
-    host.started = true;
-    host.ready();
-    await settled();
-    expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
-      targetId,
-      type: "openTabGuest",
-      url: "https://example.com/asked",
-    });
+    expect(manager.guests.get(targetId)?.address).toBe(PAGE.kept);
+    expect(loads()).toEqual([]);
   });
 
-  it("makes no guest while no run has started", () => {
+  it("opens the page with no run of the host started", async () => {
     host.started = false;
-    makeTabGuest({ id: open, url: "https://example.com/asked" }, 7);
+    makeTabGuest({ allowSound: true, id: open, url: PAGE.asked }, 7);
+    manager.attach(targetId);
+    await settled();
 
-    expect(manager.browser.createTarget).not.toHaveBeenCalled();
+    expect(manager.allowSound).toHaveBeenCalledWith(targetId);
+    expect(loads()).toEqual([PAGE.asked]);
   });
 
-  it("counts the guest as on its way until the page the host sends it to commits", async () => {
-    makeTabGuest({ id: open, url: "https://example.com/asked" }, 7);
-    manager.attach();
+  it("sends a page already loaded nowhere", async () => {
+    makeTabGuest({ id: open, isLoaded: true, url: PAGE.asked }, 7);
+    manager.attach(targetId);
+    await settled();
+
+    expect(loads()).toEqual([]);
+  });
+
+  it("counts the guest as on its way until its page commits, however slow its server", async () => {
+    makeTabGuest({ id: open, url: PAGE.asked }, 7);
+    manager.attach(targetId);
     let isArrived = false;
     const arrived = guestArrived(targetId, 60_000).then(() => {
       isArrived = true;
     });
     await settled();
-    manager.guestsChanged();
+    manager.fail(new CdpCommandTimeoutError("Page.navigate", "timed out"));
     await settled();
     expect(isArrived).toBe(false);
 
-    manager.address = "https://example.com/asked";
-    manager.guestsChanged();
+    manager.arrive(targetId, PAGE.asked);
     await arrived;
     expect(isArrived).toBe(true);
   });
 });
 
 describe("registerGuestsWithEachRun", () => {
-  it("tells each run that starts every guest up but the spares, as one that ended had them", async () => {
+  it("tells each run that starts every guest up but the spares, one that attached while none ran included", async () => {
     registerGuestsWithEachRun();
-    const up = browserTargetOf(open);
-    manager.listed = [up];
-    host.started = true;
+    host.started = false;
+    makeTabGuest({ id: open, url: PAGE.asked }, 7);
+    manager.attach(targetId);
+    await settled();
     host.postToHost.mockClear();
+
+    host.started = true;
     for (const started of runs.started) {
       started();
     }
-    await new Promise(setImmediate);
+    await settled();
     expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
-      targetIds: [up],
+      targetIds: [targetId],
       type: "registerTabGuests",
     });
   });

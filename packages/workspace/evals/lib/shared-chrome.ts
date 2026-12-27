@@ -533,13 +533,6 @@ export async function launchSharedChrome(
             url: page.url,
           })),
         ),
-      loadPage: async (targetId, url) => {
-        const page = pages.get(targetId);
-        if (!page) {
-          throw new Error(`No target ${targetId}`);
-        }
-        await send("Page.navigate", { url }, page.session);
-      },
       // The page's own width, and, in a pinned side, the zoom that draws it
       // there: the app's or the agent's, since no person zooms here.
       pageLayout: async (targetId) => {

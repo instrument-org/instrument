@@ -1,22 +1,15 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { TASKS_DIR_NAME } from "../constants";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
-import { type BrowserTarget, browserTargetOf } from "../types";
-import {
-  BLANK_PAGE_URL,
-  pageOnItsWay,
-  recordVisitedHosts,
-  restoreLastPage,
-} from "./browser-state";
+import { BLANK_PAGE_URL, recordVisitedHosts } from "./browser-state";
 import { ChatReads } from "./chat-reads";
 import { chatFor } from "../test/helpers/chat-record";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 const sessionId = StoreId.newSessionId();
 
@@ -67,99 +60,5 @@ describe("browser state", () => {
     expect(
       (await ChatReads.sites({ chatId, sessionId }))._unsafeUnwrap(),
     ).toEqual(["example.com", "example.org"]);
-  });
-});
-
-describe("restoring a reopened tab", () => {
-  const targetId = browserTargetOf(StoreId.newTabId());
-
-  function withTargets(targets: BrowserTarget[]) {
-    const loadPage = vi.fn(() => Promise.resolve());
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      browser: {
-        ...getWorkspaceConfig().browser,
-        listTargets: () => Promise.resolve(targets),
-        loadPage,
-      },
-    });
-    return loadPage;
-  }
-
-  function target(url: string): BrowserTarget {
-    return { id: targetId, title: "", type: "page", url };
-  }
-
-  it("navigates a blank tab to the page the window remembers", async () => {
-    const loadPage = withTargets([target(BLANK_PAGE_URL)]);
-
-    const result = await restoreLastPage({
-      fallbackUrl: "https://example.org/remembered",
-      targetId,
-    });
-
-    expect(result.isOk()).toBe(true);
-    expect(loadPage).toHaveBeenCalledWith(
-      targetId,
-      "https://example.org/remembered",
-    );
-  });
-
-  it("leaves a tab that already has a page alone", async () => {
-    // The ordinary case: this runs on every panel mount, and most find a
-    // browser that was never reaped and is still on the page the user left.
-    const loadPage = withTargets([target("https://example.org")]);
-
-    await restoreLastPage({
-      fallbackUrl: "https://example.com",
-      targetId,
-    });
-
-    expect(loadPage).not.toHaveBeenCalled();
-  });
-
-  it("stands aside while a page the user asked for is on its way, and restores once it has gone", async () => {
-    // A window opening a tab at an address sends that open, then draws the
-    // tab, whose blank guest asks for a restore of the same target before
-    // the address has loaded.
-    const loadPage = withTargets([target(BLANK_PAGE_URL)]);
-    const noteRestore = vi.fn();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      browser: { ...getWorkspaceConfig().browser, noteRestore },
-    });
-    const restore = () =>
-      restoreLastPage({ fallbackUrl: "https://example.org/typed", targetId });
-
-    const arrived = pageOnItsWay(targetId);
-    await restore();
-
-    expect(noteRestore).not.toHaveBeenCalled();
-    expect(loadPage).not.toHaveBeenCalled();
-
-    arrived();
-    await restore();
-
-    expect(noteRestore).toHaveBeenCalledWith(
-      targetId,
-      "https://example.org/typed",
-    );
-  });
-
-  it("reports a guest it cannot reach instead of failing the open", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      browser: {
-        ...getWorkspaceConfig().browser,
-        listTargets: () => Promise.reject(new Error("guest is gone")),
-      },
-    });
-
-    const result = await restoreLastPage({
-      fallbackUrl: "https://example.com",
-      targetId,
-    });
-
-    expect(result._unsafeUnwrapErr().message).toBe("guest is gone");
   });
 });

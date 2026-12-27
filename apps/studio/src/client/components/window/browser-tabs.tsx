@@ -643,7 +643,7 @@ export function BrowserTabs({
           void guest.load(url).catch(noop);
           return;
         }
-        void rpcClient.workspace.browser.open.call({
+        void rpcClient.browser.open.call({
           targetId: targetOf(tab),
           url,
         });
@@ -869,7 +869,7 @@ export function BrowserTabs({
         if (!tab) {
           return false;
         }
-        void rpcClient.workspace.browser.open.call({
+        void rpcClient.browser.open.call({
           targetId: targetOf(tab),
           ...(tab.url && tab.url !== "about:blank"
             ? { restoreUrl: tab.url }

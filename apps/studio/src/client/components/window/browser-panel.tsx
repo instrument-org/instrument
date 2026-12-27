@@ -364,7 +364,7 @@ export function BrowserPanel({
   const savePage = useMutation(rpcClient.browser.page.saveAs.mutationOptions());
   const sharePage = useMutation(rpcClient.browser.page.share.mutationOptions());
   const { mutate: openBrowser, status: openStatus } = useMutation(
-    rpcClient.workspace.browser.open.mutationOptions(),
+    rpcClient.browser.open.mutationOptions(),
   );
 
   // The target whose page crashed again each time it was opened, so the

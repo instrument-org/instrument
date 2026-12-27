@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-102 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+100 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -32,9 +32,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.humanCheck` | call | electron |
 | `services.browser.humanCheckPassed` | call | electron |
 | `services.browser.listTargets` | call | electron |
-| `services.browser.loadPage` | call | electron |
 | `services.browser.memoryLevel` | call | electron |
-| `services.browser.noteRestore` | notice | electron |
 | `services.browser.pageLayout` | call | electron |
 | `services.browser.sendCommand` | json | electron |
 | `services.browser.setAgentFileRoots` | call | electron |
@@ -196,7 +194,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-98 procedures only main may call, and the 230 of the window port below.
+98 procedures only main may call, and the 229 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -316,7 +314,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `notePageOpenedTab` | drop | once |
 | `notePageRefusedPicker` | drop | once |
 | `notePersonUsedTab` | drop | once |
-| `openTabGuest` | drop | once |
 | `programSearchPath` | wait | once |
 | `registerTabGuests` | drop | onStart |
 | `scheduledChatsResume` | drop | once |
@@ -325,7 +322,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-230 procedures, served to each window on a port of its own and to main on the host port.
+229 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -361,7 +358,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.browser.live.agentActivity` | stream |
 | `workspace.browser.live.inUse` | stream |
 | `workspace.browser.live.presence` | stream |
-| `workspace.browser.open` | call |
 | `workspace.browser.showPage` | call |
 | `workspace.chatgptAccount.cancelSignIn` | call |
 | `workspace.chatgptAccount.live.status` | stream |

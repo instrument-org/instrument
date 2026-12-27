@@ -31,7 +31,6 @@ export function createStubBrowserConfig(): BrowserConfig {
     // No guest is ever live here, so there is no address to report.
     getLoadedDocumentUrl: () => Promise.resolve(undefined),
     listTargets: () => Promise.resolve([]),
-    loadPage: () => Promise.resolve(),
     whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
     setAgentFileRoots: () => Promise.resolve(),

@@ -69,11 +69,6 @@ export const HOST_LOOP_EXCEPTIONS: readonly {
     file: "lib/set-default-model.ts",
     why: "A request to our API that finds the account signed out has the host move the default model, and does not wait for it.",
   },
-  {
-    endsWithStep: 6,
-    file: "stores/workspace/tab-guests.ts",
-    why: "A page main made for a tab as a run of the host ended is told to the next run once that one has started.",
-  },
 ];
 
 const askedByExceptions = new Set(

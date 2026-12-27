@@ -1,11 +1,9 @@
-import { err, ok, type Result, ResultAsync, safeTry } from "neverthrow";
+import { ok, safeTry } from "neverthrow";
 
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
-import { type BrowserTargetId } from "../types";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
-import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * A browser sitting here is not news, in either direction: it has no state to
@@ -32,60 +30,6 @@ function withVisit(hosts: string[], url: string): string[] {
   }
   const rest = hosts.filter((known) => known !== host);
   return [...rest, host].slice(-VISITED_HOSTS_MAX);
-}
-
-/**
- * How many pages the user asked for are on their way to each target, from the
- * moment the open arrives until its navigate is answered. A window opening a
- * tab at a page also draws that tab, and a tab drawn with no guest asks for a
- * restore of the same target at the same moment. The restore stands aside:
- * it would navigate the guest a second time and mark the person's own visit
- * as a reopening, which the history leaves out.
- */
-const pagesOnTheirWay = new Map<BrowserTargetId, number>();
-
-/**
- * Note that a page the user asked for is on its way to `targetId`; the
- * function it returns says it arrived or failed.
- */
-export function pageOnItsWay(targetId: BrowserTargetId): () => void {
-  pagesOnTheirWay.set(targetId, (pagesOnTheirWay.get(targetId) ?? 0) + 1);
-  return () => {
-    const left = (pagesOnTheirWay.get(targetId) ?? 1) - 1;
-    if (left === 0) {
-      pagesOnTheirWay.delete(targetId);
-    } else {
-      pagesOnTheirWay.set(targetId, left);
-    }
-  };
-}
-
-/**
- * Send a target to a page the user just asked for.
- *
- * Unconditional, which is the whole difference from {@link restoreLastPage}:
- * that one is a courtesy paid to a blank tab, this one is an instruction, and
- * refusing it because the guest already holds a page would answer a click with
- * nothing.
- */
-export function navigateTarget({
-  targetId,
-  url,
-}: {
-  targetId: BrowserTargetId;
-  url: string;
-}) {
-  return safeTry(async function* () {
-    // The browser calls throw rather than returning a Result, so the await is
-    // wrapped the same way restoreLastPage wraps its own.
-    try {
-      const { browser } = getWorkspaceConfig();
-      yield* ok(await browser.loadPage(targetId, url));
-    } catch (error) {
-      return err(error instanceof Error ? error : new Error(String(error)));
-    }
-    return ok(undefined);
-  });
 }
 
 /**
@@ -124,51 +68,6 @@ export function recordVisitedHosts({
     yield* ChatWrites.sites(chatId, sessionId, visited);
     return ok(undefined);
   });
-}
-
-/**
- * Put a freshly opened window tab back on the page the window remembers it
- * at, which the window keeps for a tab the person browsed in.
- *
- * Only ever acts on a blank target, so it cannot disturb a live page: this runs
- * on every panel mount, and most of those find a browser that was never reaped
- * and is sitting on the page the user left. A blank one with a page on its way
- * (`pageOnItsWay`) is about to have one.
- */
-export function restoreLastPage({
-  fallbackUrl,
-  targetId,
-}: {
-  /** Where the tab goes. */
-  fallbackUrl?: string;
-  targetId: BrowserTargetId;
-}) {
-  return new ResultAsync(
-    (async (): Promise<Result<undefined, Error>> => {
-      if (!fallbackUrl || fallbackUrl === BLANK_PAGE_URL) {
-        return ok(undefined);
-      }
-      // The browser calls throw rather than returning a Result, so an
-      // unreachable guest would otherwise take the whole open with it.
-      try {
-        const { browser } = getWorkspaceConfig();
-        const targets = await browser.listTargets();
-        const target = targets.find(({ id }) => id === targetId);
-        if (
-          !target ||
-          target.url !== BLANK_PAGE_URL ||
-          pagesOnTheirWay.has(targetId)
-        ) {
-          return ok(undefined);
-        }
-        browser.noteRestore?.(targetId, fallbackUrl);
-        await browser.loadPage(targetId, fallbackUrl);
-      } catch (error) {
-        return err(error instanceof Error ? error : new Error(String(error)));
-      }
-      return ok(undefined);
-    })(),
-  );
 }
 
 function hostnameOf(url: string): string {

@@ -118,14 +118,7 @@ function makeConfig() {
       Promise.resolve([
         { id: targetId, title: "Page", type: "page", url: guest.url },
       ]),
-    loadPage: (target, url) => {
-      told.push({ loadPage: [target, url] });
-      return Promise.resolve();
-    },
     memoryLevel: () => Promise.resolve("low"),
-    noteRestore: (target, url) => {
-      told.push({ noteRestore: [target, url] });
-    },
     pageLayout: () =>
       Promise.resolve({
         width: 1280,
@@ -252,7 +245,6 @@ describe("the in-app browser across a port", () => {
       "https://example.com/",
     );
     await host.createTarget(otherTarget, partitionDir);
-    await host.loadPage(targetId, "https://example.com/next");
     await host.setAgentFileRoots(targetId, [TASK]);
     await host.setAgentFileRoots(targetId, null);
     await host.discardTarget(targetId);
@@ -262,7 +254,6 @@ describe("the in-app browser across a port", () => {
         createTarget: [targetId, partitionDir, window, "https://example.com/"],
       },
       { createTarget: [otherTarget, partitionDir, undefined, undefined] },
-      { loadPage: [targetId, "https://example.com/next"] },
       { setAgentFileRoots: [targetId, [TASK]] },
       { setAgentFileRoots: [targetId, null] },
       { discardTarget: targetId },
@@ -275,16 +266,11 @@ describe("the in-app browser across a port", () => {
     const { host } = linked(config);
 
     host.sleepGuest(targetId);
-    host.noteRestore?.(targetId, "https://example.com/");
     host.sleepGuest(otherTarget);
 
     await expect
       .poll(() => told)
-      .toEqual([
-        { sleepGuest: targetId },
-        { noteRestore: [targetId, "https://example.com/"] },
-        { sleepGuest: otherTarget },
-      ]);
+      .toEqual([{ sleepGuest: targetId }, { sleepGuest: otherTarget }]);
   });
 
   it("streams a guest's events, each with its document, until the debugger lets go", async () => {
@@ -449,7 +435,6 @@ describe("the in-app browser across a port", () => {
       "humanCheck",
       "humanCheckPassed",
       "memoryLevel",
-      "noteRestore",
       "pageLayout",
       "zoomOutForAgent",
     ]) {

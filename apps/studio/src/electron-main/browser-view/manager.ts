@@ -346,6 +346,12 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
+  // Sends a guest to an address on the app's own behalf: a page the person
+  // opened, or one brought back to where its tab was. Unlike
+  // `browser.sendCommand`, it does not count as an agent working in the
+  // page, so another window may still take it. Resolves as the page commits
+  // or fails.
+  loadPage: (targetId: BrowserTargetId, url: string) => Promise<void>;
   // `browser` as one link to the workspace's host process reaches it, until
   // `closed` fires as the link closes: then what the link left running
   // ends, since a host that went away sends nothing more. Its guests'
@@ -2793,12 +2799,6 @@ function createBrowserViewManager(): BrowserViewManager {
       const guest = liveGuestOf(targetId);
       return Promise.resolve(guest ? takeSoundNews(guest) : []);
     },
-    loadPage: async (targetId, url) => {
-      await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
-        byAgent: false,
-      });
-    },
-    noteRestore: noteRestored,
     whenTargetDestroyed: (targetId, signal) =>
       new Promise((resolve, reject) => {
         const stop = onTargetDestroyed(targetId, resolve);
@@ -2990,7 +2990,6 @@ function createBrowserViewManager(): BrowserViewManager {
       discardTarget: (targetId) => answered(browser.discardTarget(targetId)),
       events: (targetId, signal, options) =>
         browser.events(targetId, AbortSignal.any([signal, closed]), options),
-      loadPage: (targetId, url) => answered(browser.loadPage(targetId, url)),
       sendCommand: ((
         targetId: BrowserTargetId,
         method: string,
@@ -3198,6 +3197,11 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenPageChanged = changed;
     },
     browser,
+    loadPage: async (targetId, url) => {
+      await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
+        byAgent: false,
+      });
+    },
     browserOverLink,
     targetIds: () => [...entries.keys()],
     onGuestsChanged: (changed) => {

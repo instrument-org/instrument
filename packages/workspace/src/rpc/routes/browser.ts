@@ -10,79 +10,14 @@ import {
 import { chatWorkingIn, tabsInUse } from "../../lib/chat/driven-tabs";
 import { askWindow } from "../../lib/chat/window-tab";
 import { lastActOf, namedPages, tabOfPage } from "../../lib/tab-activity";
-import { openTabGuest } from "../../lib/open-tab-guest";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { type BrowserTargetId, BrowserTargetIdSchema } from "../../types";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
-import { report } from "../../lib/reporter";
 
 const PresenceSchema = z.object({ active: z.literal(true) });
-
-// Create (or reuse) the browser guest for a window tab so the user can open it
-// from the UI without waiting for an agent to run `agent-browser` first.
-// createTarget is idempotent per tab: an agent's later commands reuse the same
-// guest (page, cookies, debugger). We register the target with the browser
-// lifecycle machine so a user-only page (no agent CDP traffic) is still
-// tracked and reaped rather than leaking until app quit.
-//
-// `url` is what a caller opening the browser *at* something passes, and it is
-// navigated here rather than by the caller because the guest does not exist yet
-// when the click happens. Handing it over means the one place that already
-// waits for the attach is the one place that navigates, so a caller never has
-// to poll the renderer's pool for a `<webview>` that is still being built.
-const open = base
-  .errors({
-    BROWSER_OPEN_FAILED: {
-      message: "Failed to open the browser",
-    },
-  })
-  .input(
-    z.object({
-      /** Where a tab that comes up blank goes: the address the window remembers it at. */
-      restoreUrl: z.string().min(1).optional(),
-      /**
-       * Whether this window takes the page from another that has its guest,
-       * which reloads it here: `parked` unless the other window is showing
-       * it, `always` when the person asked for it here.
-       */
-      take: z.enum(["always", "parked"]).optional(),
-      targetId: BrowserTargetIdSchema,
-      url: z.string().min(1).optional(),
-    }),
-  )
-  .handler(async ({ context, errors, input }) => {
-    const { restoreUrl, take, targetId, url } = input;
-    const { workspaceConfig, workspaceRef } = context;
-    await openTabGuest(
-      {
-        ...(context.webContentsId === undefined
-          ? {}
-          : {
-              host: {
-                ...(take === undefined ? {} : { take }),
-                webContentsId: context.webContentsId,
-              },
-            }),
-        ...(restoreUrl === undefined ? {} : { restoreUrl }),
-        targetId,
-        ...(url === undefined ? {} : { url }),
-      },
-      {
-        browser: workspaceConfig.browser,
-        captureException: report,
-        register: (target) => {
-          workspaceRef.registerBrowserTarget(target);
-        },
-      },
-    ).catch((error: unknown) => {
-      throw errors.BROWSER_OPEN_FAILED({
-        message: error instanceof Error ? error.message : "Unknown error",
-      });
-    });
-  });
 
 /**
  * A hold, not a query: subscribing says the tab's page is drawn and aborting
@@ -287,6 +222,5 @@ export const browser = {
     inUse,
     presence,
   },
-  open,
   showPage,
 };

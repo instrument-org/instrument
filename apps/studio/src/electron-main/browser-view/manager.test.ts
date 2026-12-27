@@ -22,6 +22,7 @@ import { SPARE_DELAY_MS } from "./spare-guests";
 import { notePersonUsedTab } from "./workspace-browser";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
+import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
@@ -220,7 +221,9 @@ describe("getBrowserViewManager", () => {
     ) => {
       const close = vi.fn();
       const getAllEntries = vi.fn(() => entries);
-      const restore = vi.fn(() => Promise.resolve());
+      const restore = vi.fn((_history?: { entries: { url: string }[] }) =>
+        Promise.resolve(),
+      );
       // Each command the guest's debugger is sent, and each restore, in turn.
       const calls: string[] = [];
       restore.mockImplementation(() => {
@@ -266,6 +269,10 @@ describe("getBrowserViewManager", () => {
         Object.assign(new EventEmitter(), {
           id: guestId,
           getOSProcessId: () => guestId,
+          getURL: () =>
+            restore.mock.lastCall?.[0]?.entries[0]?.url ??
+            entries[index]?.url ??
+            "",
           getZoomFactor: () => 1,
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
@@ -467,6 +474,40 @@ describe("getBrowserViewManager", () => {
         });
       },
     );
+
+    it("brings a let-go tab back once, where it stood with its history and scroll, for the app and an agent asking together while no host runs", async () => {
+      const host = hostWith(315);
+      const manager = getBrowserViewManager();
+      const { browser } = manager;
+      const loadPage = vi.spyOn(manager, "loadPage");
+      const targetId = browserTargetOf(StoreId.newTabId());
+      // Chromium keeps where a page was scrolled in its `pageState`.
+      const scrolled = {
+        ...visited,
+        entries: visited.entries.map((entry) => ({
+          ...entry,
+          pageState: "c2Nyb2xsZWQ=",
+        })),
+      };
+      void browser
+        .createTarget(targetId, partition, { webContentsId: 315 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 3150, scrolled);
+      await browser.discardTarget(targetId);
+
+      const opened = openTabGuest({
+        host: { webContentsId: 315 },
+        restoreUrl: A_AND_B[1],
+        targetId,
+      });
+      const asked = browser.createTarget(targetId, partition);
+      const { guest, restore } = attachGuest(host, targetId, 3151);
+      guest.emit("did-finish-load");
+      await Promise.all([opened, asked]);
+
+      expect(restore.mock.calls).toEqual([[scrolled]]);
+      expect(loadPage).not.toHaveBeenCalled();
+    });
 
     describe("a tab's sessionStorage", () => {
       const TOKENS: [string, string][] = [["msal.token", "secret"]];

@@ -83,7 +83,6 @@ export {
   type ToWorker,
 } from "./lib/bash-worker/protocol";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
-export { createTabGuestTarget } from "./lib/open-tab-guest";
 export {
   runningScriptAskedFor,
   scriptStillRunningMessage,
@@ -250,7 +249,7 @@ export { askTargetName, siteOf } from "./lib/permissions/ask-target";
 export { isInPasswordsPlace } from "./lib/permissions/places";
 export { type Ask } from "./schemas/chat-state";
 export { distinct, liveRead, where } from "./rpc/live-read";
-export { type AbsolutePath } from "./schemas/paths";
+export { type AbsolutePath, AbsolutePathSchema } from "./schemas/paths";
 export { StoreId } from "./schemas/store-id";
 export {
   type FinderEntry,

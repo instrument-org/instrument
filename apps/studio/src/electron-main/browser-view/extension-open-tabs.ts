@@ -172,7 +172,7 @@ async function frameHasUnsavedInput(frame: WebFrameMain): Promise<boolean> {
 }
 
 /** Whether any frame of a tab's page has input a reload would lose. */
-async function hasUnsavedInput(contents: WebContents): Promise<boolean> {
+export async function hasUnsavedInput(contents: WebContents): Promise<boolean> {
   const answers = await Promise.all(
     contents.mainFrame.framesInSubtree.map(frameHasUnsavedInput),
   );

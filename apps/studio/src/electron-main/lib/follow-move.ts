@@ -49,9 +49,10 @@ export function followProjectFolder({ from, to }: PathMove) {
   const where = (hostPath: string) => pathAfterMove(hostPath, { from, to });
   followMove(from, to);
   follow("tabs", () => {
-    moveKeptPaths(where);
-    // A window reads a file tab's address back from the page it draws.
+    // Ahead of the tabs: a window reads a file tab's address back from the
+    // page it draws, and sends a page standing elsewhere to the tab's file.
     getBrowserViewManager().movePages(where);
+    moveKeptPaths(where);
   });
 }
 

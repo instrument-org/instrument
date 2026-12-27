@@ -611,13 +611,46 @@ describe("getBrowserViewManager", () => {
 
       manager.movePages((file) => pathAfterMove(file, { from, to }));
 
+      await vi.waitFor(() => {
+        expect(page.navigationHistory.clear).toHaveBeenCalled();
+      });
       expect(vi.mocked(page.loadURL).mock.calls).toEqual([
         [`${fileUrlOf(path.join(to, "map.html"))}#b`],
       ]);
       expect(other.loadURL).not.toHaveBeenCalled();
-      await vi.waitFor(() => {
-        expect(page.navigationHistory.clear).toHaveBeenCalled();
+    });
+
+    it("leaves a page with unsaved input on a moved file, and sends its reload to where the file is", async () => {
+      const host = hostWith(332);
+      const manager = getBrowserViewManager();
+      const from = path.resolve("Garden");
+      const to = path.resolve("Yard");
+      const url = fileUrlOf(path.join(from, "form.html"));
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 332 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 3320, {
+        entries: [{ title: "Form", url }],
       });
+      Object.assign(guest.mainFrame, {
+        framesInSubtree: [{ executeJavaScript: () => Promise.resolve(true) }],
+      });
+      vi.mocked(guest.loadURL).mockClear();
+
+      manager.movePages((file) => pathAfterMove(file, { from, to }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(guest.loadURL).not.toHaveBeenCalled();
+
+      guest.emit("did-start-navigation", {
+        isMainFrame: true,
+        isSameDocument: false,
+        url,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.mocked(guest.loadURL).mock.calls).toEqual([
+        [fileUrlOf(path.join(to, "form.html"))],
+      ]);
     });
 
     it("moves a parked guest to the window showing it, as a new guest", () => {

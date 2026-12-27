@@ -124,6 +124,25 @@ describe("useHostedPage", () => {
       [PAGE_OF.files, `${FILE_URL}?frame=3#notes`],
     ]);
   });
+
+  // A folder renamed takes the file's tab and its page to where the file is;
+  // the page itself is main's to load, or to leave for what was typed in it.
+  it("leaves a page at its place in a file whose folder is renamed", () => {
+    const { rerender } = renderHook(
+      ({ url }: { url: string }) =>
+        useHostedPage({
+          drawnIn: { tab: "files" },
+          host: { chrome: false, isActive: true },
+          url,
+        }),
+      { initialProps: { url: `${FILE_URL}?frame=4` } },
+    );
+    browser_.navigateTab.mockClear();
+    const moved = `${FILE_URL.replace("/site/", "/garden/")}?frame=4`;
+    window_.tabs = [{ ...hostedPage("files"), url: moved }];
+    rerender({ url: moved });
+    expect(browser_.navigateTab).not.toHaveBeenCalled();
+  });
 });
 
 const PAGE_ID = PAGE_OF.files ?? "files";

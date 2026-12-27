@@ -29,13 +29,45 @@ const STATE_EVENTS = [
 /** How each followed guest's state is sent. */
 const publishers = new WeakMap<WebContents, () => void>();
 
+/**
+ * Where an address is, for a guest whose page's file moved under it, until
+ * the guest loads something from where it is.
+ */
+const moves = new WeakMap<WebContents, (url: string) => string>();
+
+/** `url` as a guest's window is told it: where its file is, when that moved. */
+export function movedGuestUrl(guest: WebContents, url: string): string {
+  return moves.get(guest)?.(url) ?? url;
+}
+
+/**
+ * Notes that the file a guest's page is on moved, `moved` putting its address
+ * where it is, on top of any move before it. The window is told the page is
+ * there at once, so its tab stands at the file wherever the guest itself is.
+ * Answers whether it is the first move noted since the guest last loaded.
+ */
+export function noteGuestMoved(
+  guest: WebContents,
+  moved: (url: string) => string,
+): boolean {
+  const before = moves.get(guest);
+  moves.set(guest, before ? (url) => moved(before(url)) : moved);
+  publishGuestState(guest);
+  return before === undefined;
+}
+
+/** Drops what `noteGuestMoved` noted, once the guest loaded from elsewhere. */
+export function forgetGuestMoved(guest: WebContents): void {
+  moves.delete(guest);
+}
+
 function guestState(guest: WebContents): GuestState {
   return {
     canGoBack: guest.navigationHistory.canGoBack(),
     canGoForward: guest.navigationHistory.canGoForward(),
     loading: guest.isLoading(),
     title: guest.getTitle(),
-    url: guest.getURL(),
+    url: movedGuestUrl(guest, guest.getURL()),
     zoom: guest.getZoomFactor(),
   };
 }

@@ -30,6 +30,7 @@ import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-wi
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { asStudio } from "../test/helpers/other-computer";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { noteTick, resetAwakeClock } from "./awake-clock";
 import { appendAnswer } from "./chat/asks";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
@@ -336,6 +337,7 @@ describe("prepareModelMessages", () => {
     chatId = createMockChatConfig(ChatIdSchema.parse("mock"), {
       model: anthropicModel,
     });
+    await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
     contextMessages = [contextMessage(new Date(), "You are a helpful agent.")];
     getMessages = vi.fn<AnyAgent["getMessages"]>(() =>
       Promise.resolve(contextMessages),

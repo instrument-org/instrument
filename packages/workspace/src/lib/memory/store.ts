@@ -219,8 +219,8 @@ export async function listMemories(dir: AbsolutePath): Promise<Memory[]> {
  * rest. `notAtHand`: files a cloud service keeps by name only, whose download
  * is asked for and which no read waits on, and files not read within
  * `withinMs`. `unreadable`: files whose read failed. Throws where the folder
- * can't be listed, or is missing with the whole workspace, which is not an
- * empty memory.
+ * can't be listed, or while the workspace is away, which is not an empty
+ * memory: a sync service signed out takes the files and can leave the folders.
  */
 export async function listMemoriesAtHand(
   dir: AbsolutePath,
@@ -238,6 +238,9 @@ export async function listMemoriesAtHand(
       return { memories: [], notAtHand: [], unreadable: [] };
     }
     throw error;
+  }
+  if (!(await isWorkspaceThere(path.dirname(dir)))) {
+    throw new Error("The workspace is away, so its memories can't be listed");
   }
   const fileNames = new Set(
     entries.flatMap((entry) => {

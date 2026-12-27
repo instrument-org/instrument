@@ -529,6 +529,13 @@ describe("memory that can't be looked at", () => {
     await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
   });
 
+  it("throws where a sync service took the workspace's files and left its folders", async () => {
+    await fs.rm(workspaceLayout(root).identityFile);
+    await fs.rm(path.join(dir, "roofer.md"));
+
+    await expect(listMemories(dir)).rejects.toThrow("away");
+  });
+
   it.skipIf(process.platform === "win32")(
     "throws where the folder can't be listed",
     async () => {

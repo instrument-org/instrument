@@ -590,6 +590,25 @@ describe("what moves the default model", () => {
     });
   });
 
+  it("fills it at the start once a connection that couldn't be listed then can", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    state.connected = ["openrouter"];
+    state.failing = ["openrouter"];
+    readClaude();
+    start();
+    await vi.waitFor(() => {
+      expect(state.refused).toEqual(["openrouter"]);
+    });
+    await new Promise(setImmediate);
+    expect(defaultURI()).toBeUndefined();
+
+    state.failing = [];
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => {
+      expect(defaultURI()).toBe(keyModel.uri);
+    });
+  });
+
   it("makes a sign-out's move once another connection's models can be listed", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await defaultIs("person", auto.uri);

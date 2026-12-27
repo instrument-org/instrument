@@ -27,12 +27,7 @@ import { Button } from "@/client/components/ui/button";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { useIsWorkspaceUp } from "@/client/hooks/use-is-workspace-up";
 import { reachModel } from "@/client/lib/model-status";
-import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
-import {
-  type AIGatewayModelURI,
-  type ModelChoice,
-} from "@instrument-org/ai-gateway/client";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -119,13 +114,6 @@ function DefaultModelRow() {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
     useDefaultModelURI();
   const isWorkspaceUp = useIsWorkspaceUp();
-  const save = (uri: AIGatewayModelURI.Type, next: ModelChoice | undefined) => {
-    saveModelURI(uri, next, {
-      onError: (error) => {
-        toast.error("Couldn’t change the default model", { cause: error });
-      },
-    });
-  };
   const { data: modelsData, isError, isLoading, refetch } = useModelList();
   const { data: disabledProviders = [] } = useQuery(
     rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
@@ -168,7 +156,7 @@ function DefaultModelRow() {
         onChoiceChange={(next) => {
           if (reached.uri) {
             setChoice(next);
-            save(reached.uri, next);
+            saveModelURI(reached.uri, next);
           }
         }}
         onOpenChange={(open) => {
@@ -186,7 +174,7 @@ function DefaultModelRow() {
               : undefined;
           setModelURI(uri);
           setChoice(nextChoice);
-          save(uri, nextChoice);
+          saveModelURI(uri, nextChoice);
         }}
         selectedModel={reached.model}
       />

@@ -4,6 +4,7 @@ import { openReportDialog } from "@/client/atoms/report-dialog";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
+import { useSaveDefaultModel } from "@/client/hooks/use-default-model-uri";
 import {
   accountNotice,
   type BillingNotice,
@@ -50,7 +51,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 /** The least time between the billing reads a finished turn makes. */
@@ -161,9 +162,7 @@ export function useChatNote({
   const { data: defaultModelURI } = useQuery(
     rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
-  const { mutate: saveDefaultModel } = useMutation(
-    rpcClient.workspace.models.setDefaultModelURI.mutationOptions(),
-  );
+  const { mutate: saveDefaultModel } = useSaveDefaultModel();
   // When Start free trial sent the person to the website, so the trial
   // that starts there leads back into the chat.
   const [trialStartedAt, setTrialStartedAt] = useState<number>();

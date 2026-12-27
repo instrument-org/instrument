@@ -9,6 +9,9 @@ const uri = (model: string) =>
   AIGatewayModelURI.Schema.parse(
     `openai/${model}?provider=openai&providerConfigId=key`,
   );
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+vi.mock("@/client/lib/toast", () => ({ toast: { error: toastError } }));
+
 const SAVED = uri("gpt-5.5");
 const PICKED = uri("gpt-6");
 
@@ -23,7 +26,7 @@ vi.mock("@/client/rpc/client", async () => ({
   ),
 }));
 
-it("goes back to the default that stands where a pick was not saved", async () => {
+it("goes back to the default that stands where a pick was not saved, and says so", async () => {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
@@ -42,12 +45,14 @@ it("goes back to the default that stands where a pick was not saved", async () =
   });
   expect(modelURI()).toBe(PICKED);
 
-  const onError = vi.fn();
   act(() => {
-    result.current[2](PICKED, undefined, { onError });
+    result.current[2](PICKED, undefined);
   });
   await waitFor(() => {
-    expect(onError).toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(
+      "Couldn’t change the default model",
+      { cause: expect.any(Error) as Error },
+    );
   });
   expect(modelURI()).toBe(SAVED);
 });

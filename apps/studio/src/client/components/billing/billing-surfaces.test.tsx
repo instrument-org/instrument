@@ -1709,4 +1709,35 @@ describe("the chat's billing notice", () => {
       ]);
     },
   );
+
+  it("says so where the model picked from Change model was not saved as the default", async () => {
+    platform.status = onBasic({}, 100);
+    platform.models = [{ params: { provider: "claude-account" } }];
+    toastError.mockClear();
+    saveDefaultModel.mockRejectedValueOnce(new Error("not saved"));
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={refusedTurn(
+          {
+            code: "usage-limit-exceeded",
+            next: UPGRADE,
+            outcome: "limit-reached",
+            resetsAt: SOON,
+          },
+          429,
+        )}
+        picks={CLAUDE}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change model" }),
+    );
+    await vi.waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith(
+        "Couldn’t change the default model",
+        expect.anything(),
+      );
+    });
+  });
 });

@@ -79,9 +79,9 @@ export interface DraftAsk {
  */
 export interface Draft {
   /**
-   * The places marked in files and moved into the draft with "Add to new
-   * chat", which go with its message as its asks. Its file writes them as
-   * `asks`, so they come back with the draft after a relaunch.
+   * The places marked in files and moved into the draft with "Add to chat"
+   * or "Add to new chat", which go with its message as its asks. Its file
+   * writes them as `asks`, so they come back with the draft after a relaunch.
    */
   asks?: DraftAsk[];
   /** What the composer was given that has a place on disk, so it comes back after a relaunch. */
@@ -323,7 +323,11 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
         );
         return added.length === 0
           ? draft
-          : { ...draft, attached: [...had, ...added], updatedAt: op.at };
+          : {
+              ...draft,
+              attached: [...had, ...added],
+              updatedAt: stampOf(draft, op.at),
+            };
       });
     }
     case "create": {
@@ -377,7 +381,7 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
         return {
           ...rest,
           ...(kept.length > 0 ? { attached: kept } : {}),
-          updatedAt: op.at,
+          updatedAt: stampOf(draft, op.at),
         };
       });
     }
@@ -402,7 +406,7 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
         const next: Draft = {
           ...(isWordsOnly ? draft : asTheirs(draft)),
           ...op.set,
-          ...(op.at === undefined ? {} : { updatedAt: op.at }),
+          ...(op.at === undefined ? {} : { updatedAt: stampOf(draft, op.at) }),
         };
         for (const key of op.unset ?? []) {
           delete next[key];
@@ -411,6 +415,15 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
       });
     }
   }
+}
+
+/**
+ * When a draft changed at `at` is stamped: one on its way keeps its claim's
+ * stamp, which is what its sender knows the claim by ({@link claimTook}), as
+ * a paste's write can land after the press.
+ */
+function stampOf(draft: Draft, at: number): number {
+  return isOnItsWay(draft) ? draft.updatedAt : at;
 }
 
 /** The draft as one the person has made theirs, whatever words it was made with. */

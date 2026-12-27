@@ -1,16 +1,32 @@
+import {
+  beginReplySendAtom,
+  keepChatBoxAtom,
+  replyLinksAtom,
+  takeBackReplyAtom,
+  takeUpBoxAtom,
+} from "@/client/drafts/chat-box";
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
+import { type Draft } from "@/shared/drafts";
+import { TabIdSchema } from "@/shared/tabs";
+import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
-import { createStore } from "jotai";
+import { act } from "@testing-library/react";
+import { createStore, useAtomValue } from "jotai";
+import { useEffect } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { seedAppTabsAtom } from "./app-tabs";
+import { standInTabsAtom } from "./stand-in-tabs";
 import {
   type AskDestination,
   composerBeside,
   type StagedAsk,
   stagedAsksAtom,
+  useComposerAsks,
+  useMoveAsks,
 } from "./staged-asks";
 import { draftUpIn, type WindowTabs } from "@/shared/window/tab-model";
-import { chatHref, newChatHref } from "@/shared/window/window-href";
+import { chatHref, groupHref, newChatHref } from "@/shared/window/window-href";
 
 afterEach(() => {
   resetDrafts();
@@ -45,11 +61,11 @@ function window() {
 describe("asks moved into a new chat's draft", () => {
   it("are kept with the draft, and still listed in their order", () => {
     const { draftAsks, move, store } = window();
-    move(["a"], { draftId: "d1", kind: "draft" });
+    move(["a"], { draftId: "d1" });
 
     expect(draftAsks()).toEqual([ask("a", 1)]);
     expect(store.get(stagedAsksAtom)).toEqual([
-      { ...ask("a", 1), destination: { draftId: "d1", kind: "draft" } },
+      { ...ask("a", 1), destination: { draftId: "d1" } },
       ask("b", 2),
     ]);
   });
@@ -78,7 +94,7 @@ describe("asks moved into a new chat's draft", () => {
     store.set(stagedAsksAtom, (current) =>
       current.map((each) => ({
         ...each,
-        destination: { draftId: "d1", kind: "draft" as const },
+        destination: { draftId: "d1" },
       })),
     );
     store.set(stagedAsksAtom, (current) =>
@@ -93,6 +109,95 @@ describe("asks moved into a new chat's draft", () => {
 
     expect(draftAsks()).toBeUndefined();
     expect(store.get(stagedAsksAtom)).toEqual([ask("a", 1)]);
+  });
+});
+
+describe("asks moved into a chat's box beside their file", () => {
+  const CHAT = ChatIdSchema.parse("2026-10-01-roofer");
+  const GROUP = "group:roof";
+  const WINDOW_TAB = TabIdSchema.parse("w");
+  const reply = (fields: Partial<Draft>): Draft => ({
+    chatId: CHAT,
+    createdAt: 1,
+    id: "r1",
+    updatedAt: 1,
+    words: "",
+    ...fields,
+  });
+
+  /** The chat up in its group, with what its box shows as pills, and what presses the file's button. */
+  function beside(drafts: Draft[]) {
+    resetDrafts(drafts);
+    let move: (ids: string[]) => void = () => undefined;
+    const Beside = () => {
+      const asks = useMoveAsks();
+      const inBox = useAtomValue(replyLinksAtom(CHAT));
+      const pills = useComposerAsks({ draftId: inBox?.draftId });
+      useEffect(() => {
+        move = asks.move;
+      });
+      return <p>{pills.map(({ id }) => id).join(" ")}</p>;
+    };
+    const { container, store } = renderWithProviders(<Beside />);
+    act(() => {
+      store.set(takeUpBoxAtom, CHAT);
+      store.set(seedAppTabsAtom, {
+        recentlyClosed: [],
+        selectedId: WINDOW_TAB,
+        tabs: [{ id: WINDOW_TAB, pathname: groupHref(GROUP) }],
+      });
+      store.set(standInTabsAtom, {
+        activeByGroup: { [GROUP]: "c" },
+        tabs: [{ group: GROUP, href: chatHref(CHAT), id: "c", kind: "screen" }],
+      });
+      store.set(stagedAsksAtom, (current) => [...current, ask("a", 1)]);
+    });
+    act(() => {
+      move(["a"]);
+    });
+    const replies = () =>
+      store.get(draftsAtom).map(({ asks, words }) => ({ asks, words }));
+    return { pills: () => container.textContent, replies, store };
+  }
+
+  it("are kept with the reply in it, words and all", () => {
+    const { pills, replies } = beside([reply({ words: "Here is the quote" })]);
+    expect(replies()).toEqual([
+      { asks: [ask("a", 1)], words: "Here is the quote" },
+    ]);
+    expect(pills()).toBe("a");
+  });
+
+  it("make the reply where the box has none, which emptying the box leaves", () => {
+    const { pills, replies, store } = beside([]);
+    expect(replies()).toEqual([{ asks: [ask("a", 1)], words: "" }]);
+
+    act(() => {
+      store.set(keepChatBoxAtom, {
+        chatId: CHAT,
+        hasItems: false,
+        words: "",
+      });
+    });
+    expect(replies()).toEqual([{ asks: [ask("a", 1)], words: "" }]);
+    expect(pills()).toBe("a");
+  });
+
+  it("go with the reply as it is sent, and come back to the box with it", () => {
+    const { pills, store } = beside([]);
+    let draftId = "";
+    act(() => {
+      ({ draftId } = store.set(beginReplySendAtom, {
+        chatId: CHAT,
+        words: "",
+      }));
+    });
+    expect(pills()).toBe("");
+
+    act(() => {
+      store.set(takeBackReplyAtom, { chatId: CHAT, draftId, isBoxEmpty: true });
+    });
+    expect(pills()).toBe("a");
   });
 });
 

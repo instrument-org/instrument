@@ -42,7 +42,9 @@ import { ChatsStopped } from "./chats-stopped";
 import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
-import { useComposerAsks, useStagedAskActions } from "./staged-asks";
+import { replyLinksAtom } from "@/client/drafts/chat-box";
+import { useAtomValue } from "jotai";
+import { useComposerAsks } from "./staged-asks";
 import { useChatOnScreen } from "./use-chat-on-screen";
 import { useChatSyncWait } from "./use-chat-sync-wait";
 import { useReadOnView } from "./use-read-on-view";
@@ -54,6 +56,27 @@ import { useStaysMissing } from "./use-stays-missing";
  * interval, with nothing on its way to make it.
  */
 const MISSING_RECHECK_MS = 1000;
+
+/**
+ * The folders a chat reaches, for a message with places marked in files that
+ * goes before the screen's own read of them is in. A read that fails says
+ * none, and each file goes by its path alone.
+ */
+async function readFolders(id: ChatId) {
+  const controller = new AbortController();
+  try {
+    const events = await rpcClient.workspace.chats.live.folders.call(
+      { id },
+      { signal: controller.signal },
+    );
+    const first = await events.next();
+    return first.done ? {} : first.value;
+  } catch {
+    return {};
+  } finally {
+    controller.abort();
+  }
+}
 
 interface ChatScreenProps {
   chatId: ChatId;
@@ -200,10 +223,11 @@ function ChatScreenOfRecord({
   // and the window context below, which every screen of the chat reads,
   // would be new with it.
   const { mutate: createMessage } = useMutation(createMessageOptions());
-  // What was marked in files and moved into this chat's composer goes
-  // with its next message, as pills there.
-  const groupAsks = useComposerAsks({ chatId, kind: "chat" });
-  const { moveTo: moveAsks, remove: removeAsks } = useStagedAskActions();
+  // What was marked in files and moved into the reply in this chat's box
+  // goes with its next message, as pills there.
+  const replyAsks = useComposerAsks({
+    draftId: useAtomValue(replyLinksAtom(chatId))?.draftId,
+  });
 
   // Looking at the chat is what takes its unread mark off. The pane beside
   // the tabs does not clear it on its own.
@@ -319,26 +343,15 @@ function ChatScreenOfRecord({
               <ChatSessionProvider sessionId={sessionId} chatId={chatId}>
                 <ChatConversation
                   asks={
-                    groupAsks.length === 0 || reach === undefined
+                    replyAsks.length === 0
                       ? undefined
                       : {
-                          pills: <AskPills asks={groupAsks} />,
-                          take: () => {
-                            const part = asksPart(groupAsks, reach);
-                            const ids = groupAsks.map((ask) => ask.id);
-                            return part
-                              ? {
-                                  done: (draftId) => {
-                                    if (draftId === undefined) {
-                                      removeAsks(ids);
-                                    } else {
-                                      moveAsks(ids, { draftId, kind: "draft" });
-                                    }
-                                  },
-                                  part,
-                                }
-                              : undefined;
-                          },
+                          pills: <AskPills asks={replyAsks} />,
+                          read: async () =>
+                            asksPart(
+                              replyAsks,
+                              reach ?? (await readFolders(chatId)),
+                            ),
                         }
                   }
                   // What the chat holds, over the composer.

@@ -260,7 +260,7 @@ export function useDrafts({
    */
   const deleteDraft = (id: string) => {
     // What was marked for it goes back to its file's Ask, to be sent another way.
-    returnAsks({ draftId: id, kind: "draft" });
+    returnAsks({ draftId: id });
     return removeDraft(id);
   };
   /**
@@ -314,7 +314,8 @@ export function useDrafts({
    * named by the screen sending it since a draft made in the same press is
    * not in the tab's address yet. `fromPage` is for a box on a page the tab
    * shows (Help, an app's page): the chat is then a step on in the tab's
-   * history, so back goes to the page. `withPage` sends that page as what
+   * history, so back goes to the page. `ready` is what the message waits
+   * for, and fails with. `withPage` sends that page as what
    * the chat was started from.
    */
   const startChat = (
@@ -323,8 +324,13 @@ export function useDrafts({
     sentFrom: string,
     {
       fromPage = false,
+      ready,
       withPage = false,
-    }: { fromPage?: boolean; withPage?: boolean } = {},
+    }: {
+      fromPage?: boolean;
+      ready?: Promise<unknown>;
+      withPage?: boolean;
+    } = {},
   ) => {
     // Read from the store rather than this render: a new chat's draft can be
     // made in the same press that sends it.
@@ -361,10 +367,7 @@ export function useDrafts({
     // The model chosen for the chat is the one the next draft opens with.
     saveDefaultModelURI(send.modelURI, send.modelChoice);
     // What was marked in files and moved to this draft goes as its asks.
-    const marked = stagedAsks.filter(
-      (ask) =>
-        ask.destination?.kind === "draft" && ask.destination.draftId === id,
-    );
+    const marked = stagedAsks.filter((ask) => ask.destination?.draftId === id);
     const asks = asksPart(marked, folders);
     void (async () => {
       // The chat's record is made first, so the window never shows a chat
@@ -475,6 +478,7 @@ export function useDrafts({
       };
       let failed: { error: unknown } | undefined;
       try {
+        await ready;
         await createMessage.mutateAsync({
           ...message,
           // A context that cannot be gathered is a chat told less, not a

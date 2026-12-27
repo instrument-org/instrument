@@ -149,7 +149,8 @@ export type Dictation = {
   /**
    * Ends the recording and sends it to be transcribed. `onLanded` runs once the
    * words have landed, which is how Enter while recording sends. With the
-   * recording already ended, it runs once that one's words land.
+   * recording already ended, it runs once that one's words land. It is let go
+   * where the recording fails to send.
    */
   stop: (options?: { onLanded?: () => void }) => void;
 };
@@ -245,7 +246,6 @@ export function useDictation({
   const kept = useRef<{
     audio: Blob;
     deliver: (text: string) => void;
-    landing: Landing;
   }>(undefined);
   // The take whose words are on their way, for a Send pressed meanwhile.
   const landingNow = useRef<Landing>(undefined);
@@ -454,7 +454,7 @@ export function useDictation({
     landingNow.current = undefined;
     setPhase({ kind: "idle" });
     if (error) {
-      kept.current = { audio, deliver, landing };
+      kept.current = { audio, deliver };
       report({ kind: "server" }, retryKept);
       return;
     }
@@ -475,9 +475,7 @@ export function useDictation({
     const notice = describeDictationProblem(problem, {
       os: currentOs(),
     });
-    kept.current = notice.keepsRecording
-      ? { audio, deliver, landing }
-      : undefined;
+    kept.current = notice.keepsRecording ? { audio, deliver } : undefined;
     if (problem.kind === "billing-refused") {
       const billing = await readBilling();
       report(problem, retryKept, billing);
@@ -520,12 +518,12 @@ export function useDictation({
       return;
     }
     busy.current = true;
-    landingNow.current = take.landing;
-    setPhase({
-      kind: "transcribing",
-      ...(take.landing.onLanded && { sends: true }),
-    });
-    void transcribe(take.audio, take.deliver, take.landing).finally(() => {
+    // Its words wait for a new press of Send, whatever ended the take: the
+    // person may have moved on since it failed.
+    const landing: Landing = {};
+    landingNow.current = landing;
+    setPhase({ kind: "transcribing" });
+    void transcribe(take.audio, take.deliver, landing).finally(() => {
       busy.current = false;
     });
   }

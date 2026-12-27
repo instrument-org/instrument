@@ -10,7 +10,13 @@ import {
 } from "@/shared/drafts";
 import type { FileUpload } from "@instrument-org/workspace/client";
 import { unique } from "radashi";
-import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { ulid } from "ulid";
 
 import { type AttachedItem, type PromptInputRef } from "./prompt-input";
@@ -43,11 +49,13 @@ interface Sending {
  * relaunch, and the one copy in the draft's folder is the copy that goes to
  * the chat when the draft is sent. Taking an item out of the box takes it out
  * of the draft's folder too, to the Trash, since everything in the folder
- * goes with the message.
+ * goes with the message: a send waits for that (`whenRemoved`), and an item
+ * that could not be moved is back in the box.
  */
 export function useDraftStaging({
   apply,
   draftFor,
+  input,
 }: {
   /** Sends ops to the drafts: what the box was given or had taken out, each against the draft it was for. */
   apply: (ops: DraftOp[]) => void;
@@ -58,20 +66,46 @@ export function useDraftStaging({
    * the words have settled into a draft.
    */
   draftFor: (make: boolean) => string | undefined;
+  /** The box, which an item that could not be moved to the Trash goes back in. */
+  input: RefObject<null | Pick<PromptInputRef, "mergeItems">>;
 }) {
   const staged = useRef(new Map<string, DraftAttachment | null>());
   /** What the box held when it last said. */
   const shown = useRef<AttachedItem[]>([]);
+  /** Pastes still being written, by item id: each settles as its write has, and its move to the Trash where it was taken out. */
+  const writing = useRef(new Map<string, Promise<void>>());
   /** Pastes taken out of the box before their write landed, by item id, with the draft they were for. */
   const takenOut = useRef(new Map<string, string>());
+  /** What was taken out of the box and is on its way out of its draft's folder, with that draft. */
+  const removing = useRef(new Map<Promise<void>, string>());
+  // The draft the box writes into when a move answers, which may be another
+  // than when it was asked for.
+  const boxDraft = useRef(draftFor);
+  useLayoutEffect(() => {
+    boxDraft.current = draftFor;
+  });
 
-  const trash = (draftId: string, path: string) => {
-    trashFromDraft({ draftId, path }).catch((error: unknown) => {
+  const trash = async (draftId: string, item: DraftAttachment) => {
+    try {
+      await trashFromDraft({ draftId, path: item.path });
+    } catch (error) {
       toast.error(`Couldn’t move the file to the ${osConventions().trash}`, {
         cause: error,
-        line: fileLine({ path }),
+        line: fileLine({ path: item.path }),
       });
-    });
+      if (boxDraft.current(false) === draftId) {
+        input.current?.mergeItems({ added: [itemOf(item)], gone: [] });
+      }
+      throw error;
+    }
+  };
+
+  const waitFor = (draftId: string, removed: Promise<void>) => {
+    removing.current.set(removed, draftId);
+    const settled = () => {
+      removing.current.delete(removed);
+    };
+    removed.then(settled, settled);
   };
 
   const attach = (draftId: string, items: DraftAttachment[]) => {
@@ -165,20 +199,13 @@ export function useDraftStaging({
           continue;
         }
         staged.current.set(item.id, null);
-        void stageIntoDraft({
+        const landed = stageIntoDraft({
           content: item.content,
           draftId,
           itemId: item.id,
           name: item.name,
-        })
-          .then(({ path, size }) => {
-            const outOf = takenOut.current.get(item.id);
-            if (outOf !== undefined) {
-              takenOut.current.delete(item.id);
-              staged.current.delete(item.id);
-              trash(outOf, path);
-              return;
-            }
+        }).then(
+          async ({ path, size }) => {
             const written: DraftAttachment = {
               kind: "file",
               mediaType: item.mimeType,
@@ -186,12 +213,25 @@ export function useDraftStaging({
               path,
               size,
             };
+            const outOf = takenOut.current.get(item.id);
+            if (outOf !== undefined) {
+              takenOut.current.delete(item.id);
+              staged.current.delete(item.id);
+              await trash(outOf, written);
+              return;
+            }
             staged.current.set(item.id, written);
             attach(draftId, [written]);
-          })
-          .catch(() => {
+          },
+          () => {
             staged.current.delete(item.id);
-          });
+          },
+        );
+        writing.current.set(item.id, landed);
+        const settled = () => {
+          writing.current.delete(item.id);
+        };
+        landed.then(settled, settled);
       }
       const now = keptOf(items);
       attach(
@@ -220,6 +260,10 @@ export function useDraftStaging({
       return ids;
     },
 
+    /** Whether an item is a paste with no copy on disk nor one being written: its write failed. */
+    isUnwritten: (item: AttachedItem) =>
+      !("path" in item) && !staged.current.has(item.id),
+
     /** Whether a path is a paste this box wrote, which the box already shows by its bytes. */
     knows: (path: string) =>
       [...staged.current.values()].some((written) => written?.path === path),
@@ -235,18 +279,37 @@ export function useDraftStaging({
       if (draftId === undefined) {
         return;
       }
-      if ("path" in item) {
-        trash(draftId, item.path);
+      const [onDisk] = attachmentOf(item);
+      if (onDisk) {
+        waitFor(draftId, trash(draftId, onDisk));
         return;
       }
       const written = staged.current.get(item.id);
-      if (written === null) {
-        takenOut.current.set(item.id, draftId);
-      } else if (written !== undefined) {
+      const landing = writing.current.get(item.id);
+      if (written) {
         staged.current.delete(item.id);
         detach(draftId, [written.path]);
-        trash(draftId, written.path);
+        waitFor(draftId, trash(draftId, written));
+      } else if (landing) {
+        takenOut.current.set(item.id, draftId);
+        waitFor(draftId, landing);
       }
+    },
+
+    /**
+     * Answers once everything taken out of the box by now has left the
+     * draft's folder, which goes with the message whole. Fails where one
+     * could not be moved.
+     */
+    whenRemoved: (draftId: string): Promise<unknown> => {
+      const removed = Promise.all(
+        [...removing.current].flatMap(([move, of]) =>
+          of === draftId ? [move] : [],
+        ),
+      );
+      // The send reads it once it is ready to go, which can be after it fails.
+      removed.catch(() => undefined);
+      return removed;
     },
   };
 }
@@ -258,6 +321,11 @@ export function useDraftStaging({
  * draft, what the folder has that the box does not show is added, since a
  * box put back from where it was put away shows what it had then. After
  * that only changes count, so what the person took out stays out.
+ *
+ * A draft that goes while the box still shows what it had, sent from another
+ * window or deleted, takes that out of the box, and puts it back should the
+ * draft come back. A paste that could not be written stays: the box has the
+ * only copy. A send from this box has emptied it by then.
  */
 export function useFolderItems({
   draft,
@@ -266,15 +334,18 @@ export function useFolderItems({
 }: {
   draft: Draft | undefined;
   input: RefObject<null | Pick<PromptInputRef, "mergeItems" | "snapshot">>;
-  /** The box's pastes: which path one was written to, and forgetting one whose file went. */
+  /** The box's pastes: which path one was written to, which have none, and forgetting one whose file went. */
   staging: {
     forget: (path: string) => string[];
+    isUnwritten: (item: AttachedItem) => boolean;
     knows: (path: string) => boolean;
   };
 }) {
   const seen = useRef<{ id: string; paths: Set<string> } | undefined>(
     undefined,
   );
+  /** The draft whose items left the box as it went. */
+  const emptiedOf = useRef<string>(undefined);
   const inFolder = draft?.inFolder;
   const id = draft?.id;
   const follow = useEffectEvent(() => {
@@ -285,6 +356,16 @@ export function useFolderItems({
         ? undefined
         : { id, paths: new Set(now.map((item) => item.path)) };
     if (id === undefined) {
+      const held = (input.current?.snapshot().items ?? []).filter(
+        (item) => !staging.isUnwritten(item),
+      );
+      if (was !== undefined && held.length > 0) {
+        emptiedOf.current = was.id;
+        input.current?.mergeItems({
+          added: [],
+          gone: held.map((item) => ("path" in item ? item.path : item.id)),
+        });
+      }
       return;
     }
     if (was === undefined || was.id !== id) {
@@ -292,6 +373,11 @@ export function useFolderItems({
       if (box === null) {
         // Not seen yet: the next look, with the box there, starts over.
         seen.current = was;
+        return;
+      }
+      if (emptiedOf.current === id) {
+        emptiedOf.current = undefined;
+        box.mergeItems({ added: itemsOf(draft), gone: [] });
         return;
       }
       // What a restore just handed the box is not in its snapshot until it
@@ -360,6 +446,29 @@ export function itemsOf(draft: Draft | undefined): AttachedItem[] {
   ).map(itemOf);
 }
 
+/**
+ * What a box had at the press of send that the copy of its draft another
+ * device sent did not, to go back in the box. A paste always goes back, to be
+ * written again for the next message: its file is in the draft's folder here
+ * whether or not the other device had it yet.
+ */
+export function unsentItems(
+  items: AttachedItem[],
+  sent: Draft,
+): AttachedItem[] {
+  const went = new Set(
+    [...(sent.attached ?? []), ...(sent.inFolder ?? [])].map(
+      (item) => item.path,
+    ),
+  );
+  return items.flatMap((item): AttachedItem[] => {
+    if ("path" in item) {
+      return went.has(item.path) ? [] : [item];
+    }
+    return [{ ...item, id: ulid() }];
+  });
+}
+
 /** A kept attachment back in a composer. */
 function itemOf(attachment: DraftAttachment): AttachedItem {
   return attachment.kind === "folder"
@@ -375,7 +484,7 @@ function itemOf(attachment: DraftAttachment): AttachedItem {
 }
 
 /** What of an item in the composer is kept with the draft: its path, for one that has a place on disk. */
-function attachmentOf(item: AttachedItem): DraftAttachment[] {
+export function attachmentOf(item: AttachedItem): DraftAttachment[] {
   if (item.type === "folder") {
     return [{ kind: "folder", path: item.path }];
   }

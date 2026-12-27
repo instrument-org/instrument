@@ -27,7 +27,6 @@ import {
 } from "@/shared/window/draft-links";
 import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
-import { useStagedAskActions } from "@/client/components/window/staged-asks";
 import { projectCommand } from "@/client/lib/app-commands";
 import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { isLayerUp, keyboardPlace } from "@/client/lib/keyboard-place";
@@ -37,6 +36,7 @@ import {
   chatBoxesAtom,
   chatBoxWordsKey,
   failReplySendAtom,
+  keepUnsentReplyAtom,
   makeReplyAtom,
   replyInBox,
   replyLinksAtom,
@@ -63,7 +63,9 @@ import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useContinueSession } from "@/client/hooks/use-continue-session";
 import { useTurnSettleWindow } from "@/client/hooks/use-turn-settle-window";
 import {
+  attachmentOf,
   itemsOf,
+  unsentItems,
   useDraftStaging,
   useFolderItems,
 } from "@/client/components/draft-staging";
@@ -267,20 +269,13 @@ export function ChatConversation({
   chatId,
 }: {
   /**
-   * Places marked in files that go with the next message: drawn as pills in
-   * the composer's attachments row, enough to send with no words, and taken
-   * at the moment of sending. `take` hands over what goes and a way to let
-   * those asks go once the message is written: into the draft it was sent
-   * from, which keeps them until the message is answered, or else away.
+   * Places marked in files that go with the next message, kept with the
+   * reply in the box: drawn as pills in the composer's attachments row, and
+   * enough to send with no words. `read` answers what the message carries.
    */
   asks?: {
     pills: ReactNode;
-    take: () =>
-      | undefined
-      | {
-          done: (draftId?: string) => void;
-          part: SessionMessageDataPart.AsksDataPart;
-        };
+    read: () => Promise<SessionMessageDataPart.AsksDataPart | undefined>;
   };
   /** A chip at the head of the composer's box: what goes with the prompt besides its words. */
   composerLead?: ReactNode;
@@ -961,11 +956,11 @@ export function ChatConversation({
   const updateDraft = useSetAtom(updateDraftAtom);
   const beginReplySend = useSetAtom(beginReplySendAtom);
   const failReplySend = useSetAtom(failReplySendAtom);
+  const keepUnsentReply = useSetAtom(keepUnsentReplyAtom);
   const releaseDraft = useSetAtom(releaseDraftAtom);
   const applyDraftOps = useSetAtom(applyDraftOpsAtom);
   const swapInReplyDraft = useSetAtom(swapInReplyAtom);
   const takeBackReply = useSetAtom(takeBackReplyAtom);
-  const { moveTo: moveAsks } = useStagedAskActions();
   const takeUpBox = useSetAtom(takeUpBoxAtom);
   const boxChat = draftKey.scope === "chat" ? draftKey.chatId : undefined;
   // What the box's handlers read of its reply: its id and what it names,
@@ -1144,6 +1139,7 @@ export function ChatConversation({
       // it is on disk the moment it arrives, so the reply is made for it.
       return make ? makeReply({ chatId: draftKey.chatId }) : undefined;
     },
+    input: promptInputRef,
   });
   useFolderItems({
     draft: replyDraft,
@@ -1178,13 +1174,13 @@ export function ChatConversation({
   /**
    * Messages the Stop or Undo send took back: the drafts they were sent from
    * are the person's again, exactly as they were. A reply goes in the box
-   * where the box is still empty, and otherwise waits beside it; its marked
-   * places go back over the box either way. Words alone that come back with
-   * it join it in the box, one message per line, so a run of queued
-   * messages comes back as one. A chat's opening draft, coming back alone with nothing
-   * typed since and no reply waiting, turns the tab back into the new chat it
-   * was sent from, and the chat, left with nothing, goes to the trash as
-   * Delete sends it.
+   * where the box is still empty, and otherwise waits beside it, its marked
+   * places with it either way. Words alone that come back with it join it in
+   * the box, one message per line, so a run of queued messages comes back as
+   * one. A chat's opening draft, coming back alone with nothing typed since
+   * and no reply waiting, turns the tab back into the new chat it was sent
+   * from, and the chat, left with nothing, goes to the trash as Delete sends
+   * it.
    */
   const giveBack = ({ draftIds }: TakenBack) => {
     const stored = store.get(draftsAtom);
@@ -1241,12 +1237,6 @@ export function ChatConversation({
           isBoxEmpty: false,
         });
       }
-    }
-    for (const each of [taken.draft, ...more]) {
-      moveAsks(
-        (each.asks ?? []).map((ask) => ask.id),
-        { chatId: replyChatId, kind: "chat" },
-      );
     }
     if (taken.inBox) {
       promptInputRef.current?.swapIn({
@@ -1956,7 +1946,7 @@ export function ChatConversation({
           setIsFollowingSubmit(true);
           slideToSentRef.current();
         }
-        const taken = asks?.take();
+        const marked = asks?.read();
         const links = outgoing === undefined ? [] : (replyLinks?.links ?? []);
         // Drawn before what goes with it is read: reading a page can take a
         // moment, and the send is only stored once that is in.
@@ -1967,11 +1957,44 @@ export function ChatConversation({
         // The message names the draft it came from, so the draft names the
         // chat on disk before the message is written: a launch after a crash
         // finds the message by the chat its draft names.
-        void Promise.all([sendContext(), outgoing?.claimed]).then(
-          ([viewing]) => {
+        void Promise.all([
+          sendContext(),
+          marked,
+          outgoing?.sentElsewhere,
+          outgoing && staging.whenRemoved(outgoing.draftId),
+        ]).then(
+          ([viewing, asksSent, sentElsewhere]) => {
+            if (outgoing && sentElsewhere && draftKey.scope === "chat") {
+              dropPending();
+              // The other device sent what it had of the reply: anything
+              // more the reply had here is put back.
+              const items = unsentItems(draft?.items ?? [], sentElsewhere);
+              const kept = keepUnsentReply({
+                attached: items.flatMap(attachmentOf),
+                chatId: draftKey.chatId,
+                reply: outgoing.reply,
+                sent: sentElsewhere,
+              });
+              if (kept?.inBox) {
+                promptInputRef.current?.restore({
+                  items: [],
+                  prompt: kept.draft.words,
+                });
+              }
+              promptInputRef.current?.mergeItems({
+                // A reply kept beside the box has its files with it.
+                added:
+                  kept?.inBox === false
+                    ? items.filter((item) => !("path" in item))
+                    : items,
+                gone: [],
+              });
+              toast.info("Draft sent from another device");
+              return;
+            }
             sendMessage(
               {
-                ...(taken ? { asks: taken.part } : {}),
+                ...(asksSent ? { asks: asksSent } : {}),
                 files,
                 folders,
                 ...(outgoing ? { fromDraft: outgoing.draftId } : {}),
@@ -2013,9 +2036,6 @@ export function ChatConversation({
                   if (draft) {
                     promptInputRef.current?.restore(draft);
                   }
-                },
-                onSuccess: () => {
-                  taken?.done(outgoing?.draftId);
                 },
               },
             );

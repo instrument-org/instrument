@@ -1,11 +1,17 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import {
+  browserTargetOf,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/client";
 import { renderWithProviders } from "@/tests/render";
 import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
 import { GroupRowLines } from "./group-row-lines";
+import { rowSidesOfFileGroup } from "./other-computers";
+import { type usePageCaptures } from "./page-capture-mark";
 import { RowSourcesContext } from "./row-half";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
 
@@ -13,6 +19,16 @@ import { chatHref, newChatHref } from "@/shared/window/window-href";
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
 }));
+
+let captures: ReturnType<typeof usePageCaptures> = [];
+vi.mock(import("./page-capture-mark"), async (original) => ({
+  ...(await original()),
+  usePageCaptures: () => captures,
+}));
+
+afterEach(() => {
+  captures = [];
+});
 
 const WORDS = "Make me a page";
 
@@ -58,6 +74,50 @@ describe("a named group's row", () => {
     ]);
     const [first] = document.querySelectorAll("[data-row-half] > div");
     expect(first?.textContent).toBe(WORDS);
+  });
+});
+
+describe("another computer's row", () => {
+  it("shows its page tabs while a page here uses the microphone", () => {
+    captures = [
+      {
+        ask: null,
+        blocked: null,
+        devices: {},
+        origin: "https://call.example",
+        pausable: true,
+        paused: false,
+        refused: null,
+        settings: { audio: "ask", video: "ask" },
+        sharing: null,
+        site: "call.example",
+        system: null,
+        targetId: browserTargetOf(StoreId.newTabId()),
+        using: { audio: true, video: false },
+      },
+    ];
+    const page = {
+      kind: "page",
+      title: "Garden plans",
+      url: "https://garden.example/plans",
+    } as const;
+    const sides = rowSidesOfFileGroup({
+      id: "group:b",
+      sides: [{ tabs: [page, { ...page, title: "Seeds" }], up: 0 }],
+    });
+    if (!sides) {
+      throw new Error("the group has tabs");
+    }
+    renderWithProviders(
+      <RowSourcesContext value={{ chats: [], drafts: [] }}>
+        <GroupRowLines
+          chatTitles={new Map()}
+          isOnScreen={false}
+          sides={sides}
+        />
+      </RowSourcesContext>,
+    );
+    expect(screen.getByText("Garden plans")).toBeTruthy();
   });
 });
 

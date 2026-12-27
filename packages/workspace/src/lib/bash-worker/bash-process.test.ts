@@ -32,6 +32,25 @@ let root: string;
 let chatId: ChatId;
 const zoneBefore = process.env.TZ;
 
+/**
+ * Has the shell's process answer a `read-places` with what each of the places
+ * named reads as there, or the error reading it threw.
+ */
+const ANSWER_PLACES = `
+  const { workspacePlaces } = await import(${JSON.stringify(
+    pathToFileURL(path.join(import.meta.dirname, "../workspace-places.ts"))
+      .href,
+  )});
+  process.on("message", ({ names, type }) => {
+    if (type !== "read-places") return;
+    process.send({
+      places: names.map((name) => {
+        try { return workspacePlaces()[name]; } catch (error) { return error.message; }
+      }),
+    });
+  });
+`;
+
 function zoneHere() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
@@ -55,7 +74,7 @@ beforeAll(async () => {
   installReporter(captureException);
   await fs.mkdir(workDir(chatId), { recursive: true });
   setBashWorkerFactory(() => {
-    const worker = createTsxBashProcess();
+    const worker = createTsxBashProcess({ afterEntry: ANSWER_PLACES });
     started.push(worker);
     return worker;
   });
@@ -122,6 +141,24 @@ it("gives the shell the time zone the host follows when the command starts", asy
   await expect(shell().exec("echo $TZ")).resolves.toMatchObject({
     stdout: `${zoneHere()}\n`,
   });
+});
+
+it("answers the places a command brought, and throws for one it did not", async () => {
+  usePlaces({ appVersion: "9.9.9" });
+  await shell().exec("true");
+  const child = currentProcess();
+  const answered = new Promise((resolve) => {
+    child.on("message", (message: object) => {
+      if ("places" in message) {
+        resolve(message.places);
+      }
+    });
+  });
+  child.send({ names: ["appVersion", "deviceId"], type: "read-places" });
+  await expect(answered).resolves.toEqual([
+    "9.9.9",
+    'Workspace place "deviceId" is not available in the bash worker.',
+  ]);
 });
 
 it("outlives a signal to end and exits when the app quits, reporting nothing", async () => {

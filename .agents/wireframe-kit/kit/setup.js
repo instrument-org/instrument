@@ -9,8 +9,8 @@
 // notification-preview.tsx, and each step in SETUP_STEPS' order
 // (step-pages.tsx): welcome-back.tsx, folder.tsx (Welcome, then the folder),
 // choose-ai.tsx (the choices, then the subscriptions), free-account.tsx, model.tsx,
-// apps.tsx, notifications.tsx and look.tsx (the theme, then All set). A first launch runs Welcome,
-// the folder, Which AI, (a subscription's free account), the main model, the apps,
+// apps.tsx, notifications.tsx and look.tsx (the theme, then All set); text-size.tsx, after
+// the folder, has no piece here. A first launch runs Welcome, the folder, the text size, Which AI, (a subscription's free account), the main model, the apps,
 // notifications and the theme; Welcome back stands first for someone coming from the beta.
 
 /**

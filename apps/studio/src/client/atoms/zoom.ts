@@ -7,6 +7,7 @@ import {
   ZOOM_MIN,
 } from "@/shared/zoom";
 import { keptAtom } from "@/client/lib/kept-state";
+import { atom } from "jotai";
 
 /**
  * The app's zoom, kept across launches and shared by every window. Setting it
@@ -23,6 +24,22 @@ export const zoomAtom = keptAtom<number>(
     typeof value === "number" && Number.isFinite(value)
       ? clampZoom(value)
       : initial,
+);
+
+/**
+ * The zoom setup's text size step last set, which `ZoomToast` doesn't read
+ * out: the person just picked it, by another name.
+ */
+export const zoomPickedInSetupAtom = atom<null | number>(null);
+
+/** Whether `zoom` is the one setup just set, which is asked once. */
+export const takeZoomPickedInSetupAtom = atom(
+  null,
+  (get, set, zoom: number) => {
+    const isPicked = get(zoomPickedInSetupAtom) === zoom;
+    set(zoomPickedInSetupAtom, null);
+    return isPicked;
+  },
 );
 
 /** The app's zoom after a zoom chord, from `factor`. */

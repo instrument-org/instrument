@@ -10,6 +10,7 @@ import { z } from "zod";
 export const SETUP_STEPS = [
   "welcome-back",
   "folder",
+  "text-size",
   "choose-ai",
   "free-account",
   "model",

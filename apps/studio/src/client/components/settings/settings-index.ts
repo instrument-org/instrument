@@ -22,8 +22,8 @@ import {
 export type SettingsEntry = {
   /**
    * What the row is for, which the decision model reads when the words of a
-   * search match no title. Words are matched against the title alone, so a
-   * result is always found by text it shows.
+   * search match no title. Words are matched against the title, the page's
+   * name and `otherWords`, never this.
    */
   detail?: string;
   /** A row that is drawn only in developer mode, on a page everyone sees. */
@@ -37,6 +37,11 @@ export type SettingsEntry = {
    * which a jump lights in place of one of its own.
    */
   mark?: string;
+  /**
+   * What people also search for the row by, matched after the text it shows
+   * and never highlighted.
+   */
+  otherWords?: string;
   /** A whole page, which opens at its top rather than at a row. */
   page?: true;
   tab: SettingsTab;
@@ -80,7 +85,8 @@ export const SETTINGS_INDEX = [
     detail: "Make everything in the app larger or smaller.",
     id: "zoom",
     tab: "General",
-    title: "Zoom",
+    otherWords: "zoom",
+    title: "Text size",
   },
   {
     detail: "Used when you search from the address bar.",
@@ -617,7 +623,7 @@ export function settingsTargetOf(
   return { kind: "search", search: name.replaceAll(/[-_:]+/g, " ").trim() };
 }
 
-/** Where a setting is, as a person would say the way there: `Settings › General › Zoom`. */
+/** Where a setting is, as a person would say the way there: `Settings › General › Text size`. */
 export function settingsPathOf(name: string): string {
   const target = settingsTargetOf(name);
   if (target.kind === "search") {
@@ -660,6 +666,7 @@ export function matchSettings(
     joinFuzzyFields([
       entry.title,
       entry.page ? "" : settingsTabTitle(entry.tab),
+      entry.otherWords ?? "",
     ]),
   );
   const haystack = fields.map((field) => field.haystack);

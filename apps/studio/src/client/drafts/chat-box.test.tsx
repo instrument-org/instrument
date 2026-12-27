@@ -149,6 +149,29 @@ describe("a reply's send", () => {
     expect(replies()[0]?.send).toEqual({ chatId: CHAT, stage: "sending" });
   });
 
+  it.each([
+    ["takes a reply waiting", undefined, true],
+    [
+      "does not take one another computer is already sending",
+      { at: 5, chatId: CHAT, words: "Thanks" },
+      false,
+    ],
+  ])("%s", async (_case, elsewhere, took) => {
+    const { store } = window([reply("r", 1, "Thanks")]);
+    store.set(takeUpBoxAtom, CHAT);
+    // Reaches main ahead of this window's claim, which the window shows its
+    // box writing into until then.
+    if (elsewhere) {
+      void createStore().set(claimDraftAtom, { ...elsewhere, id: "r" });
+    }
+    const { claimed } = store.set(beginReplySendAtom, {
+      chatId: CHAT,
+      words: "Thanks",
+    });
+
+    await expect(claimed).resolves.toBe(took);
+  });
+
   it("is no reply once it lands, and what was typed while it was in flight is a reply of its own", async () => {
     const { replies, settle, store, type } = window();
     type("Thanks");

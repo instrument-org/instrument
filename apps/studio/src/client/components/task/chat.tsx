@@ -1954,7 +1954,20 @@ export function ChatConversation({
         // chat on disk before the message is written: a launch after a crash
         // finds the message by the chat its draft names.
         void Promise.all([sendContext(), marked, outgoing?.claimed]).then(
-          ([viewing, asksSent]) => {
+          ([viewing, asksSent, isClaimed]) => {
+            if (outgoing && isClaimed === false) {
+              dropPending();
+              // What the other device sent is what it had of the reply: words
+              // typed here since are put back in the box.
+              const elsewhere = store
+                .get(draftsAtom)
+                .find((each) => each.id === outgoing.draftId);
+              if (elsewhere?.words.trim() !== prompt.trim()) {
+                promptInputRef.current?.restore({ items: [], prompt });
+              }
+              toast.info("Draft sent from another device");
+              return;
+            }
             sendMessage(
               {
                 ...(asksSent ? { asks: asksSent } : {}),

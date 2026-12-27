@@ -1,4 +1,10 @@
-import { type Draft, holdsSomething, repliesOf } from "@/shared/drafts";
+import {
+  claimTook,
+  type Draft,
+  holdsSomething,
+  isOnItsWay,
+  repliesOf,
+} from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
 import { atomFamily, selectAtom } from "jotai/utils";
@@ -225,7 +231,9 @@ export const keepChatBoxAtom = atom(
  * typed faster than they settle into one, is claimed for the chat with the
  * words it is sent with, and the box writes into nothing from here, so what
  * is typed while the send is in flight is a reply of its own. Answers with
- * the reply being sent, and when its claim is on disk.
+ * the reply being sent and, once its claim is on disk, whether it took: not
+ * where another device's send of the reply got there first, which is then the
+ * reply's message (`claimTook`).
  */
 export const beginReplySendAtom = atom(
   null,
@@ -233,7 +241,7 @@ export const beginReplySendAtom = atom(
     get,
     set,
     { chatId, words }: { chatId: ChatId; words: string },
-  ): { claimed: Promise<void>; draftId: string } => {
+  ): { claimed: Promise<boolean>; draftId: string } => {
     cancelWords(chatBoxWordsKey(chatId));
     const inBox = replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId);
     set(bindBoxAtom, { chatId, draftId: null });
@@ -245,13 +253,18 @@ export const beginReplySendAtom = atom(
       updatedAt: now,
       words,
     };
-    return {
-      claimed: set(applyDraftOpsAtom, [
-        ...(inBox === undefined ? [{ draft, type: "create" as const }] : []),
-        { at: now, chatId, id: draft.id, type: "claim", words },
-      ]),
-      draftId: draft.id,
-    };
+    const claimed = set(applyDraftOpsAtom, [
+      ...(inBox === undefined ? [{ draft, type: "create" as const }] : []),
+      { at: now, chatId, id: draft.id, type: "claim", words },
+    ]).then(() => {
+      const read = get(draftsAtom).find((each) => each.id === draft.id);
+      return (
+        read === undefined ||
+        !isOnItsWay(read) ||
+        claimTook(read, { at: now, chatId })
+      );
+    });
+    return { claimed, draftId: draft.id };
   },
 );
 

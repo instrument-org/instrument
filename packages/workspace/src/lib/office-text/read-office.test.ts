@@ -419,7 +419,7 @@ describe("an Excel file", () => {
       ),
     );
     expect(summary).toMatchInlineSnapshot(
-      `"Excel file: \`./a file\`, all of its 3 sheets. In the whole file: 3 formulas, 1 comment, 1 hidden sheet ("Old"), 1 hidden row, 1 hidden column, and 1 cell with an error. No charts or pictures. Values are as the sheet shows them, rounded where it rounds. 1 formula has no saved result and shows as "(not calculated)": for the results, run \`office recalc\` on a copy and read that."`,
+      `"Excel file: \`./a file\`, all of its 3 sheets. In the whole file: 3 formulas, 1 comment, 1 hidden sheet ("Old"), 1 hidden row, 1 hidden column, and 1 cell with an error. No charts or pictures. Values are as the sheet shows them, rounded where it rounds. To change a cell, load the \`spreadsheet\` skill first: the formulas keep their old results until \`office recalc\` works them out again. 1 formula has no saved result and shows as "(not calculated)": for the results, run \`office recalc\` on a copy and read that."`,
     );
     expect(content).toMatchInlineSnapshot(`
       "--- Sheet "Costs", rows 1-7, columns A:E ---
@@ -472,7 +472,7 @@ describe("an Excel file", () => {
     const { content, isCut, summary } = read(long, { room: 900 });
     expect(isCut).toBe(true);
     expect(summary).toMatchInlineSnapshot(
-      `"Excel file: \`./a file\`, too long to show whole: 30 of its 1,302 rows are below, from the start of each sheet. Rows are missing below, so take no total, count, or "it isn't there" from this: work those out over the whole file in \`python\` (pandas, or openpyxl for formulas and colors). In the whole file: 1,302 formulas. No comments, hidden sheets, hidden rows, hidden columns, cells with an error, charts, or pictures. Values are as the sheet shows them, rounded where it rounds."`,
+      `"Excel file: \`./a file\`, too long to show whole: 30 of its 1,302 rows are below, from the start of each sheet. Rows are missing below, so take no total, count, or "it isn't there" from this: work those out over the whole file in \`python\` (pandas, or openpyxl for formulas and colors). In the whole file: 1,302 formulas. No comments, hidden sheets, hidden rows, hidden columns, cells with an error, charts, or pictures. Values are as the sheet shows them, rounded where it rounds. To change a cell, load the \`spreadsheet\` skill first: the formulas keep their old results until \`office recalc\` works them out again."`,
     );
     expect(content).toMatchInlineSnapshot(`
       "--- Sheet "Long", rows 1-400, columns A:B ---

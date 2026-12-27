@@ -456,6 +456,9 @@ function excel(job: OfficeJob, pkg: OfficePackage, main: string): OfficeAnswer {
         { count: seen.pictures, one: "picture" },
       ]),
       "Values are as the sheet shows them, rounded where it rounds.",
+      seen.formulas > 0
+        ? "To change a cell, load the `spreadsheet` skill first: the formulas keep their old results until `office recalc` works them out again."
+        : "",
       seen.uncalculated > 0
         ? `${counted(seen.uncalculated, "formula has", "formulas have")} no saved result and ${seen.uncalculated === 1 ? "shows" : "show"} as "(not calculated)": for the results, run \`office recalc\` on a copy${job.officeNote} and read that.`
         : "",

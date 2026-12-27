@@ -378,6 +378,11 @@ export class ChatRecords {
     this.#refoldRestMs = refoldRestMs;
   }
 
+  /** When the app launched (`ChatRecordsOptions.launchedAt`). */
+  get launchedAt(): Date | undefined {
+    return this.#launchedAt;
+  }
+
   /**
    * A fold that reads a part's paths into the workspace and the chat's
    * record folder (`dir`) as this computer's, and reports what of the chat

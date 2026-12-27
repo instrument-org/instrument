@@ -1490,7 +1490,9 @@ export namespace SessionMessageDataPart {
           /**
            * With `stoppedBy` `app`, what ended the turn was a run of the
            * workspace's host process ending while the app stayed open. An
-           * earlier build reads `app` alone, as the app quitting.
+           * earlier build reads `app` alone, as the app quitting. On a
+           * launch's note (`foundAtLaunch`), what kept the chat from being
+           * told was such a run ending, once the turn had.
            */
           restarted: z.literal(true).optional(),
           /**

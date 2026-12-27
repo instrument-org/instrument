@@ -21,6 +21,7 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { dropTrailingFailedMessages } from "../drop-trailing-failed-messages";
 import { sessionOfChat } from "../record-folders";
+import { chatRecords } from "../records/chat-records";
 import { taskEventModelNote } from "../../model-text/notes/task-event-model-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { leftRunning } from "./activity";
@@ -269,6 +270,11 @@ async function taskTurn(
     reply === undefined ? "stopped" : "finished",
   );
   ended._unsafeUnwrap();
+}
+
+/** When the next start is, past every turn that has ended, one this millisecond included. */
+function nextStart() {
+  return new Date(Date.now() + 1);
 }
 
 /** A turn of the task's own that ended on asking for a folder or an app, whose card is up. */
@@ -1518,8 +1524,8 @@ describe("a task that ended just before the app closed", () => {
     await taskTurn(chatId, taskSession, "The vault has 40 notes.");
     const sentBefore = sent.length;
 
-    await noteTasksLeftUntold(new Date());
-    await noteTasksLeftUntold(new Date());
+    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(nextStart());
 
     const [note, ...more] = await partsIn(chatId, 1);
     expect(more).toEqual([]);
@@ -1554,10 +1560,42 @@ describe("a task that ended just before the app closed", () => {
         A task you created ended just before the app closed, so nothing told you:
         - t1 ("Audit the vault") finished a turn (2 minutes of work, 0 tokens so far). It said:
               The vault has 40 notes.
-        The app has been opened again since, and all the user has seen of this is that the task ended. What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
+        The app has been opened again since. All the user has seen of this is that the task ended. What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
         </instrument-system-note>"
       `);
     }
+  });
+
+  it("is told as chats restarting where the app stayed open", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const launched = vi
+      .spyOn(chatRecords(), "launchedAt", "get")
+      .mockReturnValue(new Date());
+    onTestFinished(() => {
+      launched.mockRestore();
+    });
+    await taskTurn(chatId, taskSession, "The vault has 40 notes.");
+
+    await noteTasksLeftUntold(nextStart());
+
+    const [note] = await partsIn(chatId, 1);
+    if (!note) {
+      throw new Error("expected the note");
+    }
+    expect(
+      taskEventModelNote({
+        ...note,
+        events: note.events.map((event) => ({ ...event, activeMs: 95_000 })),
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created ended just before the process that runs chats started again, with the app open throughout, so nothing told you:
+      - t1 ("Audit the vault") finished a turn (2 minutes of work, 0 tokens so far). It said:
+            The vault has 40 notes.
+      All the user has seen of this is that the task ended. What came of it is yours to pass on in this answer, beside anything else they ask: what it means for them, with what they asked for or will open in the files fence.
+      </instrument-system-note>"
+    `);
   });
 
   it("is left out when it ended since the launch, was stopped, or ended a day before", async () => {
@@ -1569,7 +1607,7 @@ describe("a task that ended just before the app closed", () => {
 
     const stopped = await chatWithTask();
     await taskTurn(stopped.chatId, stopped.taskSession, undefined);
-    await noteTasksLeftUntold(new Date());
+    await noteTasksLeftUntold(nextStart());
     expect(await notesIn(stopped.chatId)).toEqual([]);
 
     const old = await chatWithTask();
@@ -1594,7 +1632,7 @@ describe("a task that ended just before the app closed", () => {
     // The edited message's new version.
     await writtenIn(chatId);
 
-    await noteTasksLeftUntold(new Date());
+    await noteTasksLeftUntold(nextStart());
 
     expect(await notesIn(chatId)).toEqual([]);
   });

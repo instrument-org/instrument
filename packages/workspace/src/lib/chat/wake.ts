@@ -240,9 +240,9 @@ export function startChatWake(
   });
   // Only what ended before now: a task that ends from here on tells its chat
   // itself.
-  const launchedAt = getCurrentDate();
+  const startedAt = getCurrentDate();
   previous = previous
-    .then(() => noteTasksLeftUntold(launchedAt))
+    .then(() => noteTasksLeftUntold(startedAt))
     .catch((error: unknown) => {
       report(error);
     });
@@ -478,23 +478,25 @@ async function noteTasksCutOffByCrash({
   });
 }
 
-/** How long before a launch a task's turn can have ended and its chat still be told. */
+/** How long before a start a task's turn can have ended and its chat still be told. */
 const UNTOLD_LOOK_BACK_MS = ms("1 day");
 
 /**
  * Writes each chat a note of its tasks that ended a turn on this computer
- * within a day before `launchedAt` and that it was never told of, since the
- * app closed before the wake reached it. The note starts no turn: the chat
- * is marked unread, and the person goes on from it. A turn that was stopped,
- * cut off or came to rest on a card is left out: a stop and a crash leave
- * notes of their own, and a card is up for the person already.
+ * within a day before this process started, at `startedAt`, and that it was
+ * never told of, since the app closed before the wake reached it, or, for a
+ * turn since the app launched (`launchedAt`), chats restarted. The note
+ * starts no turn: the chat is marked unread, and the person goes on from it.
+ * A turn that was stopped, cut off or came to rest on a card is left out: a
+ * stop and a crash leave notes of their own, and a card is up for the person
+ * already.
  */
-export async function noteTasksLeftUntold(launchedAt: Date): Promise<void> {
-  const since = launchedAt.getTime() - UNTOLD_LOOK_BACK_MS;
+export async function noteTasksLeftUntold(startedAt: Date): Promise<void> {
+  const since = startedAt.getTime() - UNTOLD_LOOK_BACK_MS;
   for (const chatId of chatIds()) {
     try {
       if (await chatLoggedSince(chatId, chatRecords().device, since)) {
-        await noteTasksUntoldIn(chatId, { launchedAt, since });
+        await noteTasksUntoldIn(chatId, { since, startedAt });
       }
     } catch (error) {
       report(error);
@@ -504,7 +506,7 @@ export async function noteTasksLeftUntold(launchedAt: Date): Promise<void> {
 
 async function noteTasksUntoldIn(
   chatId: ChatId,
-  { launchedAt, since }: { launchedAt: Date; since: number },
+  { since, startedAt }: { since: number; startedAt: Date },
 ): Promise<void> {
   const chatSessionId = sessionOfChat(chatId);
   // From the index, so a chat with no tasks costs no read of its records.
@@ -521,6 +523,7 @@ async function noteTasksUntoldIn(
   if (said.isErr() || said.value.length === 0) {
     return;
   }
+  const { launchedAt } = chatRecords();
   const untold: { at: Date; event: TaskEvent }[] = [];
   for (const task of await listChildTasks(chatId)) {
     const ref = { chatId, sessionId: task.id };
@@ -532,7 +535,7 @@ async function noteTasksUntoldIn(
       turn.device !== chatRecords().device ||
       !TOLD_BY_WAKE.has(ended.how) ||
       ended.at.getTime() < since ||
-      ended.at >= launchedAt ||
+      ended.at >= startedAt ||
       (toldAt !== undefined && toldAt >= ended.at) ||
       (await askedFromElsewhere(chatId, task.id))
     ) {
@@ -540,7 +543,10 @@ async function noteTasksUntoldIn(
     }
     untold.push({
       at: ended.at,
-      event: await endedEvent(task, await latestTurnOutcome(ref)),
+      event: {
+        ...(await endedEvent(task, await latestTurnOutcome(ref))),
+        ...(launchedAt && ended.at >= launchedAt && { restarted: true }),
+      },
     });
   }
   if (untold.length === 0) {

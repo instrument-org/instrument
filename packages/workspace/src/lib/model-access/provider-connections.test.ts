@@ -1,6 +1,9 @@
+import { withResolvers } from "radashi";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { writesSettled } from "../writes-under-way";
+import { KEYS_NOT_WRITTEN } from "./key-store";
 import {
   disabledConnectionIds,
   keyConnections,
@@ -109,6 +112,46 @@ describe("the saved keys and the connections turned off", () => {
       providers: [KEY],
     });
     expect(file.writes).toBe(3);
+  });
+
+  it("keeps a key whose removal can't be written, now and in the next change", async () => {
+    const { file, keyFiles } = sealedFile({ providers: [KEY] });
+    let isDiskFull = true;
+    await loadProviderConnections({
+      ...keyFiles,
+      write: (name, json) =>
+        isDiskFull
+          ? Promise.reject(new Error("ENOSPC"))
+          : keyFiles.write(name, json),
+    });
+    await expect(
+      saveProviderConnections(({ disabled }) => ({ disabled, keys: [] })),
+    ).rejects.toThrow(KEYS_NOT_WRITTEN);
+    expect(ids(keyConnections())).toEqual(["key-1"]);
+
+    isDiskFull = false;
+    await setConnectionEnabled("key-1", false);
+    expect(JSON.parse(file.text ?? "")).toEqual({
+      disabled: ["key-1"],
+      providers: [KEY],
+    });
+  });
+
+  it("has a quit wait for a change being written", async () => {
+    const { file, keyFiles } = sealedFile({ providers: [KEY] });
+    const sealing = withResolvers<void>();
+    await loadProviderConnections({
+      ...keyFiles,
+      write: async (name, json) => {
+        await sealing.promise;
+        return keyFiles.write(name, json);
+      },
+    });
+    const turnedOff = setConnectionEnabled("key-1", false);
+    const settled = writesSettled().then(() => file.writes);
+    sealing.resolve();
+    expect(await settled).toBe(1);
+    await turnedOff;
   });
 
   it("writes back what another build saved that this one doesn't read", async () => {

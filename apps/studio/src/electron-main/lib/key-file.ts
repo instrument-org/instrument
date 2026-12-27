@@ -2,6 +2,7 @@ import { is } from "@electron-toolkit/utils";
 import { safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { withResolvers } from "radashi";
 
 import { hasKeyring } from "./keyring";
 
@@ -39,6 +40,14 @@ const opened = new Map<string, string | undefined>();
 /** The encrypted text of each JSON a store is to write. */
 const sealed = new Map<string, string>();
 let isKeyringOpen = is.dev;
+const keyringAnswer = withResolvers<void>();
+
+/**
+ * Settles once this launch has asked for the keyring, whether or not there is
+ * one: before then every key store reads as empty. Never settles in a launch
+ * that refuses its workspace, which reads no store.
+ */
+export const keyringAnswered = keyringAnswer.promise;
 
 /**
  * Asks this computer for the key the key files are encrypted with, which may
@@ -49,6 +58,14 @@ let isKeyringOpen = is.dev;
 export async function openKeyring(
   files: readonly string[] = [],
 ): Promise<boolean> {
+  try {
+    return await decryptKeyFiles(files);
+  } finally {
+    keyringAnswer.resolve();
+  }
+}
+
+async function decryptKeyFiles(files: readonly string[]): Promise<boolean> {
   if (is.dev) {
     return true;
   }

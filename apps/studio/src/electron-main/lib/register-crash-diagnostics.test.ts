@@ -31,6 +31,7 @@ const CONTEXTS = {
 
 const {
   buildMainExceptionEvent,
+  keyring,
   lastProcessRead,
   log,
   readWindowDump,
@@ -42,6 +43,7 @@ const {
   storeExceptionEvent,
 } = vi.hoisted(() => ({
   buildMainExceptionEvent: vi.fn(),
+  keyring: { answered: Promise.resolve() },
   lastProcessRead: vi.fn<() => unknown>(() => undefined),
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
   /** What a dump whose bytes read `window` says, standing in for a renderer's. */
@@ -59,6 +61,11 @@ vi.mock("./problem-reports", () => ({
   recordEndedSession,
   recordSlowdown,
   recordWindowCrash,
+}));
+vi.mock("./key-file", () => ({
+  get keyringAnswered() {
+    return keyring.answered;
+  },
 }));
 vi.mock("./process-cpu", () => ({ lastProcessRead }));
 vi.mock("./minidump", async (importOriginal) => {
@@ -1098,7 +1105,11 @@ describe("registerCrashDiagnostics", () => {
     });
   });
 
-  it("hands how the last session ended to the problem reports once the app is ready", async () => {
+  it("hands how the last session ended to the problem reports once the keyring has answered", async () => {
+    let answer = () => {};
+    keyring.answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     fs.writeFileSync(
       sessionMarkerPath(),
       JSON.stringify({
@@ -1113,10 +1124,13 @@ describe("registerCrashDiagnostics", () => {
     const { app, ready } = createFakeApp();
     registerCrashDiagnostics(app);
 
-    // Before ready the stores naming the signed-in accounts can't be
-    // decrypted, so the report's redaction would miss them.
-    expect(recordEndedSession).not.toHaveBeenCalled();
+    // Until then the stores naming the signed-in accounts read as empty, so
+    // the report's redaction would miss them.
     ready();
+    await new Promise(setImmediate);
+    await new Promise(setImmediate);
+    expect(recordEndedSession).not.toHaveBeenCalled();
+    answer();
     await vi.waitFor(
       () => {
         expect(recordEndedSession).toHaveBeenCalled();

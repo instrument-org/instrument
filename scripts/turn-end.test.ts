@@ -36,12 +36,12 @@ it.each([
   [
     "apps/studio/src/electron-main/rpc/routes/a.ts",
     "throw errors.GONE()",
-    ["report-policy.test.ts", "startup-imports.test.ts"],
+    ["host-loops.test.ts", "report-policy.test.ts", "startup-imports.test.ts"],
   ],
   [
     "apps/studio/src/electron-main/menus/app-window.ts",
     "",
-    ["product-guide.test.ts", "startup-imports.test.ts"],
+    ["host-loops.test.ts", "product-guide.test.ts", "startup-imports.test.ts"],
   ],
   [
     "packages/workspace/src/lib/titles.ts",

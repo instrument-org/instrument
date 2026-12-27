@@ -146,11 +146,12 @@ Incremental full review of the `workspace-host` branch against `main`, split int
 
 ### Q. `whenTargetDestroyed` hangs if called with an already-aborted `AbortSignal`
 
-- Status: open
+- Status: fixed
 - Severity: Important
 - Where: [manager.ts:2793](/apps/studio/src/electron-main/browser-view/manager.ts#L2793)
 - What: `whenTargetDestroyed(targetId, signal)` registers `onTargetDestroyed(targetId, resolve)` and `signal.addEventListener("abort", ..., { once: true })` without checking `signal.aborted`. If `signal` is already aborted on entry (e.g. `closed` already fired), the `"abort"` listener never fires, leaving the promise pending and leaking the destruction listener and served RPC call until the tab closes. (Also, when the target is destroyed first, the `"abort"` listener is not removed.)
 - Fix: Reject immediately before registering `onTargetDestroyed` when `signal.aborted` is true, and remove the `"abort"` listener when `resolve` runs.
+- Note: nothing a person would see: a call and its listener kept until the tab closes.
 
 ### R. `visiblePieceOf` treats clips larger than the visible viewport as visible when `clip.scale < 1`, truncating the capture
 

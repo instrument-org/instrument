@@ -2918,17 +2918,25 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     whenTargetDestroyed: (targetId, signal) =>
       new Promise((resolve, reject) => {
-        const stop = onTargetDestroyed(targetId, resolve);
         // Ended, so the call the host made of it and what wraps it end too.
+        const end = () => {
+          reject(
+            new Error("The watch for the target's end was stopped", {
+              cause: signal.reason,
+            }),
+          );
+        };
+        // Stopped before main got to the call, whose abort is over.
+        if (signal.aborted) {
+          end();
+          return;
+        }
+        const stop = onTargetDestroyed(targetId, resolve);
         signal.addEventListener(
           "abort",
           () => {
             stop();
-            reject(
-              new Error("The watch for the target's end was stopped", {
-                cause: signal.reason,
-              }),
-            );
+            end();
           },
           { once: true },
         );

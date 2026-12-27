@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { tellApp } from "../../lib/agent-news";
+import { loadModelPicks } from "../../lib/settings/model-picks";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { mainState, mainStateOf } from "../../lib/workspace-host/main-state";
 import { type WorkspaceRPCContext } from "../../rpc/base";
@@ -82,6 +83,7 @@ describe("the in-process client", () => {
   });
 
   it("refuses an item of a stream that could not cross a port", async () => {
+    await loadModelPicks(getWorkspaceConfig());
     const { internal } = hostClientInProcess(context());
     const words = await internal.events.agent();
     const facts = await words.next();

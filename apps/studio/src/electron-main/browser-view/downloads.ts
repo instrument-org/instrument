@@ -262,7 +262,9 @@ function takeAnsweredSave(item: DownloadItem) {
 // in the guest, with no person's input since, is the agent's too, as a plain
 // click on a download link is: it lands in the downloads folder of the chat
 // driving the tab (`agentFolderOf`) under its own name, goes on the list as
-// the agent's, and is named in that session's next result. A
+// the agent's, and is named in that session's next result. Where it was all
+// there was at the address an agent sent a new page to (`openingOfPage`), the
+// page's tab closes. A
 // person's download from a guest that never committed a page leaves its tab
 // with nothing to show, and `pageBecameDownload` says so once the file has a
 // place, or the person declined to give it one, as Chromium's
@@ -272,6 +274,9 @@ export function routeGuestDownloads(
   registry: Pick<GuestRegistry, "documentOf" | "entryOf" | "get" | "records">,
   {
     agentFolderOf = agentDownloadsFolder,
+    agentTabBecameDownload = (targetId) => {
+      publisher.publish("browser.agent-tab-became-download", { targetId });
+    },
     askHeld = () => undefined,
     isOnline = () => net.isOnline(),
     markDownloaded = markFromInternet,
@@ -281,6 +286,7 @@ export function routeGuestDownloads(
     },
   }: {
     agentFolderOf?: typeof agentDownloadsFolder;
+    agentTabBecameDownload?: (targetId: BrowserEntry["targetId"]) => void;
     /**
      * Where a download asked to be saved as goes, through a question a run
      * driven off screen holds for its script; undefined when this run is not
@@ -426,9 +432,7 @@ export function routeGuestDownloads(
     // What an agent asked for at an address is the agent's however long its
     // server takes to answer. A page that has come up since is what was there,
     // and what it downloads as it loads is its own.
-    const shown = record?.mainDocument?.url ?? "about:blank";
-    const opening =
-      shown === "about:blank" ? openingOfPage(entry.targetId) : undefined;
+    const opening = openingOfPage(entry.targetId);
     const agentStartedIt =
       opening !== undefined ||
       (Date.now() - entry.lastAgentCommandAt < PRESS_STARTS_DOWNLOAD_MS &&
@@ -466,20 +470,24 @@ export function routeGuestDownloads(
       saveForAgentPage(entry, item, {
         folder: agentFolder,
         noteAgentDownload,
-        opening: opening?.address,
+        opening,
         origin,
       });
     } else {
       saveForPerson(item, origin, filename);
       onceItHasAPlace();
     }
-    opening?.becameDownload(
-      new Promise((resolve) => {
-        item.once("done", () => {
-          resolve();
-        });
-      }),
-    );
+    if (opening?.becameDownload) {
+      opening.becameDownload(
+        new Promise((resolve) => {
+          item.once("done", () => {
+            resolve();
+          });
+        }),
+      );
+    } else if (opening) {
+      agentTabBecameDownload(entry.targetId);
+    }
   });
 }
 
@@ -515,8 +523,8 @@ function saveForAgentPage(
   }: {
     folder: string;
     noteAgentDownload: typeof notePageDownload;
-    /** The address the page was asked for at, where it is this file. */
-    opening: string | undefined;
+    /** Where the page was sent, where this file is all there was. */
+    opening: ReturnType<typeof openingOfPage>;
     origin: DownloadOrigin;
   },
 ) {
@@ -535,10 +543,16 @@ function saveForAgentPage(
   trackDownload(item, savePath, { agent: true, origin });
   const id = crypto.randomUUID();
   const download = {
-    ...(opening === undefined ? {} : { opening }),
+    ...(opening === undefined ? {} : { opening: opening.address }),
     path: savePath,
   };
-  noteAgentDownload(entry.targetId, id, { ...download, state: "running" });
+  noteAgentDownload(entry.targetId, id, {
+    ...download,
+    ...(opening !== undefined && opening.becameDownload === undefined
+      ? { closedTab: true }
+      : {}),
+    state: "running",
+  });
   item.once("done", (_event, state) => {
     noteAgentDownload(entry.targetId, id, {
       ...download,

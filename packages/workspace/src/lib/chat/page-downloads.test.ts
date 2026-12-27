@@ -1,5 +1,5 @@
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -15,6 +15,16 @@ import {
   notePageDownload,
   pageDownloadsNote,
 } from "./page-downloads";
+
+// The tabs the chat's records no longer count as opened.
+const forgotten = vi.hoisted(() => [] as string[]);
+vi.mock(import("./chat-tabs"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  forgetOpenedTabs: (_chatId, ids) => {
+    forgotten.push(...ids);
+    return Promise.resolve();
+  },
+}));
 
 const CHAT = ChatIdSchema.parse("2026-11-27-reports");
 const told = (sessionId: StoreId.Session) => pageDownloadsNote({ sessionId });
@@ -139,5 +149,31 @@ describe("a download a page an agent drives starts", () => {
     notePageDownload(newTab(), "d1", { path: "/x.csv", state: "completed" });
 
     expect(told(session)).toBeUndefined();
+  });
+});
+
+describe("a file that was all there was at a page's address, whose tab closes", () => {
+  const download = (state: "completed" | "running") => ({
+    ...(state === "running" ? { closedTab: true } : {}),
+    opening: "https://example.com/latest",
+    path: "/w/downloads/report.csv",
+    state,
+  });
+  const line = (tab: string) =>
+    `https://example.com/latest downloaded report.csv to /w/downloads/report.csv. Tab ${tab} closed, since it had nothing else to show.\n`;
+
+  it("names the tab once, and is forgotten as one the chat has open", () => {
+    const tab = newTab();
+    const by = { chatId: CHAT, sessionId: StoreId.newSessionId() };
+
+    notePageDownload(tab, "d1", { by, ...download("running") });
+    // Ended before the session's next result.
+    notePageDownload(tab, "d1", { by, ...download("completed") });
+    const first = told(by.sessionId);
+    notePageDownload(tab, "d1", { by, ...download("completed") });
+
+    expect(first).toBe(line(tab));
+    expect(told(by.sessionId)).not.toContain("closed");
+    expect(forgotten).toContain(tab);
   });
 });

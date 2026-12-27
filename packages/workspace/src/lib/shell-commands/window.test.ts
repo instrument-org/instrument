@@ -12,14 +12,14 @@ import {
 } from "vitest";
 
 import { answerTabs, tabsAnswering } from "../../test/helpers/answer-tabs";
-import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { WorkDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import {
   type LayoutSnapshot,
   type ListedGroup,
 } from "../../schemas/group-layout";
-import { type WindowTabAction } from "../../schemas/window-tab";
+import { type TabAsk } from "../../schemas/window-tab";
 import {
   type BrowserSite,
   type BrowserSiteRead,
@@ -318,7 +318,7 @@ const ELSEWHERE = {
   ],
 };
 
-let asked: { action: WindowTabAction; chatId?: ChatId }[];
+let asked: Pick<TabAsk, "action" | "chatId" | "opensFor">[];
 /** Tabs the window refuses to show. */
 const refusedShows = new Set<string>();
 /** Whether the window opens no tab for what is shown, the user working on the side it would open on. */
@@ -389,6 +389,7 @@ function answeringWindow() {
     asked.push({
       action: ask.action,
       ...(ask.chatId ? { chatId: ask.chatId } : {}),
+      ...(ask.opensFor ? { opensFor: ask.opensFor } : {}),
     });
     // The window takes a tab's page's id for the tab it draws.
     const action =
@@ -836,10 +837,12 @@ describe("window show, for something new", () => {
     expect(visited).toEqual([["https://example.com/"]]);
   });
 
-  it("names the chat that asked", async () => {
-    await run({}, "show", "https://example.com/");
+  it("names the chat that asked, and the session a page is opened for", async () => {
+    const sessionId = StoreId.newSessionId();
+    await run({ sessionId }, "show", "https://example.com/");
 
     expect(asked[0]?.chatId).toBe(chatId);
+    expect(asked[0]?.opensFor?.by).toEqual({ chatId, sessionId });
   });
 
   it("opens nothing while the user works on that side, and says the way in for what it was", async () => {

@@ -3,11 +3,21 @@ import { type StoreId } from "../../schemas/store-id";
 import { type AgentSession, type BrowserTargetId } from "../../types";
 import { getDownloadsDir } from "../chat-dir-utils";
 import { shellPath } from "../shell-path";
-import { actsIn, pagesOfActedTabs, tabOfPage } from "../tab-activity";
+import { tabOfDownloadClosedModelText } from "../../model-text/commands/page-is-download-model-text";
+import { report } from "../reporter";
+import {
+  actsIn,
+  forgetTab,
+  pagesOfActedTabs,
+  tabOfPage,
+} from "../tab-activity";
 import { workDir } from "../work-dir";
+import { forgetOpenedTabs } from "./chat-tabs";
 
 /** A download a page an agent drives started, as the session is told of it. */
 interface PageDownload {
+  /** The tab that closed with nothing but the file to show. */
+  closedTab?: string;
   /** The tab whose page started it, by the id agents name it by where a command or list named it, else the page's. */
   from: string;
   /** The address of a page that is not kept, the file being all there was at it: what its line names in place of the tab. */
@@ -67,18 +77,21 @@ export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
  * (`by`), once as it begins and again as it ends, each told once. `id` is
  * the app's for the download, which ties its end to its beginning.
  * `opening` is the address of a page that is not kept
- * (`PageDownload.opening`).
+ * (`PageDownload.opening`), whose tab, where it had one, closes
+ * (`closedTab`).
  */
 export function notePageDownload(
   from: BrowserTargetId,
   id: string,
   {
     by,
+    closedTab = false,
     opening,
     path,
     state,
   }: {
     by?: AgentSession;
+    closedTab?: boolean;
     opening?: string;
     path: string;
     state: PageDownload["state"];
@@ -89,9 +102,16 @@ export function notePageDownload(
   if (!driver) {
     return;
   }
+  if (closedTab) {
+    forgetTab(tabId);
+    forgetOpenedTabs(driver.chatId, new Set([tabId])).catch(report);
+  }
   const downloads =
     owed.get(driver.sessionId) ?? new Map<string, PageDownload>();
+  // Told once with the rest, so kept as the file ends before it was.
+  const closed = closedTab ? tabId : downloads.get(id)?.closedTab;
   downloads.set(id, {
+    ...(closed === undefined ? {} : { closedTab: closed }),
     from: tabId,
     ...(opening === undefined ? {} : { opening }),
     path: shellPath(path),
@@ -118,13 +138,14 @@ export function pageDownloadsNote({
   return `${downloads.map((download) => pageDownloadLine(download)).join("\n")}\n`;
 }
 
-/** A download's line, its page named by the id agents name its tab by (`from`), or by its address where it is not kept. */
-function pageDownloadLine({
-  from,
-  opening,
-  path,
-  state,
-}: PageDownload): string {
+/** A download's line, and that its page's tab closed, where it did. */
+function pageDownloadLine(download: PageDownload): string {
+  const { closedTab } = download;
+  return `${downloadedLine(download)}${closedTab === undefined ? "" : ` ${tabOfDownloadClosedModelText(closedTab)}`}`;
+}
+
+/** What became of a download, its page named by the id agents name its tab by (`from`), or by its address where it is not kept. */
+function downloadedLine({ from, opening, path, state }: PageDownload): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   switch (state) {
     case "canceled":

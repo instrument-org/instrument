@@ -6,6 +6,7 @@ import {
 } from "@/shared/window/agent-tab-ask";
 import { type TabCommand } from "@/shared/window/tab-ops";
 import {
+  browserTargetOf,
   ChatIdSchema,
   NO_WINDOW_OPEN,
   StoreId,
@@ -18,6 +19,10 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { joinTabGroups } from "@/shared/window/tab-members";
+import {
+  openingOfPage,
+  sessionOfPage,
+} from "@/electron-main/browser-view/page-sessions";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import { keepTablessPage } from "@/electron-main/stores/workspace/tabless-pages";
@@ -387,4 +392,26 @@ describe("an agent's read a window answers", () => {
       agentTabs.read(ask({ kind: "read", tabId: "file-tab" })),
     ).resolves.toMatchObject({ answer: { tabId: "file-tab", text: "Lunch" } });
   });
+});
+
+it("makes a page an agent opens in a tab its session's, on its way to its address, before it loads", async () => {
+  const opensFor = {
+    by: { chatId, sessionId: StoreId.newSessionId() },
+    downloadsTo: "/work/read-the-menu/downloads",
+  };
+  const address = "https://example.com/menu.pdf";
+
+  const came = await agentTabs.act({
+    ...ask({
+      kind: "open",
+      show: false,
+      target: { kind: "page", url: address },
+    }),
+    opensFor,
+  });
+
+  const { tabId } = ("answer" in came && came.answer) || {};
+  const opened = browserTargetOf(StoreId.TabSchema.parse(tabId));
+  expect(sessionOfPage(opened)).toEqual(opensFor);
+  expect(openingOfPage(opened)).toEqual({ address });
 });

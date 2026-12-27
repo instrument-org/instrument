@@ -215,6 +215,12 @@ A blank page (agent-browser's start page, `tab new` with no address) is only its
 
 What a page with no tab opens is placed by main as it opens (`tablessPopupPlace`): behind its chat's tab where the chat has one in a tab group, else kept with no tab as its opener is. The news of it says which (`noTab`) and names the session the opener was opened for. No person has such a page in front of them, so what it opens is always an agent's.
 
+### An address that is a file
+
+An address an agent opens can be a file to download, which leaves its page nothing to show. Main keeps where each such page was sent (`openingOfPage` in `page-sessions.ts`) until the page shows a document or is sent elsewhere. A download that starts before then is the agent's, however long the server took to answer: it goes to the downloads folder of its session's chat, and the session is told of it by the address.
+
+`pages.open` waits for its page, so it closes the page itself and answers `download`. An open that gives the page a tab (`window show`) answers before the page has begun to load, so that an ordinary page is not waited for. Its ask carries the session and the chat's downloads folder (`opensFor`), which main keeps before the page is made. As the download starts, main closes the tab, whether or not a window is open (`closeTabsOfDownloads` in `agent-pages.ts`), and the download's line in the session's next result says the tab closed (`closedTab`). A tab that showed something before goes back to it.
+
 ## Policy split: the panel may do things the agent may not
 
 `Emulation.setDeviceMetricsOverride` reaches two different mechanisms depending on who asks. The panel's "View as" menu gets a real CDP override through [`device-emulation.ts`](../../apps/studio/src/electron-main/browser-view/device-emulation.ts), carrying a `scale` the panel computes from the guest's live measured bounds so the surface always shrinks to fit what is on screen. An agent-browser caller cannot know that size and so cannot supply a safe `scale`; `dispatch-command.ts` therefore reads its request as a size for the guest **element** and hands it to the renderer pool instead of overriding anything. The guest's layout viewport follows its element size exactly, so there is never a second, larger layout for the compositor to fall short of — which is what corrupted both earlier attempts at honoring the command as a real override ([in-app-browser-device-emulation](../findings/in-app-browser-device-emulation.md)).

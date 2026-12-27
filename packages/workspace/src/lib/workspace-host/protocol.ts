@@ -86,7 +86,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 27;
+export const HOST_PROTOCOL_VERSION = 28;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -1198,10 +1198,12 @@ export type InboxMessage =
    * A download a page an agent drives started or ended (`notePageDownload`).
    * `by` is the session the page was opened for, where main opened it for
    * one; `opening` the address asked for where the page came to nothing but
-   * the file, and is not kept.
+   * the file, and is not kept, with `closedTab` as the download starts where
+   * the page had a tab, or was listed as one.
    */
   | {
       by?: AgentSession;
+      closedTab?: true;
       from: BrowserTargetId;
       id: string;
       opening?: string;

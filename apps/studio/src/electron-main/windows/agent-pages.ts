@@ -10,6 +10,7 @@ import {
 import { notePageOpenedTab } from "@/electron-main/browser-view/workspace-browser";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { postToHost } from "@/electron-main/lib/tell-host";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import {
   isPageInTab,
@@ -21,6 +22,7 @@ import {
 } from "@/electron-main/stores/workspace/tabless-pages";
 import {
   agentChatTab,
+  closeTabOfPage,
   guestHostOf,
 } from "@/electron-main/windows/agent-tab-asks";
 import { hostWindowForGroup } from "@/electron-main/windows/app-window";
@@ -259,4 +261,15 @@ function tablessPopupPlace(opener: BrowserTargetId): PopupPlace | undefined {
       url,
     });
   };
+}
+
+/**
+ * Closes the tab of each page an agent opened that was only a file to
+ * download (`browser.agent-tab-became-download`), its guest with it.
+ */
+export function closeTabsOfDownloads(): void {
+  publisher.subscribe("browser.agent-tab-became-download", ({ targetId }) => {
+    closeTabOfPage(targetId);
+    void closePage(targetId);
+  });
 }

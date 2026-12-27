@@ -36,28 +36,53 @@ export function sessionOfPage(
   return sessions.get(targetId);
 }
 
-/** What a page asked for at an address comes to where that is a file to download. */
+/** A page an agent sent to an address, until it has shown anything. */
 interface PageOpening {
   address: string;
-  /** Told as the file has a place, with what settles once its download has ended. */
-  becameDownload: (ended: Promise<void>) => void;
+  /**
+   * Told as the file has a place, with what settles once its download has
+   * ended, where the page is its opener's to close. A page with none has its
+   * tab closed (`browser.agent-tab-became-download`).
+   */
+  becameDownload?: (ended: Promise<void>) => void;
 }
 
-/** The pages loading the address they were asked for at, none of them kept yet. */
+/** The pages sent to an address that have shown nothing yet, longest ago first. */
 const openings = new Map<BrowserTargetId, PageOpening>();
 
-/** Notes a page as loading the address it was asked for at, until the answer is called. */
+/** Notes a page as sent to an address, until it shows one or the answer is called. */
 export function notePageOpening(
   targetId: BrowserTargetId,
   opening: PageOpening,
 ): () => void {
   openings.set(targetId, opening);
+  for (const oldest of openings.keys()) {
+    if (openings.size <= KEPT) {
+      break;
+    }
+    openings.delete(oldest);
+  }
   return () => {
     openings.delete(targetId);
   };
 }
 
-/** What a page loading the address it was asked for at was asked for. */
+/** Notes that a page shows a document, whose downloads are from then on what a page does. */
+export function notePageShown(targetId: BrowserTargetId): void {
+  openings.delete(targetId);
+}
+
+/** Notes a page as sent to `address`, by the person or an agent: one sent elsewhere than it was opened at is no longer opening there. */
+export function notePageSentTo(
+  targetId: BrowserTargetId,
+  address: string,
+): void {
+  if (openings.get(targetId)?.address !== address) {
+    openings.delete(targetId);
+  }
+}
+
+/** Where a page that has shown nothing was sent by an agent. */
 export function openingOfPage(
   targetId: BrowserTargetId,
 ): PageOpening | undefined {

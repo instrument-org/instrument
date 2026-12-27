@@ -119,12 +119,14 @@ export function notePageOpenedTab(
 /**
  * A download a page an agent drives started at `path`, or ended; `id` ties
  * its end to its beginning. `opening` is the address the page was asked for
- * at, where the file is all there was at it.
+ * at, where the file is all there was at it; `closedTab` that it has a tab,
+ * which closes.
  */
 export function notePageDownload(
   from: BrowserTargetId,
   id: string,
   download: {
+    closedTab?: true;
     opening?: string;
     path: string;
     state: "canceled" | "completed" | "failed" | "running";

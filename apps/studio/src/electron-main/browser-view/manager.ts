@@ -165,7 +165,12 @@ import {
 } from "./tab-session-storage";
 import { isAgentInput, isAgentKey } from "./agent-input";
 import { lastAgentWork, noteAgentWork } from "./agent-work";
-import { notePageSession, sessionOfPage } from "./page-sessions";
+import {
+  notePageSentTo,
+  notePageSession,
+  notePageShown,
+  sessionOfPage,
+} from "./page-sessions";
 import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
@@ -1360,6 +1365,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (url !== "about:blank") {
         dropBlankStart(guest);
+        notePageShown(targetId);
       }
       history.settle(navigationSnapshot(guest));
       tellIfHidden(true);
@@ -2626,6 +2632,9 @@ function createBrowserViewManager(): BrowserViewManager {
   ) {
     if (byAgent && entries.has(targetId) && isPageWork(method, params)) {
       noteAgentWork(targetId);
+    }
+    if (method === "Page.navigate" && frameSession === undefined) {
+      notePageSentTo(targetId, (params as { url: string }).url);
     }
     await readyGuest(targetId, judged, {
       asleep: SENT_ASLEEP.has(method),

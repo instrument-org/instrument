@@ -7,10 +7,18 @@ import { freshTabId } from "@/shared/tab-actions";
 import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { visitIdOf } from "@/shared/window/tab-history";
-import { type PageGivenGroup, tabNamed } from "@/shared/window/tab-model";
+import {
+  type PageGivenGroup,
+  tabNamed,
+  type WindowTabs,
+} from "@/shared/window/tab-model";
 import { type TabOpValue } from "@/shared/window/tab-ops";
 import { newGroupKey } from "@/shared/window/window-href";
 import { noteAgentWork } from "@/electron-main/browser-view/agent-work";
+import {
+  notePageOpening,
+  notePageSession,
+} from "@/electron-main/browser-view/page-sessions";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { listCaptures } from "@/electron-main/browser-view/page-capture";
 import { isScheduledRunUnderWay } from "@/electron-main/lib/agent-facts";
@@ -62,7 +70,9 @@ import { pageHostId } from "@/electron-main/windows/page-host";
 import {
   AbsolutePathSchema,
   type AgentTabs,
+  browserTargetOf,
   browserTargetOrNull,
+  type BrowserTargetId,
   type ChatId,
   NO_WINDOW_OPEN,
   parseBrowserTargetId,
@@ -459,22 +469,26 @@ function actInMain(
     return { tabId: tab.id, targetId: visitIdOf(tab) };
   }
   return action.kind === "open"
-    ? openInMain({ action, chat }, { isWindowOpen })
+    ? openInMain(ask, action, { isWindowOpen })
     : undefined;
 }
 
 /** A page an agent opens, main's to place (`agentPageOpen`). The agent opening a page is its first work in it. */
 function openInMain(
-  {
-    action,
-    chat,
-  }: {
-    action: Extract<TabAct, { kind: "open" }>;
-    chat: ChatId | undefined;
-  },
+  { chatId: chat, opensFor }: TabAsk<TabAct>,
+  action: Extract<TabAct, { kind: "open" }>,
   { isWindowOpen }: { isWindowOpen: boolean },
 ): Refused | undefined | WindowTabAnswer {
   const made = { id: StoreId.newTabId(), now: Date.now() };
+  // Before the page is made, so what it downloads or opens as it loads is
+  // its session's.
+  if (opensFor !== undefined && action.target.kind === "page") {
+    const page = browserTargetOf(made.id);
+    notePageSession(page, opensFor);
+    if (action.target.url !== undefined) {
+      notePageOpening(page, { address: action.target.url });
+    }
+  }
   const place = placeWithGroup(
     chat,
     () =>
@@ -627,19 +641,7 @@ function reopenForAgent({
  */
 function closeForAgent(ask: TabAsk<TabAct>) {
   const state = keptGroups();
-  const close = agentTabClose(state, ask, {
-    hostedPageOwner,
-    hostedPagesOf: hostedPagesOfTab,
-    isOnScreen: isGroupOnScreen,
-    newTabId: StoreId.newTabId(),
-    personUsed: (page) => {
-      const target = browserTargetOrNull(page);
-      return (
-        target !== null &&
-        getBrowserViewManager().browser.personInputAt(target) !== undefined
-      );
-    },
-  });
+  const close = closeOf(state, ask);
   if (close === undefined || "refused" in close || "workedIn" in close) {
     return close;
   }
@@ -655,6 +657,54 @@ function closeForAgent(ask: TabAsk<TabAct>) {
     askTabsInMain(command);
   }
   return answer;
+}
+
+/** What an agent's close of a tab or a group is, in the tabs as main keeps them (`agentTabClose`). */
+function closeOf(
+  state: WindowTabs,
+  ask: Pick<TabAsk<TabAct>, "action" | "chatId">,
+) {
+  return agentTabClose(state, ask, {
+    hostedPageOwner,
+    hostedPagesOf: hostedPagesOfTab,
+    isOnScreen: isGroupOnScreen,
+    newTabId: StoreId.newTabId(),
+    personUsed: (page) => {
+      const target = browserTargetOrNull(page);
+      return (
+        target !== null &&
+        getBrowserViewManager().browser.personInputAt(target) !== undefined
+      );
+    },
+  });
+}
+
+/**
+ * Closes the tab showing a page that has nothing to show, as an agent's close
+ * does but for the closed list, which it is not put on. A tab that showed
+ * something before goes back to it.
+ */
+export function closeTabOfPage(page: BrowserTargetId): void {
+  const state = keptGroups();
+  const tab = state.tabs.find(
+    (each) =>
+      each.kind === "page" && browserTargetOrNull(visitIdOf(each)) === page,
+  );
+  if (tab === undefined) {
+    return;
+  }
+  if (tab.past?.length) {
+    askTabsInMain({ args: [page], op: "pageBecameDownload" });
+    return;
+  }
+  const close = closeOf(state, {
+    action: { anyway: true, kind: "close", tabId: tab.id },
+  });
+  for (const command of close !== undefined && "commands" in close
+    ? close.commands
+    : []) {
+    askTabsInMain(command);
+  }
 }
 
 /**

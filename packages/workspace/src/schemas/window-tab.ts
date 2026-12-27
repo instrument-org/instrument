@@ -4,6 +4,7 @@ import { ActionSchema } from "../lib/actions/schema";
 import { type ChatId, ChatIdSchema } from "./chat-id";
 import { LayoutReadSchema, ListedGroupSchema } from "./group-layout";
 import { type Refused } from "./refused";
+import { type PageToOpen } from "../types";
 import { StoreId } from "./store-id";
 import { WindowLookSchema } from "./window-look";
 
@@ -238,6 +239,8 @@ export interface TabAsk<Action extends WindowTabAction = WindowTabAction> {
   deadline: number;
   /** Where the path the action names is; absent for one that names none, or one with no place here. */
   file?: TabFile;
+  /** For an open of a page: the session it is for, and where what it downloads goes, which its address can be. */
+  opensFor?: Pick<PageToOpen, "by" | "downloadsTo">;
   /** The window to ask, by its web contents, in place of the chat's. */
   window?: number;
 }

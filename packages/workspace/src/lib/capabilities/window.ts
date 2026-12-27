@@ -165,6 +165,7 @@ async function act(
     action,
     askedBy: ctx.chatId,
     group: ctx.chatId,
+    sessionId: ctx.sessionId,
     signal: ctx.signal,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   });

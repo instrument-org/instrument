@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { type StoreId } from "../../schemas/store-id";
 import { WINDOW_ID } from "../../schemas/window-id";
 import {
   type AgentTabs,
@@ -12,6 +13,7 @@ import { isFolderPath } from "../chat-file-path";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { getWorkspaceConfig } from "../workspace-config";
 import { fileVersionHistory } from "./file-version-history";
+import { chatDownloadsFolder } from "./page-downloads";
 import { VERSIONS_FOLDERS } from "./versions-folder";
 import { type Asking, askOf } from "./window-tab";
 
@@ -20,18 +22,37 @@ import { type Asking, askOf } from "./window-tab";
  * was not done, or that no answer came in time (`noAnswer`), when a window
  * may have done it all the same. The path an open or a file handed over
  * names goes with it as the place it has on this computer (`fileOf`), so no
- * window asks for it.
+ * window asks for it, and a page opened for a session (`sessionId`) with that
+ * session and its chat's downloads folder (`opensFor`).
  */
-export async function actOnTabs(
-  asking: Asking<TabAct>,
-): ReturnType<AgentTabs["act"]> {
+export async function actOnTabs({
+  sessionId,
+  ...asking
+}: Asking<TabAct> & { sessionId?: StoreId.Session }): ReturnType<
+  AgentTabs["act"]
+> {
   const { tabs } = getWorkspaceConfig();
   if (tabs === undefined) {
     return { refused: NO_WINDOW_OPEN };
   }
   const file = await fileOf(asking.action, asking.group);
+  const { action, askedBy } = asking;
+  const downloadsTo = chatDownloadsFolder(askedBy);
   return tabs.act(
-    { ...askOf(asking), ...(file === undefined ? {} : { file }) },
+    {
+      ...askOf(asking),
+      ...(file === undefined ? {} : { file }),
+      ...(sessionId !== undefined &&
+      action.kind === "open" &&
+      action.target.kind === "page"
+        ? {
+            opensFor: {
+              by: { chatId: askedBy, sessionId },
+              ...(downloadsTo === undefined ? {} : { downloadsTo }),
+            },
+          }
+        : {}),
+    },
     asking.signal,
   );
 }

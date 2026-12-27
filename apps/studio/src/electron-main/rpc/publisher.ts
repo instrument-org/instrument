@@ -157,6 +157,10 @@ interface PublisherEvents {
   // or closes it, as Chromium closes a tab whose initial navigation was a
   // download.
   "browser.page-became-download": { targetId: BrowserTargetId };
+  // A page an agent sent to an address that is a file to download, which
+  // leaves its tab nothing to show. Main closes the tab, whether or not a
+  // window is open.
+  "browser.agent-tab-became-download": { targetId: BrowserTargetId };
   // Agent-driven browser input can move Chromium keyboard focus into a guest.
   // The renderer owns the exact Studio element that must be restored.
   // `taken` says the guest holds Chromium's keyboard focus, which the window

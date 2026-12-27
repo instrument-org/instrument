@@ -28,7 +28,11 @@ import {
 } from "./downloads";
 import { type BrowserEntry, createEntry } from "./entry";
 import { type GuestRecord } from "./guest-registry";
-import { notePageOpening, notePageSession } from "./page-sessions";
+import {
+  notePageOpening,
+  notePageSession,
+  notePageShown,
+} from "./page-sessions";
 import {
   agentDownloadsFolder,
   followAgentDownloadsFolders,
@@ -1545,32 +1549,37 @@ describe("a download that was all a page's first navigation did", () => {
 });
 
 describe("a page an agent asked for at an address", () => {
-  /** A page sent to its address a minute ago, showing `shown` as a download starts in it. */
-  function opened(shown: string) {
+  const ADDRESS = "https://example.com/latest";
+
+  /** A download starting in a page sent to its address a minute ago. */
+  function opened({
+    becameDownload,
+    isShown = false,
+  }: {
+    becameDownload?: (ended: Promise<void>) => void;
+    isShown?: boolean;
+  } = {}) {
     const folder = path.join(home.dir, "work", "chat", "downloads");
     const entry = makeEntry(browserTargetOf(StoreId.newTabId()));
     entry.lastAgentCommandAt = Date.now() - 60_000;
-    const becameDownload = vi.fn();
-    const address = "https://example.com/latest";
-    const stop = notePageOpening(entry.targetId, { address, becameDownload });
+    notePageOpening(entry.targetId, {
+      address: ADDRESS,
+      ...(becameDownload === undefined ? {} : { becameDownload }),
+    });
+    if (isShown) {
+      notePageShown(entry.targetId);
+    }
+    const agentTabBecameDownload = vi.fn();
     const noted: unknown[] = [];
     const { session, trigger } = makeSession();
     routeGuestDownloads(
       session,
       lookupIn(new Map([[entry.targetId, entry]]), [
-        {
-          ...recordOf(entry, { committed: true }),
-          mainDocument: {
-            committedAt: 0,
-            id: 1,
-            isChallenge: false,
-            status: 200,
-            url: shown,
-          },
-        },
+        recordOf(entry, { committed: isShown }),
       ]),
       {
         agentFolderOf: () => folder,
+        agentTabBecameDownload,
         noteAgentDownload: (_from, _id, download) => {
           noted.push(download);
         },
@@ -1579,34 +1588,53 @@ describe("a page an agent asked for at an address", () => {
 
     const item = makeFakeItem();
     trigger(item, entry);
-    stop();
-    return { address, becameDownload, folder, item, noted };
+    return {
+      agentTabBecameDownload,
+      item,
+      noted,
+      savedAt: path.join(folder, "report.pdf"),
+      targetId: entry.targetId,
+    };
   }
 
-  it("is the agent's download however long its server took, and says so to what opened it", async () => {
-    // The document a guest is made with.
-    const { address, becameDownload, folder, item, noted } =
-      opened("about:blank");
+  it("is the agent's download however long its server took, and says so to what opened it, whose page it is to close", async () => {
     const ended = vi.fn();
-    void becameDownload.mock.calls[0]?.[0].then(ended);
+    const became = vi.fn((settled: Promise<void>) => {
+      void settled.then(ended);
+    });
+    const { agentTabBecameDownload, item, noted, savedAt } = opened({
+      becameDownload: became,
+    });
     await Promise.resolve();
+    expect(became).toHaveBeenCalledOnce();
     expect(ended).not.toHaveBeenCalled();
     item.emit("done", {}, "completed");
     await vi.waitFor(() => {
       expect(ended).toHaveBeenCalled();
     });
 
-    const savedAt = path.join(folder, "report.pdf");
     expect(noted).toEqual([
-      { opening: address, path: savedAt, state: "running" },
-      { opening: address, path: savedAt, state: "completed" },
+      { opening: ADDRESS, path: savedAt, state: "running" },
+      { opening: ADDRESS, path: savedAt, state: "completed" },
+    ]);
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
+  });
+
+  it("has its tab closed where nothing waits on it, and says so as the file starts", () => {
+    const { agentTabBecameDownload, item, noted, savedAt, targetId } = opened();
+    item.emit("done", {}, "completed");
+
+    expect(agentTabBecameDownload).toHaveBeenCalledExactlyOnceWith(targetId);
+    expect(noted).toEqual([
+      { closedTab: true, opening: ADDRESS, path: savedAt, state: "running" },
+      { opening: ADDRESS, path: savedAt, state: "completed" },
     ]);
   });
 
-  it("is a page like any once it has come up, whatever it downloads as it loads", () => {
-    const { becameDownload, noted } = opened("https://example.com/latest");
+  it("is a page like any once it has shown one, whatever it downloads as it loads", () => {
+    const { agentTabBecameDownload, noted } = opened({ isShown: true });
 
-    expect(becameDownload).not.toHaveBeenCalled();
+    expect(agentTabBecameDownload).not.toHaveBeenCalled();
     expect(noted).toEqual([]);
   });
 });

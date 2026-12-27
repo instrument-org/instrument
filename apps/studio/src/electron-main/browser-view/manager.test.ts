@@ -31,7 +31,12 @@ import {
 } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
-import { notePageSession, sessionOfPage } from "./page-sessions";
+import {
+  notePageOpening,
+  notePageSession,
+  openingOfPage,
+  sessionOfPage,
+} from "./page-sessions";
 import { SPARE_DELAY_MS } from "./spare-guests";
 import { lastAgentWork } from "./agent-work";
 import { notePersonUsedTab } from "./workspace-browser";
@@ -974,6 +979,34 @@ describe("getBrowserViewManager", () => {
         "browser.open-in-new-tab",
         expect.anything(),
       );
+    });
+
+    it("counts a page as opening until it shows one or is sent elsewhere", () => {
+      const host = hostWith(1260);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1260 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12600);
+      const address = "https://example.com/report";
+      const sentTo = (url: string) => {
+        void manager.browser
+          .sendCommand(targetId, "Page.navigate", { url })
+          .catch(() => undefined);
+      };
+      const opening = { address };
+
+      notePageOpening(targetId, opening);
+      sentTo(address);
+      guest.emit("did-navigate", {}, "about:blank", 200);
+      expect(openingOfPage(targetId)).toEqual(opening);
+      guest.emit("did-navigate", {}, `${address}/`, 200);
+      expect(openingOfPage(targetId)).toBeUndefined();
+
+      notePageOpening(targetId, opening);
+      sentTo("https://example.com/other");
+      expect(openingOfPage(targetId)).toBeUndefined();
     });
 
     it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {

@@ -7,17 +7,30 @@ import {
   StoreId,
 } from "@instrument-org/workspace/electron";
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { type PopupPlace } from "@/electron-main/browser-view/manager";
 import {
   notePageSession,
   openingOfPage,
 } from "@/electron-main/browser-view/page-sessions";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
 import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
 
-import { agentPages, placeTablessPopups } from "./agent-pages";
+import {
+  agentPages,
+  closeTabsOfDownloads,
+  placeTablessPopups,
+} from "./agent-pages";
 
 /** What the browser answers a page's first navigation with, by its address. */
 type Navigated = () => Promise<{
@@ -59,6 +72,8 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceWorkFoldersDir: () => process.cwd(),
 }));
 vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
+  hostedPageOwner: () => undefined,
+  hostedPagesOfTab: () => [],
   isGroupInClosedWindow: () => false,
   isGroupWaitingForWindow: () => false,
   keptTabsOf: () => ({ groups: main.groups, own: {} }),
@@ -100,6 +115,7 @@ vi.mock("@/electron-main/stores/workspace/tab-guests", async () => {
 });
 vi.mock("@/electron-main/windows/app-window", () => ({
   hostWindowForGroup: () => undefined,
+  isGroupOnScreen: () => false,
   isListedOpen: () => true,
 }));
 vi.mock("@/electron-main/windows/ask-window-tabs", () => ({}));
@@ -301,7 +317,7 @@ describe("a page an agent opens with no tab", () => {
       end = resolve;
     });
     main.navigates.set(FILE_AT, () => {
-      openingOfPage(browserTargetOf(tabId))?.becameDownload(ended);
+      openingOfPage(browserTargetOf(tabId))?.becameDownload?.(ended);
       return Promise.resolve({
         errorText: "net::ERR_ABORTED",
         isDownload: true,
@@ -324,7 +340,7 @@ describe("a page an agent opens with no tab", () => {
   it("answers for a file still on its way after a second", async () => {
     const tabId = StoreId.newTabId();
     main.navigates.set(FILE_AT, () => {
-      openingOfPage(browserTargetOf(tabId))?.becameDownload(
+      openingOfPage(browserTargetOf(tabId))?.becameDownload?.(
         new Promise(() => undefined),
       );
       return Promise.resolve({ isDownload: true });
@@ -463,5 +479,54 @@ describe("what a page with no tab opens", () => {
 
     expect(placeOf(opener)).toBeUndefined();
     expect(placeOf(browserTargetOf(StoreId.newTabId()))).toBeUndefined();
+  });
+});
+
+describe("a page an agent opened that was a file to download", () => {
+  const tabId = StoreId.newTabId();
+  const targetId = browserTargetOf(tabId);
+  const pageTab = { id: tabId, kind: "page", url: FILE_AT };
+  const chatTab = { href: `/chats/${chatId}`, id: "chat-tab", kind: "screen" };
+  const withTabs = (tabs: { id: string; past?: object[] }[]) => ({
+    "tab-groups.v4/group:a": { focused: 0, sides: [{ tabs, up: tabs[0]?.id }] },
+  });
+  const becomesDownload = async () => {
+    publisher.publish("browser.agent-tab-became-download", { targetId });
+    await vi.advanceTimersByTimeAsync(0);
+  };
+
+  beforeAll(() => {
+    closeTabsOfDownloads();
+  });
+  beforeEach(() => {
+    main.guests.set(targetId, new Emitter());
+  });
+
+  it.each([
+    ["beside its chat", [chatTab, pageTab], ["chat-tab"]],
+    ["alone in its group", [pageTab], []],
+  ])("closes with its tab, %s", async (_where, tabs, left) => {
+    main.groups = withTabs(tabs);
+
+    await becomesDownload();
+
+    expect(chatsTabs()).toEqual(left);
+    expect(pagesUp()).toEqual([]);
+  });
+
+  it("goes back to what its tab showed before, where it showed anything", async () => {
+    main.groups = withTabs([
+      chatTab,
+      {
+        ...pageTab,
+        past: [{ href: "/settings", kind: "screen", visitId: "settings" }],
+      },
+    ]);
+
+    await becomesDownload();
+
+    expect(chatsTabs()).toEqual(["chat-tab", tabId]);
+    expect(JSON.stringify(main.groups)).toContain('"href":"/settings"');
+    expect(JSON.stringify(main.groups)).not.toContain(FILE_AT);
   });
 });

@@ -36,6 +36,10 @@ vi.mock("../resolve-workspace-file-path", () => ({
       ),
     ),
 }));
+vi.mock(import("./page-downloads"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  chatDownloadsFolder: (chat) => path.join(chat, "downloads"),
+}));
 vi.mock(import("./file-version-history"), async (importOriginal) => ({
   ...(await importOriginal()),
   fileVersionHistory: ({ path: at }) =>
@@ -126,6 +130,23 @@ it.each([
     ]);
   },
 );
+
+it("sends the session a page is opened for, and its chat's downloads folder, with the ask to open it", async () => {
+  const sessionId = StoreId.newSessionId();
+  const asking = { askedBy: chatId, group: chatId, sessionId };
+  const target = { kind: "page", url: "https://example.com/menu.pdf" } as const;
+
+  await actOnTabs({ ...asking, action: { kind: "open", show: true, target } });
+  await actOnTabs({ ...asking, action: { kind: "replace", tabId, target } });
+
+  expect(asked.map(({ opensFor }) => opensFor)).toEqual([
+    {
+      by: { chatId, sessionId },
+      downloadsTo: path.join(chatId, "downloads"),
+    },
+    undefined,
+  ]);
+});
 
 it("refuses an ask at once where the app has no tabs to ask of", async () => {
   setWorkspaceConfig({ ...getWorkspaceConfig(), tabs: undefined });

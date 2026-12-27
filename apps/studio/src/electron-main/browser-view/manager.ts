@@ -2645,10 +2645,16 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entries.get(targetId)?.popupView) {
         return;
       }
+      // Whoever asks decided a moment ago, and the person may have brought
+      // the page up since.
+      const isShown = () => entries.get(targetId)?.shown === true;
+      if (isShown()) {
+        return;
+      }
       const entry = entries.get(targetId);
       await readSessionStorageOf(targetId);
-      // Closed, or discarded already, while the page answered.
-      if (entries.get(targetId) !== entry) {
+      // Closed, discarded already, or shown while the page answered.
+      if (entries.get(targetId) !== entry || isShown()) {
         return;
       }
       const history = historyOfGuest(targetId);

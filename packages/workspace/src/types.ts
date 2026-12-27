@@ -152,7 +152,7 @@ export interface BrowserConfig {
      */
     downloadsFolder?: string,
   ) => Promise<void>;
-  /** Closes a tab's guest while its tab stays, to come back as it is next shown. */
+  /** Closes a tab's guest while its tab stays, to come back as it is next shown. A page a window shows is kept. */
   discardTarget: (targetId: BrowserTargetId) => Promise<void>;
   /**
    * The address the page in the target is at, moves a web page made without

@@ -265,6 +265,7 @@ describe("getBrowserViewManager", () => {
       const guest = new Proxy(
         Object.assign(new EventEmitter(), {
           id: guestId,
+          getOSProcessId: () => guestId,
           getZoomFactor: () => 1,
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
@@ -1151,6 +1152,30 @@ describe("getBrowserViewManager", () => {
       await manager.browser.discardTarget(targetId);
 
       expect(close).not.toHaveBeenCalled();
+    });
+
+    it("keeps a page the window shows by the time it would be unloaded", async () => {
+      const host = hostWith(642);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 642 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 6402, { live: true });
+      const isLive = () => manager.browser.getTargetMeta(targetId) !== null;
+
+      // Brought up while its session storage was read.
+      const unloaded = manager.browser.discardTarget(targetId);
+      manager.setGuestShown(targetId, true);
+      await unloaded;
+      expect(isLive()).toBe(true);
+
+      await manager.browser.discardTarget(targetId);
+      expect(isLive()).toBe(true);
+
+      manager.setGuestShown(targetId, false);
+      await manager.browser.discardTarget(targetId);
+      expect(isLive()).toBe(false);
     });
 
     it("tells an agent watching a page that it closed when it is handed to another window, so it attaches to the new one", async () => {

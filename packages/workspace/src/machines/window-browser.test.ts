@@ -280,6 +280,22 @@ describe("windowBrowserLogic", () => {
     expect(closed).toEqual([]);
   });
 
+  it("asks again for a page main kept, shown again as it was asked for", async () => {
+    const { browser, send } = start();
+    const page = tab();
+    const asked = vi
+      .spyOn(browser, "discardTarget")
+      .mockResolvedValue(undefined);
+    send("registerTarget", page);
+    await pass(UNSEEN_TAB_DISCARD_MS + SLEEP_RECHECK_MS);
+    expect(asked).toHaveBeenCalledOnce();
+
+    send("acquireVisible", page);
+    send("releaseVisible", page);
+    await pass(SEEN_TAB_DISCARD_MS + SLEEP_RECHECK_MS);
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
   it("asks for a discard once, however long the guest takes to go", async () => {
     const { browser, closed, send } = start();
     browser.discardTarget = (targetId) => {

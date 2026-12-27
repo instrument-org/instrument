@@ -338,6 +338,10 @@ export const windowBrowserLogic = fromCallback<
     }
     if (from === "drawn") {
       guest.hiddenSince = now();
+      // Main kept a page shown again as its discard was asked for, so it is
+      // a page like any other from here.
+      guest.discarding = false;
+      guest.discard = undefined;
     }
     // Left the screen, or a command restarted its quiet: looked at again
     // once it could sleep.

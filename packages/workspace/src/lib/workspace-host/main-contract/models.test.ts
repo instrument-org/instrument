@@ -272,7 +272,7 @@ describe("the models service over a port", () => {
 });
 
 describe("a key saved in Settings", () => {
-  it("is what the host's next model call reaches, before main has sealed it", async () => {
+  it("is what the host's next model call reaches once main has sealed it, and not before", async () => {
     const { config } = makeConfig();
     let sealed: (() => void) | undefined;
     const written = vi.fn();
@@ -309,13 +309,13 @@ describe("a key saved in Settings", () => {
       await vi.waitFor(() => {
         expect(written).toHaveBeenCalledOnce();
       });
-      expect(host.getAIProviderConfigs().map(({ apiKey }) => apiKey)).toContain(
-        "sk-or-new",
-      );
+      const keys = () =>
+        host.getAIProviderConfigs().map(({ apiKey }) => apiKey);
+      expect(keys()).not.toContain("sk-or-new");
 
       sealed?.();
-      const { id } = await created;
-      expect(host.getAIProviderConfigs().map((each) => each.id)).toContain(id);
+      await created;
+      expect(keys()).toContain("sk-or-new");
     } finally {
       sealed?.();
       await loadProviderConnections(undefined);

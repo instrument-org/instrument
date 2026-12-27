@@ -44,7 +44,6 @@ import { followPrivateChats } from "./private-chats-from-host";
 import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
-import { rememberAppsReady } from "./apps-ready";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { followHost } from "./follow-host";
@@ -254,7 +253,6 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     )
     .catch(captureServerException);
   startGettingStarted({ device: deviceId, records: recordsCopier });
-  rememberAppsReady();
   recordInstalledUpdate();
   // What another device writes is looked for by the workspace whenever a
   // window comes forward and every minute while one is in front.

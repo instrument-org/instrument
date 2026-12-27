@@ -3,12 +3,22 @@ import path from "node:path";
 import { type ChatId } from "../../schemas/chat-id";
 import { type PrintAskRecord } from "../../schemas/ask";
 import { type PrintSettings } from "../../schemas/print-settings";
+import { type PageFiles } from "../../types";
+import { openedHostPath } from "../host-path";
 import { sessionLayout } from "../session-layout";
 import { shellPath } from "../shell-path";
-import { type ReachedPath, reachedPath } from "../workspace-fs-layout";
+import { pageFiles } from "../permissions/page-files";
+import { reachedPath } from "../workspace-fs-layout";
 import { workDir, writeOwnWorkFile } from "../work-dir";
 import { withPageOfPdf } from "../pictures/page-of-pdf";
-import { type PreparedJob, prepare, printing, settingsLine } from "./prepare";
+import {
+  leftOutOfPage,
+  type PreparedJob,
+  prepare,
+  type PrintFile,
+  printing,
+  settingsLine,
+} from "./prepare";
 import {
   cancelJob,
   finishedJobStates,
@@ -58,23 +68,23 @@ export function cardPdfPath(chatId: ChatId, askId: string): string {
 
 /**
  * The print card's file where it really is now, held to the rules of the
- * session that asked for it. Read again for each picture, PDF and job,
+ * session that asked for it, with the folders those rules are of. Read again for each picture, PDF and job,
  * outside every sandbox: a link put at the file since the card opened is
  * followed only where the chat may read. Throws a refusal.
  */
 export async function reachedPrintFile(
   chatId: ChatId,
   ask: Pick<PrintAskRecord, "askers" | "file">,
-): Promise<ReachedPath> {
-  const reached = reachedPath(
-    await sessionLayout({ chatId, sessionId: ask.askers[0]?.sessionId }),
-    shellPath(ask.file),
-    "read",
-  );
+): Promise<PrintFile> {
+  const layout = await sessionLayout({
+    chatId,
+    sessionId: ask.askers[0]?.sessionId,
+  });
+  const reached = reachedPath(layout, shellPath(ask.file), "read");
   if ("refusal" in reached) {
     throw new Error(`${ask.file}: Permission denied`);
   }
-  return reached.hostPath;
+  return { file: reached.hostPath, layout };
 }
 
 /**
@@ -84,18 +94,27 @@ export async function reachedPrintFile(
 export async function sendPrint(
   chatId: ChatId,
   askId: string,
-  file: ReachedPath,
+  source: PrintFile,
   settings: PrintSettings,
 ): Promise<{ id: string; line: string; printerLabel: string }> {
-  const prepared = await prepare(settings, file);
+  const { file, layout } = source;
+  const prepared = await prepare(settings, source);
   const pdf = cardPdfPath(chatId, askId);
   await writeOwnWorkFile(pdf, prepared.pdf);
   if (process.platform === "win32") {
     return {
       id: /\.html?$/i.test(file)
-        ? await sendOnWindows(file, prepared, settings)
+        ? await sendOnWindows(file, pageFiles(layout.rules), prepared, settings)
         : await withPageOfPdf(prepared.pdf, path.basename(pdf), (page) =>
-            sendOnWindows(page, prepared, settings),
+            sendOnWindows(
+              page,
+              {
+                mayNotRead: [],
+                mayRead: [openedHostPath(path.dirname(page))],
+              },
+              prepared,
+              settings,
+            ),
           ),
       line: settingsLine(prepared, settings),
       printerLabel: prepared.printer.label,
@@ -124,13 +143,15 @@ export async function sendPrint(
  */
 async function sendOnWindows(
   source: string,
+  files: PageFiles,
   prepared: PreparedJob,
   settings: PrintSettings,
 ): Promise<string> {
   const since = Date.now() - JOB_CLOCK_SLACK_MS;
-  await printing().printSilently({
+  const { leftOut } = await printing().printSilently({
     copies: settings.copies,
     file: source,
+    files,
     ...(settings.pages ? { pages: settings.pages } : {}),
     ...(prepared.paper
       ? {
@@ -143,6 +164,9 @@ async function sendOnWindows(
     printer: prepared.printer.name,
     ...(settings.sides ? { sides: settings.sides } : {}),
   });
+  if (leftOut.length > 0) {
+    throw new Error(leftOutOfPage(leftOut));
+  }
   return (
     (await newestWindowsJob(prepared.printer.name, since).catch(
       () => undefined,

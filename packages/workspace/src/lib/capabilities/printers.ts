@@ -6,9 +6,11 @@ import { ABOVE_REPLY_BOX } from "../screen-words";
 import { recordPrint } from "../chat/asks";
 import {
   inches,
+  leftOutOfPage,
   pagePicturesOf,
   pickedPages,
   prepare,
+  type PrintFile,
   printingBridge,
   settingsLine,
   shrinksWholePages,
@@ -69,6 +71,18 @@ const JobFields = {
 };
 
 const JobInput = z.object(JobFields);
+
+/** The file a call names to print, with the folders whose rules it was held to. */
+async function printFile(
+  ctx: CapabilityContext,
+  named: string,
+): Promise<PrintFile> {
+  const file = await ctx.readableFile(named);
+  if (ctx.layout === undefined) {
+    throw new Error(`${named}: no folder rules here to print a page by.`);
+  }
+  return { file, layout: ctx.layout };
+}
 
 /** The folder a chat's print previews go in, in its work folder. */
 function previewFolder(ctx: CapabilityContext): string {
@@ -213,10 +227,7 @@ export const printersPreview = defineCapability({
   name: "printers.preview",
   output: Previewed,
   async run(options, ctx) {
-    const prepared = await prepare(
-      options,
-      await ctx.readableFile(options.file),
-    );
+    const prepared = await prepare(options, await printFile(ctx, options.file));
     const pictures = await pagePicturesOf(prepared.pdf, PREVIEW_DPI);
     const folder = previewFolder(ctx);
     await emptyOwnWorkFolder(folder);
@@ -322,11 +333,15 @@ export const printersPrint = defineCapability({
   name: "printers.print",
   output: z.string(),
   async run(options, ctx) {
-    const file = await ctx.readableFile(options.file);
+    const source = await printFile(ctx, options.file);
     // Made now, so a file that can't print says so to the agent rather than on the card.
-    const prepared = await prepare(options, file);
+    const prepared = await prepare(options, source);
+    // On Windows the page itself prints, and doesn't with a file missing.
+    if (process.platform === "win32" && prepared.leftOut.length > 0) {
+      throw new Error(leftOutOfPage(prepared.leftOut));
+    }
     const askId = await recordPrint(ctx.asker, {
-      file,
+      file: source.file,
       pageCount: prepared.sizes.length,
       settings: {
         copies: options.copies,

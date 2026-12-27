@@ -1,5 +1,8 @@
+import { type PageFiles } from "@instrument-org/workspace/workspace-host-protocol";
 import { BrowserWindow, session } from "electron";
 import { pathToFileURL } from "node:url";
+
+import { confinePrintPages, setPrintPageFiles } from "./print-page-files";
 
 /** What the agent's `printers` commands need of Chromium: a page as the PDF it prints from it. */
 
@@ -17,11 +20,7 @@ function previewSession() {
       callback(false);
     });
     preview.setPermissionCheckHandler(() => false);
-    preview.webRequest.onBeforeRequest((details, callback) => {
-      callback({
-        cancel: !/^(?:file|data|blob):/.test(details.url),
-      });
-    });
+    confinePrintPages(preview);
   }
   return preview;
 }
@@ -29,9 +28,13 @@ function previewSession() {
 /**
  * The PDF Chromium makes of an HTML page on disk, sized by its CSS `@page`
  * rule and with no margins of Chromium's own, so a page laid out at Letter
- * size is a Letter page with everything where the CSS put it.
+ * size is a Letter page with everything where the CSS put it. `leftOut` names
+ * the files the page asked for that are not among `files`.
  */
-export async function pdfOfPage(hostPath: string): Promise<Uint8Array> {
+export async function pdfOfPage(
+  hostPath: string,
+  files: PageFiles,
+): Promise<{ leftOut: string[]; pdf: Uint8Array }> {
   const window = new BrowserWindow({
     focusable: false,
     show: false,
@@ -45,6 +48,7 @@ export async function pdfOfPage(hostPath: string): Promise<Uint8Array> {
     },
   });
   const contents = window.webContents;
+  const leftOut = setPrintPageFiles(contents, files);
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => {
     event.preventDefault();
@@ -65,13 +69,14 @@ export async function pdfOfPage(hostPath: string): Promise<Uint8Array> {
       })(),
       timeout,
     ]);
-    return new Uint8Array(
+    const pdf = new Uint8Array(
       await contents.printToPDF({
         margins: { bottom: 0, left: 0, right: 0, top: 0 },
         preferCSSPageSize: true,
         printBackground: true,
       }),
     );
+    return { leftOut: leftOut(), pdf };
   } finally {
     clearTimeout(timer);
     window.destroy();

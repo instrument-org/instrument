@@ -491,6 +491,16 @@ export interface HostedLeases {
   release(ended: { lease: string; refusal?: string }): void;
 }
 
+/**
+ * The files a page on disk may load: the deepest folder of either list that
+ * holds a file decides, and one in neither is refused. Each is a folder, or a
+ * file by itself, where it really is (`openedHostPath`).
+ */
+export interface PageFiles {
+  mayNotRead: readonly string[];
+  mayRead: readonly string[];
+}
+
 /** A key file main seals, by its name in the machine folder's `keys/`. */
 export type KeyFileName = "chatgpt-account" | "grok-account" | "providers";
 
@@ -855,22 +865,31 @@ export interface WorkspaceConfig {
    * app is behind the workspace.
    */
   printing?: {
-    /** A page as the PDF Chromium prints from it: its CSS page size, no margins of Chromium's own. */
-    pdfOfPage: (hostPath: string) => Promise<Uint8Array>;
+    /**
+     * A page as the PDF Chromium prints from it: its CSS page size, no
+     * margins of Chromium's own. `leftOut` names the files it asked for that
+     * are not among `files`.
+     */
+    pdfOfPage: (
+      hostPath: string,
+      files: PageFiles,
+    ) => Promise<{ leftOut: string[]; pdf: Uint8Array }>;
     /**
      * Prints an HTML page on Windows with no dialog, through Chromium, each
      * page laid on the paper at its size (`paper` in points), resolving once
-     * Windows has the job.
+     * Windows has the job. With any file it asked for in `leftOut`, nothing
+     * went to the printer.
      */
     printSilently: (job: {
       copies: number;
       file: string;
+      files: PageFiles;
       /** Which pages, as 1, 1-3 or 1,3-4; all when absent. */
       pages?: string;
       paper?: { height: number; width: number };
       printer: string;
       sides?: "long" | "one" | "short";
-    }) => Promise<void>;
+    }) => Promise<{ leftOut: string[] }>;
   };
   /**
    * Who is signed in, for the agents to know whose work it is: the account's

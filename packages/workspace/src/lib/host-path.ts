@@ -171,6 +171,11 @@ export function realHostPath(hostPath: string): string {
   );
 }
 
+/** Where a path really is, as `realHostPath` answers it, with Windows' short names written out. */
+export function openedHostPath(hostPath: string): string {
+  return windowsOpenedPath(realHostPath(hostPath));
+}
+
 function isEnoent(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }

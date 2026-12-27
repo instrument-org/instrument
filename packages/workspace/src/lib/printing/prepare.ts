@@ -4,8 +4,13 @@ import { PRINTERS_COMMAND } from "../../model-text/commands/printers-command";
 import { pdfiumWasmPath } from "../pictures/pdfium-wasm";
 import { runPictureJob } from "../pictures/run-job";
 import { readReachedFile } from "../reached-fs";
+import { pageFiles } from "../permissions/page-files";
+import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
-import { type ReachedPath } from "../workspace-fs-layout";
+import {
+  type ReachedPath,
+  type WorkspaceFsLayout,
+} from "../workspace-fs-layout";
 import { type Box, type Paper, type Sides } from "./cups";
 import { fitToPrintableArea, pageSizes } from "./fit-printable-area";
 import { describePrinter, type PrinterDetail } from "./printers";
@@ -36,9 +41,17 @@ export interface JobSettings {
   sides?: Sides;
 }
 
+/** A file to print, and the folders of the chat that asked, whose rules say what its page may load. */
+export interface PrintFile {
+  file: ReachedPath;
+  layout: Pick<WorkspaceFsLayout, "rules">;
+}
+
 /** The PDF a job sends, built the same way for a preview and a print. */
 export interface PreparedJob {
   fitted: boolean;
+  /** The files the page asked for that the chat may not read, which are not on it. */
+  leftOut: string[];
   /** Whether its pages print at their size: cut to fit on macOS, as they are on Windows. */
   trueSize: boolean;
   margins?: Box;
@@ -110,15 +123,15 @@ function sameSize(
 
 export async function prepare(
   options: JobSettings,
-  file: ReachedPath,
+  { file, layout }: PrintFile,
 ): Promise<PreparedJob> {
   const extension = path.extname(file).toLowerCase();
-  const source =
+  const { leftOut, pdf: source } =
     extension === ".pdf"
-      ? new Uint8Array(await readReachedFile(file))
+      ? { leftOut: [], pdf: new Uint8Array(await readReachedFile(file)) }
       : extension === ".html" || extension === ".htm"
-        ? await printing().pdfOfPage(file)
-        : undefined;
+        ? await printing().pdfOfPage(file, pageFiles(layout.rules))
+        : { leftOut: [], pdf: undefined };
   if (!source) {
     throw new Error(
       `${file}: ${NAME} prints a PDF or an HTML page. Make one from it first.`,
@@ -126,6 +139,11 @@ export async function prepare(
   }
   const printer = await describePrinter(options.printer);
   const notes: string[] = [];
+  if (leftOut.length > 0) {
+    notes.push(
+      `left out of the page, as files you can't read: ${leftOut.map((each) => JSON.stringify(shellPath(each))).join(", ")}. Ask for their folder, or use copies you can read.`,
+    );
+  }
   const paperName = options.paper ?? printer.defaultPaper;
   const paper =
     printer.papers.find(
@@ -219,6 +237,7 @@ export async function prepare(
   }
   return {
     fitted,
+    leftOut,
     trueSize: fitted || (allPaperSized && !shrinksWholePages()),
     ...(margins ? { margins } : {}),
     notes,
@@ -243,6 +262,11 @@ export function pickedPages(
     for (let page = from; page <= Math.min(to, count); page++) picked.add(page);
   }
   return picked;
+}
+
+/** Why a page asking for files its chat may not read did not go to the printer, as the agent and the card's note read it. */
+export function leftOutOfPage(leftOut: readonly string[]): string {
+  return `The page uses files this chat can’t open: ${leftOut.join(", ")}`;
 }
 
 /** A job's settings as one line, as the agent and the card's note read them. */

@@ -1,5 +1,8 @@
+import { type PageFiles } from "@instrument-org/workspace/workspace-host-protocol";
 import { BrowserWindow, session } from "electron";
 import { pathToFileURL } from "node:url";
+
+import { confinePrintPages, setPrintPageFiles } from "./print-page-files";
 
 /**
  * Printing with no dialog on Windows, where the agent's `printers` commands
@@ -31,9 +34,7 @@ function printSession() {
       callback(false);
     });
     printing.setPermissionCheckHandler(() => false);
-    printing.webRequest.onBeforeRequest((details, callback) => {
-      callback({ cancel: !/^(?:file|data|blob):/.test(details.url) });
-    });
+    confinePrintPages(printing);
   }
   return printing;
 }
@@ -46,14 +47,19 @@ function pageRangesOf(pages: string): { from: number; to: number }[] {
   });
 }
 
+/**
+ * Prints `file`, answering the files it asked for that are not among `files`:
+ * with any left out, nothing went to the printer.
+ */
 export async function printSilently(job: {
   copies: number;
   file: string;
+  files: PageFiles;
   pages?: string;
   paper?: { height: number; width: number };
   printer: string;
   sides?: "long" | "one" | "short";
-}): Promise<void> {
+}): Promise<{ leftOut: string[] }> {
   const window = new BrowserWindow({
     focusable: false,
     show: false,
@@ -67,6 +73,7 @@ export async function printSilently(job: {
     },
   });
   const contents = window.webContents;
+  const leftOut = setPrintPageFiles(contents, job.files);
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => {
     event.preventDefault();
@@ -87,6 +94,9 @@ export async function printSilently(job: {
       })(),
       timeout,
     ]);
+    if (leftOut().length > 0) {
+      return { leftOut: leftOut() };
+    }
     await new Promise<void>((resolve, reject) => {
       contents.print(
         {
@@ -115,6 +125,7 @@ export async function printSilently(job: {
         },
       );
     });
+    return { leftOut: [] };
   } finally {
     clearTimeout(timer);
     window.destroy();

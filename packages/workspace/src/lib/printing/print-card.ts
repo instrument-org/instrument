@@ -1,9 +1,8 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { writeOwnWorkFile } from "../work-dir";
-import { type ReachedPath } from "../workspace-fs-layout";
 import { cardPdfPath } from "./print-job";
-import { pagePicturesOf, prepare, sizeName } from "./prepare";
+import { pagePicturesOf, prepare, type PrintFile, sizeName } from "./prepare";
 import { describePrinter, listPrinters } from "./printers";
 
 /**
@@ -31,7 +30,7 @@ export interface CardPage {
  * printer's state.
  */
 export async function printCardPreview(
-  file: ReachedPath,
+  file: PrintFile,
   settings: Pick<PrintSettings, "fit" | "paper" | "printer">,
 ): Promise<{
   pageCount: number;
@@ -104,7 +103,7 @@ export async function printerNow(name: string): Promise<{
 export async function printCardPdf(
   chatId: ChatId,
   askId: string,
-  file: ReachedPath,
+  file: PrintFile,
   settings: PrintSettings,
 ): Promise<string> {
   const prepared = await prepare(settings, file);

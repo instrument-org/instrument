@@ -51,9 +51,16 @@ export function EditMessageBox({
   );
   const words = opener.text?.text ?? "";
   const staging = useDraftStaging({ input: ref });
-  // Whether a send is waiting for the copies of what the box was given.
+  // Whether a send is waiting for the copies of what the box was given. It
+  // goes with the box, so an edit canceled or left meanwhile is not sent.
   const [isCopying, setIsCopying] = useState(false);
-  const isSending = editing.isSending || isCopying;
+  const isUp = useRef(false);
+  useEffect(() => {
+    isUp.current = true;
+    return () => {
+      isUp.current = false;
+    };
+  }, []);
   const draftKey = editDraftKey(id);
   // What the box held when it was last drawn; nothing for one just opened.
   const [left] = useState(() => editItems.get(id));
@@ -113,7 +120,7 @@ export function EditMessageBox({
           event.key === "Escape" &&
           !event.defaultPrevented &&
           !event.nativeEvent.isComposing &&
-          !isSending
+          !editing.isSending
         ) {
           event.preventDefault();
           event.stopPropagation();
@@ -125,7 +132,7 @@ export function EditMessageBox({
         autoResizeMaxHeight={400}
         besidePlus={
           <CancelButton
-            disabled={isSending}
+            disabled={editing.isSending}
             onClick={editing.onCancel}
             size="sm"
             variant="ghost"
@@ -134,11 +141,11 @@ export function EditMessageBox({
           </CancelButton>
         }
         draftKey={draftKey}
-        isLoading={isSending}
+        isLoading={editing.isSending || isCopying}
         keepsWords
         modelChoice={editing.modelChoice}
         modelURI={editing.modelURI}
-        onEscape={isSending ? undefined : editing.onCancel}
+        onEscape={editing.isSending ? undefined : editing.onCancel}
         onItemsChange={(items) => {
           editItems.set(id, { items, placed: placed.current });
           staging.keepItems(items);
@@ -149,6 +156,9 @@ export function EditMessageBox({
           setIsCopying(true);
           staging.filesOf(value.files).then(
             (sent) => {
+              if (!isUp.current) {
+                return;
+              }
               setIsCopying(false);
               editing.onSend(id, { ...value, files: sent });
             },

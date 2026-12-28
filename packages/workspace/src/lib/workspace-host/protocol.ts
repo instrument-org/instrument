@@ -1,3 +1,4 @@
+import type { CaptureExceptionFunction } from "@instrument-org/shared";
 import type { StoreId } from "../../schemas/store-id";
 import type {
   AgentSession,
@@ -19,6 +20,7 @@ import type { PagePicker } from "../chat/page-pickers";
 import type { notePageDownload } from "../chat/page-downloads";
 import type { MediaSession } from "../chat/sign-in-wake";
 import type { SignInPages } from "../apps/sign-in-pages";
+import type { ReportUnseenError } from "../reporter";
 import type { LayoutMarks } from "../layout-marks";
 import type { CopyStatus } from "../local-records/copier-protocol";
 import type { TakenIn } from "../local-records/records-copy";
@@ -628,10 +630,11 @@ const tabHostRows = {
 } as const satisfies RowTable<TabHostService>;
 
 /** Where the workspace reports its errors. */
-export type TelemetryService = Pick<
-  WorkspaceConfig,
-  "captureException" | "reportUnseenError"
->;
+export interface TelemetryService {
+  captureException: CaptureExceptionFunction;
+  /** Absent, nobody is told of an error the person has no sign of. */
+  reportUnseenError?: ReportUnseenError;
+}
 
 const telemetryRows = {
   captureException: "notice",

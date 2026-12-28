@@ -11,13 +11,7 @@ import { mainStateOf } from "../main-state";
 import { preferencesStateOf } from "../main-state/preferences";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import {
-  mainClientOver,
-  mainLinkOver,
-  processWideFromMain,
-  serveMain,
-  servicesFromMain,
-} from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
@@ -61,7 +55,6 @@ function hostServicesOf(config: WorkspaceConfig) {
   };
   return {
     host: servicesFromMain({ ...parts, modelCaches: NOOP_MODEL_CACHES }),
-    processWide: processWideFromMain(parts),
     state,
   };
 }
@@ -88,12 +81,12 @@ describe("the person's settings and flags the host reaches through main", () => 
       mayKeepHistory: () => keepsHistory,
       programsWithoutSandbox: () => withoutSandbox,
     });
-    const { host, processWide, state } = hostServicesOf(main);
+    const { host, state } = hostServicesOf(main);
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(true);
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.preferences.mayKeepHistory?.()).toBe(false);
-    expect(processWide.programsWithoutSandbox?.()).toBe(false);
+    expect(host.preferences.programsWithoutSandbox?.()).toBe(false);
 
     flags.add("other_computers");
     keepsHistory = true;
@@ -102,17 +95,17 @@ describe("the person's settings and flags the host reaches through main", () => 
 
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(true);
     expect(host.preferences.mayKeepHistory?.()).toBe(true);
-    expect(processWide.programsWithoutSandbox?.()).toBe(true);
+    expect(host.preferences.programsWithoutSandbox?.()).toBe(true);
   });
 
   it("answers a choice main's config leaves out as not read", () => {
-    const { host, processWide } = hostServicesOf(mainConfig({}));
+    const { host } = hostServicesOf(mainConfig({}));
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(false);
     expect(host.preferences.mayOfferFeedback?.()).toBe("not read");
     expect(host.preferences.mayShareActions?.()).toBe("not read");
     expect(host.preferences.mayKeepHistory?.()).toBe("not read");
-    expect(processWide.programsWithoutSandbox?.()).toBe("not read");
+    expect(host.preferences.programsWithoutSandbox?.()).toBe("not read");
     expect(host.preferences.appSettings).toBeUndefined();
   });
 

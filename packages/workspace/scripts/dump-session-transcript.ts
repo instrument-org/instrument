@@ -82,10 +82,7 @@ const workspaceConfig = createStubWorkspaceConfig({
 });
 setWorkspaceConfig(workspaceConfig);
 installReporter(workspaceConfig.captureException);
-installProcessWide({
-  processWide: workspaceConfig,
-  services: { files: workspaceConfig, preferences: workspaceConfig },
-});
+installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
 // The index passes over a log still only in the cloud (iCloud Drive), and
 // would then know no chat by this id; reading the named chat's own session
 // brings its log down first.

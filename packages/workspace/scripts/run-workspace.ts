@@ -16,7 +16,6 @@ import readline from "node:readline";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../src/client";
-import { type ProcessWide } from "../src/lib/config-of-services";
 import { workspacePlacesOf } from "../src/lib/workspace-places";
 import { servicesOf } from "../src/lib/workspace-services";
 import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
@@ -146,19 +145,15 @@ const places = workspacePlacesOf(
   },
   { isCopied: false },
 );
-const processWide: ProcessWide = {
-  captureException: (...args: unknown[]) => {
-    console.error("captureException", args);
-  },
-};
-installReporter(processWide.captureException);
+installReporter((...args: unknown[]) => {
+  console.error("captureException", args);
+});
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   ...(await startWorkspace(
     {
       aiGatewayApp,
       places,
-      processWide,
       services: servicesOf({
         apps: createMemoryAppsConfig(),
         browser: createStubBrowserConfig(),

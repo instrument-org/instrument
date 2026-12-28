@@ -1,24 +1,13 @@
-import { type PersonChoice, type WorkspaceConfig } from "../../../types";
+import { type PersonChoice } from "../../../types";
 import { type PreferenceReads } from "../../settings/preference-reads";
 
 /** A Developer flag the workspace asks about (`isFeatureOn`). */
-type Feature = Parameters<NonNullable<WorkspaceConfig["isFeatureOn"]>>[0];
-
-/** The config's members `PreferencesState` is read from. */
-type PreferencesConfig = Pick<
-  WorkspaceConfig,
-  | "appSettings"
-  | "isFeatureOn"
-  | "mayKeepHistory"
-  | "mayOfferFeedback"
-  | "mayShareActions"
-  | "programsWithoutSandbox"
->;
+type Feature = Parameters<NonNullable<PreferenceReads["isFeatureOn"]>>[0];
 
 /**
  * The person's settings and the app's Developer flags as the host reads
- * them synchronously: each answer of the config's `isFeatureOn`, `may*` and
- * `programsWithoutSandbox` functions, as main answers it now.
+ * them synchronously: each answer of `isFeatureOn`, `may*` and
+ * `programsWithoutSandbox`, as main gives it now.
  */
 export interface PreferencesState {
   preferences: {
@@ -34,23 +23,24 @@ export interface PreferencesState {
 }
 
 /**
- * `PreferencesState` read from a config's own functions, as main or a test
- * has it: a choice of the person's the config leaves out was not read.
+ * `PreferencesState` read from `preferences` as main or a test has them: a
+ * choice of the person's left out was not read.
  */
 export function preferencesStateOf(
-  config: PreferencesConfig,
+  preferences: PreferenceReads,
 ): PreferencesState {
   return {
     preferences: {
       features: {
-        guides: config.isFeatureOn?.("guides") === true,
-        other_computers: config.isFeatureOn?.("other_computers") === true,
+        guides: preferences.isFeatureOn?.("guides") === true,
+        other_computers: preferences.isFeatureOn?.("other_computers") === true,
       },
-      hasAppSettings: config.appSettings !== undefined,
-      mayKeepHistory: config.mayKeepHistory?.() ?? "not read",
-      mayOfferFeedback: config.mayOfferFeedback?.() ?? "not read",
-      mayShareActions: config.mayShareActions?.() ?? "not read",
-      programsWithoutSandbox: config.programsWithoutSandbox?.() ?? "not read",
+      hasAppSettings: preferences.appSettings !== undefined,
+      mayKeepHistory: preferences.mayKeepHistory?.() ?? "not read",
+      mayOfferFeedback: preferences.mayOfferFeedback?.() ?? "not read",
+      mayShareActions: preferences.mayShareActions?.() ?? "not read",
+      programsWithoutSandbox:
+        preferences.programsWithoutSandbox?.() ?? "not read",
     },
   };
 }
@@ -65,12 +55,6 @@ export function preferencesReads(state: {
     mayKeepHistory: () => now().mayKeepHistory,
     mayOfferFeedback: () => now().mayOfferFeedback,
     mayShareActions: () => now().mayShareActions,
+    programsWithoutSandbox: () => now().programsWithoutSandbox,
   };
-}
-
-/** Whether native commands may run with no sandbox, answered from `state` (`WorkspaceConfig.programsWithoutSandbox`). */
-export function programsWithoutSandboxFrom(state: {
-  current(): PreferencesState;
-}): () => PersonChoice {
-  return () => state.current().preferences.programsWithoutSandbox;
 }

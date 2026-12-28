@@ -4,14 +4,8 @@ import { type WorkspaceConfig } from "../types";
 import { installPlaces, type WorkspacePlaces } from "./workspace-places";
 
 // The workspace runs on one set of services per process (`WorkspaceServices`),
-// which its entries are handed. The one WorkspaceConfig published here is
-// built of the same services (`workspaceConfigOf`) as the workspace starts,
-// and the RPC calls' context carries it too. No product code reads it: tests
-// set and read it, and evals and scripts set it, mostly for the places it
-// installs. Its places are the process's, which code reads with
-// `workspacePlaces()`. It is a module singleton rather than
-// AsyncLocalStorage because Hono's per-request middleware, the shell's stdio
-// listeners and xstate's spawn at init all run outside any `run` scope.
+// which its entries are handed, and on its places (`workspacePlaces()`).
+// Tests, evals and scripts set this one, for the places it installs.
 let current: undefined | WorkspaceConfig;
 /** Whether the workspace's config is its host process's alone (`refuseWorkspaceConfigHere`). */
 let keptInHost = false;

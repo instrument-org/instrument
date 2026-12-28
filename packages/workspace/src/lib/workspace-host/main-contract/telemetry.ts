@@ -7,9 +7,10 @@ import {
   SerializedErrorSchema,
 } from "@instrument-org/shared/exceptions";
 
-import { type WorkspaceConfig } from "../../../types";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
+import { type ReportUnseenError } from "../../reporter";
+import { type TelemetryService } from "../protocol";
 import { type FromMain } from "./from-main";
 
 /**
@@ -25,12 +26,12 @@ function contextAsItCrosses(context: CaptureContext): CaptureContext {
 }
 
 /**
- * Exceptions and the errors no one sees, as the host tells main: notices on the link's one lane. An exception crosses as a `WireError`, so its class,
- * own properties and cause chain reach main (`captureFromHost`).
+ * Exceptions and the errors no one sees, as the host tells main: notices on
+ * the link's one lane. An exception crosses as a `WireError`, so its class, own properties and cause chain reach main (`captureFromHost`).
  */
 export function telemetryFromMain({
   client,
-}: FromMain): Pick<WorkspaceConfig, "captureException" | "reportUnseenError"> {
+}: Pick<FromMain, "client">): Required<TelemetryService> {
   const rows = client.telemetry;
   return {
     captureException: (error, context) => {
@@ -63,8 +64,8 @@ export function captureFromHost(
 
 /** Main's `reportUnseenError` for what the host reports, each error rebuilt as `captureFromHost` does. */
 export function reportUnseenFromHost(
-  report: WorkspaceConfig["reportUnseenError"],
-): WorkspaceConfig["reportUnseenError"] {
+  report: ReportUnseenError | undefined,
+): ReportUnseenError | undefined {
   return (
     report &&
     ((error, about) => {

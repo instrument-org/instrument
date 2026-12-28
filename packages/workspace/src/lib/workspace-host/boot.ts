@@ -27,10 +27,10 @@ import {
   mainClientOver,
   type MainLink,
   mainLinkOver,
-  processWideFromMain,
   servicesFromMain,
 } from "./main-contract";
 import { storedModelRoutesFromMain } from "./main-contract/models";
+import { telemetryFromMain } from "./main-contract/telemetry";
 import { mainState } from "./main-state";
 import { setUpHostProcess } from "./process-setup";
 import { type HostPortGrant } from "./protocol";
@@ -178,8 +178,10 @@ export async function startInHost(): Promise<void> {
   const { setupAsks, values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
-  const processWide = processWideFromMain({ main, start, state: mainState });
-  installReporter(withCallBreadcrumbs(processWide.captureException));
+  const { captureException, reportUnseenError } = telemetryFromMain({
+    client: main,
+  });
+  installReporter(withCallBreadcrumbs(captureException), reportUnseenError);
   await setAsideDamagedRecords(values);
   // The chats are read in the local records the copier copies.
   installPlaces(workspacePlacesOf(values, { isCopied: true }));
@@ -198,7 +200,6 @@ export async function startInHost(): Promise<void> {
     aiGatewayApp,
     launchedAt: start.launchedAt,
     places: workspacePlaces(),
-    processWide,
     services: servicesFromMain({
       main,
       modelCaches,

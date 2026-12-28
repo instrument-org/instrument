@@ -63,6 +63,7 @@ const PREFERENCES: readonly (keyof PreferenceReads)[] = Object.keys({
   mayKeepHistory: true,
   mayOfferFeedback: true,
   mayShareActions: true,
+  programsWithoutSandbox: true,
 } satisfies Record<keyof PreferenceReads, true>) as (keyof PreferenceReads)[];
 const TAB_HOST: readonly (keyof TabHost)[] = Object.keys({
   guideStepOf: true,

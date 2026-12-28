@@ -888,11 +888,6 @@ async function bootWorkspace(rootDir: string) {
   return startWorkspace({
     aiGatewayApp,
     places,
-    processWide: {
-      captureException: (...args: unknown[]) => {
-        console.error("captureException", ...args);
-      },
-    },
     services: servicesOf({
       apps: createMemoryAppsConfig(),
       browser: { ...createStubBrowserConfig(), hasNoWindow: true },

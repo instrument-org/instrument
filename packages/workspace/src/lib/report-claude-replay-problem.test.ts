@@ -4,14 +4,14 @@ import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { ChatWrites } from "./chat-writes";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
-import { installUnseenReporter } from "./reporter";
+import { installReporter } from "./reporter";
 
 const ERROR = new Error("History left out");
 const DATA = { messages: 4 };
 
 it("tells the person which chat a reply was written without all of", async () => {
   const reportUnseenError = vi.fn();
-  onTestFinished(installUnseenReporter({ reportUnseenError }));
+  onTestFinished(installReporter(vi.fn(), reportUnseenError));
   const sessionId = StoreId.newSessionId();
   const chat = await chatFor(sessionId);
   const createdAt = new Date();

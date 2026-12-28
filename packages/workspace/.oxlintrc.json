@@ -14,7 +14,6 @@
     "studio/no-workspace-config-read": [
       "error",
       {
-        "evals/cases/app-other-computer.ts": 2,
         "evals/report.ts": 1,
         "scripts/chat-handoff-report.ts": 1,
         "scripts/clt-shim-audit.ts": 1,
@@ -93,7 +92,6 @@
         "src/lib/workspace-host/main-state/browser.test.ts": 1,
         "src/lib/workspace-host/main-state/time-zone.test.ts": 1,
         "src/lib/workspace-host/refuse-here.test.ts": 4,
-        "src/lib/workspace-host/start-workspace.ts": 1,
         "src/lib/workspace-places.test.ts": 2,
         "src/lib/write-uploaded-attachments.test.ts": 2,
         "src/model-text/model-text-bytes.test.ts": 2,
@@ -405,7 +403,6 @@
               "installChatRecords": "The one set of chat records this process writes."
             },
             "src/lib/reporter.ts": {
-              "installUnseenReporter": "Who hears of an error the person has no sign of, as the reporter is installed.",
               "installReporter": "Any code may report an error, and no caller has to know that it does."
             },
             "src/lib/setup-changes.ts": {

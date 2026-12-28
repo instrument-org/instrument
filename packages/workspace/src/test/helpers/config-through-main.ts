@@ -6,7 +6,6 @@ import {
   type MainClient,
   mainClientOver,
   mainLinkOver,
-  processWideFromMain,
   serveMain,
   servicesFromMain,
 } from "../../lib/workspace-host/main-contract";
@@ -26,13 +25,12 @@ import {
 import {
   type MainServices,
   type MainState,
+  type TelemetryService,
 } from "../../lib/workspace-host/protocol";
 import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
 import { type WorkspacePlaces } from "../../lib/workspace-places";
-import {
-  type ProcessWide,
-  servicesAsConfig,
-} from "../../lib/config-of-services";
+import { servicesAsConfig } from "../../lib/config-of-services";
+import { telemetryFromMain } from "../../lib/workspace-host/main-contract/telemetry";
 import { type WorkspaceAreas } from "../../lib/workspace-services";
 import { areasOfConfig } from "./areas-of-config";
 import { NOOP_MODEL_CACHES } from "./noop-model-caches";
@@ -134,14 +132,14 @@ function ownOf<
  * `config` as the workspace's host has it from a main serving it, in this
  * process over a node MessageChannel: served as main's services
  * (`servicesOfConfig`), with `services` where given, then read back through
- * `servicesFromMain` and `processWideFromMain`.
+ * `servicesFromMain` and `telemetryFromMain`.
  * The host's copy of main's state is read from `config`'s own functions, the
  * browser's for each page it was asked to open, and read again after
  * each call and notice main answers, as main pushes a change to it before
  * that answer arrives. `start` says what main has beyond every main, by
  * default what `config` has. A function `config` leaves out, the host's
  * config leaves out too. Answers what the host has, as its
- * services and what it does process-wide and flat as its config has them;
+ * services and where its errors go, and flat as its config has them;
  * its client of main's services; and `close`, which closes the channel. A batch of
  * notices that fails to post goes to `failed`.
  */
@@ -160,8 +158,8 @@ export function configThroughMain(
   close: () => void;
   config: Omit<WorkspaceConfig, keyof WorkspacePlaces>;
   main: MainClient;
-  processWide: ProcessWide;
   services: WorkspaceAreas;
+  telemetry: TelemetryService;
 } {
   const targets = new Set<BrowserTargetId>();
   const { pages } = config;
@@ -211,7 +209,7 @@ export function configThroughMain(
   });
   const main = mainClientOver(mainLinkOver(client, failed));
   const hosts = servicesAsConfig({
-    processWide: processWideFromMain({ main, start, state }),
+    telemetry: telemetryFromMain({ client: main }),
     services: servicesFromMain({
       main,
       modelCaches: {
@@ -230,11 +228,7 @@ export function configThroughMain(
     },
     config: asHost,
     main,
-    processWide: pick(asHost, [
-      "captureException",
-      "programsWithoutSandbox",
-      "reportUnseenError",
-    ]),
     services: areasOfConfig(asHost),
+    telemetry: pick(asHost, ["captureException", "reportUnseenError"]),
   };
 }

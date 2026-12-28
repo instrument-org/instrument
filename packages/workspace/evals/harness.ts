@@ -152,13 +152,15 @@ import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
 import { installReporter } from "../src/lib/reporter";
 import { type PreferenceReads } from "../src/lib/settings/preference-reads";
-import { type ProcessWide } from "../src/lib/config-of-services";
 import {
   servicesOf,
   type WorkspaceAreas,
   type WorkspaceServices,
 } from "../src/lib/workspace-services";
-import { type StartValues } from "../src/lib/workspace-host/protocol";
+import {
+  type StartValues,
+  type TelemetryService,
+} from "../src/lib/workspace-host/protocol";
 import { type WorkspaceRPCContext } from "../src/rpc/base";
 import { type Workspace } from "../src/lib/workspace";
 import { installedRecordsCopier } from "../src/lib/local-records/held-copies";
@@ -1258,8 +1260,8 @@ export async function buildEvalWorkspace(
         ? {}
         : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
     };
-    const { processWide, services } = await throughMain({
-      processWide: {
+    const { services, telemetry } = await throughMain({
+      telemetry: {
         captureException: (...args: unknown[]) => {
           console.error("captureException", ...args);
         },
@@ -1339,7 +1341,7 @@ export async function buildEvalWorkspace(
       }),
       start,
     });
-    installReporter(processWide.captureException);
+    installReporter(telemetry.captureException, telemetry.reportUnseenError);
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       ...(await startWorkspace({
@@ -1348,7 +1350,6 @@ export async function buildEvalWorkspace(
         places: workspacePlacesOf(start, {
           isCopied: installedRecordsCopier() !== undefined,
         }),
-        processWide,
         services,
       })),
     };
@@ -1390,9 +1391,9 @@ export async function buildEvalWorkspace(
 
 /** What the evals' workspace is started with, its places' values among them. */
 export interface EvalServices {
-  processWide: ProcessWide;
   services: WorkspaceAreas;
   start: StartValues;
+  telemetry: TelemetryService;
 }
 
 export type EvalWorkspace = Awaited<ReturnType<typeof buildEvalWorkspace>>;

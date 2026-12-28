@@ -9,10 +9,7 @@ import type { WorkspaceTrash } from "./lib/workspace-trash";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
 import { type HostedLane } from "@instrument-org/ai-gateway";
-import {
-  type CaptureContext,
-  type CaptureExceptionFunction,
-} from "@instrument-org/shared";
+import { type CaptureExceptionFunction } from "@instrument-org/shared";
 
 import { type AppConnectionStore } from "./lib/apps/connection-record";
 import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
@@ -24,6 +21,7 @@ import { type MemoryLevel } from "./lib/page-lifetime";
 import { type WorkspacePlaces } from "./lib/workspace-places";
 import { type Refused } from "./schemas/refused";
 import { type ChatId } from "./schemas/chat-id";
+import { type ReportUnseenError } from "./lib/reporter";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
@@ -521,33 +519,7 @@ export interface WorkspaceConfig
   captureException: CaptureExceptionFunction;
   /** Absent where no app is behind the workspace. */
   printing?: WorkspacePrinting;
-  /**
-   * Whether the person chose to let native commands run with no sandbox on
-   * this computer, where none can be made or none starts. Without it such a
-   * command does not run. Asked for each command, since they may change it at
-   * any time; the bash worker is sent the answer with the command.
-   */
-  programsWithoutSandbox?: () => PersonChoice;
-  /**
-   * Told of an error as bad as a crash that the person has no sign of.
-   * `shown` is what the app says of it to them, which can name a chat and is
-   * never sent; without it they are told nothing. It says nothing of a
-   * report, which the app adds. `evenIfSent` is for what helps them where
-   * the report goes on its own; the rest is then left unsaid.
-   */
-  reportUnseenError?: (
-    error: unknown,
-    about: {
-      context?: CaptureContext;
-      shown?: {
-        body: string;
-        chatId?: ChatId;
-        chatTitle?: string;
-        evenIfSent?: boolean;
-        title: string;
-      };
-    },
-  ) => void;
+  reportUnseenError?: ReportUnseenError;
 }
 export type KnownFolder =
   | "desktop"

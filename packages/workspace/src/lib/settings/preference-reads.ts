@@ -31,4 +31,11 @@ export interface PreferenceReads {
    * is kept.
    */
   mayKeepHistory?: () => PersonChoice;
+  /**
+   * Whether the person chose to let native commands run with no sandbox on
+   * this computer, where none can be made or none starts. Without it such a
+   * command does not run. Asked for each command, since they may change it at
+   * any time; the bash worker is sent the answer with the command.
+   */
+  programsWithoutSandbox?: () => PersonChoice;
 }

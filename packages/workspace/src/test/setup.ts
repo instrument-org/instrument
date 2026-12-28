@@ -130,10 +130,7 @@ const setupConfig: WorkspaceConfig = {
   ...mxcTestConfig(),
 };
 setWorkspaceConfig(setupConfig);
-installProcessWide({
-  processWide: setupConfig,
-  services: { files: setupConfig, preferences: setupConfig },
-});
+installProcessWide({ files: setupConfig, preferences: setupConfig });
 
 // A chat is written through its records, so every test has them, in its own
 // temporary chats folder, the way the workspace puts them in place as it
@@ -166,10 +163,7 @@ beforeAll(async () => {
   });
   const throughMain = { ...config, ...fromMain.config };
   setWorkspaceConfig(throughMain);
-  installProcessWide({
-    processWide: throughMain,
-    services: { files: throughMain, preferences: throughMain },
-  });
+  installProcessWide({ files: throughMain, preferences: throughMain });
   installReporter(fromMain.config.captureException);
   const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
     import("../lib/records/chat-records"),

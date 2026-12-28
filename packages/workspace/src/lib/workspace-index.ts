@@ -207,7 +207,7 @@ const indexTables = workspaceTables((database) => {
 /**
  * Which chats are deleted as the index keeps it, in the workspace database
  * at `file`, for `loadChatIndex` as the app starts, before the workspace's
- * config is published.
+ * places are installed.
  */
 export function keptDeletions(file: string): KeptDeletions {
   return {

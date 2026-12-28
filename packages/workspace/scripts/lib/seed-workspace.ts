@@ -153,10 +153,7 @@ export async function seedWorkspace({
   // setting the config installs, rather than taking them as an argument.
   setWorkspaceConfig(workspaceConfig);
   installReporter(workspaceConfig.captureException);
-  installProcessWide({
-    processWide: workspaceConfig,
-    services: { files: workspaceConfig, preferences: workspaceConfig },
-  });
+  installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
   await loadChatIndex();
 
   const seeded: SeededTask[] = [];

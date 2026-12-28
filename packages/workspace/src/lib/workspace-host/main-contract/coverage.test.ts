@@ -14,15 +14,10 @@ import { mainStateOf } from "../main-state";
 import { CROSSINGS, type MainState, type StartValues } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import {
-  mainClientOver,
-  mainLinkOver,
-  processWideFromMain,
-  serveMain,
-  servicesFromMain,
-} from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 import { servicesAsConfig } from "../../config-of-services";
+import { telemetryFromMain } from "./telemetry";
 
 type AnyFunction = (...args: never[]) => unknown;
 
@@ -234,7 +229,7 @@ function hostConfigOverPort(reached: Set<string>) {
     state,
   };
   const host = servicesAsConfig({
-    processWide: processWideFromMain(parts),
+    telemetry: telemetryFromMain({ client: parts.main }),
     services: servicesFromMain({ ...parts, modelCaches: NOOP_MODEL_CACHES }),
   });
   return { failures, host };

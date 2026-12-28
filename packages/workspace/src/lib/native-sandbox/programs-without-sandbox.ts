@@ -1,8 +1,8 @@
 import { type PersonChoice } from "../../types";
-import { type ProcessWide } from "../config-of-services";
+import { type PreferenceReads } from "../settings/preference-reads";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
 
-let installed: Pick<ProcessWide, "programsWithoutSandbox"> | undefined;
+let installed: Pick<PreferenceReads, "programsWithoutSandbox"> | undefined;
 
 /**
  * Installs where this process reads whether the person lets programs run
@@ -11,10 +11,10 @@ let installed: Pick<ProcessWide, "programsWithoutSandbox"> | undefined;
  * puts back the one installed before, for a test that installs its own.
  */
 export function installProgramsWithoutSandbox(
-  processWide: Pick<ProcessWide, "programsWithoutSandbox">,
+  preferences: Pick<PreferenceReads, "programsWithoutSandbox">,
 ): () => void {
   const before = installed;
-  installed = processWide;
+  installed = preferences;
   return () => {
     installed = before;
   };

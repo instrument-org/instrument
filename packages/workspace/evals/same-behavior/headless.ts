@@ -219,9 +219,9 @@ function servicesWithCopier(
     });
     await loadChatIndex(localRecordsLayout(machineDir).chatsDir);
     return {
-      processWide: fromMain.processWide,
       services: fromMain.services,
       start,
+      telemetry: fromMain.telemetry,
     };
   };
 }

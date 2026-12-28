@@ -3,11 +3,9 @@ import { type AnyRouter, os, type } from "@orpc/server";
 import { tellApp } from "../../agent-news";
 import { type ModelCaches } from "../../model-access/model-caches";
 import { platformWebSearch } from "../../platform-web-search";
-import { type ProcessWide } from "../../config-of-services";
 import { type WorkspaceAreas } from "../../workspace-services";
 import { appListsReads } from "../main-state/app-lists";
 import { browserReads } from "../main-state/browser";
-import { programsWithoutSandboxFrom } from "../main-state/preferences";
 import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";
 import { filesFromMain } from "./files";
@@ -26,11 +24,7 @@ import {
 } from "../crossing";
 import { MAIN_ROWS, type MainServices, type Notice } from "../protocol";
 import { tabHostFromMain } from "./tab-host";
-import {
-  captureFromHost,
-  reportUnseenFromHost,
-  telemetryFromMain,
-} from "./telemetry";
+import { captureFromHost, reportUnseenFromHost } from "./telemetry";
 import { trashFromMain } from "./trash";
 
 export type { MainClient } from "./from-main";
@@ -148,25 +142,5 @@ export function servicesFromMain({
     printing: printingFromMain(parts),
     tabHost: tabHostFromMain(parts),
     trash: trashFromMain(parts),
-  };
-}
-
-/**
- * What the host has from main that is the whole process's rather than a
- * service the workspace's code is handed: where its errors go, and whether
- * native commands may run with no sandbox.
- */
-export function processWideFromMain({
-  main,
-  start,
-  state,
-}: {
-  main: MainClient;
-  start: FromMain["start"];
-  state: FromMain["state"];
-}): ProcessWide {
-  return {
-    ...telemetryFromMain({ client: main, start, state }),
-    programsWithoutSandbox: programsWithoutSandboxFrom(state),
   };
 }

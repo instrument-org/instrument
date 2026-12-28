@@ -1,6 +1,7 @@
+import { defaultModelModalAtom } from "@/client/atoms/default-model-modal";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { useSetAtom } from "jotai";
+import { getDefaultStore, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -98,7 +99,13 @@ const PAGE_TAB = {
   openedAt: 2,
 };
 
-function Surface({ where }: { where: "app" | "external" }) {
+function Surface({
+  asksDefaultModel,
+  where,
+}: {
+  asksDefaultModel: boolean;
+  where: "app" | "external";
+}) {
   const change = useWindowTabsChange();
   const { chatgpt } = usePlanSignIns();
   const seed = useSetAtom(seedWindowTabsAtom);
@@ -111,6 +118,7 @@ function Surface({ where }: { where: "app" | "external" }) {
         onClick={() => {
           chatgpt.start({
             accountId: undefined,
+            asksDefaultModel,
             openPage: () => {
               change("addPages", [
                 { group: "g", id: PAGE_TAB.id, openedAt: 2 },
@@ -144,7 +152,10 @@ function Surface({ where }: { where: "app" | "external" }) {
 
 const showTab = vi.fn(() => true);
 
-async function start(where: "app" | "external" = "app") {
+async function start(
+  where: "app" | "external" = "app",
+  asksDefaultModel = false,
+) {
   const signedIn = hold();
   const checked = hold();
   mocks.signIn.mockReturnValue(signedIn.promise);
@@ -159,7 +170,7 @@ async function start(where: "app" | "external" = "app") {
   } satisfies WindowContextValue;
   const { store } = renderWithProviders(
     <PlanSignInsWindow value={value}>
-      <Surface where={where} />
+      <Surface asksDefaultModel={asksDefaultModel} where={where} />
     </PlanSignInsWindow>,
   );
   fireEvent.click(screen.getByText("Start"));
@@ -181,6 +192,51 @@ const bar = () => screen.getByTestId("bar").textContent;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.page = hold();
+  getDefaultStore().set(defaultModelModalAtom, null);
+});
+
+describe("the default model once a plan connects", () => {
+  const asked = () => getDefaultStore().get(defaultModelModalAtom)?.connection;
+  const CHATGPT = { kind: "sign-in", provider: "chatgpt" };
+  const land = async ({
+    checked,
+    signedIn,
+  }: Awaited<ReturnType<typeof start>>) => {
+    await act(async () => {
+      signedIn.resolve({ account: { id: "a" }, outcome: "signed-in" });
+      await Promise.resolve();
+    });
+    await act(async () => {
+      checked.resolve({ outcome: { kind: "ready" } });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("answer").textContent).toBe("ready");
+    });
+  };
+
+  it.each(["Done", "Close"])(
+    "waits for the sign-in's tab to go, by %s",
+    async (press) => {
+      await land(await start("app", true));
+      expect(asked()).toBeUndefined();
+      fireEvent.click(screen.getByText(press));
+      await waitFor(() => {
+        expect(asked()).toEqual(CHATGPT);
+      });
+    },
+  );
+
+  it("is asked for at once from the person's own browser", async () => {
+    await land(await start("external", true));
+    expect(asked()).toEqual(CHATGPT);
+  });
+
+  it("is left alone for a sign-in that is for something else", async () => {
+    await land(await start("external", false));
+    expect(mocks.toast).toHaveBeenCalledOnce();
+    expect(asked()).toBeUndefined();
+  });
 });
 
 describe("a plan's sign-in in a tab", () => {

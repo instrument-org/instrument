@@ -6,10 +6,12 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { defaultModelModalAtom } from "@/client/atoms/default-model-modal";
 import { loginModalAtom, openLogin } from "@/client/atoms/login-modal";
 import { FreeAccountStep } from "@/client/components/setup/steps/free-account";
 import { connectAnswers } from "@/client/lib/connect-answers";
 import {
+  answers,
   calls,
   landAccount,
   settleSignIn,
@@ -38,14 +40,19 @@ vi.mock("@/client/components/terms-footer", () => ({
 afterEach(() => {
   toastSuccess.mockClear();
   getDefaultStore().set(loginModalAtom, null);
+  getDefaultStore().set(defaultModelModalAtom, null);
 });
 
 const PAID = { account: { state: "active", tier: "paid" } };
 const NO_PLAN = { account: { state: "none", tier: "free" } };
 
 /** Opens the log-in dialog and presses Continue with Google in it. */
-async function pressContinue() {
+async function pressContinue({
+  defaultModel,
+  reason,
+}: { defaultModel?: string; reason?: "dictation" } = {}) {
   signedOut();
+  answers.set("workspace.models.live.storedDefaultModelURI", defaultModel);
   const onCompleted = vi.fn();
   const { queryClient } = renderWithDefaultStore(
     <>
@@ -54,7 +61,7 @@ async function pressContinue() {
     </>,
   );
   act(() => {
-    openLogin({ instrumentOnly: true }, onCompleted);
+    openLogin({ instrumentOnly: true, reason }, onCompleted);
   });
   fireEvent.click(
     await screen.findByRole("button", { name: "Continue with Google" }),
@@ -68,6 +75,48 @@ async function pressContinue() {
 const closeDialog = () => {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
 };
+
+const asked = () =>
+  getDefaultStore().get(defaultModelModalAtom)?.connection ?? null;
+const INSTRUMENT = { kind: "sign-in", provider: "instrument" };
+const CLAUDE_MODEL =
+  "anthropic/claude-sonnet?provider=claude-account&providerConfigId=claude-account";
+
+describe("the default model after an Instrument sign-in with a plan", () => {
+  it.each([
+    { asks: INSTRUMENT, defaultModel: CLAUDE_MODEL, name: "another's model" },
+    {
+      asks: null,
+      defaultModel:
+        "instrument/auto?provider=instrument&providerConfigId=instrument",
+      name: "one of Instrument's",
+    },
+    {
+      asks: null,
+      defaultModel: CLAUDE_MODEL,
+      name: "another's, signed in for dictation",
+      reason: "dictation" as const,
+    },
+  ])("is asked for by what new chats start on: $name", async (row) => {
+    const { onCompleted, queryClient } = await pressContinue(row);
+    await landAccount(queryClient, PAID);
+    settleSignIn("signed-in");
+    await waitFor(() => {
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+    });
+    expect(asked()).toEqual(row.asks);
+  });
+
+  it("is asked for once the dialog was closed mid-sign-in", async () => {
+    const { queryClient } = await pressContinue({ defaultModel: CLAUDE_MODEL });
+    closeDialog();
+    await landAccount(queryClient, PAID);
+    settleSignIn("signed-in");
+    await waitFor(() => {
+      expect(asked()).toEqual(INSTRUMENT);
+    });
+  });
+});
 
 describe("an Instrument sign-in from the log-in dialog", () => {
   it("shows the signed-in toast once and finishes the opening, with the dialog still open", async () => {

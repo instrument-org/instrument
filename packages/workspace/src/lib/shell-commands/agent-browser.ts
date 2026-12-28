@@ -1316,6 +1316,7 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_ALLOWED_DOMAINS: undefined,
       AGENT_BROWSER_AUTO_CONNECT: undefined,
       AGENT_BROWSER_CA_CERT: undefined,
+      AGENT_BROWSER_CAPABILITIES: undefined,
       AGENT_BROWSER_CAPTURE: undefined,
       AGENT_BROWSER_CDP: undefined,
       AGENT_BROWSER_CDP_HEADERS: undefined,
@@ -1331,11 +1332,13 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_ENGINE: undefined,
       AGENT_BROWSER_IDLE_TIMEOUT_MS,
       AGENT_BROWSER_INIT_SCRIPTS: undefined,
+      AGENT_BROWSER_MAX_SESSIONS: undefined,
       AGENT_BROWSER_NAMESPACE: undefined,
       // With no window to drive the CLI starts a Chrome of its own, and would
       // otherwise fetch Chrome's release feed to compare its version, then
       // tell the agent to run `install`, which is refused.
       AGENT_BROWSER_NO_VERSION_CHECK: "1",
+      AGENT_BROWSER_OBSERVE: undefined,
       AGENT_BROWSER_PIN_TAB: undefined,
       AGENT_BROWSER_PLUGINS: pluginRegistry,
       AGENT_BROWSER_PROFILE: undefined,

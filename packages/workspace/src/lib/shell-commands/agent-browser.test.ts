@@ -2375,6 +2375,7 @@ describe("agent-browser routing", () => {
         ["AGENT_BROWSER_INIT_SCRIPTS", "/Users/sam/secrets/hook.js"],
         ["AGENT_BROWSER_EXTENSIONS", "/Users/sam/ext"],
         ["AGENT_BROWSER_ENGINE", "firefox"],
+        ["AGENT_BROWSER_OBSERVE", "1"],
       ],
     );
 
@@ -2389,6 +2390,7 @@ describe("agent-browser routing", () => {
     expect(env.AGENT_BROWSER_INIT_SCRIPTS).toBeUndefined();
     expect(env.AGENT_BROWSER_EXTENSIONS).toBeUndefined();
     expect(env.AGENT_BROWSER_ENGINE).toBeUndefined();
+    expect(env.AGENT_BROWSER_OBSERVE).toBeUndefined();
     expect(env.AGENT_BROWSER_PROVIDER).toBe("instrument");
     expect(env.AGENT_BROWSER_PLUGINS).not.toContain("evil");
   });

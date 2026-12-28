@@ -19,7 +19,7 @@ type WindowTabsHandle = ReturnType<typeof useWindowTabs>;
  * Brings up the tab of the group on screen already showing what an address
  * shows, the tab up first, and walks it there when the address asks for a
  * part of a built-in page it is not at (a part of Settings, a row to light,
- * one debug page of another);
+ * one debug page of another) or for its start (`asksForStart`);
  * false when no tab there shows it. Every other screen comes forward as it
  * stands, as `selectShowing` brings it.
  */
@@ -81,7 +81,7 @@ function opensAsGroup(href: string): boolean {
  * every other page opens as a browser opens its own pages: in place of a
  * blank New Tab up, else as a new tab right after the tab up. The Projects
  * page never comes forward as a tab of another group. Settings with no part
- * named opens at General.
+ * named opens at General, in a tab already showing it too.
  */
 export function BuiltInPageOpener() {
   const request = useAtomValue(pageRequestAtom);

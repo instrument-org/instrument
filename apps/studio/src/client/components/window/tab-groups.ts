@@ -57,6 +57,7 @@ import {
 } from "@/shared/window/tab-model";
 import { openLinkAddress } from "./open-link-address";
 import {
+  asksForStart,
   chatHref,
   groupHref,
   LINK_ADDRESSES,
@@ -1305,6 +1306,13 @@ export function useTabGroupActions() {
     if (found !== up) {
       setReturn(found, "untilUnrelated");
     }
+    const page = tabsIn(state, found).find(isProjectsTab);
+    if (
+      page?.kind === "screen" &&
+      asksForStart(SCREENS.projects.href, page.href)
+    ) {
+      windowTabs.visitHref(page.id, SCREENS.projects.href);
+    }
     show(found);
   };
 
@@ -1385,18 +1393,16 @@ export function useTabGroupActions() {
  * it is not: another part of Settings, or a selection or layout the tab does
  * not have (`asksMoreThan`). A file's tab with its folder and layout as the
  * person left them asks nothing more of a bare link to the file, and a tab
- * at a part of Settings or the debug pages nothing more of the page's bare
- * address (`/settings`). Help's bare address asks for Help itself, as in
- * `asksPartOf`.
+ * at one of the debug pages nothing more of their bare address (`/debug`).
+ * Any other built-in page's asks for its start (`asksForStart`).
  */
 export function asksElsewhereThan(asked: string, shown: string): boolean {
   const pathOf = (href: string) =>
     new URL(href, "http://tabs").pathname.replace(/\/$/, "");
   const path = pathOf(asked);
   return (
-    (path !== pathOf(shown) &&
-      (path.split("/").filter(Boolean).length > 1 ||
-        matchScreen(asked).kind === "help")) ||
+    asksForStart(asked, shown) ||
+    (path !== pathOf(shown) && path.split("/").filter(Boolean).length > 1) ||
     asksMoreThan(asked, shown)
   );
 }

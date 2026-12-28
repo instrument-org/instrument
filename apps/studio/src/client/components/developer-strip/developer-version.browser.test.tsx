@@ -38,7 +38,7 @@ beforeEach(() => {
       userDataPath: "/data/Instrument",
     },
     "preferences.getAppVersion": { version: "3.1.17" },
-    "preferences.platformApiServer": { label: "Production" },
+    "preferences.platformApiServer": { label: undefined },
     "utils.exceptionEvents": [],
     "utils.live.exceptions": { total: 0, version: 0 },
     "workspaces.current": { name: "Instrument", pinned: false },
@@ -52,16 +52,20 @@ describe("DeveloperVersion", () => {
     await expect.element(version).toHaveTextContent("3.1.17");
   });
 
-  it("names another API server and counts the app's errors", async () => {
+  it("counts the app's errors before the version, and names another API server in its menu", async () => {
     answers.current["preferences.platformApiServer"] = { label: "Staging" };
     answers.current["utils.live.exceptions"] = { total: 2, version: 1 };
     const screen = await renderInBrowser(<DeveloperVersion />);
+    const version = screen.getByRole("button", {
+      name: "Version 3.1.17, 2 errors, staging API server",
+    });
+    await expect.element(version).toHaveTextContent("23.1.17");
+    await version.click();
     await expect
-      .element(
-        screen.getByRole("button", {
-          name: "Version 3.1.17, 2 errors, staging API server",
-        }),
-      )
+      .element(screen.getByRole("menuitem", { name: "2 Errors" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("menuitem", { name: "API Server staging" }))
       .toBeVisible();
   });
 

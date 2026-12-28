@@ -52,7 +52,7 @@ describe("a built-in page asked for by a command", () => {
   });
 
   it.each(["/settings", "/settings/general"])(
-    "brings Settings forward where it stands for %s",
+    "brings Settings forward at its start for %s, with no step to go back over",
     (href) => {
       const { handle, select, visitHref } = groupUp(
         "/release-notes",
@@ -63,6 +63,16 @@ describe("a built-in page asked for by a command", () => {
       expect(visitHref).not.toHaveBeenCalled();
     },
   );
+
+  it("takes Settings back to its start when no part is named", () => {
+    const { handle, select, visitHref } = groupUp(
+      "/chats/2026-10-01-roofer",
+      "/settings/providers",
+    );
+    expect(bringForwardShowing(handle, "/settings")).toBe(true);
+    expect(select).toHaveBeenCalledWith("tab-1");
+    expect(visitHref).toHaveBeenCalledWith("tab-1", "/settings");
+  });
 
   it("brings the debug pages forward where they stand for the landing page", () => {
     const { handle, select, visitHref } = groupUp(

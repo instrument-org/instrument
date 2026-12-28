@@ -20,6 +20,7 @@ import { BugIcon } from "@phosphor-icons/react/Bug";
 import { CameraIcon } from "@phosphor-icons/react/Camera";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { HardDrivesIcon } from "@phosphor-icons/react/HardDrives";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
@@ -33,8 +34,9 @@ import { useBuildFacts } from "./use-build-facts";
 
 /**
  * What a developer reaches for, from the build's version: the errors the app
- * has captured, the debug pages, the developer tools and the window's
- * captures. The errors and the captures open over the same button.
+ * has captured, the API server where it isn't production, the debug pages,
+ * the developer tools and the window's captures. The errors and the captures
+ * open over the same button.
  */
 export function DeveloperMenu({
   children,
@@ -51,7 +53,7 @@ export function DeveloperMenu({
   const { data: errors } = useQuery(
     rpcClient.utils.live.exceptions.experimental_liveOptions({}),
   );
-  const { rows } = useBuildFacts();
+  const { otherApi, rows } = useBuildFacts();
   const { mutate: toggleDevTools } = useMutation(
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
@@ -81,17 +83,28 @@ export function DeveloperMenu({
           sideOffset={sideOffset}
         >
           {errorCount > 0 && (
-            <>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setPanel("errors");
-                }}
-              >
-                <WarningCircleIcon />
-                {errorsLabel}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
+            <DropdownMenuItem
+              onSelect={() => {
+                setPanel("errors");
+              }}
+            >
+              <WarningCircleIcon />
+              {errorsLabel}
+            </DropdownMenuItem>
+          )}
+          {otherApi !== undefined && (
+            <DropdownMenuItem
+              onSelect={() => {
+                openSettings({ setting: "api-server", tab: "Developer" });
+              }}
+            >
+              <HardDrivesIcon />
+              API Server
+              <DropdownMenuShortcut>{otherApi}</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+          {(errorCount > 0 || otherApi !== undefined) && (
+            <DropdownMenuSeparator />
           )}
           <DropdownMenuItem onSelect={onOpenDebugPages}>
             <BugIcon />

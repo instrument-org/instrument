@@ -28,8 +28,7 @@ export type ArrivingAsk = {
  * The address a Settings request opens at: a part of Settings by its own
  * name (`/settings/providers`), with a row a link named to light, or the
  * words it named searched for. A request that
- * names no part is Settings wherever it stands (`/settings`), which a new tab
- * opens at General.
+ * names no part is Settings at its start (`/settings`), which is General.
  */
 export function settingsHrefOf({
   diagnosticLog,

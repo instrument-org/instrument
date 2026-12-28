@@ -1,5 +1,6 @@
 import { type MediaKind } from "@/client/lib/media-kind";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
+import { openDefaultModelModal } from "@/client/atoms/default-model-modal";
 import {
   loginModalAtom,
   type LoginModalProps,
@@ -140,7 +141,13 @@ function LoginModalContent({
   // A key typed in the sheet, which closing asks about before it goes.
   const [hasTyped, setHasTyped] = useState(false);
   const taker = useSignInTaker(isOpen, {
-    onFinish: onComplete,
+    onFinish: (asksDefaultModel) => {
+      onComplete();
+      // A stopped chat goes on to its own model menu.
+      if (asksDefaultModel && !props?.forStoppedChat) {
+        openDefaultModelModal({ kind: "sign-in", provider: "instrument" });
+      }
+    },
     onNext: setNext,
   });
 
@@ -265,7 +272,7 @@ function useVideoWakeHold(isAsking: boolean) {
 function useSignInTaker(
   isOpen: boolean,
   handlers: {
-    onFinish: () => void;
+    onFinish: SignInTaker["onFinish"];
     onNext: (next: AfterSignInPage) => void;
   },
 ): SignInTaker {
@@ -280,8 +287,8 @@ function useSignInTaker(
   });
   const [taker] = useState<SignInTaker>(() => ({
     isActive: () => active.current,
-    onFinish: () => {
-      latest.current.onFinish();
+    onFinish: (asksDefaultModel) => {
+      latest.current.onFinish(asksDefaultModel);
     },
     onNext: (next) => {
       latest.current.onNext(next);

@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultModelModalAtom } from "@/client/atoms/default-model-modal";
 import { loginModalAtom, openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { openPlans } from "@/client/lib/billing-website";
@@ -14,6 +15,7 @@ import { WebsiteWaitModal } from "./website-wait-modal";
 
 const main = vi.hoisted(() => ({
   calls: [] as string[],
+  defaultModel: undefined as string | undefined,
   isOurs: true,
   state: { late: null, wait: null } as unknown,
 }));
@@ -45,6 +47,18 @@ vi.mock("@/client/rpc/client", async () => {
         openWebsiteAgain: called("openWebsiteAgain", () => undefined),
         takeLatePlan: called("takeLatePlan", () => main.isOurs),
       },
+      workspace: {
+        models: {
+          live: {
+            storedDefaultModelURI: {
+              experimental_liveOptions: () => ({
+                queryFn: () => Promise.resolve(main.defaultModel ?? null),
+                queryKey: ["defaultModel"],
+              }),
+            },
+          },
+        },
+      },
       billing: {
         openWebsite: called("openWebsite", () => ({ id: 1 })),
       },
@@ -66,7 +80,9 @@ const LANDED = { got: "plan", id: 1, stage: "landed" } as const;
 
 beforeEach(() => {
   main.calls = [];
+  main.defaultModel = undefined;
   main.isOurs = true;
+  getDefaultStore().set(defaultModelModalAtom, null);
   main.state = { late: null, wait: null };
   toastSuccess.mockClear();
 });
@@ -241,6 +257,51 @@ describe("WebsiteWaitModal", () => {
       );
       expect(await screen.findByText("provider sheet")).toBeDefined();
       expect(screen.queryByText("log-in page")).toBeNull();
+    });
+  });
+});
+
+describe("the default model once a plan lands", () => {
+  const asked = () =>
+    getDefaultStore().get(defaultModelModalAtom)?.connection ?? null;
+  const INSTRUMENT = { kind: "sign-in", provider: "instrument" };
+  beforeEach(() => {
+    main.defaultModel =
+      "anthropic/claude-sonnet?provider=claude-account&providerConfigId=claude-account";
+  });
+
+  it("is asked for on Continue, when new chats start on another's", async () => {
+    const say = renderModals({ wait: PLANS });
+    await screen.findByText("Choosing a plan in your browser");
+    await say({ wait: LANDED });
+    expect(asked()).toBeNull();
+    fireEvent.click(button(/Continue/));
+    expect(asked()).toEqual(INSTRUMENT);
+  });
+
+  it("is not asked for by a wait given up", async () => {
+    renderModals({ wait: PLANS });
+    fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
+    expect(asked()).toBeNull();
+  });
+
+  it("is left alone for a stopped chat, which picks its own", async () => {
+    const say = renderModals();
+    act(() => {
+      openLogin({ forStoppedChat: true });
+    });
+    await screen.findByText("provider sheet");
+    await say({ wait: PLANS });
+    await screen.findByText("Choosing a plan in your browser");
+    await say({ wait: LANDED });
+    fireEvent.click(button(/Continue/));
+    expect(asked()).toBeNull();
+  });
+
+  it("is asked for after the toast of one that landed late", async () => {
+    renderModals({ late: { got: "plan", id: 4 } });
+    await waitFor(() => {
+      expect(asked()).toEqual(INSTRUMENT);
     });
   });
 });

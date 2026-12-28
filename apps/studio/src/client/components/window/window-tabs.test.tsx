@@ -117,6 +117,31 @@ describe("opening into a group", () => {
     expect(result.current.tabs).toHaveLength(1);
   });
 
+  it.each([
+    ["a part of Settings", "/settings/general", "/settings/providers", true],
+    ["Apps from a category", "/apps?show=mail", "/apps", true],
+    [
+      "Files, left in its own layout",
+      "/files?path=&root=~&view=columns",
+      "/files?path=&root=~&view=list",
+      false,
+    ],
+  ])("takes the tab found to %s", (_case, stood, asked, walks) => {
+    const { result } = at(ON_GROUP);
+    let first: string | undefined;
+    let second: string | undefined;
+    act(() => {
+      first = result.current.openOrFocusScreen(stood);
+    });
+    act(() => {
+      second = result.current.openOrFocusScreen(asked);
+    });
+    expect(second).toBe(first);
+    expect(
+      result.current.tabs.map((tab) => tab.kind === "screen" && tab.href),
+    ).toEqual([walks ? asked : stood]);
+  });
+
   it("walks a screen tab up to another screen by its own router, keeping it", () => {
     const { result } = at(ON_GROUP);
     let id: string | undefined;

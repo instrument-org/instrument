@@ -1,6 +1,7 @@
 import { ariaSnapshot } from "@/tests/aria-snapshot";
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -69,12 +70,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The page with its search held here, as its route holds it in the address. */
+function SearchedProjectsPage() {
+  const [q, setQ] = useState("");
+  return <ProjectsPage onSearch={setQ} q={q} />;
+}
+
 async function show(projects: Project[], shell: Partial<WindowShell> = {}) {
   // Only the parts of the shell the page reads.
   const value = { projects, ...shell } as WindowShell;
   const result = await renderInBrowser(
     <ShellContext value={value}>
-      <ProjectsPage />
+      <SearchedProjectsPage />
     </ShellContext>,
   );
   result.store.set(seedProjectWellsAtom, [{ id: "travel" }]);

@@ -1,5 +1,10 @@
 import { openModalStateAtom } from "@/client/atoms/studio-modal";
-import { completeLogin } from "@/client/atoms/login-modal";
+import { openDefaultModelModal } from "@/client/atoms/default-model-modal";
+import { useIsDefaultElsewhere } from "@/client/hooks/use-is-default-elsewhere";
+import {
+  completeLogin,
+  isLoginForStoppedChat,
+} from "@/client/atoms/login-modal";
 import {
   behindWebsiteWaitAtom,
   openAddProvider,
@@ -27,7 +32,7 @@ import { type WebsiteWait, type WebsiteWaitState } from "@/shared/website-wait";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 /**
  * The wait on the browser, over whatever the person was doing: Google's
@@ -40,6 +45,8 @@ import { useEffect, useState } from "react";
  * from (the log-in dialog) keeps its place, unseen, behind it.
  *
  * A plan that lands after the dialog was closed is a toast, in one window.
+ * Either way, someone whose new chats start on another provider's model is
+ * then asked for the default.
  */
 export function WebsiteWaitModal() {
   const { data } = useQuery(
@@ -72,14 +79,25 @@ export function WebsiteWaitModal() {
     }
   }, [isOver, setBehind, shown, startedFrom]);
 
-  useLatePlanToast(data?.late ?? null);
+  const isDefaultElsewhere = useIsDefaultElsewhere() === true;
+  const askDefaultModel = () => {
+    if (isDefaultElsewhere) {
+      openDefaultModelModal({ kind: "sign-in", provider: "instrument" });
+    }
+  };
+  useLatePlanToast(data?.late ?? null, askDefaultModel);
 
   const close = () => {
     if (!wait) {
       return;
     }
     if (wait.stage === "landed") {
+      // A stopped chat goes on to its own model menu.
+      const isForStoppedChat = isLoginForStoppedChat(startedFrom?.modal);
       completeLogin(startedFrom?.modal);
+      if (!isForStoppedChat) {
+        askDefaultModel();
+      }
     }
     setClosedId(wait.id);
     rpcClient.auth.cancelSignIn.call().catch(() => {
@@ -117,7 +135,8 @@ export function WebsiteWaitModal() {
 }
 
 /** Says once, in the window main picks, that a plan landed after all. */
-function useLatePlanToast(late: WebsiteWaitState["late"]) {
+function useLatePlanToast(late: WebsiteWaitState["late"], onSaid: () => void) {
+  const said = useEffectEvent(onSaid);
   useEffect(() => {
     if (!late) {
       return;
@@ -130,6 +149,7 @@ function useLatePlanToast(late: WebsiteWaitState["late"]) {
             stage: "landed",
           });
           toast.success(title, { description: line });
+          said();
         }
       },
       () => {

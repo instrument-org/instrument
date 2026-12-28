@@ -31,7 +31,7 @@ export function useBuildFacts() {
       : environment && instanceLabel(environment);
   const version =
     environment?.isPackaged === true ? appVersion?.version : undefined;
-  const api = server && (server.label?.toLowerCase() ?? "custom");
+  const api = server && (server.label?.toLowerCase() ?? "production");
   const facts: [string, string | undefined][] = [
     ["env", env],
     [

@@ -118,7 +118,7 @@ import {
 } from "./focus-guard";
 import { adBlockingChanged, isBlocking } from "./content-blocking";
 import { attachGuestInteractions } from "./guest-interactions";
-import { forgetRasterBudget } from "./guest-surface";
+import { forgetRasterBudget, hasDesiredGuestSurface } from "./guest-surface";
 import {
   agentUsedPageLast,
   isPersonUse,
@@ -3010,7 +3010,9 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     zoomOutForAgent: async (targetId) => {
       const guest = entries.get(targetId)?.webContents;
-      if (!guest) {
+      // The window leaves a page at a size the agent asked for as it is, so
+      // there is no zoom to wait for.
+      if (!guest || hasDesiredGuestSurface(targetId)) {
         return undefined;
       }
       publisher.publish("browser.zoom-out-for-agent", { targetId });

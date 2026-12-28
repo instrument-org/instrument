@@ -259,3 +259,64 @@ describe("an overlay on the composer", () => {
     expect(glint.top).toBeGreaterThan(note.top);
   });
 });
+
+describe("a folding composer", () => {
+  it("stays open while the window is away, and folds once the keyboard goes elsewhere in it", async () => {
+    await renderInBrowser(
+      <div style={{ width: 480 }}>
+        <button type="button">Elsewhere</button>
+        <ComposerFrame
+          actions={<button type="button">Send</button>}
+          folds
+          maxHeight={400}
+        >
+          <div aria-label="Reply" contentEditable role="textbox" />
+        </ComposerFrame>
+      </div>,
+    );
+    const find = (selector: string) => {
+      const element = document.querySelector<HTMLElement>(selector);
+      if (!element) {
+        throw new Error(`${selector} is not mounted`);
+      }
+      return element;
+    };
+    const height = () => find('[data-slot="composer-frame"]').offsetHeight;
+    const settled = async () => {
+      for (let frame = 0; frame < 5; frame += 1) {
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    const folded = height();
+    window.focus();
+    find('[aria-label="Reply"]').focus();
+    await settled();
+    const open = height();
+    expect(open).toBeGreaterThan(folded);
+
+    // As a window loses the keyboard to another, the reply box stays the
+    // active element and `:focus-within` matches nothing. A frame, the most a
+    // test can take the keyboard from, forgets its active element, so that is
+    // said here.
+    const reply = find('[aria-label="Reply"]');
+    const active = vi
+      .spyOn(document, "activeElement", "get")
+      .mockReturnValue(reply);
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    window.parent.focus();
+    await settled();
+    expect(reply.matches(":focus-within")).toBe(false);
+    expect(height()).toBe(open);
+
+    active.mockRestore();
+    focused.mockRestore();
+    window.focus();
+    reply.focus();
+    await settled();
+    expect(height()).toBe(open);
+
+    find("button").focus();
+    await settled();
+    expect(height()).toBe(folded);
+  });
+});

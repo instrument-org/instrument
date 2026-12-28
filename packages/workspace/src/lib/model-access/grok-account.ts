@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { type AccountPerson, type WorkspaceConfig } from "../../types";
-import { getWorkspaceConfig } from "../workspace-config";
 import { grantMachine, type RefreshOutcome } from "./chatgpt-grant";
 import {
   BUILT_IN_GROK_SIGN_IN_SETUP,
@@ -20,6 +19,7 @@ import {
   GrokSignInSetupSchema,
 } from "./grok-sign-in-setup";
 import { keyStore } from "./key-store";
+import { type ModelAccess } from "./model-access";
 
 /**
  * Sign in with a Grok subscription (SuperGrok, or X Premium through a linked
@@ -315,8 +315,11 @@ function currentSetup(): GrokSignInSetup {
  * Asks our API for the current setup before a sign-in, keeping what it serves
  * for later refreshes. When it cannot answer, the last one it served stands.
  */
-async function loadSignInSetup(signal: AbortSignal): Promise<GrokSignInSetup> {
-  const fetched = await fetchGrokSignInSetup(signal);
+async function loadSignInSetup(
+  models: Pick<ModelAccess, "planSignIns">,
+  signal: AbortSignal,
+): Promise<GrokSignInSetup> {
+  const fetched = await fetchGrokSignInSetup(models, signal);
   if (fetched) {
     // Asked for again before the next sign-in, so one not saved costs nothing.
     void getStore().set("signInSetup", fetched).catch(noop);
@@ -614,15 +617,19 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
  * again while one waits replaces it.
  */
 export async function signInWithGrok({
+  models,
   opensIn = "external",
-}: { opensIn?: PlanSignInOpensIn } = {}): Promise<GrokSignInResult> {
+}: {
+  models: Pick<ModelAccess, "planSignIns">;
+  opensIn?: PlanSignInOpensIn;
+}): Promise<GrokSignInResult> {
   pending?.controller.abort();
   const controller = new AbortController();
   const { signal } = controller;
   try {
     pending = { controller };
     await getStore().requireSavable();
-    const setup = await loadSignInSetup(signal);
+    const setup = await loadSignInSetup(models, signal);
     const device = DeviceCodeSchema.parse(
       await postForm(
         `${setup.issuer}/device/code`,
@@ -644,7 +651,7 @@ export async function signInWithGrok({
       controller,
     };
     publisher.publish("grokAccount.changed", null);
-    await getWorkspaceConfig().planSignIns?.openPage({
+    await models.planSignIns?.openPage({
       opensIn,
       provider: "grok",
       url: verificationUri,
@@ -724,7 +731,7 @@ export async function signInWithGrok({
       // The person approved on xAI's page in a browser of their own; bring
       // them back to the app.
       if (opensIn !== "app") {
-        getWorkspaceConfig().planSignIns?.focusApp();
+        models.planSignIns?.focusApp();
       }
       const saved = registrationById(registration.id) ?? registration;
       return {

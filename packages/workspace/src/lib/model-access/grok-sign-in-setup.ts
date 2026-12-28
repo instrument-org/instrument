@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { type ModelAccess } from "./model-access";
 
 /**
  * Where Sign in with Grok goes and what it asks for, served by our API so a
@@ -69,10 +69,11 @@ export const BUILT_IN_GROK_SIGN_IN_SETUP: GrokSignInSetup = {
  * account.
  */
 export async function fetchGrokSignInSetup(
+  models: Pick<ModelAccess, "planSignIns">,
   /** Ends the wait when the sign-in that asked is given up. */
   signal?: AbortSignal,
 ): Promise<GrokSignInSetup | undefined> {
-  const asked = getWorkspaceConfig().planSignIns?.setup("grok");
+  const asked = models.planSignIns?.setup("grok");
   const ended = new Promise<undefined>((resolve) => {
     signal?.addEventListener("abort", () => {
       resolve(undefined);

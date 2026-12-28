@@ -99,13 +99,15 @@ export const chatgptAccount = {
         ChatGPTSignInResult | { error: string; outcome: "failed" }
       > => {
         const config = context.workspaceConfig;
+        const { models } = context.services;
         try {
-          const redirectURI = await config.planSignIns?.chatGPTRedirectURI();
+          const redirectURI = await models.planSignIns?.chatGPTRedirectURI();
           if (!redirectURI) {
             throw new Error("The sign-in callback server isn't running");
           }
           const result = await signInWithChatGPT({
             accountId: input.accountId,
+            models,
             opensIn: input.opensIn,
             redirectURI,
           });
@@ -173,14 +175,13 @@ export const grokAccount = {
         context,
         input: { chatId, forApp, forVideo, opensIn },
       }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
-        const { apps } = context.services;
-
+        const { apps, models } = context.services;
         const config = context.workspaceConfig;
         try {
           if (forApp !== undefined && chatId !== undefined) {
             await waitInChat(forApp, chatId, { plan: "grok" });
           }
-          const result = await signInWithGrok({ opensIn });
+          const result = await signInWithGrok({ models, opensIn });
           if (
             result.outcome === "signed-in" &&
             result.account?.state === "signed-in"

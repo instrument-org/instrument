@@ -20,7 +20,6 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { type AccountPerson, type WorkspaceConfig } from "../../types";
-import { getWorkspaceConfig } from "../workspace-config";
 import { grantMachine, type RefreshOutcome } from "./chatgpt-grant";
 import {
   BUILT_IN_SIGN_IN_SETUP,
@@ -30,6 +29,7 @@ import {
 } from "./chatgpt-sign-in-setup";
 import { keyStore } from "./key-store";
 import { createLoopbackSignIn } from "./loopback-sign-in";
+import { type ModelAccess } from "./model-access";
 
 /**
  * Sign in with ChatGPT for the user's own plans: an OAuth public client that
@@ -409,8 +409,10 @@ function currentSetup(): SignInSetup {
  * Asks our API for the current setup before a sign-in, keeping what it serves
  * for later refreshes. When it cannot answer, the last one it served stands.
  */
-async function loadSignInSetup(): Promise<SignInSetup> {
-  const fetched = await fetchSignInSetup();
+async function loadSignInSetup(
+  models: Pick<ModelAccess, "planSignIns">,
+): Promise<SignInSetup> {
+  const fetched = await fetchSignInSetup(models);
   if (fetched) {
     // Asked for again before the next sign-in, so one not saved costs nothing.
     void getStore().set("signInSetup", fetched).catch(noop);
@@ -499,10 +501,12 @@ export function receiveChatGPTCallback(
  */
 export function signInWithChatGPT({
   accountId,
+  models,
   opensIn = "external",
   redirectURI,
 }: {
   accountId?: string;
+  models: Pick<ModelAccess, "planSignIns">;
   opensIn?: PlanSignInOpensIn;
   /** Where the browser comes back to, on main's sign-in callback server. */
   redirectURI: string;
@@ -514,6 +518,7 @@ export function signInWithChatGPT({
     grant?.send({ type: "signInStarted" });
     return runSignIn({
       accountId,
+      models,
       opensIn,
       received,
       redirectURI,
@@ -581,12 +586,14 @@ async function postToken(tokenUrl: string, form: Record<string, string>) {
 
 async function runSignIn({
   accountId,
+  models,
   opensIn,
   received,
   redirectURI,
   state,
 }: {
   accountId: string | undefined;
+  models: Pick<ModelAccess, "planSignIns">;
   opensIn: PlanSignInOpensIn;
   received: Promise<null | URLSearchParams>;
   redirectURI: string;
@@ -596,7 +603,9 @@ async function runSignIn({
   // timeout's rejection is caught here as well as below, where it is reported.
   // Nor does one whose account couldn't be saved.
   const setup = await Promise.race([
-    getStore().requireSavable().then(loadSignInSetup),
+    getStore()
+      .requireSavable()
+      .then(() => loadSignInSetup(models)),
     received.then(
       () => undefined,
       () => undefined,
@@ -633,7 +642,7 @@ async function runSignIn({
     // Asked again after the plan was declined: show the consent screen.
     params.set("prompt", "consent");
   }
-  await getWorkspaceConfig().planSignIns?.openPage({
+  await models.planSignIns?.openPage({
     opensIn,
     provider: "chatgpt",
     url: `${setup.authorizeUrl}?${params.toString()}`,

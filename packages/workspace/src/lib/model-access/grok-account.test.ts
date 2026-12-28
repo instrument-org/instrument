@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as GrokAccountModule from "./grok-account";
+import { type ModelAccess } from "./model-access";
 
 let stored: Record<string, unknown> = {};
 
@@ -9,21 +10,20 @@ const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn() }));
 // What our API answers for the sign-in setup; undefined fails the request.
 let servedSetup: unknown;
 
-vi.mock("../workspace-config", () => ({
-  getWorkspaceConfig: () => ({
-    planSignIns: {
-      focusApp: vi.fn(),
-      openPage: ({ url }: { url: string }) => {
-        openExternal(url);
-        return Promise.resolve();
-      },
-      setup: () =>
-        servedSetup === undefined
-          ? Promise.reject(new Error("offline"))
-          : Promise.resolve(servedSetup),
+const models: Pick<ModelAccess, "planSignIns"> = {
+  planSignIns: {
+    chatGPTRedirectURI: () => Promise.reject(new Error("not asked for")),
+    focusApp: vi.fn(),
+    openPage: ({ url }: { url: string }) => {
+      openExternal(url);
+      return Promise.resolve();
     },
-  }),
-}));
+    setup: () =>
+      servedSetup === undefined
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve(servedSetup),
+  },
+};
 
 vi.mock("../../rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -145,7 +145,7 @@ afterEach(() => {
 });
 
 async function signIn() {
-  const signingIn = grok.signInWithGrok();
+  const signingIn = grok.signInWithGrok({ models });
   await vi.advanceTimersByTimeAsync(10_000);
   return signingIn;
 }
@@ -157,7 +157,7 @@ describe("Grok sign-in", () => {
       json({ error: "slow_down" }, 400),
       tokensFor("user-1"),
     ];
-    const signingIn = grok.signInWithGrok();
+    const signingIn = grok.signInWithGrok({ models });
     await vi.advanceTimersByTimeAsync(0);
     expect(openExternal).toHaveBeenCalledWith(
       "https://accounts.x.ai/device?user_code=ABCD-1234",
@@ -192,7 +192,7 @@ describe("Grok sign-in", () => {
       json({ error: "authorization_pending" }, 400),
       tokensFor("user-1"),
     ];
-    const signingIn = grok.signInWithGrok();
+    const signingIn = grok.signInWithGrok({ models });
     await vi.advanceTimersByTimeAsync(0);
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError("fetch failed"));
     await vi.advanceTimersByTimeAsync(10_000);
@@ -321,7 +321,7 @@ describe("Grok sign-in", () => {
 
   it("answers canceled when given up before xAI hands out a code, and opens nothing", async () => {
     tokenAnswers = [tokensFor("user-1")];
-    const signingIn = grok.signInWithGrok();
+    const signingIn = grok.signInWithGrok({ models });
     grok.cancelGrokSignIn();
     await vi.advanceTimersByTimeAsync(10_000);
 
@@ -332,7 +332,7 @@ describe("Grok sign-in", () => {
 
   it("answers canceled when given up in the app", async () => {
     tokenAnswers = [json({ error: "authorization_pending" }, 400)];
-    const signingIn = grok.signInWithGrok();
+    const signingIn = grok.signInWithGrok({ models });
     await vi.advanceTimersByTimeAsync(0);
     grok.cancelGrokSignIn();
     expect(await signingIn).toEqual({ outcome: "canceled" });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ChatGPTAccountModule from "./chatgpt-account";
+import { type ModelAccess } from "./model-access";
 
 let stored: Record<string, unknown> = {};
 
@@ -12,20 +13,20 @@ const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn() }));
 // What our API answers for the sign-in setup; undefined fails the request.
 let servedSetup: unknown;
 
-vi.mock("../workspace-config", () => ({
-  getWorkspaceConfig: () => ({
-    planSignIns: {
-      openPage: ({ url }: { url: string }) => {
-        openExternal(url);
-        return Promise.resolve();
-      },
-      setup: () =>
-        servedSetup === undefined
-          ? Promise.reject(new Error("offline"))
-          : Promise.resolve(servedSetup),
+const models: Pick<ModelAccess, "planSignIns"> = {
+  planSignIns: {
+    chatGPTRedirectURI: () => Promise.reject(new Error("not asked for")),
+    focusApp: vi.fn(),
+    openPage: ({ url }: { url: string }) => {
+      openExternal(url);
+      return Promise.resolve();
     },
-  }),
-}));
+    setup: () =>
+      servedSetup === undefined
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve(servedSetup),
+  },
+};
 
 vi.mock("../../rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
@@ -450,6 +451,7 @@ describe("how a ChatGPT sign-in ends", () => {
   async function start() {
     openExternal.mockClear();
     const ended = plan.signInWithChatGPT({
+      models,
       redirectURI: "http://127.0.0.1:1455/auth/callback",
     });
     await vi.waitFor(
@@ -482,6 +484,7 @@ describe("how a ChatGPT sign-in ends", () => {
     stored = { registrations: {} };
     const { ended } = await start();
     void plan.signInWithChatGPT({
+      models,
       redirectURI: "http://127.0.0.1:1455/auth/callback",
     });
     await expect(ended).resolves.toEqual({ outcome: "canceled" });
@@ -567,6 +570,7 @@ describe("the sign-in setup our API serves", () => {
   async function authorizeURL() {
     openExternal.mockClear();
     void plan.signInWithChatGPT({
+      models,
       redirectURI: "http://127.0.0.1:1455/auth/callback",
     });
     await vi.waitFor(

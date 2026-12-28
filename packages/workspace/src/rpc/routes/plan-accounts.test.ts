@@ -7,7 +7,9 @@ import { StoreId } from "../../schemas/store-id";
 import { type WorkspaceConfig } from "../../types";
 import { type WorkspaceRPCContext } from "../base";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NOOP_MODEL_CACHES } from "../../test/helpers/noop-model-caches";
 import { grokAccount } from "./plan-accounts";
 
 const mocks = vi.hoisted(() => ({
@@ -68,10 +70,14 @@ vi.mock(import("../../lib/chat/sign-in-wake"), async (importOriginal) => ({
 }));
 
 const apps = createMemoryAppsConfig();
+const models: ModelAccess = {
+  getAIProviderConfigs: () => [],
+  ...NOOP_MODEL_CACHES,
+};
 
 const options = {
   context: {
-    services: createMockServices({ apps }),
+    services: createMockServices({ apps, models }),
     workspaceConfig: {
       captureException: vi.fn(),
     } as Partial<WorkspaceConfig> as WorkspaceConfig,
@@ -97,7 +103,10 @@ describe("grokAccount.signIn", () => {
 
     await call(grokAccount.signIn, { opensIn: "app" }, options);
 
-    expect(mocks.signInWithGrok).toHaveBeenCalledWith({ opensIn: "app" });
+    expect(mocks.signInWithGrok).toHaveBeenCalledWith({
+      models,
+      opensIn: "app",
+    });
     expect(mocks.grokPlanSignedInHere).toHaveBeenCalledOnce();
   });
 

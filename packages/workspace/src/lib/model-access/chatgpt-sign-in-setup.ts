@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { type ModelAccess } from "./model-access";
 
 /**
  * Where Sign in with ChatGPT goes and what it asks for, served by our API so a
@@ -77,9 +77,11 @@ export const BUILT_IN_SIGN_IN_SETUP: SignInSetup = {
  * account token, so a signed-in person's sign-in stays unlinked to their
  * account.
  */
-export async function fetchSignInSetup(): Promise<SignInSetup | undefined> {
-  const served = await getWorkspaceConfig()
-    .planSignIns?.setup("chatgpt")
+export async function fetchSignInSetup(
+  models: Pick<ModelAccess, "planSignIns">,
+): Promise<SignInSetup | undefined> {
+  const served = await models.planSignIns
+    ?.setup("chatgpt")
     .catch((error: unknown) => {
       console.warn("ChatGPT sign-in setup could not be fetched", error);
       return undefined;

@@ -16,8 +16,6 @@ export interface LiftedSide {
   /** The side's card where the drag found it, in the window's px. */
   card: Rect;
   held: HeldSide;
-  /** Past the window's edge, main has its picture at the pointer (`startSidePicture`). */
-  isCarriedOutside?: boolean;
   /**
    * - `taking`: its picture is being taken, so it is still in its place.
    * - `lifted`: out of its place, its picture at the pointer.
@@ -67,13 +65,14 @@ export function liftSide(held: HeldSide, card: HTMLElement, pressed: Point) {
   };
 
   let isOver = false;
+  let isOff = false;
   let landing: Landing | undefined;
   let hasBegun = false;
   const stopWatching = store.sub(dragAtom, () => {
     const drag = store.get(dragAtom);
     if (drag?.held === held) {
       hasBegun = true;
-      ({ landing } = drag);
+      ({ isOff, landing } = drag);
       return;
     }
     if (!hasBegun) {
@@ -81,9 +80,9 @@ export function liftSide(held: HeldSide, card: HTMLElement, pressed: Point) {
     }
     isOver = true;
     stopWatching();
-    // Gone to the sidebar or a window of its own, it was a chip by then.
+    // Gone to the sidebar it was a chip by then, and off the window main had its picture.
     change(
-      ridesAsPicture(store.get(liftedSideAtom), landing)
+      !isOff && ridesAsPicture(store.get(liftedSideAtom), landing)
         ? { phase: "returning" }
         : undefined,
     );

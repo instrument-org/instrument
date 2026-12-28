@@ -110,7 +110,7 @@ import { ShellContext, useShell } from "./shell-context";
 import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
 import { dragAtom } from "./drag/session";
-import { heldTabsOf, tabsOfHeldGroup } from "./drag/held-tabs";
+import { heldTabsOf, tabsOfHeldGroup, tabsOfHeldSide } from "./drag/held-tabs";
 import { useSideGlide } from "./use-side-glide";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
@@ -119,6 +119,7 @@ import {
   type GroupLayout,
   type GroupSide,
   chatSideOfTwo,
+  groupLayoutOf,
   selectedTabIn,
   sizedAs,
 } from "@/shared/window/tab-model";
@@ -408,7 +409,11 @@ function GroupSides({
           ? nextUpAfter(lone.tabs, held.id, state.openers ?? NO_OPENERS)
           : lone?.tabs.find((tab) => tab.id === lone.up);
       const { front } =
-        held.kind === "group" ? tabsOfHeldGroup(held, state) : {};
+        held.kind === "group"
+          ? tabsOfHeldGroup(held, state)
+          : held.kind === "side"
+            ? tabsOfHeldSide(held, groupLayoutOf(state, held.group))
+            : {};
       const [brought] =
         front === undefined
           ? heldTabsOf(held, state.tabs)

@@ -34,6 +34,7 @@ import {
 import {
   type GroupTabLanding,
   groupOfWholeKey,
+  tabUpOfSideKey,
   type IncomingTab,
   neighborAt,
   type Tab,
@@ -172,7 +173,7 @@ let carry: Carry | null = null;
 let isReleasing = false;
 
 /** A Wayland client cannot place its own window, so nothing could follow the pointer. */
-export function canPlaceWindows() {
+function canPlaceWindows() {
   return process.platform !== "linux" || displayProtocol() !== "wayland";
 }
 
@@ -329,6 +330,8 @@ export function startTabCarry(
     /** The tab's page in its window, in CSS px, which its picture shows; the whole window when none. */
     page?: Bounds | undefined;
     pointInTab: number;
+    /** A picture of what is carried, taken before it left its place. */
+    taken?: Parameters<typeof openTabPicture>[2];
   },
 ): { collapsesOffRow: boolean } {
   const started = beginCarry(start);
@@ -338,7 +341,7 @@ export function startTabCarry(
   if (started.followsCursor) {
     started.poll = setInterval(followCursor, FOLLOW_MS);
     if (!started.isOnlyTab) {
-      started.picture = openTabPicture(started.from, start.page);
+      started.picture = openTabPicture(started.from, start.page, start.taken);
     }
   }
   return { collapsesOffRow: canPlaceWindows() && !started.isOnlyTab };
@@ -525,10 +528,13 @@ async function drawnWithTab(window: BrowserWindow, id: string, tab: Tab) {
  */
 function drawnShowingGroupTab(window: BrowserWindow, key: string) {
   const group = groupOfWholeKey(key);
+  const tabUp = tabUpOfSideKey(key);
   const selector =
-    group === undefined
-      ? `[data-group-tabs]:not([data-incoming]) [data-tab-key=${JSON.stringify(key)}]`
-      : `[data-group-row=${JSON.stringify(group)}][data-up]`;
+    tabUp !== undefined
+      ? `[data-group-up] [data-tab-up=${JSON.stringify(tabUp)}]`
+      : group === undefined
+        ? `[data-group-tabs]:not([data-incoming]) [data-tab-key=${JSON.stringify(key)}]`
+        : `[data-group-row=${JSON.stringify(group)}][data-up]`;
   return drawnOnce(
     window,
     `document.querySelector(${JSON.stringify(selector)}) !== null`,

@@ -62,7 +62,7 @@ export function outcomeOf(
   }: {
     /** A group's name, which the line names it by. */
     groupTitle?: (group: string) => string | undefined;
-    /** How many tabs a whole group held brings, said where it goes to a strip. */
+    /** How many tabs a whole group or a split's side held brings, said where it goes to a strip. */
     tabCount?: number;
   } = {},
 ): Outcome {
@@ -101,7 +101,7 @@ export function outcomeOf(
       if (landing.line === undefined) {
         return goes(undefined);
       }
-      if (held.kind === "group") {
+      if (held.kind === "group" || held.kind === "side") {
         return goes(
           `Move ${String(tabCount)} ${tabCount === 1 ? "tab" : "tabs"} here`,
         );
@@ -151,7 +151,9 @@ export function outcomeOf(
       }
       const where = landing.side === 0 ? "the left" : "the right";
       return goes(
-        held.kind === "tab" ? `Move to ${where}` : `Open on ${where}`,
+        held.kind === "tab" || held.kind === "side"
+          ? `Move to ${where}`
+          : `Open on ${where}`,
       );
     }
     case "swap": {

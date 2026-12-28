@@ -205,13 +205,10 @@ function AtPointer({
   // under it goes only the line; this window's own link shows none
   // (`startLinkDrag`), so it rides here as a piece of the window does.
   // A split's side rides as a picture of itself over the split
-  // and past the window's edge (`SidePicture`), and as a chip elsewhere,
-  // once that picture is taken.
+  // (`SidePicture`), and as a chip elsewhere, once that picture is taken.
   const isPicture =
     held.kind === "side" &&
-    (lifted?.phase === "taking" ||
-      ridesAsPicture(lifted, landing) ||
-      (landing?.kind === "window" && lifted?.isCarriedOutside === true));
+    (lifted?.phase === "taking" || ridesAsPicture(lifted, landing));
   const isShown =
     !isPicture &&
     !drag.isOff &&
@@ -305,7 +302,9 @@ function AtPointer({
             (count, side) => count + side.tabs.length,
             0,
           )
-        : 1,
+        : held.kind === "side"
+          ? tabsOfHeldSide(held, layoutOf(held.group)).tabs.length
+          : 1,
   });
   if (isNative) {
     return line === undefined ? null : (

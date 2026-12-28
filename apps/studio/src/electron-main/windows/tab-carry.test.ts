@@ -1112,7 +1112,7 @@ describe("the picture", () => {
       pointInTab: 30,
       webContentsId: 1,
     });
-    expect(openTabPicture).toHaveBeenCalledWith(from, pageArea);
+    expect(openTabPicture).toHaveBeenCalledWith(from, pageArea, undefined);
   });
 
   it("grows into the pressed window when that is what leaves", async () => {

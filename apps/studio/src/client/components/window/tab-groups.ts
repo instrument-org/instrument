@@ -24,7 +24,6 @@ import {
   appTabsAtom,
   groupOfHref,
   openInNewWindow,
-  openInNewWindowAt,
   useAppTabs,
 } from "./app-tabs";
 import {
@@ -891,20 +890,12 @@ export function useTabGroupActions() {
    * this window's list once the new one lists it, so it is never listed
    * nowhere.
    */
-  const moveToNewWindow = (
-    group: string,
-    list: readonly TabGroup[],
-    /** Where it was let go past the window's edge, in the page's px. */
-    at?: { x: number; y: number },
-  ) => {
-    const href = groupHref(group);
-    void (at ? openInNewWindowAt(at, href) : openInNewWindow(href)).then(
-      (opened) => {
-        if (opened) {
-          letGo(group, list);
-        }
-      },
-    );
+  const moveToNewWindow = (group: string, list: readonly TabGroup[]) => {
+    void openInNewWindow(groupHref(group)).then((opened) => {
+      if (opened) {
+        letGo(group, list);
+      }
+    });
   };
 
   /**

@@ -246,10 +246,10 @@ describe("outcomeOf", () => {
         nowhere → nothing
       split's side (gripper):
         own strip → move
-        strip line → move · "Open in a new tab"
+        strip line → move · "Move 1 tab here"
         strip tab → nothing
-        left edge, one side → move · "Open on the left"
-        right edge, one side → move · "Open on the right"
+        left edge, one side → move · "Move to the left"
+        right edge, one side → move · "Move to the right"
         middle, one side → nothing
         right side of two → move · "Open in a new tab"
         other side of the split → move · "Swap sides"

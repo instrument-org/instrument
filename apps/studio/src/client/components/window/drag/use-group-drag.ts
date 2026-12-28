@@ -312,8 +312,8 @@ export function useStripTarget({
       ? {
           landingAt: (point, { grab, held }) => {
             const root = strip();
-            // The row the sides stand in takes a side (`useSidePagesTarget`).
-            if (held.kind === "side") {
+            // The row its own sides stand in takes a side (`useSidePagesTarget`).
+            if (held.kind === "side" && held.group === group) {
               return undefined;
             }
             // A group lands its tabs in another group's strip, as at a
@@ -398,7 +398,8 @@ function heldInGroup(
   group: string,
   layout: GroupLayout,
 ): HeldInGroup {
-  if (held.kind === "group") {
+  // A side of another group's split brings its tabs as a whole group does.
+  if (held.kind === "group" || held.kind === "side") {
     return { kind: "group" };
   }
   // A bookmark or a shortcut opens as its tab wherever a tab from elsewhere
@@ -596,7 +597,7 @@ export function useSidePagesTarget({
             if (held.kind === "group" && held.group === group) {
               return undefined;
             }
-            if (held.kind === "side") {
+            if (held.kind === "side" && held.group === group) {
               return swapLandingOf(held, {
                 group,
                 point: reached,
@@ -695,7 +696,7 @@ export function useSidePagesTarget({
           // waiting at an edge it came free inside sees the pointer leave
           // it over the strip or past the pages too.
           rect: ({ held }) => {
-            if (held.kind === "side") {
+            if (held.kind === "side" && held.group === group) {
               const row = rectOf(scroller());
               return row && pagesReach([row], window.innerWidth);
             }

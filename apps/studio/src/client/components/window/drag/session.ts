@@ -174,8 +174,8 @@ export function setLander(next: Lander | undefined) {
 }
 
 /**
- * A drag that main carries past the window's edges as well, a tab's or a
- * whole group's: told of every move, and asked at the release whether what
+ * A drag that main carries past the window's edges as well, a tab's, a
+ * split's side's or a whole group's: told of every move, and asked at the release whether what
  * is held went to another window or a window of its own.
  */
 export interface Carry {
@@ -259,13 +259,10 @@ const WINDOW_LANDING: Landing = { kind: "window" };
 /**
  * Where what is held lands let go where nothing takes it, in the window or
  * past its edge: a place of Favorites out of Favorites, as Finder's sidebar lets
- * go of one; past the edge, any other link, or a split's side, in a window of its own. Any
+ * go of one; past the edge, any other link in a window of its own. Any
  * other place, and anything over nothing in the window, lands nowhere.
  */
 function landingOverNothing(held: Held, isPast: boolean): Landing | undefined {
-  if (held.kind === "side") {
-    return isPast ? WINDOW_LANDING : undefined;
-  }
   if (held.kind !== "link") {
     return undefined;
   }
@@ -374,7 +371,7 @@ function evaluate(current: Session) {
       height: window.innerHeight,
       width: window.innerWidth,
     });
-  // Past the window main carries a tab or a group, and the window draws
+  // Past the window main carries a tab, a side or a group, and the window draws
   // nothing of it; a link stays drawn at the window's edge, and letting go
   // there opens it in a window of its own.
   const isOff =

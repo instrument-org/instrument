@@ -129,7 +129,7 @@ function FilesByKind({ chatId, files }: { chatId: ChatId; files: ChatFile[] }) {
     <Popover onOpenChange={setIsOpen} open={isOpen}>
       <PopoverTrigger asChild>
         <button
-          aria-label={`${files.length} files`}
+          aria-label={files.length === 1 ? "1 file" : `${files.length} files`}
           className={cn(
             TOOLBAR_CONTROL_CLASSNAME,
             "ml-1 flex h-7 cursor-default items-center gap-1 px-1.5 text-[11px] font-medium tabular-nums",

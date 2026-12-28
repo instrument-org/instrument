@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://offerup.com",
+  "signIn": "https://offerup.com/login",
   "category": "shopping",
   "tier": "listed",
   "rank": 81,

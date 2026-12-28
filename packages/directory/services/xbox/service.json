@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.xbox.com",
+  "signIn": "https://account.microsoft.com/services",
   "category": "games",
   "aliases": ["xbox live", "game pass"],
   "tier": "listed",

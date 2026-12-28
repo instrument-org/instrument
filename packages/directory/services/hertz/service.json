@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hertz.com",
+  "signIn": "https://www.hertz.com/rentacar/member/login",
   "category": "travel",
   "aliases": ["hertz rental", "gold plus rewards"],
   "tier": "listed",

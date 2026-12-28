@@ -8,12 +8,13 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.walgreens.com",
+  "signIn": "https://www.walgreens.com/login.jsp",
   "category": "shopping",
   "tier": "listed",
   "rank": 35,
   "examples": [
     "Which prescriptions are ready?",
     "Where is my order?",
-    "How many rewards points do I have?"
+    "How much Walgreens Cash do I have?"
   ]
 }

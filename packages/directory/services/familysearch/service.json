@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.familysearch.org",
+  "signIn": "https://www.familysearch.org/auth/familysearch/login",
   "category": "life",
   "tier": "listed",
   "rank": 12,

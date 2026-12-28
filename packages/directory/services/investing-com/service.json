@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.investing.com",
+  "signIn": "https://www.investing.com/portfolio/",
   "category": "money",
   "tier": "listed",
   "rank": 65,

@@ -1,15 +1,16 @@
 {
   "slug": "notebooklm",
-  "name": "NotebookLM",
+  "name": "Gemini Notebook",
   "tagline": "Notebooks, sources, and notes.",
   "benefit": "search your notebooks and summarize sources",
-  "description": "Google's AI notebook tool: a signed-in person has notebooks, the sources uploaded to each, and saved notes and generated summaries. Reached on the web: the user signs in to notebooklm.google.com in Instrument's browser.",
-  "domain": "notebooklm.google.com",
+  "description": "Google's AI notebook tool, called NotebookLM before: a signed-in person has notebooks, the sources uploaded to each, and saved notes and generated summaries. Reached on the web: the user signs in to notebook.google.com in Instrument's browser.",
+  "domain": "notebook.google.com",
   "authMethods": [],
   "interfaces": [],
-  "home": "https://notebooklm.google.com",
+  "home": "https://notebook.google.com",
+  "signIn": "https://notebook.google.com/login",
   "category": "ai",
-  "aliases": ["notebook lm", "google notebooklm"],
+  "aliases": ["notebooklm", "notebook lm", "google notebooklm"],
   "family": "google",
   "tier": "listed",
   "rank": 13,
@@ -17,5 +18,6 @@
     "What notebooks do I have?",
     "Which sources are in my latest notebook?",
     "What notes have I saved?"
-  ]
+  ],
+  "addresses": ["https://notebooklm.google.com"]
 }

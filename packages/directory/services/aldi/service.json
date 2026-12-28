@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.aldi.us",
+  "signIn": "https://account.aldi.us/",
   "category": "food",
   "aliases": ["aldi us"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nissanusa.com",
+  "signIn": "https://www.nissanusa.com/mynissan.html",
   "category": "cars",
   "aliases": ["nissan", "mynissan"],
   "tier": "listed",

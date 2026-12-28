@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://daveshotchicken.com",
+  "signIn": "https://daveshotchicken.com/account/",
   "category": "food",
   "aliases": ["daves"],
   "tier": "listed",

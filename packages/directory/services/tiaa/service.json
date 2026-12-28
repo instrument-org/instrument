@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.tiaa.org",
+  "signIn": "https://auth.tiaa.org/",
   "category": "money",
   "tier": "listed",
   "examples": [

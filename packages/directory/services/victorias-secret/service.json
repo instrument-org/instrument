@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.victoriassecret.com",
+  "signIn": "https://www.victoriassecret.com/account/signin",
   "category": "shopping",
   "aliases": ["victoria's secret", "vs"],
   "tier": "listed",

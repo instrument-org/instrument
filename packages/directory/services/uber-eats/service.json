@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ubereats.com",
+  "signIn": "https://www.ubereats.com/orders",
   "category": "food",
   "aliases": ["ubereats"],
   "tier": "listed",

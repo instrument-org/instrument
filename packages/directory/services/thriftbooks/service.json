@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.thriftbooks.com",
+  "signIn": "https://www.thriftbooks.com/account/login/",
   "category": "shopping",
   "tier": "listed",
   "rank": 93,

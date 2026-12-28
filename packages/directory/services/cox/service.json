@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.cox.com",
+  "signIn": "https://www.cox.com/myaccount",
   "category": "home",
   "aliases": ["cox communications"],
   "tier": "listed",

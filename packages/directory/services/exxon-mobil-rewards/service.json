@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://rewards.exxonmobilfuels.com",
-  "signIn": "https://rewards.exxonmobilfuels.com/en/welcome/login",
+  "signIn": "https://rewards.exxonmobilfuels.com/welcome/login",
   "category": "cars",
   "aliases": ["exxon", "mobil"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.chick-fil-a.com",
+  "signIn": "https://order.chick-fil-a.com/load-dot-com?myAccount=true",
   "category": "food",
   "aliases": ["chick fil a", "cfa"],
   "tier": "listed",

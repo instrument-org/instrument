@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://app.runwayml.com/",
+  "signIn": "https://app.runwayml.com/login",
   "category": "design",
   "tier": "listed",
   "rank": 26,

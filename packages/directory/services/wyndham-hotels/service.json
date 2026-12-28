@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.wyndhamhotels.com",
+  "signIn": "https://www.wyndhamhotels.com/wyndham-rewards/my-account",
   "category": "travel",
   "aliases": ["wyndham", "wyndham rewards"],
   "tier": "listed",

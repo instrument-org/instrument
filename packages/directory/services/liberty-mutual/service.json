@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.libertymutual.com",
+  "signIn": "https://eservice.libertymutual.com/account/auth",
   "category": "money",
   "aliases": ["liberty mutual insurance"],
   "tier": "listed",

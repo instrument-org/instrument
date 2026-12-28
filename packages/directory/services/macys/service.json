@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.macys.com",
+  "signIn": "https://www.macys.com/account/signin",
   "category": "shopping",
   "aliases": ["macys"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.jetblue.com",
+  "signIn": "https://www.jetblue.com/signin",
   "category": "travel",
   "aliases": ["trueblue"],
   "tier": "listed",

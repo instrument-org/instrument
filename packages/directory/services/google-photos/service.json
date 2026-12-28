@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://photos.google.com",
+  "signIn": "https://photos.google.com/login",
   "category": "files",
   "aliases": ["photos"],
   "family": "google",

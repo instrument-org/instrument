@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.zillow.com",
+  "signIn": "https://www.zillow.com/user/acct/login/",
   "category": "home",
   "tier": "listed",
   "rank": 22,

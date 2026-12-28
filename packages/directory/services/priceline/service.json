@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.priceline.com",
+  "signIn": "https://www.priceline.com/profile/",
   "category": "travel",
   "tier": "listed",
   "rank": 17,

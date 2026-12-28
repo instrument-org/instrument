@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.directv.com",
+  "signIn": "https://www.directv.com/login?returnUrl=overview",
   "category": "home",
   "aliases": ["directv stream"],
   "tier": "listed",

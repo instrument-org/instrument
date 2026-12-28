@@ -7,7 +7,7 @@
   "domain": "bodi.com",
   "authMethods": [],
   "interfaces": [],
-  "home": "https://www.bodi.com/app/us/en",
+  "home": "https://www.bodi.com/app",
   "signIn": "https://www.bodi.com/login",
   "category": "life",
   "aliases": ["beachbody"],

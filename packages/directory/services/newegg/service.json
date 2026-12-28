@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.newegg.com",
+  "signIn": "https://secure.newegg.com/orders/list",
   "category": "shopping",
   "tier": "listed",
   "rank": 31,

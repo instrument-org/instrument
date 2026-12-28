@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ziprecruiter.com",
+  "signIn": "https://www.ziprecruiter.com/authn/login",
   "category": "life",
   "tier": "listed",
   "rank": 33,

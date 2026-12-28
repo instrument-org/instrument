@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.fiverr.com",
+  "signIn": "https://www.fiverr.com/login",
   "category": "sales",
   "aliases": ["fiver"],
   "tier": "listed",

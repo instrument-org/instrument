@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.band.us/",
+  "signIn": "https://auth.band.us/login_page",
   "category": "social",
   "aliases": ["naver band"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.groupon.com",
+  "signIn": "https://www.groupon.com/login",
   "category": "shopping",
   "tier": "listed",
   "rank": 96,

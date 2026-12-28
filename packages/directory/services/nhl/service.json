@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nhl.com",
+  "signIn": "https://account.nhl.com/ui/",
   "category": "entertainment",
   "aliases": ["nhl.tv"],
   "tier": "listed",

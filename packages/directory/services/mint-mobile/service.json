@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.mintmobile.com",
+  "signIn": "https://www.mintmobile.com/login/",
   "category": "home",
   "aliases": ["mint"],
   "tier": "listed",

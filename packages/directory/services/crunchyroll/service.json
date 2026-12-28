@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.crunchyroll.com",
+  "signIn": "https://www.crunchyroll.com/login",
   "category": "entertainment",
   "tier": "listed",
   "rank": 25,

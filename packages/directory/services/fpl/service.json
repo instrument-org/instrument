@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.fpl.com",
+  "signIn": "https://www.fpl.com/my-account/account-summary.html",
   "category": "home",
   "aliases": ["fpl", "florida power and light"],
   "tier": "listed",

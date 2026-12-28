@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.delta.com",
+  "signIn": "https://www.delta.com/my-profile/skymiles",
   "category": "travel",
   "aliases": ["delta airlines", "skymiles"],
   "tier": "listed",

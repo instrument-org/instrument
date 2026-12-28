@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.cinemark.com",
+  "signIn": "https://www.cinemark.com/Membership/SignIn",
   "category": "entertainment",
   "tier": "listed",
   "rank": 57,

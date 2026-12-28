@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nexusmods.com",
+  "signIn": "https://users.nexusmods.com/auth/sign_in",
   "category": "games",
   "aliases": ["nexus"],
   "tier": "listed",

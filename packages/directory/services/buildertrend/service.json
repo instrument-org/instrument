@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://buildertrend.net",
+  "signIn": "https://buildertrend.net/app/Login",
   "category": "tasks",
   "aliases": ["builder trend"],
   "tier": "listed",

@@ -1,20 +1,17 @@
 {
   "slug": "nfl",
   "name": "NFL",
-  "tagline": "Fantasy teams, NFL+, and favorites.",
-  "benefit": "check your fantasy teams and NFL+",
-  "description": "The NFL's official site and apps. A signed-in person has an NFL account with fantasy teams, NFL+ and game access, favorite teams, and ticket and merchandise links. Reached on the web: the user signs in to nfl.com in Instrument's browser.",
+  "tagline": "Favorite teams and NFL+.",
+  "benefit": "check your NFL+ plan and favorite teams",
+  "description": "The NFL's official site. A signed-in person has an NFL account with favorite teams and an NFL+ subscription with game replays. Season-long fantasy is on ESPN Fantasy. Reached on the web: the user signs in to nfl.com in Instrument's browser.",
   "domain": "nfl.com",
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nfl.com",
+  "signIn": "https://id.nfl.com/account/sign-in",
   "category": "entertainment",
   "aliases": ["nfl+", "nfl plus"],
   "tier": "listed",
   "rank": 37,
-  "examples": [
-    "What fantasy teams do I have?",
-    "When does my NFL+ renew?",
-    "What leagues am I in?"
-  ]
+  "examples": ["When does my NFL+ renew?", "What are my favorite teams?"]
 }

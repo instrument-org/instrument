@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.alaskaair.com",
+  "signIn": "https://www.alaskaair.com/account/login",
   "category": "travel",
   "aliases": ["alaska air", "atmos rewards"],
   "tier": "listed",

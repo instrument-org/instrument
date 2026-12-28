@@ -14,7 +14,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useHostPaths } from "../../hooks/use-host-paths";
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
@@ -31,6 +31,7 @@ import { ImageWithFallback } from "../image-with-fallback";
 import { ImageWaitBloom } from "./image-wait-bloom";
 import { PromptText } from "./prompt-text";
 import { isActiveToolPart } from "./tool-call-utils";
+import { useTicking } from "../transcript/time";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ToolCapabilityFailure } from "./tool-capability-failure";
 import {
@@ -148,7 +149,11 @@ export function ToolGenerateImage({
       </ToolCardHeader>
 
       {isGenerating ? (
-        <StreamingImagePreview id={id} image={previewImage} />
+        <StreamingImagePreview
+          id={id}
+          image={previewImage}
+          since={part.metadata.startedAt ?? part.metadata.createdAt}
+        />
       ) : (
         successOutput?.images.map((image, index) => (
           <GeneratedImage
@@ -331,18 +336,8 @@ function GeneratedImage({
   );
 }
 
-function GeneratingPill() {
-  const [elapsedMs, setElapsedMs] = useState(0);
-
-  useEffect(() => {
-    const start = Date.now();
-    const id = setInterval(() => {
-      setElapsedMs(Date.now() - start);
-    }, 1000);
-    return () => {
-      clearInterval(id);
-    };
-  }, []);
+function GeneratingPill({ since }: { since: Date }) {
+  const elapsedMs = useTicking(true) - since.getTime();
 
   return (
     <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-background/70 px-2 py-0.5 text-[11px] font-medium ring-1 ring-border/50 backdrop-blur-sm">
@@ -593,9 +588,11 @@ function SourceThumbnail({
 function StreamingImagePreview({
   id,
   image,
+  since,
 }: {
   id: ChatId;
   image?: { filePath: string; modifiedAt: number };
+  since: Date;
 }) {
   const src = useChatImageSrc(id, image?.filePath, image?.modifiedAt);
   return (
@@ -625,7 +622,7 @@ function StreamingImagePreview({
         />
       )}
 
-      <GeneratingPill />
+      <GeneratingPill since={since} />
     </div>
   );
 }

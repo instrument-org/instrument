@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://myanimelist.net",
+  "signIn": "https://myanimelist.net/login.php",
   "category": "entertainment",
   "aliases": ["mal"],
   "tier": "listed",

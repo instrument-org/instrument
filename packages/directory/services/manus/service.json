@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://manus.im",
+  "signIn": "https://manus.im/login",
   "category": "ai",
   "tier": "listed",
   "rank": 16,

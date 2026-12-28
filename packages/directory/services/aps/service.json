@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.aps.com",
-  "signIn": "https://www.aps.com/en/Authorization/Login",
+  "signIn": "https://www.aps.com/Authorization/Login",
   "category": "home",
   "aliases": ["arizona public service"],
   "tier": "listed",

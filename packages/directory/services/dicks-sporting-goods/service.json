@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.dickssportinggoods.com",
+  "signIn": "https://www.dickssportinggoods.com/MyAccount/AccountSummary",
   "category": "shopping",
   "aliases": ["dicks", "dick's", "scorecard"],
   "tier": "listed",

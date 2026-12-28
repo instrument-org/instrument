@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.pnc.com",
+  "signIn": "https://secure.pnc.com/",
   "category": "money",
   "aliases": ["pnc"],
   "tier": "listed",

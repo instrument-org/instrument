@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.planetfitness.com",
+  "signIn": "https://www.planetfitness.com/my-account/profile",
   "category": "life",
   "aliases": ["pf"],
   "tier": "listed",

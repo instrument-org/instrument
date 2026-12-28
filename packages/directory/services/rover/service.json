@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.rover.com",
+  "signIn": "https://www.rover.com/account/",
   "category": "home",
   "tier": "listed",
   "rank": 38,

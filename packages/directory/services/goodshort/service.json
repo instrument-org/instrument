@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.goodshort.com",
+  "signIn": "https://www.goodshort.com/login",
   "category": "entertainment",
   "tier": "listed",
   "examples": [

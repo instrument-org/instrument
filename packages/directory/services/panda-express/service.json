@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.pandaexpress.com/",
+  "signIn": "https://www.pandaexpress.com/account/login?is-from-marketing-site=true&marketing-site-login-origin=homepage",
   "category": "food",
   "aliases": ["panda"],
   "tier": "listed",

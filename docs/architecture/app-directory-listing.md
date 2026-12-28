@@ -89,6 +89,7 @@ Each verdict cites the page that settled it and the date. A pass is done only wh
 ## Checks a pass runs
 
 - Before a row goes in: its sign-in page and a help page saying what works signed in, both fetched.
+- A website whose `home` signed out is a front page gets a `signIn`: the address its own sign-in link leads to, opened signed out in a browser and seen to be the login for ordinary customers. Loading is not enough, since a partner login, a guest order lookup and a page that falls back to the front page all load. For a site that refuses the check, the address has to be read from a link on the vendor's own pages, and the commit names it.
 - Before a lead is excluded as phone-only: the service's site checked for a web sign-in.
 - A test fails when two rows claim the same host, or when a row claims a whole company domain that other listed products share.
 - A test keeps a list of services past passes missed and fails if any is missing again.

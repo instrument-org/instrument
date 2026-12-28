@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.washingtonpost.com/",
+  "signIn": "https://www.washingtonpost.com/my-post/",
   "category": "entertainment",
   "aliases": ["washington post", "wapo"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.marriott.com",
+  "signIn": "https://www.marriott.com/sign-in.mi",
   "category": "travel",
   "aliases": ["marriott bonvoy", "bonvoy"],
   "tier": "listed",

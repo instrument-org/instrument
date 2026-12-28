@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ourtime.com",
+  "signIn": "https://www.ourtime.com/login",
   "category": "social",
   "tier": "listed",
   "examples": [

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.usps.com",
+  "signIn": "https://reg.usps.com/entreg/LoginAction_input",
   "category": "home",
   "aliases": ["post office", "postal service", "informed delivery"],
   "tier": "listed",

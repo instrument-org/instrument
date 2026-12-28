@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://aistudio.google.com",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https://aistudio.google.com/",
   "category": "developer",
   "aliases": ["ai studio"],
   "family": "google",

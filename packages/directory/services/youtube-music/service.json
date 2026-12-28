@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://music.youtube.com",
+  "signIn": "https://music.youtube.com/signin",
   "category": "entertainment",
   "aliases": ["yt music", "youtube music premium"],
   "family": "google",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.tradingview.com",
+  "signIn": "https://www.tradingview.com/accounts/signin/",
   "category": "money",
   "aliases": ["tv"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.afterpay.com",
+  "signIn": "https://portal.afterpay.com/",
   "category": "money",
   "tier": "listed",
   "rank": 45,

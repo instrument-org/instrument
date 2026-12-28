@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.troweprice.com",
+  "signIn": "https://www.troweprice.com/usis/login",
   "category": "money",
   "aliases": ["t rowe", "troweprice"],
   "tier": "listed",

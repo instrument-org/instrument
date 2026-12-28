@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://calendar.notion.so",
+  "signIn": "https://calendar.notion.com",
   "category": "calendar",
   "aliases": ["cron calendar"],
   "tier": "listed",

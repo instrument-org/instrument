@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.wm.com",
-  "signIn": "https://www.wm.com/us/en/user/login",
+  "signIn": "https://www.wm.com/user/login",
   "category": "home",
   "aliases": ["waste management", "my wm", "mywm"],
   "tier": "listed",

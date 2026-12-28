@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ups.com",
+  "signIn": "https://www.ups.com/lasso/login?loc=en_US",
   "category": "home",
   "aliases": ["ups my choice"],
   "tier": "listed",

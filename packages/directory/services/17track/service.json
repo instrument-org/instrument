@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.17track.net",
+  "signIn": "https://user.17track.net/",
   "category": "home",
   "aliases": ["17 track"],
   "tier": "listed",

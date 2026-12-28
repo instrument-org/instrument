@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://letterboxd.com",
+  "signIn": "https://letterboxd.com/sign-in/",
   "category": "entertainment",
   "tier": "listed",
   "rank": 33,

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.mlb.com",
+  "signIn": "https://www.mlb.com/login",
   "category": "entertainment",
   "aliases": ["major league baseball", "mlb.tv"],
   "tier": "listed",

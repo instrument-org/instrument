@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://disneyworld.disney.go.com",
+  "signIn": "https://disneyworld.disney.go.com/profile/",
   "category": "travel",
   "aliases": ["disney world", "wdw", "my disney experience"],
   "tier": "listed",

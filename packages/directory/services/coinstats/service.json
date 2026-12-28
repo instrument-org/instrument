@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://coinstats.app",
+  "signIn": "https://coinstats.app/login/",
   "category": "money",
   "tier": "listed",
   "examples": [

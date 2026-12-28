@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.t-mobile.com",
+  "signIn": "https://www.t-mobile.com/my-account",
   "category": "home",
   "aliases": ["tmobile", "t mobile"],
   "tier": "listed",

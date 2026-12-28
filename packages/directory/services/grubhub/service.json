@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.grubhub.com",
+  "signIn": "https://www.grubhub.com/login",
   "category": "food",
   "tier": "listed",
   "rank": 12,

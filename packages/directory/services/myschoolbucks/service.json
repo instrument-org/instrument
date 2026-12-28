@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.myschoolbucks.com",
+  "signIn": "https://www.myschoolbucks.com/ver2/login/getlogin",
   "category": "food",
   "tier": "listed",
   "rank": 45,

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hollisterco.com",
+  "signIn": "https://www.hollisterco.com/shop/account/signin",
   "category": "shopping",
   "aliases": ["hollister co"],
   "tier": "listed",

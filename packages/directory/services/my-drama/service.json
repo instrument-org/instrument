@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://my-drama.com",
+  "signIn": "https://my-drama.com/settings",
   "category": "entertainment",
   "tier": "listed",
   "examples": ["Which series am I watching?", "Is my subscription active?"]

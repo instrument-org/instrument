@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://acrobat.adobe.com/",
+  "signIn": "https://acrobat.adobe.com/link/home/",
   "category": "notes",
   "aliases": ["acrobat", "adobe reader"],
   "tier": "listed",

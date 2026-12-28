@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://shop.com/",
+  "signIn": "https://shop.com/account",
   "category": "shopping",
   "aliases": ["shop app", "shop pay"],
   "tier": "listed",

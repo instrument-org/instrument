@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.kroger.com",
+  "signIn": "https://www.kroger.com/account/dashboard/",
   "category": "food",
   "tier": "listed",
   "rank": 14,

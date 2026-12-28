@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.neopets.com",
+  "signIn": "https://www.neopets.com/login/",
   "category": "games",
   "tier": "listed",
   "rank": 25,

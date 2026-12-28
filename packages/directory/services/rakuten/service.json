@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.rakuten.com",
+  "signIn": "https://www.rakuten.com/account",
   "category": "shopping",
   "aliases": ["rakuten rewards", "ebates"],
   "tier": "listed",

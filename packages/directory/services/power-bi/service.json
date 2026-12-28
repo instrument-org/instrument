@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://app.powerbi.com",
+  "signIn": "https://app.powerbi.com/home",
   "category": "data",
   "aliases": ["microsoft power bi"],
   "family": "microsoft",

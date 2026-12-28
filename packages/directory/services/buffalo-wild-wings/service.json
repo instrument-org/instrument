@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.buffalowildwings.com/",
+  "signIn": "https://www.buffalowildwings.com/create-account/?signin=true",
   "category": "food",
   "aliases": ["bww", "b-dubs"],
   "tier": "listed",

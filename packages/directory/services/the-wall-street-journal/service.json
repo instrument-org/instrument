@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.wsj.com",
+  "signIn": "https://www.wsj.com/client/login",
   "category": "entertainment",
   "aliases": ["wsj", "wall street journal"],
   "tier": "listed",

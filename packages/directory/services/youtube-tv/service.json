@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://tv.youtube.com",
+  "signIn": "https://tv.youtube.com/settings",
   "category": "entertainment",
   "aliases": ["youtubetv", "yttv"],
   "family": "google",

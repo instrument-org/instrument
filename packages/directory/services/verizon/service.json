@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.verizon.com",
+  "signIn": "https://secure.verizon.com/signin",
   "category": "home",
   "aliases": ["verizon wireless"],
   "tier": "listed",

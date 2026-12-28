@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://classpass.com",
+  "signIn": "https://classpass.com/login",
   "category": "life",
   "tier": "listed",
   "rank": 25,

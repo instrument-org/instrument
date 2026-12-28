@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.crowdvolt.com",
+  "signIn": "https://www.crowdvolt.com/orders",
   "category": "entertainment",
   "tier": "listed",
   "examples": ["Which tickets do I have this weekend?", "Did my listing sell?"]

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.onenote.com",
+  "signIn": "https://www.office.com/launch/onenote",
   "category": "notes",
   "aliases": ["microsoft onenote"],
   "family": "microsoft",

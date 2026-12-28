@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.dominionenergy.com",
+  "signIn": "https://login.dominionenergy.com/CommonLogin?SelectedAppName=electric",
   "category": "home",
   "tier": "listed",
   "rank": 47,

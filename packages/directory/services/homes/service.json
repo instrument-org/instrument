@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.homes.com",
+  "signIn": "https://www.homes.com/customer/dashboard/favorites/",
   "category": "home",
   "tier": "listed",
   "rank": 26,

@@ -55,6 +55,8 @@ export interface Drag {
   /** Over a place that would take it but where letting go changes nothing, which says so with the pointer. */
   isRefused?: boolean;
   landing: Landing | undefined;
+  /** What was pressed, for a drag the pointer holds, which what is held goes back to. */
+  pressed?: HTMLElement | null;
 }
 
 export const dragAtom = atom<Drag | undefined>(undefined);
@@ -753,6 +755,7 @@ function startPointerDrag(
       input: "pointer",
       isOff: false,
       landing: undefined,
+      pressed: press.pressed,
     },
     scrolling: new Map(),
     steady: new Map(),

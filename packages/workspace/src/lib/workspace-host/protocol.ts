@@ -645,9 +645,8 @@ const telemetryRows = {
 export type TrashService = WorkspaceTrash;
 
 const trashRows = {
-  putBackFromTrash: "call",
-  trashItem: "call",
-  trashItemUndoably: "call",
+  move: "call",
+  putBack: "call",
 } as const satisfies RowTable<TrashService>;
 
 /**
@@ -1008,9 +1007,8 @@ export const WHY_IN_MAIN = {
   "services.tabHost.windowCamera.pageShows": "electron",
   "services.telemetry.captureException": "electron",
   "services.telemetry.reportUnseenError": "secret",
-  "services.trash.putBackFromTrash": "electron",
-  "services.trash.trashItem": "electron",
-  "services.trash.trashItemUndoably": "electron",
+  "services.trash.move": "electron",
+  "services.trash.putBack": "electron",
 } as const satisfies Record<MainRowPath, WhyInMain>;
 
 /*

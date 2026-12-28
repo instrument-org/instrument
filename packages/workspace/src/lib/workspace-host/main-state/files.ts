@@ -9,12 +9,10 @@ import {
 } from "../../cloud-service";
 import { type HostFiles } from "../../host-files";
 import { canonicalizeThroughMissing } from "../../host-path";
-import { type WorkspaceTrash } from "../../workspace-trash";
 
 /**
- * The file and Trash functions main may leave out (off macOS, off
- * Windows, in a build without the Mac module), which the host then leaves
- * out as well.
+ * The file functions main may leave out (off macOS, off Windows, in a build
+ * without the Mac module), which the host then leaves out as well.
  */
 type FileFunctionName =
   | "driveNames"
@@ -23,14 +21,12 @@ type FileFunctionName =
   | "isDataless"
   | "macAppAccess"
   | "macosPromptOnScreen"
-  | "putBackFromTrash"
   | "requestDownload"
-  | "resolveAlias"
-  | "trashItemUndoably";
+  | "resolveAlias";
 
 /**
  * Where the computer's cloud folders are, for the host's own cloud checks
- * (`cloudServiceOf`), and which of the file and Trash functions main has.
+ * (`cloudServiceOf`), and which of the file functions main has.
  */
 export interface FilesState {
   files: {
@@ -70,13 +66,7 @@ function platformHere(): CloudFacts["platform"] {
  * answers for, and whether iCloud syncs Desktop and Documents is that
  * function's answer for each.
  */
-export function filesStateOf({
-  files,
-  trash,
-}: {
-  files: HostFiles;
-  trash: Partial<WorkspaceTrash>;
-}): FilesState {
+export function filesStateOf({ files }: { files: HostFiles }): FilesState {
   const home = os.homedir();
   const syncedToICloud = (folder: "Desktop" | "Documents") =>
     files.cloudServiceOf?.(path.join(home, folder)) === "icloud-drive";
@@ -100,10 +90,8 @@ export function filesStateOf({
         isDataless: files.isDataless !== undefined,
         macAppAccess: files.macAppAccess !== undefined,
         macosPromptOnScreen: files.macosPromptOnScreen !== undefined,
-        putBackFromTrash: trash.putBackFromTrash !== undefined,
         requestDownload: files.requestDownload !== undefined,
         resolveAlias: files.resolveAlias !== undefined,
-        trashItemUndoably: trash.trashItemUndoably !== undefined,
       },
     },
   };

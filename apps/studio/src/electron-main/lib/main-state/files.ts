@@ -6,7 +6,6 @@ import {
   resolveAlias,
 } from "@/electron-main/lib/mac-native";
 import { filesService } from "@/electron-main/lib/main-services/files";
-import { trashService } from "@/electron-main/lib/main-services/trash";
 import { filesStateOf } from "@instrument-org/workspace/workspace-host-main";
 import {
   type FilesState,
@@ -15,7 +14,7 @@ import {
 
 /**
  * Main's state of where the computer's cloud folders are and which of the
- * file and Trash functions main has, as the host reads it: those main
+ * file functions main has, as the host reads it: those main
  * serves, and those the host answers itself as main does, from this state,
  * the Mac's module and the launcher main names. None of it changes while
  * main runs: the folders come from the environment and the home folder,
@@ -33,6 +32,5 @@ export const filesState: MainStateSource<FilesState> = {
         requestDownload,
         ...CLOUD_FILE_CHECKS,
       },
-      trash: trashService(),
     }),
 };

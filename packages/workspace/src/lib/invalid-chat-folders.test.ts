@@ -81,9 +81,9 @@ describe("trashInvalidChatFolder", () => {
       workspace,
       path.join(id, "tasks", "2026-09-30-truncated"),
       {
-        trashItem: (target) => {
+        move: (target) => {
           trashed.push(target);
-          return STUB_TRASH.trashItem(target);
+          return STUB_TRASH.move(target);
         },
       },
     );

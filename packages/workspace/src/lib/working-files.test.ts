@@ -58,8 +58,7 @@ function undoableTrash(): WorkspaceTrash {
   const dir = path.join(workFoldersRoot(), "test-trash");
   const from = new Map<string, string>();
   return {
-    ...STUB_TRASH,
-    putBackFromTrash: (id) => {
+    putBack: (id) => {
       const at = from.get(id);
       if (at === undefined) {
         throw new Error("That was already restored.");
@@ -68,7 +67,7 @@ function undoableTrash(): WorkspaceTrash {
       from.delete(id);
       return Promise.resolve();
     },
-    trashItemUndoably: (at) => {
+    move: (at) => {
       const id = StoreId.newPartId();
       fs.mkdirSync(dir, { recursive: true });
       fs.renameSync(at, path.join(dir, id));

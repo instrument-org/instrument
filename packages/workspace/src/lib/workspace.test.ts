@@ -10,6 +10,7 @@ import { unavailableWebSearchClient } from "../schemas/web-search";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createStubBrowserConfig } from "../test/helpers/mock-chat-config";
 import { PERSON_ALLOWS } from "../test/helpers/person-allows";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 import { createMemoryAppsConfig } from "./apps/memory-config";
 import { Workspace } from "./workspace";
 import { servicesOf } from "./workspace-services";
@@ -92,7 +93,7 @@ function startedWorkspace({ apps } = { apps: createMemoryAppsConfig() }) {
       hosted: { webSearch: unavailableWebSearchClient },
       models: { getAIProviderConfigs: () => [], modelCache: noopModelCache },
       preferences: PERSON_ALLOWS,
-      trash: { trashItem: () => Promise.resolve() },
+      trash: STUB_TRASH,
     }),
   });
   workspace.start();

@@ -122,7 +122,7 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (71 rows). |
+| `call` | host to main | Answered once by main (70 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (7 rows: what a page tells an agent attached to it and one only listening, four of the copier's and the browser coming back from a sign-in to an app). |
 | `notice` | host to main | Told one way through the notice lane (9 rows). |
@@ -132,11 +132,11 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 88 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 87 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
-| `electron` | 45 | Only Electron's main process has it: the in-app browser's views and sessions and the pages agents open with no tab (23 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
+| `electron` | 44 | Only Electron's main process has it: the in-app browser's views and sessions and the pages agents open with no tab (23 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
 | `secret` | 5 | A credential main keeps encrypted: the Instrument account and its state, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
 | `main-store` | 10 | A store main writes and its windows read: the agent's settings, the model routes the host keeps in the workspace's state, the setup guides, the person's history and bookmarks, the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |

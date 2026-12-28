@@ -74,7 +74,7 @@ export async function listInvalidChatFolders(
 export async function trashInvalidChatFolder(
   workspace: Workspace,
   name: string,
-  trash: Pick<WorkspaceTrash, "trashItem">,
+  trash: Pick<WorkspaceTrash, "move">,
 ): Promise<Result<void, TypedError.FileSystem | TypedError.Parse>> {
   const invalid = await listInvalidChatFolders(workspace);
   if (!invalid.some((folder) => folder.name === name)) {
@@ -89,11 +89,9 @@ export async function trashInvalidChatFolder(
         path.join(workspacePlaces().workFoldersDir, name),
       );
       if (await pathExists(work)) {
-        await trash.trashItem(work);
+        await trash.move(work);
       }
-      await trash.trashItem(
-        AbsolutePathSchema.parse(path.join(chatsDir(), name)),
-      );
+      await trash.move(AbsolutePathSchema.parse(path.join(chatsDir(), name)));
       if (recordId.success) {
         forgetChat(recordId.data);
       }

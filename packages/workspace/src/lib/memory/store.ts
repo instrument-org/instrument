@@ -124,15 +124,11 @@ export async function forgetMemories(
   if (memories.length === 0) {
     return [];
   }
-  const { trashItem, trashItemUndoably } = trash;
   const outcomes = await Promise.allSettled(
-    memories.map(async (memory) => {
-      const at = AbsolutePathSchema.parse(memory.path);
-      const putBack = trashItemUndoably
-        ? await trashItemUndoably(at)
-        : await trashItem(at).then(() => null);
-      return { ...memory, putBack };
-    }),
+    memories.map(async (memory) => ({
+      ...memory,
+      putBack: await trash.move(AbsolutePathSchema.parse(memory.path)),
+    })),
   );
   const forgotten = outcomes.flatMap((outcome) =>
     outcome.status === "fulfilled" ? [outcome.value] : [],
@@ -173,16 +169,12 @@ export async function putBackMemories(
     trash,
   }: {
     onPutBack?: (name: string) => void;
-    trash: Pick<WorkspaceTrash, "putBackFromTrash">;
+    trash: Pick<WorkspaceTrash, "putBack">;
   },
 ): Promise<void> {
-  const { putBackFromTrash } = trash;
-  if (!putBackFromTrash) {
-    throw new Error("Those memories can’t be restored.");
-  }
   const outcomes = await Promise.allSettled(
     memories.map(async (memory) => {
-      await putBackFromTrash(memory.putBack);
+      await trash.putBack(memory.putBack);
       return memory;
     }),
   );

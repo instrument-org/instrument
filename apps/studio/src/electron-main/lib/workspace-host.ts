@@ -52,7 +52,7 @@ const GONE_SETTLE_MS = 200;
 /**
  * Ends that are the host's fault rather than the quit's or the system's,
  * each put in Help as a problem to report: a crash, running out of memory,
- * and the heartbeat's kill of a host that stopped answering. An end after
+ * and the heartbeat's kills of a host that stopped answering. An end after
  * which no run follows is put there too, whatever its reason, a host that
  * never started among them (`NEVER_RETRIED`).
  */
@@ -61,13 +61,14 @@ const FAULTS: ReadonlySet<string> = new Set([
   "crashed",
   "oom",
   "unresponsive",
+  "waited-too-long",
 ]);
 
 /**
  * Ends that cut off what the host was doing without the app asking: the
  * faults, and a kill from outside the app (Force Quit, or the system ending
- * it for memory). The app's own kills are told as `unresponsive`, as a
- * seam's, or come with the quit.
+ * it for memory). The app's own kills are told as `unresponsive` or
+ * `waited-too-long`, as a seam's, or come with the quit.
  */
 const CUT_OFF: ReadonlySet<string> = new Set([...FAULTS, "killed"]);
 
@@ -225,6 +226,9 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           // Every key, so an optional one left out here is a type error.
         } satisfies Record<keyof HostStart, unknown>,
       }),
+    cpuSeconds: (pid) =>
+      app.getAppMetrics().find((metric) => metric.pid === pid)?.cpu
+        .cumulativeCPUUsage,
     log: {
       info: (line) => {
         logger.info(line);

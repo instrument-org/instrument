@@ -31,6 +31,8 @@ type FakeHost = {
     times?: { loadedAt: number; processStartedAt: number },
   ) => void;
   answerStart: () => void;
+  /** CPU it uses while its pings go unanswered, as a share of one core: a whole one unless told. */
+  cpuShare: number | undefined;
   end: (end: HostEnd) => void;
   /** Answers the start with the failure the workspace met. */
   failStart: (message: string) => void;
@@ -50,6 +52,9 @@ function fakeHosts() {
   const logged: string[] = [];
   /** How many times the computer went to sleep, as the supervisor reads it. */
   let sleeps = 0;
+  /** The CPU time the last host was told to have used, and when that was read. */
+  let cpuSeconds = 0;
+  let cpuReadAt = performance.now();
   const connect = ({ nonce, run }: { nonce: string; run: number }) => {
     const pid = 100 + started.length;
     let onEnd: (end: HostEnd) => void = () => undefined;
@@ -117,6 +122,7 @@ function fakeHosts() {
           jsonrpc: "2.0",
         });
       },
+      cpuShare: 1,
       killed: false,
       note: (note) => {
         onNote(note);
@@ -154,6 +160,15 @@ function fakeHosts() {
   const supervisor = new HostSupervisor({
     build: "1.0.0",
     connect,
+    cpuSeconds: (pid) => {
+      const share = started[pid - 100]?.cpuShare;
+      if (share === undefined) {
+        return undefined;
+      }
+      cpuSeconds += (share * (performance.now() - cpuReadAt)) / 1000;
+      cpuReadAt = performance.now();
+      return cpuSeconds;
+    },
     log: {
       info: (line: string) => {
         logged.push(line);
@@ -193,11 +208,17 @@ function fakeHosts() {
   return { last, logged, runs, sleep, started, startWorkspace, supervisor };
 }
 
-/** Lets the started host's pings go unanswered until the heartbeat kills it, or 5 minutes pass. */
-function leavePingsUnanswered(host: FakeHost) {
-  for (let tick = 0; tick < 60 && !host.killed; tick++) {
+/**
+ * Lets the started host's pings go unanswered until the heartbeat kills it,
+ * or 10 minutes pass, and answers how long the first went unanswered.
+ */
+function leavePingsUnanswered(host: FakeHost): string {
+  vi.advanceTimersByTime(ms("5 seconds"));
+  let tick = 0;
+  for (; tick < 120 && !host.killed; tick++) {
     vi.advanceTimersByTime(ms("5 seconds"));
   }
+  return host.killed ? ms(tick * ms("5 seconds")) : "never";
 }
 
 /** A host started and answering, its workspace started: where the heartbeat begins. */
@@ -369,6 +390,52 @@ describe("the workspace host's supervisor", () => {
     vi.advanceTimersByTime(PAST_EVERY_DELAY);
     expect(started.map(({ run }) => run)).toEqual([1, 2]);
     expect(runs).toEqual(["run 1", "end 1 unresponsive start-again"]);
+  });
+
+  it("leaves a host that only waits 5 minutes, and counts no such kill toward the restart limit", async () => {
+    const { last, runs, startWorkspace } = await startedHost();
+    for (let kill = 0; kill <= HOST_RESTART_LIMIT; kill++) {
+      last().cpuShare = 0.02;
+      expect(leavePingsUnanswered(last())).toBe("5m");
+      last().end({ exitCode: null, reason: "killed" });
+      expect(runs.at(-1)).toBe(`end ${kill + 1} waited-too-long start-again`);
+      vi.advanceTimersByTime(ms("1 second"));
+      last().answerHello();
+      const starting = startWorkspace();
+      last().answerStart();
+      await starting;
+    }
+    expect(leavePingsUnanswered(last())).toBe("30s");
+    last().end({ exitCode: null, reason: "killed" });
+    expect(runs.at(-1)).toBe(
+      `end ${HOST_RESTART_LIMIT + 2} unresponsive start-again`,
+    );
+  });
+
+  it("kills a host that waited and then stuck in a loop once it was busy for 30 s", async () => {
+    const { last } = await startedHost();
+    last().cpuShare = 0;
+    vi.advanceTimersByTime(ms("1 minute"));
+    expect(last().killed).toBe(false);
+    last().cpuShare = 0.5;
+    // One of the six was the first unanswered, which has nothing to measure from.
+    vi.advanceTimersByTime(ms("25 seconds") - 1);
+    expect(last().killed).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(last().killed).toBe(true);
+  });
+
+  it("starts the count again for a host that answered after a busy stretch", async () => {
+    const { last } = await startedHost();
+    vi.advanceTimersByTime(ms("25 seconds"));
+    last().answerPings();
+    expect(leavePingsUnanswered(last())).toBe("30s");
+  });
+
+  it("kills a host at 30 s where the system does not say what CPU it used", async () => {
+    const { last } = await startedHost();
+    last().cpuShare = undefined;
+    expect(leavePingsUnanswered(last())).toBe("30s");
   });
 
   it("pings no host before its workspace has started", () => {

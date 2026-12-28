@@ -444,7 +444,7 @@ export async function recordHostCrash({
     kind: "crash",
     lastAt: Date.now(),
     title:
-      reason === "unresponsive"
+      reason === "unresponsive" || reason === "waited-too-long"
         ? `${APP_NAME} stopped responding`
         : `${APP_NAME} ran into a problem (${ended})`,
     version: app.getVersion(),

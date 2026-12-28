@@ -41,6 +41,22 @@ const NEVER_RETRIED: readonly string[] = [
   "start-timeout",
 ];
 
+/**
+ * The most CPU a host leaving a ping unanswered can use and still be taken
+ * for one that waits, as a share of one core: on a network disk whose server
+ * is gone, or its memory being read back. A loop uses a core whole, or what
+ * a loaded computer has left for it.
+ */
+const WAITING_CPU_SHARE = 0.1;
+
+/**
+ * How many pings in a row main lets go by with one unanswered before it
+ * kills a host that only waits, as `waited-too-long`: 5 minutes at one every
+ * `HOST_PING_EVERY_MS`. Such a wait often ends on its own, and a kill cuts
+ * off every chat's turn.
+ */
+const WAITING_PINGS_LIMIT = 60;
+
 /** How long the quit waits for the host to exit once asked, before killing it. */
 export const HOST_SHUTDOWN_WAIT_MS = ms("1 second");
 
@@ -139,7 +155,8 @@ export interface SupervisedEnd extends HostEnd {
 /**
  * Keeps one workspace's host process running: starts it as the next run,
  * says `hello` with the nonce its port was granted with and the run, pings
- * a started workspace and kills one that stops answering, starts it again
+ * a started workspace and kills one that stops answering (sooner where it is
+ * busy than where it only waits, `WAITING_CPU_SHARE`), starts it again
  * when it ends on its own (at most `HOST_RESTART_LIMIT` times within
  * `RESTART_WINDOW_MS`, never after an end in `NEVER_RETRIED`), and at the
  * quit asks it to shut down, waits a bounded time and kills it.
@@ -148,6 +165,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   readonly #build: string;
   readonly #connect: (start: { nonce: string; run: number }) => C;
   #connection: C | undefined;
+  readonly #cpuSeconds: (pid: number) => number | undefined;
   /** When each host that ended on its own ended, within `RESTART_WINDOW_MS`. */
   #endedAt: number[] = [];
   /** Why the supervisor gave up on the host for the rest of the app's run (`giveUp`). */
@@ -181,6 +199,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   constructor({
     build,
     connect,
+    cpuSeconds,
     log,
     makeNonce = randomUUID,
     onPing,
@@ -191,6 +210,12 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     build: string;
     /** Starts a host process as `run` and grants it a control port with `nonce`. */
     connect: (start: { nonce: string; run: number }) => C;
+    /**
+     * The CPU time the process `pid` has used since it started, in seconds;
+     * nothing where the system does not say, which reads as a busy host.
+     * Asked only while a ping goes unanswered.
+     */
+    cpuSeconds: (pid: number) => number | undefined;
     log: { info: (line: string) => void; warn: (line: string) => void };
     makeNonce?: () => string;
     /** Told each answer to `ping` that parses. */
@@ -213,6 +238,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   }) {
     this.#build = build;
     this.#connect = connect;
+    this.#cpuSeconds = cpuSeconds;
     this.#log = log;
     this.#makeNonce = makeNonce;
     this.#onPing = onPing;
@@ -258,7 +284,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
         `Workspace process${pid === undefined ? "" : ` ${pid}`} ${why}`,
       );
       endedFor =
-        reason === "unresponsive"
+        reason === "unresponsive" || reason === "waited-too-long"
           ? (this.#seamOf(connection) ?? reason)
           : reason;
       connection.kill();
@@ -284,6 +310,21 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       /** The ping sent and not answered yet. */
       let waiting = false;
       let unanswered = 0;
+      /** How many of those the host was busy through, or may have been. */
+      let busy = 0;
+      /** The host's CPU time as the last unanswered ping found it. */
+      let cpu: { at: number; seconds: number | undefined } | undefined;
+      /** Whether the host used next to no CPU since the last unanswered ping. */
+      const onlyWaited = () => {
+        const before = cpu;
+        cpu = { at: performance.now(), seconds: this.#cpuSeconds(pid) };
+        return (
+          before?.seconds !== undefined &&
+          cpu.seconds !== undefined &&
+          (cpu.seconds - before.seconds) * 1000 <
+            WAITING_CPU_SHARE * (cpu.at - before.at)
+        );
+      };
       this.#heartbeat = setInterval(() => {
         if (endedFor) {
           return;
@@ -298,6 +339,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
               );
             }
             unanswered = 0;
+            busy = 0;
+            cpu = undefined;
             const ping =
               "result" in message
                 ? HostPingSchema.safeParse(message.result)
@@ -314,12 +357,27 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
           return;
         }
         unanswered++;
-        if (unanswered >= HOST_UNANSWERED_PINGS_LIMIT) {
-          refuse(
-            "unresponsive",
-            `answered no ping in ${ms(HOST_UNANSWERED_PINGS_LIMIT * HOST_PING_EVERY_MS)}; killing it`,
-          );
+        // The first has nothing to measure from, so it counts as busy.
+        if (!onlyWaited()) {
+          busy++;
         }
+        if (busy < HOST_UNANSWERED_PINGS_LIMIT) {
+          if (unanswered >= WAITING_PINGS_LIMIT) {
+            refuse(
+              "waited-too-long",
+              `answered no ping in ${ms(WAITING_PINGS_LIMIT * HOST_PING_EVERY_MS)}, for most of it using next to no CPU; killing it`,
+            );
+          } else if (unanswered === HOST_UNANSWERED_PINGS_LIMIT) {
+            this.#log.warn(
+              `Workspace process ${pid} answered no ping in ${ms(HOST_UNANSWERED_PINGS_LIMIT * HOST_PING_EVERY_MS)}, using next to no CPU; leaving it up to ${ms(WAITING_PINGS_LIMIT * HOST_PING_EVERY_MS)}`,
+            );
+          }
+          return;
+        }
+        refuse(
+          "unresponsive",
+          `answered no ping in ${ms(unanswered * HOST_PING_EVERY_MS)}; killing it`,
+        );
       }, HOST_PING_EVERY_MS);
       this.#heartbeat.unref();
     };
@@ -639,6 +697,15 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       const delay = this.#restartDelaysMs[0] ?? 0;
       this.#log.info(
         `${which} ended (${how}) by a development seam; starting it again in ${ms(delay)}`,
+      );
+      this.#startAgainIn(delay, tell);
+      return;
+    }
+    // What it waited for was outside it, so no run is to blame.
+    if (end.reason === "waited-too-long") {
+      const delay = this.#restartDelaysMs[0] ?? 0;
+      this.#log.info(
+        `${which} ended (${how}); starting it again in ${ms(delay)}, counted toward no limit`,
       );
       this.#startAgainIn(delay, tell);
       return;

@@ -588,6 +588,14 @@ describe("Studio Smoke Test", () => {
         const address = pageServer.address();
         const pageUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/`;
         await seedRestoreState(userData, pageUrl);
+        // The windows as main records them, the one in front last.
+        const openWindows = async () =>
+          (
+            await readJson(
+              path.join(keptDir, "window-state.json"),
+              z.object({ openIds: z.array(z.string()) }),
+            )
+          )?.openIds;
         const executablePath = await resolveExecutablePath(distPath);
         let app: LaunchedApp | undefined;
         try {
@@ -610,12 +618,7 @@ describe("Studio Smoke Test", () => {
             await expect
               .poll(
                 async () => [
-                  (
-                    await readJson(
-                      path.join(keptDir, "window-state.json"),
-                      z.object({ openIds: z.array(z.string()) }),
-                    )
-                  )?.openIds,
+                  await openWindows(),
                   (
                     await readJson(
                       path.join(keptDir, "groups.json"),
@@ -648,21 +651,6 @@ describe("Studio Smoke Test", () => {
           await expect
             .poll(() => lookOf(second.b), { timeout: 30_000 })
             .toEqual(SEEDED.b.look);
-          // Main's own order of the windows, front first.
-          expect(
-            z
-              .array(
-                z.object({
-                  groups: z.array(z.string()),
-                  shown: z.string().optional(),
-                }),
-              )
-              .parse(await debugRpc(second.a, "window.tabGroupsByWindow"))
-              .map(({ groups, shown }) => ({ groups, shown })),
-          ).toEqual([
-            { groups: [GROUPS.a1, GROUPS.a2], shown: GROUPS.a1 },
-            { groups: [GROUPS.b1], shown: GROUPS.b1 },
-          ]);
 
           const problems = async () =>
             (
@@ -689,6 +677,9 @@ describe("Studio Smoke Test", () => {
           }
           await endApp(app, "SIGTERM");
           app = undefined;
+          // Recorded anew as each window came up, so read once this launch
+          // is over: A is in front again.
+          expect(await openWindows()).toEqual(["wb", "app"]);
         } catch (error) {
           // The app logs to its file alone here, and its userData goes with
           // the test: the end of the log says what it was busy with.

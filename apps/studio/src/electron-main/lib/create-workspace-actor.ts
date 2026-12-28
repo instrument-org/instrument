@@ -24,6 +24,7 @@ import {
   browserSites,
 } from "@/electron-main/browser-view/browser-sites";
 import { approximateLocation } from "@/electron-main/platform-api/location";
+import { preferredAcceptLanguage } from "@/electron-main/lib/user-agent";
 import {
   leavePagesForQuit,
   pageDialogs,
@@ -369,6 +370,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       maySuggestNextMessage: () =>
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
+      acceptLanguage: preferredAcceptLanguage,
       mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
       runScheduledChat: runScheduledChatNow,
       readBrowserSites: browserSites,

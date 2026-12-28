@@ -594,6 +594,12 @@ export interface WorkspaceConfig {
    */
   approximateLocation?: () => Promise<ApproximateLocation | undefined>;
   /**
+   * The person's languages as the in-app browser's `Accept-Language` gives
+   * them, for the requests `web_fetch` makes. Absent where no app is behind
+   * the workspace, which asks for US English.
+   */
+  acceptLanguage?: () => string;
+  /**
    * Whether the in-app browser keeps anything for the sites of these
    * addresses (a cookie, session ones included, Local Storage or IndexedDB),
    * where any sign-in to them would be. Absent where no app is behind the

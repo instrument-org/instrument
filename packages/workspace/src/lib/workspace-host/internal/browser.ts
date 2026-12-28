@@ -1,5 +1,4 @@
 import { base } from "../../../rpc/base";
-import { pageReading } from "../../../machines/window-browser";
 import { agentDownloadsFolders } from "../../chat/page-downloads";
 import { onTabActsChange } from "../../tab-activity";
 import { mapChanges } from "../map-changes";
@@ -21,10 +20,4 @@ export const browser = {
       }),
     ),
   },
-  /**
-   * Where this process's clocks have every page and what they read of it
-   * (`pageReading`), for main to compare with its own; nothing before the
-   * workspace runs.
-   */
-  pageReading: base.handler(() => pageReading()),
 };

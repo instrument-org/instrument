@@ -20,17 +20,11 @@ import {
 import { type WorkspaceServerParentEvent } from "../logic/server/types";
 import { sessionMachine, type SessionActorRef } from "../machines/session";
 import { type StopReason } from "../machines/execute-tool-call";
-import {
-  type WindowBrowserActorRef,
-  windowBrowserLogic,
-} from "../machines/window-browser";
 import { type ChatId } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StoreId } from "../schemas/store-id";
-import { type BrowserTargetId } from "../types";
 import { registerActivityTelemetry } from "./activity/register-activity-telemetry";
-import { isDrivenByWorkingAgent } from "./chat/driven-tabs";
 import { chatDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
@@ -67,10 +61,9 @@ function startOwned<T extends AnyActorRef>(ref: T): T {
 
 /**
  * The workspace this process runs: each chat's live session actors, the
- * chats on their way to the Trash, the lifetime of the window's browser
- * guests, and the loopback server. Built once on the services its process
- * built and the places it installed (`startWorkspace`); building it installs
- * this device's chat records and the activity telemetry.
+ * chats on their way to the Trash, and the loopback server. Built once on the
+ * services its process built and the places it installed (`startWorkspace`);
+ * building it installs this device's chat records and the activity telemetry.
  *
  * What a caller asks of it runs one call at a time, in the order asked. A
  * call made while another is running waits for it to finish: a session
@@ -92,9 +85,6 @@ export class Workspace {
     new Map();
   #started = false;
   #stopped = false;
-  // The lifetime of the window's browser guests, for as long as the
-  // workspace runs.
-  readonly #windowBrowserRef: WindowBrowserActorRef;
   readonly #workspaceServerRef: WorkspaceServerActorRef;
 
   constructor(
@@ -140,14 +130,6 @@ export class Workspace {
     setClaudeReplayProblemReporter((problem) => {
       void reportClaudeReplayProblem(problem).catch(report);
     });
-    this.#windowBrowserRef = createActor(windowBrowserLogic, {
-      input: {
-        browser: services.browser,
-        isDrivenByWorkingAgent: (targetId) =>
-          isDrivenByWorkingAgent(this, targetId),
-      },
-      ...(inspect && { inspect }),
-    });
     this.#workspaceServerRef = createActor(workspaceServerLogic, {
       input: {
         aiGatewayApp: input.aiGatewayApp,
@@ -177,12 +159,11 @@ export class Workspace {
     return this.#sessionRefsByChatId;
   }
 
-  /** Starts the browser's lifetime and the server, then the calls made before. */
+  /** Starts the server, then the calls made before. */
   start(): void {
     if (this.#started || this.#stopped) {
       return;
     }
-    startOwned(this.#windowBrowserRef);
     startOwned(this.#workspaceServerRef);
     this.#started = true;
     this.#runPending();
@@ -195,23 +176,12 @@ export class Workspace {
     }
     this.#stopped = true;
     this.#pending = [];
-    this.#windowBrowserRef.stop();
     this.#workspaceServerRef.stop();
     for (const refs of this.#sessionRefsByChatId.values()) {
       for (const ref of refs) {
         ref.stop();
       }
     }
-  }
-
-  /** A tab's page is drawn, so it stays awake (`acquireVisible`). */
-  acquireBrowserPresence(targetId: BrowserTargetId): void {
-    this.#enqueue(() => {
-      this.#windowBrowserRef.send({
-        type: "acquireVisible",
-        value: { targetId },
-      });
-    });
   }
 
   /**
@@ -277,24 +247,6 @@ export class Workspace {
       // A task's turn this ends must not write into the chat being trashed
       // or start its turn.
       this.#stopSessions({ id, notice: { by: "person", wakesChat: false } });
-    });
-  }
-
-  // A tab opened from the window and one an agent sends a command to both
-  // reach the browser's lifetime here, which records the guest once.
-  registerBrowserTarget(targetId: BrowserTargetId): void {
-    this.#enqueue(() => {
-      this.#registerBrowserTarget(targetId);
-    });
-  }
-
-  /** A tab's page is no longer drawn (`releaseVisible`). */
-  releaseBrowserPresence(targetId: BrowserTargetId): void {
-    this.#enqueue(() => {
-      this.#windowBrowserRef.send({
-        type: "releaseVisible",
-        value: { targetId },
-      });
     });
   }
 
@@ -379,18 +331,7 @@ export class Workspace {
         console.log(`Workspace server started on port ${event.value.port}`);
         break;
       }
-      case "workspaceServer.updateCdpHeartbeat": {
-        this.#registerBrowserTarget(event.value.targetId);
-        break;
-      }
     }
-  }
-
-  #registerBrowserTarget(targetId: BrowserTargetId): void {
-    this.#windowBrowserRef.send({
-      type: "registerTarget",
-      value: { targetId },
-    });
   }
 
   // A call that throws is reported and the next one runs, so no caller of

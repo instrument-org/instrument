@@ -20,7 +20,6 @@ import {
   BrowserTargetIdSchema,
   type JudgedDocument,
 } from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
 import {
   createLocalFileGate,
   openTargetSession,
@@ -240,7 +239,6 @@ describe("openTargetSession on a local page", () => {
       sessionId: `session-${target}`,
       targetId: target,
       browser,
-      workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     let nextId = 0;
     const command = async (
@@ -1040,7 +1038,6 @@ describe("openTargetSession with a frame in a process of its own", () => {
       sessionId: "page-session",
       targetId: target,
       browser,
-      workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     let nextId = 0;
     const command = async (

@@ -20,8 +20,7 @@ import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
 import { ownWorkFolder, workDir } from "./work-dir";
 import { listChildTasks } from "./chat/children";
-import { type ChatTabsOptions } from "./chat/chat-page-tabs";
-import { closeChatTabs } from "./chat/tab-cap";
+import { closeChatTabs, type SeenTabsOptions } from "./chat/tab-cap";
 import { forgetSessions } from "./tab-activity";
 import { STOP_FAILSAFE_MS } from "./chat/stop-failsafe";
 import { report } from "./reporter";
@@ -67,7 +66,7 @@ export async function trashChat({
   tabHost,
   trash,
   workspace,
-}: Omit<ChatTabsOptions, "chatId"> & {
+}: Omit<SeenTabsOptions, "chatId"> & {
   id: ChatId;
   trash: WorkspaceTrash;
   workspace: Workspace;

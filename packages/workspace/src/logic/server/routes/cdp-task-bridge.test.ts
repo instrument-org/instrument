@@ -34,7 +34,6 @@ import {
   type BrowserTargetId,
   browserTargetOf,
 } from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
 import { type TabHost } from "../../../lib/tab-host";
 import { createMockServices } from "../../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../../test/helpers/stub-browser-config";
@@ -292,8 +291,6 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     clientWs: ws as unknown as WebSocket,
     sessionId,
     tabHost,
-    workspace,
-    workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
   });
 
   let nextId = 0;

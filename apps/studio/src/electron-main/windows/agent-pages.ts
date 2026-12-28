@@ -271,11 +271,7 @@ function agentPopupPlace(
     } else {
       openBehindTab({ ...chatTab, openedBy: chatId }, popup);
     }
-    notePageOpenedTab(opener, {
-      ...(chatTab === undefined ? { noTab: true as const } : {}),
-      tabId,
-      url,
-    });
+    notePageOpenedTab(opener, { tabId, url });
   };
 }
 

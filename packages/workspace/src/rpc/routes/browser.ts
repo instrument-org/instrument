@@ -1,6 +1,5 @@
 import { eventIterator } from "@orpc/server";
 import { isEqual } from "radashi";
-import invariant from "tiny-invariant";
 import { z } from "zod";
 
 import {
@@ -16,45 +15,6 @@ import { type BrowserTargetId, BrowserTargetIdSchema } from "../../types";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
-
-const PresenceSchema = z.object({ active: z.literal(true) });
-
-/**
- * A hold, not a query: subscribing says the tab's page is drawn and aborting
- * says it left the screen, so the subscription's lifetime is the whole
- * payload. A tab with no hold starts its clock, and its guest is discarded
- * when the clock runs out (see `windowBrowserLogic`). The client holds one
- * for each page it draws and only while it draws it.
- *
- * The yielded value carries nothing, so the caller subscribes and ignores the
- * result. That is correct here and would be a bug on anything else under `live`.
- */
-const presence = base
-  .input(z.object({ targetId: BrowserTargetIdSchema }))
-  .output(eventIterator(PresenceSchema))
-  .handler(async function* ({ context, input, signal }) {
-    invariant(signal, "presence subscription requires an AbortSignal");
-    context.services.workspace.acquireBrowserPresence(input.targetId);
-
-    try {
-      yield { active: true as const };
-      await new Promise<void>((resolve) => {
-        if (signal.aborted) {
-          resolve();
-          return;
-        }
-        signal.addEventListener(
-          "abort",
-          () => {
-            resolve();
-          },
-          { once: true },
-        );
-      });
-    } finally {
-      context.services.workspace.releaseBrowserPresence(input.targetId);
-    }
-  });
 
 /**
  * What agents are doing in the guests, every guest at once, so a window
@@ -212,7 +172,6 @@ export const browser = {
   live: {
     agentActivity,
     inUse,
-    presence,
   },
   showPage,
 };

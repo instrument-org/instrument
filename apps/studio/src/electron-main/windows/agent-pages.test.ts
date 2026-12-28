@@ -463,7 +463,6 @@ describe("what an agent's page opens", () => {
       {
         by,
         from: opener,
-        noTab: true,
         tabId: popup,
         type: "notePageOpenedTab",
         url: URL_AT,

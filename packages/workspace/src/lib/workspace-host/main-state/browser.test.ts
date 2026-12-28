@@ -53,9 +53,8 @@ const gone = BrowserTargetIdSchema.parse("tab_00000000016666666666666666");
 const partitionDir = path.resolve("/profiles/one") as AbsolutePath;
 
 /**
- * Main's browser views, as the browser-view manager answers for them: a
- * page awake, edited and making sound, a popup asleep and busy, and a
- * spare with no page yet.
+ * Main's browser views, as main answers for them: a page awake, drawn and
+ * making sound, one asleep out of sight, and a spare with no page yet.
  */
 function managerLike(): {
   browser: BrowserConfig;
@@ -78,10 +77,12 @@ function managerLike(): {
           ? null
           : { cpuPercent: 4, memoryBytes: 2048, sharedWith: [] },
       isGuestAsleep: (targetId) => targetId === asleep,
-      isGuestBusy: (targetId) => targetId === asleep,
-      isGuestEdited: (targetId) => targetId === awake,
-      isGuestPopup: (targetId) => targetId === asleep,
-      pageTabCount: () => 2,
+      pageSight: (targetId) =>
+        targetId === awake
+          ? { drawn: true }
+          : targetId === asleep
+            ? { drawn: false, leftAloneAt: 1_600_000 }
+            : undefined,
       personInputAt: (targetId) => (targetId === awake ? 1_700_000 : undefined),
       tabsWithSoundNews: () => [awake],
     },
@@ -90,7 +91,7 @@ function managerLike(): {
 }
 
 describe("the host's copy of main's browser views", () => {
-  it("answers each synchronous read as the browser-view manager does", () => {
+  it("answers each synchronous read as main does", () => {
     const main = managerLike();
     const state =
       createSnapshot<ReturnType<typeof browserStateOf>>("Main's state");
@@ -102,25 +103,20 @@ describe("the host's copy of main's browser views", () => {
       expect({
         address: host.getTargetAddress(targetId),
         asleep: host.isGuestAsleep(targetId),
-        busy: host.isGuestBusy(targetId),
         cost: host.guestCost(targetId),
-        edited: host.isGuestEdited(targetId),
         meta: host.getTargetMeta(targetId),
-        popup: host.isGuestPopup(targetId),
         personInputAt: host.personInputAt(targetId),
+        sight: host.pageSight(targetId),
       }).toEqual({
         address: main.browser.getTargetAddress(targetId),
         asleep: main.browser.isGuestAsleep(targetId),
-        busy: main.browser.isGuestBusy(targetId),
         cost: main.browser.guestCost(targetId),
-        edited: main.browser.isGuestEdited(targetId),
         meta: main.browser.getTargetMeta(targetId),
-        popup: main.browser.isGuestPopup(targetId),
         personInputAt: main.browser.personInputAt(targetId),
+        sight: main.browser.pageSight(targetId),
       });
     }
     expect(host.tabsWithSoundNews()).toEqual(main.browser.tabsWithSoundNews());
-    expect(host.pageTabCount?.()).toBe(main.browser.pageTabCount?.());
   });
 
   it("has a guest main made in the host's copy once main's answer to opening its page resolves", async () => {

@@ -27,11 +27,11 @@ export const workspaceServerLogic = fromCallback<
     parentRef: WorkspaceServerParentRef;
     services: Pick<
       WorkspaceServices,
-      "browser" | "hosted" | "models" | "tabHost" | "workspace"
+      "browser" | "hosted" | "models" | "tabHost"
     >;
   }
 >(({ input }) => {
-  const { browser, hosted, models, tabHost, workspace } = input.services;
+  const { browser, hosted, models, tabHost } = input.services;
   setAIGatewayFetch(
     aiGatewayFetchOf({ aiGatewayApp: input.aiGatewayApp, hosted, models }),
   );
@@ -62,8 +62,6 @@ export const workspaceServerLogic = fromCallback<
         browser,
         server: startedServer,
         tabHost,
-        workspace,
-        workspaceRef: input.parentRef,
       });
 
       input.parentRef.send({

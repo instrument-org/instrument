@@ -30,7 +30,6 @@ import {
   type JudgedDocument,
   type BrowserConfig,
 } from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
 import {
   emptyLeftOnPage,
   frameAutoAttach,
@@ -380,7 +379,6 @@ export function openTargetSession({
   send,
   sessionId,
   targetId,
-  workspaceRef,
 }: {
   browser: BrowserConfig;
   onDetach: () => void;
@@ -392,19 +390,10 @@ export function openTargetSession({
   send: (payload: CdpEventFrame | CdpResponse) => void;
   sessionId: string;
   targetId: BrowserTargetId;
-  workspaceRef: WorkspaceServerParentRef;
 }): TargetSession {
   let unsubscribe: (() => void) | null = null;
 
-  // Make the page known to the browser's lifetime as the agent connects.
-  // Missing meta means the target was already destroyed; skip.
   const hasTarget = browser.getTargetMeta(targetId) !== null;
-  if (hasTarget) {
-    workspaceRef.send({
-      type: "workspaceServer.updateCdpHeartbeat",
-      value: { targetId },
-    });
-  }
 
   // Gates a held `Page.navigate` response on the main frame's load (see the
   // command handler).
@@ -853,15 +842,10 @@ export function openTargetSession({
       return;
     }
 
-    // Real inbound command from agent-browser: count it as agent activity and
-    // make the page known to the browser's lifetime. The agent is the only
-    // writer on this page so this matches real agent command rate without
-    // throttling.
+    // Real inbound command from agent-browser: count it as agent activity.
+    // The agent is the only writer on this page so this matches real agent
+    // command rate without throttling.
     if (browser.getTargetMeta(targetId)) {
-      workspaceRef.send({
-        type: "workspaceServer.updateCdpHeartbeat",
-        value: { targetId },
-      });
       noteBrowserAgentActivity(targetId);
     }
 

@@ -92,8 +92,6 @@ export interface BrowserConfig {
     ) => Promise<Uint8Array>;
     release: (targetId: BrowserTargetId) => void;
   };
-  /** Closes a tab's guest while its tab stays, to come back as it is next shown. A page a window shows is kept. */
-  discardTarget: (targetId: BrowserTargetId) => Promise<void>;
   /**
    * The address the page in the target is at, moves a web page made without
    * loading another document included; undefined for a target with no live
@@ -173,36 +171,18 @@ export interface BrowserConfig {
   zoomOutForAgent?: (targetId: BrowserTargetId) => Promise<number | undefined>;
   /**
    * How short the system is of memory, by its own account, read when asked.
-   * Unset where there is no system to read, as in tests, and pages then
-   * close on their clocks alone.
+   * Unset where there is no system to read, as in tests.
    */
   memoryLevel?: () => Promise<MemoryLevel>;
-  /**
-   * How many page tabs are kept across every group and window, a discarded
-   * page's included, for the lines logged as pages are discarded and come
-   * back. Unset where there are no tabs, as in tests.
-   */
-  pageTabCount?: () => number;
-  /** Whether the guest is asleep (`sleepGuest`), until a command or the window showing it wakes it. */
+  /** Whether the guest is asleep, drawing nothing, until a command or the window showing it wakes it. */
   isGuestAsleep: (targetId: BrowserTargetId) => boolean;
   /**
-   * Whether a person entered something into the guest's page since it
-   * loaded: typed, pasted, dictated or picked. Unloading the page would lose
-   * it, so such a page keeps its guest out of sight, asleep.
+   * Whether a window draws the page, and since when one that none does has
+   * been left alone: since it left the screen or an agent last worked in it,
+   * whichever came later, in ms since the epoch. Undefined for a page with no
+   * guest up.
    */
-  isGuestEdited: (targetId: BrowserTargetId) => boolean;
-  /**
-   * Whether the guest is the window a page opened, shown as a tab. Loaded
-   * again it would have no link to the page that opened it, so it keeps its
-   * guest out of sight, asleep.
-   */
-  isGuestPopup: (targetId: BrowserTargetId) => boolean;
-  /**
-   * Whether the guest is in the middle of something its page cannot get
-   * back after a reload: playing sound, downloading, in a call on the
-   * microphone or camera, or open in DevTools.
-   */
-  isGuestBusy: (targetId: BrowserTargetId) => boolean;
+  pageSight: (targetId: BrowserTargetId) => PageSight | undefined;
   listTargets: () => Promise<BrowserTarget[]>;
   /**
    * Whether ads and trackers are blocked in the tabs an agent drives: off
@@ -256,13 +236,6 @@ export interface BrowserConfig {
     judged?: JudgedDocument,
   ): Promise<unknown>;
   /**
-   * Stops a guest drawing while no slot shows it: no frames, no animation
-   * frames, throttled timers, its page kept as it is. The next command sent to
-   * it, or the window showing it, wakes it. Ignored for a guest the window
-   * shows, in HTML full screen, being recorded, or busy (`isGuestBusy`).
-   */
-  sleepGuest: (targetId: BrowserTargetId) => void;
-  /**
    * The folders on this computer the agent driving a guest can read, or null
    * once no agent is connected. While they are set, a page the agent can read
    * may not take the tab to a file outside them (a link, a script setting
@@ -286,6 +259,9 @@ export interface BrowserConfig {
     options?: { documents?: boolean; titles?: boolean },
   ) => Promise<AsyncIterable<BrowserEvent>>;
 }
+
+/** Whether a window draws a page, and since when one out of sight has been left alone (`BrowserConfig.pageSight`). */
+export type PageSight = { drawn: false; leftAloneAt: number } | { drawn: true };
 
 /** The document of a guest's main frame a command was judged against; `url` absent for none. */
 export interface JudgedDocument {

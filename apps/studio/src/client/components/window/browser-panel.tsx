@@ -1241,12 +1241,6 @@ export function BrowserPanel({
  */
 function PageLease({ targetId }: { targetId: BrowserTargetId }) {
   useQuery(
-    rpcClient.workspace.browser.live.presence.experimental_liveOptions({
-      input: { targetId },
-    }),
-  );
-  // Main keeps the same clocks beside the workspace's (`page-clocks.ts`).
-  useQuery(
     rpcClient.browser.live.presence.experimental_liveOptions({
       input: { targetId },
     }),

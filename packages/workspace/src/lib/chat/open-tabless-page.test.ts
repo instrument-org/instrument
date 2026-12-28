@@ -18,10 +18,8 @@ import {
   openTablessPage,
   whenPageKept,
 } from "./open-tabless-page";
-import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const browser = createStubBrowserConfig();
-const workspace = recordingWorkspace();
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
 vi.mock(import("./chat-tabs"), async (importOriginal) => ({
@@ -86,7 +84,7 @@ describe("a page a session opens with no tab", () => {
     const { asks, tabHost } = appPages();
     const sessionId = StoreId.newSessionId();
 
-    const page = { browser, chatId, sessionId, tabHost, url, workspace };
+    const page = { browser, chatId, sessionId, tabHost, url };
     const first = openTablessPage(page);
     const second = openTablessPage(page);
 
@@ -121,7 +119,7 @@ describe("a page a session opens with no tab", () => {
       const finished = isCommand
         ? endOpensWith(sessionId, stop.signal)
         : undefined;
-      const page = { browser, chatId, sessionId, tabHost, url, workspace };
+      const page = { browser, chatId, sessionId, tabHost, url };
       const came = openTablessPage({
         ...page,
         signal: isCommand ? undefined : stop.signal,
@@ -155,7 +153,7 @@ it("tells what waits for a blank page as the app keeps it, once it is a tab its 
   const kept = new Promise<void>((resolve) => {
     whenPageKept(tabId, resolve);
   });
-  notePageKept({ browser, by, tabHost, tabId, workspace });
+  notePageKept({ browser, by, tabHost, tabId });
   await kept;
 
   expect(opened).toEqual([{ id: tabId, session: by.sessionId }]);

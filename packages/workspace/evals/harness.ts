@@ -146,7 +146,6 @@ import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
 import { type ApproximateLocation } from "../src/schemas/approximate-location";
-import { BrowserTargetIdSchema } from "../src/types";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
@@ -1260,6 +1259,14 @@ export async function buildEvalWorkspace(
         ? {}
         : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
     };
+    // No window, so a task starts a browser of its own; the stand-in
+    // answers for the window's tabs the conversation names.
+    const evalBrowser = sharedChrome
+      ? sharedChrome.browser(createStubBrowserConfig())
+      : standInWindow.browser({
+          ...createStubBrowserConfig(),
+          hasNoWindow: true,
+        });
     const { services, telemetry } = await throughMain({
       telemetry: {
         captureException: (...args: unknown[]) => {
@@ -1268,14 +1275,17 @@ export async function buildEvalWorkspace(
       },
       services: servicesOf({
         apps: appsConfig,
-        // No window, so a task starts a browser of its own; the stand-in
-        // answers for the window's tabs the conversation names.
-        browser: sharedChrome
-          ? sharedChrome.browser(createStubBrowserConfig())
-          : standInWindow.browser({
-              ...createStubBrowserConfig(),
-              hasNoWindow: true,
-            }),
+        browser: {
+          ...evalBrowser,
+          pageSight: (targetId) =>
+            evalBrowser.getTargetMeta(targetId) === null
+              ? undefined
+              : standInWindow.isDrawn(targetId)
+                ? { drawn: true }
+                : // Out of sight since the run began: only an agent's own
+                  // work tells one apart from another.
+                  { drawn: false, leftAloneAt: 0 },
+        },
         hosted: { webSearch: platformSearchClient() },
         models: {
           getAIProviderConfigs: () => providerConfigs,
@@ -1569,13 +1579,7 @@ export async function runEvals(
           await evalCase.setup?.();
           // After setup, so a tab can be at an address the setup serves.
           standInWindow.seed(evalCase.viewing);
-          // Drawn, as a page shown beside the chat is, for what an agent
-          // is told only of a page on screen.
-          for (const shown of await standInWindow.lay(evalCase.layout)) {
-            workspace.acquireBrowserPresence(
-              BrowserTargetIdSchema.parse(shown),
-            );
-          }
+          await standInWindow.lay(evalCase.layout);
           if (evalCase.actions) {
             writeActions(evalCase.actions, { sentAt: Date.now() });
           }

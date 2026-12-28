@@ -10,7 +10,6 @@ import { type BrowserConfig, type BrowserEvent } from "../../types";
  */
 export function createStubBrowserConfig(): BrowserConfig {
   return {
-    discardTarget: () => Promise.resolve(),
     contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
     tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],
@@ -20,9 +19,8 @@ export function createStubBrowserConfig(): BrowserConfig {
     guestCost: () => null,
     isGuestAsleep: () => false,
     personInputAt: () => undefined,
-    isGuestBusy: () => false,
-    isGuestEdited: () => false,
-    isGuestPopup: () => false,
+    // No guest is ever live here, so none has a page to draw.
+    pageSight: () => undefined,
     getTargetAddress: (): string | undefined => {
       // No guest is ever live here, so there is no address to report.
       return;
@@ -33,7 +31,6 @@ export function createStubBrowserConfig(): BrowserConfig {
     whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
     setAgentFileRoots: () => Promise.resolve(),
-    sleepGuest: noop,
     events: (_targetId, signal) =>
       Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
   };

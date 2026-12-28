@@ -39,7 +39,6 @@ export function browserFromMain(
       },
     },
     contentBlocking: browser.contentBlocking,
-    discardTarget: browser.discardTarget,
     events: async (targetId, signal, options) => {
       try {
         return untilAborted(
@@ -59,9 +58,6 @@ export function browserFromMain(
     listTargets: browser.listTargets,
     sendCommand: browser.sendCommand,
     setAgentFileRoots: browser.setAgentFileRoots,
-    sleepGuest: (...args) => {
-      void browser.sleepGuest(...args);
-    },
     tabSound: browser.tabSound,
     takeTabSoundNews: browser.takeTabSoundNews,
     whenTargetDestroyed: (targetId, signal) =>

@@ -112,10 +112,10 @@ export function notePersonUsedTab(
   });
 }
 
-/** A page asked for a window of its own, which the app opened as the tab `tabId`, or keeps with no tab (`noTab`). */
+/** A page asked for a window of its own, which the app opened as the tab `tabId`, or keeps with no tab. */
 export function notePageOpenedTab(
   from: BrowserTargetId,
-  opened: { noTab?: true; tabId: string; url: string },
+  opened: { tabId: string; url: string },
 ): void {
   const by = sessionOfPage(from)?.by;
   postToHost({

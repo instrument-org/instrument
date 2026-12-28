@@ -6,11 +6,7 @@ import { WebSocket } from "ws";
 import { type BrowserConfig } from "../../../types";
 import { cdpBridgeUrl } from "../cdp-bridge-path";
 import { CDP_BASE_PATH } from "../constants";
-import { type WorkspaceServerParentRef } from "../types";
 import { setupCdpWebSocketBridge } from "./cdp-sockets";
-import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
-
-const workspace = recordingWorkspace();
 
 const handled = vi.hoisted(() => ({
   task: [] as { sessionId: string; chatId: string }[],
@@ -36,8 +32,6 @@ beforeEach(async () => {
     browser: {} as BrowserConfig,
     server,
     tabHost: {},
-    workspace,
-    workspaceRef: {} as WorkspaceServerParentRef,
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);

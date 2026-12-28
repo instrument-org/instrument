@@ -5,7 +5,7 @@ import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { noteTabCommand } from "../tab-activity";
 import { tabHolders } from "./chat-tabs";
-import { chatWorkingIn, isDrivenByWorkingAgent } from "./driven-tabs";
+import { chatWorkingIn, pagesWorkedIn } from "./driven-tabs";
 import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
@@ -80,6 +80,6 @@ describe("a task at work in a tab on an HTML file whose page changed", () => {
     await holders();
 
     expect(chatWorkingIn(workspace, next)).toBe(CHAT);
-    expect(isDrivenByWorkingAgent(workspace, next)).toBe(true);
+    expect(pagesWorkedIn(workspace)).toContain(next);
   });
 });

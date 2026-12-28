@@ -87,8 +87,8 @@ import {
   pageTabNamed,
   tabHolders,
 } from "../chat/chat-tabs";
-import { closeTabsOverCap } from "../chat/tab-cap";
-import { chatTabs, type ChatTabsOptions } from "../chat/chat-page-tabs";
+import { closeTabsOverCap, type SeenTabsOptions } from "../chat/tab-cap";
+import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
 import { type TabHost } from "../tab-host";
 import { pageIsDownloadModelText } from "../../model-text/commands/page-is-download-model-text";
@@ -162,7 +162,7 @@ function renderOutcomes(outcomes: readonly Outcome[]) {
 function chatTabsOptions({
   chatId,
   services: { browser, tabHost },
-}: CapabilityContext): ChatTabsOptions {
+}: CapabilityContext): SeenTabsOptions {
   return { browser, chatId, tabHost };
 }
 
@@ -936,7 +936,6 @@ async function showOne(
       signal: ctx.signal,
       tabHost: ctx.services.tabHost,
       url: target.url,
-      workspace: ctx.services.workspace,
     });
     if ("refused" in opened) {
       return { failed: true, said: opened.refused, target: arg };

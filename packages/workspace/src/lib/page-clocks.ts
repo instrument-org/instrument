@@ -1,9 +1,8 @@
 import ms from "ms";
 import { noop, sift } from "radashi";
 
-import { type BrowserConfig, type BrowserTargetId } from "../types";
+import { type BrowserTargetId, type PageSight } from "../types";
 import {
-  AGENT_PROTECTION_MS,
   clockMs,
   type MemoryLevel,
   nextLookInMs,
@@ -38,42 +37,43 @@ type DiscardReason =
   | "memory-critical"
   | "memory-low";
 
-/** What the clocks know of a tab's page: whether it is drawn, and how long it has left. */
-export interface TabLifetime {
-  /** Whether a page of the window draws it. */
-  drawn: boolean;
-  /** How long it has been off screen, or null while drawn. */
-  hiddenForMs: null | number;
+/** What is true of each page, from where the browser keeps it, read when asked. */
+export interface PageReads {
+  /** Whether the guest is asleep, until a command or the window showing it wakes it. */
+  isGuestAsleep: (targetId: BrowserTargetId) => boolean;
   /**
-   * How long before its page is unloaded unless it is used, or null while
-   * drawn, while it holds something a person entered and for a page's popup.
+   * Whether the guest is in the middle of something its page cannot get
+   * back after a reload: playing sound, downloading, in a call on the
+   * microphone or camera, or open in DevTools.
    */
-  unloadsInMs: null | number;
-}
-
-/** Where every page stands, and what is true of it, at one moment. */
-export interface PageReading {
-  /** The memory level the clocks go by, as last read. */
-  level: MemoryLevel;
-  pages: {
-    /** Of a drawn page, `hiddenForMs` is 0. */
-    facts: PageFacts;
-    state: PageState;
-    targetId: BrowserTargetId;
-  }[];
+  isGuestBusy: (targetId: BrowserTargetId) => boolean;
+  /**
+   * Whether a person entered something into the guest's page since it
+   * loaded: typed, pasted, dictated or picked. Unloading the page would lose
+   * it, so such a page keeps its guest out of sight, asleep.
+   */
+  isGuestEdited: (targetId: BrowserTargetId) => boolean;
+  /**
+   * Whether the guest is the window a page opened, shown as a tab. Loaded
+   * again it would have no link to the page that opened it, so it keeps its
+   * guest out of sight, asleep.
+   */
+  isGuestPopup: (targetId: BrowserTargetId) => boolean;
+  /**
+   * How short the system is of memory, by its own account. Unset in tests
+   * with no system to read, where pages close on their clocks alone.
+   */
+  memoryLevel?: () => Promise<MemoryLevel>;
+  /**
+   * How many page tabs are kept across every group and window, a discarded
+   * page's included, for the lines logged as pages are discarded and come
+   * back.
+   */
+  pageTabCount?: () => number;
 }
 
 export interface PageClocksInput {
-  /** What is true of each page, from where the browser keeps it, read when asked. */
-  browser: Pick<
-    BrowserConfig,
-    | "isGuestAsleep"
-    | "isGuestBusy"
-    | "isGuestEdited"
-    | "isGuestPopup"
-    | "memoryLevel"
-    | "pageTabCount"
-  >;
+  browser: PageReads;
   /** Carries out a close: the page's guest goes and its tab stays. */
   discard: (targetId: BrowserTargetId) => void;
   /** Whether an agent that is working right now drives the tab: a task, or the chat's own conversation. */
@@ -96,13 +96,11 @@ export interface PageClocks {
   acquireVisible: (targetId: BrowserTargetId) => void;
   /** An agent sent the page a command. */
   agentCommand: (targetId: BrowserTargetId) => void;
-  /** A tab's page, or undefined for one that is not followed. */
-  lifetime: (targetId: BrowserTargetId) => TabLifetime | undefined;
-  /** Every page followed, those on their way out included. */
-  reading: () => PageReading;
   /** Follows a page whose guest is up; does nothing for one followed already. */
   register: (targetId: BrowserTargetId) => void;
   releaseVisible: (targetId: BrowserTargetId) => void;
+  /** Whether a page is drawn, and since when one that is not has been left alone; undefined for one that is not followed. */
+  sight: (targetId: BrowserTargetId) => PageSight | undefined;
   /** Ends every timer: nothing is scheduled or carried out after. */
   stop: () => void;
 }
@@ -120,10 +118,14 @@ interface Guest {
         seen: boolean;
         state: PageState;
       };
-  /** When its page last left the screen, or null while drawn. */
+  /** When its page last left the screen, by the system's time; not read while drawn. */
+  hiddenAt: number;
+  /** When its page last left the screen, by `now`, or null while drawn. */
   hiddenSince: null | number;
   /** The next look at it, waiting for when its state might change. */
   lookTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The discard it came back from, until its return is logged. */
+  returned: undefined | { afterMs: number; reason: DiscardReason };
   /** Whether the person has seen its page since it was made. */
   seen: boolean;
   unwatch: () => void;
@@ -140,7 +142,7 @@ interface Guest {
  * Each page out of sight has a timer of its own for when it could next
  * sleep or its clock runs out, so the seconds are real, and is looked at
  * every few seconds while something no event announces keeps it as it is.
- * Where the system's memory level can be read (`BrowserConfig.memoryLevel`),
+ * Where the system's memory level can be read (`PageReads.memoryLevel`),
  * it is read each minute, and every few seconds while it is not normal: a
  * low or critical level shortens every page's clock, and each critical
  * reading also closes the first page `pagesToClose` names. Each discard, and
@@ -273,6 +275,26 @@ export function createPageClocks({
     }
   };
 
+  /**
+   * Logs a discarded page's return, once: `shown` as a window draws it, which
+   * says so only once the guest is up, or not when nothing has by its first
+   * look.
+   */
+  const noteReturned = (
+    targetId: BrowserTargetId,
+    guest: Guest,
+    shown: boolean,
+  ) => {
+    const from = guest.returned;
+    if (!from) {
+      return;
+    }
+    guest.returned = undefined;
+    log.info(
+      `page restored targetId=${targetId} reason=${from.reason} discardedFor=${seconds(from.afterMs)} shown=${String(shown)} ${describeCounts()}`,
+    );
+  };
+
   /** Carries out a transition the rules returned for a page out of sight. */
   const enter = (
     targetId: BrowserTargetId,
@@ -295,6 +317,7 @@ export function createPageClocks({
     if (!page) {
       return;
     }
+    noteReturned(targetId, guest, false);
     const level = memory;
     const to = nextPageState(page.state, {
       facts: page.facts,
@@ -337,10 +360,12 @@ export function createPageClocks({
     if (to === "drawn") {
       guest.hiddenSince = null;
       guest.seen = true;
+      noteReturned(targetId, guest, true);
       clearTimeout(guest.lookTimer);
       return;
     }
     if (from === "drawn") {
+      guest.hiddenAt = Date.now();
       guest.hiddenSince = now();
       // Main kept a page shown again as its discard was asked for, so it is
       // a page like any other from here.
@@ -436,55 +461,23 @@ export function createPageClocks({
         apply(targetId, guest, { type: "agentCommand" });
       }
     },
-    lifetime: (targetId) => {
-      const guest = guests.get(targetId);
-      if (!guest) {
-        return undefined;
-      }
-      if (guest.hiddenSince === null) {
-        return { drawn: true, hiddenForMs: null, unloadsInMs: null };
-      }
-      const hiddenForMs = now() - guest.hiddenSince;
-      const clock = clockMs(guest, memory);
-      const agentAt = lastAgentCommandAt(targetId);
-      const protectedFor =
-        agentAt === undefined
-          ? 0
-          : AGENT_PROTECTION_MS - (Date.now() - agentAt);
-      return {
-        drawn: false,
-        hiddenForMs,
-        unloadsInMs:
-          browser.isGuestEdited(targetId) || browser.isGuestPopup(targetId)
-            ? null
-            : Math.max(0, clock - hiddenForMs, protectedFor),
-      };
-    },
-    reading: () => ({
-      level: memory,
-      pages: [...guests].map(([targetId, guest]) => ({
-        facts: factsOf(targetId, guest),
-        state: stateOf(targetId, guest),
-        targetId,
-      })),
-    }),
     register: (targetId) => {
       if (stopped || guests.has(targetId)) {
         return;
       }
       const drawn = isDrawn(targetId);
       const wasDiscarded = discarded.get(targetId);
-      if (wasDiscarded) {
-        discarded.delete(targetId);
-        log.info(
-          `page restored targetId=${targetId} reason=${wasDiscarded.reason} discardedFor=${seconds(now() - wasDiscarded.at)} shown=${String(drawn)} ${describeCounts()}`,
-        );
-      }
+      discarded.delete(targetId);
       const guest: Guest = {
         discard: undefined,
         discarding: false,
+        hiddenAt: Date.now(),
         hiddenSince: drawn ? null : now(),
         lookTimer: undefined,
+        returned: wasDiscarded && {
+          afterMs: now() - wasDiscarded.at,
+          reason: wasDiscarded.reason,
+        },
         seen: drawn,
         unwatch: noop,
       };
@@ -497,8 +490,13 @@ export function createPageClocks({
         }
         noteDiscarded(targetId, guest);
       });
-      if (guests.get(targetId) === guest && guest.hiddenSince !== null) {
-        scheduleLook(targetId, guest, 0);
+      if (guests.get(targetId) !== guest) {
+        return;
+      }
+      if (drawn) {
+        noteReturned(targetId, guest, true);
+      } else {
+        scheduleLook(targetId, guest, SLEEP_AFTER_MS);
       }
     },
     releaseVisible: (targetId) => {
@@ -512,6 +510,21 @@ export function createPageClocks({
       if (guest) {
         apply(targetId, guest, { type: "hidden" });
       }
+    },
+    sight: (targetId) => {
+      const guest = guests.get(targetId);
+      if (!guest) {
+        return undefined;
+      }
+      return guest.hiddenSince === null
+        ? { drawn: true }
+        : {
+            drawn: false,
+            leftAloneAt: Math.max(
+              guest.hiddenAt,
+              lastAgentCommandAt(targetId) ?? Number.NEGATIVE_INFINITY,
+            ),
+          };
     },
     stop: () => {
       stopped = true;

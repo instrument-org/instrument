@@ -71,6 +71,7 @@ export type {
   KeyFileRead,
   PageFiles,
   PageLayout,
+  PageSight,
   PageToOpen,
   PersonChoice,
   TablessPage,
@@ -95,7 +96,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 34;
+export const HOST_PROTOCOL_VERSION = 35;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -499,7 +500,6 @@ const browserRows = {
     release: "notice",
   },
   contentBlocking: "call",
-  discardTarget: "call",
   events: "stream",
   getLoadedDocumentUrl: "call",
   humanCheck: "call",
@@ -509,7 +509,6 @@ const browserRows = {
   pageLayout: "call",
   sendCommand: "json",
   setAgentFileRoots: "call",
-  sleepGuest: "notice",
   tabSound: "call",
   takeTabSoundNews: "call",
   whenTargetDestroyed: "call",
@@ -928,7 +927,6 @@ export const WHY_IN_MAIN = {
   "services.browser.capture.printToPDF": "electron",
   "services.browser.capture.release": "electron",
   "services.browser.contentBlocking": "electron",
-  "services.browser.discardTarget": "electron",
   "services.browser.events": "electron",
   "services.browser.getLoadedDocumentUrl": "electron",
   "services.browser.humanCheck": "electron",
@@ -938,7 +936,6 @@ export const WHY_IN_MAIN = {
   "services.browser.pageLayout": "electron",
   "services.browser.sendCommand": "electron",
   "services.browser.setAgentFileRoots": "electron",
-  "services.browser.sleepGuest": "electron",
   "services.browser.tabSound": "electron",
   "services.browser.takeTabSoundNews": "electron",
   "services.browser.whenTargetDestroyed": "electron",
@@ -1077,10 +1074,7 @@ export const ANSWERED_IN_HOST = {
   "browser.getTargetMeta": "mirror",
   "browser.guestCost": "mirror",
   "browser.isGuestAsleep": "mirror",
-  "browser.isGuestBusy": "mirror",
-  "browser.isGuestEdited": "mirror",
-  "browser.isGuestPopup": "mirror",
-  "browser.pageTabCount": "mirror",
+  "browser.pageSight": "mirror",
   "browser.personInputAt": "mirror",
   "browser.tabsWithSoundNews": "mirror",
   "files.cloudServiceOf": "host",
@@ -1207,12 +1201,11 @@ export type InboxMessage =
   /**
    * A page asked for a window of its own, opened as the tab `tabId`
    * (`notePageOpenedTab`), for the session `by` where main opened the page
-   * that asked for one. `noTab` where main kept it with no tab.
+   * that asked for one.
    */
   | {
       by?: AgentSession;
       from: BrowserTargetId;
-      noTab?: true;
       tabId: string;
       type: "notePageOpenedTab";
       url: string;
@@ -1231,16 +1224,6 @@ export type InboxMessage =
     }
   /** The login shell answered: `path` is the PATH programs run with now (`programSearchPath`). */
   | { path: string; type: "programSearchPath" }
-  /**
-   * Guests main's browser has up: every one but its spares as a run starts,
-   * then each window tab's as it attaches. `agentAt` is when an agent last
-   * worked in each one, in ms, as main kept it through the runs before.
-   */
-  | {
-      agentAt?: Map<BrowserTargetId, number>;
-      targetIds: BrowserTargetId[];
-      type: "registerTabGuests";
-    }
   /** The computer woke from sleep: every schedule is looked at at once. */
   | { type: "scheduledChatsResume" }
   /** A window of the app came forward (`front`), or the last went behind. */
@@ -1265,13 +1248,12 @@ export type InboxMessageOf<Type extends InboxMessage["type"]> = Extract<
  * - `eachRun`: how a run that starts after another ended hears of it.
  *   `first`: it opens each run's first batch, whole. `covered`: the `first`
  *   message carries all it says. `again`: main keeps what it last told and
- *   tells it again in each run's first batch. `onStart`: main tells each run
- *   once it has started, from what main has then. `once`: only the run
- *   linked when it is told hears it, or the next where it waits for one.
+ *   tells it again in each run's first batch. `once`: only the run linked
+ *   when it is told hears it, or the next where it waits for one.
  */
 export interface InboxRule {
   beforeStart: "drop" | "wait";
-  eachRun: "again" | "covered" | "first" | "onStart" | "once";
+  eachRun: "again" | "covered" | "first" | "once";
 }
 
 /**
@@ -1291,7 +1273,6 @@ export interface InboxRule {
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePersonUsedTab`         | drop         | No agent works in a page before the start, so it noted nothing      |
  * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
- * | `registerTabGuests`         | drop         | Main tells each run every guest up once it has started              |
  * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
  * | `applyServedModelSettings`  | wait         | The served settings were used whether the workspace had started     |
@@ -1315,7 +1296,6 @@ export const INBOX = {
   notePageRefusedPicker: { beforeStart: "drop", eachRun: "once" },
   notePersonUsedTab: { beforeStart: "drop", eachRun: "once" },
   programSearchPath: { beforeStart: "wait", eachRun: "once" },
-  registerTabGuests: { beforeStart: "drop", eachRun: "onStart" },
   scheduledChatsResume: { beforeStart: "drop", eachRun: "once" },
   setWorkspaceInFront: { beforeStart: "wait", eachRun: "again" },
   videoProviderConnected: { beforeStart: "drop", eachRun: "once" },
@@ -1332,7 +1312,7 @@ export interface InboxBatch {
 
 /**
  * One thing the host tells main one way (`noticeLane`): the row it stands
- * for, by its dotted path (`services.browser.sleepGuest`), and the
+ * for, by its dotted path (`services.browser.capture.release`), and the
  * arguments it was told with.
  */
 export interface Notice {

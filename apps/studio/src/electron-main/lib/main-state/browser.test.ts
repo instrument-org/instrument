@@ -1,12 +1,24 @@
 import { type AbsolutePath } from "@instrument-org/workspace/schemas";
-import { type BrowserConfig } from "@instrument-org/workspace/workspace-host-protocol";
+import {
+  type BrowserConfig,
+  type PageSight,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const manager = vi.hoisted(() => ({
   asleep: false,
   changed: new Set<() => void>(),
   costReads: 0,
-  pageTabs: 1,
+  sight: { drawn: true } as PageSight,
+  sightChanged: new Set<() => void>(),
+}));
+
+vi.mock("@/electron-main/browser-view/page-clocks", () => ({
+  onPageSightChange: (changed: () => void) => {
+    manager.sightChanged.add(changed);
+    return () => manager.sightChanged.delete(changed);
+  },
+  pageSight: () => manager.sight,
 }));
 
 vi.mock("@/electron-main/browser-view/manager", () => {
@@ -24,10 +36,6 @@ vi.mock("@/electron-main/browser-view/manager", () => {
           return null;
         },
         isGuestAsleep: () => manager.asleep,
-        isGuestBusy: () => false,
-        isGuestEdited: () => false,
-        isGuestPopup: () => false,
-        pageTabCount: () => manager.pageTabs,
         personInputAt: () => undefined,
         tabsWithSoundNews: () => [],
       } satisfies Partial<BrowserConfig>,
@@ -39,14 +47,8 @@ vi.mock("@/electron-main/browser-view/manager", () => {
     }),
   };
 });
-vi.mock("electron", async () => {
-  const { EventEmitter } = await import("node:events");
-  return { ipcMain: new EventEmitter() };
-});
 
 const { browserState, GUESTS_READ_AGAIN_MS } = await import("./browser");
-const { ipcMain } = await import("electron");
-const { PAGE_EDIT_CHANNEL } = await import("@/shared/browser-guest-channels");
 
 function guestsChanged() {
   for (const changed of manager.changed) {
@@ -58,14 +60,14 @@ describe("main's state of the in-app browser views", () => {
   beforeEach(() => {
     manager.asleep = false;
     manager.costReads = 0;
-    manager.pageTabs = 1;
+    manager.sight = { drawn: true };
     vi.useFakeTimers();
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("pushes the guests once for the changes made in one go, and each field only when it reads otherwise", async () => {
+  it("pushes the guests once for the changes made in one go, and only when they read otherwise", async () => {
     const pushed: unknown[] = [];
     const stop = browserState.changes((changed) => pushed.push(changed));
 
@@ -75,17 +77,33 @@ describe("main's state of the in-app browser views", () => {
     await Promise.resolve();
     guestsChanged();
     await Promise.resolve();
-    manager.pageTabs = 2;
-    guestsChanged();
-    await Promise.resolve();
 
-    expect(pushed).toEqual([
-      { guests: { ...browserState.full().guests } },
-      { pageTabCount: 2 },
-    ]);
+    expect(pushed).toEqual([{ guests: { ...browserState.full().guests } }]);
     expect(pushed[0]).toMatchObject({
       guests: { tab_00000000018888888888888888: { asleep: true } },
     });
+    stop();
+  });
+
+  it("pushes a page's leaving the screen as its window lets go of it", async () => {
+    const pushed: unknown[] = [];
+    const stop = browserState.changes((changed) => pushed.push(changed));
+
+    manager.sight = { drawn: false, leftAloneAt: 1_600_000 };
+    for (const changed of manager.sightChanged) {
+      changed();
+    }
+    await Promise.resolve();
+
+    expect(pushed).toMatchObject([
+      {
+        guests: {
+          tab_00000000018888888888888888: {
+            sight: { drawn: false, leftAloneAt: 1_600_000 },
+          },
+        },
+      },
+    ]);
     stop();
   });
 
@@ -93,32 +111,29 @@ describe("main's state of the in-app browser views", () => {
     const pushed: unknown[] = [];
     const stop = browserState.changes((changed) => pushed.push(changed));
 
-    manager.pageTabs = 2;
+    manager.asleep = true;
     guestsChanged();
     const sentWhole = browserState.full();
-    manager.pageTabs = 1;
+    manager.asleep = false;
     guestsChanged();
     await Promise.resolve();
 
-    expect(sentWhole.pageTabCount).toBe(2);
-    expect(pushed).toEqual([{ pageTabCount: 1 }]);
+    expect(sentWhole).toMatchObject({
+      guests: { tab_00000000018888888888888888: { asleep: true } },
+    });
+    expect(pushed).toMatchObject([
+      { guests: { tab_00000000018888888888888888: { asleep: false } } },
+    ]);
     stop();
   });
 
-  it("reads the guests again as a page says a person entered something, and on a clock", async () => {
+  it("reads the guests again on a clock, for what no guest announces", async () => {
     const stop = browserState.changes(() => undefined);
-    const readAfter = async (change: () => void) => {
-      const before = manager.costReads;
-      change();
-      await Promise.resolve();
-      return manager.costReads - before;
-    };
+    const before = manager.costReads;
+    vi.advanceTimersByTime(GUESTS_READ_AGAIN_MS);
+    await Promise.resolve();
 
-    expect(await readAfter(() => ipcMain.emit(PAGE_EDIT_CHANNEL, {}))).toBe(1);
-    expect(
-      await readAfter(() => vi.advanceTimersByTime(GUESTS_READ_AGAIN_MS)),
-    ).toBe(1);
-    expect(await readAfter(() => ipcMain.emit("another-channel", {}))).toBe(0);
+    expect(manager.costReads - before).toBe(1);
     stop();
   });
 
@@ -131,12 +146,11 @@ describe("main's state of the in-app browser views", () => {
     stop();
     await Promise.resolve();
     const before = manager.costReads;
-    ipcMain.emit(PAGE_EDIT_CHANNEL, {});
     vi.advanceTimersByTime(GUESTS_READ_AGAIN_MS);
     await Promise.resolve();
 
     expect(pushed).toEqual([]);
     expect(manager.costReads).toBe(before);
-    expect(manager.changed.size).toBe(0);
+    expect([manager.changed.size, manager.sightChanged.size]).toEqual([0, 0]);
   });
 });

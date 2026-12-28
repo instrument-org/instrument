@@ -15,18 +15,10 @@ export { createEventStream } from "../lib/event-stream";
 export { loadInNewTab, onFirstAddress, whyNoPage } from "../lib/new-tab-load";
 export {
   createPageClocks,
-  DISCARD_CHECK_MS,
   type PageClocks,
-  type PageClocksInput,
-  type PageReading,
+  type PageReads,
 } from "../lib/page-clocks";
-export {
-  type MemoryLevel,
-  nextPageState,
-  type PageFacts,
-  pagesToClose,
-  SLEEP_RECHECK_MS,
-} from "../lib/page-lifetime";
+export { type MemoryLevel } from "../lib/page-lifetime";
 export { type Bitmap } from "../lib/pictures/png";
 export {
   runningScriptAskedFor,

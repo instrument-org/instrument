@@ -1,5 +1,9 @@
 import { type AbsolutePath } from "../../../schemas/paths";
-import { type BrowserConfig, type BrowserTargetId } from "../../../types";
+import {
+  type BrowserConfig,
+  type BrowserTargetId,
+  type PageSight,
+} from "../../../types";
 
 /** What main knows of one in-app browser view, for each synchronous read of it. */
 interface GuestState {
@@ -7,18 +11,14 @@ interface GuestState {
   address?: string;
   /** `isGuestAsleep`. */
   asleep: boolean;
-  /** `isGuestBusy`. */
-  busy: boolean;
   /** `guestCost`. */
   cost: ReturnType<BrowserConfig["guestCost"]>;
-  /** `isGuestEdited`. */
-  edited: boolean;
   /** `getTargetMeta`. */
   meta: { partitionDir: AbsolutePath };
-  /** `isGuestPopup`. */
-  popup: boolean;
   /** `personInputAt`; absent while nobody has. */
   personInputAt?: number;
+  /** `pageSight`; absent for a page with no guest up. */
+  sight?: PageSight;
   /** Whether it is among `tabsWithSoundNews`. */
   soundNews: boolean;
 }
@@ -30,8 +30,6 @@ export interface BrowserState {
    * for, a spare guest included.
    */
   guests: Record<string, GuestState>;
-  /** `pageTabCount`; 0 where main keeps no tabs. */
-  pageTabCount: number;
 }
 
 /** The browser's synchronous reads, which the host answers from its copy of main's state. */
@@ -40,10 +38,7 @@ export type BrowserReadName =
   | "getTargetMeta"
   | "guestCost"
   | "isGuestAsleep"
-  | "isGuestBusy"
-  | "isGuestEdited"
-  | "isGuestPopup"
-  | "pageTabCount"
+  | "pageSight"
   | "personInputAt"
   | "tabsWithSoundNews";
 
@@ -53,7 +48,7 @@ export type BrowserReadName =
  * A test's browser, whose targets no read lists, has none.
  */
 export function browserStateOf(
-  { browser }: { browser: BrowserConfig },
+  { browser }: { browser: Pick<BrowserConfig, BrowserReadName> },
   targets: readonly BrowserTargetId[] = [],
 ): BrowserState {
   const withSoundNews = new Set(browser.tabsWithSoundNews());
@@ -65,19 +60,18 @@ export function browserStateOf(
     }
     const address = browser.getTargetAddress(targetId);
     const personInputAt = browser.personInputAt(targetId);
+    const sight = browser.pageSight(targetId);
     guests[targetId] = {
       asleep: browser.isGuestAsleep(targetId),
-      busy: browser.isGuestBusy(targetId),
       cost: browser.guestCost(targetId),
-      edited: browser.isGuestEdited(targetId),
       meta,
-      popup: browser.isGuestPopup(targetId),
       soundNews: withSoundNews.has(targetId),
       ...(address === undefined ? {} : { address }),
       ...(personInputAt === undefined ? {} : { personInputAt }),
+      ...(sight === undefined ? {} : { sight }),
     };
   }
-  return { guests, pageTabCount: browser.pageTabCount?.() ?? 0 };
+  return { guests };
 }
 
 /** The browser's synchronous reads, answered from `state`. */
@@ -93,10 +87,7 @@ export function browserReads(state: {
     getTargetMeta: (targetId) => guestOf(targetId)?.meta ?? null,
     guestCost: (targetId) => guestOf(targetId)?.cost ?? null,
     isGuestAsleep: (targetId) => guestOf(targetId)?.asleep ?? false,
-    isGuestBusy: (targetId) => guestOf(targetId)?.busy ?? false,
-    isGuestEdited: (targetId) => guestOf(targetId)?.edited ?? false,
-    isGuestPopup: (targetId) => guestOf(targetId)?.popup ?? false,
-    pageTabCount: () => state.current().pageTabCount,
+    pageSight: (targetId) => guestOf(targetId)?.sight,
     personInputAt: (targetId) => guestOf(targetId)?.personInputAt,
     tabsWithSoundNews: () =>
       Object.entries(state.current().guests).flatMap(([targetId, guest]) =>

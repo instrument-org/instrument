@@ -34,7 +34,6 @@ import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
 import { type StoreId } from "../../../schemas/store-id";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type BrowserConfig, type BrowserTargetId } from "../../../types";
-import { type WorkspaceServerParentRef } from "../types";
 import {
   type CdpEventFrame,
   type CdpRequest,
@@ -53,7 +52,6 @@ import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
 import { pageIsDownloadModelText } from "../../../model-text/commands/page-is-download-model-text";
 import { report } from "../../../lib/reporter";
 import { type TabHost } from "../../../lib/tab-host";
-import { type Workspace } from "../../../lib/workspace";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
@@ -169,16 +167,12 @@ export function handleTaskCdpClient({
   clientWs,
   sessionId,
   tabHost,
-  workspace,
-  workspaceRef,
 }: {
   browser: BrowserConfig;
   chatId: ChatId;
   clientWs: WebSocket;
   sessionId: StoreId.Session;
   tabHost: TabHost;
-  workspace: Workspace;
-  workspaceRef: WorkspaceServerParentRef;
 }) {
   const actor = { chatId, sessionId };
   const attached = new Map<string, Attached>();
@@ -364,7 +358,6 @@ export function handleTaskCdpClient({
       signal: ended.signal,
       tabHost,
       url: address,
-      workspace,
     });
     if ("refused" in opened) {
       return opened.refused;
@@ -557,7 +550,6 @@ export function handleTaskCdpClient({
       },
       sessionId: entry.sessionId,
       targetId: tab.targetId,
-      workspaceRef,
     });
     entry.session = session;
     entry.leavePage = joinPage(entry, sessionId);

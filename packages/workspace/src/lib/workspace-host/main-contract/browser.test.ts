@@ -9,7 +9,6 @@ import {
   whenDestroyedOf,
 } from "../../../test/helpers/browser-events";
 import { openTargetSession } from "../../../logic/server/routes/cdp-bridge";
-import { type WorkspaceServerParentRef } from "../../../logic/server/types";
 import { WorkDirSchema } from "../../../schemas/paths";
 import {
   type BrowserConfig,
@@ -73,10 +72,6 @@ function makeMain() {
         task: blocking ?? targets.length > 0,
         workspace: true,
       }),
-    discardTarget: (target) => {
-      told.push({ discardTarget: target });
-      return Promise.resolve();
-    },
     events: eventsOf(
       (_target, onDetach, onEvent) => {
         listeners.detach = onDetach;
@@ -106,9 +101,6 @@ function makeMain() {
     humanCheckPassed: (target, check) =>
       Promise.resolve(target === targetId && check.url === guest.url),
     isGuestAsleep: (target) => target === targetId,
-    isGuestBusy: () => false,
-    isGuestEdited: (target) => target === targetId,
-    isGuestPopup: () => false,
     listTargets: () =>
       Promise.resolve([
         { id: targetId, title: "Page", type: "page", url: guest.url },
@@ -120,15 +112,12 @@ function makeMain() {
         zoom: 0.8,
         zoomedBy: "agent",
       }),
-    pageTabCount: () => 3,
+    pageSight: (target) => ({ drawn: target === targetId, leftAloneAt: 0 }),
     personInputAt: (target) => (target === targetId ? 1_700_000 : undefined),
     sendCommand: judgingBy(() => guest.url, send),
     setAgentFileRoots: (target, roots) => {
       told.push({ setAgentFileRoots: [target, roots] });
       return Promise.resolve();
-    },
-    sleepGuest: (target) => {
-      told.push({ sleepGuest: target });
     },
     tabSound: (_target, muted) =>
       Promise.resolve({ state: muted === true ? "muted" : "playing" }),
@@ -236,24 +225,10 @@ describe("the in-app browser across a port", () => {
 
     await host.setAgentFileRoots(targetId, [TASK]);
     await host.setAgentFileRoots(targetId, null);
-    await host.discardTarget(targetId);
     expect(told).toEqual([
       { setAgentFileRoots: [targetId, [TASK]] },
       { setAgentFileRoots: [targetId, null] },
-      { discardTarget: targetId },
     ]);
-  });
-
-  it("tells main each notice, in the order the host said them", async () => {
-    const { main, told } = makeMain();
-    const { host } = linked(main);
-
-    host.sleepGuest(targetId);
-    host.sleepGuest(otherTarget);
-
-    await expect
-      .poll(() => told)
-      .toEqual([{ sleepGuest: targetId }, { sleepGuest: otherTarget }]);
   });
 
   it("streams a guest's events, each with its document, until the debugger lets go", async () => {
@@ -377,7 +352,6 @@ describe("the in-app browser across a port", () => {
       sessionId: "session-1",
       targetId,
       browser: host,
-      workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     session.run({ id: 1, method: "Page.enable", params: {} });
     await expect.poll(() => sent).toHaveLength(1);

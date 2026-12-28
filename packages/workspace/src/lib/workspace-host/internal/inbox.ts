@@ -16,7 +16,6 @@ import { hostSetupInbox } from "./inbox/host-setup";
 import { mainStateInbox } from "./inbox/main-state";
 import { schedulesInbox } from "./inbox/schedules";
 import { settingsInbox } from "./inbox/settings";
-import { tabHostInbox } from "./inbox/tab-host";
 import { report } from "../../reporter";
 
 /** Each message's handler, by the message's type. */
@@ -28,7 +27,6 @@ const handlers = {
   ...mainStateInbox,
   ...schedulesInbox,
   ...settingsInbox,
-  ...tabHostInbox,
 } satisfies {
   [Type in InboxMessage["type"]]: (
     message: InboxMessageOf<Type>,

@@ -1,42 +1,44 @@
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
-import { PAGE_EDIT_CHANNEL } from "@/shared/browser-guest-channels";
+import {
+  onPageSightChange,
+  pageSight,
+} from "@/electron-main/browser-view/page-clocks";
 import { browserStateOf } from "@instrument-org/workspace/workspace-host-main";
 import { type BrowserState } from "@instrument-org/workspace/workspace-host-protocol";
-import { ipcMain } from "electron";
 
 import { readOnChange } from "./read-on-change";
 
 /**
  * How often the guests are read again with no change heard: what a guest
- * costs is a reading taken at most this often (`guest-cost.ts`), and what
- * keeps a page busy for a while after its sound stops, or while it
- * downloads, raises no event the manager hears.
+ * costs is a reading taken at most this often (`guest-cost.ts`), and an
+ * agent's work in a page out of sight is told no sooner.
  */
 export const GUESTS_READ_AGAIN_MS = 5000;
 
 /** Main's state of every in-app browser view, as the browser-view manager reads it now. */
 function browserNow(): BrowserState {
   const manager = getBrowserViewManager();
-  return browserStateOf(manager, manager.targetIds());
+  return browserStateOf(
+    { browser: { ...manager.browser, pageSight } },
+    manager.targetIds(),
+  );
 }
 
 /**
  * Main's state of the in-app browser views the browser-view manager keeps,
  * as the host reads it: read again as the manager says a guest changed, as
- * a page's preload says a person entered something into it, and every
+ * a window starts or stops drawing a page, and every
  * `GUESTS_READ_AGAIN_MS`, as many changes as come in one go read once, and
- * each field pushed when it reads otherwise than it was last sent.
+ * pushed when they read otherwise than they were last sent.
  */
 export const browserState = readOnChange<BrowserState>({
   onChange: (readSoon) => {
     const stopGuests = getBrowserViewManager().onGuestsChanged(readSoon);
-    // Read once `page-edits.ts` has marked the page, its listener running
-    // in the same turn.
-    ipcMain.on(PAGE_EDIT_CHANNEL, readSoon);
+    const stopSight = onPageSightChange(readSoon);
     const timer = setInterval(readSoon, GUESTS_READ_AGAIN_MS);
     return () => {
       stopGuests();
-      ipcMain.off(PAGE_EDIT_CHANNEL, readSoon);
+      stopSight();
       clearInterval(timer);
     };
   },

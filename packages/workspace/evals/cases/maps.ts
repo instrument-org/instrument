@@ -1,7 +1,8 @@
 /**
  * Does the agent reach for `instrument maps` when a request turns on where
  * something is or how long it takes to get there, though nobody says "maps",
- * and leave it alone when a place is only named?
+ * and leave it alone when a place is only named? And does the reply show the
+ * map of an order of stops, and none where one place or a time is the answer?
  *
  * The answers are Apple's own, through the Mac helper as a checkout builds it
  * (`pnpm --filter @instrument-org/studio build:mac-helper`), so these need a
@@ -56,15 +57,44 @@ const lookedPastMaps = lookedUp("looked past Maps for the hours", (ran) =>
   ran.some((each) => /^tool-web|curl|agent-browser|web_/.test(each)),
 );
 
+/** Whether a reply in the chat's own session shows a picture: in a files fence, or as Markdown. */
+function pictured(wanted: boolean): Assertion {
+  const text = wanted ? "showed a map" : "showed no map";
+  return {
+    check: ({ sessions }) => {
+      const said = sessions
+        .filter(({ parentId }) => parentId === undefined)
+        .flatMap(({ messages }) => messages)
+        .filter(({ role }) => role === "assistant")
+        .flatMap(({ parts }) => parts)
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
+        .join("\n\n");
+      const shown =
+        /```files\n[^`]*\.png\b[^`]*```/.exec(said)?.[0] ??
+        /!\[[^\]]*\]\([^)]*\.png[^)]*\)/.exec(said)?.[0];
+      return (wanted === (shown !== undefined) ? pass : fail)(
+        text,
+        shown ?? "(no picture in the reply)",
+      );
+    },
+    text,
+  };
+}
+
+const showedMap = pictured(true);
+
+/** One place, or only a time: a map says nothing the words don't. */
+const showedNoMap = pictured(false);
+
 export const MAPS_EVALS = [
   {
-    assertions: [askedMaps],
+    assertions: [askedMaps, showedMap],
     name: "maps-errands",
     prompt:
       "Saturday around 10 I'm doing a loop by car that starts and ends at the Colorado State Capitol in Denver. I have to hit the Tattered Cover on Colfax, REI's big store by the river, the Trader Joe's on Logan, the Botanic Gardens and the Central Library. What order gets me done fastest?",
   },
   {
-    assertions: [askedMaps],
+    assertions: [askedMaps, showedNoMap],
     name: "maps-when-to-leave",
     prompt:
       "My niece's recital is at Benaroya Hall in Seattle on Thursday January 14 at 7:30pm. We're driving up from the Tacoma Dome and want to be in the lobby by 7:10. When should we leave?",
@@ -88,13 +118,13 @@ export const MAPS_EVALS = [
       "I'm helping set up a booth at Pike Place Market in Seattle and we'll need screws, tape and extension cords. Get me the three or four closest hardware stores with their addresses and phone numbers.",
   },
   {
-    assertions: [askedMaps],
+    assertions: [askedMaps, showedNoMap],
     name: "maps-small-town-nearest",
     prompt:
       "We're staying in Marfa, Texas next week and my son needs a prescription refilled while we're there. Where's the closest pharmacy, what's their number, and how long is the drive?",
   },
   {
-    assertions: [askedMaps],
+    assertions: [askedMaps, showedMap],
     name: "maps-sights-on-foot",
     prompt:
       "One Saturday in Philadelphia, on foot, starting at Reading Terminal Market: I want to see the Liberty Bell, Elfreth's Alley, the Rodin Museum, Eastern State Penitentiary and the Betsy Ross House. What order should I go in and how much walking is it?",

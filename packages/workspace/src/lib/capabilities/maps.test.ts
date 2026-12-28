@@ -3,14 +3,20 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
+import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { computerCommandsText } from "../create-bash-env";
 import { NO_APP } from "../../test/helpers/mock-services";
 import { usePlaces } from "../../test/helpers/use-places";
+import { workDir } from "../work-dir";
 import { type CapabilityContext } from "./define";
 import { mapsOrder, mapsPicture, mapsSearch, mapsTimes } from "./maps";
 
+const chatId = ChatIdSchema.parse("maps-test");
+
 const ctx = {
+  chatId,
   writableFolder: (named: string) =>
     named === "/closed"
       ? Promise.reject(new Error("/closed: Permission denied"))
@@ -19,27 +25,33 @@ const ctx = {
 
 let folder = "";
 
-/** Stands in for the Mac helper: writes down the arguments it got, and answers `answer`. */
-function helperAnswers(answer: unknown) {
+/** Stands in for the Mac helper: writes down the arguments each command got, and answers `answer`, or `map` for a picture, which fails without one. */
+function helperAnswers(answer: unknown, map?: unknown) {
   fs.writeFileSync(path.join(folder, "answer"), JSON.stringify(answer));
+  if (map !== undefined) {
+    fs.writeFileSync(path.join(folder, "answer-map"), JSON.stringify(map));
+  }
   fs.writeFileSync(
     path.join(folder, "instrument-mac"),
-    `#!/bin/sh\nprintf '%s\\n' "$@" > '${folder}/asked'\ncat '${folder}/answer'\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$@" > "${folder}/asked-$1"\nif [ "$1" = map ]; then cat '${folder}/answer-map'; else cat '${folder}/answer'; fi\n`,
     { mode: 0o755 },
   );
 }
 
-const asked = () =>
-  fs.existsSync(path.join(folder, "asked"))
-    ? fs.readFileSync(path.join(folder, "asked"), "utf8").trim().split("\n")
+const asked = (command: string) =>
+  fs.existsSync(path.join(folder, `asked-${command}`))
+    ? fs
+        .readFileSync(path.join(folder, `asked-${command}`), "utf8")
+        .trim()
+        .split("\n")
     : undefined;
 
-const place = (name: string, id: string | null) => ({
+const place = (name: string, id: string | null, latitude: number) => ({
   address: `${name}, Springfield`,
   asked: name,
   category: null,
   id,
-  latitude: 1.5,
+  latitude,
   link: "https://maps.apple.com/place",
   longitude: 2.5,
   name,
@@ -49,6 +61,7 @@ const place = (name: string, id: string | null) => ({
 });
 
 beforeEach(() => {
+  createMockChatConfig(chatId);
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "maps-command-"));
   usePlaces({
     macHelperBinPath: AbsolutePathSchema.parse(
@@ -58,7 +71,8 @@ beforeEach(() => {
 });
 
 describe.runIf(process.platform === "darwin")("instrument maps", () => {
-  it("orders stops by their total time and links the whole route", async () => {
+  /** Three places a helper timed every trip between, and `map` as its picture's answer. */
+  function helperTimes(map?: unknown) {
     const names = ["Home", "Bank", "Baker"];
     const minutes: Record<string, number> = {
       "Baker>Bank": 4,
@@ -68,36 +82,49 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
       "Home>Baker": 7,
       "Home>Bank": 6,
     };
-    helperAnswers({
-      places: names.map((name) =>
-        place(name, name === "Bank" ? null : `I${name}`),
-      ),
-      times: Object.entries(minutes).map(([trip, each]) => ({
-        from: trip.split(">")[0],
-        meters: each * 1000,
-        minutes: each,
-        to: trip.split(">")[1],
-      })),
-    });
-    const found = await mapsOrder.run(
+    helperAnswers(
       {
-        depart: "2027-01-09T10:00",
-        end: "Home",
-        mode: "driving",
-        start: "Home",
-        stop: ["Bank", "Baker"],
+        places: names.map((name, index) =>
+          place(name, name === "Bank" ? null : `I${name}`, index),
+        ),
+        times: Object.entries(minutes).map(([trip, each]) => ({
+          from: trip.split(">")[0],
+          meters: each * 1000,
+          minutes: each,
+          to: trip.split(">")[1],
+        })),
       },
+      map,
+    );
+  }
+
+  const errands = {
+    depart: "2027-01-09T10:00",
+    end: "Home",
+    mode: "driving",
+    start: "Home",
+    stop: ["Bank", "Baker"],
+  } as const;
+
+  it("orders stops by their total time, with a link and a map of the route", async () => {
+    helperTimes({ file: "/work/Map.png", places: [] });
+    const found = await mapsOrder.run(
+      { ...errands, stop: [...errands.stop] },
       ctx,
     );
     expect(mapsOrder.text(found)).toMatchInlineSnapshot(`
       "driving, leaving 2027-01-09T10:00: 16 min, 16.0 km (9.9 mi) in all, stops not included
-      1. Home, Home, Springfield
-      2. Baker, Baker, Springfield · 7 min, 7.0 km (4.3 mi)
-      3. Bank, Bank, Springfield · 4 min, 4.0 km (2.5 mi)
-      4. Home, Home, Springfield · 5 min, 5.0 km (3.1 mi)
-      https://maps.apple.com/directions?source=Home&source-place-id=IHome&waypoint=Baker&waypoint-place-id=IBaker&waypoint=1.5%2C2.5&destination=Home&destination-place-id=IHome&mode=driving"
+      Start: Home, Home, Springfield
+      1. Baker, Baker, Springfield · 7 min, 7.0 km (4.3 mi)
+      2. Bank, Bank, Springfield · 4 min, 4.0 km (2.5 mi)
+      Back to Home, Home, Springfield · 5 min, 5.0 km (3.1 mi)
+      https://maps.apple.com/directions?source=Home&source-place-id=IHome&waypoint=Baker&waypoint-place-id=IBaker&waypoint=1%2C2.5&destination=Home&destination-place-id=IHome&mode=driving
+      A map of it, its pins numbered as above, is part of the answer. The user sees it as a picture where your reply has this:
+      \`\`\`files
+      /work/Map.png
+      \`\`\`"
     `);
-    expect(asked()).toMatchInlineSnapshot(`
+    expect(asked("travel-times")).toMatchInlineSnapshot(`
       [
         "travel-times",
         "--from",
@@ -110,6 +137,26 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
         "driving",
       ]
     `);
+    expect(asked("map")).toEqual([
+      "map",
+      "--folder",
+      workDir(chatId),
+      "--mode",
+      "driving",
+      "--places",
+      '["IHome","IBaker","1,2.5","IHome"]',
+    ]);
+  });
+
+  it("answers an order without a map where none can be saved", async () => {
+    helperTimes();
+    const found = await mapsOrder.run(
+      { ...errands, stop: [...errands.stop] },
+      ctx,
+    );
+    expect(found.minutes).toBe(16);
+    expect(found.map).toBeUndefined();
+    expect(mapsOrder.text(found)).not.toContain("files fence");
   });
 
   it.each([
@@ -123,7 +170,7 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
     await expect(
       mapsTimes.run({ mode: "driving", ...input, to: ["b"] }, ctx),
     ).rejects.toThrow();
-    expect(asked()).toBeUndefined();
+    expect(asked("travel-times")).toBeUndefined();
   });
 
   it("refuses a place the helper would read as a flag", async () => {
@@ -131,17 +178,17 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
     await expect(
       mapsSearch.run({ limit: 5, near: "--search", words: "tea" }, ctx),
     ).rejects.toThrow('near can\'t start with "--".');
-    expect(asked()).toBeUndefined();
+    expect(asked("places")).toBeUndefined();
   });
 
   it("draws only into a folder the chat may write to", async () => {
-    helperAnswers({ file: "/work/maps/Map.png", places: [] });
+    helperAnswers({}, { file: "/work/maps/Map.png", places: [] });
     await expect(
       mapsPicture.run({ folder: "/closed", places: ["a"] }, ctx),
     ).rejects.toThrow("/closed: Permission denied");
-    expect(asked()).toBeUndefined();
+    expect(asked("map")).toBeUndefined();
     await mapsPicture.run({ folder: "maps", places: ["a"] }, ctx);
-    expect(asked()).toEqual([
+    expect(asked("map")).toEqual([
       "map",
       "--folder",
       "/work/maps",

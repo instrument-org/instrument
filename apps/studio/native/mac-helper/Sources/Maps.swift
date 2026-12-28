@@ -465,13 +465,17 @@ private func savePNG(_ image: NSImage, name: String) -> String {
 }
 
 /// A map with a numbered pin on each place in the order given, and the way
-/// through them drawn where `--mode` says how it is traveled.
+/// through them drawn where `--mode` says how it is traveled, but for transit,
+/// whose lines Apple doesn't give. The first place
+/// of a way is its start, whose pin has a dot, and the stops after it count
+/// from 1. A place named again, as a round trip's start is at its end, keeps
+/// its first pin.
 @MainActor func mapAnswer() async -> Any {
   let wanted = names("places")
   let found = await places(wanted)
   let stops = wanted.map { found[$0]! }
   var lines: [MKPolyline] = []
-  if given["mode"] != nil {
+  if let mode = given["mode"], mode != "transit" {
     for (from, to) in zip(stops, stops.dropFirst()) {
       let request = directions(from: from, to: to)
       if let route = await asked({ try await MKDirections(request: request).calculate() })?
@@ -520,14 +524,27 @@ private func savePNG(_ image: NSImage, name: String) -> String {
       path.stroke()
     }
     for (index, stop) in stops.enumerated() {
-      let at = shot.point(for: stop.placemark.coordinate)
+      let here = stop.placemark.coordinate
+      if stops[..<index].contains(where: {
+        $0.placemark.coordinate.latitude == here.latitude
+          && $0.placemark.coordinate.longitude == here.longitude
+      }) {
+        continue
+      }
+      let at = shot.point(for: here)
       let circle = NSRect(x: at.x - 17, y: at.y - 17, width: 34, height: 34)
       NSColor.white.setFill()
       NSBezierPath(ovalIn: circle.insetBy(dx: -3, dy: -3)).fill()
       NSColor.systemRed.setFill()
       NSBezierPath(ovalIn: circle).fill()
+      let isWay = given["mode"] != nil
+      if isWay, index == 0 {
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: circle.insetBy(dx: 10, dy: 10)).fill()
+        continue
+      }
       let number = NSAttributedString(
-        string: "\(index + 1)",
+        string: "\(isWay ? index : index + 1)",
         attributes: [.font: NSFont.boldSystemFont(ofSize: 18), .foregroundColor: NSColor.white])
       let size = number.size()
       number.draw(at: NSPoint(x: at.x - size.width / 2, y: at.y - size.height / 2))

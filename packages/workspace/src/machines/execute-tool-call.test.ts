@@ -1,16 +1,21 @@
 import { errAsync } from "neverthrow";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { createActor, waitFor } from "xstate";
 
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { TypedError } from "../lib/errors";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { installUnseenReporter } from "../lib/reporter";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -530,7 +535,7 @@ describe("executeToolCallMachine", () => {
     "reports a result that was not saved $reports times, for $cause.message",
     async ({ cause, reports }) => {
       const reportUnseenError = vi.fn();
-      setWorkspaceConfig({ ...getWorkspaceConfig(), reportUnseenError });
+      onTestFinished(installUnseenReporter({ reportUnseenError }));
       const part = createShellCommandPart("pnpm install");
       await ChatWrites.savePart(part, taskConfig);
       const update = vi

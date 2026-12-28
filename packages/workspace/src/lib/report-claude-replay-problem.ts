@@ -5,7 +5,7 @@ import { StoreId } from "../schemas/store-id";
 import { chatTitle } from "./chat-info";
 import { leftOutNotice } from "./left-out-notice";
 import { chatOfSession } from "./record-folders";
-import { getWorkspaceConfig } from "./workspace-config";
+import { reportUnseenError } from "./reporter";
 
 /**
  * Reports a Claude Code that does not read the history written for it. The
@@ -18,7 +18,7 @@ export async function reportClaudeReplayProblem({
   sessionId,
 }: ClaudeReplayProblem) {
   const chatId = chatOf(sessionId);
-  getWorkspaceConfig().reportUnseenError?.(error, {
+  reportUnseenError(error, {
     context: { area: "ai-gateway", data },
     shown: leftOut
       ? leftOutNotice(

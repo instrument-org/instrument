@@ -1,17 +1,17 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { ChatWrites } from "./chat-writes";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { installUnseenReporter } from "./reporter";
 
 const ERROR = new Error("History left out");
 const DATA = { messages: 4 };
 
 it("tells the person which chat a reply was written without all of", async () => {
   const reportUnseenError = vi.fn();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), reportUnseenError });
+  onTestFinished(installUnseenReporter({ reportUnseenError }));
   const sessionId = StoreId.newSessionId();
   const chat = await chatFor(sessionId);
   const createdAt = new Date();

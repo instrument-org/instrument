@@ -191,15 +191,11 @@
         "src/lib/projects-move.test.ts": 3,
         "src/lib/records/own-log-cursors.test.ts": 3,
         "src/lib/records/phone-fixtures.test.ts": 3,
-        "src/lib/report-claude-replay-problem.test.ts": 2,
-        "src/lib/report-claude-replay-problem.ts": 1,
-        "src/lib/report-unread-chat.ts": 1,
         "src/lib/request-prefix-determinism.test.ts": 3,
         "src/lib/resolve-moved-chat-folder.test.ts": 2,
         "src/lib/resolve-workspace-file-path-chats-folder.test.ts": 2,
         "src/lib/resolve-workspace-file-path-other-computer.test.ts": 2,
         "src/lib/run-pnpm.test.ts": 3,
-        "src/lib/run-tool-call.ts": 1,
         "src/lib/run-uv.test.ts": 5,
         "src/lib/schedule/run-schedules.ts": 1,
         "src/lib/schedule/run-verdict.ts": 1,
@@ -270,7 +266,6 @@
         "src/logic/server/routes/cdp-task-bridge.test.ts": 1,
         "src/machines/agent.test.ts": 3,
         "src/machines/agent.ts": 1,
-        "src/machines/execute-tool-call.test.ts": 2,
         "src/model-text/context/context-message.test.ts": 5,
         "src/model-text/context/context-message.ts": 1,
         "src/model-text/model-text-bytes.test.ts": 6,
@@ -618,6 +613,7 @@
               "installChatRecords": "The one set of chat records this process writes."
             },
             "src/lib/reporter.ts": {
+              "installUnseenReporter": "Who hears of an error the person has no sign of, as the reporter is installed.",
               "installReporter": "Any code may report an error, and no caller has to know that it does."
             },
             "src/lib/setup-changes.ts": {

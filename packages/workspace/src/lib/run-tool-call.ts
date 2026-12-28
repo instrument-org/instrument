@@ -8,7 +8,7 @@ import { ChatWrites } from "./chat-writes";
 import { getCurrentDate } from "./get-current-date";
 import { isStorageFullError } from "./is-storage-full-error";
 import { streamTool } from "./stream-tool";
-import { getWorkspaceConfig } from "./workspace-config";
+import { reportUnseenError } from "./reporter";
 import { type WorkspaceServices } from "./workspace-services";
 
 export async function runToolCall({
@@ -157,7 +157,7 @@ function reportUnsavedResult(
   if (isStorageFullError(cause)) {
     return;
   }
-  getWorkspaceConfig().reportUnseenError?.(
+  reportUnseenError(
     new Error("The result of a tool call was not saved", { cause }),
     { context: { area: "workspace", toolName: type } },
   );

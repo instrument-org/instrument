@@ -3,6 +3,7 @@ import { type HostFiles } from "./host-files";
 import { installMayKeepHistory } from "./may-keep-history";
 import { installProgramsWithoutSandbox } from "./native-sandbox/programs-without-sandbox";
 import { installMacosAccess } from "./permissions/macos-access";
+import { installUnseenReporter } from "./reporter";
 import { type PreferenceReads } from "./settings/preference-reads";
 import { installFileChecks } from "./workspace-files";
 
@@ -24,4 +25,5 @@ export function installProcessWide({
   installMacosAccess(files);
   installMayKeepHistory(preferences);
   installProgramsWithoutSandbox(processWide);
+  installUnseenReporter(processWide);
 }

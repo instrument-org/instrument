@@ -180,6 +180,37 @@ describe("following a stream of the workspace's", () => {
     expect(run.opens).toEqual([1, 2]);
   });
 
+  it("follows the next run at once, and from the first wait, where a run ended during a longer one", async () => {
+    const first = new Run();
+    start(first);
+    followHost(openStream, {
+      each: () => undefined,
+      signal: stop.signal,
+      what: "a test stream",
+    });
+    await settle();
+    for (const wait of [1000, 2000, 4000]) {
+      first.fail(new Error("The stream broke"));
+      await vi.advanceTimersByTimeAsync(wait);
+    }
+    first.fail(new Error("The stream broke"));
+    await settle();
+    expect(first.opens).toEqual([1, 2, 3, 4]);
+
+    end();
+    const second = new Run();
+    start(second);
+    await settle();
+    expect(second.opens).toEqual([1]);
+
+    second.fail(new Error("The stream broke"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([first.opens, second.opens]).toEqual([
+      [1, 2, 3, 4],
+      [1, 2],
+    ]);
+  });
+
   it("has a live read read again as a new run starts", async () => {
     const reads: number[] = [];
     let read = 0;

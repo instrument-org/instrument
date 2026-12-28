@@ -2,6 +2,7 @@ import { type HostClient } from "@instrument-org/workspace/workspace-host-protoc
 
 import { createScopedLogger } from "./electron-logger";
 import { isWorkspaceNotStarted, whenHostReady } from "./workspace-host-client";
+import { onHostEnd } from "./workspace-host-runs";
 
 const log = createScopedLogger("followHost");
 
@@ -31,16 +32,33 @@ function untilAborted<T>(
   });
 }
 
-/** Waits `ms`, or less once `signal` aborts. */
-function wait(ms: number, signal: AbortSignal): Promise<void> {
+/**
+ * Waits `ms` in run `run`: true once they have passed, false as soon as
+ * `signal` aborts or the run ends.
+ */
+function waitInRun(
+  ms: number,
+  { run, signal }: { run: number; signal: AbortSignal },
+): Promise<boolean> {
   return new Promise((resolve) => {
-    const done = () => {
+    const settle = (passed: boolean) => {
       clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
+      signal.removeEventListener("abort", onAbort);
+      stopEnds();
+      resolve(passed);
     };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done, { once: true });
+    const onAbort = () => {
+      settle(false);
+    };
+    const timer = setTimeout(() => {
+      settle(true);
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+    const stopEnds = onHostEnd((end) => {
+      if (end.run === run) {
+        settle(false);
+      }
+    });
   });
 }
 
@@ -51,7 +69,8 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
  * the next run's own client as soon as that run starts (`whenHostReady`). A
  * stream that fails or ends in a run still up is opened again after a wait
  * that doubles each time, from `FOLLOW_AGAIN_FIRST_MS` up to
- * `FOLLOW_AGAIN_MOST_MS`, and back to the first once an item arrives.
+ * `FOLLOW_AGAIN_MOST_MS`, and back to the first once an item arrives or
+ * another run starts. The run's end ends the wait.
  *
  * `opened` hears each stream open, before its first item, for a read that
  * catches up on what moved while none was open; `lost` hears each one end
@@ -86,12 +105,12 @@ export function followHost<T>(
       }
       const { client: host, run } = ready;
       if (run === endedOn) {
-        await wait(pause, signal);
-        pause = Math.min(pause * 2, FOLLOW_AGAIN_MOST_MS);
-        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts during the wait
-        if (signal.aborted) {
-          return;
+        if (!(await waitInRun(pause, { run, signal }))) {
+          continue;
         }
+        pause = Math.min(pause * 2, FOLLOW_AGAIN_MOST_MS);
+      } else {
+        pause = FOLLOW_AGAIN_FIRST_MS;
       }
       try {
         const items = await open(host, signal);

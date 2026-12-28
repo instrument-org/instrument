@@ -97,6 +97,7 @@ describe("the app-files place", () => {
           "unlisted": [
             "Library/Containers",
             "Library/Group Containers",
+            "Library/Photos",
           ],
           "updateCaches": [
             "Library/Caches/instrument-desktop-updater",

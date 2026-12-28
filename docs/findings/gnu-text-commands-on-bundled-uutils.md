@@ -117,6 +117,8 @@ Ways to stop it, each tried:
 | Prune the libraries from the walk (`find ~ -path ~/Movies/TV -prune`) | macOS's `find` honors it and asks nothing; uutils `find` 0.10.0 opens the folder before `-prune` applies and the dialog came anyway. `stat` of the folder itself asks nothing |
 | A second Seatbelt profile from inside the sandbox | Refused: `sandbox_apply` in an already sandboxed process fails with `Operation not permitted` |
 
+App files (`~/Library`) list their names while they ask first, so a native walk goes through them. Each folder there but the containers was walked six levels deep with the bundled `find`, as the signed app on a clean macOS 27 VM: `~/Library/Photos` put up the Photos dialog and held the walk, every other folder answered or was refused with no dialog, and the place leaves `Library/Photos` unlisted for it. The VM has no Apple Account, so `~/Library/Mobile Documents` was not there to walk, and a walk from the home folder still goes through it.
+
 Closing the libraries holds for every native program, `python`'s `os.walk` included, and asks the person the same way any other closed folder does. What it does not cover is a TCC-guarded path outside those names (a Photos library saved under another name, a second Music library on an external drive under `/Volumes`, which asks anyway); one of those would put a dialog up the way `~/Movies/TV` did, and the fix is the same line in the place.
 
 ## find

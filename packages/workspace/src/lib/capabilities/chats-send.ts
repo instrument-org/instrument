@@ -14,6 +14,10 @@ import { chatOpenness } from "../chat/chat-liveness";
 import { type Chat, chatById } from "../chat/chats";
 import { MESSAGE_CAP, takeMessageSlot } from "../chat/message-cap";
 import { openAsksOf } from "../chat/open-asks";
+import {
+  isSendingUnattended,
+  UNATTENDED_MESSAGE_CAP,
+} from "../chat/unattended-messages";
 import { openTurnsElsewhere } from "../chat/open-elsewhere";
 import { cardNamed } from "../chat/wake";
 import { resolveChat, sessionOfChat } from "../record-folders";
@@ -103,6 +107,12 @@ export const chatsSend = defineCapability({
     const refused = await whyNotNow(chat, sessionId, ctx.chatId);
     if (refused !== undefined) {
       throw new CapabilityFailure(`send: not sent. ${refused}`, "refused");
+    }
+    if (await isSendingUnattended(ctx.chatId, chat.id)) {
+      throw new CapabilityFailure(
+        `send: not sent. This chat has had ${UNATTENDED_MESSAGE_CAP} messages from other chats since the user last wrote here or in ${chat.id}, so it sends none until they do. Stop here and tell the user where the chats stand.`,
+        "refused",
+      );
     }
     const modelChoice = await messagedChatModel("send", chat.id);
     if (!takeMessageSlot(sessionId)) {

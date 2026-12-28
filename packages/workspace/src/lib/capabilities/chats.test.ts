@@ -26,6 +26,7 @@ import {
 } from "../chat/chats";
 import { startsTurn } from "../chat/starts-turn";
 import { takeMessageSlot, takeNewChatSlot } from "../chat/message-cap";
+import { UNATTENDED_MESSAGE_CAP } from "../chat/unattended-messages";
 import { chatModelURI, setChatModel } from "../chat-settings";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { recordAsk } from "../chat/asks";
@@ -1928,6 +1929,72 @@ describe("instrument chats send", () => {
     const nobody = await withStdin("instrument chats send nowhere", "Hi.");
     expect(nobody.stderr).toContain("no chat with the id nowhere");
     expect(sent.value).toEqual([]);
+  });
+
+  it("stops a chat that others keep messaging, however slowly, until the person writes", async () => {
+    openBehind("lisbon", "organizer");
+    /** Puts a message from the Lisbon chat in this one, as its own send does. */
+    const answered = async (minute: number) => {
+      const messageId = StoreId.newMessageId();
+      const saved = await ChatWrites.saveMessageWithParts(
+        {
+          id: messageId,
+          metadata: { createdAt: at(minute), sessionId: own.sessionId },
+          parts: [
+            {
+              data: {
+                from: { chat: lisbon, title: "Trip to Lisbon" },
+                kind: "message",
+                text: "And now?",
+              },
+              metadata: {
+                createdAt: at(minute),
+                id: StoreId.newPartId(),
+                messageId,
+                sessionId: own.sessionId,
+              },
+              type: "data-fromChat",
+            },
+          ],
+          role: "user",
+        },
+        own.chatId,
+      );
+      expect(saved.isOk()).toBe(true);
+    };
+    // Six minutes apart, so the 5-minute window never fills.
+    for (let round = 1; round < UNATTENDED_MESSAGE_CAP; round += 1) {
+      await answered(9 + round * 6);
+    }
+    vi.setSystemTime(at(9 + UNATTENDED_MESSAGE_CAP * 6));
+    expect((await send()).stderr).toBe("");
+    await answered(9 + UNATTENDED_MESSAGE_CAP * 6);
+    expect((await send()).stderr).toContain("since the user last wrote");
+    expect(sent.value).toHaveLength(1);
+
+    // A day on, those no longer count.
+    vi.setSystemTime(at(9 + UNATTENDED_MESSAGE_CAP * 6 + 24 * 60));
+    expect((await send()).stderr).toBe("");
+
+    // Nor do the ones from before the person wrote, in either chat.
+    vi.setSystemTime(at(9 + UNATTENDED_MESSAGE_CAP * 6 + 1));
+    expect((await send()).stderr).toContain("since the user last wrote");
+    const session = sessionOfChat(lisbon);
+    if (!session) throw new Error("no session");
+    const personWrote = await ChatWrites.saveMessageWithParts(
+      {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: at(9 + UNATTENDED_MESSAGE_CAP * 6 + 1),
+          sessionId: session,
+        },
+        parts: [],
+        role: "user",
+      },
+      lisbon,
+    );
+    expect(personWrote.isOk()).toBe(true);
+    expect((await send()).stderr).toBe("");
   });
 
   it("stops two chats trading messages at the cap", async () => {

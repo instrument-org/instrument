@@ -535,6 +535,7 @@ it("hands out the guest only once it is ready, and never throws for one gone", (
 
 // Main knows whether the person muted the page; the element doesn't.
 it("asks main to let a page play when an address is typed in it, and leaves the element's mute alone", async () => {
+  asks.pageSound.allowed = [];
   const setAudioMuted = vi.fn();
   Object.assign(element() ?? {}, {
     loadURL: () => Promise.resolve(),
@@ -546,6 +547,25 @@ it("asks main to let a page play when an address is typed in it, and leaves the 
 
   expect(asks.pageSound.allowed).toEqual([{ targetId: target }]);
   expect(setAudioMuted).not.toHaveBeenCalled();
+});
+
+it("asks main to let a page play when the person reloads or steps it, and not when it reloads by itself", () => {
+  Object.assign(element() ?? {}, {
+    canGoBack: () => true,
+    goBack: vi.fn(),
+    reload: vi.fn(),
+  });
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  asks.pageSound.allowed = [];
+  const guest = getGuest(target);
+
+  guest?.reload({ byItself: true });
+  expect(asks.pageSound.allowed).toEqual([]);
+
+  guest?.reload();
+  guest?.step("back");
+  expect(asks.pageSound.allowed).toHaveLength(2);
+  focus.mockRestore();
 });
 
 it("answers from what main last said of the guest, and asks the element only once main says it is gone", () => {

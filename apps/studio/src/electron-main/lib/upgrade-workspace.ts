@@ -9,6 +9,7 @@ import {
   settleDrafts,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
+import { rewriteStores } from "@instrument-org/workspace/launch";
 import { type LaunchUpgrades } from "@instrument-org/workspace/upgrade";
 import { app } from "electron";
 import path from "node:path";
@@ -43,10 +44,15 @@ import { getOpenedWithoutRecords } from "./workspace-run";
  * A quit approved while they run ends them between steps (`isQuitUnderWay`),
  * its teardown stopping the host they ask; a step with work runs with the
  * update on the quit's list of reasons (`withQuitReason`).
+ *
+ * Windows open while these run, so the pages open in them (`movePages`) are
+ * sent where a folder went ahead of the tabs that show them, as for a
+ * renamed project (`followProjectFolder`).
  */
 export function launchUpgrades(
   deviceId: DeviceId,
   rootDir: string,
+  movePages: (where: (hostPath: string) => string) => void,
 ): LaunchUpgrades {
   return {
     appVersion: app.getVersion(),
@@ -63,7 +69,21 @@ export function launchUpgrades(
     },
     openedWithoutRecords: getOpenedWithoutRecords(),
     quitUnderWay: isQuitUnderWay,
-    rewriteStoredPaths: rewriteAppStoredPaths,
+    rewriteStoredPaths: (moved) => [
+      ...rewriteStores(
+        new Map([
+          [
+            "open pages",
+            ({ where }) => {
+              movePages(where);
+              return [];
+            },
+          ],
+        ]),
+        moved,
+      ),
+      ...rewriteAppStoredPaths(moved),
+    ],
     rootDir,
     runEndedUnder,
     settleDrafts,
@@ -86,7 +106,8 @@ export function launchStoreUpgrades(
   rootDir: string,
 ): LaunchUpgrades {
   return {
-    ...launchUpgrades(deviceId, rootDir),
+    // These move no folder, so there is no page to send anywhere.
+    ...launchUpgrades(deviceId, rootDir, () => undefined),
     migrations: hostClient().internal.control.bootMigrations,
   };
 }

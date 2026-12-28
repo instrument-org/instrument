@@ -15,6 +15,7 @@ import { build as viteBuild } from "vite";
 import { analyzer } from "vite-bundle-analyzer";
 
 import { recordBundledPackages } from "./electron-builder/bundled-packages";
+import { entriesApart } from "./electron-builder/entries-apart";
 import { licenseComments } from "./electron-builder/license-comments";
 import { noElectronInWorkspace } from "./electron-builder/no-electron-in-workspace";
 import { recordStartupBundle } from "./electron-builder/startup-bundle";
@@ -640,6 +641,9 @@ export default defineConfig(({ command }) => {
               // production build bundles its dependencies, so the guard
               // sees through them.
               noElectronInWorkspace(),
+              // Each entry above runs as it loads, so none may be loaded by
+              // another, main's lazy chunks included.
+              entriesApart(),
               // `boot.ts` awaits `before-ready.ts` before `ready` and loads
               // `index.ts` once the first window is up, so all three are
               // startup, and the first two are what comes before the window.

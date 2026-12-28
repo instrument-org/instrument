@@ -45,6 +45,13 @@ export const quitMachine = setup({
     /** Ends the process off the main thread if teardown outlives its deadline. */
     armWatchdog: () => {},
     /**
+     * Saves the drafts that are not saved yet, or keeps them for the next
+     * launch. Before the first stage and after the windows have finished,
+     * since a logout or a shutdown may end the process partway through, and
+     * once more by `exit`.
+     */
+    saveDrafts: () => {},
+    /**
      * Has the workspace's process supervisor start no run from here: one that
      * ends during the teardown is the quit's, and a run started then would
      * set its own work going mid-quit.
@@ -153,6 +160,7 @@ export const quitMachine = setup({
         { params: { stage: "started" }, type: "announce" },
         "armWatchdog",
         "stopHostRestarts",
+        "saveDrafts",
       ],
       onDone: {
         actions: {
@@ -164,6 +172,7 @@ export const quitMachine = setup({
       initial: "finishingWindows",
       states: {
         finishingWindows: {
+          exit: "saveDrafts",
           invoke: {
             onDone: "stoppingAgents",
             onError: "stoppingAgents",

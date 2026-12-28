@@ -90,6 +90,24 @@ export class ExtensionStore extends EventEmitter {
     this.emit('tab-added', tab)
   }
 
+  /**
+   * Puts a tab in another window, its page as it was, where it is not the
+   * active one until it is selected there.
+   */
+  moveTab(tab: Electron.WebContents, window: Electron.BaseWindow) {
+    const from = this.tabToWindow.get(tab)
+    if (!this.tabs.has(tab) || from === window) return
+
+    if (from && this.windowToActiveTab.get(from) === tab) {
+      this.windowToActiveTab.delete(from)
+    }
+    this.tabToWindow.set(tab, window)
+
+    // Ahead of the window, which is described with its tabs as it is added.
+    this.emit('tab-moved', tab)
+    this.addWindow(window)
+  }
+
   removeTab(tab: Electron.WebContents) {
     if (!this.tabs.has(tab)) return
 

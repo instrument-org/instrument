@@ -15,6 +15,7 @@ import { hostPathWithin } from "./host-path";
 import {
   type JsonRecord,
   readJsonRecordSync,
+  setAsideDamagedRecordSync,
   updateJsonRecordSync,
 } from "./json-record-file";
 import { rewriteMovedOutputsSync } from "./moved-outputs";
@@ -131,7 +132,8 @@ export function rewriteStoredPaths({
 /**
  * Says moves a step is about to make, before it makes them, on this
  * computer's list (`storedPathMoves`) that the next `rewriteStoredPaths`
- * writes and takes them off. Answers what went wrong, where the list could
+ * writes and takes them off. A list a power cut left damaged is set aside
+ * and started again. Answers what went wrong, where the list could
  * not be written: the step then moves anyway, and its own rewrite after
  * still writes the paths unless the launch is cut off in between.
  */
@@ -144,6 +146,7 @@ export function noteMovesAhead(
   }
   const file = movesAheadFile(machineDir);
   try {
+    setAsideDamagedRecordSync(file);
     updateJsonRecordSync(file, (held) => {
       const noted = movesIn(held);
       return {
@@ -165,8 +168,22 @@ function movesAheadFile(machineDir: string): string {
   return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.storedPathMoves);
 }
 
+/**
+ * Takes moves off that list, once everything that keeps their paths has
+ * followed them by another way. Answers what went wrong, where the list could
+ * not be written: writing the moves again at the next launch is harmless.
+ */
+export function forgetMovesAhead(
+  machineDir: string,
+  moves: readonly PathMove[],
+): string[] {
+  const done: string[] = [];
+  takeOffMovesAhead(machineDir, moves, done);
+  return done;
+}
+
 /** The moves said ahead and not yet written; none where the list cannot be read. */
-function readMovesAhead(machineDir: string, done: string[]): PathMove[] {
+export function readMovesAhead(machineDir: string, done: string[]): PathMove[] {
   const file = movesAheadFile(machineDir);
   const read = readJsonRecordSync(file);
   if (read.kind === "unreadable") {
@@ -350,14 +367,28 @@ export function permissionsAfterMove(
           ),
         }
       : project;
+  /**
+   * The folder rules, where those are now. One that lands on a path another
+   * rule names (left from a folder that was there before) leaves the stricter
+   * of the two, since the first of two at one path would decide.
+   */
+  const movedRules = (rules: unknown[]): unknown[] => {
+    const next: unknown[] = [];
+    for (const rule of rules) {
+      const moved = movedPath(rule, "path");
+      const at = next.findIndex((other) => samePathRule(other, moved));
+      if (at === -1) {
+        next.push(moved);
+      } else if (strictness(moved) > strictness(next[at])) {
+        next[at] = moved;
+      }
+    }
+    return next;
+  };
   const chats: string[] = [];
   const next = {
     ...(Array.isArray(record.folders)
-      ? {
-          folders: record.folders.map((rule: unknown) =>
-            movedPath(rule, "path"),
-          ),
-        }
+      ? { folders: movedRules(record.folders) }
       : {}),
     ...(isRecord(record.chats)
       ? {
@@ -397,6 +428,23 @@ export function permissionsAfterMove(
       : {}),
   };
   return { chats, next, rewritten };
+}
+
+/** Whether two folder rules name one path. */
+function samePathRule(a: unknown, b: unknown): boolean {
+  return (
+    isRecord(a) &&
+    isRecord(b) &&
+    typeof a.path === "string" &&
+    typeof b.path === "string" &&
+    hostPathWithin(a.path, b.path) === "/"
+  );
+}
+
+/** How much a folder rule closes, a level this build doesn't know read as Not allowed. */
+function strictness(rule: unknown): number {
+  const level = isRecord(rule) ? rule.level : undefined;
+  return level === "allow" ? 0 : level === "ask" ? 1 : 2;
 }
 
 /** Each project's folders on this computer, where those are now. */

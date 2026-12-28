@@ -37,6 +37,7 @@ function createHarness({
 } = {}) {
   const calls: string[] = [];
   let hostRestartsStopped = 0;
+  let draftsSaved = 0;
   const approveSpy = vi.fn(approve);
   const stopServicesSpy = vi.fn(stopServices);
   const actor = createActor(
@@ -47,6 +48,9 @@ function createHarness({
         reportBrowserSessionsTimeout: () =>
           calls.push("browser sessions timed out"),
         reveal: () => calls.push("reveal"),
+        saveDrafts: () => {
+          draftsSaved += 1;
+        },
         stopHostRestarts: () => {
           hostRestartsStopped += 1;
         },
@@ -67,6 +71,7 @@ function createHarness({
     actor,
     approve: approveSpy,
     calls,
+    draftsSaved: () => draftsSaved,
     hostRestartsStopped: () => hostRestartsStopped,
     send: (
       type:
@@ -98,6 +103,21 @@ describe("quit machine", () => {
 
     expect(h.calls).toEqual(["teardown browser views", "exit"]);
     expect(h.actor.getSnapshot().status).toBe("done");
+  });
+
+  it("saves the drafts before a logout's teardown waits on anything, and again once the windows have finished", async () => {
+    const windows = deferred();
+    const h = createHarness({
+      finishWindows: () => windows.promise,
+      stopAgents: () => new Promise(() => undefined),
+    });
+
+    h.send("unattendedQuitRequested");
+    expect(h.draftsSaved()).toBe(1);
+
+    windows.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.draftsSaved()).toBe(2);
   });
 
   it("asks once and latches, so a window close and before-quit share one answer", async () => {

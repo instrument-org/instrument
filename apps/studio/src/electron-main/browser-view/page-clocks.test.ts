@@ -24,6 +24,7 @@ vi.mock("./manager", () => ({
       isGuestAsleep: (id: string) => guests.asleep.has(id),
       isGuestBusy: () => false,
       isGuestEdited: (id: string) => guests.edited.has(id),
+      isGuestPopup: () => false,
     },
     guestsUp: () => guests.up,
     onGuestsChanged: (changed: () => void) => {

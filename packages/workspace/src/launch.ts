@@ -31,13 +31,16 @@ export {
   DEFAULT_WORKSPACE_ID,
   defaultWorkspacePath,
   hasLegacyTask,
+  entryPlacedAt,
   hasWorkspaceIdentity,
+  holdsWorkspaceOf,
   isFirstLaunch,
   liveHolderOf,
   LOCAL_ID_LENGTH,
   MACHINE_DATA_FORMAT_VERSION,
   machineDirOwnedBy,
   markWorkspaceOpen,
+  movesLeft,
   openElsewhereBy,
   type OpenWorkspace,
   readOwner,
@@ -65,6 +68,7 @@ export {
 } from "./lib/launch/workspaces";
 export {
   readJsonRecordSync,
+  setAsideDamagedRecordSync,
   updateJsonRecordSync,
 } from "./lib/json-record-file";
 export {
@@ -97,10 +101,13 @@ export {
 } from "./lib/move-entry";
 export { placePaths, startupPaths } from "./lib/permissions/places";
 export {
+  forgetMovesAhead,
   movedTo,
+  noteMovesAhead,
   type PathMove,
   registerStoredPaths,
   rewriteStores,
   rewriteStoredPaths,
   type StoredPathRewrite,
 } from "./lib/rewrite-stored-paths";
+export { type FinderEntry, FinderEntrySchema } from "./schemas/finder-entry";

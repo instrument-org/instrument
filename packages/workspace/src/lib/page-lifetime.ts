@@ -66,6 +66,8 @@ export interface PageFacts {
   edited: boolean;
   /** How long it has been off screen. */
   hiddenForMs: number;
+  /** It is the window a page opened, which unloading it would cut from that page for good. */
+  popup: boolean;
   /** The person has seen it since its guest was made. */
   seen: boolean;
 }
@@ -84,15 +86,16 @@ export type PageEvent =
 
 /**
  * Whether nothing may close the page: an agent sent it a command in the last
- * `AGENT_PROTECTION_MS`, a working agent drives it, its guest is busy, or it
- * holds something a person entered.
+ * `AGENT_PROTECTION_MS`, a working agent drives it, its guest is busy, it
+ * holds something a person entered, or it is a page's popup.
  */
 function isProtected(facts: PageFacts): boolean {
   return (
     facts.agentQuietForMs < AGENT_PROTECTION_MS ||
     facts.drivenByWorkingAgent ||
     facts.busy ||
-    facts.edited
+    facts.edited ||
+    facts.popup
   );
 }
 

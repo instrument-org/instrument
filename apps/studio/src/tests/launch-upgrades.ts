@@ -60,7 +60,10 @@ export async function runLaunchUpgrades({
     state: {} as never,
   });
   try {
-    await upgradeWorkspace({ ...launchUpgrades(deviceId, rootDir), inAppData });
+    await upgradeWorkspace({
+      ...launchUpgrades(deviceId, rootDir, () => undefined),
+      inAppData,
+    });
     const machineDir = workspaceMachineDir();
     const folderDataDir = workspaceLayout(rootDir).dataDir;
     const copier = new CopierClient({

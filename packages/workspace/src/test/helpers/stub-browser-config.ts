@@ -22,6 +22,7 @@ export function createStubBrowserConfig(): BrowserConfig {
     personInputAt: () => undefined,
     isGuestBusy: () => false,
     isGuestEdited: () => false,
+    isGuestPopup: () => false,
     getTargetAddress: (): string | undefined => {
       // No guest is ever live here, so there is no address to report.
       return;

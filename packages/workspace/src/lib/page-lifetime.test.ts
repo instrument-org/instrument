@@ -27,6 +27,7 @@ const quiet: PageFacts = {
   drivenByWorkingAgent: false,
   edited: false,
   hiddenForMs: 0,
+  popup: false,
   seen: false,
 };
 
@@ -97,6 +98,7 @@ describe("nextPageState", () => {
     ["a page a working agent drives stays past its clock", "hidden", tick({ ...pastClock, agentQuietForMs: ms("1 minute"), drivenByWorkingAgent: true }), "hidden"],
     ["a busy page stays past its clock", "hidden", tick({ ...pastClock, busy: true }), "hidden"],
     ["a page holding typed text stays past its clock, asleep", "asleep", tick({ ...pastClock, edited: true }), "asleep"],
+    ["a page's popup stays past its clock, asleep", "asleep", tick({ ...pastClock, popup: true }), "asleep"],
     ["a closed page stays closed on a tick", "closed", tick(pastClock), "closed"],
 
     // Memory.

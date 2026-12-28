@@ -142,6 +142,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `browser.isGuestAsleep` | mirror |
 | `browser.isGuestBusy` | mirror |
 | `browser.isGuestEdited` | mirror |
+| `browser.isGuestPopup` | mirror |
 | `browser.pageTabCount` | mirror |
 | `browser.personInputAt` | mirror |
 | `browser.tabsWithSoundNews` | mirror |
@@ -182,7 +183,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-84 procedures only main may call, and the 235 of the window port below.
+85 procedures only main may call, and the 235 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -266,6 +267,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.projects.updateProject` | call |
 | `internal.schedules.listChats` | call |
 | `internal.schedules.start` | call |
+| `internal.settings.movePermissionPaths` | call |
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
 | `internal.tray.computerName` | call |

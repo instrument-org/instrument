@@ -26,6 +26,7 @@ vi.mock("@/electron-main/browser-view/manager", () => {
         isGuestAsleep: () => manager.asleep,
         isGuestBusy: () => false,
         isGuestEdited: () => false,
+        isGuestPopup: () => false,
         pageTabCount: () => manager.pageTabs,
         personInputAt: () => undefined,
         tabsWithSoundNews: () => [],

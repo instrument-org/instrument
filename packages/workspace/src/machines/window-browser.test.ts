@@ -47,6 +47,7 @@ it("has main carry out what the clocks decide, and hears an agent's commands", a
     isGuestAsleep: () => false,
     isGuestBusy: () => false,
     isGuestEdited: () => false,
+    isGuestPopup: () => false,
     listTargets: () => Promise.resolve([]),
     personInputAt: () => undefined,
     sendCommand: () => Promise.resolve({}),

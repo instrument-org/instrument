@@ -21,6 +21,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an upda...
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
+- [A project rename cut short leaves the old folder name behind](a-project-rename-cut-short-leaves-the-old-folder-name.md): open, low impact, found by reading and not reproduced.
 - [A refused show leaves a page with no tab as a hidden tab](a-refused-show-leaves-a-tabless-page-a-hidden-tab.md): fixed, checked 2026-12-14.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
 - [A sandboxed tool reports the wrong cause](a-sandboxed-tool-reports-the-wrong-cause.md): two cases fixed, the rest listed below, checked 2026-12-15.

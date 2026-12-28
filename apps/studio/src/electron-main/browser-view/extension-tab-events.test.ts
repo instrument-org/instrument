@@ -71,6 +71,7 @@ const electron = {
 type Library = {
   ElectronChromeExtensions: new (options: object) => {
     addTab(tab: FakeContents, window: FakeWindow): void;
+    moveTab(tab: FakeContents, window: FakeWindow): void;
     removeTab(tab: FakeContents): void;
     selectTab(tab: FakeContents): void;
     api: {
@@ -167,6 +168,31 @@ describe("the tabs the extensions are told of", () => {
     // A guest handed to another window leaves this one while it lives on.
     extensions.removeTab(tab);
     expect(extensions.api.tabs.getCurrent({})).toBeUndefined();
+  });
+
+  it("counts a tab moved with its page as its new window's, and active there once selected", () => {
+    const { extensions, newTab, sent } = setUp();
+    const [from, to] = [new FakeWindow(), new FakeWindow()];
+    const activeIn = ({ id }: FakeWindow) =>
+      extensions.api.tabs
+        .query({}, { active: true, windowId: id })
+        .map((tab) => tab.id);
+    const popup = newTab();
+    const beside = newTab();
+    extensions.addTab(popup, from);
+    extensions.selectTab(popup);
+    extensions.addTab(beside, to);
+    extensions.selectTab(beside);
+    sent.length = 0;
+
+    extensions.moveTab(popup, to);
+    expect([activeIn(from), activeIn(to)]).toEqual([[], [beside.id]]);
+    extensions.selectTab(popup);
+    expect([activeIn(from), activeIn(to)]).toEqual([[], [popup.id]]);
+
+    // Its page is still listened to once.
+    popup.destroy();
+    expect(sent).toEqual(["tabs.onActivated", "tabs.onRemoved"]);
   });
 
   it("keeps a window whose tabs all closed as the last focused", () => {

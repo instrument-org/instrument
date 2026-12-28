@@ -189,11 +189,7 @@ export function setAsideDamagedRecord(
   file: string,
 ): Promise<string | undefined> {
   return enqueue(file, async () => {
-    const read = await readJsonRecord(file);
-    const isDamaged =
-      read.kind === "unreadable" &&
-      !(read.cause instanceof Error && "code" in read.cause);
-    if (!isDamaged) {
+    if (!isDamaged(await readJsonRecord(file))) {
       return undefined;
     }
     const aside = `${file}.unreadable-${Date.now().toString()}`;
@@ -201,6 +197,25 @@ export function setAsideDamagedRecord(
     removeExtraCopies(file);
     return aside;
   });
+}
+
+/** `setAsideDamagedRecord` for code that cannot wait, as `updateJsonRecordSync` is. */
+export function setAsideDamagedRecordSync(file: string): string | undefined {
+  if (!isDamaged(readJsonRecordSync(file))) {
+    return undefined;
+  }
+  const aside = `${file}.unreadable-${Date.now().toString()}`;
+  syncFs.renameSync(file, aside);
+  removeExtraCopies(file);
+  return aside;
+}
+
+/** Whether a read found a file that opens and is not a JSON object. */
+function isDamaged(read: JsonRecordRead): boolean {
+  return (
+    read.kind === "unreadable" &&
+    !(read.cause instanceof Error && "code" in read.cause)
+  );
 }
 
 function isBusy(error: unknown): boolean {

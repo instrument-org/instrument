@@ -25,7 +25,7 @@ import {
   vi,
 } from "vitest";
 
-import { registerExtensionTab } from "./extensions";
+import { movePopupTab, registerExtensionTab } from "./extensions";
 import { checkWheel } from "./wheel-check";
 import {
   getBrowserViewManager,
@@ -158,6 +158,7 @@ vi.mock("../lib/key-file", () => ({
   }),
 }));
 vi.mock("./extensions", () => ({
+  movePopupTab: vi.fn(),
   registerExtensionTab: vi.fn(() => () => {}),
   registerPopupTab: () => () => {},
   activateExtensionTab: vi.fn(),
@@ -1158,6 +1159,25 @@ describe("getBrowserViewManager", () => {
       expect(close).toHaveBeenLastCalledWith();
     });
 
+    it("knows a page's popup from the page that opened it", () => {
+      const { manager, popupId } = popupInAnotherWindow(1265, 1266);
+      const popups = idsIn(1266).filter((id) =>
+        manager.browser.isGuestPopup(id),
+      );
+
+      expect(idsIn(1266)).toHaveLength(2);
+      expect(popups).toEqual([popupId]);
+    });
+
+    it("tells the extensions of the window a popup's tab went to", () => {
+      const { page } = popupInAnotherWindow(1263, 1264);
+
+      // By identity: the stand-ins answer anything, and cannot be printed.
+      const [popup, window] = vi.mocked(movePopupTab).mock.lastCall ?? [];
+      expect(popup === (page as unknown)).toBe(true);
+      expect(window === windowsOfHosts.get(1264)).toBe(true);
+    });
+
     it("brings a page's named popup up when the page opens it again", () => {
       const { opener, popupId } = popupInAnotherWindow(1295, 1296);
       const shown = () =>
@@ -1225,36 +1245,80 @@ describe("getBrowserViewManager", () => {
     });
 
     it.each([
-      ["closing itself", 1271, false],
-      ["ended by its window closing", 1281, true],
+      ["closing itself", 1271, undefined],
+      ["ended by its window closing", 1281, "window"],
+      ["ended as its window's pages close ahead of it", 1285, "pages"],
+      ["ended by a crash", 1289, "crash"],
     ])(
-      "tells whether a popup's window is still there: %s",
-      (_label, openedIn, isWindowClosing) => {
-        const { close, end, manager, popupId, taking } = popupInAnotherWindow(
-          openedIn,
-          openedIn + 1,
-        );
+      "says a popup closed itself only where it did: %s",
+      (_label, openedIn, closing) => {
+        const { close, end, manager, page, popupId, taking } =
+          popupInAnotherWindow(openedIn, openedIn + 1);
         close.mockImplementation(end);
-        const wasInWindow: boolean[] = [];
-        manager.onTargetDestroyed(popupId, () => {
-          wasInWindow.push(manager.isInWindow(popupId));
-        });
         vi.mocked(publisher.publish).mockClear();
 
-        if (isWindowClosing) {
+        if (closing === "window") {
           taking.close();
+        } else if (closing === "pages") {
+          void manager.closePagesOfWindow(openedIn + 1);
+        } else if (closing === "crash") {
+          page.emit("render-process-gone");
         } else {
           end();
         }
 
-        expect(wasInWindow).toEqual([!isWindowClosing]);
+        expect(close).toHaveBeenCalledTimes(closing ? 1 : 0);
+        // Told to the window it is in, which is not the one it opened from.
         expect(
           vi
             .mocked(publisher.publish)
-            .mock.calls.filter(([event]) => event === "browser.popup-closed"),
-        ).toHaveLength(isWindowClosing ? 0 : 1);
+            .mock.calls.flatMap(([event, sent]) =>
+              event === "browser.popup-closed" ? [sent] : [],
+            ),
+        ).toEqual(
+          closing
+            ? []
+            : [
+                {
+                  hostId: openedIn + 1,
+                  openerId: expect.any(String),
+                  targetId: popupId,
+                },
+              ],
+        );
       },
     );
+
+    it("closes the tab of a page that closed itself in an extension's window, but not as its own window closes", () => {
+      const host = hostWith(1287);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      const besideId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1287 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 12870);
+      const closedItself = vi
+        .mocked(registerExtensionTab)
+        .mock.calls.find(([, registered]) => registered === targetId)?.[2];
+      vi.mocked(publisher.publish).mockClear();
+      const closings = () =>
+        vi
+          .mocked(publisher.publish)
+          .mock.calls.filter(([event]) => event === "browser.popup-closed");
+
+      closedItself?.(besideId);
+      expect(closings()).toEqual([
+        [
+          "browser.popup-closed",
+          { hostId: 1287, openerId: besideId, targetId },
+        ],
+      ]);
+
+      void manager.closePagesOfWindow(1287);
+      closedItself?.(besideId);
+      expect(closings()).toHaveLength(1);
+    });
 
     it("tells the workspace once of a burst of the person's scrolling in a page, and again once it opens anew", () => {
       const host = hostWith(1401);

@@ -44,6 +44,7 @@ import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { setFirstMediaModels } from "../model-access/media-model";
+import { followMovesAhead } from "../permissions/move-permission-paths";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
 import { startMovingDefaultModel } from "../model-access/move-default-model";
@@ -174,6 +175,7 @@ export async function startInHost(): Promise<void> {
   const fromMain = configFromMain({ main, start, state: mainState });
   installReporter(withCallBreadcrumbs(fromMain.captureException));
   await setAsideDamagedRecords(values);
+  await followMovesAhead(values.workspaceMachineDir);
   const [modelCaches] = await Promise.all([
     loadModelCaches({ log: console, userDataDir: values.userDataDir }),
     loadProviderConnections(fromMain.keyFiles),

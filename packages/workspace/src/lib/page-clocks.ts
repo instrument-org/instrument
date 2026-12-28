@@ -46,7 +46,7 @@ export interface TabLifetime {
   hiddenForMs: null | number;
   /**
    * How long before its page is unloaded unless it is used, or null while
-   * drawn and while it holds something a person entered.
+   * drawn, while it holds something a person entered and for a page's popup.
    */
   unloadsInMs: null | number;
 }
@@ -70,6 +70,7 @@ export interface PageClocksInput {
     | "isGuestAsleep"
     | "isGuestBusy"
     | "isGuestEdited"
+    | "isGuestPopup"
     | "memoryLevel"
     | "pageTabCount"
   >;
@@ -201,6 +202,7 @@ export function createPageClocks({
       drivenByWorkingAgent: isDriven(targetId),
       edited: browser.isGuestEdited(targetId),
       hiddenForMs: guest.hiddenSince === null ? 0 : now() - guest.hiddenSince,
+      popup: browser.isGuestPopup(targetId),
       seen: guest.seen,
     };
   };
@@ -452,9 +454,10 @@ export function createPageClocks({
       return {
         drawn: false,
         hiddenForMs,
-        unloadsInMs: browser.isGuestEdited(targetId)
-          ? null
-          : Math.max(0, clock - hiddenForMs, protectedFor),
+        unloadsInMs:
+          browser.isGuestEdited(targetId) || browser.isGuestPopup(targetId)
+            ? null
+            : Math.max(0, clock - hiddenForMs, protectedFor),
       };
     },
     reading: () => ({

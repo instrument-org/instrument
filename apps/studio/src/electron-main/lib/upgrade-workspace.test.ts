@@ -359,7 +359,7 @@ it("makes the upgrades again on the next run where the host ended under converti
   try {
     await againOnNextRun(() =>
       upgradeWorkspace({
-        ...launchUpgrades(DEVICE, rootDir),
+        ...launchUpgrades(DEVICE, rootDir, () => undefined),
         inAppData: workspaceInAppData(),
       }),
     );
@@ -456,7 +456,7 @@ it("withholds from the runs after the chats still on their databases where two r
     await expect(
       againOnNextRun(() =>
         upgradeWorkspace({
-          ...launchUpgrades(DEVICE, rootDir),
+          ...launchUpgrades(DEVICE, rootDir, () => undefined),
           inAppData: workspaceInAppData(),
         }),
       ),
@@ -509,7 +509,7 @@ it("runs no step after a quit approved during the upgrades, and reports none", a
   };
   try {
     await upgradeWorkspace({
-      ...launchUpgrades(DEVICE, rootDir),
+      ...launchUpgrades(DEVICE, rootDir, () => undefined),
       inAppData: workspaceInAppData(),
     });
   } finally {

@@ -263,11 +263,7 @@ export { type Ask } from "./schemas/chat-state";
 export { distinct, liveRead, where } from "./rpc/live-read";
 export { type AbsolutePath, AbsolutePathSchema } from "./schemas/paths";
 export { StoreId } from "./schemas/store-id";
-export {
-  type FinderEntry,
-  FinderEntrySchema,
-  resolveThroughAliases,
-} from "./lib/chat/finder-entries";
+export { resolveThroughAliases } from "./lib/chat/finder-entries";
 export { type ChatId, ChatIdSchema } from "./schemas/chat-id";
 export { type AgentBookmarks } from "./schemas/bookmark-change";
 export { type Refused } from "./schemas/refused";

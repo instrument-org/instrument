@@ -4,6 +4,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
+  noteMovesAhead,
+  readMovesAhead,
   registerStoredPaths,
   rewriteStoredPaths,
   type StoredPathRewrite,
@@ -327,6 +329,14 @@ describe("a draft's context", () => {
       `- ${JSON.stringify(outside)}`,
     );
   });
+});
+
+it("notes moves ahead over a list a power cut left damaged", () => {
+  write(path.join(machine.path, "stored-path-moves.json"), "\0".repeat(64));
+
+  expect(noteMovesAhead(machine.path, [move()])).toEqual([]);
+
+  expect(readMovesAhead(machine.path, [])).toEqual([move()]);
 });
 
 describe("the stores the app registers", () => {

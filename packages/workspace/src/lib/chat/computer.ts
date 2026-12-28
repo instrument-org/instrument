@@ -13,11 +13,8 @@ import { compareEntries } from "./computer-entry-order";
 import { getWorkspaceConfig } from "../workspace-config";
 import { cloudFileChecksHere } from "../workspace-files";
 import { effectiveFolderAccess, shellPath } from "../workspace-fs-layout";
-import {
-  type FinderEntry,
-  finderEntriesOf,
-  resolveThroughAliases,
-} from "./finder-entries";
+import { finderEntriesOf, resolveThroughAliases } from "./finder-entries";
+import { type FinderEntry } from "../../schemas/finder-entry";
 import { macosGuardedRoot } from "../permissions/macos";
 import { folderReach } from "./folder-reach";
 import { hiddenEntryNames } from "./hidden-entries";

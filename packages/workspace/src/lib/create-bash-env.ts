@@ -176,6 +176,7 @@ import {
   createValidateSkillCommand,
   VALIDATE_SKILL_COMMAND,
 } from "./shell-commands/validate-skill";
+import { runFailed } from "./shell-commands/hidden-errors";
 import {
   type CommandRun,
   currentCommandRuns,
@@ -1312,7 +1313,7 @@ export async function createLocalBashEnv({
       result = await (programRefusals
         ? withSeatbeltRefusals(programRefusals, run)
         : run());
-      if (result.exitCode !== 0) {
+      if (result.exitCode !== 0 || failedHeldPrograms().length > 0) {
         await programRefusals?.settle(settleCommand);
       }
     } catch (error) {
@@ -1330,22 +1331,27 @@ export async function createLocalBashEnv({
         projects.folders,
       );
     }
-    // A program's refusals are told only when the call failed: a successful
-    // one got past them on its own, as a program does looking for optional
-    // settings. What Seatbelt's log reported, and what the call's output
-    // names, since the log can drop a report and bubblewrap reports nothing
-    // (a closed folder is missing to the program); a note the output already
-    // has is not said again.
+    // A program's refusals are told only when it failed, or the call did: one
+    // that succeeded got past them on its own, as a program does looking for
+    // optional settings. A script goes on after a failure, so a call can end
+    // well with a failed program in it (`git commit; git log`). What Seatbelt's
+    // log reported, and what the call's output names, since the log can drop a
+    // report and bubblewrap reports nothing (a closed folder is missing to the
+    // program); a note the output already has is not said again.
+    const failedPrograms = failedHeldPrograms();
     const heldBySandbox =
-      result.exitCode !== 0 &&
-      (programRefusals?.ranTagged === true ||
-        (currentCommandRuns()?.rows() ?? []).some(
-          (run) => run.sandbox === "seatbelt" || run.sandbox === "bwrap",
-        ));
+      failedPrograms.length > 0 ||
+      (result.exitCode !== 0 &&
+        (programRefusals?.ranTagged === true ||
+          (currentCommandRuns()?.rows() ?? []).some(isHeld)));
     if (heldBySandbox) {
       const errors = `${result.joinedStderr ?? ""}${result.stderr}`;
+      const refused =
+        programRefusals?.refused(
+          result.exitCode === 0 ? failedPrograms : undefined,
+        ) ?? [];
       for (const note of seatbeltRefusalNotes(
-        [...(programRefusals?.refused ?? []), ...pathsNamedIn(errors)],
+        [...refused, ...pathsNamedIn(errors)],
         layout.rules,
         shellPath,
       )) {
@@ -1387,6 +1393,20 @@ export async function createLocalBashEnv({
   };
 
   return bash;
+}
+
+/** Whether a sandbox that refuses files held a run's program. */
+function isHeld(run: CommandRun): boolean {
+  return run.sandbox === "seatbelt" || run.sandbox === "bwrap";
+}
+
+/** The programs a sandbox held that failed in the calling bash call. */
+function failedHeldPrograms(): string[] {
+  return (currentCommandRuns()?.rows() ?? []).flatMap((run) =>
+    isHeld(run) && runFailed(run) && run.program !== undefined
+      ? [run.program]
+      : [],
+  );
 }
 
 /**

@@ -49,6 +49,12 @@ interface ProcessRefusal extends SeatbeltRefusal {
   process: string;
 }
 
+/** A process's refusal, with the program the call started that it came from. */
+interface ProgramRefusal extends ProcessRefusal {
+  /** The program's real path. */
+  program: string;
+}
+
 /**
  * What one bash call's native programs were refused, as the sandbox reported
  * it: each program started under Seatbelt gets a tag of its own, and the
@@ -57,18 +63,21 @@ interface ProcessRefusal extends SeatbeltRefusal {
 export class SeatbeltRefusals {
   /** Each tag's program, by its real path. */
   private readonly programs = new Map<string, string>();
-  private readonly reports: ProcessRefusal[] = [];
+  private readonly reports: ProgramRefusal[] = [];
 
   /**
    * What the call's programs were refused, less what a process was refused
    * of its own file and the folders it is in: Node started by pnpm from
    * pnpm's own store looks at its binary there, is refused, and runs anyway.
+   * With `programs`, only what the runs of those were refused.
    */
-  get refused(): SeatbeltRefusal[] {
+  refused(programs?: readonly string[]): SeatbeltRefusal[] {
     const ownFiles = this.reports.filter(isOwnFile);
+    const asked = programs && new Set(programs.map(realPath));
     return this.reports
       .filter(
         (report) =>
+          (asked === undefined || asked.has(report.program)) &&
           !ownFiles.some(
             (own) =>
               own.pid === report.pid &&
@@ -108,7 +117,7 @@ export class SeatbeltRefusals {
     ) {
       return;
     }
-    this.reports.push(refusal);
+    this.reports.push({ ...refusal, program });
   }
 
   /**

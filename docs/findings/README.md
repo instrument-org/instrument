@@ -19,6 +19,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A fetch that succeeds and returns no content](a-fetch-that-succeeds-and-returns-no-content.md): open.
 - [A file the user asks for gets copied somewhere writable](a-fetched-file-gets-copied-somewhere-writable.md): fixed in 0c256870d, measured below;
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;
+- [A Linux launch with no session bus address saves no keys](a-linux-launch-with-no-bus-address-saves-no-keys.md): open, low impact, seen 2026-12-28 on GitHub's Ubuntu runner with Electron 46;
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an upda...
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A project rename cut short leaves the old folder name behind](a-project-rename-cut-short-leaves-the-old-folder-name.md): open, low impact, found by reading and not reproduced.

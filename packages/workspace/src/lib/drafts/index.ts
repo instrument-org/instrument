@@ -19,6 +19,7 @@ export {
 } from "./context-line";
 export {
   type DraftFile,
+  isDraftFileName,
   isEmptyDraft,
   parseDraftFile,
   renderDraftFile,

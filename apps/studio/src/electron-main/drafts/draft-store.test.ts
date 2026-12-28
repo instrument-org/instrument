@@ -1221,6 +1221,45 @@ describe("a file copied into a draft", () => {
     expect(path.basename(at)).toBe(name);
   });
 
+  it("stays a file when it has a draft's name", async () => {
+    const { from, store } = await lent();
+    const { path: at } = await store.stage({
+      content: { path: from },
+      draftId: "c1",
+      itemId: "b",
+      name: "DRAFT.md",
+    });
+    await store.reconcile();
+    expect(store.snapshot().drafts).toMatchObject([
+      { id: "c1", inFolder: [{ kind: "file", path: at }] },
+    ]);
+  });
+
+  it("is the draft's after a relaunch even with a name system files have", async () => {
+    const { apply, from, store } = await lent();
+    const { path: at, size } = await store.stage({
+      content: { path: from },
+      draftId: "c1",
+      itemId: "b",
+      name: ".env",
+    });
+    const env = { mediaType: "text/plain", name: ".env", path: at, size };
+    apply({
+      at: DAY,
+      id: "c1",
+      items: [{ kind: "file", ...env }],
+      type: "attach",
+    });
+    // One nobody gave the draft.
+    fs.writeFileSync(path.join(path.dirname(at), ".DS_Store"), "");
+
+    const { store: next } = await open();
+    const paths = (items: Draft["attached"]) => items?.map((item) => item.path);
+    const [found] = next.snapshot().drafts;
+    expect(paths(found?.attached)).toEqual([at]);
+    expect(paths(found?.inFolder)).toEqual([at]);
+  });
+
   it("leaves nothing in the workspace when its draft is thrown away partway through", async () => {
     const { apply, stage } = await lent();
     const copy = fs.promises.copyFile;

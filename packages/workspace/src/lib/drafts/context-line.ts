@@ -22,7 +22,8 @@ import {
  * without a line (`draftFolderItems`).
  *
  * - A file in the draft's folder, by its path inside it (`receipt.png`), only
- *   in a folder another draft shares, where the folder cannot say whose it is.
+ *   where the folder cannot say the draft was given it: in a folder another
+ *   draft shares, or under a name the system's own files have (`.env`).
  * - A file or folder in the workspace, from the workspace's top level
  *   (`workspace:/Kitchen plans/`), the form chat records use.
  * - Anything else on this computer, at its absolute path.

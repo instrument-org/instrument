@@ -17,6 +17,7 @@ import {
   type DraftOnDisk,
   draftsFolderDir,
   draftFolderItemAt,
+  isDraftFileName,
   isEmptyDraft,
   isSystemClutter,
   makeDraftFolder,
@@ -651,8 +652,12 @@ export function createDraftStore({
         return { path: was, size: kept.size };
       }
     }
+    // A file named as a draft is would be read as one in a draft's folder.
+    const name = isDraftFileName(request.name)
+      ? request.name.replace("DRAFT", "Draft")
+      : request.name;
     const nameIn = () =>
-      path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
+      path.join(where.dir, freeNameIn(where.dir, name, pasted));
     let file = isAgain ? was : nameIn();
     staged.set(item, file);
     // Under its own name only once whole: a write a full disk or a crash

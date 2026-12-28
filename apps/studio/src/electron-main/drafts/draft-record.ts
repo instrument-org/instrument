@@ -13,6 +13,7 @@ import {
   type DraftFile,
   draftFolderItems,
   type DraftOnDisk,
+  isSystemClutter,
   ownsDraftFolder,
   pastedFileOf,
 } from "@instrument-org/workspace/drafts";
@@ -34,7 +35,9 @@ import { unique } from "radashi";
  *
  * In a folder another draft shares, the folder cannot say whose a file is,
  * so there a file in it is written as a line by its path inside the folder,
- * and read back as the composer's (`ownsDraftFolder`).
+ * and read back as the composer's (`ownsDraftFolder`). So is a file the
+ * composer was given whose name reads as the system's clutter (`.env`),
+ * which the folder passes over.
  */
 
 /** Where a draft's lines are read and written from. */
@@ -58,7 +61,9 @@ export function draftFileOf(draft: Draft, folders: Folders): DraftFile {
     dir !== undefined && ownsDraftFolder(dir, draft.id) ? dir : undefined;
   const context = unique([
     ...(draft.attached ?? []).flatMap((item) =>
-      ownFolder !== undefined && isInside(ownFolder, item.path)
+      ownFolder !== undefined &&
+      isInside(ownFolder, item.path) &&
+      !isSystemClutter(path.basename(item.path))
         ? []
         : [contextLineOf({ kind: item.kind, path: item.path }, folders)],
     ),

@@ -56,6 +56,7 @@ import {
 } from "@/client/components/ui/select";
 import { useComputerVolumes } from "@/client/components/window/computer-volumes";
 import { isInside } from "@/shared/window/host-path";
+import { windowApi } from "@/shared/window-api";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
@@ -70,6 +71,7 @@ import { CloudIcon } from "@phosphor-icons/react/Cloud";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { FoldersIcon } from "@phosphor-icons/react/Folders";
 import { NetworkIcon } from "@phosphor-icons/react/Network";
+import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { HardDriveIcon } from "@phosphor-icons/react/HardDrive";
 import { HouseIcon } from "@phosphor-icons/react/House";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
@@ -471,6 +473,7 @@ export function PermissionsSection() {
               }}
             />
           </SettingsRow>
+          <ShareRegionRow />
         </SettingsCard>
       </SettingsSection>
       {isMacOS() && <LocalNetworkSection />}
@@ -546,6 +549,44 @@ export function PermissionsSection() {
         </AlertDialogContent>
       </AlertDialog>
     </SettingsPageBody>
+  );
+}
+
+/** The switch for telling chats the country the computer is set to. */
+function ShareRegionRow() {
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const setShare = useMutation(
+    rpcClient.preferences.setShareRegionWithChats.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change that setting", { cause: error });
+      },
+    }),
+  );
+  const region = windowApi()?.systemRegion;
+  const country =
+    region && new Intl.DisplayNames(["en"], { type: "region" }).of(region);
+  return (
+    <SettingsSwitchRow
+      description={`Get answers that fit the country your computer is set to${country ? `: ${country}` : ""}.`}
+      lead={
+        <SettingsRowIcon>
+          <GlobeIcon />
+        </SettingsRowIcon>
+      }
+      title="Share your region with chats"
+      {...settingAnchor("share-region")}
+    >
+      <Switch
+        aria-label="Share your region with chats"
+        checked={preferences?.shareRegionWithChats !== false}
+        disabled={setShare.isPending}
+        onCheckedChange={(enabled) => {
+          setShare.mutate({ enabled });
+        }}
+      />
+    </SettingsSwitchRow>
   );
 }
 

@@ -596,8 +596,8 @@ export interface WorkspaceConfig {
   /**
    * The country this computer's region setting names, by its two-letter
    * code, read from the machine alone, which every session is told.
-   * Undefined when the setting names none; absent where no app is behind the
-   * workspace.
+   * Undefined when the setting names none or the person keeps it from chats;
+   * absent where no app is behind the workspace.
    */
   systemCountry?: () => string | undefined;
   /**

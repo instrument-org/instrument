@@ -243,7 +243,7 @@ export function environmentChangeModelNote(
     change.timeZone && `- Time zone: ${timeZoneRegion(change.timeZone)}`,
     change.region !== undefined &&
       (change.region === ""
-        ? "- Region setting: none. Go by what the user says and the time zone."
+        ? "- Region setting: not shared. Go by what the user says and the time zone."
         : `- ${regionText(change.region)}`),
     change.homeFolder && `- The user's home folder: \`${change.homeFolder}\``,
     ...VARIABLE_FOLDERS.map(

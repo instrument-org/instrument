@@ -320,6 +320,11 @@ const ROUTES = {
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
+  "preferences.setShareRegionWithChats": setting(
+    "Share your region with chats",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
   "preferences.setShowBookmarksBar": setting(
     "Show bookmarks bar",
     Enabled,

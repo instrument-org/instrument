@@ -371,7 +371,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       maySuggestNextMessage: () =>
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
-      systemCountry,
+      systemCountry: () =>
+        getWorkspacePreferences().get("shareRegionWithChats")
+          ? systemCountry()
+          : undefined,
       acceptLanguage: preferredAcceptLanguage,
       mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
       runScheduledChat: runScheduledChatNow,

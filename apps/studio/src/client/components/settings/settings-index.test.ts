@@ -85,6 +85,7 @@ describe("matchSettings", () => {
       {
         "chats": [
           "Chats that can’t be opened",
+          "Share your region with chats",
           "Share recent activity with chats",
         ],
         "clear": [

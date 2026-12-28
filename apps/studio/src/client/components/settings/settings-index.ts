@@ -324,6 +324,13 @@ export const SETTINGS_INDEX = [
     title: "Approximate location",
   },
   {
+    detail:
+      "Whether chats are told the country your computer is set to, so answers fit it.",
+    id: "share-region",
+    tab: "Permissions",
+    title: "Share your region with chats",
+  },
+  {
     detail: `On a Mac, whether ${APP_NAME} can find and connect to devices on your network, such as a file server or smart home hub.`,
     id: "local-network",
     tab: "Permissions",

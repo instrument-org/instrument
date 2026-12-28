@@ -1022,14 +1022,19 @@ export function FileViewer({
       setRowsUp((count) => count - 1);
     };
   };
-  // In a row of its own the file's apps are in the menu, its usual app
-  // first; the viewer's own head keeps the split button.
   const isInRow = actionsInto !== undefined;
-  const openControl = useFileOpenControl(file, {
-    loadCandidates: !isInRow && !nameInRow,
-  });
 
   const readType = useFileType(file);
+  // The file's apps are in the menu, its usual app first. Over a file the
+  // viewer cannot show, where opening it elsewhere is the point, the
+  // viewer's own head has them as a button.
+  const hasOpenButton =
+    !isInRow &&
+    !nameInRow &&
+    (readType === "unknown" || imageLoadError || mediaLoadError);
+  const openControl = useFileOpenControl(file, {
+    loadCandidates: hasOpenButton,
+  });
   const fileType = readType ?? "unknown";
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
@@ -1110,9 +1115,9 @@ export function FileViewer({
   };
   const fileRowRuns = useFileRowRuns()(() => hostPath, "file");
   const addToChat = useAddToChatBeside();
-  // The file's rows from the list every file menu reads: its apps in the
-  // tab's row, adding it to the chat beside, copying it, its Info, its path,
-  // where it is, saving a copy, and the Mac's share menu.
+  // The file's rows from the list every file menu reads: its apps where no
+  // button has them, adding it to the chat beside, copying it, its Info, its
+  // path, where it is, saving a copy, and the Mac's share menu.
   const fileRows = destinationsOf(
     linkMenuRows(
       "file",
@@ -1122,7 +1127,7 @@ export function FileViewer({
         copiesItem: canCopy,
         copiesText: canCopy && hasTextToCopy(file),
         info: onInfo !== undefined,
-        opensWith: isInRow,
+        opensWith: !hasOpenButton,
         savesAs: fileActions.showDownload,
         shares: fileRowRuns.share !== undefined,
         showsInFileManager:
@@ -1271,7 +1276,7 @@ export function FileViewer({
           </span>
         </Button>
       )}
-      {!isInRow && (
+      {hasOpenButton && (
         <OpenFileButton
           className={fileViewerHeaderActionClassName}
           control={openControl}

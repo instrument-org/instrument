@@ -16,7 +16,7 @@ vi.mock("../hooks/use-file-open-control", () => ({
   useFileOpenControl: () => ({}),
 }));
 vi.mock("./open-file-button", () => ({
-  OpenFileButton: () => null,
+  OpenFileButton: () => <button type="button">Open With</button>,
 }));
 // The editor reads and writes the file through the main process; which
 // editor a file opens in is all that is asked of it here.
@@ -271,6 +271,26 @@ describe("FileViewer for a .mts file", () => {
 
     await waitFor(() => expect(container.querySelector("video")).toBeTruthy());
     expect(screen.queryByText("code editor for clip.mts")).toBeNull();
+  });
+});
+
+describe("FileViewer's own head", () => {
+  const named = (filename: string) => ({
+    filename,
+    hostPath: `/Users/casey/${filename}`,
+    url: `instrument://computer-test/Users/casey/${filename}`,
+  });
+  const appsButton = () => screen.queryByRole("button", { name: "Open With" });
+
+  it("has the apps as a button only over a file it can't show", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("Plans")));
+    const shown = renderWithProviders(<FileViewer file={named("plans.txt")} />);
+    await screen.findByText("Plans");
+    expect(appsButton()).toBeNull();
+    shown.unmount();
+
+    renderWithProviders(<FileViewer file={named("plans.xyz")} />);
+    expect(appsButton()).toBeTruthy();
   });
 });
 

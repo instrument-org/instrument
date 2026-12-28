@@ -55,7 +55,6 @@ import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
 import { type WorkspaceServices } from "../workspace-services";
-import { report } from "../reporter";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
@@ -886,7 +885,6 @@ export const chatsStop = defineCapability({
           return `${chat.id} was not working or waiting on the user: ${chat.title}`;
         }
         await stopChat(chat.id, {
-          captureException: report,
           services: ctx.services,
         });
         stopped.push(chat.id);

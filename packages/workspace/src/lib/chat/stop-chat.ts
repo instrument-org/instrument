@@ -4,7 +4,6 @@ import { forgetDraft, letGoOfDraft } from "../drafts/under-way";
 import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { type WorkspaceConfig } from "../../types";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
 import { markChatStopped } from "./chats";
@@ -20,6 +19,7 @@ import { askTurnStopElsewhere } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
 import { type Workspace } from "../workspace";
+import { report } from "../reporter";
 
 /**
  * What the person's Stop of a whole chat would end: whether an agent of it
@@ -64,12 +64,11 @@ export async function hasSomethingToStop(
 export async function stopChat(
   chatId: ChatId,
   {
-    captureException,
     onlyHere = false,
     services,
     sessionId,
     takeBack = false,
-  }: Pick<WorkspaceConfig, "captureException"> & {
+  }: {
     /** Leaves the chat's own turn alone where another computer runs it, as when that one took it over. */
     onlyHere?: boolean;
     services: WorkspaceServices;
@@ -98,9 +97,7 @@ export async function stopChat(
       ? [
           ...new Set([
             ...(await listChildTasks(chatId)).map((task) => task.id),
-            ...(
-              await elsewhereRead(taskAsks(chatId), [], captureException)
-            ).map((ask) => ask.id),
+            ...(await elsewhereRead(taskAsks(chatId), [])).map((ask) => ask.id),
           ]),
         ]
       : sessionId === chatSessionId
@@ -115,7 +112,6 @@ export async function stopChat(
           (await elsewhereRead(
             taskComputerElsewhere(services.workspace, chatId, task),
             undefined,
-            captureException,
           ))
             ? [task]
             : [],
@@ -141,16 +137,11 @@ export async function stopChat(
       elsewhereRead(
         askStopElsewhere(services.workspace, chatId, task, "person"),
         undefined,
-        captureException,
       ),
     ),
     // The chat's own turn running on another computer stops there.
     reachesChat && !onlyHere
-      ? elsewhereRead(
-          askTurnStopElsewhere(chatId, "person"),
-          false,
-          captureException,
-        )
+      ? elsewhereRead(askTurnStopElsewhere(chatId, "person"), false)
       : undefined,
   ]);
   // A task the person stops ends what it runs in the background too, as
@@ -159,7 +150,7 @@ export async function stopChat(
   // turn is not kept waiting on it; the note the stop leaves the chat waits
   // instead (`wake.ts`), so it names nothing as still running.
   if (sessionId !== undefined && sessionId !== chatSessionId) {
-    stopRunningProcesses({ by: "user", sessionId }).catch(captureException);
+    stopRunningProcesses({ by: "user", sessionId }).catch(report);
   }
   // Taken before the stop lands, which would let them go on its own.
   const whenDone = takeWhenDone({
@@ -217,7 +208,7 @@ export async function stopChat(
   for (const task of waitingOnCard) {
     noteTaskStoppedOnCard(chatId, task, services, "person", {
       wholeChat: sessionId === undefined,
-    }).catch(captureException);
+    }).catch(report);
   }
   const draftIds = [
     ...(taken?.draftIds ?? []),
@@ -231,15 +222,11 @@ export async function stopChat(
  * fallback when that fails, so a failure there never keeps this computer's
  * own turns and tasks from stopping.
  */
-async function elsewhereRead<T>(
-  read: Promise<T>,
-  fallback: T,
-  captureException: WorkspaceConfig["captureException"],
-): Promise<T> {
+async function elsewhereRead<T>(read: Promise<T>, fallback: T): Promise<T> {
   try {
     return await read;
   } catch (error) {
-    captureException(error);
+    report(error);
     return fallback;
   }
 }

@@ -16,7 +16,6 @@ import {
   unarchiveChat,
 } from "./chats";
 import { type WorkspaceServices } from "../workspace-services";
-import { report } from "../reporter";
 import { stopChat, whatStopEnds } from "./stop-chat";
 import { closeChatTabs } from "./tab-cap";
 
@@ -44,7 +43,6 @@ export async function archiveChatAndTabs(
   const ends = await whatStopEnds(services.workspace, chatId);
   if (ends.working || ends.asks > 0) {
     await stopChat(chatId, {
-      captureException: report,
       services,
     });
   }

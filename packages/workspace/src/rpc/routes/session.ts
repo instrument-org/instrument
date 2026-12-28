@@ -46,7 +46,6 @@ import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { findModel } from "../../lib/model-access/find-model";
-import { report } from "../../lib/reporter";
 import { type Workspace } from "../../lib/workspace";
 import { type ModelAccess } from "../../lib/model-access/model-access";
 
@@ -140,7 +139,6 @@ const stop = base
   .output(type<{ takenBack?: TakenBack }>())
   .handler(async ({ context, input }) => {
     const { takenBack } = await stopChat(input.id, {
-      captureException: report,
       services: context.services,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
       ...(input.takeBack ? { takeBack: true } : {}),

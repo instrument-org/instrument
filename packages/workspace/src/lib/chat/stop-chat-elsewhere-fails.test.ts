@@ -12,6 +12,7 @@ import { stopChat } from "./stop-chat";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 const workspaceRef = recordingWorkspace();
 
@@ -35,15 +36,14 @@ describe("stopChat when tasks on other computers can't be read", () => {
     forgetChatFolders();
     try {
       const chatId = await chatFor(StoreId.newSessionId());
-      const captured: unknown[] = [];
+      const reports = spyOnReports();
       await expect(
         stopChat(chatId, {
-          captureException: (error) => captured.push(error),
           services: createMockServices({ workspace: workspaceRef }),
         }),
       ).resolves.not.toThrow();
       // The task asks and the chat's own turn asked elsewhere.
-      expect(captured).toHaveLength(2);
+      expect(reports).toHaveBeenCalledTimes(2);
     } finally {
       forgetChatFolders();
       await removeChatsDir(rootDir);

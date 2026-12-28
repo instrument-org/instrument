@@ -69,7 +69,6 @@ describe("stopChat of a chat with tasks asked of other computers", () => {
     });
     expect(answer.isOk()).toBe(true);
     await stopChat(chatId, {
-      captureException: () => {},
       services: createMockServices({ workspace: workspaceRef }),
     });
 

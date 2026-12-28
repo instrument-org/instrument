@@ -3,7 +3,6 @@ import { startAskedTask } from "../capabilities/task/fork";
 import { type ChatId } from "../../schemas/chat-id";
 import { sessionOfChat } from "../record-folders";
 import { workspacePlaces } from "../workspace-places";
-import { report } from "../reporter";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
 import { listChildTasks, sessionRole } from "./children";
@@ -41,7 +40,6 @@ export async function stopTurnAndTasksHere(
   for (const sessionId of [sessionOfChat(chatId), ...tasks]) {
     if (sessionId) {
       await stopChat(chatId, {
-        captureException: report,
         onlyHere: true,
         services,
         sessionId,
@@ -89,7 +87,6 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
         await (tasks
           ? stopTurnAndTasksHere(chatId, services)
           : stopChat(chatId, {
-              captureException: report,
               onlyHere: true,
               services,
               sessionId,

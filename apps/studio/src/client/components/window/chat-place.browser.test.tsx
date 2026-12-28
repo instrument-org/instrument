@@ -260,6 +260,33 @@ it("marks the button to the end while a reply that landed below is unseen", asyn
   });
 }, 30_000);
 
+it("marks the button to the end for a question below, a reply below that stopped short, and neither at rest", async () => {
+  await renderAppWindow();
+  const { id } = seedChat("harbor");
+  window.__studioDrive?.goto(`/chats/${id}`);
+  await settled();
+  await readUp(1200);
+  const badge = () =>
+    document
+      .querySelector("[data-group-up] [data-scroll-badge]")
+      ?.getAttribute("data-scroll-badge");
+  const say = async (status: Chat["status"]) => {
+    sharedQueryClient.setQueryData(
+      chatListOptions().queryKey,
+      (chats: Chat[] | undefined) =>
+        chats?.map((chat) => (chat.id === id ? { ...chat, status } : chat)),
+    );
+    await settled();
+  };
+  expect(badge()).toBeUndefined();
+  await say("limited");
+  expect(badge()).toBe("stopped");
+  await say("waiting");
+  expect(badge()).toBe("asking");
+  await say("idle");
+  expect(badge()).toBeUndefined();
+}, 30_000);
+
 it("keeps a message being edited, words and all, across a switch to another group and a read far from it", async () => {
   await renderAppWindow();
   const first = seedChat("harbor");

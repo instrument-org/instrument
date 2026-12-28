@@ -14,7 +14,8 @@ import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useQuery } from "@tanstack/react-query";
 import { AppMenuBar } from "./app-menu-bar";
 import { chatListOptions } from "./chat-list-query";
-import { isUnreadInGroups } from "./group-leads";
+import { BadgedIcon } from "./chat-mark";
+import { needInGroups } from "./group-leads";
 import { useOpenGroups } from "./tab-groups";
 import { groupOnScreenAtom, useWindowTabs } from "./window-tabs";
 import { useAtom, useAtomValue } from "jotai";
@@ -38,16 +39,16 @@ const ALERT_HALO = {
   warning: "border-warning-500",
 } as const;
 
-/** Whether a chat in the window's tab groups has a reply unseen (`isUnreadInGroups`). */
-function useIsUnreadInSidebar(): boolean {
+/** What the chats in the window's tab groups have for the person (`needInGroups`). */
+function useNeedInSidebar() {
   const { open } = useOpenGroups();
   const { layoutOf } = useWindowTabs();
   const groupUp = useAtomValue(groupOnScreenAtom);
   const { data: chats = [] } = useQuery(chatListOptions());
-  return isUnreadInGroups({
+  return needInGroups({
+    chats,
     groupUp,
     groups: open.map(({ group }) => ({ group, layout: layoutOf(group) })),
-    unread: new Set(chats.filter((chat) => chat.unread).map((chat) => chat.id)),
   });
 }
 
@@ -69,18 +70,23 @@ function useSidebarErrorCount(): number {
 
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
- * the button carries one dot for what waits in it (an amber pill in its top
- * row or foot, the ?'s red dot, a chat's unread dot), in that thing's color,
- * so opening it shows what the dot meant. In developer mode it also counts
- * the app's errors, in the opposite corner so neither hides the other. On a Mac a press on it that moves
+ * the button has one mark for what waits in it, the one that thing has there:
+ * a dot in the color of an amber pill in its top row or foot, of the ?'s red
+ * dot or of a chat's unread dot, or the badge of a chat that waits on the
+ * person or stopped short, so opening it shows what the mark meant. In
+ * developer mode it also counts the app's errors, at its lower left, clear of
+ * the dot and the badge at its right. On a Mac a press on it that moves
  * moves the window, as the strip around it does.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
-  const alert = useSidebarAlert(useIsUnreadInSidebar());
-  // Keyed to the alert itself, so the sidebar going away shows a waiting
-  // dot still; only one that arrives while it is away springs in.
-  const { dotRef, haloRef } = useDotArrival(alert !== null);
+  const alert = useSidebarAlert(useNeedInSidebar());
+  const isBadge = alert === "asking" || alert === "stopped";
+  const badge = isBadge ? alert : undefined;
+  const dot = isBadge ? null : alert;
+  // Keyed to the dot itself, so the sidebar going away shows a waiting
+  // one still; only one that arrives while it is away springs in.
+  const { dotRef, haloRef } = useDotArrival(dot !== null);
   const label = isOpen ? "Hide the sidebar" : "Show the sidebar";
   const errorCount = useSidebarErrorCount();
   const showsErrors = !isOpen && errorCount > 0;
@@ -105,18 +111,21 @@ function InboxToggle() {
         size="icon"
         variant="ghost-toolbar"
       >
-        <SidebarSimpleIcon className="size-4" />
+        <BadgedIcon badge={isOpen ? undefined : badge} size={16}>
+          <SidebarSimpleIcon className="size-4" />
+        </BadgedIcon>
         {showsErrors && (
-          <span className="pointer-events-none absolute right-0 bottom-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning-500 px-0.75 text-[9px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
+          // Its right end stays put, so a longer count grows away from the badge.
+          <span className="pointer-events-none absolute right-3.5 bottom-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning-500 px-0.75 text-[9px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
             {errorCount}
           </span>
         )}
-        {!isOpen && alert && (
+        {!isOpen && dot && (
           <>
             <span
               className={cn(
                 "pointer-events-none absolute top-1 right-1 size-2 rounded-full border-[1.5px] opacity-0",
-                ALERT_HALO[alert],
+                ALERT_HALO[dot],
               )}
               ref={haloRef}
             />
@@ -124,7 +133,7 @@ function InboxToggle() {
               className={cn(
                 // Ringed in the strip's own ground, which is the card's.
                 "absolute top-1 right-1 size-2 rounded-full ring-2 ring-background",
-                ALERT_DOT[alert],
+                ALERT_DOT[dot],
               )}
               ref={dotRef}
             />

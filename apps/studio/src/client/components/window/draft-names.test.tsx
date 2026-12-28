@@ -72,7 +72,6 @@ function rowLines(state: WindowTabs) {
     >
       <GroupRowLines
         chatTitles={new Map([[CHAT, TITLE]])}
-        isOnScreen={false}
         name={state.groups?.[GROUP]?.name}
         sides={[{ tabs: [chatTab], up: chatTab }]}
       />

@@ -42,7 +42,6 @@ export function OtherComputersCards({
             >
               <GroupRowLines
                 chatTitles={shell?.chatTitles ?? NO_TITLES}
-                isOnScreen={false}
                 name={group.name}
                 sides={sides}
               />

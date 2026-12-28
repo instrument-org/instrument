@@ -24,7 +24,7 @@ import {
   DraftTabItems,
 } from "./chat-tab-menu";
 import { chatListOptions } from "./chat-list-query";
-import { ChatMarkIcon, chatStateIcon } from "./chat-mark";
+import { ChatMark, WorkingMark } from "./chat-mark";
 import { type Chat, type Project } from "./chats";
 import { ShellContext } from "./shell-context";
 import { useTasksOf } from "./child-tasks-query";
@@ -242,8 +242,8 @@ export function PaneTabs({
     const isWaiting = waiting.has(tab.id);
     // A chat or a task at work shows the spinner in its mark's place and
     // shimmers its tab's name, as a page its agent is using does, the tab up
-    // included. A chat with a question waiting is not at work: its bubble
-    // asks instead.
+    // included. A chat with a question waiting is not at work: its mark's
+    // badge asks instead.
     const task = taskOf(tab);
     const isScreenWorking =
       listed?.status === "working" ||
@@ -275,26 +275,17 @@ export function PaneTabs({
           url={tab.url ?? tab.openedUrl ?? ""}
         />
       );
+    } else if (chat !== undefined) {
+      icon = <ChatMark chat={listed} />;
+    } else if (isScreenWorking) {
+      icon = <WorkingMark />;
     } else {
-      // A chat's tab wears its dot while it is not the tab up on this side.
       icon = (
-        <ChatMarkIcon
-          isUnread={
-            chat !== undefined && tab.id !== chosenId && listed?.unread === true
-          }
-          isWorking={isScreenWorking}
-          icon={
-            chatStateIcon(listed, "size-3.5 shrink-0") ?? (
-              <ScreenMark
-                appsBySlug={appsBySlug}
-                chatId={
-                  tab.group === undefined ? undefined : chatUpIn(tab.group)
-                }
-                chatTitles={chatTitles}
-                href={tab.href}
-              />
-            )
-          }
+        <ScreenMark
+          appsBySlug={appsBySlug}
+          chatId={tab.group === undefined ? undefined : chatUpIn(tab.group)}
+          chatTitles={chatTitles}
+          href={tab.href}
         />
       );
     }

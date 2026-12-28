@@ -41,10 +41,11 @@ const PROJECTS = [
 
 const group = (
   id: string,
-  more: { pinned?: boolean; project?: string } = {},
+  more: Pick<TabGroup, "need" | "project"> & { pinned?: boolean } = {},
 ): TabGroup => ({
   group: id,
   kind: "tabs",
+  ...(more.need === undefined ? {} : { need: more.need }),
   pinned: more.pinned === true,
   ...(more.project === undefined ? {} : { project: more.project }),
   title: id,
@@ -252,6 +253,27 @@ describe("the sidebar's rows", () => {
       order: ["t1", "pin", "loose", "g1", "retired", "gone"],
       wells: [{ id: "travel", shown: ["t1"], standsFor: undefined }],
     });
+  });
+
+  it("keeps the groups with something for the person out of a folded well, beside the one up", () => {
+    const made = sidebarRows({
+      groupUp: "t3",
+      open: [
+        group("t1", { need: "asking", project: "travel" }),
+        group("t2", { project: "travel" }),
+        group("t3", { project: "travel" }),
+        group("t4", { need: "unread", project: "travel" }),
+      ],
+      projects: PROJECTS,
+      shownAt: () => undefined,
+      wells: [{ folded: true, id: "travel" }],
+    });
+    expect(made.order).toEqual(["t1", "t3", "t4"]);
+    expect(made.wells[0]?.shown.map((entry) => entry.group)).toEqual(
+      made.order,
+    );
+    expect(made.wells[0]?.groups).toHaveLength(4);
+    expect(made.wells[0]?.standsFor).toBeUndefined();
   });
 
   it("counts a folded well with no groups not at all", () => {

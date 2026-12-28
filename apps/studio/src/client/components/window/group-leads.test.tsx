@@ -4,14 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   groupTitleOf,
-  isUnreadInGroups,
   leadTabOf,
+  needInGroups,
   type RowSides,
   useGroupLeadUpkeep,
 } from "./group-leads";
 import { type GroupOwn, groupLayoutOf } from "@/shared/window/tab-model";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
-import { ChatIdSchema } from "@instrument-org/workspace/client";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import { type Chat } from "./chats";
 
 const tab = (id: string, group: string): WindowTab => ({
   group,
@@ -241,51 +242,66 @@ describe("a group's name", () => {
   });
 });
 
-describe("whether the sidebar has a chat with a reply unseen", () => {
-  const unseen = ChatIdSchema.parse("2026-09-16-plan-the-garden");
-  const chatTab = (id: string, group: string): WindowTab => ({
-    group,
-    href: chatHref(unseen),
+describe("what the sidebar's chats have for the person", () => {
+  const first = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+  const second = ChatIdSchema.parse("2026-09-17-order-the-seeds");
+  const chat = (id: typeof first, state: Partial<Chat>): Chat => ({
+    archived: false,
+    firstAsk: "Plan the garden",
+    holds: { apps: [], files: [], sites: [] },
     id,
-    kind: "screen",
+    lastUserMessageAt: 0,
+    messageCount: 0,
+    sessionId: StoreId.newSessionId(),
+    starred: false,
+    status: "idle",
+    title: id,
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+    ...state,
   });
-  const layouts = (tabs: WindowTab[], up: Record<string, string>) =>
-    ["a", "b"].map((group) => ({
-      group,
-      layout: groupLayoutOf({ activeByGroup: up, tabs }, group),
-    }));
+  const chatTab = (
+    id: string,
+    group: string,
+    chatId: typeof first,
+  ): WindowTab => ({ group, href: chatHref(chatId), id, kind: "screen" });
+  // The first chat is up in a, on screen; the second is behind a page in b.
+  const tabs = [
+    chatTab("a1", "a", first),
+    tab("b1", "b"),
+    chatTab("b2", "b", second),
+  ];
+  const groups = ["a", "b"].map((group) => ({
+    group,
+    layout: groupLayoutOf({ activeByGroup: { a: "a1", b: "b1" }, tabs }, group),
+  }));
 
-  it.each<
-    [string, WindowTab[], Record<string, string>, string | undefined, boolean]
-  >([
+  it.each<[string, Partial<Chat>, Partial<Chat>, string | undefined]>([
+    ["nothing", {}, {}, undefined],
+    ["a reply in a tab behind", {}, { unread: true }, "unread"],
+    ["a reply in the tab on screen", { unread: true }, {}, undefined],
+    ["only work", {}, { status: "working", working: true }, undefined],
+    ["a stop over a reply", { status: "limited" }, { unread: true }, "stopped"],
     [
-      "in a group off screen",
-      [chatTab("a1", "a"), tab("b1", "b")],
+      "a question over a stop",
+      { status: "failed" },
+      { status: "waiting" },
+      "asking",
+    ],
+    [
+      "a question in the tab on screen",
+      { status: "waiting", unread: true },
       {},
-      "b",
-      true,
+      "asking",
     ],
-    [
-      "behind the tab up on screen",
-      [tab("a1", "a"), chatTab("a2", "a")],
-      { a: "a1" },
-      "a",
-      true,
-    ],
-    [
-      "up in the group on screen",
-      [chatTab("a1", "a"), tab("a2", "a")],
-      { a: "a1" },
-      "a",
-      false,
-    ],
-    ["in no group", [tab("a1", "a"), tab("b1", "b")], {}, undefined, false],
-  ])("is %s: %s", (_, tabs, up, groupUp, expected) => {
+  ])("is %s", (_, up, behind, expected) => {
     expect(
-      isUnreadInGroups({
-        groupUp,
-        groups: layouts(tabs, up),
-        unread: new Set([unseen]),
+      needInGroups({
+        chats: [chat(first, up), chat(second, behind)],
+        groupUp: "a",
+        groups,
       }),
     ).toBe(expected);
   });

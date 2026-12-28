@@ -1,11 +1,11 @@
 import { type TurnRow } from "@instrument-org/workspace/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 
 import { cn } from "@/client/lib/utils";
 
 import { ChatLineIcon } from "../chat-line";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
+import { ChatGlyph } from "../window/chat-glyph";
 import { ChatTitleLink } from "./chat-title-link";
 import { useKeptOpen } from "./kept-open";
 
@@ -36,7 +36,7 @@ export function ChatMessageLine({
           type="button"
         />
         <ChatLineIcon className="pointer-events-none relative">
-          <ChatCircleIcon />
+          <ChatGlyph chat={chat} />
         </ChatLineIcon>
         <span className="pointer-events-none relative min-w-0 truncate">
           Messaged another chat,{" "}

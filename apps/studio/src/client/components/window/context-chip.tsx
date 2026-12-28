@@ -38,7 +38,7 @@ import {
   chatAddressOf,
   expandHomePath,
 } from "@instrument-org/shared";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
+import { ChatGlyph } from "./chat-glyph";
 import { XIcon } from "@phosphor-icons/react/X";
 import { VersionTag } from "@/client/components/version-tag";
 import { type ReactNode, useContext } from "react";
@@ -160,7 +160,7 @@ export function SentChips({
           }
           marks={
             chip.kind === "chat"
-              ? [<ChatCircleIcon key="chat" />]
+              ? [<ChatGlyph chat={chip.id} key="chat" />]
               : chip.kind === "page"
                 ? [<TabIcon favicon={undefined} key="page" url={chip.url} />]
                 : chip.kind === "screen"

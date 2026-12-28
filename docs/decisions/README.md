@@ -14,6 +14,7 @@ Newest first. A decision whose head says it was superseded, retired or narrowed 
 - 2026-12-28 [A chat messages another chat only where the person can see it work](2026-12-28-chats-message-chats-the-person-can-see.md)
 - 2026-12-28 [An agent starts and schedules other chats when the person asks](2026-12-28-an-agent-starts-and-schedules-other-chats.md)
 - 2026-12-27 [Many documents are searched by reading them, without an index](2026-12-27-many-documents-are-searched-without-an-index.md)
+- 2026-12-26 [The menu bar icon is one color](2026-12-26-the-menu-bar-icon-is-one-color.md)
 - 2026-12-26 [`read_file` opens Word, PowerPoint and Excel files as text](2026-12-26-read-file-opens-office-files-as-text.md)
 - 2026-12-26 [Every model reads a PDF as its text and a picture of each page](2026-12-26-every-model-reads-a-pdf-as-text-and-page-pictures.md)
 - 2026-12-26 [Darkline ships in the app](2026-12-26-darkline-ships-in-the-app.md)

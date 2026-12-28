@@ -17,7 +17,11 @@ import {
   withoutWww,
   APP_NAME,
 } from "@instrument-org/shared";
-import { ChatIdSchema, gatherTurns } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  ChatIdSchema,
+  gatherTurns,
+} from "@instrument-org/workspace/client";
 
 /**
  * History as data: what the person did and the AI requests the
@@ -1075,11 +1079,15 @@ export function makerOfModel(id: null | string): string | undefined {
   return MAKER_BY_NAME.find(([pattern]) => pattern.test(name))?.[1];
 }
 
-/** Where opening an AI row goes: the chat its requests were for, while it is there. */
-export function turnPlaceOf(turn: Turn): OpenTarget | undefined {
+/** The chat an AI row's requests were for, while it is there. */
+export function chatOfTurn(turn: Turn): ChatId | undefined {
   const lead = leadOf(turn);
   const id = ChatIdSchema.safeParse(lead?.chatId);
-  return id.success && lead?.chatTitle !== null
-    ? { href: chatHref(id.data), kind: "screen" }
-    : undefined;
+  return id.success && lead?.chatTitle !== null ? id.data : undefined;
+}
+
+/** Where opening an AI row goes: its chat (`chatOfTurn`). */
+export function turnPlaceOf(turn: Turn): OpenTarget | undefined {
+  const chat = chatOfTurn(turn);
+  return chat && { href: chatHref(chat), kind: "screen" };
 }

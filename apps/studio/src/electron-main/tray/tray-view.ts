@@ -135,7 +135,7 @@ export function chatsAfterRunEnded(chats: readonly TrayChat[]): TrayChat[] {
 /**
  * What the menu bar shows of the chats it can show (`trayChatsOf`): the
  * ones at work, then with `schedules` the scheduled ones not at work, and the icon,
- * with a green dot while one works. A chat waiting on the person is listed
+ * with a dot while one works. A chat waiting on the person is listed
  * only as a scheduled one: a card left unanswered stays open for good, and
  * its notification and the app's own lists already show it.
  */

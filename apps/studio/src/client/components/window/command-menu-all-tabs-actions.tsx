@@ -156,7 +156,7 @@ export function PickedActions({
         <div key={section.key}>
           <div
             className={cn(
-              "flex items-center gap-1.5 px-2.5 pb-1 text-xs leading-4 font-medium text-muted-foreground",
+              "flex items-center gap-2 px-2.5 pb-1 text-xs leading-4 font-medium text-muted-foreground",
               index === 0 ? "pt-1" : "pt-5",
             )}
           >

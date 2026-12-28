@@ -77,7 +77,7 @@ export interface StripTab {
    * the tab waits on the person. Left out for a picture, which stays as it is.
    */
   glintIcon?: ReactNode;
-  /** An agent is at work in it: its name shimmers gray. A chat's icon is the spinner by then (`ChatMarkIcon`). */
+  /** An agent is at work in it: its name shimmers gray. A chat's icon is the spinner by then (`ChatMark`). */
   isWorking?: boolean;
   /** A chat waits on the person in it: its icon glints amber with `glintIcon`, and its name stays still. */
   isWaiting?: boolean;

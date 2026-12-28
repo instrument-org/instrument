@@ -42,7 +42,6 @@ it("shimmers the title of a chat at work on a row that is one line in a short wi
       <div className="w-60" data-group-list>
         <GroupRowLines
           chatTitles={new Map([[CHAT_ID, TITLE]])}
-          isOnScreen={false}
           sides={[{ tabs: [TAB], up: TAB }]}
         />
       </div>
@@ -74,7 +73,6 @@ it("sizes a row in the sidebar's column by its lines: two, and one in a short wi
       <div className="flex w-60 flex-col" data-group-list>
         <GroupRowLines
           chatTitles={new Map([[CHAT_ID, TITLE]])}
-          isOnScreen={false}
           sides={[{ tabs: [TAB], up: TAB }]}
         />
       </div>
@@ -120,7 +118,6 @@ it.each<[string, WindowTab, string[]]>([
         <div className="w-60" data-group-list>
           <GroupRowLines
             chatTitles={new Map([[CHAT_ID, TITLE]])}
-            isOnScreen={false}
             sides={[{ tabs: [tab], up: tab }]}
           />
         </div>

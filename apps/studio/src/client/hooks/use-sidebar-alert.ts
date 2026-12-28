@@ -1,3 +1,4 @@
+import { type ChatNeed } from "@/client/components/window/chat-mark";
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
 import { rpcClient } from "@/client/rpc/client";
 import { type BellNotice } from "@/shared/notices";
@@ -62,16 +63,16 @@ export function isUpdateOnItsWay(status: string | undefined) {
 }
 
 /**
- * The one dot the sidebar's button carries while the sidebar is away, for
- * something waiting in it: a warning for the connection or a build that
- * can't update (the amber pills in its top row and foot), a problem the ?
- * holds (a crash to report, a critical notice), or a chat in it with a reply
- * unseen (`isUnread`), green as that chat's own dot. What is only new in
- * Help (a notice, an update ready) stays on the ?.
+ * The one thing the sidebar's button says while the sidebar is away, the
+ * first of these that waits in it: a warning for the connection or a build
+ * that can't update (the amber pills in its top row and foot), a problem the
+ * ? holds (a crash to report, a critical notice), then what its chats have for
+ * the person (`need`): a question, a turn that stopped short, a reply unseen.
+ * What is only new in Help (a notice, an update ready) stays on the ?.
  */
 export function useSidebarAlert(
-  isUnread: boolean,
-): "problem" | "unread" | "warning" | null {
+  need: ChatNeed | undefined,
+): "problem" | "warning" | ChatNeed | null {
   const network = useNetworkStatus();
   const { data: updateState } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
@@ -88,5 +89,5 @@ export function useSidebarAlert(
   if (help === "problem") {
     return "problem";
   }
-  return isUnread ? "unread" : null;
+  return need ?? null;
 }

@@ -14,6 +14,7 @@ import { MediaModelResetToast } from "./media-model-reset-toast";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
+import { useMarkInactiveWindow } from "./use-mark-inactive-window";
 
 /** How far in from the window's right edge toasts stand, and the least room they leave at its left. */
 const TOAST_WINDOW_INSET = 16;
@@ -58,6 +59,7 @@ export function WindowFrame({
   // waits rather than landing over setup.
   const isSetupUp = useIsSetupUp();
   useBillingStatusUpdates();
+  useMarkInactiveWindow();
   const cardTop = windowCardTop(isMacOS());
   const [windowWidth, setWindowWidth] = useState(0);
   // Toasts stand at the window's top right, just under the tab row at the

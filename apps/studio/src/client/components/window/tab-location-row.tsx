@@ -231,7 +231,7 @@ export function TabLocationRow({
       // up its words for its mark when the row is narrow, and a group, so
       // its controls fold only where its menu lists them (`ROW_FOLDS`).
       className={cn(
-        "group/tabrow @container/tabrow flex h-10 shrink-0 items-center gap-1.5",
+        "group/tabrow @container/tabrow window-controls flex h-10 shrink-0 items-center gap-1.5",
         // A new tab's row is clear and unruled, so the page's ground runs
         // up into it.
         !isBare && "border-b border-border bg-background",

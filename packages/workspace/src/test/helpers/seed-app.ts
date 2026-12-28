@@ -1,26 +1,26 @@
 import { appKey, appsStore, localAppsStore } from "../../lib/apps/store";
 import { AppSlugSchema } from "../../lib/apps/manifest";
 
+type AppSeed = { guide?: string; name: string; setup: Record<string, unknown> };
+
 /**
  * Puts an app in the apps store as a test needs it, setup and all, whether
  * or not this build reads the setup as a manifest.
  */
-export async function seedApp(
-  slug: string,
-  {
-    guide = "",
-    name,
-    setup,
-  }: { guide?: string; name: string; setup: Record<string, unknown> },
-): Promise<void> {
+export async function seedApp(slug: string, app: AppSeed): Promise<void> {
+  await seedApps({ [slug]: app });
+}
+
+/** Puts many apps in the apps store in one write, each under its slug. */
+export async function seedApps(apps: Record<string, AppSeed>): Promise<void> {
   const store = await appsStore();
-  await store.apply([
-    {
+  await store.apply(
+    Object.entries(apps).map(([slug, { guide = "", name, setup }]) => ({
       key: appKey(AppSlugSchema.parse(slug)),
-      t: "set",
+      t: "set" as const,
       value: { guide, name, setup },
-    },
-  ]);
+    })),
+  );
 }
 
 /**

@@ -2,15 +2,13 @@ import { modelDisplayName } from "@instrument-org/ai-gateway/client";
 import {
   type AIProviderConfigId,
   type AIProviderType,
-  CHATGPT_ACCOUNT_PROVIDER_CONFIG,
-  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
-  GROK_ACCOUNT_PROVIDER_CONFIG,
   OUR_MODELS,
 } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { sift } from "radashi";
 
 import { modelName, type ModelUsage } from "../lib/models-answered";
+import { providerSettingsRequest } from "../lib/provider-settings";
 import { cn } from "../lib/utils";
 import { ModelChip } from "./model-chip";
 import { SettingsContextMenu } from "./settings-context-menu";
@@ -75,36 +73,6 @@ export function RecordedModelChip({
   );
 }
 
-/** The plans whose accounts share one row in Settings, named by their type. */
-const PLAN_ACCOUNTS: ReadonlySet<AIProviderType> = new Set([
-  CHATGPT_ACCOUNT_PROVIDER_CONFIG.type,
-  CLAUDE_ACCOUNT_PROVIDER_CONFIG.type,
-  GROK_ACCOUNT_PROVIDER_CONFIG.type,
-]);
-
-/** What the chip's right-click offers: where in Settings its provider is. */
-function providerSettings({
-  provider,
-  providerConfigId,
-  providerName,
-}: {
-  provider: AIProviderType | undefined;
-  providerConfigId: AIProviderConfigId | undefined;
-  providerName: string | undefined;
-}) {
-  if (provider === OUR_MODELS.providerType) {
-    return { label: "Account Settings", request: { tab: "Account" } } as const;
-  }
-  const setting =
-    provider !== undefined && PLAN_ACCOUNTS.has(provider)
-      ? provider
-      : providerConfigId && `provider:${providerConfigId}`;
-  return {
-    label: `Manage ${providerName?.trim() || "AI Providers"}`,
-    request: { tab: "Providers", ...(setting && { setting }) },
-  } as const;
-}
-
 function ModelCardChip({
   className,
   name,
@@ -124,7 +92,15 @@ function ModelCardChip({
     <Tooltip>
       <TooltipTrigger asChild>
         <SettingsContextMenu
-          {...providerSettings({ provider, providerConfigId, providerName })}
+          label={
+            provider === OUR_MODELS.providerType
+              ? "Account Settings"
+              : `Manage ${providerName?.trim() || "AI Providers"}`
+          }
+          request={providerSettingsRequest({
+            configId: providerConfigId,
+            provider,
+          })}
         >
           <div className="min-w-0">
             <ModelChip className={className} name={name} provider={provider} />

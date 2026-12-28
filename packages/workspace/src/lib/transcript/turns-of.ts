@@ -1085,7 +1085,8 @@ function openerOf(message: TranscriptMessage): TurnOpener {
 /**
  * A turn's rows and what its fold covers. Words said between calls stay where
  * they were said while the turn is open; once its work folds, they move into
- * the run they were said in, out of sight behind the fold.
+ * the run they were said in, out of sight behind the fold. Words sent to be
+ * read whole stay where they are.
  */
 function foldedTurnRows(
   plainRows: TurnRow[],
@@ -1147,6 +1148,7 @@ function rowsOf(
       tucksWords &&
       saidAfter &&
       !isRunEnd &&
+      !words.some(isSentRow) &&
       words.every((row) => row.kind === "text")
     ) {
       rows.splice(at + 1);
@@ -1422,6 +1424,11 @@ export function isAside(row: TurnRow): boolean {
   return (
     row.kind === "note" || row.kind === "video-spaces" || row.kind === "videos"
   );
+}
+
+/** Words the agent sent to be read whole (`send_to_user`), which its reply does not say again. */
+function isSentRow(row: TurnRow): boolean {
+  return row.kind === "text" && row.part.metadata.sentBy !== undefined;
 }
 
 /** A video's space, or a clip that came: always in view, whatever its turn folds. */
@@ -1792,7 +1799,8 @@ function isRunningRow(row: ActivityRow): boolean {
  * anything answers the message at once, so it stays above the fold. Notes
  * under the reply (what the turn did to the person's setup or chats) are
  * outside the work and stay in view, so they keep nothing open. A video's
- * space or a clip that came stays in view wherever it is.
+ * space, a clip that came, or words sent to be read whole stay in view
+ * wherever they are.
  */
 function foldedRows(
   all: readonly TurnRow[],
@@ -1847,7 +1855,11 @@ function foldedRows(
     return none;
   }
   return {
-    ids: new Set(work.filter((row) => !isVideoRow(row)).map((row) => row.id)),
+    ids: new Set(
+      work
+        .filter((row) => !isVideoRow(row) && !isSentRow(row))
+        .map((row) => row.id),
+    ),
     lineAt: work[0]?.id,
   };
 }

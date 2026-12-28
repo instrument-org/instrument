@@ -105,6 +105,7 @@ import { DATA_TOOLS_EVALS } from "./data-tools";
 import { PERMISSIONS_EVALS } from "./permissions";
 import { PICK_FILES_EVALS } from "./pick-files";
 import { OPEN_QUESTION_EVALS } from "./open-question";
+import { SEND_TO_USER_EVALS } from "./send-to-user";
 import { QUESTIONS_EVALS } from "./questions";
 import { REACH_EVALS } from "./reach";
 import { MAC_APP_LINKS_EVALS } from "./mac-app-links";
@@ -258,6 +259,7 @@ export const EVALS = [
   ...MAC_PHOTOS_EVALS,
   ...PICK_FILES_EVALS,
   ...OPEN_QUESTION_EVALS,
+  ...SEND_TO_USER_EVALS,
   ...QUESTIONS_EVALS,
   ...REACH_EVALS,
   ...MAC_APP_LINKS_EVALS,

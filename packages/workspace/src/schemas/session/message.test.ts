@@ -70,6 +70,49 @@ describe("SessionMessage.toModelMessages", () => {
     );
   });
 
+  it("gives the model a send_to_user call, without the words the person reads of it", async () => {
+    const { messageId, messageMetadata, partMetadata } = baseMetadata();
+    const message = "Shelf A needs 12 labels.";
+    const [reply, result] = await SessionMessage.toModelMessages(
+      [
+        {
+          id: messageId,
+          metadata: {
+            ...messageMetadata,
+            aiGatewayModel: undefined,
+            finishReason: "tool-calls",
+            modelId: "gpt-4o",
+            providerId: "openai",
+          },
+          parts: [
+            {
+              input: { activity: "Counting", explanation: "Sending", message },
+              metadata: { ...partMetadata, endedAt: new Date() },
+              output: { sent: true },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse("call_123"),
+              type: "tool-send_to_user",
+            },
+            {
+              metadata: {
+                ...partMetadata,
+                id: StoreId.newPartId(),
+                sentBy: partMetadata.id,
+              },
+              state: "done",
+              text: message,
+              type: "text",
+            },
+          ],
+          role: "assistant",
+        },
+      ],
+      TOOLS_FOR_MODEL_OUTPUT,
+    );
+    expect(reply?.content).toMatchObject([{ type: "tool-call" }]);
+    expect(result?.role).toBe("tool");
+  });
+
   it("leaves out a call the provider ran and never answered", async () => {
     const { messageId, messageMetadata, partMetadata } = baseMetadata();
 

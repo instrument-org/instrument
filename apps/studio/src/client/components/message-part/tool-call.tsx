@@ -109,6 +109,9 @@ function ToolCard({
     case "tool-read_file": {
       return <ToolReadFile part={part} />;
     }
+    case "tool-send_to_user": {
+      return null;
+    }
     case "tool-unavailable": {
       return <ToolUnavailable part={part} />;
     }

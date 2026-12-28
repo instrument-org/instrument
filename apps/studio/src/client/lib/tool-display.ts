@@ -1,3 +1,4 @@
+import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { FilePlusIcon } from "@phosphor-icons/react/FilePlus";
 import { NotePencilIcon } from "@phosphor-icons/react/NotePencil";
@@ -34,6 +35,7 @@ const TOOL_STREAMING_DISPLAY_NAMES_WITH_VALUE: Record<
   offer_feedback: toolWorkingLabel("offer_feedback"),
   pick_files: toolWorkingLabel("pick_files"),
   read_file: "Reading",
+  send_to_user: toolWorkingLabel("send_to_user"),
   unavailable: toolWorkingLabel("unavailable"),
   web_fetch: "Reading",
   web_search: "Searching for",
@@ -74,6 +76,7 @@ const TOOL_SUMMARY_PHRASES: Record<
     plural: (count) => `read ${count} files`,
     singular: "read a file",
   },
+  send_to_user: { singular: "sent a message" },
   unavailable: { singular: "used an unknown tool" },
   web_fetch: {
     plural: (count) => `read ${count} web pages`,
@@ -98,6 +101,7 @@ export const TOOL_ICONS: Record<ToolName, Icon | undefined> = {
   offer_feedback: MegaphoneSimpleIcon,
   pick_files: FilesIcon,
   read_file: EyeIcon,
+  send_to_user: ChatTextIcon,
   unavailable: WrenchIcon,
   web_fetch: GlobeIcon,
   web_search: MagnifyingGlassIcon,

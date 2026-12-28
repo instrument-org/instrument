@@ -263,6 +263,10 @@ function transcriptParts(
     if (answeredByAPerson(part)) {
       return [part];
     }
+    // Its words are a text part of their own beside it.
+    if (part.type === "tool-send_to_user" && part.state !== "output-error") {
+      return [];
+    }
     const step = toolStep(part, siblings);
     return isUnmadeImage(part) || isUnmadeVideo(part) ? [step, part] : [step];
   }

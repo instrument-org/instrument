@@ -448,6 +448,7 @@ describe("instrumentAgent", () => {
         TOOL_NAMES.offerFeedback,
         TOOL_NAMES.pickFiles,
         TOOL_NAMES.readFile,
+        TOOL_NAMES.sendToUser,
         TOOL_NAMES.webFetch,
         TOOL_NAMES.webSearch,
         TOOL_NAMES.writeFile,

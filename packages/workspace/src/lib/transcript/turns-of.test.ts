@@ -664,6 +664,37 @@ describe("turnsOf", () => {
     ).toEqual([undefined]);
   });
 
+  it("keeps words sent whole in view when the work around them folds", () => {
+    const labels = "| Shelf | Labels |\n|---|---|\n| A | 12 |";
+    let sentId: string | undefined;
+    const [turn] = turnsOf(
+      [
+        typed("Count the labels, then print them."),
+        message("assistant", (id) => {
+          const send = call(id, "send_to_user", { message: labels });
+          const words = {
+            ...said(id, labels),
+            metadata: { ...meta(id), sentBy: send.metadata.id },
+          } as SessionMessagePart.Type;
+          sentId = words.metadata.id;
+          return [call(id, "bash", { command: "ls" }), send, words];
+        }),
+        message("assistant", (id) => [
+          said(id, "Printing them."),
+          call(id, "bash", { command: "lp labels.pdf" }),
+        ]),
+        message("assistant", (id) => [said(id, "Printed.")]),
+      ],
+      { isRunning: false },
+    );
+    const steps = turn?.rows.flatMap((row) =>
+      row.kind === "activity" ? row.steps.map(({ tool }) => tool) : [],
+    );
+    expect(steps).toEqual(["tool-bash", "tool-bash"]);
+    expect(turn?.foldedRowIds.size).toBe(3);
+    expect(sentId && turn?.foldedRowIds.has(sentId)).toBe(false);
+  });
+
   it("folds the work between what the agent said first and the words it ended on", () => {
     const [turn] = turnsOf(
       [

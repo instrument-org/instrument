@@ -42,7 +42,7 @@ async function serializedTools(
  * chat carries them, and they grow a few lines at a time. It sits a little
  * above today's size, so an ordinary edit fits and a run of additions does not.
  */
-const MAX_CHARACTERS = 58_000;
+const MAX_CHARACTERS = 59_000;
 
 describe("the model's tool definitions", () => {
   // Pinned to a Mac, as the bash description's own test is: the

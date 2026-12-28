@@ -69,7 +69,7 @@ describe("choose", () => {
       });
       vi.restoreAllMocks();
       expect(result._unsafeUnwrapErr().message).toMatchInlineSnapshot(
-        `"No card went up: a question is one sentence of at most 200 characters, with no line breaks. Put what the user needs to know in your message before the card, then call choose again."`,
+        `"No card went up: a question is one sentence of at most 200 characters, with no line breaks. Send what the user needs to know with send_to_user, then call choose again."`,
       );
     },
   );

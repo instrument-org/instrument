@@ -720,6 +720,26 @@ export function handleTaskCdpClient(
         await createTarget(id, params);
         return;
       }
+      case "Target.getTargetInfo": {
+        // `record start` asks this on its tab's session, to attach to the
+        // tab it records.
+        const named = (params as undefined | { targetId?: unknown })?.targetId;
+        const tabId =
+          typeof named === "string"
+            ? named
+            : [...attached.values()].find(
+                (entry) => entry.sessionId === message.sessionId,
+              )?.tab.tabId;
+        const tab = (await tabs()).find((entry) => entry.tabId === tabId);
+        if (!tab) {
+          refuse(id, `Target ${String(tabId)} is not one of this chat's tabs`);
+          return;
+        }
+        answer(id, {
+          targetInfo: targetInfo(tab, await liveTabTitles(browser)),
+        } satisfies Protocol.Target.GetTargetInfoResponse);
+        return;
+      }
       case "Target.getTargets": {
         const now = await reconcile();
         const titles = await liveTabTitles(browser);

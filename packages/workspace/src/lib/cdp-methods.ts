@@ -333,8 +333,8 @@ export const CDP_METHODS = {
     why: "Electron has no browser contexts",
   },
   "Target.getTargetInfo": {
-    task: "refuse",
-    why: "the task endpoint refuses a Target command it does not answer itself",
+    task: "override",
+    why: `${TARGET_TREE}; asked for the tab a session is on or one it names, as recording starts`,
   },
   "Target.getTargets": {
     task: "override",

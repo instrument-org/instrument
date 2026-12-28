@@ -53,7 +53,14 @@ static napi_value answer(napi_env env, Work work) {
     NSData *data = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
     NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
                           : @"{\"error\":\"could not encode the answer\"}";
-    napi_call_threadsafe_function(tsfn, strdup(text.UTF8String), napi_tsfn_blocking);
+    char *json = strdup(text.UTF8String);
+    // An answer that comes as the app quits finds the environment gone. The
+    // call then gives up this thread's hold itself, which can free `tsfn`, so
+    // releasing it as well would abort the process.
+    if (napi_call_threadsafe_function(tsfn, json, napi_tsfn_blocking) != napi_ok) {
+      free(json);
+      return;
+    }
     napi_release_threadsafe_function(tsfn, napi_tsfn_release);
   });
   return promise;

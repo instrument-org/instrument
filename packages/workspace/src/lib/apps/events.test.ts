@@ -664,6 +664,42 @@ describe("Not now from another computer", () => {
 });
 
 describe("a sign-in whose app was saved as connected with its event never told", () => {
+  it("settles its card aloud where the person connects as the launch's pass reads it", async () => {
+    woken.mockClear();
+    const { chatId } = await chatWithCard({ apps: [["linear", "Linear"]] });
+    const launched = vi
+      .spyOn(chatRecords(), "launchedAt", "get")
+      .mockReturnValue(new Date(Date.now() - 1000));
+    const { get } = apps.connections;
+    const reads = vi
+      .spyOn(apps.connections, "get")
+      .mockImplementationOnce(async (slug) => {
+        const before = await get(slug);
+        await setStatus("linear", "connected", { connectedAt: Date.now() });
+        return before;
+      });
+    onTestFinished(() => {
+      launched.mockRestore();
+      reads.mockRestore();
+    });
+    const services = createMockServices({
+      apps,
+      models: NO_MODELS,
+      preferences,
+      workspace,
+    });
+
+    await driveOwedAsks(services);
+    // What the pass left open, its event or the next pass settles.
+    await driveOwedAsks(services);
+
+    expect(
+      woken.mock.calls
+        .filter((call) => call[2] === chatId)
+        .map(([, , , how]) => how),
+    ).toEqual([expect.objectContaining({ quiet: false })]);
+  });
+
   it.each([
     { quiet: true, settles: "quietly at the launch after a quit", since: 1000 },
     { quiet: false, settles: "aloud where the app stayed open", since: -1000 },

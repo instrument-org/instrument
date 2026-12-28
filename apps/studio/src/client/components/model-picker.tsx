@@ -2010,10 +2010,10 @@ export function FailedConnection({
         </Button>
         <Button
           onClick={() => {
+            onOpenLink();
             if (isOurs) {
-              openSettings({ tab: "General" });
+              openSettings({ tab: "Account" });
             } else if (saved) {
-              onOpenLink();
               manageProvider(saved);
             } else {
               openSettings({ tab: "Providers" });

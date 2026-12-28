@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import { answersFor, onlyTimedOut, turnEndTests } from "./turn-end.ts";
+import {
+  answersFor,
+  docsProblems,
+  onlyTimedOut,
+  turnEndTests,
+} from "./turn-end.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const tests = turnEndTests(root);
@@ -103,4 +108,17 @@ it("passes over a failure only when all of it is time limits", () => {
     false,
   );
   expect(onlyTimedOut([])).toBe(false);
+});
+
+it("leaves out a doc another session is still writing", () => {
+  const mine = "docs/a.md: link to b.md goes nowhere";
+  const committed = "docs/c.md: link to a-renamed.md goes nowhere";
+  const theirs = "docs/d.md: link to e.md goes nowhere";
+  expect(
+    docsProblems(
+      `${mine}\n${committed}\n${theirs}\n\n3 problem(s) in docs/.\n`,
+      ["docs/a.md"],
+      ["docs/a.md", "docs/d.md", ""],
+    ),
+  ).toEqual([mine, committed]);
 });

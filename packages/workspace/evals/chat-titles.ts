@@ -884,7 +884,9 @@ async function bootWorkspace(rootDir: string) {
     },
     { isCopied: false },
   );
-  installReporter(report);
+  installReporter((...args: unknown[]) => {
+    console.error("captureException", ...args);
+  });
   return startWorkspace({
     aiGatewayApp,
     places,

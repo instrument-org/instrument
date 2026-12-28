@@ -15,17 +15,20 @@ vi.mock("./workspace-host-client", async (original) => ({
   ...(await original<typeof import("./workspace-host-client")>()),
   whenHostReady: () =>
     Promise.resolve({
-      internal: {
-        privateChats: {
-          live: (_input: undefined, { signal }: { signal: AbortSignal }) => {
-            const feed = feeds.shift();
-            if (!feed) {
-              throw new Error("No snapshots set up for this run");
-            }
-            return Promise.resolve(feed.stream(signal));
+      client: {
+        internal: {
+          privateChats: {
+            live: (_input: undefined, { signal }: { signal: AbortSignal }) => {
+              const feed = feeds.shift();
+              if (!feed) {
+                throw new Error("No snapshots set up for this run");
+              }
+              return Promise.resolve(feed.stream(signal));
+            },
           },
         },
       },
+      run: 1,
     }),
 }));
 

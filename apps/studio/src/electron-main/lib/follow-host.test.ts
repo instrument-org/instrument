@@ -1,24 +1,46 @@
 import { liveRead } from "@instrument-org/workspace/electron";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
+import {
+  type HostClient,
+  type MainState,
+} from "@instrument-org/workspace/workspace-host-protocol";
+import { createORPCClient } from "@orpc/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), warn: vi.fn() }),
 }));
+vi.mock("./capture-server-exception", () => ({
+  captureServerException: vi.fn(),
+}));
 
-/** One run of the host process as main reaches it: a stream the test feeds, until the run ends. */
+const { followHost, hostChanges } = await import("./follow-host");
+const { bindHostRun, noteHostStarted } =
+  await import("./workspace-host-client");
+const { emitHostEnd } = await import("./workspace-host-runs");
+
+/**
+ * One run of the host process: a stream the test feeds, until the run
+ * ends. Main reaches it through the real client (`whenHostReady`), over an
+ * oRPC client like the one of a run's port.
+ */
 class Run {
+  static count = 0;
+  readonly run = (Run.count += 1);
   readonly opens: number[] = [];
   private readonly sent: string[] = [];
   private failure: Error | undefined;
   private wake: (() => void) | undefined;
 
-  readonly client = {
-    stream: (signal: AbortSignal) => {
+  readonly client = createORPCClient<HostClient>({
+    call: (path, _input, { signal }) => {
+      if (path.join(".") !== STREAM) {
+        return Promise.resolve(undefined);
+      }
       this.opens.push(this.opens.length + 1);
       return Promise.resolve(this.items(signal));
     },
-  };
+  });
 
   push(item: string): void {
     this.sent.push(item);
@@ -31,12 +53,14 @@ class Run {
     this.wake?.();
   }
 
-  private async *items(signal: AbortSignal): AsyncGenerator<string> {
+  private async *items(
+    signal: AbortSignal | undefined,
+  ): AsyncGenerator<string> {
     this.failure = undefined;
     const stop = () => this.wake?.();
-    signal.addEventListener("abort", stop);
+    signal?.addEventListener("abort", stop);
     try {
-      while (!signal.aborted) {
+      while (!signal?.aborted) {
         if (this.failure !== undefined) {
           // oxlint-disable-next-line typescript/only-throw-error -- an Error, set by fail() while the loop waits
           throw this.failure;
@@ -51,48 +75,45 @@ class Run {
         });
       }
     } finally {
-      signal.removeEventListener("abort", stop);
+      signal?.removeEventListener("abort", stop);
     }
   }
 }
 
-let started: Run | undefined;
-const startWaiters: (() => void)[] = [];
+/** The stream a test's run serves, whose items the test chooses. */
+const STREAM = "internal.privateChats.live";
 
-/** Starts `run`, as the supervisor and `noteHostStarted` do, waking each `whenHostReady`. */
+let started: Run | undefined;
+
+/** Links and starts `run`, as main does each run of the host process. */
 function start(run: Run): void {
   started = run;
-  for (const wake of startWaiters.splice(0)) {
-    wake();
-  }
+  void bindHostRun({
+    client: run.client,
+    closed: new AbortController().signal,
+    run: run.run,
+    // The run here answers its first batch without reading it.
+    state: {} as MainState,
+  });
+  noteHostStarted(run.run);
 }
 
-/** Ends the started run, as its closed link does: `whenHostReady` waits for the next, and its stream fails. */
+/** Ends the started run, whose stream fails as its link closes. */
 function end(): void {
   const run = started;
   started = undefined;
-  run?.fail(new LinkClosedError());
+  if (run) {
+    emitHostEnd({ pid: 4242, reason: "crashed", run: run.run });
+    run.fail(new LinkClosedError());
+  }
 }
 
-vi.mock("./workspace-host-client", () => ({
-  isWorkspaceNotStarted: (error: unknown) => error instanceof LinkClosedError,
-  whenHostReady: async () => {
-    for (;;) {
-      if (started) {
-        return started.client;
-      }
-      await new Promise<void>((resolve) => {
-        startWaiters.push(resolve);
-      });
-    }
-  },
-}));
-
-const { followHost, hostChanges } = await import("./follow-host");
-
-/** The stream a test's client opens, typed as `followHost` hands the client over. */
-const openStream = (host: unknown, signal: AbortSignal) =>
-  (host as Run["client"]).stream(signal);
+/** Opens the run's stream, whose items are what the test sends. */
+const openStream = async (host: HostClient, signal: AbortSignal) =>
+  // Typed as the procedure's own items, which the run here never sends.
+  (await host.internal.privateChats.live(undefined, {
+    signal,
+  })) as unknown as AsyncIterable<string>;
 
 /** Runs what is due now, and the promises it settles, without moving the clock. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -106,7 +127,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop.abort();
-  started = undefined;
+  end();
   vi.useRealTimers();
 });
 

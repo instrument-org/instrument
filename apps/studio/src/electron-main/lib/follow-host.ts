@@ -77,14 +77,15 @@ export function followHost<T>(
 ): void {
   void (async () => {
     let pause = FOLLOW_AGAIN_FIRST_MS;
-    /** The run's client the last stream ended on, which a new run replaces. */
-    let endedOn: HostClient | undefined;
+    /** The run the last stream ended on. */
+    let endedOn: number | undefined;
     while (!signal.aborted) {
-      const host = await untilAborted(whenHostReady(), signal);
-      if (!host) {
+      const ready = await untilAborted(whenHostReady(), signal);
+      if (!ready) {
         return;
       }
-      if (host === endedOn) {
+      const { client: host, run } = ready;
+      if (run === endedOn) {
         await wait(pause, signal);
         pause = Math.min(pause * 2, FOLLOW_AGAIN_MOST_MS);
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts during the wait
@@ -111,7 +112,7 @@ export function followHost<T>(
           log.error(`Lost the stream of ${what}; following it again`, error);
         }
       }
-      endedOn = host;
+      endedOn = run;
       lost?.();
     }
   })();

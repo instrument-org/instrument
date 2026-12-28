@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-28T13:33:50.000Z",
-  "entriesHash": "60af61298e1ad073",
+  "revision": "2026-12-28T14:38:01.000Z",
+  "entriesHash": "80ee0ce816e8cea9",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -35,6 +35,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.17track.net",
+      "signIn": "https://user.17track.net/",
       "category": "home",
       "aliases": [
         "17 track"
@@ -134,6 +135,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.aarp.org",
+      "signIn": "https://secure.aarp.org/account/myaarp",
       "category": "life",
       "tier": "listed",
       "rank": 10,
@@ -153,6 +155,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.abercrombie.com",
+      "signIn": "https://www.abercrombie.com/shop/UserAccountView",
       "category": "shopping",
       "aliases": [
         "abercrombie",
@@ -176,6 +179,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.acehardware.com",
+      "signIn": "https://www.acehardware.com/user/login",
       "category": "shopping",
       "aliases": [
         "ace"
@@ -309,6 +313,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.adidas.com",
+      "signIn": "https://www.adidas.com/us/account-login",
       "category": "shopping",
       "tier": "listed",
       "rank": 62,
@@ -351,6 +356,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://acrobat.adobe.com/",
+      "signIn": "https://acrobat.adobe.com/link/home/",
       "category": "notes",
       "aliases": [
         "acrobat",
@@ -555,6 +561,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.affirm.com",
+      "signIn": "https://www.affirm.com/user/signin",
       "category": "money",
       "tier": "listed",
       "rank": 44,
@@ -574,6 +581,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.afterpay.com",
+      "signIn": "https://portal.afterpay.com/",
       "category": "money",
       "tier": "listed",
       "rank": 45,
@@ -660,6 +668,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.agoda.com",
+      "signIn": "https://www.agoda.com/account/signin.html",
       "category": "travel",
       "tier": "listed",
       "rank": 34,
@@ -1030,6 +1039,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.alaskaair.com",
+      "signIn": "https://www.alaskaair.com/account/login",
       "category": "travel",
       "aliases": [
         "alaska air",
@@ -1053,6 +1063,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.albertsons.com",
+      "signIn": "https://www.albertsons.com/account/sign-in.html",
       "category": "food",
       "tier": "listed",
       "rank": 17,
@@ -1093,6 +1104,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.aldi.us",
+      "signIn": "https://account.aldi.us/",
       "category": "food",
       "aliases": [
         "aldi us"
@@ -1173,6 +1185,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.aliexpress.com",
+      "signIn": "https://www.aliexpress.com/p/order/index.html",
       "category": "shopping",
       "tier": "listed",
       "rank": 21,
@@ -1294,6 +1307,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.allrecipes.com",
+      "signIn": "https://www.myrecipes.com/favorites",
       "category": "food",
       "tier": "listed",
       "rank": 44,
@@ -1616,6 +1630,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.aa.com",
+      "signIn": "https://www.aa.com/loyalty/login",
       "category": "travel",
       "aliases": [
         "aa",
@@ -1640,6 +1655,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ae.com",
+      "signIn": "https://www.ae.com/myaccount",
       "category": "shopping",
       "aliases": [
         "ae",
@@ -1663,7 +1679,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.americanexpress.com",
-      "signIn": "https://www.americanexpress.com/en-us/account/login",
+      "signIn": "https://www.americanexpress.com/account/login",
       "category": "money",
       "aliases": [
         "amex"
@@ -1686,6 +1702,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.capitalgroup.com",
+      "signIn": "https://www.capitalgroup.com/individual/accounts/login.htm",
       "category": "money",
       "aliases": [
         "capital group"
@@ -1764,6 +1781,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ameriprise.com",
+      "signIn": "https://www.ameriprise.com/client-login",
       "category": "money",
       "aliases": [
         "ameriprise"
@@ -1819,6 +1837,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.amtrak.com",
+      "signIn": "https://www.amtrak.com/guestrewards/account-overview",
       "category": "travel",
       "aliases": [
         "amtrak guest rewards"
@@ -1841,6 +1860,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ancestry.com",
+      "signIn": "https://www.ancestry.com/account/signin",
       "category": "life",
       "aliases": [
         "ancestry.com"
@@ -1863,6 +1883,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.angel.com",
+      "signIn": "https://www.angel.com/account",
       "category": "entertainment",
       "aliases": [
         "angel studios",
@@ -2666,6 +2687,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://tv.apple.com",
+      "signIn": "https://tv.apple.com/login",
       "category": "entertainment",
       "aliases": [
         "apple tv+",
@@ -2722,7 +2744,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.aps.com",
-      "signIn": "https://www.aps.com/en/Authorization/Login",
+      "signIn": "https://www.aps.com/Authorization/Login",
       "category": "home",
       "aliases": [
         "arizona public service"
@@ -2784,6 +2806,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.arbys.com/",
+      "signIn": "https://www.arbys.com/account/",
       "category": "food",
       "aliases": [
         "arbys"
@@ -3137,6 +3160,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.att.com",
+      "signIn": "https://www.att.com/my/",
       "category": "home",
       "aliases": [
         "at&t",
@@ -3210,6 +3234,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.audible.com",
+      "signIn": "https://www.audible.com/library/titles",
       "category": "entertainment",
       "tier": "listed",
       "rank": 189,
@@ -3326,6 +3351,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.autotrader.com",
+      "signIn": "https://www.autotrader.com/account/sign-in",
       "category": "cars",
       "aliases": [
         "auto trader"
@@ -3406,6 +3432,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.avis.com",
+      "signIn": "https://www.avis.com/en/avis-preferred/login",
       "category": "travel",
       "aliases": [
         "avis rent a car",
@@ -3633,6 +3660,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.babylist.com",
+      "signIn": "https://www.babylist.com/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 84,
@@ -3692,6 +3720,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.band.us/",
+      "signIn": "https://auth.band.us/login_page",
       "category": "social",
       "aliases": [
         "naver band"
@@ -3770,6 +3799,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.banfield.com",
+      "signIn": "https://www.banfield.com/my-banfield/my-account",
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -3812,6 +3842,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.barclaysus.com",
+      "signIn": "https://cards.barclaycardus.com/",
       "category": "money",
       "aliases": [
         "barclaycard"
@@ -3942,6 +3973,7 @@
       "description": "Bass Pro Shops' outdoor gear store. A signed-in person has their order history and order status, a wish list, product subscriptions, and their CLUB points balance; the same account works on cabelas.com. Reached on the web: the user signs in to basspro.com in Instrument's browser.",
       "domain": "basspro.com",
       "home": "https://www.basspro.com",
+      "signIn": "https://www.basspro.com/shop/en/ManageClubAccount",
       "category": "shopping",
       "examples": [
         "Where is my order?",
@@ -3959,6 +3991,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.bathandbodyworks.com",
+      "signIn": "https://www.bathandbodyworks.com/my-account",
       "category": "shopping",
       "aliases": [
         "bbw",
@@ -4005,6 +4038,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.bbc.com",
+      "signIn": "https://account.bbc.com/account",
       "category": "entertainment",
       "tier": "listed",
       "examples": [
@@ -4152,6 +4186,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.behance.net",
+      "signIn": "https://www.behance.net/account/settings",
       "category": "design",
       "tier": "listed",
       "examples": [
@@ -4170,6 +4205,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.belk.com",
+      "signIn": "https://www.belk.com/account-order-history/",
       "category": "shopping",
       "tier": "listed",
       "rank": 51,
@@ -4227,6 +4263,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.bestwestern.com",
+      "signIn": "https://www.bestwestern.com/en-us/my-account",
       "category": "travel",
       "aliases": [
         "best western rewards",
@@ -4614,6 +4651,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.bjs.com",
+      "signIn": "https://www.bjs.com/account/manageOrders/",
       "category": "shopping",
       "aliases": [
         "bjs",
@@ -4674,7 +4712,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.blinkist.com",
-      "signIn": "https://www.blinkist.com/en/nc/login",
+      "signIn": "https://www.blinkist.com/nc/login",
       "category": "research",
       "tier": "listed",
       "examples": [
@@ -4809,7 +4847,7 @@
       "domain": "bodi.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.bodi.com/app/us/en",
+      "home": "https://www.bodi.com/app",
       "signIn": "https://www.bodi.com/login",
       "category": "life",
       "aliases": [
@@ -5078,6 +5116,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.booking.com",
+      "signIn": "https://account.booking.com/sign-in",
       "category": "travel",
       "aliases": [
         "booking"
@@ -5099,7 +5138,7 @@
       "domain": "booksy.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://booksy.com/en-us/",
+      "home": "https://booksy.com/",
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -5282,6 +5321,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.flybreeze.com",
+      "signIn": "https://www.flybreeze.com/login",
       "category": "travel",
       "aliases": [
         "breeze"
@@ -5438,6 +5478,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.britishairways.com",
+      "signIn": "https://www.britishairways.com/travel/loginr/public",
       "category": "travel",
       "aliases": [
         "ba",
@@ -5512,6 +5553,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.buffalowildwings.com/",
+      "signIn": "https://www.buffalowildwings.com/create-account/?signin=true",
       "category": "food",
       "aliases": [
         "bww",
@@ -5566,6 +5608,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://buildertrend.net",
+      "signIn": "https://buildertrend.net/app/Login",
       "category": "tasks",
       "aliases": [
         "builder trend"
@@ -5674,6 +5717,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.bk.com",
+      "signIn": "https://www.bk.com/signin",
       "category": "food",
       "aliases": [
         "bk",
@@ -5697,7 +5741,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.busuu.com",
-      "signIn": "https://www.busuu.com/en/login",
+      "signIn": "https://www.busuu.com/login",
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -6214,6 +6258,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.cargurus.com",
+      "signIn": "https://www.cargurus.com/Cars/myAccount/saved-listings",
       "category": "cars",
       "tier": "listed",
       "rank": 10,
@@ -6255,6 +6300,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.carmax.com",
+      "signIn": "https://www.carmax.com/mycarmax/sign-in",
       "category": "cars",
       "tier": "listed",
       "rank": 13,
@@ -6274,6 +6320,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.carnival.com",
+      "signIn": "https://www.carnival.com/profile/signup-signin/sign-in",
       "category": "travel",
       "aliases": [
         "carnival cruise"
@@ -6296,6 +6343,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.cars.com",
+      "signIn": "https://www.cars.com/signin/",
       "category": "cars",
       "aliases": [
         "cars"
@@ -6318,6 +6366,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.carvana.com",
+      "signIn": "https://www.carvana.com/my-carvana/",
       "category": "cars",
       "tier": "listed",
       "rank": 14,
@@ -6356,6 +6405,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://cash.app",
+      "signIn": "https://cash.app/account",
       "category": "money",
       "aliases": [
         "cashapp"
@@ -6413,6 +6463,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://cava.com/",
+      "signIn": "https://cava.com/auth/login",
       "category": "food",
       "tier": "listed",
       "rank": 34,
@@ -6431,6 +6482,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.cbssports.com",
+      "signIn": "https://www.cbssports.com/settings/",
       "category": "entertainment",
       "aliases": [
         "cbs fantasy"
@@ -6649,6 +6701,7 @@
       "description": "CheapOair is a travel booking site for flights, hotels and car rentals. A signed-in person has My Trips with their bookings and itineraries, and their reward points. Reached on the web: the user signs in to cheapoair.com in Instrument's browser.",
       "domain": "cheapoair.com",
       "home": "https://www.cheapoair.com",
+      "signIn": "https://www.cheapoair.com/profiles/",
       "category": "travel",
       "examples": [
         "When is my next trip?",
@@ -6684,6 +6737,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chess.com",
+      "signIn": "https://www.chess.com/login",
       "category": "games",
       "aliases": [
         "chesscom"
@@ -6706,6 +6760,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chevrolet.com",
+      "signIn": "https://www.chevrolet.com/myaccount/overview",
       "category": "cars",
       "aliases": [
         "chevy"
@@ -6750,6 +6805,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chewy.com",
+      "signIn": "https://www.chewy.com/app/account",
       "category": "shopping",
       "tier": "listed",
       "rank": 83,
@@ -6769,6 +6825,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chick-fil-a.com",
+      "signIn": "https://order.chick-fil-a.com/load-dot-com?myAccount=true",
       "category": "food",
       "aliases": [
         "chick fil a",
@@ -6792,6 +6849,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chickensaladchick.com",
+      "signIn": "https://www.chickensaladchick.com/account/",
       "category": "food",
       "tier": "listed",
       "examples": [
@@ -6809,6 +6867,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chilis.com",
+      "signIn": "https://www.chilis.com/login",
       "category": "food",
       "aliases": [
         "chilis grill and bar"
@@ -6850,6 +6909,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.chipotle.com",
+      "signIn": "https://www.chipotle.com/order/favorites-and-recents",
       "category": "food",
       "tier": "listed",
       "rank": 26,
@@ -6887,6 +6947,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.choicehotels.com",
+      "signIn": "https://www.choicehotels.com/choice-privileges/account",
       "category": "travel",
       "aliases": [
         "choice privileges"
@@ -6948,6 +7009,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.cinemark.com",
+      "signIn": "https://www.cinemark.com/Membership/SignIn",
       "category": "entertainment",
       "tier": "listed",
       "rank": 57,
@@ -7044,6 +7106,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.citizensbank.com",
+      "signIn": "https://www.citizensbankonline.com/olb-root/login",
       "category": "money",
       "aliases": [
         "citizens"
@@ -7108,6 +7171,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://classpass.com",
+      "signIn": "https://classpass.com/login",
       "category": "life",
       "tier": "listed",
       "rank": 25,
@@ -7588,6 +7652,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.coach.com",
+      "signIn": "https://www.coach.com/account",
       "category": "shopping",
       "tier": "listed",
       "rank": 70,
@@ -7716,6 +7781,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://coinstats.app",
+      "signIn": "https://coinstats.app/login/",
       "category": "money",
       "tier": "listed",
       "examples": [
@@ -7887,6 +7953,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.coned.com",
+      "signIn": "https://www.coned.com/login",
       "category": "home",
       "aliases": [
         "coned",
@@ -7955,6 +8022,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.consumercellular.com",
+      "signIn": "https://login.consumercellular.com/",
       "category": "home",
       "tier": "listed",
       "rank": 17,
@@ -8210,6 +8278,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.coursera.org",
+      "signIn": "https://www.coursera.org/my-learning",
       "category": "life",
       "tier": "listed",
       "rank": 38,
@@ -8283,6 +8352,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.cox.com",
+      "signIn": "https://www.cox.com/myaccount",
       "category": "home",
       "aliases": [
         "cox communications"
@@ -8326,6 +8396,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.crackerbarrel.com",
+      "signIn": "https://shop.crackerbarrel.com/user/login",
       "category": "food",
       "tier": "listed",
       "rank": 39,
@@ -8399,6 +8470,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.crateandbarrel.com",
+      "signIn": "https://www.crateandbarrel.com/account/login",
       "category": "shopping",
       "aliases": [
         "crate and barrel"
@@ -8575,6 +8647,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.crowdvolt.com",
+      "signIn": "https://www.crowdvolt.com/orders",
       "category": "entertainment",
       "tier": "listed",
       "examples": [
@@ -8592,6 +8665,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://crumblcookies.com",
+      "signIn": "https://crumblcookies.com/login",
       "category": "food",
       "tier": "listed",
       "rank": 18.67,
@@ -8633,6 +8707,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.crunchyroll.com",
+      "signIn": "https://www.crunchyroll.com/login",
       "category": "entertainment",
       "tier": "listed",
       "rank": 25,
@@ -8733,6 +8808,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.dairyqueen.com",
+      "signIn": "https://www.dairyqueen.com/sign-in/",
       "category": "food",
       "aliases": [
         "dq"
@@ -8916,6 +8992,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://daveshotchicken.com",
+      "signIn": "https://daveshotchicken.com/account/",
       "category": "food",
       "aliases": [
         "daves"
@@ -9046,6 +9123,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.dcuniverseinfinite.com",
+      "signIn": "https://www.dcuniverseinfinite.com/login",
       "category": "entertainment",
       "aliases": [
         "dc infinite",
@@ -9232,6 +9310,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.dell.com",
+      "signIn": "https://www.dell.com/myaccount",
       "category": "shopping",
       "tier": "listed",
       "rank": 29,
@@ -9273,6 +9352,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.delta.com",
+      "signIn": "https://www.delta.com/my-profile/skymiles",
       "category": "travel",
       "aliases": [
         "delta airlines",
@@ -9355,6 +9435,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.depop.com",
+      "signIn": "https://www.depop.com/login/",
       "category": "shopping",
       "tier": "listed",
       "rank": 77,
@@ -9403,13 +9484,14 @@
     {
       "slug": "desmos",
       "name": "Desmos",
-      "tagline": "Graphs, saved work, and classes.",
-      "benefit": "find your saved graphs and classes",
-      "description": "Desmos offers a graphing calculator and other math tools. A signed-in person has saved graphs and, in classroom tools, classes and activities. Reached on the web: the user signs in to desmos.com in Instrument's browser.",
+      "tagline": "Graphs and saved work.",
+      "benefit": "find your saved graphs",
+      "description": "Desmos offers a graphing calculator and other math tools. A signed-in person has their saved graphs. Reached on the web: the user signs in to desmos.com in Instrument's browser.",
       "domain": "desmos.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.desmos.com",
+      "signIn": "https://www.desmos.com/login",
       "category": "life",
       "aliases": [
         "desmos graphing calculator"
@@ -9418,8 +9500,7 @@
       "rank": 42,
       "examples": [
         "Which graphs have I saved?",
-        "What did I work on last?",
-        "Which classes am I in?"
+        "What did I work on last?"
       ]
     },
     {
@@ -9545,6 +9626,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.dhgate.com",
+      "signIn": "https://www.dhgate.com/signin",
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -9601,6 +9683,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.dickssportinggoods.com",
+      "signIn": "https://www.dickssportinggoods.com/MyAccount/AccountSummary",
       "category": "shopping",
       "aliases": [
         "dicks",
@@ -9679,6 +9762,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.directv.com",
+      "signIn": "https://www.directv.com/login?returnUrl=overview",
       "category": "home",
       "aliases": [
         "directv stream"
@@ -9701,6 +9785,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.discogs.com",
+      "signIn": "https://www.discogs.com/sell/purchases",
       "category": "entertainment",
       "tier": "listed",
       "rank": 68,
@@ -9743,6 +9828,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.discover.com",
+      "signIn": "https://www.discover.com/login/",
       "category": "money",
       "tier": "listed",
       "rank": 37,
@@ -9802,6 +9888,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.disneyplus.com",
+      "signIn": "https://www.disneyplus.com/identity/login",
       "category": "entertainment",
       "aliases": [
         "disney plus"
@@ -9982,6 +10069,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.docusign.com",
+      "signIn": "https://apps.docusign.com/send",
       "category": "notes",
       "aliases": [
         "docu sign"
@@ -10027,6 +10115,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.dominionenergy.com",
+      "signIn": "https://login.dominionenergy.com/CommonLogin?SelectedAppName=electric",
       "category": "home",
       "tier": "listed",
       "rank": 47,
@@ -10087,6 +10176,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.doordash.com",
+      "signIn": "https://www.doordash.com/orders",
       "category": "food",
       "aliases": [
         "door dash"
@@ -10109,6 +10199,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://merchant-portal.doordash.com",
+      "signIn": "https://merchants.doordash.com/login",
       "category": "stores",
       "aliases": [
         "doordash merchant",
@@ -10518,6 +10609,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.duke-energy.com",
+      "signIn": "https://www.duke-energy.com/my-account/dashboard",
       "category": "home",
       "tier": "listed",
       "rank": 39,
@@ -10559,6 +10651,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.duolingo.com",
+      "signIn": "https://www.duolingo.com/log-in",
       "category": "life",
       "tier": "listed",
       "rank": 37,
@@ -10629,13 +10722,14 @@
     {
       "slug": "ea",
       "name": "EA",
-      "tagline": "Games, purchases, and subscriptions.",
-      "benefit": "check your games and EA Play subscription",
-      "description": "Electronic Arts' account and store: owned games, purchase history, EA Play subscription, and linked platform accounts. Reached on the web: the user signs in to ea.com in Instrument's browser.",
+      "tagline": "Purchases and subscriptions.",
+      "benefit": "check your purchases and EA Play subscription",
+      "description": "Electronic Arts' account and store: purchase history, EA Play subscription, and linked platform accounts. Reached on the web: the user signs in to ea.com in Instrument's browser.",
       "domain": "ea.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ea.com",
+      "signIn": "https://myaccount.ea.com/am/ui/account-information",
       "category": "games",
       "aliases": [
         "electronic arts"
@@ -10643,7 +10737,6 @@
       "tier": "listed",
       "rank": 17,
       "examples": [
-        "Which EA games do I own?",
         "What have I purchased?",
         "When does EA Play renew?"
       ]
@@ -11183,6 +11276,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.espn.com",
+      "signIn": "https://www.espn.com/login",
       "category": "entertainment",
       "tier": "listed",
       "rank": 35,
@@ -11203,6 +11297,7 @@
       "description": "eToro is a trading and investing platform for stocks, crypto and other assets. A signed-in person has their portfolio and its value, trade history, account statements, and watchlists. Reached on the web: the user signs in to etoro.com in Instrument's browser.",
       "domain": "etoro.com",
       "home": "https://www.etoro.com",
+      "signIn": "https://www.etoro.com/login",
       "category": "money",
       "examples": [
         "What's my portfolio worth?",
@@ -11419,6 +11514,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.eversource.com",
+      "signIn": "https://www.eversource.com/cg/customer/accountoverview",
       "category": "home",
       "tier": "listed",
       "rank": 45,
@@ -11456,6 +11552,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.evite.com",
+      "signIn": "https://www.evite.com/my-events",
       "category": "life",
       "tier": "listed",
       "rank": 14,
@@ -11517,6 +11614,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.expedia.com",
+      "signIn": "https://www.expedia.com/login",
       "category": "travel",
       "tier": "listed",
       "rank": 12,
@@ -11618,7 +11716,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://rewards.exxonmobilfuels.com",
-      "signIn": "https://rewards.exxonmobilfuels.com/en/welcome/login",
+      "signIn": "https://rewards.exxonmobilfuels.com/welcome/login",
       "category": "cars",
       "aliases": [
         "exxon",
@@ -11769,6 +11867,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.familysearch.org",
+      "signIn": "https://www.familysearch.org/auth/familysearch/login",
       "category": "life",
       "tier": "listed",
       "rank": 12,
@@ -11807,6 +11906,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.fandango.com",
+      "signIn": "https://www.fandango.com/accounts/dashboard",
       "category": "entertainment",
       "tier": "listed",
       "rank": 55,
@@ -12057,6 +12157,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.fedex.com",
+      "signIn": "https://www.fedex.com/secure-login/",
       "category": "home",
       "aliases": [
         "fedex ground",
@@ -12178,6 +12279,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.53.com",
+      "signIn": "https://secure.53.com/olb/login-redirect.html",
       "category": "money",
       "aliases": [
         "fifth third",
@@ -12352,6 +12454,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.findagrave.com",
+      "signIn": "https://www.findagrave.com/login",
       "category": "life",
       "aliases": [
         "findagrave"
@@ -12581,6 +12684,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.fiverr.com",
+      "signIn": "https://www.fiverr.com/login",
       "category": "sales",
       "aliases": [
         "fiver"
@@ -12641,6 +12745,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.flightaware.com",
+      "signIn": "https://www.flightaware.com/account/login/",
       "category": "travel",
       "tier": "listed",
       "rank": 51,
@@ -12795,6 +12900,7 @@
       "description": "Food Lion's grocery store and MVP account: Food Lion To Go pickup and delivery orders, digital coupons loaded to the MVP card, Shop & Earn rewards, and shopping lists. Reached on the web: the user signs in to foodlion.com in Instrument's browser.",
       "domain": "foodlion.com",
       "home": "https://www.foodlion.com",
+      "signIn": "https://foodlion.com/account/login",
       "category": "food",
       "examples": [
         "When is my pickup order ready?",
@@ -12830,6 +12936,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.footlocker.com",
+      "signIn": "https://www.footlocker.com/account/flx/dashboard.html",
       "category": "shopping",
       "aliases": [
         "footlocker",
@@ -12853,6 +12960,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ford.com",
+      "signIn": "https://www.ford.com/support/vehicle-dashboard/",
       "category": "cars",
       "aliases": [
         "ford pass",
@@ -12894,6 +13002,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.fox.com",
+      "signIn": "https://www.fox.com/login",
       "category": "entertainment",
       "aliases": [
         "fox one"
@@ -12935,6 +13044,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.fpl.com",
+      "signIn": "https://www.fpl.com/my-account/account-summary.html",
       "category": "home",
       "aliases": [
         "fpl",
@@ -13103,6 +13213,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.flyfrontier.com",
+      "signIn": "https://booking.flyfrontier.com/FrontierMiles/Profile",
       "category": "travel",
       "aliases": [
         "frontier"
@@ -13148,6 +13259,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.fubo.tv",
+      "signIn": "https://www.fubo.tv/signin",
       "category": "entertainment",
       "aliases": [
         "fubo",
@@ -13203,6 +13315,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://gamebanana.com",
+      "signIn": "https://gamebanana.com/members/account/login",
       "category": "games",
       "tier": "listed",
       "rank": 27,
@@ -13318,6 +13431,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.gap.com",
+      "signIn": "https://secure-www.gap.com/my-account/sign-in",
       "category": "shopping",
       "aliases": [
         "gap inc"
@@ -13340,7 +13454,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://connect.garmin.com",
-      "signIn": "https://www.garmin.com/en-US/account/",
+      "signIn": "https://www.garmin.com/account/",
       "category": "life",
       "aliases": [
         "garmin connect",
@@ -13383,6 +13497,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.gasbuddy.com",
+      "signIn": "https://www.gasbuddy.com/account/savings",
       "category": "cars",
       "aliases": [
         "gas buddy"
@@ -13441,6 +13556,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.geico.com",
+      "signIn": "https://ecams.geico.com/",
       "category": "money",
       "tier": "listed",
       "rank": 78,
@@ -13545,6 +13661,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.genspark.ai",
+      "signIn": "https://www.genspark.ai/credit-usage",
       "category": "ai",
       "tier": "listed",
       "rank": 17,
@@ -14097,12 +14214,13 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.gmc.com",
+      "signIn": "https://www.gmc.com/myaccount/overview",
       "category": "cars",
       "tier": "listed",
       "rank": 21,
       "examples": [
         "What vehicles do I own?",
-        "When is my next service due?",
+        "When was my last service?",
         "Do I have any open recalls?"
       ]
     },
@@ -14116,6 +14234,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.goat.com",
+      "signIn": "https://www.goat.com/login",
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -14365,6 +14484,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.goodshort.com",
+      "signIn": "https://www.goodshort.com/login",
       "category": "entertainment",
       "tier": "listed",
       "examples": [
@@ -14425,6 +14545,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://aistudio.google.com",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https://aistudio.google.com/",
       "category": "developer",
       "aliases": [
         "ai studio"
@@ -14704,6 +14825,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://flow.google.com/",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https://flow.google.com/",
       "category": "design",
       "family": "google",
       "tier": "listed",
@@ -14845,6 +14967,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://photos.google.com",
+      "signIn": "https://photos.google.com/login",
       "category": "files",
       "aliases": [
         "photos"
@@ -15057,6 +15180,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://tasks.google.com/",
+      "signIn": "https://tasks.google.com/tasks/",
       "category": "tasks",
       "family": "google",
       "tier": "listed",
@@ -15197,8 +15321,8 @@
       "domain": "gowish.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://gowish.com/en",
-      "signIn": "https://gowish.com/en/login",
+      "home": "https://gowish.com/",
+      "signIn": "https://gowish.com/login",
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -15513,6 +15637,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.groupon.com",
+      "signIn": "https://www.groupon.com/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 96,
@@ -15532,6 +15657,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.grubhub.com",
+      "signIn": "https://www.grubhub.com/login",
       "category": "food",
       "tier": "listed",
       "rank": 12,
@@ -15607,6 +15733,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.heb.com",
+      "signIn": "https://www.heb.com/my-account/order-history",
       "category": "food",
       "aliases": [
         "heb"
@@ -15947,6 +16074,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hellofresh.com",
+      "signIn": "https://www.hellofresh.com/login",
       "category": "food",
       "tier": "listed",
       "rank": 21,
@@ -16051,6 +16179,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hertz.com",
+      "signIn": "https://www.hertz.com/rentacar/member/login",
       "category": "travel",
       "aliases": [
         "hertz rental",
@@ -16234,6 +16363,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hilton.com",
+      "signIn": "https://www.hilton.com/en/hilton-honors/login/",
       "category": "travel",
       "aliases": [
         "hilton honors"
@@ -16255,7 +16385,7 @@
       "domain": "hipcamp.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.hipcamp.com/en-US/trips",
+      "home": "https://www.hipcamp.com/trips",
       "category": "travel",
       "tier": "listed",
       "examples": [
@@ -16351,6 +16481,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hollisterco.com",
+      "signIn": "https://www.hollisterco.com/shop/account/signin",
       "category": "shopping",
       "aliases": [
         "hollister co"
@@ -16432,6 +16563,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.homes.com",
+      "signIn": "https://www.homes.com/customer/dashboard/favorites/",
       "category": "home",
       "tier": "listed",
       "rank": 26,
@@ -16508,6 +16640,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hoopladigital.com",
+      "signIn": "https://www.hoopladigital.com/login",
       "category": "entertainment",
       "aliases": [
         "hoopla digital"
@@ -16645,6 +16778,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hotels.com",
+      "signIn": "https://www.hotels.com/login",
       "category": "travel",
       "aliases": [
         "hotels"
@@ -16727,6 +16861,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hp.com",
+      "signIn": "https://account.hp.com/devices",
       "category": "shopping",
       "tier": "listed",
       "rank": 30,
@@ -16746,6 +16881,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hrblock.com",
+      "signIn": "https://account.hrblock.com/",
       "category": "money",
       "aliases": [
         "hr block",
@@ -16769,6 +16905,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hsn.com",
+      "signIn": "https://www.hsn.com/signin",
       "category": "shopping",
       "aliases": [
         "home shopping network"
@@ -16941,6 +17078,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hulu.com",
+      "signIn": "https://secure.hulu.com/account",
       "category": "entertainment",
       "tier": "listed",
       "rank": 13,
@@ -16978,6 +17116,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.humblebundle.com",
+      "signIn": "https://www.humblebundle.com/home/purchases",
       "category": "games",
       "aliases": [
         "humble"
@@ -17040,6 +17179,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.hyatt.com",
+      "signIn": "https://www.hyatt.com/member/sign-in/traditional",
       "category": "travel",
       "aliases": [
         "world of hyatt"
@@ -17233,6 +17373,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.iheart.com",
+      "signIn": "https://account.iheart.com/login",
       "category": "entertainment",
       "aliases": [
         "iheartradio"
@@ -17255,6 +17396,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ihg.com",
+      "signIn": "https://www.ihg.com/rewardsclub/us/en/sign-in",
       "category": "travel",
       "aliases": [
         "ihg one rewards",
@@ -17277,7 +17419,7 @@
       "domain": "ihop.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.ihop.com/en",
+      "home": "https://www.ihop.com/",
       "signIn": "https://www.ihop.com/en/rewards",
       "category": "food",
       "tier": "listed",
@@ -17316,6 +17458,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.imdb.com",
+      "signIn": "https://www.imdb.com/registration/signin",
       "category": "entertainment",
       "tier": "listed",
       "rank": 32,
@@ -17711,6 +17854,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://archive.org",
+      "signIn": "https://archive.org/login",
       "category": "entertainment",
       "aliases": [
         "archive",
@@ -17734,6 +17878,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.investing.com",
+      "signIn": "https://www.investing.com/portfolio/",
       "category": "money",
       "tier": "listed",
       "rank": 65,
@@ -17794,6 +17939,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.iq.com",
+      "signIn": "https://www.iq.com/login",
       "category": "entertainment",
       "aliases": [
         "iqiyi"
@@ -17815,6 +17961,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://itch.io",
+      "signIn": "https://itch.io/login",
       "category": "games",
       "aliases": [
         "itch"
@@ -17873,6 +18020,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.jcrew.com",
+      "signIn": "https://www.jcrew.com/l/account/rewards",
       "category": "shopping",
       "aliases": [
         "jcrew",
@@ -17884,24 +18032,6 @@
         "Which orders arrive this week?",
         "What's in my favorites?",
         "Do I have any rewards to use?"
-      ]
-    },
-    {
-      "slug": "jack-in-the-box",
-      "name": "Jack in the Box",
-      "tagline": "Orders, pickup, and delivery.",
-      "benefit": "reorder your usual for pickup or delivery",
-      "description": "Jack in the Box's online ordering: a signed-in person orders for pickup or delivery and sees their past orders and saved favorites. Reached on the web: the user signs in to jackinthebox.com in Instrument's browser.",
-      "domain": "jackinthebox.com",
-      "authMethods": [],
-      "interfaces": [],
-      "home": "https://www.jackinthebox.com",
-      "category": "food",
-      "tier": "listed",
-      "examples": [
-        "What did I order last time?",
-        "Where is my delivery?",
-        "What are my saved favorites?"
       ]
     },
     {
@@ -17964,6 +18094,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.jcpenney.com",
+      "signIn": "https://www.jcpenney.com/account/dashboard",
       "category": "shopping",
       "aliases": [
         "jc penney",
@@ -18025,6 +18156,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.jerseymikes.com/",
+      "signIn": "https://www.jerseymikes.com/account",
       "category": "food",
       "aliases": [
         "jersey mikes"
@@ -18046,6 +18178,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.jetblue.com",
+      "signIn": "https://www.jetblue.com/signin",
       "category": "travel",
       "aliases": [
         "trueblue"
@@ -18068,6 +18201,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.jimmyjohns.com",
+      "signIn": "https://www.jimmyjohns.com/my-account/sign-in",
       "category": "food",
       "aliases": [
         "jimmy johns"
@@ -18365,6 +18499,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.kayak.com",
+      "signIn": "https://www.kayak.com/login",
       "category": "travel",
       "aliases": [
         "kayak travel"
@@ -18409,6 +18544,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.kfc.com/",
+      "signIn": "https://www.kfc.com/log-in",
       "category": "food",
       "aliases": [
         "kentucky fried chicken"
@@ -18430,6 +18566,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.khanacademy.org",
+      "signIn": "https://accounts.khanacademy.org/login?continue=https%3A%2F%2Fwww.khanacademy.org%2F",
       "category": "life",
       "aliases": [
         "khan"
@@ -18513,6 +18650,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.kickstarter.com",
+      "signIn": "https://www.kickstarter.com/profile/backings",
       "category": "shopping",
       "tier": "listed",
       "rank": 100,
@@ -18577,7 +18715,7 @@
       "domain": "kdp.amazon.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://kdp.amazon.com/en_US/bookshelf",
+      "home": "https://kdp.amazon.com/bookshelf",
       "category": "stores",
       "aliases": [
         "kdp",
@@ -18805,7 +18943,7 @@
       "benefit": "browse your library and wishlist",
       "description": "Rakuten Kobo's eBook and audiobook store. A signed-in person has My Books, their library of eBooks and audiobooks, a wishlist, and their Kobo Plus subscription. Reached on the web: the user signs in to kobo.com in Instrument's browser.",
       "domain": "kobo.com",
-      "home": "https://www.kobo.com/us/en",
+      "home": "https://www.kobo.com/",
       "category": "entertainment",
       "aliases": [
         "rakuten kobo"
@@ -18826,6 +18964,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.kohls.com",
+      "signIn": "https://www.kohls.com/myaccount/dashboard.jsp",
       "category": "shopping",
       "aliases": [
         "kohls cash"
@@ -18980,6 +19119,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.kroger.com",
+      "signIn": "https://www.kroger.com/account/dashboard/",
       "category": "food",
       "tier": "listed",
       "rank": 14,
@@ -18999,6 +19139,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.kwikrewards.com",
+      "signIn": "https://www.kwikrewards.com/kwik-rewards/login",
       "category": "food",
       "aliases": [
         "kwik trip",
@@ -19093,6 +19234,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.landsend.com",
+      "signIn": "https://www.landsend.com/co/account/login",
       "category": "shopping",
       "aliases": [
         "landsend"
@@ -19300,6 +19442,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.lego.com",
+      "signIn": "https://www.lego.com/identity/login",
       "category": "shopping",
       "aliases": [
         "lego shop",
@@ -19363,6 +19506,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://letterboxd.com",
+      "signIn": "https://letterboxd.com/sign-in/",
       "category": "entertainment",
       "tier": "listed",
       "rank": 33,
@@ -19470,6 +19614,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.libertymutual.com",
+      "signIn": "https://eservice.libertymutual.com/account/auth",
       "category": "money",
       "aliases": [
         "liberty mutual insurance"
@@ -19514,6 +19659,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://lichess.org",
+      "signIn": "https://lichess.org/login",
       "category": "games",
       "aliases": [
         "lichess.org"
@@ -19704,7 +19850,7 @@
       "domain": "littlecaesars.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://littlecaesars.com/en-us/",
+      "home": "https://littlecaesars.com/",
       "category": "food",
       "aliases": [
         "little caesars pizza"
@@ -19726,6 +19872,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.livenation.com",
+      "signIn": "https://my.livenation.com/settings",
       "category": "entertainment",
       "tier": "listed",
       "rank": 49,
@@ -19745,6 +19892,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.llbean.com",
+      "signIn": "https://www.llbean.com/webapp/wcs/stores/servlet/LogonForm?storeId=1&catalogId=1&langId=-1&nav=gn-hp",
       "category": "shopping",
       "aliases": [
         "llbean",
@@ -20136,6 +20284,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://luma.com",
+      "signIn": "https://luma.com/signin",
       "category": "life",
       "aliases": [
         "lu.ma"
@@ -20263,6 +20412,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.macys.com",
+      "signIn": "https://www.macys.com/account/signin",
       "category": "shopping",
       "aliases": [
         "macys"
@@ -20443,6 +20593,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://manus.im",
+      "signIn": "https://manus.im/login",
       "category": "ai",
       "tier": "listed",
       "rank": 16,
@@ -20533,6 +20684,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.marriott.com",
+      "signIn": "https://www.marriott.com/sign-in.mi",
       "category": "travel",
       "aliases": [
         "marriott bonvoy",
@@ -20575,6 +20727,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.match.com",
+      "signIn": "https://www.match.com/login",
       "category": "social",
       "aliases": [
         "match.com"
@@ -20642,6 +20795,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://medium.com",
+      "signIn": "https://medium.com/m/signin",
       "category": "social",
       "tier": "listed",
       "rank": 20,
@@ -20842,6 +20996,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.menards.com",
+      "signIn": "https://www.menards.com/main/login.html",
       "category": "shopping",
       "tier": "listed",
       "rank": 25,
@@ -20861,6 +21016,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.mercari.com",
+      "signIn": "https://www.mercari.com/login/",
       "category": "shopping",
       "tier": "listed",
       "rank": 79,
@@ -21050,6 +21206,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://business.facebook.com/",
+      "signIn": "https://business.facebook.com/business/loginpage/",
       "category": "marketing",
       "tier": "listed",
       "rank": 16,
@@ -21067,6 +21224,7 @@
       "domain": "meta.com",
       "interfaces": [],
       "home": "https://www.meta.com/",
+      "signIn": "https://www.meta.com/my/orders/",
       "homePathOnly": true,
       "category": "games",
       "aliases": [
@@ -21142,6 +21300,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.mgmplus.com/",
+      "signIn": "https://www.mgmplus.com/login",
       "category": "entertainment",
       "aliases": [
         "mgm plus",
@@ -21164,6 +21323,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.michaels.com",
+      "signIn": "https://www.michaels.com/signin",
       "category": "shopping",
       "tier": "listed",
       "rank": 87,
@@ -21498,6 +21658,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.minecraft.net",
+      "signIn": "https://www.minecraft.net/login",
       "category": "games",
       "tier": "listed",
       "rank": 12,
@@ -21517,6 +21678,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.mintmobile.com",
+      "signIn": "https://www.mintmobile.com/login/",
       "category": "home",
       "aliases": [
         "mint"
@@ -21592,6 +21754,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://chat.mistral.ai",
+      "signIn": "https://chat.mistral.ai/login?return_to=%2Fwork",
       "category": "ai",
       "aliases": [
         "le chat",
@@ -21648,6 +21811,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.mlb.com",
+      "signIn": "https://www.mlb.com/login",
       "category": "entertainment",
       "aliases": [
         "major league baseball",
@@ -22124,6 +22288,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://musescore.com",
+      "signIn": "https://musescore.com/user/login",
       "category": "entertainment",
       "tier": "listed",
       "rank": 67,
@@ -22182,6 +22347,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://my-drama.com",
+      "signIn": "https://my-drama.com/settings",
       "category": "entertainment",
       "tier": "listed",
       "examples": [
@@ -22217,6 +22383,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://myanimelist.net",
+      "signIn": "https://myanimelist.net/login.php",
       "category": "entertainment",
       "aliases": [
         "mal"
@@ -22260,6 +22427,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.myfitnesspal.com",
+      "signIn": "https://www.myfitnesspal.com/account/login",
       "category": "life",
       "aliases": [
         "mfp"
@@ -22282,6 +22450,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.myheritage.com",
+      "signIn": "https://www.myheritage.com/login",
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -22337,6 +22506,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.myschoolbucks.com",
+      "signIn": "https://www.myschoolbucks.com/ver2/login/getlogin",
       "category": "food",
       "tier": "listed",
       "rank": 45,
@@ -22547,13 +22717,14 @@
     {
       "slug": "nba",
       "name": "NBA",
-      "tagline": "Favorites, League Pass, and orders.",
-      "benefit": "check your League Pass and store orders",
+      "tagline": "Favorites and League Pass.",
+      "benefit": "check your League Pass and favorite teams",
       "description": "The NBA's official site with scores, League Pass streaming, and a store. A signed-in person has favorite teams, a League Pass subscription, and a profile. Reached on the web: the user signs in to nba.com in Instrument's browser.",
       "domain": "nba.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nba.com",
+      "signIn": "https://www.nba.com/account/sign-in",
       "category": "entertainment",
       "aliases": [
         "nba id",
@@ -22563,8 +22734,7 @@
       "rank": 38,
       "examples": [
         "What are my favorite teams?",
-        "When does my subscription renew?",
-        "What have I ordered this year?"
+        "When does my subscription renew?"
       ]
     },
     {
@@ -22666,6 +22836,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.neopets.com",
+      "signIn": "https://www.neopets.com/login/",
       "category": "games",
       "tier": "listed",
       "rank": 25,
@@ -22685,6 +22856,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nerdwallet.com",
+      "signIn": "https://www.nerdwallet.com/home/dashboard",
       "category": "money",
       "tier": "listed",
       "rank": 74,
@@ -22703,8 +22875,8 @@
       "domain": "nespresso.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.nespresso.com/us/en/",
-      "signIn": "https://www.nespresso.com/us/en/myaccount",
+      "home": "https://www.nespresso.com/",
+      "signIn": "https://www.nespresso.com/us/en/secure/login",
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -22882,6 +23054,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.newegg.com",
+      "signIn": "https://secure.newegg.com/orders/list",
       "category": "shopping",
       "tier": "listed",
       "rank": 31,
@@ -22939,6 +23112,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nexusmods.com",
+      "signIn": "https://users.nexusmods.com/auth/sign_in",
       "category": "games",
       "aliases": [
         "nexus"
@@ -22961,6 +23135,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nfhsnetwork.com",
+      "signIn": "https://www.nfhsnetwork.com/users/sign_in",
       "category": "entertainment",
       "aliases": [
         "nfhs"
@@ -22976,13 +23151,14 @@
     {
       "slug": "nfl",
       "name": "NFL",
-      "tagline": "Fantasy teams, NFL+, and favorites.",
-      "benefit": "check your fantasy teams and NFL+",
-      "description": "The NFL's official site and apps. A signed-in person has an NFL account with fantasy teams, NFL+ and game access, favorite teams, and ticket and merchandise links. Reached on the web: the user signs in to nfl.com in Instrument's browser.",
+      "tagline": "Favorite teams and NFL+.",
+      "benefit": "check your NFL+ plan and favorite teams",
+      "description": "The NFL's official site. A signed-in person has an NFL account with favorite teams and an NFL+ subscription with game replays. Season-long fantasy is on ESPN Fantasy. Reached on the web: the user signs in to nfl.com in Instrument's browser.",
       "domain": "nfl.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nfl.com",
+      "signIn": "https://id.nfl.com/account/sign-in",
       "category": "entertainment",
       "aliases": [
         "nfl+",
@@ -22991,9 +23167,8 @@
       "tier": "listed",
       "rank": 37,
       "examples": [
-        "What fantasy teams do I have?",
         "When does my NFL+ renew?",
-        "What leagues am I in?"
+        "What are my favorite teams?"
       ]
     },
     {
@@ -23006,6 +23181,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nhl.com",
+      "signIn": "https://account.nhl.com/ui/",
       "category": "entertainment",
       "aliases": [
         "nhl.tv"
@@ -23182,6 +23358,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nissanusa.com",
+      "signIn": "https://www.nissanusa.com/mynissan.html",
       "category": "cars",
       "aliases": [
         "nissan",
@@ -23223,6 +23400,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nordstrom.com",
+      "signIn": "https://www.nordstrom.com/signin",
       "category": "shopping",
       "aliases": [
         "nordy club"
@@ -23245,6 +23423,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nordstromrack.com",
+      "signIn": "https://www.nordstromrack.com/signin",
       "category": "shopping",
       "aliases": [
         "rack",
@@ -23310,6 +23489,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ncl.com",
+      "signIn": "https://www.ncl.com/my-account",
       "category": "travel",
       "aliases": [
         "ncl"
@@ -23324,16 +23504,18 @@
     },
     {
       "slug": "notebooklm",
-      "name": "NotebookLM",
+      "name": "Gemini Notebook",
       "tagline": "Notebooks, sources, and notes.",
       "benefit": "search your notebooks and summarize sources",
-      "description": "Google's AI notebook tool: a signed-in person has notebooks, the sources uploaded to each, and saved notes and generated summaries. Reached on the web: the user signs in to notebooklm.google.com in Instrument's browser.",
-      "domain": "notebooklm.google.com",
+      "description": "Google's AI notebook tool, called NotebookLM before: a signed-in person has notebooks, the sources uploaded to each, and saved notes and generated summaries. Reached on the web: the user signs in to notebook.google.com in Instrument's browser.",
+      "domain": "notebook.google.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://notebooklm.google.com",
+      "home": "https://notebook.google.com",
+      "signIn": "https://notebook.google.com/login",
       "category": "ai",
       "aliases": [
+        "notebooklm",
         "notebook lm",
         "google notebooklm"
       ],
@@ -23344,6 +23526,9 @@
         "What notebooks do I have?",
         "Which sources are in my latest notebook?",
         "What notes have I saved?"
+      ],
+      "addresses": [
+        "https://notebooklm.google.com"
       ]
     },
     {
@@ -23455,6 +23640,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://calendar.notion.so",
+      "signIn": "https://calendar.notion.com",
       "category": "calendar",
       "aliases": [
         "cron calendar"
@@ -23731,6 +23917,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://offerup.com",
+      "signIn": "https://offerup.com/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 81,
@@ -23750,6 +23937,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.officedepot.com",
+      "signIn": "https://www.officedepot.com/account/loginAccountDisplay.do",
       "category": "shopping",
       "aliases": [
         "officemax"
@@ -23879,7 +24067,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.okx.com",
-      "signIn": "https://app.okx.com/en-us/account/login",
+      "signIn": "https://app.okx.com/account/login",
       "category": "money",
       "tier": "listed",
       "examples": [
@@ -23898,6 +24086,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://oldnavy.gap.com",
+      "signIn": "https://secure-oldnavy.gap.com/my-account/sign-in",
       "category": "shopping",
       "tier": "listed",
       "rank": 53,
@@ -23953,8 +24142,8 @@
       "domain": "on.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.on.com/en-us/",
-      "signIn": "https://www.on.com/en-us/login",
+      "home": "https://www.on.com/",
+      "signIn": "https://www.on.com/login",
       "category": "shopping",
       "aliases": [
         "on running",
@@ -24053,6 +24242,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.onenote.com",
+      "signIn": "https://www.office.com/launch/onenote",
       "category": "notes",
       "aliases": [
         "microsoft onenote"
@@ -24579,6 +24769,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ourtime.com",
+      "signIn": "https://www.ourtime.com/login",
       "category": "social",
       "tier": "listed",
       "examples": [
@@ -24922,6 +25113,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.pandaexpress.com/",
+      "signIn": "https://www.pandaexpress.com/account/login?is-from-marketing-site=true&marketing-site-login-origin=homepage",
       "category": "food",
       "aliases": [
         "panda"
@@ -24976,6 +25168,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.pandora.com",
+      "signIn": "https://www.pandora.com/account/sign-in",
       "category": "entertainment",
       "tier": "listed",
       "rank": 42,
@@ -24995,6 +25188,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.panerabread.com",
+      "signIn": "https://www.panerabread.com/en-us/home.html?overlay=sign-in",
       "category": "food",
       "aliases": [
         "panera",
@@ -25018,6 +25212,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.papajohns.com",
+      "signIn": "https://www.papajohns.com/order/login",
       "category": "food",
       "aliases": [
         "papa john's"
@@ -25135,6 +25330,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.paramountplus.com",
+      "signIn": "https://www.paramountplus.com/account/signin/",
       "category": "entertainment",
       "aliases": [
         "paramount plus"
@@ -25212,6 +25408,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://partiful.com",
+      "signIn": "https://partiful.com/login",
       "category": "life",
       "tier": "listed",
       "rank": 16,
@@ -25415,6 +25612,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.peacocktv.com",
+      "signIn": "https://www.peacocktv.com/signin",
       "category": "entertainment",
       "aliases": [
         "peacock tv"
@@ -25627,6 +25825,7 @@
         "ai.perplexity.macv3"
       ],
       "home": "https://www.perplexity.ai",
+      "signIn": "https://www.perplexity.ai/library",
       "category": "ai",
       "aliases": [
         "pplx"
@@ -25662,6 +25861,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.petsmart.com",
+      "signIn": "https://www.petsmart.com/account/",
       "category": "shopping",
       "tier": "listed",
       "rank": 39,
@@ -25740,6 +25940,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://photocircle.app/",
+      "signIn": "https://photocircle.app/open",
       "category": "social",
       "tier": "listed",
       "examples": [
@@ -25872,6 +26073,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.pinterest.com",
+      "signIn": "https://www.pinterest.com/login/",
       "category": "social",
       "tier": "listed",
       "rank": 15,
@@ -26124,6 +26326,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.planetfitness.com",
+      "signIn": "https://www.planetfitness.com/my-account/profile",
       "category": "life",
       "aliases": [
         "pf"
@@ -26196,6 +26399,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.playstation.com",
+      "signIn": "https://library.playstation.com/recently-purchased",
       "category": "games",
       "aliases": [
         "ps5",
@@ -26349,6 +26553,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.pnc.com",
+      "signIn": "https://secure.pnc.com/",
       "category": "money",
       "aliases": [
         "pnc"
@@ -26502,6 +26707,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.popeyes.com/",
+      "signIn": "https://www.popeyes.com/signin",
       "category": "food",
       "tier": "listed",
       "rank": 24,
@@ -26732,6 +26938,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://app.powerbi.com",
+      "signIn": "https://app.powerbi.com/home",
       "category": "data",
       "aliases": [
         "microsoft power bi"
@@ -26813,6 +27020,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.priceline.com",
+      "signIn": "https://www.priceline.com/profile/",
       "category": "travel",
       "tier": "listed",
       "rank": 17,
@@ -26880,6 +27088,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.principal.com",
+      "signIn": "https://www.principal.com/login",
       "category": "money",
       "tier": "listed",
       "rank": 60,
@@ -26917,7 +27126,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.prioritypass.com",
-      "signIn": "https://www.prioritypass.com/en-GB/login",
+      "signIn": "https://www.prioritypass.com/login",
       "category": "travel",
       "tier": "listed",
       "examples": [
@@ -27420,6 +27629,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.publix.com",
+      "signIn": "https://www.publix.com/login",
       "category": "food",
       "tier": "listed",
       "rank": 15,
@@ -27549,6 +27759,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://order.qdoba.com",
+      "signIn": "https://order.qdoba.com/account/login",
       "category": "food",
       "tier": "listed",
       "examples": [
@@ -27642,6 +27853,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://simplifi.quicken.com",
+      "signIn": "https://simplifi.quicken.com/login",
       "category": "money",
       "aliases": [
         "quicken",
@@ -27702,6 +27914,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://quizlet.com",
+      "signIn": "https://quizlet.com/login",
       "category": "life",
       "tier": "listed",
       "rank": 35,
@@ -27740,6 +27953,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.qvc.com",
+      "signIn": "https://www.qvc.com/myaccount/my-account.html",
       "category": "shopping",
       "tier": "listed",
       "rank": 94,
@@ -27947,6 +28161,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.rakuten.com",
+      "signIn": "https://www.rakuten.com/account",
       "category": "shopping",
       "aliases": [
         "rakuten rewards",
@@ -28131,6 +28346,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.realtor.com",
+      "signIn": "https://www.realtor.com/myaccount",
       "category": "home",
       "aliases": [
         "realtor"
@@ -28226,6 +28442,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.redrobin.com",
+      "signIn": "https://www.redrobin.com/account/login",
       "category": "food",
       "tier": "listed",
       "rank": 40,
@@ -28245,6 +28462,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.reddit.com/",
+      "signIn": "https://www.reddit.com/login/",
       "category": "social",
       "aliases": [
         "subreddit"
@@ -28267,6 +28485,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.redfin.com",
+      "signIn": "https://www.redfin.com/myredfin",
       "category": "home",
       "tier": "listed",
       "rank": 24,
@@ -28419,6 +28638,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.rei.com",
+      "signIn": "https://www.rei.com/YourAccountLoginView",
       "category": "shopping",
       "aliases": [
         "rei co-op"
@@ -28481,7 +28701,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.remitly.com",
-      "signIn": "https://www.remitly.com/us/en/landing/login",
+      "signIn": "https://www.remitly.com/landing/login",
       "category": "money",
       "tier": "listed",
       "rank": 48,
@@ -28876,6 +29096,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.reverb.com",
+      "signIn": "https://reverb.com/signin",
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -28912,6 +29133,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.revolve.com",
+      "signIn": "https://www.revolve.com/r/SignIn.jsp",
       "category": "shopping",
       "tier": "listed",
       "rank": 73,
@@ -29259,6 +29481,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.rocketmortgage.com",
+      "signIn": "https://dashboard.rocketmortgage.com/",
       "category": "money",
       "tier": "listed",
       "rank": 75,
@@ -29374,6 +29597,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.rover.com",
+      "signIn": "https://www.rover.com/account/",
       "category": "home",
       "tier": "listed",
       "rank": 38,
@@ -29476,6 +29700,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://app.runwayml.com/",
+      "signIn": "https://app.runwayml.com/login",
       "category": "design",
       "tier": "listed",
       "rank": 26,
@@ -29537,6 +29762,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.safeway.com",
+      "signIn": "https://www.safeway.com/account/sign-in.html",
       "category": "food",
       "tier": "listed",
       "rank": 16,
@@ -29604,6 +29830,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.samsclub.com",
+      "signIn": "https://www.samsclub.com/login",
       "category": "shopping",
       "aliases": [
         "sams",
@@ -29627,6 +29854,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.samsung.com",
+      "signIn": "https://www.samsung.com/us/mypage/myproducts/",
       "category": "shopping",
       "tier": "listed",
       "rank": 28,
@@ -29704,6 +29932,7 @@
       "description": "SAP Concur is the expense and travel service many employers use. A signed-in employee has their expense reports and their status, receipts, company card charges, and trips booked through Concur Travel. Reached on the web: the user signs in to concursolutions.com in Instrument's browser.",
       "domain": "concursolutions.com",
       "home": "https://www.concursolutions.com",
+      "signIn": "https://www.concursolutions.com/nui/signin",
       "category": "money",
       "aliases": [
         "concur"
@@ -29933,6 +30162,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.scribd.com",
+      "signIn": "https://www.scribd.com/your-account",
       "category": "entertainment",
       "aliases": [
         "everand"
@@ -29948,9 +30178,9 @@
     {
       "slug": "scryfall",
       "name": "Scryfall",
-      "tagline": "Collection, decks, and card lists.",
+      "tagline": "Magic cards and decks.",
       "benefit": "search cards and open your decks",
-      "description": "A search engine and database for Magic: The Gathering cards. A signed-in person has a card collection, decks, and saved lists. Reached on the web: the user signs in to scryfall.com in Instrument's browser.",
+      "description": "A search engine and database for Magic: The Gathering cards. A signed-in person has the decks they have built. Reached on the web: the user signs in to scryfall.com in Instrument's browser.",
       "domain": "scryfall.com",
       "authMethods": [],
       "interfaces": [],
@@ -29959,9 +30189,8 @@
       "tier": "listed",
       "rank": 28,
       "examples": [
-        "How many cards are in my collection?",
         "What decks have I built?",
-        "Which cards are in my wishlist?"
+        "Which cards are in my latest deck?"
       ]
     },
     {
@@ -30286,6 +30515,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sephora.com",
+      "signIn": "https://www.sephora.com/profile/MyAccount",
       "category": "shopping",
       "aliases": [
         "beauty insider"
@@ -30583,6 +30813,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://shop.com/",
+      "signIn": "https://shop.com/account",
       "category": "shopping",
       "aliases": [
         "shop app",
@@ -30681,6 +30912,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.shutterfly.com",
+      "signIn": "https://accounts.shutterfly.com/",
       "category": "shopping",
       "tier": "listed",
       "rank": 91,
@@ -30701,6 +30933,7 @@
       "description": "Shutterstock licenses stock photos, video and music. A signed-in customer has their license history with free redownloads, collections, and their plan and remaining downloads. Reached on the web: the user signs in to shutterstock.com in Instrument's browser.",
       "domain": "shutterstock.com",
       "home": "https://www.shutterstock.com",
+      "signIn": "https://www.shutterstock.com/login",
       "category": "design",
       "examples": [
         "Which images have I licensed this year?",
@@ -30750,6 +30983,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.signupgenius.com",
+      "signIn": "https://www.signupgenius.com/login",
       "category": "life",
       "tier": "listed",
       "rank": 18,
@@ -30877,6 +31111,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sixt.com",
+      "signIn": "https://www.sixt.com/account/",
       "category": "travel",
       "tier": "listed",
       "examples": [
@@ -31021,7 +31256,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.skillshare.com",
-      "signIn": "https://www.skillshare.com/en/login",
+      "signIn": "https://www.skillshare.com/login",
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -31103,6 +31338,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.skyscanner.com",
+      "signIn": "https://www.skyscanner.com/profile",
       "category": "travel",
       "tier": "listed",
       "examples": [
@@ -31188,18 +31424,18 @@
     {
       "slug": "slice",
       "name": "Slice",
-      "tagline": "Orders, pizzerias, and rewards.",
+      "tagline": "Orders and pizzerias.",
       "benefit": "reorder from your local pizzeria",
-      "description": "Slice's ordering service for local pizzerias: a signed-in person has their past orders, saved addresses and payment, and Slice Rewards points. Reached on the web: the user signs in to slicelife.com in Instrument's browser.",
+      "description": "Slice's ordering service for local pizzerias: a signed-in person has their past orders and saved addresses and payment. Slice Rewards points are in the phone app. Reached on the web: the user signs in to slicelife.com in Instrument's browser.",
       "domain": "slicelife.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://slicelife.com",
+      "signIn": "https://slicelife.com/login",
       "category": "food",
       "tier": "listed",
       "examples": [
         "What did I order last time?",
-        "How many pizza points do I have?",
         "Where is my order?"
       ]
     },
@@ -31213,6 +31449,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://slickdeals.net",
+      "signIn": "https://slickdeals.net/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 97,
@@ -31268,6 +31505,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sling.com",
+      "signIn": "https://www.sling.com/sign-in",
       "category": "entertainment",
       "aliases": [
         "sling"
@@ -31677,6 +31915,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sofi.com",
+      "signIn": "https://www.sofi.com/member-home/",
       "category": "money",
       "tier": "listed",
       "rank": 25,
@@ -31715,6 +31954,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sonicdrivein.com",
+      "signIn": "https://www.sonicdrivein.com/create-account/?signin=true",
       "category": "food",
       "aliases": [
         "sonic"
@@ -31807,6 +32047,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://soundcloud.com",
+      "signIn": "https://soundcloud.com/signin",
       "category": "entertainment",
       "tier": "listed",
       "rank": 45,
@@ -31848,6 +32089,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sce.com",
+      "signIn": "https://www.sce.com/mysce/myaccount",
       "category": "home",
       "aliases": [
         "sce",
@@ -31871,6 +32113,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.southwest.com",
+      "signIn": "https://www.southwest.com/loyalty/myaccount/",
       "category": "travel",
       "aliases": [
         "southwest",
@@ -32047,6 +32290,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.spectrum.net",
+      "signIn": "https://www.spectrum.net/account-summary",
       "category": "home",
       "aliases": [
         "charter spectrum",
@@ -32163,6 +32407,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.sporcle.com",
+      "signIn": "https://www.sporcle.com/login/",
       "category": "games",
       "tier": "listed",
       "rank": 24,
@@ -32261,6 +32506,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://spothero.com",
+      "signIn": "https://spothero.com/login",
       "category": "home",
       "tier": "listed",
       "rank": 37,
@@ -32480,6 +32726,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.staples.com",
+      "signIn": "https://www.staples.com/grs/rewards/sr/loyaltycenter",
       "category": "shopping",
       "tier": "listed",
       "rank": 33,
@@ -32499,6 +32746,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.starbucks.com",
+      "signIn": "https://www.starbucks.com/account/signin",
       "category": "food",
       "tier": "listed",
       "rank": 22,
@@ -32518,6 +32766,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://starlink.com",
+      "signIn": "https://starlink.com/account/home",
       "category": "home",
       "tier": "listed",
       "rank": 21,
@@ -32536,8 +32785,8 @@
       "domain": "starz.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.starz.com/us/en/",
-      "signIn": "https://www.starz.com/us/en/login",
+      "home": "https://www.starz.com/",
+      "signIn": "https://www.starz.com/login",
       "category": "entertainment",
       "tier": "listed",
       "rank": 21,
@@ -32575,11 +32824,12 @@
       "name": "State Farm",
       "tagline": "Policies, bills, and claims.",
       "benefit": "check your bills and claims",
-      "description": "State Farm's insurance and banking account site: auto, home, and life policies, billing, claims, ID cards, and State Farm Bank accounts. Reached on the web: the user signs in to statefarm.com in Instrument's browser.",
+      "description": "State Farm's insurance account site: auto, home, and life policies, billing, claims, and ID cards. Reached on the web: the user signs in to statefarm.com in Instrument's browser.",
       "domain": "statefarm.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.statefarm.com",
+      "signIn": "https://www.statefarm.com/login",
       "category": "money",
       "tier": "listed",
       "rank": 76,
@@ -32640,6 +32890,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://stockx.com",
+      "signIn": "https://stockx.com/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 75,
@@ -32744,6 +32995,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.stubhub.com",
+      "signIn": "https://my.stubhub.com/",
       "category": "entertainment",
       "aliases": [
         "stub hub"
@@ -32914,6 +33166,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://suno.com",
+      "signIn": "https://suno.com/sign-in",
       "category": "entertainment",
       "tier": "listed",
       "rank": 46,
@@ -33223,6 +33476,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.t-mobile.com",
+      "signIn": "https://www.t-mobile.com/my-account",
       "category": "home",
       "aliases": [
         "tmobile",
@@ -33246,6 +33500,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.troweprice.com",
+      "signIn": "https://www.troweprice.com/usis/login",
       "category": "money",
       "aliases": [
         "t rowe",
@@ -33294,6 +33549,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.tacobell.com",
+      "signIn": "https://www.tacobell.com/login/yum",
       "category": "food",
       "aliases": [
         "tacobell"
@@ -33374,6 +33630,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.talbots.com",
+      "signIn": "https://www.talbots.com/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 71,
@@ -33538,7 +33795,7 @@
       "domain": "tappytoon.com",
       "authMethods": [],
       "interfaces": [],
-      "home": "https://www.tappytoon.com/en",
+      "home": "https://www.tappytoon.com/",
       "category": "entertainment",
       "tier": "listed",
       "examples": [
@@ -33557,6 +33814,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.target.com",
+      "signIn": "https://www.target.com/account",
       "category": "shopping",
       "tier": "listed",
       "rank": 12,
@@ -33694,6 +33952,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.td.com",
+      "signIn": "https://onlinebanking.tdbank.com/#/authentication/login",
       "category": "money",
       "aliases": [
         "td"
@@ -33716,6 +33975,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.teacherspayteachers.com",
+      "signIn": "https://www.teacherspayteachers.com/Login",
       "category": "shopping",
       "aliases": [
         "tpt"
@@ -33831,6 +34091,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.teamsnap.com",
+      "signIn": "https://identity.teamsnap.com",
       "category": "life",
       "tier": "listed",
       "rank": 22,
@@ -33922,6 +34183,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.temu.com",
+      "signIn": "https://www.temu.com/login.html",
       "category": "shopping",
       "tier": "listed",
       "rank": 16,
@@ -34047,6 +34309,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.textnow.com",
+      "signIn": "https://www.textnow.com/login",
       "category": "mail",
       "aliases": [
         "text now"
@@ -34069,6 +34332,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.theatlantic.com/",
+      "signIn": "https://accounts.theatlantic.com/login/",
       "category": "entertainment",
       "aliases": [
         "atlantic"
@@ -34109,6 +34373,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.economist.com/",
+      "signIn": "https://myaccount.economist.com/s/",
       "category": "entertainment",
       "aliases": [
         "economist"
@@ -34148,6 +34413,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.theknot.com",
+      "signIn": "https://www.theknot.com/login",
       "category": "life",
       "aliases": [
         "knot",
@@ -34171,6 +34437,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.nytimes.com",
+      "signIn": "https://www.nytimes.com/account",
       "category": "entertainment",
       "aliases": [
         "nyt",
@@ -34196,6 +34463,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.newyorker.com/",
+      "signIn": "https://www.newyorker.com/auth/initiate?redirectURL=%2Faccount%2Fprofile&source=VERSO_NAVIGATION",
       "category": "entertainment",
       "aliases": [
         "new yorker"
@@ -34275,6 +34543,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.wsj.com",
+      "signIn": "https://www.wsj.com/client/login",
       "category": "entertainment",
       "aliases": [
         "wsj",
@@ -34298,6 +34567,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.washingtonpost.com/",
+      "signIn": "https://www.washingtonpost.com/my-post/",
       "category": "entertainment",
       "aliases": [
         "washington post",
@@ -35131,6 +35401,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.threads.com/",
+      "signIn": "https://www.threads.com/login",
       "category": "social",
       "aliases": [
         "threads net"
@@ -35175,6 +35446,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.thriftbooks.com",
+      "signIn": "https://www.thriftbooks.com/account/login/",
       "category": "shopping",
       "tier": "listed",
       "rank": 93,
@@ -35244,6 +35516,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.tiaa.org",
+      "signIn": "https://auth.tiaa.org/",
       "category": "money",
       "tier": "listed",
       "examples": [
@@ -35294,6 +35567,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ticketmaster.com",
+      "signIn": "https://my.ticketmaster.com/account",
       "category": "entertainment",
       "aliases": [
         "ticket master"
@@ -35801,6 +36075,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.totalwine.com",
+      "signIn": "https://www.totalwine.com/login",
       "category": "food",
       "aliases": [
         "total wine"
@@ -35840,6 +36115,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.toyota.com",
+      "signIn": "https://www.toyota.com/owners/login/",
       "category": "cars",
       "tier": "listed",
       "rank": 16,
@@ -35932,6 +36208,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.tradingview.com",
+      "signIn": "https://www.tradingview.com/accounts/signin/",
       "category": "money",
       "aliases": [
         "tv"
@@ -36057,6 +36334,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.transunion.com",
+      "signIn": "https://members.transunion.com/login",
       "category": "money",
       "aliases": [
         "trans union"
@@ -36155,6 +36433,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.trip.com",
+      "signIn": "https://us.trip.com/account/signin",
       "category": "travel",
       "aliases": [
         "trip.com",
@@ -36570,6 +36849,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://turo.com",
+      "signIn": "https://turo.com/account",
       "category": "travel",
       "tier": "listed",
       "rank": 40,
@@ -36802,6 +37082,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.uhaul.com",
+      "signIn": "https://www.uhaul.com/Auth/SignIn/",
       "category": "home",
       "aliases": [
         "uhaul"
@@ -36844,6 +37125,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ubereats.com",
+      "signIn": "https://www.ubereats.com/orders",
       "category": "food",
       "aliases": [
         "ubereats"
@@ -36887,6 +37169,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.udemy.com",
+      "signIn": "https://www.udemy.com/join/login-popup/",
       "category": "life",
       "tier": "listed",
       "rank": 39,
@@ -36970,6 +37253,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ulta.com",
+      "signIn": "https://www.ulta.com/account/rewards",
       "category": "shopping",
       "aliases": [
         "ulta"
@@ -37033,6 +37317,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.uniqlo.com",
+      "signIn": "https://www.uniqlo.com/us/en/member",
       "category": "shopping",
       "tier": "listed",
       "rank": 58,
@@ -37070,6 +37355,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.united.com",
+      "signIn": "https://www.united.com/en/us/united-mileageplus-signin/",
       "category": "travel",
       "aliases": [
         "united",
@@ -37153,6 +37439,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ups.com",
+      "signIn": "https://www.ups.com/lasso/login?loc=en_US",
       "category": "home",
       "aliases": [
         "ups my choice"
@@ -37286,6 +37573,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.usaa.com",
+      "signIn": "https://www.usaa.com/my/logon",
       "category": "money",
       "tier": "listed",
       "rank": 20,
@@ -37369,6 +37657,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.usps.com",
+      "signIn": "https://reg.usps.com/entreg/LoginAction_input",
       "category": "home",
       "aliases": [
         "post office",
@@ -37666,6 +37955,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.verizon.com",
+      "signIn": "https://secure.verizon.com/signin",
       "category": "home",
       "aliases": [
         "verizon wireless"
@@ -37688,6 +37978,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.viator.com",
+      "signIn": "https://www.viator.com/login",
       "category": "travel",
       "tier": "listed",
       "rank": 50,
@@ -37707,6 +37998,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.victoriassecret.com",
+      "signIn": "https://www.victoriassecret.com/account/signin",
       "category": "shopping",
       "aliases": [
         "victoria's secret",
@@ -37869,7 +38161,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.vivino.com",
-      "signIn": "https://www.vivino.com/en/login",
+      "signIn": "https://www.vivino.com/login",
       "category": "food",
       "tier": "listed",
       "examples": [
@@ -37888,6 +38180,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://vix.com",
+      "signIn": "https://vix.com/iniciar-sesion",
       "category": "entertainment",
       "tier": "listed",
       "examples": [
@@ -37946,6 +38239,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.vrbo.com",
+      "signIn": "https://www.vrbo.com/login",
       "category": "travel",
       "tier": "listed",
       "rank": 15,
@@ -38050,13 +38344,14 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.walgreens.com",
+      "signIn": "https://www.walgreens.com/login.jsp",
       "category": "shopping",
       "tier": "listed",
       "rank": 35,
       "examples": [
         "Which prescriptions are ready?",
         "Where is my order?",
-        "How many rewards points do I have?"
+        "How much Walgreens Cash do I have?"
       ]
     },
     {
@@ -38088,6 +38383,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://disneyworld.disney.go.com",
+      "signIn": "https://disneyworld.disney.go.com/profile/",
       "category": "travel",
       "aliases": [
         "disney world",
@@ -38130,6 +38426,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.warbyparker.com",
+      "signIn": "https://www.warbyparker.com/login",
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -38189,6 +38486,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.wattpad.com",
+      "signIn": "https://www.wattpad.com/login",
       "category": "entertainment",
       "tier": "listed",
       "rank": 62,
@@ -38231,6 +38529,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.wayfair.com",
+      "signIn": "https://www.wayfair.com/v/account/authentication/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 40,
@@ -38409,13 +38708,14 @@
     {
       "slug": "webtoon",
       "name": "WEBTOON",
-      "tagline": "Subscriptions, library, and Coins.",
+      "tagline": "Subscribed series and comments.",
       "benefit": "check your subscribed series and new chapters",
-      "description": "WEBTOON is a platform for reading webcomics. A signed-in person has subscribed series, reading history, a library of saved episodes, and a Coins balance. Reached on the web: the user signs in to webtoons.com in Instrument's browser.",
+      "description": "WEBTOON is a platform for reading webcomics. A signed-in person has their subscribed series and comments; reading history and Coins are in the phone app. Reached on the web: the user signs in to webtoons.com in Instrument's browser.",
       "domain": "webtoons.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.webtoons.com",
+      "signIn": "https://www.webtoons.com/member/login",
       "category": "entertainment",
       "aliases": [
         "webtoons"
@@ -38424,8 +38724,7 @@
       "rank": 63,
       "examples": [
         "Which series have I subscribed to?",
-        "What have I read lately?",
-        "How many Coins do I have?"
+        "Do any of my series have new episodes?"
       ]
     },
     {
@@ -38457,6 +38756,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.wegmans.com",
+      "signIn": "https://www.wegmans.com/signin",
       "category": "food",
       "aliases": [
         "shoppers club"
@@ -38541,6 +38841,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.westernunion.com",
+      "signIn": "https://www.westernunion.com/us/en/web/user/login",
       "category": "money",
       "tier": "listed",
       "rank": 47,
@@ -38609,6 +38910,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://weverse.io",
+      "signIn": "https://account.weverse.io/",
       "category": "social",
       "tier": "listed",
       "examples": [
@@ -38648,6 +38950,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://whataburger.com",
+      "signIn": "https://whataburger.com/account",
       "category": "food",
       "tier": "listed",
       "examples": [
@@ -38684,6 +38987,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.whatnot.com",
+      "signIn": "https://www.whatnot.com/login",
       "category": "shopping",
       "tier": "listed",
       "rank": 82,
@@ -38998,7 +39302,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.wm.com",
-      "signIn": "https://www.wm.com/us/en/user/login",
+      "signIn": "https://www.wm.com/user/login",
       "category": "home",
       "aliases": [
         "waste management",
@@ -39392,6 +39696,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.wyndhamhotels.com",
+      "signIn": "https://www.wyndhamhotels.com/wyndham-rewards/my-account",
       "category": "travel",
       "aliases": [
         "wyndham",
@@ -39437,6 +39742,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://x.com",
+      "signIn": "https://x.com/login",
       "category": "social",
       "aliases": [
         "twitter",
@@ -39455,6 +39761,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.xbox.com",
+      "signIn": "https://account.microsoft.com/services",
       "category": "games",
       "aliases": [
         "xbox live",
@@ -39531,6 +39838,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.xfinity.com",
+      "signIn": "https://login.xfinity.com/login",
       "category": "home",
       "aliases": [
         "comcast"
@@ -39577,6 +39885,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.yelp.com",
+      "signIn": "https://www.yelp.com/login",
       "category": "food",
       "tier": "listed",
       "rank": 41,
@@ -39658,6 +39967,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.youtube.com",
+      "signIn": "https://www.youtube.com/account",
       "category": "entertainment",
       "family": "google",
       "tier": "listed",
@@ -39678,6 +39988,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://music.youtube.com",
+      "signIn": "https://music.youtube.com/signin",
       "category": "entertainment",
       "aliases": [
         "yt music",
@@ -39721,6 +40032,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://tv.youtube.com",
+      "signIn": "https://tv.youtube.com/settings",
       "category": "entertainment",
       "aliases": [
         "youtubetv",
@@ -39794,6 +40106,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.zappos.com",
+      "signIn": "https://www.zappos.com/federated-login",
       "category": "shopping",
       "tier": "listed",
       "rank": 65,
@@ -39904,6 +40217,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.zillow.com",
+      "signIn": "https://www.zillow.com/user/acct/login/",
       "category": "home",
       "tier": "listed",
       "rank": 22,
@@ -39923,6 +40237,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.ziprecruiter.com",
+      "signIn": "https://www.ziprecruiter.com/authn/login",
       "category": "life",
       "tier": "listed",
       "rank": 33,
@@ -40048,6 +40363,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.zola.com",
+      "signIn": "https://www.zola.com/account/login",
       "category": "life",
       "tier": "listed",
       "rank": 19,

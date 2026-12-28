@@ -1,3 +1,4 @@
+import { countryName } from "../../lib/location-words";
 import { APP_NAME } from "@instrument-org/shared";
 import { FOLDER_VARIABLES } from "../../constants";
 import type { LocalNetworkAccess } from "../../lib/mac-local-network";
@@ -29,6 +30,15 @@ export function timeZoneRegion(timeZone: string): string {
   } catch {
     return timeZone;
   }
+}
+
+/**
+ * The country the computer's region setting names, for the system
+ * information. Said as a setting, since a person abroad may never have
+ * changed theirs.
+ */
+export function regionText(region: string): string {
+  return `Region setting: ${countryName(region) ?? region}, the country the user set this computer to. Go by it for stores, prices, units and anything else that differs by country, unless they say otherwise; it may not be where they are right now.`;
 }
 
 /**
@@ -231,6 +241,10 @@ export function environmentChangeModelNote(
   const facts = [
     change.computer && `- The computer: ${change.computer}`,
     change.timeZone && `- Time zone: ${timeZoneRegion(change.timeZone)}`,
+    change.region !== undefined &&
+      (change.region === ""
+        ? "- Region setting: none. Go by what the user says and the time zone."
+        : `- ${regionText(change.region)}`),
     change.homeFolder && `- The user's home folder: \`${change.homeFolder}\``,
     ...VARIABLE_FOLDERS.map(
       ([fact, name, variable]) =>

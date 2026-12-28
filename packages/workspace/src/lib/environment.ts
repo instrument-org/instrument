@@ -68,6 +68,7 @@ export async function currentEnvironment(
     localNetwork: localNetworkText(await readLocalNetworkAccess(APP_BUNDLE_ID)),
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
+    region: getWorkspaceConfig().systemCountry?.() ?? "",
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     videoOptions: await videoOptions(told?.videoOptions),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
@@ -182,21 +183,28 @@ export async function toldEnvironments(chatId: ChatId): Promise<{
   return { ...(copied && { copied }), told };
 }
 
+/** The facts whose absence says the same as an empty one. */
+const EMPTY_WHEN_ABSENT = ["localNetwork", "region"] as const;
+
 /** Each fact of `current` that differs from `told`, or undefined when none does. */
 export function environmentChange(
   told: Environment,
   current: Environment,
 ): EnvironmentChange | undefined {
   const change: EnvironmentChange = {};
-  for (const fact of EnvironmentSchema.keyof().options) {
-    if (fact !== "localNetwork" && told[fact] !== current[fact]) {
+  for (const fact of EnvironmentSchema.keyof().exclude(EMPTY_WHEN_ABSENT)
+    .options) {
+    if (told[fact] !== current[fact]) {
       change[fact] = current[fact];
     }
   }
-  // A session never told about Local Network was told nothing was off.
-  const localNetwork = current.localNetwork ?? "";
-  if ((told.localNetwork ?? "") !== localNetwork) {
-    change.localNetwork = localNetwork;
+  // A session never told one of these was told nothing: that no access was
+  // off, or that no region was set.
+  for (const fact of EMPTY_WHEN_ABSENT) {
+    const value = current[fact] ?? "";
+    if ((told[fact] ?? "") !== value) {
+      change[fact] = value;
+    }
   }
   return Object.keys(change).length > 0 ? change : undefined;
 }

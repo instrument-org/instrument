@@ -594,6 +594,13 @@ export interface WorkspaceConfig {
    */
   approximateLocation?: () => Promise<ApproximateLocation | undefined>;
   /**
+   * The country this computer's region setting names, by its two-letter
+   * code, read from the machine alone, which every session is told.
+   * Undefined when the setting names none; absent where no app is behind the
+   * workspace.
+   */
+  systemCountry?: () => string | undefined;
+  /**
    * The person's languages as the in-app browser's `Accept-Language` gives
    * them, for the requests `web_fetch` makes. Absent where no app is behind
    * the workspace, which asks for US English.

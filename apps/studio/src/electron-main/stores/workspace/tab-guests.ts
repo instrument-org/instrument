@@ -409,6 +409,11 @@ function pageArrived(targetId: BrowserTargetId): Promise<void> {
 /** The guests `makeTabGuest` is making, by target, each until the browser has taken its first address, or failed. */
 const guestsOnTheWay = new Map<BrowserTargetId, Promise<void>>();
 
+/** Whether `makeTabGuest` is making the target's guest, for a tab just opened. */
+export function isGuestOnTheWay(targetId: BrowserTargetId) {
+  return guestsOnTheWay.has(targetId);
+}
+
 /**
  * Resolves once a guest `makeTabGuest` is making has taken its first
  * address, or failed, and at once for any other; after `waitMs` at most.

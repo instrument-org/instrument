@@ -268,7 +268,7 @@ import {
   setMutedByAgent,
   setMutedByPerson,
   soundState,
-  startMuted,
+  startSound,
   takeSoundNews,
 } from "./tab-sound";
 import { offerChordToPage } from "./unused-page-chords";
@@ -1326,9 +1326,9 @@ function createBrowserViewManager(): BrowserViewManager {
       mayPageGoTo: mayOpenFromPage,
     });
     askBeforeSendingFormAgain(guest, entry, pageDialogsOf);
-    // Muted until a person uses the page or an agent unmutes it on purpose
-    // (`tab-sound.ts`).
-    startMuted(guest);
+    // Muted until a person uses the page or an agent unmutes it on purpose,
+    // unless the person just went back to its tab (`tab-sound.ts`).
+    startSound(guest, targetId);
     startPageZoom(guest);
     // Keep the guest's timers and animations running while the Studio window
     // is minimized or occluded (e.g. the agent works while the user is in

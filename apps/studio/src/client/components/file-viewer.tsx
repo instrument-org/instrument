@@ -1,3 +1,4 @@
+import { isPersonPresent } from "@/client/lib/person-present";
 import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
@@ -387,20 +388,6 @@ interface ViewerContext {
   /** Whether video and audio stay quiet whatever else is true. */
   silent: boolean;
   wrapLines: boolean;
-}
-
-/**
- * Whether a person is here for media opening now: a focused window they have
- * clicked or typed in since it loaded, which the browser's sticky user
- * activation tells. A file restored at launch or by a reload, or one opened
- * while they are in another app, waits for a press.
- */
-function isPersonPresent() {
-  return (
-    document.hasFocus() &&
-    "userActivation" in navigator &&
-    navigator.userActivation.hasBeenActive
-  );
 }
 
 // The player (Video.js and its skin) loads the first time a video or a sound

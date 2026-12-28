@@ -44,6 +44,8 @@ import {
 import { holdPageDrawn } from "@/electron-main/browser-view/page-clocks";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
+import { hearOnReturn } from "@/electron-main/browser-view/tab-sound";
+import { isGuestOnTheWay } from "@/electron-main/stores/workspace/tab-guests";
 import { listPageMedia } from "@/electron-main/browser-view/page-media";
 import {
   keepBusyPageRunning,
@@ -1314,6 +1316,22 @@ const allowPageSound = base
     }
   });
 
+/**
+ * Lets the page of a tab the person went back to play sound as it comes up.
+ * A window drawing a tab just opened asks for its guest too, and that one's
+ * sound is the open's to say (`TabGuestOpen`), so it is left alone.
+ */
+const hearPageOnReturn = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (
+      !isForHost(context.webContentsId, input.targetId) &&
+      !isGuestOnTheWay(input.targetId)
+    ) {
+      hearOnReturn(input.targetId);
+    }
+  });
+
 /** Mutes or unmutes pages from a speaker the person clicked: a tab's, the address field's, or a tab group's. */
 const setPageSoundMuted = base
   .input(
@@ -1329,6 +1347,7 @@ const setPageSoundMuted = base
 export const browser = {
   allowPageCapture,
   allowPageSound,
+  hearPageOnReturn,
   answerPageCapture,
   answerPageDialog,
   answerCertificateRequest,

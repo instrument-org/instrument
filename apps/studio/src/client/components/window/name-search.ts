@@ -27,14 +27,19 @@ export type Named<T> = {
   /** The person pinned, bookmarked or starred it. */
   pinned?: boolean;
   /**
+   * Where it is, as its row says beside its name: a file's folder, a page's
+   * address. Typed words may be in it as long as one is in the name.
+   */
+  place?: string | undefined;
+  /**
    * The row it is listed as, where several entries are one row (a tab group
    * found by its name or a tab's title): only the best one found is listed.
    */
   row?: string;
   /**
-   * More of what it says, which it is found by when every typed word is
-   * somewhere in it: a chat's ask, latest line and what it used. A match
-   * by it counts as step `inside`.
+   * More of what it says, which it is found by when every typed word
+   * starts a word of it or of the name: a chat's ask, latest line and what it
+   * used. A match by it counts as step `inside`.
    */
   text?: string;
   /** How much the person uses it (`usageOf`). */
@@ -45,6 +50,8 @@ export type Named<T> = {
 /** One thing the words found, as `compareMatches` orders it. */
 export type Found<T> = Ranked & {
   entry: Named<T>;
+  /** The typed words its name has, where the others are in its place. */
+  nameWords?: FoldedWords;
   /** The step its shown name matched at, or `NO_MATCH` when only its second name did. */
   shownStep: number;
 };
@@ -82,8 +89,9 @@ function folded(name: string): FoldedName {
 
 /**
  * The entries the words find, best first (`compareMatches`). An entry with a
- * second name is found by the better of the two, and one with `text` by it
- * too, when its names do no better. Of the entries of one `row`, only the
+ * second name is found by the better of the two, one with a `place` by its
+ * name and place between them, and one with `text` by it too, when its names
+ * do no better. Of the entries of one `row`, only the
  * best found is kept. `wrongLetter` also takes a
  * name one wrong letter away (step 4), for when nothing else was found.
  */
@@ -109,15 +117,23 @@ export function findNamed<T>(
         position = positionOf(other);
       }
     }
+    const nameWords =
+      step === NO_MATCH && entry.place !== undefined
+        ? wordsBeside(folded(entry.name), folded(entry.place), words)
+        : undefined;
+    if (nameWords) {
+      step = MATCH_STEPS.startsWords;
+      position = positionOf(matchRank(folded(entry.name), nameWords));
+    }
     const text =
       entry.text !== undefined &&
       (step === NO_MATCH || step > MATCH_STEPS.inside)
-        ? folded(entry.text).text
+        ? folded(`${entry.name}\n${entry.text}`)
         : undefined;
     if (
       text !== undefined &&
       words.words.length > 0 &&
-      words.words.every((word) => text.includes(word))
+      words.words.every((word) => startsWordOf(text, word))
     ) {
       step = MATCH_STEPS.inside;
       position = entry.name.length;
@@ -128,10 +144,11 @@ export function findNamed<T>(
     found.push({
       entry,
       name: entry.name,
+      ...(nameWords ? { nameWords } : {}),
       open: entry.open,
       pinned: entry.pinned,
       position,
-      shownStep,
+      shownStep: nameWords ? step : shownStep,
       step,
       use: entry.use,
     });
@@ -149,6 +166,28 @@ export function findNamed<T>(
   });
 }
 
+/** Whether a typed word starts a word of the name. */
+function startsWordOf(name: FoldedName, word: string): boolean {
+  const rank = matchRank(name, { text: word, words: [word] });
+  return rank !== NO_MATCH && stepOf(rank) <= MATCH_STEPS.startsWords;
+}
+
+/**
+ * The typed words that start words of the name, when there are some and the
+ * rest start words of the place; undefined otherwise.
+ */
+function wordsBeside(
+  name: FoldedName,
+  place: FoldedName,
+  { words }: FoldedWords,
+): FoldedWords | undefined {
+  const inName = words.filter((word) => startsWordOf(name, word));
+  return inName.length > 0 &&
+    words.every((word) => inName.includes(word) || startsWordOf(place, word))
+    ? { text: inName.join(" "), words: inName }
+    : undefined;
+}
+
 /** What to draw as matched in a found thing's shown name, for `FuzzyHighlight`. */
 export function rangesOf<T>(
   found: Found<T>,
@@ -156,13 +195,17 @@ export function rangesOf<T>(
 ): null | number[] {
   return found.shownStep === NO_MATCH
     ? null
-    : matchRanges(folded(found.entry.name), words, found.shownStep);
+    : matchRanges(
+        folded(found.entry.name),
+        found.nameWords ?? words,
+        found.shownStep,
+      );
 }
 
 /**
  * The command menu's results from what each kind found, the kinds in the
- * order ties keep. One row is promoted over every section: the remembered
- * pick (`rememberedPick`) when the words still find it, or else the best
+ * order ties keep. One row is promoted over every section: the first of the
+ * `remembered` picks the words still find, or else the best
  * match of any kind when it is exact or the words start its name, or start
  * words of an open one's, a pinned one first. Each section lists its kind's best `perKind` without the
  * promoted row, and the sections go by the step of their kind's best match,
@@ -175,16 +218,17 @@ export function orderSearch<T>({
 }: {
   kinds: readonly { found: readonly Found<T>[]; label: string }[];
   perKind: number;
-  remembered: string | undefined;
+  /** The ids picked for these words before, the likeliest first. */
+  remembered: readonly string[];
 }): {
   promoted: Found<T> | undefined;
   sections: { label: string; rows: Found<T>[] }[];
 } {
   const all = kinds.flatMap((kind) => kind.found);
   const promoted =
-    (remembered === undefined
-      ? undefined
-      : all.find((found) => found.entry.id === remembered)) ??
+    remembered
+      .map((id) => all.find((found) => found.entry.id === id))
+      .find((found) => found !== undefined) ??
     all
       .filter(
         (found) =>

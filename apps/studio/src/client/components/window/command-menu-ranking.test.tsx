@@ -474,6 +474,37 @@ describe("a chat's row in the command menu", () => {
   });
 });
 
+describe("a chat the words were said in", () => {
+  it("is listed under Messages, unless a row has it by its title", async () => {
+    const seeds = chat("seeds", "Garden plan", 90);
+    shell.chats = [FARMERS, seeds];
+    answers.set(
+      "workspace.chats.findMessages",
+      [FARMERS, seeds].map(({ id }) => ({
+        at: NOW,
+        chatId: id,
+        excerpt: [
+          { isMatch: false, text: "Ask at the " },
+          { isMatch: true, text: "market" },
+        ],
+      })),
+    );
+    renderWithProviders(<MenuRows words="market" />);
+
+    await screen.findByRole("button", { name: "Garden plan" });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Chats",
+        "Farmers market plan",
+        "# Messages",
+        "Garden plan",
+        "Search the web for “market”",
+        "Start a chat",
+      ]
+    `);
+  });
+});
+
 describe("a chat the words are not in the title of", () => {
   it("is found by its first message, as the chat list finds it", async () => {
     shell.chats = [

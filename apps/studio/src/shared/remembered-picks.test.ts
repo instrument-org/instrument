@@ -4,11 +4,32 @@ import {
   addPick,
   pickLogSchema,
   rememberedPick,
+  rememberedPicks,
   type PickLog,
 } from "./remembered-picks";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 100 * DAY;
+
+describe("rememberedPicks", () => {
+  const log: PickLog = [
+    { at: NOW - 3 * DAY, picked: "folder", typed: "wiref" },
+    { at: NOW - 2 * DAY, picked: "wiki", typed: "wi" },
+    { at: NOW - DAY, picked: "wire-chat", typed: "wire tr" },
+  ];
+
+  it("puts what was picked for the words over what was picked for longer ones, newest first", () => {
+    expect(rememberedPicks(log, "wir", NOW)).toEqual([
+      "wiki",
+      "wire-chat",
+      "folder",
+    ]);
+  });
+
+  it("takes no longer pick for one letter", () => {
+    expect(rememberedPicks(log, "w", NOW)).toEqual([]);
+  });
+});
 
 describe("rememberedPick", () => {
   const log: PickLog = [

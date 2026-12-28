@@ -22,7 +22,8 @@ import { latestStepIn } from "../../lib/chat/step-label";
 import { readTaskSlices } from "../../lib/chat/read-task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
 import { chatErrorsForAgentText } from "../../lib/chat/chat-errors-for-agent";
-import { ensureChat } from "../../lib/chat/chat-records";
+import { ensureChat, listChatIds } from "../../lib/chat/chat-records";
+import { findMessages } from "../../lib/workspace-index";
 import {
   chatModelChoice,
   chatModelURI,
@@ -384,6 +385,33 @@ const chatByIdRoute = base
     const chat = await chatById(input.id);
     return chat && chatRow(chat);
   });
+
+/**
+ * The chats the words were said in, newest first, each with the words around
+ * the newest message that says them (`findMessages`).
+ */
+const findMessagesRoute = base
+  .input(
+    z.object({
+      limit: z.number().int().positive().max(50),
+      words: z.string().max(200),
+    }),
+  )
+  .output(
+    z.array(
+      z.object({
+        at: z.number(),
+        chatId: ChatIdSchema,
+        excerpt: z.array(z.object({ isMatch: z.boolean(), text: z.string() })),
+      }),
+    ),
+  )
+  .handler(({ input }) =>
+    findMessages(input.words, {
+      chatIds: new Set(listChatIds()),
+      limit: input.limit,
+    }),
+  );
 
 /**
  * The chats, oldest first: every row, then the rows each change moved and
@@ -1374,6 +1402,7 @@ export const chats = {
   byId: chatByIdRoute,
   cardEdit: cardEditRoute,
   ensure: ensureChatRoute,
+  findMessages: findMessagesRoute,
   fileVersions: fileVersionsRoute,
   live: {
     ...chatRoutes.live,

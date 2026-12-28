@@ -38,7 +38,7 @@ const CHATS = [
 function ordered(
   typed: string,
   kinds: { entries: Named<null>[]; label: string }[],
-  remembered?: string,
+  ...remembered: string[]
 ) {
   const words = foldWords(typed);
   const { promoted, sections } = orderSearch({
@@ -268,12 +268,44 @@ describe("a chat's text", () => {
     ]);
   });
 
+  it("finds it by a word of its name beside one of its text", () => {
+    expect(
+      findNamed(ASKED, foldWords("market heirloom")).map(
+        (found) => found.entry.id,
+      ),
+    ).toEqual(["chat:market"]);
+  });
+
   it("does not find it when a word is missing from the text", () => {
     expect(findNamed(ASKED, foldWords("heirloom peppers"))).toEqual([]);
   });
 
+  it("does not find it by letters inside a word", () => {
+    expect(findNamed(ASKED, foldWords("loom"))).toEqual([]);
+  });
+
   it("does not find it by the leading letters of its words", () => {
     expect(findNamed(ASKED, foldWords("fas"))).toEqual([]);
+  });
+});
+
+describe("a thing with a place", () => {
+  const FILES = [
+    named("file:sidebar", "2026-11-27-sidebar-row.html", {
+      place: "wireframes",
+    }),
+    named("file:menu", "2026-11-28-menu.html", { place: "wireframes" }),
+  ];
+
+  it("is found by words that are partly in its name and partly in its place", () => {
+    const words = foldWords("wireframes side");
+    const found = findNamed(FILES, words);
+    expect(found.map((each) => each.entry.id)).toEqual(["file:sidebar"]);
+    expect(found[0] && rangesOf(found[0], words)).toEqual([11, 15]);
+  });
+
+  it("is not found by its place alone", () => {
+    expect(findNamed(FILES, foldWords("wireframes"))).toEqual([]);
   });
 });
 

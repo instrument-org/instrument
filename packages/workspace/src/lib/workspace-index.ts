@@ -3,7 +3,7 @@ import path from "node:path";
 import { type StatementSync } from "node:sqlite";
 import superjson from "superjson";
 
-import { type ChatId } from "../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
 import { chatDir, type KeptDeletions } from "./record-folders";
@@ -18,7 +18,7 @@ import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 36;
+const INDEX_VERSION = 39;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -44,6 +44,23 @@ const TABLES = [
   "task_statuses",
   DELETIONS_TABLE,
 ] as const satisfies (IndexTable | typeof DELETIONS_TABLE)[];
+
+/**
+ * What was said in each chat, a row per message with words, and the
+ * full-text index over it (`chat_messages_words`), which the triggers keep in
+ * step. Filled as a chat's digest is derived, so the two share a version.
+ */
+const MESSAGES_TABLE = "chat_messages";
+const MESSAGES_SETUP = `
+  CREATE TABLE IF NOT EXISTS ${MESSAGES_TABLE} (row INTEGER PRIMARY KEY, chat TEXT NOT NULL, message TEXT NOT NULL, at INTEGER NOT NULL, text TEXT NOT NULL, UNIQUE (chat, message)) STRICT;
+  CREATE VIRTUAL TABLE IF NOT EXISTS ${MESSAGES_TABLE}_words USING fts5(text, content='${MESSAGES_TABLE}', content_rowid='row');
+  CREATE TRIGGER IF NOT EXISTS ${MESSAGES_TABLE}_added AFTER INSERT ON ${MESSAGES_TABLE} BEGIN
+    INSERT INTO ${MESSAGES_TABLE}_words (rowid, text) VALUES (new.row, new.text);
+  END;
+  CREATE TRIGGER IF NOT EXISTS ${MESSAGES_TABLE}_removed AFTER DELETE ON ${MESSAGES_TABLE} BEGIN
+    INSERT INTO ${MESSAGES_TABLE}_words (${MESSAGES_TABLE}_words, rowid, text) VALUES ('delete', old.row, old.text);
+  END;
+`;
 
 /** Tables an index of an earlier version kept, dropped with the rest of it. */
 const RETIRED_TABLES = ["task_standings"];
@@ -174,12 +191,16 @@ const indexTables = workspaceTables((database) => {
       for (const table of [...TABLES, ...RETIRED_TABLES]) {
         database.exec(`DROP TABLE IF EXISTS ${table}`);
       }
+      database.exec(
+        `DROP TABLE IF EXISTS ${MESSAGES_TABLE}_words; DROP TABLE IF EXISTS ${MESSAGES_TABLE};`,
+      );
     }
     for (const table of TABLES) {
       database.exec(
         `CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, stamp TEXT NOT NULL, value TEXT NOT NULL) STRICT`,
       );
     }
+    database.exec(MESSAGES_SETUP);
     database.exec("COMMIT");
   } catch (error) {
     if (database.isTransaction) {
@@ -252,6 +273,157 @@ export function keptDeletions(file: string): KeptDeletions {
           : undefined;
     },
   };
+}
+
+/** A message as the index searches it: its words as they read, without Markdown marks. */
+export type IndexedMessage = { at: number; id: string; text: string };
+
+/**
+ * Makes the messages the index searches for a chat the ones given, writing
+ * only those that are new, changed or gone.
+ */
+export function indexMessages(
+  chatId: ChatId,
+  messages: readonly IndexedMessage[],
+): void {
+  guarded(() => {
+    const database = indexTables()?.database;
+    if (!database) {
+      return;
+    }
+    const held = new Map(
+      database
+        .prepare(`SELECT message, text FROM ${MESSAGES_TABLE} WHERE chat = ?`)
+        .all(chatId)
+        .map((row) => [String(row.message), String(row.text)]),
+    );
+    const given = new Set(messages.map((message) => message.id));
+    const gone = [...held.keys()].filter((id) => !given.has(id));
+    const moved = messages.filter(
+      (message) => held.get(message.id) !== message.text,
+    );
+    if (gone.length === 0 && moved.length === 0) {
+      return;
+    }
+    const remove = database.prepare(
+      `DELETE FROM ${MESSAGES_TABLE} WHERE chat = ? AND message = ?`,
+    );
+    const add = database.prepare(
+      `INSERT INTO ${MESSAGES_TABLE} (chat, message, at, text) VALUES (?, ?, ?, ?)`,
+    );
+    database.exec("BEGIN");
+    try {
+      for (const id of gone) {
+        remove.run(chatId, id);
+      }
+      for (const { at, id, text } of moved) {
+        remove.run(chatId, id);
+        add.run(chatId, id, at, text);
+      }
+      database.exec("COMMIT");
+    } catch (error) {
+      if (database.isTransaction) {
+        database.exec("ROLLBACK");
+      }
+      throw error;
+    }
+  });
+}
+
+/** Takes a chat's messages out of what the index searches, once the chat is gone. */
+export function forgetMessages(chatId: ChatId): void {
+  indexMessages(chatId, []);
+}
+
+/** A chat something was said in, with the newest message that says it. */
+export type MessageMatch = {
+  at: number;
+  chatId: ChatId;
+  /** The words around the match, in pieces, the ones that match marked. */
+  excerpt: { isMatch: boolean; text: string }[];
+};
+
+/** Set around a match by SQLite's `snippet`; no message has them in it. */
+const MATCH_MARKS = ["\u0002", "\u0003"] as const;
+const EXCERPT_WORDS = 16;
+
+/**
+ * The chats among `chatIds` where the words were said, newest first, each
+ * once by its newest message that says them. The words are looked for as a
+ * phrase, run together too ("code king" finds "CodeKing"), and only when no
+ * chat has the phrase, each anywhere in one message. The last word is found
+ * by its start, as it may still be being typed; apart from the phrase, each
+ * word is.
+ */
+export function findMessages(
+  words: string,
+  { chatIds, limit }: { chatIds: ReadonlySet<string>; limit: number },
+): MessageMatch[] {
+  const typed = words.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  if (typed.length === 0) {
+    return [];
+  }
+  const phrase = `"${typed.join(" ")}"* OR "${typed.join("")}"*`;
+  const apart = typed.map((word) => `"${word}"*`).join(" AND ");
+  return (
+    guarded(() => {
+      const database = indexTables()?.database;
+      if (!database) {
+        return [];
+      }
+      const rows = database.prepare(
+        `SELECT row, chat, at FROM ${MESSAGES_TABLE} WHERE row IN (SELECT rowid FROM ${MESSAGES_TABLE}_words WHERE ${MESSAGES_TABLE}_words MATCH ?) ORDER BY at DESC`,
+      );
+      // Cast, since a number is bound as a float, for which FTS5 passes over
+      // the rowid and answers with every match.
+      const excerpt = database.prepare(
+        `SELECT snippet(${MESSAGES_TABLE}_words, 0, ?, ?, '…', ?) AS text FROM ${MESSAGES_TABLE}_words WHERE ${MESSAGES_TABLE}_words MATCH ? AND rowid = CAST(? AS INTEGER)`,
+      );
+      for (const query of typed.length > 1 ? [phrase, apart] : [phrase]) {
+        const newest = new Map<string, { at: number; row: number }>();
+        for (const { at, chat, row } of rows.all(query)) {
+          if (chatIds.has(String(chat)) && !newest.has(String(chat))) {
+            newest.set(String(chat), { at: Number(at), row: Number(row) });
+          }
+          if (newest.size === limit) {
+            break;
+          }
+        }
+        if (newest.size > 0) {
+          return [...newest].map(([chat, { at, row }]) => ({
+            at,
+            chatId: ChatIdSchema.parse(chat),
+            excerpt: excerptPieces(
+              String(
+                excerpt.get(...MATCH_MARKS, EXCERPT_WORDS, query, row)?.text ??
+                  "",
+              ),
+            ),
+          }));
+        }
+      }
+      return [];
+    }) ?? []
+  );
+}
+
+/** A marked excerpt in pieces, on one line. */
+function excerptPieces(marked: string): MessageMatch["excerpt"] {
+  const [open, close] = MATCH_MARKS;
+  return marked
+    .replaceAll(/\s+/g, " ")
+    .split(open)
+    .flatMap((piece, index) => {
+      if (index === 0) {
+        return [{ isMatch: false, text: piece }];
+      }
+      const [match = "", after = ""] = piece.split(close);
+      return [
+        { isMatch: true, text: match },
+        { isMatch: false, text: after },
+      ];
+    })
+    .filter(({ text }) => text !== "");
 }
 
 /** Whether a failure to read or write the index has been reported this process. */

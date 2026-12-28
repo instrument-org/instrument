@@ -7,6 +7,8 @@ import {
 import { logger } from "@/electron-main/lib/electron-logger";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
+import { foldText } from "@/shared/name-match";
+import { parentSegmentFromPath, shownName } from "@instrument-org/shared";
 import { type HistoryAction } from "@instrument-org/workspace/electron";
 import { EventPublisher } from "@orpc/server";
 import fs from "node:fs";
@@ -707,6 +709,36 @@ export function createHistoryStore(
       }
       filesChanged();
       return moved.length;
+    },
+
+    /**
+     * The files opened whose name and folder have every one of `words` in
+     * them between the two, most recently opened first.
+     */
+    openedFilesMatching(words: readonly string[], limit: number): OpenedFile[] {
+      const each = words.map(foldText);
+      const found: OpenedFile[] = [];
+      for (const row of database
+        .prepare(
+          "SELECT path, last_open, open_count FROM files ORDER BY last_open DESC",
+        )
+        .iterate()) {
+        const opened = String(row.path);
+        const named = foldText(
+          `${parentSegmentFromPath(opened) ?? ""}/${shownName(opened)}`,
+        );
+        if (each.every((word) => named.includes(word))) {
+          found.push({
+            at: Number(row.last_open),
+            openCount: Number(row.open_count),
+            path: opened,
+          });
+          if (found.length === limit) {
+            break;
+          }
+        }
+      }
+      return found;
     },
 
     /** The files the person opened, most recently opened first. */

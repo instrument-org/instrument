@@ -105,9 +105,17 @@ Komac only adds versions to a package winget-pkgs already has, so the package's 
 4. `GITHUB_TOKEN=<token> komac submit <folder>`, or on Windows `wingetcreate submit --token <token> <folder>`. On a first pull request from that account, the Microsoft CLA bot asks for the CLA to be accepted on it.
 5. Once it is merged, the token goes in the repository's `WINGET_TOKEN` secret. The workflow pushes to the token account's own fork; when the fork is somewhere else, the repository variable `WINGET_FORK_OWNER` names its owner.
 
+## The keys that publish
+
+The bucket's key (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`) and the Linux feed key are secrets of the GitHub environment `release`, which gives them only to a run from `main` or a `v*` tag. A repository-level secret is readable by a workflow on any pushed branch, so never put a copy of these there. A job that reads one names the environment, with `deployment: false` because its runs aren't deployments. Nothing waits for an approval.
+
+Two rulesets decide who can reach those refs: **Limit who creates release tags** and **Limit who pushes main** let only the two owners. A tag's run uses the workflow in the tagged commit, so a release cut from another branch needs that branch to have these jobs' `environment` lines, or its publish job finds no keys.
+
+The Apple and Windows signing keys stay at repository level, because [`preview.yml`](../../.github/workflows/preview.yml) signs builds of any branch. A signed build reaches nobody through the update feeds without the bucket's key.
+
 ## The Linux feed key
 
-The Linux app installs an update only when its feed is signed with a key the app trusts ([auto-updater.md](auto-updater.md#who-signed-a-linux-update)). The private half is the repository's `ELECTRON_BUILDER_UPDATE_SIGN_KEY` secret, which only the publish job's signing step reads: the PEM file, base64-encoded on one line. The public half is in `UPDATE_FEED_PUBLIC_KEYS` (`packages/shared/src/constants.ts`). Both `tag-release.ts` and the publish job refuse a release without a usable public key, and the publish job refuses one whose secret is missing or matches none of them, with nothing uploaded. Fixing the secret and re-running the failed job publishes the same tag; fixing the public key takes a new one.
+The Linux app installs an update only when its feed is signed with a key the app trusts ([auto-updater.md](auto-updater.md#who-signed-a-linux-update)). The private half is the `ELECTRON_BUILDER_UPDATE_SIGN_KEY` secret of the [`release` environment](#the-keys-that-publish), which only the publish job's signing step reads: the PEM file, base64-encoded on one line. The public half is in `UPDATE_FEED_PUBLIC_KEYS` (`packages/shared/src/constants.ts`). Both `tag-release.ts` and the publish job refuse a release without a usable public key, and the publish job refuses one whose secret is missing or matches none of them, with nothing uploaded. Fixing the secret and re-running the failed job publishes the same tag; fixing the public key takes a new one.
 
 To create a key, outside any checkout:
 
@@ -122,7 +130,7 @@ console.log(publicKey.export({ format: "der", type: "spki" }).toString("base64")
 It prints the line for `UPDATE_FEED_PUBLIC_KEYS`. Keep `update-feed-key.pem` in the password manager, then delete the file. For the key that signs, set the secret first:
 
 ```bash
-base64 < update-feed-key.pem | tr -d '\n' | gh secret set ELECTRON_BUILDER_UPDATE_SIGN_KEY --repo instrument-org/instrument
+base64 < update-feed-key.pem | tr -d '\n' | gh secret set ELECTRON_BUILDER_UPDATE_SIGN_KEY --repo instrument-org/instrument --env release
 ```
 
 List two keys from the start, the one that signs and a spare whose private half is only in the password manager.

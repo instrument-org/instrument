@@ -1,23 +1,19 @@
-import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
 import { systemProxyFor } from "@/electron-main/lib/system-proxy";
 import {
   type DictationLanguage,
   type DictationStreamEvent,
   type DictationSurface,
 } from "@/shared/dictation";
-import {
-  type HostedRelease,
-  platformRefusalCode,
-} from "@instrument-org/ai-gateway/electron";
 import { WebSocket } from "ws";
 import { z } from "zod";
 
 import { platformApiBaseUrl } from "./base-url";
 import { dictationFailureOf } from "./dictation";
+import { dictationWaitMs, waitFor } from "./dictation-wait";
 import { getPlatformApiHeaders } from "./headers";
 import { getToken } from "./utils";
 
-/** A stream that hasn't opened by now is treated as unavailable. */
+/** A stream that hasn't opened by now, waits for the API included, is treated as unavailable. */
 const OPEN_TIMEOUT_MS = 5000;
 
 /** What the API sends back over the socket. */
@@ -41,7 +37,9 @@ const streams = new Map<
  * it ends or `signal` aborts, which closes it. The renderer cannot reach the
  * API itself, so the take's audio comes here through {@link feedDictation}
  * and its Stop through {@link finishDictation}, by the id `open` gives. Every
- * way it can fail comes back as an event, never a throw.
+ * way it can fail comes back as an event, never a throw. A stream refused for
+ * too many requests at once or in a minute is asked for again while the API's
+ * wait fits in the time a stream has to open.
  */
 export async function* listenForDictation({
   language,
@@ -56,42 +54,40 @@ export async function* listenForDictation({
     yield { failure: { kind: "signed-out" }, type: "unavailable" };
     return;
   }
-  // The open socket counts as one hosted request for as long as it is open.
-  // Someone is talking, so it goes ahead of agent work.
-  let release: HostedRelease;
-  try {
-    release = await hostedLimiter.acquire({
-      key: "",
-      lane: "priority",
-      signal,
-    });
-  } catch {
-    return;
-  }
-  let refusal: string | undefined;
-  try {
+  const deadline = Date.now() + OPEN_TIMEOUT_MS;
+  for (;;) {
+    let waitMs: number | undefined;
     yield* streamDictation({
+      deadline,
       language,
-      onRefused: (code) => {
-        refusal = code;
+      onWait: (ms) => {
+        waitMs = ms;
       },
       signal,
       surface,
     });
-  } finally {
-    release({ refusal });
+    if (waitMs === undefined) {
+      return;
+    }
+    await waitFor(waitMs, signal);
+    if (signal?.aborted) {
+      return;
+    }
   }
 }
 
 async function* streamDictation({
+  deadline,
   language,
-  onRefused,
+  onWait,
   signal,
   surface,
 }: {
+  /** When a stream not open yet is given up on. */
+  deadline: number;
   language?: DictationLanguage;
-  /** Told the code our platform refused the stream with, if it did. */
-  onRefused: (code: string | undefined) => void;
+  /** Told how long to wait before asking again, in place of any event, when a refusal ends in time. */
+  onWait: (ms: number) => void;
   signal?: AbortSignal;
   surface: DictationSurface;
 }): AsyncGenerator<DictationStreamEvent> {
@@ -101,7 +97,7 @@ async function* streamDictation({
   const agent = await proxyAgentFor(url);
   const socket = new WebSocket(url, {
     ...(agent && { agent }),
-    handshakeTimeout: OPEN_TIMEOUT_MS,
+    handshakeTimeout: Math.max(1, deadline - Date.now()),
     headers: {
       ...getPlatformApiHeaders(),
       "x-instrument-dictation-surface": surface,
@@ -155,9 +151,22 @@ async function* streamDictation({
       body += data.toString();
     });
     response.on("end", () => {
-      onRefused(platformRefusalCode(body));
-      const failure = dictationFailureOf(response.statusCode ?? 0, body);
-      push({ failure, type: "unavailable" });
+      const status = response.statusCode ?? 0;
+      const asked = response.headers["retry-after"];
+      const waitMs = dictationWaitMs(
+        {
+          body,
+          headers: new Headers(asked ? { "retry-after": asked } : {}),
+          status,
+        },
+        deadline,
+      );
+      if (waitMs === undefined) {
+        const failure = dictationFailureOf(status, body);
+        push({ failure, type: "unavailable" });
+      } else {
+        onWait(waitMs);
+      }
       end();
     });
     response.on("error", () => {

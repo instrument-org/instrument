@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
-
 import { transcribeDictation } from "./dictation";
 import { getToken } from "./utils";
 
@@ -52,28 +50,6 @@ describe("transcribeDictation", () => {
         "ok": false,
       }
     `);
-  });
-
-  it("sends the recording in the priority lane, and frees the slot with the platform's refusal", async () => {
-    const release = vi.fn();
-    const acquire = vi
-      .spyOn(hostedLimiter, "acquire")
-      .mockResolvedValue(release);
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json(
-        { error: { code: "concurrency-limit", message: "Too many" } },
-        { status: 429 },
-      ),
-    );
-
-    await transcribeDictation({ audio, surface: "composer" });
-
-    expect(acquire).toHaveBeenCalledWith(
-      expect.objectContaining({ lane: "priority" }),
-    );
-    expect(release).toHaveBeenCalledExactlyOnceWith({
-      refusal: "concurrency-limit",
-    });
   });
 
   it("posts the raw recording with its type, surface, and language", async () => {
@@ -209,6 +185,87 @@ describe("transcribeDictation", () => {
     const result = await transcribeDictation({ audio, surface: "composer" });
 
     expect(result).toEqual({ failure, ok: false });
+  });
+
+  describe("refused for too many requests", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const refused = (code: string, retryAfter: string) =>
+      Response.json(
+        { error: { code, retryable: true } },
+        { headers: { "retry-after": retryAfter }, status: 429 },
+      );
+
+    it.each(["concurrency-limit", "rate-limit-exceeded"])(
+      "sends the recording again once the wait for %s is over",
+      async (code) => {
+        const fetchSpy = vi
+          .spyOn(globalThis, "fetch")
+          .mockResolvedValueOnce(refused(code, "5"))
+          .mockResolvedValueOnce(Response.json({ text: "Hello there." }));
+
+        const result = transcribeDictation({ audio, surface: "composer" });
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(await result).toEqual({ ok: true, text: "Hello there." });
+        expect(fetchSpy.mock.calls[1]?.[1]?.body).toBe(audio);
+      },
+    );
+
+    it("gives up once a wait would outlast the time a recording gets", async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(() =>
+          Promise.resolve(refused("concurrency-limit", "50")),
+        );
+
+      const result = transcribeDictation({ audio, surface: "composer" });
+      await vi.advanceTimersByTimeAsync(150_000);
+
+      expect(await result).toEqual({
+        failure: { kind: "rate-limited" },
+        ok: false,
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+    });
+
+    it("never waits out a spent plan", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        refused("usage-limit-exceeded", "5"),
+      );
+
+      expect(
+        await transcribeDictation({ audio, surface: "composer" }),
+      ).toMatchObject({ failure: { kind: "billing-refused" } });
+    });
+
+    it("ends the wait when the take is dropped", async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(refused("concurrency-limit", "5"));
+      const stop = new AbortController();
+
+      const result = transcribeDictation({
+        audio,
+        signal: stop.signal,
+        surface: "composer",
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      stop.abort();
+
+      expect(await result).toEqual({
+        failure: { kind: "canceled" },
+        ok: false,
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("reports a request that never got an answer as a lost connection", async () => {

@@ -6,7 +6,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
-import { createMockServices } from "./mock-services";
+import { createMockServices, NO_APP } from "./mock-services";
 
 /**
  * A session's history written the way a turn writes it, for tests of what a
@@ -25,7 +25,7 @@ export async function writeBaseline(
     environment: await currentEnvironment(
       chatId,
       undefined,
-      createMockServices(),
+      createMockServices(NO_APP),
     ),
     now: new Date(),
     sessionId,

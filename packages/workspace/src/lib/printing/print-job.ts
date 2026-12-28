@@ -16,9 +16,10 @@ import {
   type PreparedJob,
   prepare,
   type PrintFile,
-  printing,
+  requirePrinting,
   settingsLine,
 } from "./prepare";
+import { type WorkspacePrinting } from "./workspace-printing";
 import {
   cancelJob,
   finishedJobStates,
@@ -96,15 +97,22 @@ export async function sendPrint(
   askId: string,
   source: PrintFile,
   settings: PrintSettings,
+  printing: undefined | WorkspacePrinting,
 ): Promise<{ id: string; line: string; printerLabel: string }> {
   const { file, layout } = source;
-  const prepared = await prepare(settings, source);
+  const prepared = await prepare(settings, source, printing);
   const pdf = cardPdfPath(chatId, askId);
   await writeOwnWorkFile(pdf, prepared.pdf);
   if (process.platform === "win32") {
     return {
       id: /\.html?$/i.test(file)
-        ? await sendOnWindows(file, pageFiles(layout.rules), prepared, settings)
+        ? await sendOnWindows(
+            file,
+            pageFiles(layout.rules),
+            prepared,
+            settings,
+            printing,
+          )
         : await withPageOfPdf(prepared.pdf, path.basename(pdf), (page) =>
             sendOnWindows(
               page,
@@ -114,6 +122,7 @@ export async function sendPrint(
               },
               prepared,
               settings,
+              printing,
             ),
           ),
       line: settingsLine(prepared, settings),
@@ -146,9 +155,10 @@ async function sendOnWindows(
   files: PageFiles,
   prepared: PreparedJob,
   settings: PrintSettings,
+  printing: undefined | WorkspacePrinting,
 ): Promise<string> {
   const since = Date.now() - JOB_CLOCK_SLACK_MS;
-  const { leftOut } = await printing().printSilently({
+  const { leftOut } = await requirePrinting(printing).printSilently({
     copies: settings.copies,
     file: source,
     files,

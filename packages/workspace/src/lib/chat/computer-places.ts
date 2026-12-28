@@ -8,9 +8,9 @@ import { unique } from "radashi";
 import { z } from "zod";
 
 import { type KnownFolder, type WorkspaceConfig } from "../../types";
+import { type HostFiles } from "../host-files";
 import { isSystemClutter } from "../system-clutter";
 import { watch as fsWatch } from "../watcher-worker/client";
-import { hasWorkspaceConfig, getWorkspaceConfig } from "../workspace-config";
 import { iCloudContainersPath, iCloudDrivePath } from "./icloud-drive";
 
 const ComputerPlaceSchema = z.object({
@@ -226,12 +226,12 @@ export async function* volumeChanges(
  * The disks the sidebar lists, each with how big it is and how much of it is
  * free: what This PC, the Finder's Computer and GNOME's Other Locations show.
  * A disk that has not answered in a moment is listed without its space.
+ * `driveNames` is as {@link computerPlaces} takes it.
  */
-export async function computerDrives(): Promise<ComputerDrive[]> {
-  const drives = await drivePlaces(
-    os.homedir(),
-    hasWorkspaceConfig() ? getWorkspaceConfig().driveNames : undefined,
-  );
+export async function computerDrives(
+  driveNames?: HostFiles["driveNames"],
+): Promise<ComputerDrive[]> {
+  const drives = await drivePlaces(os.homedir(), driveNames);
   return Promise.all(
     drives.map(async ({ name, path: at }): Promise<ComputerDrive> => {
       const space = await inAMoment(at, spaceOf, checkingSpace);

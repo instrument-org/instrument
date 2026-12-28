@@ -21,7 +21,7 @@ import { appLevel } from "./apps";
 import { locationLevel } from "./location";
 import { permissionsFileIn } from "./permissions-file";
 import { usePlaces } from "../../test/helpers/use-places";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 let home = "";
 let taxes: AbsolutePath;
@@ -31,7 +31,7 @@ let chatId: ChatId;
 const context = () => ({
   context: {
     hasStarted: true,
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     workspaceConfig: getWorkspaceConfig(),
     // The routes called here never read the actor ref, so the cast spares
     // the test a workspace machine.
@@ -44,7 +44,7 @@ async function shell(command: string) {
   const bash = await createLocalBashEnv({
     chatId,
     folders: await folderReach(chatId),
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     sessionId: StoreId.newSessionId(),
   });
   const { stderr, stdout } = await bash.exec(command);

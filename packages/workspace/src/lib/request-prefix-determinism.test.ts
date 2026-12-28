@@ -32,7 +32,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 import { writeUploadedAttachments } from "./write-uploaded-attachments";
-import { createMockServices } from "../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 /**
  * The bytes a request sends for everything before the newest user turn, and
@@ -148,7 +148,7 @@ const agent: AnyAgent = {
     const environment = await currentEnvironment(
       chatId,
       undefined,
-      createMockServices(),
+      createMockServices(NO_APP),
     );
     return [
       createContextMessage({
@@ -167,7 +167,7 @@ async function render(): Promise<Rendered> {
     (await agent.getTools()).map(async (tool) => {
       const definition = await tool.aiSDKTool(
         { chatId, model },
-        createMockServices(),
+        createMockServices(NO_APP),
       );
       return {
         description: definition.description,
@@ -181,7 +181,7 @@ async function render(): Promise<Rendered> {
       agent,
       chatId,
       model,
-      services: createMockServices(),
+      services: createMockServices(NO_APP),
       sessionId,
       signal: AbortSignal.timeout(30_000),
     })

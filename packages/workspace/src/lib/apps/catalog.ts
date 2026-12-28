@@ -1669,10 +1669,12 @@ export async function searchAppCatalogByMeaning(
   query: string,
   {
     configs,
+    hosted,
     signal,
     activity,
   }: {
     configs: Parameters<typeof askDecisionModel>[0]["configs"];
+    hosted: Parameters<typeof askDecisionModel>[0]["hosted"];
     signal?: AbortSignal;
     activity: Parameters<typeof askDecisionModel>[0]["activity"];
   },
@@ -1689,6 +1691,7 @@ export async function searchAppCatalogByMeaning(
       askDecisionModel({
         body: appMeaningRequest(query, part),
         configs,
+        hosted,
         signal,
         activity,
       }),

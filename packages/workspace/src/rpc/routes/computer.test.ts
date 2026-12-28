@@ -10,6 +10,8 @@ import {
 } from "../../lib/workspace-config";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { usePlaces } from "../../test/helpers/use-places";
 import { type WorkspaceRPCContext } from "../base";
 import { computer } from "./computer";
 
@@ -267,4 +269,35 @@ describe("workspace.computer.list", () => {
       }
     },
   );
+});
+
+describe("before the workspace has started", () => {
+  const context = {
+    ...createContext(),
+    hasStarted: false,
+    services: createMockServices(),
+  };
+
+  it("lists the places, with none of the folders only the app knows", async () => {
+    usePlaces({
+      knownFolders: {
+        desktop: tmpDir,
+        documents: tmpDir,
+        downloads: tmpDir,
+        music: tmpDir,
+        pictures: tmpDir,
+        videos: tmpDir,
+      },
+    });
+
+    const places = await call(computer.places, undefined, { context });
+
+    expect(JSON.stringify(places)).not.toContain(path.basename(tmpDir));
+  });
+
+  it("lists the disks", async () => {
+    await expect(
+      call(computer.drives, undefined, { context }),
+    ).resolves.toEqual(expect.any(Array));
+  });
 });

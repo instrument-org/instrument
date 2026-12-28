@@ -29,17 +29,11 @@ vi.mock("node:child_process", async (importOriginal) => ({
   execFileSync,
 }));
 
-// Each case reloads the module and so a fresh config holder; places with no
-// Seatbelt launcher keep every wrapped command on sandbox-exec. Before the
-// workspace starts there is no config and no places, and reading them throws.
+// Each case reloads the module; places with no Seatbelt launcher keep every wrapped command on sandbox-exec. Before the
+// workspace starts there are no places, and reading them throws.
 const config = vi.hoisted(() => ({
   isAllowed: false as "not read" | boolean,
   started: true,
-}));
-
-vi.mock("../workspace-config", () => ({
-  hasWorkspaceConfig: () => config.started,
-  setWorkspaceConfig: () => undefined,
 }));
 
 vi.mock("../workspace-places", () => ({
@@ -125,7 +119,7 @@ describe("the sandbox probe on macOS", () => {
       NativeSandboxUnavailableError,
     );
     expect(execFileSync).toHaveBeenCalledTimes(2);
-    expect(nativeSandboxOff()).toBe("did-not-start");
+    expect(nativeSandboxOff({ hasStarted: true })).toBe("did-not-start");
   });
 });
 
@@ -162,7 +156,9 @@ describe("the sandbox probe on Linux", () => {
       execFileSync.mockImplementation(() =>
         failure({ status: 1, stderr: "bwrap: anything at all\n" }),
       );
-      expect(nativeSandboxOff()).toBe("user-namespaces-closed");
+      expect(nativeSandboxOff({ hasStarted: true })).toBe(
+        "user-namespaces-closed",
+      );
       expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
         NativeSandboxUnavailableError,
       );
@@ -187,7 +183,7 @@ describe("the sandbox probe on Linux", () => {
     expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
       NativeSandboxUnavailableError,
     );
-    expect(nativeSandboxOff()).toBe("did-not-start");
+    expect(nativeSandboxOff({ hasStarted: true })).toBe("did-not-start");
   });
 
   it("says so where bubblewrap is not installed, and runs nothing until allowed", async () => {
@@ -201,7 +197,7 @@ describe("the sandbox probe on Linux", () => {
     expect(() => wrapNativeCommand("cat", ["x"], reach)).toThrow(
       NativeSandboxUnavailableError,
     );
-    expect(nativeSandboxOff()).toBe("no-bubblewrap");
+    expect(nativeSandboxOff({ hasStarted: true })).toBe("no-bubblewrap");
   });
 
   it("runs nothing while whether the person allows it was not read, and says that", async () => {
@@ -223,6 +219,6 @@ describe("the sandbox probe on Linux", () => {
     const { nativeSandboxOff } = await import("./index");
     files.bwrap = false;
     config.started = false;
-    expect(nativeSandboxOff()).toBeUndefined();
+    expect(nativeSandboxOff({ hasStarted: false })).toBeUndefined();
   });
 });

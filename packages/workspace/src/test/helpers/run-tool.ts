@@ -6,7 +6,7 @@ import { streamTool } from "../../lib/stream-tool";
 import { StoreId } from "../../schemas/store-id";
 import { type AgentTool, type AnyAgentTool } from "../../tools/types";
 import { type WorkspaceServices } from "../../lib/workspace-services";
-import { createMockServices } from "./mock-services";
+import { createMockServices, NO_APP } from "./mock-services";
 
 type ExecuteOptions<T extends AnyAgentTool> = Parameters<T["execute"]>[0];
 type ExecuteOutput<T extends AnyAgentTool> =
@@ -14,7 +14,7 @@ type ExecuteOutput<T extends AnyAgentTool> =
     ? Result<output<O>, ExecuteError>
     : never;
 
-/** The tool's final output, run with `services`, by default none of them given. */
+/** The tool's final output, run with `services`, by default those of a workspace with no app (`NO_APP`). */
 export async function runTool<T extends AnyAgentTool>(
   tool: T,
   options: Omit<ExecuteOptions<T>, "messageId" | "partId" | "sessionId"> & {
@@ -22,7 +22,7 @@ export async function runTool<T extends AnyAgentTool>(
     partId?: StoreId.Part;
     sessionId?: StoreId.Session;
   },
-  services: WorkspaceServices = createMockServices(),
+  services: WorkspaceServices = createMockServices(NO_APP),
 ): Promise<ExecuteOutput<T>> {
   const executeOptions = {
     messageId: StoreId.newMessageId(),

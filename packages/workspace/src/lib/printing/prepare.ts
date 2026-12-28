@@ -6,7 +6,6 @@ import { runPictureJob } from "../pictures/run-job";
 import { readReachedFile } from "../reached-fs";
 import { pageFiles } from "../permissions/page-files";
 import { shellPath } from "../shell-path";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import {
   type ReachedPath,
   type WorkspaceFsLayout,
@@ -14,6 +13,7 @@ import {
 import { type Box, type Paper, type Sides } from "./cups";
 import { fitToPrintableArea, pageSizes } from "./fit-printable-area";
 import { describePrinter, type PrinterDetail } from "./printers";
+import { type WorkspacePrinting } from "./workspace-printing";
 
 /**
  * The PDF a print sends, made the same way for `instrument printers
@@ -64,19 +64,6 @@ export interface PreparedJob {
 }
 
 /**
- * The app's side of printing, where the config has it: the bash worker's
- * config leaves it out (the `instrument` command runs on the main thread,
- * where it is), and reading a key the worker's config lacks throws.
- */
-export function printingBridge() {
-  if (!hasWorkspaceConfig()) {
-    return undefined;
-  }
-  const config = getWorkspaceConfig();
-  return "printing" in config ? config.printing : undefined;
-}
-
-/**
  * Each page of a PDF as a PNG at `dpi`, with its size in points, whether
  * anything on it is in color, and the box around everything drawn on it
  * (`pagePictures`), drawn by PDFium in the picture worker.
@@ -85,12 +72,14 @@ export function pagePicturesOf(pdf: Uint8Array, dpi: number) {
   return runPictureJob("pages", { dpi, pdf, wasmPath: pdfiumWasmPath() });
 }
 
-export function printing() {
-  const bridge = printingBridge();
-  if (!bridge) {
+/** The app's side of printing, or a refusal where no app is behind the workspace. */
+export function requirePrinting(
+  printing: undefined | WorkspacePrinting,
+): WorkspacePrinting {
+  if (!printing) {
     throw new Error(`${NAME} needs the app.`);
   }
-  return bridge;
+  return printing;
 }
 
 /**
@@ -124,13 +113,17 @@ function sameSize(
 export async function prepare(
   options: JobSettings,
   { file, layout }: PrintFile,
+  printing: undefined | WorkspacePrinting,
 ): Promise<PreparedJob> {
   const extension = path.extname(file).toLowerCase();
   const { leftOut, pdf: source } =
     extension === ".pdf"
       ? { leftOut: [], pdf: new Uint8Array(await readReachedFile(file)) }
       : extension === ".html" || extension === ".htm"
-        ? await printing().pdfOfPage(file, pageFiles(layout.rules))
+        ? await requirePrinting(printing).pdfOfPage(
+            file,
+            pageFiles(layout.rules),
+          )
         : { leftOut: [], pdf: undefined };
   if (!source) {
     throw new Error(

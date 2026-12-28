@@ -30,7 +30,7 @@ import { browserThrough } from "./browser";
 import { answerChannel, openScriptChannel } from "./channel";
 import { ensurePythonRuntime } from "./python-runtime";
 import { AGENT_BROWSER_STUB_MESSAGE } from "./stub";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 // The agent-browser CLI is answered here; `node` and everything else the
 // shell starts run for real. The command starts the CLI through execa on
@@ -216,7 +216,7 @@ function asked() {
 async function shell() {
   return createLocalBashEnv({
     chatId,
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     sessionId,
   });
 }
@@ -491,7 +491,7 @@ describe("the page a bash call drives", () => {
             await createLocalBashEnv({
               callPartId: step,
               chatId,
-              services: createMockServices(),
+              services: createMockServices(NO_APP),
               sessionId,
             })
           ).exec(run)
@@ -533,11 +533,11 @@ describe("the page a bash call drives", () => {
               createLocalBashEnv({
                 callPartId: step,
                 chatId,
-                services: createMockServices(),
+                services: createMockServices(NO_APP),
                 sessionId,
               }),
             ),
-            services: createMockServices(),
+            services: createMockServices(NO_APP),
             sessionId,
           }),
         );

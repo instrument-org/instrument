@@ -15,10 +15,9 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
 import { drawnPdf } from "../../test/helpers/drawn-pdf";
-import { type WorkspaceConfig } from "../../types";
 import { openedHostPath } from "../host-path";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type WorkspacePrinting } from "./workspace-printing";
 import { jobDone, reachedPrintFile, sendPrint } from "./print-job";
 
 // The printer as CUPS reports it, which a test sets: the job has left the
@@ -65,8 +64,7 @@ describe("jobDone", () => {
 // Windows prints a page through Chromium, so what the page asks for is held
 // to the chat's rules there too.
 describe("sendPrint on Windows", () => {
-  type Printing = NonNullable<WorkspaceConfig["printing"]>;
-  type Job = Parameters<Printing["printSilently"]>[0];
+  type Job = Parameters<WorkspacePrinting["printSilently"]>[0];
   const platform = vi.spyOn(process, "platform", "get");
   afterEach(() => {
     platform.mockReset();
@@ -76,32 +74,32 @@ describe("sendPrint on Windows", () => {
   async function chatPrinting(
     name: string,
     bytes: Uint8Array,
-    print: Printing["printSilently"],
+    print: WorkspacePrinting["printSilently"],
   ) {
     const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("print-windows"),
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      printing: {
-        pdfOfPage: () =>
-          Promise.resolve({
-            leftOut: [],
-            pdf: drawnPdf([{ content: "", size: 72 }]),
-          }),
-        printSilently: print,
-      },
-    });
+    const printing: WorkspacePrinting = {
+      pdfOfPage: () =>
+        Promise.resolve({
+          leftOut: [],
+          pdf: drawnPdf([{ content: "", size: 72 }]),
+        }),
+      printSilently: print,
+    };
     const file = path.join(workDir(chatId), name);
     await mkdir(workDir(chatId), { recursive: true });
     await writeFile(file, bytes);
     const source = await reachedPrintFile(chatId, { askers: [], file });
     platform.mockReturnValue("win32");
     return () =>
-      sendPrint(chatId, "ask-1", source, {
-        copies: 1,
-        printer: "Office_Laser",
-      });
+      sendPrint(
+        chatId,
+        "ask-1",
+        source,
+        { copies: 1, printer: "Office_Laser" },
+        printing,
+      );
   }
 
   it("opens to a PDF's page the folder it is made in and nothing else", async () => {

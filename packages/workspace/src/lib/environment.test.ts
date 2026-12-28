@@ -24,7 +24,7 @@ import {
   NO_VIDEO_MODEL_TEXT,
 } from "../model-text/context/environment-model-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
-import { createMockServices } from "../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 const MAC: Environment = {
   computer: "macOS (darwin 25.6.0)",
@@ -270,7 +270,7 @@ describe("the video options where the models come from a provider's catalog", ()
     const first = await currentEnvironment(
       undefined,
       undefined,
-      createMockServices(),
+      createMockServices(NO_APP),
     );
     expect(first.videoOptions).toContain("- duration: 1 to 15 seconds");
 
@@ -278,20 +278,25 @@ describe("the video options where the models come from a provider's catalog", ()
     answer(catalog([4, 8]));
     await vi.waitFor(() => expect(lists.size).toBe(1));
     expect(
-      (await currentEnvironment(undefined, undefined, createMockServices()))
-        .videoOptions,
+      (
+        await currentEnvironment(
+          undefined,
+          undefined,
+          createMockServices(NO_APP),
+        )
+      ).videoOptions,
     ).toContain("- duration: 4, 8 seconds");
   });
 
   it("stay as a chat was told them while the list is not read yet", async () => {
     connect();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(catalog([4, 8])));
-    await currentEnvironment(undefined, undefined, createMockServices());
+    await currentEnvironment(undefined, undefined, createMockServices(NO_APP));
     const told = await vi.waitFor(async () => {
       const environment = await currentEnvironment(
         undefined,
         undefined,
-        createMockServices(),
+        createMockServices(NO_APP),
       );
       expect(environment.videoOptions).toContain("4, 8 seconds");
       return environment;
@@ -305,7 +310,7 @@ describe("the video options where the models come from a provider's catalog", ()
     expect(
       environmentChange(
         told,
-        await currentEnvironment(undefined, told, createMockServices()),
+        await currentEnvironment(undefined, told, createMockServices(NO_APP)),
       ),
     ).toBeUndefined();
     // What it was told of another model says nothing about this one.
@@ -318,7 +323,7 @@ describe("the video options where the models come from a provider's catalog", ()
             ...told,
             videoOptions: NO_VIDEO_MODEL_TEXT,
           },
-          createMockServices(),
+          createMockServices(NO_APP),
         ),
       )?.videoOptions,
     ).toContain("Grok Imagine Video 1.5 on OpenRouter");

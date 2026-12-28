@@ -33,6 +33,8 @@ import {
 } from "../../lib/apps/catalog";
 import { inspectorTools, runInspectorRead } from "../../lib/apps/inspector";
 import { startSignIn } from "../../lib/apps/mcp/oauth-flow";
+import { type HostedFeatures } from "../../lib/hosted-features";
+import { unavailableWebSearchClient } from "../../schemas/web-search";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { addWay, setUpFromDirectory } from "../../lib/apps/set-up";
 import { loadApp } from "../../lib/apps/store";
@@ -955,6 +957,7 @@ it("answers a search by meaning with the slugs it found, in its order, over the 
   const found = getAppCatalog().slice(0, 3).toReversed();
   vi.mocked(searchAppCatalogByMeaning).mockResolvedValueOnce(found);
   const { context } = options();
+  const hosted: HostedFeatures = { webSearch: unavailableWebSearchClient };
   const connections = [
     {
       ...OUR_PROVIDER_CONFIG,
@@ -970,6 +973,7 @@ it("answers a search by meaning with the slugs it found, in its order, over the 
       {
         context: {
           ...context,
+          services: createMockServices({ hosted }),
           workspaceConfig: {
             ...context.workspaceConfig,
             getAIProviderConfigs: () => connections,
@@ -981,6 +985,7 @@ it("answers a search by meaning with the slugs it found, in its order, over the 
   expect(searchAppCatalogByMeaning).toHaveBeenCalledWith("watch movies", {
     activity: { purpose: "app-search", surface: "apps" },
     configs: connections,
+    hosted,
     signal: undefined,
   });
 });

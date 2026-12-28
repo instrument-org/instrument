@@ -80,6 +80,7 @@ describe("searchAppCatalogByMeaning", () => {
     const found = await searchAppCatalogByMeaning("watch movies tonight", {
       activity: { purpose: "app-search", surface: "apps" },
       configs: [],
+      hosted: {},
     });
 
     expect(found.map((entry) => entry.slug)).toEqual(["netflix", "hulu"]);
@@ -102,6 +103,7 @@ describe("searchAppCatalogByMeaning", () => {
     const found = await searchAppCatalogByMeaning("watch movies tonight", {
       activity: { purpose: "app-search", surface: "apps" },
       configs: [],
+      hosted: {},
     });
 
     const failed = new Set(

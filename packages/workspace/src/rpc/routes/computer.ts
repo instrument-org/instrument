@@ -20,10 +20,6 @@ import {
 import { computerFileTitles } from "../../lib/chat/computer-titles";
 import { iCloudAppOf } from "../../lib/chat/icloud-drive";
 import { outputFolderPath } from "../../lib/chat/output-folder";
-import {
-  getWorkspaceConfig,
-  hasWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import {
   LocatedPathSchema,
@@ -123,15 +119,20 @@ const locate = base
   .output(LocatedPathSchema)
   .handler(({ input }) => locateComputerPath(input.path));
 
-/** The folders the computer is entered from, and its volumes. */
-const places = base.output(ComputerPlacesSchema).handler(() => {
-  const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
-  return computerPlaces({
-    driveNames: config?.driveNames,
-    knownFolders: config && workspacePlaces().knownFolders,
+/**
+ * The folders the computer is entered from, and its volumes. A window can
+ * ask before the workspace has started, whose own word on the drives and the
+ * known folders is then left out.
+ */
+const places = base.output(ComputerPlacesSchema).handler(({ context }) =>
+  computerPlaces({
+    ...(context.hasStarted && {
+      driveNames: context.services.files.driveNames,
+      knownFolders: workspacePlaces().knownFolders,
+    }),
     outputDir: outputFolderPath(),
-  });
-});
+  }),
+);
 
 /**
  * Says each time the disks or cloud folders `places` lists may have changed,
@@ -156,7 +157,11 @@ const iCloudApp = base
 /** The disks, with how much of each is free. */
 const drives = base
   .output(ComputerDriveSchema.array())
-  .handler(() => computerDrives());
+  .handler(({ context }) =>
+    computerDrives(
+      context.hasStarted ? context.services.files.driveNames : undefined,
+    ),
+  );
 
 /**
  * How many bytes are free on the disk a folder is on, as a file manager's

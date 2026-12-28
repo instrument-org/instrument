@@ -1,3 +1,4 @@
+import { type AvailabilityServices } from "../../lib/capabilities/define";
 import { type WorkspaceServices } from "../../lib/workspace-services";
 
 const AREAS = Object.keys({
@@ -42,3 +43,13 @@ export function createMockServices(
   // Every area is there now, the ones left out as getters that throw.
   return services as WorkspaceServices;
 }
+
+/**
+ * What a shell asks of this computer as it lists its commands
+ * (`Where.available`), with no app behind the workspace to answer.
+ */
+export const NO_APP: AvailabilityServices = {
+  personData: {},
+  preferences: {},
+  printing: undefined,
+};

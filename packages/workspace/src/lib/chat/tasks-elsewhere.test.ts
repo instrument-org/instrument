@@ -147,7 +147,6 @@ describe("asks this computer made", () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
-      isFeatureOn: (feature) => feature === "other_computers",
       rootDir: WorkspaceDirSchema.parse(rootDir),
     });
     forgetChatFolders();

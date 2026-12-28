@@ -866,6 +866,7 @@ const catalogByMeaning = appBase
     const meant = await searchAppCatalogByMeaning(input.query, {
       activity: { purpose: "app-search", surface: "apps" },
       configs: context.workspaceConfig.getAIProviderConfigs(),
+      hosted: context.services.hosted,
       signal,
     });
     return meant.map(({ slug }) => slug);

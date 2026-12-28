@@ -51,7 +51,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -241,7 +241,7 @@ async function turn(...commands: string[]) {
   const bash = await createLocalBashEnv({
     ...own,
     role: "chat",
-    services: createMockServices({ workspace: workspaceRef }),
+    services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
   });
   const results = [];
   for (const command of commands) {
@@ -744,7 +744,7 @@ describe("instrument chats history", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
-      services: createMockServices({ workspace: workspaceRef }),
+      services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
       sessionId: StoreId.newSessionId(),
     });
     const listed = await bash.exec("instrument chats history lisbon");
@@ -1221,7 +1221,7 @@ describe("a task's instrument chats", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
-      services: createMockServices({ workspace: workspaceRef }),
+      services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
       sessionId: StoreId.newSessionId(),
     });
     const refused = await bash.exec("instrument chats archive lisbon");
@@ -1307,7 +1307,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
           "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
         ),
         prompt: "Hello",
-        services: createMockServices({ workspace: workspaceRef }),
+        services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
       })
     )._unsafeUnwrap();
     if (!message || !("role" in message)) throw new Error("expected a message");
@@ -1329,7 +1329,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
       ...own,
       folders,
       role: "chat",
-      services: createMockServices({ workspace: workspaceRef }),
+      services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
     });
   }
 

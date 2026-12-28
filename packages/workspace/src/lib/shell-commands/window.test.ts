@@ -41,7 +41,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("window-command-chat");
 // As this computer spells it, with a drive on Windows, where the browser's
@@ -637,7 +637,7 @@ function run(
     chatId,
     layout,
     role: options.role ?? "chat",
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     sessionId: options.sessionId ?? StoreId.newSessionId(),
   }).execute(
     args,

@@ -27,7 +27,7 @@ import { EditFile } from "./edit-file";
 import { ReadFile } from "./read-file";
 import { WriteFile } from "./write-file";
 import { usePlaces } from "../test/helpers/use-places";
-import { createMockServices } from "../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 /**
  * The file tools read and write through the shell's own filesystem, so a
@@ -124,7 +124,7 @@ afterAll(async () => {
 async function shell(command: string) {
   const bash = await createLocalBashEnv({
     folders: await folderReach(chatId),
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     sessionId,
     chatId,
   });

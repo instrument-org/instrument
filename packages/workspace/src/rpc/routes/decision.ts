@@ -43,6 +43,7 @@ const ask = base
       asked = await askDecisionModel({
         body: { questions: input.questions, state: input.state },
         configs: context.workspaceConfig.getAIProviderConfigs(),
+        hosted: context.services.hosted,
         signal,
         activity: input.activity,
       });
@@ -72,7 +73,10 @@ const ask = base
 const available = base
   .output(z.boolean())
   .handler(({ context }) =>
-    decisionModelAvailable(context.workspaceConfig.getAIProviderConfigs()),
+    decisionModelAvailable(
+      context.workspaceConfig.getAIProviderConfigs(),
+      context.services.hosted,
+    ),
   );
 
 export const decision = { ask, available };

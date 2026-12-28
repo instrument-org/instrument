@@ -25,6 +25,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
+import { type PreferenceReads } from "../../settings/preference-reads";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { CapabilityFailure, defineCapability } from "../define";
 import { chatModel } from "./model-choice";
@@ -82,6 +83,7 @@ export const taskNew = defineCapability({
         chatId: ctx.chatId,
         chatSessionId,
         on,
+        preferences: ctx.services.preferences,
         title,
       });
       recordHandOff({ kind: "created", sessionId: ask.id });
@@ -187,6 +189,7 @@ async function askElsewhere({
   chatId,
   chatSessionId,
   on,
+  preferences,
   title,
 }: {
   brief: string;
@@ -194,9 +197,10 @@ async function askElsewhere({
   chatId: ChatId;
   chatSessionId: StoreId.Session;
   on: string;
+  preferences: PreferenceReads;
   title: string;
 }): Promise<TaskAsk & { on: string }> {
-  if (!otherComputersOn()) {
+  if (!otherComputersOn(preferences)) {
     throw new Error(
       "--on: tasks on other computers are off on this computer. Run the task here.",
     );

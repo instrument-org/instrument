@@ -35,12 +35,12 @@ import {
 } from "./stub";
 import { openStepFacts, recordAppCall } from "../transcript/step-facts";
 import { workspacePlaces } from "../workspace-places";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 const scope: CapabilityScope = {
   chatId: ChatIdSchema.parse("capabilities-test"),
   role: "task",
-  services: createMockServices(),
+  services: createMockServices(NO_APP),
   sessionId: StoreId.newSessionId(),
 };
 
@@ -622,7 +622,7 @@ describe("the registry", () => {
           const refused = unavailableReason(
             capability,
             "task",
-            createMockServices(),
+            createMockServices(NO_APP),
           );
           return refused === undefined ? [] : [[capability.name, refused]];
         }),

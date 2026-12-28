@@ -71,6 +71,7 @@ describe("the print card", () => {
   const context = () => ({
     hasStarted: true,
     services: createMockServices({
+      printing: undefined,
       workspace: recordingWorkspace({
         onCall: (event) => {
           sent.push(event);

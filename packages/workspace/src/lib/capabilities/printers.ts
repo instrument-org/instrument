@@ -11,7 +11,6 @@ import {
   pickedPages,
   prepare,
   type PrintFile,
-  printingBridge,
   settingsLine,
   shrinksWholePages,
   sizeName,
@@ -26,7 +25,7 @@ const NAME = PRINTERS_COMMAND.name;
 
 /** Where the commands are: macOS and Windows, with the app behind the workspace. */
 const WHERE: Where = {
-  available: () => printingBridge() !== undefined,
+  available: ({ printing }) => printing !== undefined,
   platforms: ["darwin", "win32"],
 };
 
@@ -227,7 +226,11 @@ export const printersPreview = defineCapability({
   name: "printers.preview",
   output: Previewed,
   async run(options, ctx) {
-    const prepared = await prepare(options, await printFile(ctx, options.file));
+    const prepared = await prepare(
+      options,
+      await printFile(ctx, options.file),
+      ctx.services.printing,
+    );
     const pictures = await pagePicturesOf(prepared.pdf, PREVIEW_DPI);
     const folder = previewFolder(ctx);
     await emptyOwnWorkFolder(folder);
@@ -335,7 +338,7 @@ export const printersPrint = defineCapability({
   async run(options, ctx) {
     const source = await printFile(ctx, options.file);
     // Made now, so a file that can't print says so to the agent rather than on the card.
-    const prepared = await prepare(options, source);
+    const prepared = await prepare(options, source, ctx.services.printing);
     // On Windows the page itself prints, and doesn't with a file missing.
     if (process.platform === "win32" && prepared.leftOut.length > 0) {
       throw new Error(leftOutOfPage(prepared.leftOut));

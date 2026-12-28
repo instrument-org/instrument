@@ -40,7 +40,7 @@ import {
 import { capabilityContexts } from "../capabilities/context";
 import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 // A request's address check resolves the host, so the suite answers DNS.
 vi.mock("node:dns/promises", () => ({
@@ -178,7 +178,7 @@ describe("app request and the app's guide", () => {
         ...(layout && { layout }),
         model,
         role: "chat",
-        services: createMockServices(),
+        services: createMockServices(NO_APP),
         sessionId: session,
       }).execute(
         args,
@@ -626,7 +626,12 @@ describe("app request and the app's guide", () => {
         "apps.request",
         { app: first, method: "GET", path: "/me" },
         capabilityContexts(
-          { chatId, role: "task", services: createMockServices(), sessionId },
+          {
+            chatId,
+            role: "task",
+            services: createMockServices(NO_APP),
+            sessionId,
+          },
           surface,
         )(),
       );
@@ -710,7 +715,12 @@ describe("app request and the app's guide", () => {
       "apps.request",
       { app: first, method: "GET", path: "/me" },
       capabilityContexts(
-        { chatId, role: "task", services: createMockServices(), sessionId },
+        {
+          chatId,
+          role: "task",
+          services: createMockServices(NO_APP),
+          sessionId,
+        },
         "script",
       )(),
     );
@@ -738,7 +748,12 @@ describe("app request and the app's guide", () => {
       "apps.request",
       { app: slug, method: "GET", path: "/plots/90" },
       capabilityContexts(
-        { chatId, role: "chat", services: createMockServices(), sessionId },
+        {
+          chatId,
+          role: "chat",
+          services: createMockServices(NO_APP),
+          sessionId,
+        },
         "script",
       )(),
     );

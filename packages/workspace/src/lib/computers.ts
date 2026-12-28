@@ -3,7 +3,7 @@ import { localRecordsLayout } from "./local-records/local-layout";
 import { workspaceHasOtherDevice } from "./records/device-file";
 import { type ListedModel } from "./records/device-models-file";
 import { listWorkspaceDevices } from "./records/workspace-devices";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { type PreferenceReads } from "./settings/preference-reads";
 import { workspacePlaces } from "./workspace-places";
 
 /**
@@ -142,14 +142,8 @@ export async function otherDeviceUsesWorkspace({
  * person's say that it offers to start tasks on their other computers.
  * It answers what they ask of it either way.
  */
-export function otherComputersOn(): boolean {
-  // The bash worker's config has no functions; the command runs on the
-  // main thread.
-  if (!hasWorkspaceConfig()) {
-    return false;
-  }
-  const config = getWorkspaceConfig();
-  return (
-    "isFeatureOn" in config && config.isFeatureOn?.("other_computers") === true
-  );
+export function otherComputersOn(
+  preferences: Pick<PreferenceReads, "isFeatureOn">,
+): boolean {
+  return preferences.isFeatureOn?.("other_computers") === true;
 }

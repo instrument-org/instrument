@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { hasWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { programsWithoutSandbox } from "./programs-without-sandbox";
 import {
@@ -69,13 +68,18 @@ export function simulateSandboxOff(off: SandboxOff | undefined): void {
   simulatedOff = off;
 }
 
-export function nativeSandboxOff(): SandboxOff | undefined {
+/** `hasStarted` is whether the workspace has (the call context's). */
+export function nativeSandboxOff({
+  hasStarted,
+}: {
+  hasStarted: boolean;
+}): SandboxOff | undefined {
   if (simulatedOff) {
     return simulatedOff;
   }
   // Before the workspace starts nothing runs a command, and the probes read
   // its places.
-  if (!hasWorkspaceConfig()) {
+  if (!hasStarted) {
     return undefined;
   }
   const states = [seatbeltState(), bwrapState(), mxcState()];

@@ -7,6 +7,7 @@ import { type ApproximateLocation } from "../../schemas/approximate-location";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { createMockServices } from "../../test/helpers/mock-services";
 import { recordAsk } from "../chat/asks";
 import {
   answerLocationInChat,
@@ -30,12 +31,15 @@ const LISBON: ApproximateLocation = {
 };
 
 const chatId = ChatIdSchema.parse("chat-a");
+let found: ApproximateLocation | undefined;
+const lookUp = vi.fn(() => Promise.resolve(found));
 const ctx = {
   asker: { chatId, sessionId: StoreId.newSessionId() },
   chatId,
+  services: createMockServices({
+    personData: { approximateLocation: lookUp },
+  }),
 } as CapabilityContext;
-let found: ApproximateLocation | undefined;
-const lookUp = vi.fn(() => Promise.resolve(found));
 
 beforeEach(() => {
   found = LISBON;
@@ -44,7 +48,6 @@ beforeEach(() => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "location-command-"));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    approximateLocation: lookUp,
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
   });

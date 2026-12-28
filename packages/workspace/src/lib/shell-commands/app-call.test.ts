@@ -31,7 +31,7 @@ import { hostPathOf } from "../workspace-fs-layout";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { seedApp } from "../../test/helpers/seed-app";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 // Whether the model has the app's guide, which the hand-off tests turn off;
 // or on for one name; the rest are about what a call prints once it goes out.
@@ -256,7 +256,7 @@ async function appIn(sessionId: StoreId.Session, ...args: string[]) {
   const result = await createAppCommand({
     chatId,
     role: "chat",
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     sessionId,
   }).execute(
     args,
@@ -650,7 +650,7 @@ describe("app call in a pipeline", () => {
   it("hands jq the service's JSON", async () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
-      services: createMockServices(),
+      services: createMockServices(NO_APP),
       sessionId: StoreId.newSessionId(),
       chatId,
     });
@@ -666,7 +666,7 @@ describe("node instrument.apps", () => {
   async function script(code: string, id = chatId) {
     await mkdir(chatDir(id), { recursive: true });
     const bash = await createLocalBashEnv({
-      services: createMockServices(),
+      services: createMockServices(NO_APP),
       sessionId: StoreId.newSessionId(),
       chatId: id,
     });

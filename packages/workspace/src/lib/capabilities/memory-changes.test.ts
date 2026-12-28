@@ -19,7 +19,7 @@ import {
 import { withTurnContext } from "../turn-context";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 // No session has a live agent here.
 vi.mock(import("../workspace-ref"), () => ({
@@ -64,7 +64,7 @@ async function turn(...commands: string[]) {
   const bash = await createLocalBashEnv({
     ...own,
     role: "chat",
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
   });
   for (const command of commands) {
     const result = await withTurnContext(key, () => bash.exec(command));
@@ -157,7 +157,7 @@ describe("a turn's memory changes", () => {
     const bash = await createLocalBashEnv({
       ...own,
       role: "chat",
-      services: createMockServices(),
+      services: createMockServices(NO_APP),
     });
     const { stderr } = await withTurnContext(
       { id: own.chatId, sessionId: own.sessionId },

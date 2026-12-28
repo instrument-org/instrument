@@ -18,7 +18,7 @@ import {
 import { createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
 import { workDir } from "./work-dir";
-import { createMockServices } from "../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("node-preload-task");
 
@@ -82,7 +82,7 @@ async function run(command: string, signal?: AbortSignal) {
   const bash = await createLocalBashEnv({
     answerScript: echo,
     chatId,
-    services: createMockServices(),
+    services: createMockServices(NO_APP),
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(command, { signal });

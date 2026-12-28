@@ -15,7 +15,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { CardVersionContext } from "./card-version";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import {
   knownShapes,
   MISSING_SHAPE,
@@ -309,10 +309,7 @@ export function VideoCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

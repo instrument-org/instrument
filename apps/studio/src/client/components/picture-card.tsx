@@ -27,7 +27,7 @@ import {
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import { OpenFileButton } from "./open-file-button";
 import {
   layoutPictureRows,
@@ -425,10 +425,7 @@ export function PictureCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

@@ -27,7 +27,7 @@ import { CardVersionContext } from "./card-version";
 import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { formatByteSize } from "./extend/file-system-format";
-import { FileActionsMenu, FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenu, ChatFileMenuItems } from "./chat-file-menu";
 import { FileThumbnail } from "./file-thumbnail";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { type MediaCardShape } from "./media-card-shape";
@@ -431,7 +431,7 @@ function FileRowCard({
             e.stopPropagation();
           }}
         >
-          <FileActionsMenu file={file} />
+          <ChatFileMenu file={file} />
         </div>
       )}
       {!isMissing && <OpensArrow />}
@@ -446,10 +446,7 @@ function FileRowCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

@@ -9,7 +9,6 @@ import {
   hasTextToCopy,
 } from "@/client/lib/file-actions";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
-import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { useContext } from "react";
 
 import { useFileOpenTarget } from "../hooks/use-file-open-target";
@@ -27,69 +26,29 @@ import { OpenInAppMenuItems } from "./open-in-app";
 import { OptionClickOpensOutsideContext } from "./middle-or-option-click-opens";
 import { LinkRowItems } from "./window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
-import { Button } from "./ui/button";
+import { useAddToChatBeside } from "./window/use-add-to-chat-beside";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
-import {
-  dropdownMenuComponents,
+  contextMenuComponents,
   type MenuComponents,
 } from "./ui/menu-components";
-
-export function FileActionsMenu({ file }: { file: ViewerFile }) {
-  const fileActions = useFileActionVisibility(file);
-  const { showOpen } = useFileOpenTarget(file);
-
-  if (
-    !fileActions.showCopy &&
-    !fileActions.showDownload &&
-    !showOpen &&
-    !fileActions.showReveal
-  ) {
-    return null;
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {/* Named after the file it acts on: several of these can be on screen
-            at once, one per card, so "File actions" alone would give every one
-            of them the same name. */}
-        <Button
-          aria-label={`Actions for ${file.filename}`}
-          size="sm"
-          variant="ghost"
-        >
-          <DotsThreeOutlineVerticalIcon className="size-4" weight="fill" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={dropdownMenuComponents}
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 /**
  * A file's rows wherever the app draws it (a reply's card or link, a file's
  * own tab), from the list every file menu reads (`linkMenuRows`): opening it
  * where the menu hands `opening` (Open, the window's places, Add to
- * Bookmarks), its apps, adding it to the reply box, copying or saving it,
- * Preview and Info, then its path, where it is and the Mac's share menu. An
- * older version a reply's card stands for opens and goes back over its file
- * from the top.
+ * Bookmarks), its apps, adding it to the reply box, copying it, Preview and
+ * Info, then its path, where it is, saving a copy and the Mac's share menu.
+ * An older version a reply's card stands for opens and goes back over its
+ * file from the top.
  */
 export function FileActionsMenuItems({
   altClickOpensOutside: altClickOpensOutsideHere,
   file,
+  isBookmarked = false,
   menuComponents,
   onAddToChat,
   opening,
+  previews = false,
 }: {
   /**
    * Whether an Option-click on what the menu is over opens the file in its
@@ -98,10 +57,14 @@ export function FileActionsMenuItems({
    */
   altClickOpensOutside?: boolean;
   file: ViewerFile;
+  /** Whether a bookmark keeps the file, so the bookmark row in `opening` removes it. */
+  isBookmarked?: boolean;
   menuComponents: MenuComponents;
   onAddToChat?: (() => void) | undefined;
   /** Open, the window's places and Add to Bookmarks, where the menu opens the file. */
   opening?: OpenDestination[] | undefined;
+  /** Whether the menu offers Preview, for a file not already in view. */
+  previews?: boolean;
 }) {
   const { Item, Separator } = menuComponents;
   const altClickOpensOutside =
@@ -129,12 +92,13 @@ export function FileActionsMenuItems({
       "file",
       {
         ...(opening ? FILE_SURFACES.link : FILE_SURFACES.tab),
+        bookmarks: opening !== undefined && (isBookmarked ? "remove" : true),
         addsToChat: onAddToChat !== undefined,
         copiesItem: fileActions.showCopy,
         copiesText: fileActions.showCopy && hasTextToCopy(file),
         info: fileRows.info !== undefined,
         opensWith: showOpenIn,
-        previews: opening !== undefined && fileRows.preview !== undefined,
+        previews: previews && fileRows.preview !== undefined,
         savesAs: fileActions.showDownload,
         shares: fileRows.share !== undefined,
         showsInFileManager:
@@ -209,5 +173,26 @@ export function FileActionsMenuItems({
         }}
       />
     </>
+  );
+}
+
+/**
+ * The right-click menu of a file its own tab shows, over the picture, the
+ * video or the card for a file with no preview: the file's rows of the tab's
+ * ⋮, Add to Chat for the chat up across from it among them.
+ */
+export function ShownFileMenuItems({ file }: { file: ViewerFile }) {
+  const addToChat = useAddToChatBeside();
+  return (
+    <FileActionsMenuItems
+      file={file}
+      menuComponents={contextMenuComponents}
+      onAddToChat={
+        addToChat &&
+        (() => {
+          addToChat(file.hostPath);
+        })
+      }
+    />
   );
 }

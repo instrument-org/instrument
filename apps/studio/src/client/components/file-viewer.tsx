@@ -1,6 +1,7 @@
 import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
+import { useAddToChatBeside } from "@/client/components/window/use-add-to-chat-beside";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
@@ -93,7 +94,7 @@ import {
   ViewerToolbarSpacer,
 } from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ShownFileMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
@@ -123,10 +124,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import {
-  contextMenuComponents,
-  dropdownMenuComponents,
-} from "./ui/menu-components";
+import { dropdownMenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 // The editor and everything under it (Milkdown, CodeMirror's languages) load
@@ -511,7 +509,7 @@ function MediaViewer({
  * viewers deliberately do not, and it is worth saying why, because supplying
  * one looks like an improvement until you use it: our menu suppresses the
  * native one, so right-clicking a selection loses Copy and Look Up and offers
- * Open With and Save As in their place -- actions about the file, presented as
+ * Open With and Save a Copy in their place -- actions about the file, presented as
  * though they were about the text just highlighted. That is worse than a menu
  * with less in it. Formats whose selection the browser cannot see keep a
  * keyboard copy binding inside their own viewer instead.
@@ -637,10 +635,7 @@ const VIEWERS = {
             />
           </ContextMenuTrigger>
           <ContextMenuContent>
-            <FileActionsMenuItems
-              file={file}
-              menuComponents={contextMenuComponents}
-            />
+            <ShownFileMenuItems file={file} />
           </ContextMenuContent>
         </ContextMenu>
       ),
@@ -727,10 +722,7 @@ const VIEWERS = {
             />
           </ContextMenuTrigger>
           <ContextMenuContent>
-            <FileActionsMenuItems
-              file={file}
-              menuComponents={contextMenuComponents}
-            />
+            <ShownFileMenuItems file={file} />
           </ContextMenuContent>
         </ContextMenu>
       );
@@ -789,10 +781,7 @@ const VIEWERS = {
           />
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <FileActionsMenuItems
-            file={context.file}
-            menuComponents={contextMenuComponents}
-          />
+          <ShownFileMenuItems file={context.file} />
         </ContextMenuContent>
       </ContextMenu>
     ),
@@ -1120,14 +1109,16 @@ export function FileViewer({
     await downloadFile(file);
   };
   const fileRowRuns = useFileRowRuns()(() => hostPath, "file");
+  const addToChat = useAddToChatBeside();
   // The file's rows from the list every file menu reads: its apps in the
-  // tab's row, copying or saving it, its Info, its path,
-  // where it is, and the Mac's share menu.
+  // tab's row, adding it to the chat beside, copying it, its Info, its path,
+  // where it is, saving a copy, and the Mac's share menu.
   const fileRows = destinationsOf(
     linkMenuRows(
       "file",
       {
         ...FILE_SURFACES.tab,
+        addsToChat: addToChat !== undefined,
         copiesItem: canCopy,
         copiesText: canCopy && hasTextToCopy(file),
         info: onInfo !== undefined,
@@ -1141,6 +1132,15 @@ export function FileViewer({
       { noun: "item", words: fileRowWords() },
     ),
     {
+      ...(addToChat
+        ? {
+            addToChat: {
+              run: () => {
+                addToChat(hostPath);
+              },
+            },
+          }
+        : {}),
       ...(fileRowRuns.copy ? { copy: fileRowRuns.copy } : {}),
       copyItem: { run: () => void handleCopy(copyFile) },
       copyText: { run: () => void handleCopy(copyFileText) },

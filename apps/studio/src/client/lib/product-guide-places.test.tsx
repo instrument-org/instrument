@@ -2,7 +2,8 @@
 import { listedApp } from "@/tests/listed-app";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { BranchFromReply } from "@/client/components/branch-from-reply";
-import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
+import { ChatFileMenuItems } from "@/client/components/chat-file-menu";
+import { ComposerDraftContext } from "@/client/components/composer-draft-context";
 import { MemorySection } from "@/client/components/settings/memory-section";
 import { SkillsSection } from "@/client/components/settings/skills-section";
 import { PermissionAsksFoot } from "@/client/components/permission-asks";
@@ -209,6 +210,7 @@ const FOLDER: FileSystemItem = {
 const FILE_ACTIONS = {
   menuComponents: contextMenuComponents,
   bookmark: { isKept: false, onToggle: none },
+  onAddToChat: none,
   onCopy: none,
   onCopyPath: none,
   onCut: none,
@@ -223,6 +225,7 @@ const FILE_ACTIONS = {
   onQuickLook: none,
   onRename: none,
   onReveal: none,
+  onSaveCopy: none,
   onTrash: none,
   paste: { into: "<folder>", onMove: none, onPaste: none },
 } satisfies Omit<ComponentProps<typeof FolderMenuItems>, "item">;
@@ -1279,15 +1282,17 @@ const SECTIONS: {
         "Right-click a file in a chat",
         () =>
           rowsMenu(
-            <FileActionsMenuItems
-              file={{
-                filename: "notes.md",
-                hostPath: "/Users/mac-user/notes.md",
-                mimeType: "text/markdown",
-                url: `${APP_PROTOCOL}://computer/Users/mac-user/notes.md`,
-              }}
-              menuComponents={contextMenuComponents}
-            />,
+            <ComposerDraftContext value={{ chatId: CHAT.id, scope: "chat" }}>
+              <ChatFileMenuItems
+                file={{
+                  filename: "notes.md",
+                  hostPath: "/Users/mac-user/notes.md",
+                  mimeType: "text/markdown",
+                  url: `${APP_PROTOCOL}://computer/Users/mac-user/notes.md`,
+                }}
+                menuComponents={contextMenuComponents}
+              />
+            </ComposerDraftContext>,
           ),
       ],
       [

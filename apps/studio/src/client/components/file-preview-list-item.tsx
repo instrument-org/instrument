@@ -9,7 +9,7 @@ import { getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 
 import { FileTypeIcon } from "./extend/file-system-icons";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import { ImageWithFallback } from "./image-with-fallback";
 import { PreviewListItem } from "./preview-list-item";
 import {
@@ -115,10 +115,7 @@ export function FilePreviewListItem({
     <ContextMenu>
       <ContextMenuTrigger className="contents">{content}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

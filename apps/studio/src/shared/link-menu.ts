@@ -258,8 +258,8 @@ export function defaultAppLabel(
  * The rows over a link of a kind on a surface, in order, in groups: opening
  * it (here, then the window's places), the default browser or the apps that
  * open a file, downloading it, then for a file or folder the Trash apart and
- * what changes or shows it, then keeping, copying and sharing it, a folder's
- * place in Favorites last. A link's rows say Open Link, as a browser's do; a
+ * what changes or shows it, then keeping it, copying where it is, showing it
+ * there, saving a copy and sharing it, a folder's place in Favorites last. A link's rows say Open Link, as a browser's do; a
  * thing that is not a link in text (a bookmark, a file's chip, a row in
  * Files) says Open (`noun: "item"`).
  */
@@ -320,9 +320,6 @@ export function linkMenuRows(
         ...(surface.copiesText
           ? [{ id: "copyText" as const, label: "Copy Text" }]
           : []),
-        ...(surface.savesAs
-          ? [{ id: "saveAs" as const, label: "Save As…" }]
-          : []),
         ...(surface.changes
           ? [{ id: "duplicate" as const, label: "Duplicate" }]
           : []),
@@ -375,6 +372,9 @@ export function linkMenuRows(
                   label: words.showInFileManager,
                 },
               ]
+            : []),
+          ...(isFile && surface.savesAs
+            ? [{ id: "saveAs" as const, label: "Save a Copy…" }]
             : []),
           ...((isFile || kind === "web") && surface.shares
             ? [{ id: "share" as const, label: "Share…" }]

@@ -9,6 +9,8 @@ import {
 } from "@/client/hooks/use-open-target";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
 import { fileAddressOf } from "@/shared/bookmark-address";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
+import { downloadFile } from "@/client/lib/file-actions";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -26,6 +28,7 @@ import {
 } from "./finder-actions";
 import { type FolderMenuActions } from "./folder-menu";
 import { type LookTarget } from "./look-at";
+import { useAddToChatBeside } from "./use-add-to-chat-beside";
 import { type useFinderFileActions } from "./use-finder-file-actions";
 import { type useFolderDrop } from "./use-folder-drop";
 import { type useFolderPaste } from "./use-folder-paste";
@@ -109,6 +112,7 @@ export function useFolderMenus({
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
   const { bookmarkOf } = useBookmarkActions();
+  const addToChat = useAddToChatBeside();
   // What the folder's own menu is open on. Nothing means the menu came up on
   // the folder's empty space, where the things to do are to the folder.
   const [menuItem, setMenuItem] = useState<FileSystemItem>();
@@ -159,10 +163,12 @@ export function useFolderMenus({
               openInWindow(group);
             },
             bookmark: undefined,
+            onAddToChat: undefined,
             onOpenInNewGroup: undefined,
             onOpenInSplit: undefined,
             onQuickLook: undefined,
             onRename: undefined,
+            onSaveCopy: undefined,
             opensOutside: undefined,
             favorite: undefined,
             group,
@@ -208,6 +214,15 @@ export function useFolderMenus({
         return undefined;
       }
       return isApp(tab) ? "app" : "file";
+    })(),
+    onAddToChat: (() => {
+      const itemPath = hostPathOfItem(item);
+      return addToChat && item && itemPath
+        ? () => {
+            // A folder is named with its separator, as a reply names one.
+            addToChat(item.kind === "folder" ? `${itemPath}/` : itemPath);
+          }
+        : undefined;
     })(),
     onCopyPath: () => void copyPaths(item ? [item] : []),
     paste:
@@ -266,6 +281,17 @@ export function useFolderMenus({
                 ) ?? null,
             );
           }
+        : undefined;
+    })(),
+    onSaveCopy: (() => {
+      const tab = item?.kind === "file" ? fileTabOf(item) : undefined;
+      return tab && !packagePaths.has(tab.hostPath)
+        ? () =>
+            void downloadFile({
+              filename: tab.name,
+              hostPath: tab.hostPath,
+              url: getComputerFileAddress(tab.hostPath),
+            })
         : undefined;
     })(),
     onShowPackageContents: (() => {

@@ -4,7 +4,7 @@ import { cn } from "@/client/lib/utils";
 import { useContext, useRef, useState } from "react";
 
 import { CardVersionContext } from "./card-version";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { ChatFileMenuItems } from "./chat-file-menu";
 import { MEDIA_CARD_ASPECT, type MediaCardShape } from "./media-card-shape";
 import {
   ContextMenu,
@@ -175,10 +175,7 @@ export function MediaCardShell({
     <ContextMenu>
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
-        <FileActionsMenuItems
-          file={file}
-          menuComponents={contextMenuComponents}
-        />
+        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
       </ContextMenuContent>
     </ContextMenu>
   );

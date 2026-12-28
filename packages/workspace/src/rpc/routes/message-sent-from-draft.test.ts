@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { call } from "@orpc/server";
 import fs from "node:fs/promises";
@@ -63,6 +64,8 @@ let rootDir: string;
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   services: createMockServices({
+    personData: {},
+    preferences: PERSON_ALLOWS,
     browser,
     tabHost: {},
     apps,
@@ -139,6 +142,8 @@ function sender(id: ChatId, turns: WorkspaceCall[] = []) {
           context: {
             hasStarted: true,
             services: createMockServices({
+              personData: {},
+              preferences: PERSON_ALLOWS,
               browser,
               tabHost: {},
               apps,

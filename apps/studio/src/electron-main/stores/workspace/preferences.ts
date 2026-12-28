@@ -126,10 +126,10 @@ export const WorkspacePreferencesSchema = z.object({
     })),
   // Whether the app keeps a history of what the person does in it: the
   // action log, the browser history's visits and the files opened, and the
-  // AI requests; see `mayKeepHistory` in the workspace's config.
+  // AI requests; see `PreferenceReads.mayKeepHistory`.
   keepHistory: z.boolean().catch(true),
   // Chats may read what the person did in the app, from the action log in
-  // the machine folder; see `mayShareActions` in the workspace's config.
+  // the machine folder; see `PreferenceReads.mayShareActions`.
   shareActionsWithChats: z.boolean().catch(true),
   // The bookmarks bar under a web page's address row, in every window,
   // brought out and put away from the View menu or the bar's own menu. Off,

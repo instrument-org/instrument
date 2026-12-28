@@ -4,6 +4,7 @@ import ms from "ms";
 import { type ChatId } from "../../schemas/chat-id";
 import { actionLog } from "../actions/log";
 import { mayShareActions } from "../actions/sharing";
+import { type PreferenceReads } from "../settings/preference-reads";
 import { type TabHost } from "../tab-host";
 import { readTabs, WINDOW_TAB_TIMEOUT_MS } from "./window-tab";
 
@@ -32,13 +33,18 @@ const CLOSED: ChatLiveness = { onScreen: false, open: false };
  * for the chats the person brought on screen. No window to ask leaves every
  * chat closed; a window that does not answer in time is taken as none.
  */
-export async function chatLiveness(
-  tabHost: Pick<TabHost, "tabs">,
-  askedBy: ChatId,
-): Promise<(chatId: ChatId) => ChatLiveness> {
+export async function chatLiveness({
+  askedBy,
+  preferences,
+  tabHost,
+}: {
+  askedBy: ChatId;
+  preferences: Pick<PreferenceReads, "mayShareActions">;
+  tabHost: Pick<TabHost, "tabs">;
+}): Promise<(chatId: ChatId) => ChatLiveness> {
   const [tabs, seen] = await Promise.all([
     chatTabs(tabHost, askedBy),
-    seenChats(),
+    seenChats(preferences),
   ]);
   return (chatId) => {
     const address = chatAddressOf(chatId);
@@ -85,9 +91,11 @@ async function chatTabs(
 }
 
 /** When the person last brought each chat on screen, as the action log keeps it, while they share what they do with chats. */
-async function seenChats(): Promise<Map<string, number>> {
+async function seenChats(
+  preferences: Pick<PreferenceReads, "mayShareActions">,
+): Promise<Map<string, number>> {
   const seen = new Map<string, number>();
-  if (!mayShareActions()) {
+  if (!mayShareActions(preferences)) {
     return seen;
   }
   const logged = await Promise.resolve()

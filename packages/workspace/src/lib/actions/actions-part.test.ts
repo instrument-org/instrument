@@ -7,10 +7,12 @@ import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { actionsModelNote } from "../../model-text/notes/actions-model-text";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { actionsNoteRows, createActionsPart } from "./actions-part";
 import {
   forgetRecordedActions,
+  RECORDED_HISTORY,
   type RecordedAction,
   recordActions,
 } from "../../test/helpers/recorded-actions";
@@ -355,7 +357,7 @@ describe("createActionsPart", () => {
       );
     }
 
-    const rows = async () => {
+    const rows = async (preferences: PreferenceReads = PERSON_ALLOWS) => {
       const part = await createActionsPart({
         history: (
           await ChatReads.history({ chatId, sessionId })
@@ -363,6 +365,8 @@ describe("createActionsPart", () => {
         chatId,
         createdAt: SENT,
         messageId: StoreId.newMessageId(),
+        personData: RECORDED_HISTORY,
+        preferences,
         sessionId,
       });
       return part?.type === "data-actions" ? part.data : part;
@@ -420,11 +424,7 @@ describe("createActionsPart", () => {
   it("adds nothing while the user keeps what they do to themselves", async () => {
     const { logged, rows } = await setup();
     logged([[2, { kind: "file", path: "/Users/mac-user/a.txt" }]]);
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      mayShareActions: () => false,
-    });
 
-    expect(await rows()).toBeUndefined();
+    expect(await rows({ mayShareActions: () => false })).toBeUndefined();
   });
 });

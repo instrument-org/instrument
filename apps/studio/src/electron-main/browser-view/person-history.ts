@@ -47,7 +47,7 @@ function withoutRepeats(
 
 /**
  * What the person did that the browser keeps, as Activity reads it
- * (`readPersonHistory` on the workspace's config): the pages and file opens
+ * (`PersonData.readPersonHistory`): the pages and file opens
  * `history.db` keeps and the downloads the download list keeps, from `since`
  * to `until`, newest first and without repeats, `limit` of them when there
  * are that many: they are read further back each time their repeats leave

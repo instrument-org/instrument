@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
@@ -111,7 +112,14 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Tighten this up.",
-      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
+      services: createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId,
     });
 
@@ -310,7 +318,14 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
-      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
+      services: createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId,
     });
 
@@ -364,7 +379,14 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
-      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
+      services: createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId,
     });
 

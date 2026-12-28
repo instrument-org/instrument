@@ -67,12 +67,19 @@ export const activity = {
   memories: base.handler(() => listMemories(memoryDir())),
   readActions: base
     .input(type<{ limit?: number; since: number; until?: number }>())
-    .handler(({ input }) => readActions(input)),
+    .handler(({ context, input }) =>
+      readActions({ ...input, personData: context.services.personData }),
+    ),
   readActionsNewestFirst: base
     .input(
       type<{ limit: number; since: number; skip: number; until: number }>(),
     )
-    .handler(({ input }) => readActionsNewestFirst(input)),
+    .handler(({ context, input }) =>
+      readActionsNewestFirst({
+        ...input,
+        personData: context.services.personData,
+      }),
+    ),
   /** Records what the person did; answers whether a workspace was running to take it (`recordAction`). */
   recordAction: base
     .input(type<{ action: ActionInput }>())

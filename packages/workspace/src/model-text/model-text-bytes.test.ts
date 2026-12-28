@@ -104,6 +104,8 @@ import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "../lib/model-access/model-access";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { createMockServices } from "../test/helpers/mock-services";
@@ -331,7 +333,10 @@ describe.skipIf(WINDOWS)("the context message", () => {
     await fs.rm(root, { force: true, recursive: true });
   });
 
-  async function rendered(model = createMockAIGatewayModel()) {
+  async function rendered(
+    models: ModelAccess,
+    model = createMockAIGatewayModel(),
+  ) {
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) throw new Error("missing chat session");
     const messages = await instrumentAgent.getMessages(
@@ -340,7 +345,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
         model,
         sessionId,
       },
-      createMockServices({ apps }),
+      createMockServices({ apps, models }),
     );
     return messages.map((message) =>
       message.parts
@@ -354,12 +359,12 @@ describe.skipIf(WINDOWS)("the context message", () => {
   // the Mac-only ones everywhere else.
   it("is pinned for a signed-in user with folders", async () => {
     onTestFinished(stubPlatform("darwin"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const models: ModelAccess = {
+      ...NO_MODELS,
       getUser: () =>
         Promise.resolve({ email: "mac-user@example.com", name: "Mac User" }),
-    });
-    expect(await rendered()).toMatchSnapshot();
+    };
+    expect(await rendered(models)).toMatchSnapshot();
   });
 
   it("is pinned for a signed-out user with no folders", async () => {
@@ -367,21 +372,22 @@ describe.skipIf(WINDOWS)("the context message", () => {
     state.folders = false;
     state.pythonReady = false;
     expect(
-      await rendered(createMockAIGatewayModel({ providerId: "openrouter" })),
+      await rendered(
+        NO_MODELS,
+        createMockAIGatewayModel({ providerId: "openrouter" }),
+      ),
     ).toMatchSnapshot();
   });
 
   it("pins the system information and user lines on their own", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      getUser: () => Promise.resolve({ email: "mac-user@example.com" }),
-    });
     expect({
       systemInfo: getSystemInfoText({
         environment: { ...ENVIRONMENT, platform: "win32" },
         network: "<network>",
       }),
-      user: await getUserText(),
+      user: await getUserText({
+        getUser: () => Promise.resolve({ email: "mac-user@example.com" }),
+      }),
     }).toMatchSnapshot();
   });
 

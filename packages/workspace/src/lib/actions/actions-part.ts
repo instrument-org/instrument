@@ -7,6 +7,8 @@ import { isFromUser } from "../message-gap";
 import { readActions } from "./read";
 import { type Action } from "./schema";
 import { mayShareActions } from "./sharing";
+import { type PersonData } from "../person-data";
+import { type PreferenceReads } from "../settings/preference-reads";
 
 /** How far back the note reaches, at most: past it, what they did is another sitting. */
 const NOTE_WINDOW_MS = 30 * 60_000;
@@ -158,6 +160,8 @@ export async function createActionsPart({
   createdAt,
   history,
   messageId,
+  personData,
+  preferences,
   sessionId,
 }: {
   chatId: ChatId;
@@ -165,9 +169,11 @@ export async function createActionsPart({
   /** The session's messages the note is worked out from; see `newMessage`. */
   history: SessionMessage.WithParts[];
   messageId: StoreId.Message;
+  personData: Pick<PersonData, "readPersonHistory">;
+  preferences: Pick<PreferenceReads, "mayShareActions">;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
-  if (!mayShareActions()) {
+  if (!mayShareActions(preferences)) {
     return undefined;
   }
   const previous = Math.max(
@@ -177,6 +183,7 @@ export async function createActionsPart({
   );
   const until = createdAt.getTime();
   const actions = await readActions({
+    personData,
     since: Math.max(until - NOTE_WINDOW_MS, previous + 1),
     until,
   });

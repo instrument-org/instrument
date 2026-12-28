@@ -99,7 +99,7 @@ async function siteDataOrigins(
 
 /**
  * Every site the in-app browser has cookies, site data or visits for, as
- * `window sites` lists them (`readBrowserSites` on the workspace's config).
+ * `window sites` lists them (`PersonData.readBrowserSites`).
  * Read when asked, never kept.
  */
 export async function browserSites(): Promise<BrowserSiteRead[]> {
@@ -117,7 +117,7 @@ export async function browserSites(): Promise<BrowserSiteRead[]> {
 
 /**
  * Whether the in-app browser keeps anything for the sites of `addresses`
- * (`browserHasSiteData` on the workspace's config): a cookie, read from the
+ * (`PersonData.browserHasSiteData`): a cookie, read from the
  * live session so the session cookies kept across a quit count, Local
  * Storage, IndexedDB or a visit in its history.
  */

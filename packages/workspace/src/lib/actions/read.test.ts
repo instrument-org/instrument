@@ -8,6 +8,7 @@ import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import {
   forgetRecordedActions,
+  RECORDED_HISTORY,
   recordActions,
 } from "../../test/helpers/recorded-actions";
 import { ChatWrites } from "../chat-writes";
@@ -48,7 +49,13 @@ describe("readActions", () => {
     ]);
 
     expect(
-      named(await readActions({ since: NOW - 10 * MIN, until: NOW })),
+      named(
+        await readActions({
+          personData: RECORDED_HISTORY,
+          since: NOW - 10 * MIN,
+          until: NOW,
+        }),
+      ),
     ).toEqual([
       "folder /Users/mac-user/Taxes",
       "file /Users/mac-user/Taxes/w2.pdf",
@@ -67,7 +74,14 @@ describe("readActions", () => {
     ]);
 
     expect(
-      named(await readActions({ limit: 2, since: NOW - 10 * MIN, until: NOW })),
+      named(
+        await readActions({
+          limit: 2,
+          personData: RECORDED_HISTORY,
+          since: NOW - 10 * MIN,
+          until: NOW,
+        }),
+      ),
     ).toEqual([
       "folder /Users/mac-user/Taxes",
       "page https://ssa.gov/",
@@ -89,7 +103,13 @@ describe("readActions", () => {
     );
 
     expect(
-      named(await readActions({ since: NOW - 10 * MIN, until: NOW })),
+      named(
+        await readActions({
+          personData: RECORDED_HISTORY,
+          since: NOW - 10 * MIN,
+          until: NOW,
+        }),
+      ),
     ).toEqual(["screen"]);
   });
 });
@@ -150,11 +170,16 @@ describe("the permissions the person answered", () => {
       }));
 
       expect(
-        (await readActions({ since: NOW - 10 * MIN, until: NOW })).map(
-          (action) =>
-            action.kind === "permission"
-              ? `${action.did} ${action.title}: ${action.path ?? action.app ?? ""}`
-              : action.kind,
+        (
+          await readActions({
+            personData: RECORDED_HISTORY,
+            since: NOW - 10 * MIN,
+            until: NOW,
+          })
+        ).map((action) =>
+          action.kind === "permission"
+            ? `${action.did} ${action.title}: ${action.path ?? action.app ?? ""}`
+            : action.kind,
         ),
       ).toEqual([
         "allowed Kitchen remodel quotes: /Users/mac-user/Downloads",
@@ -204,11 +229,16 @@ describe("the permissions the log keeps", () => {
         },
       }));
       const answers = async () =>
-        (await readActions({ since: NOW - 10 * MIN, until: NOW })).map(
-          (action) =>
-            action.kind === "permission"
-              ? `${action.did} ${action.title ?? ""}: ${action.path ?? ""}`
-              : action.kind,
+        (
+          await readActions({
+            personData: RECORDED_HISTORY,
+            since: NOW - 10 * MIN,
+            until: NOW,
+          })
+        ).map((action) =>
+          action.kind === "permission"
+            ? `${action.did} ${action.title ?? ""}: ${action.path ?? ""}`
+            : action.kind,
         );
 
       // What a trash or a reset does before the chat's rules go.
@@ -244,7 +274,13 @@ describe("readActionsNewestFirst", () => {
       [NOW - 2 * MIN, { kind: "file", path: "/Users/mac-user/e.txt" }],
     ]);
     const page = (skip: number) =>
-      readActionsNewestFirst({ limit: 2, since: 0, skip, until: NOW });
+      readActionsNewestFirst({
+        limit: 2,
+        personData: RECORDED_HISTORY,
+        since: 0,
+        skip,
+        until: NOW,
+      });
 
     const first = await page(0);
     expect(named(first.actions)).toEqual([

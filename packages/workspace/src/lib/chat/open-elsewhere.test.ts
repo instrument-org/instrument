@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
@@ -70,6 +71,8 @@ const { sent, workspaceRef } = await vi.hoisted(async () => {
   };
 });
 const services = createMockServices({
+  personData: {},
+  preferences: PERSON_ALLOWS,
   browser,
   tabHost: {},
   apps,

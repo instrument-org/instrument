@@ -10,6 +10,7 @@ function activity() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({
+      personData: {},
       workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     }),
     workspaceConfig: getWorkspaceConfig(),

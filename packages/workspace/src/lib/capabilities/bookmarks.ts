@@ -29,7 +29,7 @@ import {
   recordBookmarkChanges,
 } from "../bookmark-changes";
 import { agentPathOfFileUrl, fileUrlOfHostPath } from "../local-page-address";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import { hostPathOf } from "../workspace-fs-layout";
 import { shellPath } from "../shell-path";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
@@ -53,9 +53,9 @@ type Listed = z.output<typeof Listed>;
 
 /** What the app answered `ask` with; throws the sentence it refused with, one with no bookmarks included. */
 async function answered<T extends object>(
+  { bookmarks }: Pick<PersonData, "bookmarks">,
   ask: (bookmarks: AgentBookmarks) => Promise<Refused | T>,
 ): Promise<T> {
-  const { bookmarks } = getWorkspaceConfig();
   if (bookmarks === undefined) {
     throw new Error(BOOKMARKS_NOT_READ);
   }
@@ -81,8 +81,10 @@ function addressFor(url: string, ctx: CapabilityContext): string {
 const SHOWN_ID_LENGTH = 8;
 
 /** Every bookmark and folder, as the app lists them. */
-async function bookmarksNow(): Promise<ListedBookmark[]> {
-  return (await answered((app) => app.list())).bookmarks;
+async function bookmarksNow({
+  services,
+}: CapabilityContext): Promise<ListedBookmark[]> {
+  return (await answered(services.personData, (app) => app.list())).bookmarks;
 }
 
 /** The bookmark or folder an id names, whole or as the list shows it. */
@@ -146,7 +148,9 @@ async function change(
   if (!bookmarkChangesAreShown()) {
     throw new CapabilityFailure(BOOKMARKS_NEED_A_TURN, "refused");
   }
-  const { changes } = await answered((app) => app.change(ask));
+  const { changes } = await answered(ctx.services.personData, (app) =>
+    app.change(ask),
+  );
   recordBookmarkChanges(changes);
   return changes.map((each) => ({
     ...each,
@@ -198,7 +202,7 @@ export const bookmarksList = defineCapability({
   name: "bookmarks.list",
   output: z.array(Listed),
   async run({ query }, ctx) {
-    const listed = (await bookmarksNow()).map(
+    const listed = (await bookmarksNow(ctx)).map(
       ({ url, ...each }): Listed => ({
         ...each,
         ...(url === undefined ? {} : { address: addressFor(url, ctx) }),
@@ -331,7 +335,7 @@ export const bookmarksAdd = defineCapability({
     if ("error" in kept) {
       throw new Error(kept.error);
     }
-    const answer = await answered((app) =>
+    const answer = await answered(ctx.services.personData, (app) =>
       app.change({
         title: title?.trim() || kept.title,
         type: "add",
@@ -391,7 +395,7 @@ export const bookmarksMove = defineCapability({
         `move needs where they go: --to <bar|all|folder>, --before <id> or --after <id>.`,
       );
     }
-    const listed = await bookmarksNow();
+    const listed = await bookmarksNow(ctx);
     return change(
       {
         ids: ids.map((id) => withId(listed, id).id),
@@ -422,7 +426,7 @@ export const bookmarksRename = defineCapability({
   name: "bookmarks.rename",
   output: Changed,
   async run({ id, title }, ctx) {
-    const listed = await bookmarksNow();
+    const listed = await bookmarksNow(ctx);
     return change(
       { id: withId(listed, id).id, title: title.trim(), type: "rename" },
       ctx,
@@ -457,7 +461,7 @@ export const bookmarksAddress = defineCapability({
     if ("error" in kept) {
       throw new Error(kept.error);
     }
-    const listed = await bookmarksNow();
+    const listed = await bookmarksNow(ctx);
     return change(
       { id: withId(listed, id).id, type: "setUrl", url: kept.url },
       ctx,
@@ -488,7 +492,7 @@ export const bookmarksNewFolder = defineCapability({
   name: "bookmarks.newFolder",
   output: Changed,
   async run({ in: named, title }, ctx) {
-    const place = placeNamed(await bookmarksNow(), named);
+    const place = placeNamed(await bookmarksNow(ctx), named);
     return change(
       place === "bar" || place === "all"
         ? { root: place, title: title.trim(), type: "newFolder" }
@@ -520,7 +524,7 @@ export const bookmarksRemove = defineCapability({
   name: "bookmarks.remove",
   output: Changed,
   async run({ ids }, ctx) {
-    const listed = await bookmarksNow();
+    const listed = await bookmarksNow(ctx);
     return change(
       { ids: ids.map((id) => withId(listed, id).id), type: "remove" },
       ctx,

@@ -63,6 +63,7 @@ import { splitWay } from "../apps/app-ways";
 import { listApps, listWays } from "../apps/store";
 import { cutNote } from "../cut-note";
 import { whyActionsNotShared } from "../actions/sharing";
+import { type PersonData } from "../person-data";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { recordVisitedHosts } from "../browser-state";
 import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
@@ -2240,8 +2241,12 @@ function siteNamed(named: string): string {
 }
 
 /** The pages the user visited on a site, as History's rows: by title, the host as context. */
-async function siteRows(site: string, limit: number): Promise<HistoryRow[]> {
-  return (await personPagesOn(site, limit)).map((page) => ({
+async function siteRows(
+  personData: Pick<PersonData, "readPersonHistory">,
+  site: string,
+  limit: number,
+): Promise<HistoryRow[]> {
+  return (await personPagesOn(personData, site, limit)).map((page) => ({
     address: page.url,
     at: Date.parse(page.at),
     context: withoutWww(URL.parse(page.url)?.hostname ?? page.url),
@@ -2266,9 +2271,13 @@ function historyText(rows: readonly HistoryRow[]): string {
 const ACTIONS_READ = 50;
 
 /** What the person did last, for main to list the places among it. */
-async function placesVisited(limit: number) {
+async function placesVisited(
+  personData: Pick<PersonData, "readPersonHistory">,
+  limit: number,
+) {
   const { actions, more } = await readActionsNewestFirst({
     limit: Math.max(limit, ACTIONS_READ),
+    personData,
     since: 0,
     skip: 0,
     until: Date.now(),
@@ -2311,7 +2320,9 @@ export const windowHistory = defineCapability({
   async run({ closed, limit, site }, ctx) {
     // The places visited are the person's history, which "Chats can see
     // this" keeps from every chat; what was closed is the window's own.
-    const notShared = closed ? undefined : whyActionsNotShared();
+    const notShared = closed
+      ? undefined
+      : whyActionsNotShared(ctx.services.preferences);
     if (notShared !== undefined) {
       throw new Error(
         `${notShared} \`${NAME} history --closed\` still lists what was closed.`,
@@ -2323,13 +2334,18 @@ export const windowHistory = defineCapability({
           `history takes --closed or --site, not both: ${NAME} history --site <site>.`,
         );
       }
-      return upTo(await siteRows(siteNamed(site), limit + 1), limit);
+      return upTo(
+        await siteRows(ctx.services.personData, siteNamed(site), limit + 1),
+        limit,
+      );
     }
     const answer = await readOrFail(
       {
         kind: "history",
         limit: limit + 1,
-        ...(!closed && { visited: await placesVisited(limit + 1) }),
+        ...(!closed && {
+          visited: await placesVisited(ctx.services.personData, limit + 1),
+        }),
       },
       ctx,
     );
@@ -2452,10 +2468,10 @@ export const windowSites = defineCapability({
   }),
   name: "window.sites",
   output: SitesSchema,
-  async run({ all }, { services: { personData } }) {
+  async run({ all }, { services: { personData, preferences } }) {
     // Each site's visits and when it was last used are the person's history,
     // which "Share recent activity with chats" keeps from every chat.
-    const notShared = whyActionsNotShared();
+    const notShared = whyActionsNotShared(preferences);
     if (notShared !== undefined) {
       throw new Error(notShared);
     }

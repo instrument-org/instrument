@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { describe, expect, it, vi } from "vitest";
@@ -231,6 +232,8 @@ describe("editing a message", () => {
         ),
         prompt: "again",
         services: createMockServices({
+          personData: {},
+          preferences: PERSON_ALLOWS,
           browser,
           tabHost: {},
           apps,

@@ -19,7 +19,6 @@ import {
   type BookmarkSide,
   type ListedBookmark,
 } from "../../schemas/bookmark-change";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { BOOKMARKS_NOT_READ } from "../../model-text/commands/bookmarks-command";
 import { createBookmarksCommand } from "./bookmarks";
@@ -147,10 +146,7 @@ function answeringApp(): AgentBookmarks {
   };
 }
 
-/** Runs the workspace over an app with these bookmarks. */
-function withBookmarks(bookmarks: AgentBookmarks) {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), bookmarks });
-}
+let bookmarks: AgentBookmarks;
 
 function run(options: { role?: "chat" | "task" }, ...args: string[]) {
   const fsTree = new InMemoryFs();
@@ -159,7 +155,7 @@ function run(options: { role?: "chat" | "task" }, ...args: string[]) {
     chatId,
     layout,
     role: options.role ?? "chat",
-    services: createMockServices(),
+    services: createMockServices({ personData: { bookmarks } }),
     sessionId: turn.sessionId,
   }).execute(
     args,
@@ -188,7 +184,7 @@ async function inTurn(...commands: string[][]) {
 
 beforeEach(() => {
   asked = [];
-  withBookmarks(answeringApp());
+  bookmarks = answeringApp();
 });
 
 describe("bookmarks list", () => {
@@ -257,7 +253,7 @@ describe("bookmarks list", () => {
 describe("bookmarks the app has not read yet", () => {
   it("changes nothing, and says why", async () => {
     const notRead = () => Promise.resolve({ refused: BOOKMARKS_NOT_READ });
-    withBookmarks({ change: notRead, list: notRead });
+    bookmarks = { change: notRead, list: notRead };
     const { changes, results } = await inTurn(
       ["remove", "11111111"],
       ["add", "https://acme.example/"],

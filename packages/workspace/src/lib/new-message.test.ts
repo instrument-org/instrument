@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
@@ -31,7 +32,14 @@ const browser = createStubBrowserConfig();
 const apps = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
-const services = createMockServices({ browser, tabHost: {}, apps, workspace });
+const services = createMockServices({
+  personData: {},
+  preferences: PERSON_ALLOWS,
+  browser,
+  tabHost: {},
+  apps,
+  workspace,
+});
 
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",

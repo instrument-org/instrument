@@ -110,7 +110,7 @@ it("records a project made, and nothing for a name already in use", async () => 
   await create("Pantry");
   await create("Garden");
   expect(
-    (await readActions({ since: 0 })).flatMap((action) =>
+    (await readActions({ personData: {}, since: 0 })).flatMap((action) =>
       action.kind === "change" ? [`${action.did} ${action.name}`] : [],
     ),
   ).toEqual(["created Garden", "created Pantry"]);
@@ -133,7 +133,7 @@ it("records a project renamed, and nothing for a change that keeps its name", as
   await update({ name: "Garden" });
   await update({ name: "Yard" });
   expect(
-    (await readActions({ since: 0 })).filter(
+    (await readActions({ personData: {}, since: 0 })).filter(
       (action) => action.kind === "change",
     ),
   ).toMatchObject([{ did: "renamed", from: "Garden", name: "Yard" }]);
@@ -158,7 +158,7 @@ it("records a folder added to a project and one removed from it", async () => {
   );
 
   expect(
-    (await readActions({ since: 0 })).filter(
+    (await readActions({ personData: {}, since: 0 })).filter(
       (action) => action.kind === "change",
     ),
   ).toMatchObject([

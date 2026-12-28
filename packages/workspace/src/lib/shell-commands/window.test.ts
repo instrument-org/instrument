@@ -29,6 +29,7 @@ import {
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import {
   forgetRecordedActions,
+  RECORDED_HISTORY,
   recordActions,
 } from "../../test/helpers/recorded-actions";
 import { type HistoryAction } from "../actions/schema";
@@ -39,17 +40,19 @@ import { configOverPort } from "../../test/helpers/config-over-port";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { type BrowserConfig, browserTargetOf } from "../../types";
 import { type TabHost } from "../tab-host";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createWindowCommand } from "./window";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const apps = createMemoryAppsConfig();
 let personData: PersonData = {};
+let preferences: PreferenceReads;
 
 const workspace = recordingWorkspace();
 
@@ -654,6 +657,7 @@ function run(
       apps,
       browser,
       personData,
+      preferences,
       tabHost,
       workspace,
     }),
@@ -679,6 +683,8 @@ let tabless = tablessPagesHost();
 
 beforeEach(() => {
   asked = [];
+  personData = {};
+  preferences = PERSON_ALLOWS;
   openedTabless.length = 0;
   tabless = tablessPagesHost();
   personsTurn = true;
@@ -2141,16 +2147,13 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists History newest first, the closed entries by the id restore takes", async () => {
-    const config = getWorkspaceConfig();
+    personData = RECORDED_HISTORY;
     const lastVisit = Date.now() - 60_000;
     recordActions([
       [lastVisit - 60_000, { kind: "folder", path: "/Users/me/Taxes" }],
       [lastVisit, { kind: "page", url: "https://example.com/" }],
     ]);
-    onTestFinished(() => {
-      forgetRecordedActions();
-      setWorkspaceConfig(config);
-    });
+    onTestFinished(forgetRecordedActions);
 
     const result = await run({}, "history", "--limit", "2");
 
@@ -2193,23 +2196,18 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists only what was closed while the user keeps their history from chats", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => false });
-    try {
-      const refused = await run({}, "history");
-      const closed = await run({}, "history", "--closed");
-      const onSite = await run({}, "history", "--site", "example.com");
+    preferences = { mayShareActions: () => false };
+    const refused = await run({}, "history");
+    const closed = await run({}, "history", "--closed");
+    const onSite = await run({}, "history", "--site", "example.com");
 
-      expect(refused.exitCode).toBe(1);
-      expect(onSite.exitCode).toBe(1);
-      expect(closed.exitCode).toBe(0);
-      expect(refused.stderr).toMatchInlineSnapshot(`
-        "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there. \`instrument window history --closed\` still lists what was closed.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(refused.exitCode).toBe(1);
+    expect(onSite.exitCode).toBe(1);
+    expect(closed.exitCode).toBe(0);
+    expect(refused.stderr).toMatchInlineSnapshot(`
+      "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there. \`instrument window history --closed\` still lists what was closed.
+      "
+    `);
   });
 
   it("restores a closed entry by its id", async () => {
@@ -2559,19 +2557,14 @@ describe("sites", () => {
   });
 
   it("refuses while the user keeps their history from chats", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => false });
-    try {
-      const result = await run({}, "sites");
+    preferences = { mayShareActions: () => false };
+    const result = await run({}, "sites");
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toMatchInlineSnapshot(`
-        "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument window: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
+      "
+    `);
   });
 
   it("says when there is no site, or only sites that set cookies from other sites' pages", async () => {
@@ -2624,10 +2617,9 @@ describe("history --site", () => {
     },
   ];
   beforeEach(() => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    personData = {
       readPersonHistory: ({ limit }) => Promise.resolve(PAGES.slice(0, limit)),
-    });
+    };
   });
 
   it.each([["tasky.example"], ["https://www.tasky.example/pricing"]])(
@@ -2678,13 +2670,12 @@ describe("history --site", () => {
     rows.splice(3000, 0, page(3000, "https://tasky.example/b"));
     rows.splice(15_000, 0, page(15_000, "https://tasky.example/c"));
     const limits: (number | undefined)[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    personData = {
       readPersonHistory: ({ limit }) => {
         limits.push(limit);
         return Promise.resolve(rows.slice(0, limit));
       },
-    });
+    };
 
     const result = await run(
       {},

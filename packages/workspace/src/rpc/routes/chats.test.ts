@@ -325,9 +325,9 @@ describe("chats.rename", () => {
     await call(chats.unarchive, { id: chatId }, { context });
     const cut = await chatTitle(chatId);
     expect(cut?.length).toBeLessThan(long.length);
-    const changes = (await readActions({ since: start - 1000 })).filter(
-      (action) => action.kind === "change",
-    );
+    const changes = (
+      await readActions({ personData: {}, since: start - 1000 })
+    ).filter((action) => action.kind === "change");
     expect(changes[0]).toMatchObject({
       from: "Pantry restock",
       id: chatId,

@@ -8,6 +8,7 @@ import { readActions } from "../actions/read";
 import { ActionSchema } from "../actions/schema";
 import { actionSentence } from "../actions/sentence";
 import { whyActionsNotShared } from "../actions/sharing";
+import { type PersonData } from "../person-data";
 import { type ActivityRow } from "../activity/schema";
 import { listActivity } from "../activity/store";
 import { gatherTurns } from "../activity/turns";
@@ -148,14 +149,16 @@ const REQUESTS_MAX = 5000;
  */
 async function rowsOf({
   chatId,
+  personData,
   since,
   until,
 }: {
   chatId: string;
+  personData: Pick<PersonData, "readPersonHistory">;
   since: number;
   until: number;
 }): Promise<Row[]> {
-  const actions = (await readActions({ since, until })).filter(
+  const actions = (await readActions({ personData, since, until })).filter(
     (action) => !(action.kind === "chat" && action.id === chatId),
   );
   const requests = await listActivity({
@@ -223,8 +226,8 @@ function listed(rows: readonly Row[]): string[] {
 }
 
 export const activityList = defineCapability({
-  gate: () => {
-    const refusal = whyActionsNotShared();
+  gate: (_input, ctx) => {
+    const refusal = whyActionsNotShared(ctx.services.preferences);
     return Promise.resolve(
       refusal === undefined
         ? { kind: "allowed" }
@@ -256,7 +259,12 @@ export const activityList = defineCapability({
     const until = Date.now();
     const needle = grep?.toLowerCase();
     const rows = (
-      await rowsOf({ chatId: ctx.chatId, since: until - sinceMs(since), until })
+      await rowsOf({
+        chatId: ctx.chatId,
+        personData: ctx.services.personData,
+        since: until - sinceMs(since),
+        until,
+      })
     ).filter(
       ({ text }) => needle === undefined || text.toLowerCase().includes(needle),
     );

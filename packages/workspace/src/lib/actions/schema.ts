@@ -286,7 +286,7 @@ const LOGGED = [
 /**
  * One line of the action log. Pages and files opened and files downloaded
  * are not among them: the app's history and its download list keep them
- * (`readPersonHistory` on the workspace's config), and the readers put them
+ * (`PersonData.readPersonHistory`), and the readers put them
  * together. The permissions answered before the log kept them are read from
  * the chats' permissions as well.
  */

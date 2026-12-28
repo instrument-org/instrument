@@ -590,6 +590,8 @@ async function computerNoteParts({
       createdAt,
       history: before,
       messageId,
+      personData: services.personData,
+      preferences: services.preferences,
       sessionId,
     });
     if (actionsPart) {

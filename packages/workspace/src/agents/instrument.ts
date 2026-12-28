@@ -141,7 +141,7 @@ export const instrumentAgent = setupAgent({
           network: networkText(),
         }),
         runningModelText(model),
-        await getUserText(),
+        await getUserText(services.models),
         pythonBaseText(),
         foldersText,
         await buildAppsContextText(services.apps),

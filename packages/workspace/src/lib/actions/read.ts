@@ -2,25 +2,28 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatTitle } from "../chat-info";
 import { readablePermissionSettings } from "../permissions/rules";
 import { mayKeepHistory } from "../may-keep-history";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import { actionLog, recordAction } from "./log";
 import { type Action, type HistoryAction } from "./schema";
 
 /**
  * What the person did, as every reader takes it: the action log's lines
  * beside the pages and files the app's history keeps and the downloads its
- * download list keeps (`readPersonHistory` on the workspace's config), and
+ * download list keeps (`PersonData.readPersonHistory`), and
  * the permissions answered before the log kept them, which each chat's
  * grants and refusals in `permissions.json` keep.
  */
 
 type Range = { since: number; until: number };
 
+type PersonHistory = Pick<PersonData, "readPersonHistory">;
+
 /** The pages and files the person opened and the files they downloaded in a range, as the app answers them; none where no app is behind the workspace. */
 async function history(
+  personData: PersonHistory,
   range: Range & { limit: number },
 ): Promise<HistoryAction[]> {
-  return (await getWorkspaceConfig().readPersonHistory?.(range)) ?? [];
+  return (await personData.readPersonHistory?.(range)) ?? [];
 }
 
 type PageAction = Extract<HistoryAction, { kind: "page" }>;
@@ -38,6 +41,7 @@ export const HISTORY_READ_LIMIT = 10_000;
  * holds fewer, never past its newest `HISTORY_READ_LIMIT` rows.
  */
 export async function personPagesOn(
+  personData: PersonHistory,
   site: string,
   limit: number,
 ): Promise<PageAction[]> {
@@ -50,7 +54,11 @@ export async function personPagesOn(
     ;
     read = Math.min(read * 2, HISTORY_READ_LIMIT)
   ) {
-    const rows = await history({ limit: read, since: 0, until: Date.now() });
+    const rows = await history(personData, {
+      limit: read,
+      since: 0,
+      until: Date.now(),
+    });
     const pages = rows.filter(
       (action): action is PageAction =>
         action.kind === "page" && isOnSite(action.url),
@@ -218,10 +226,12 @@ const newestFirst = (a: Action, b: Action) =>
  */
 export async function readActions({
   limit = HISTORY_READ_LIMIT,
+  personData,
   since,
   until = Date.now(),
 }: {
   limit?: number;
+  personData: PersonHistory;
   since: number;
   until?: number;
 }): Promise<Action[]> {
@@ -231,7 +241,7 @@ export async function readActions({
   ]);
   return [
     ...logged,
-    ...(await history({ limit, since, until })),
+    ...(await history(personData, { limit, since, until })),
     ...withoutLogged(answered, logged),
   ].toSorted(oldestFirst);
 }
@@ -244,11 +254,13 @@ export async function readActions({
  */
 export async function readActionsNewestFirst({
   limit,
+  personData,
   since,
   skip,
   until,
 }: {
   limit: number;
+  personData: PersonHistory;
   since: number;
   skip: number;
   until: number;
@@ -259,7 +271,7 @@ export async function readActionsNewestFirst({
     answeredInChats({ since, until }),
   ]);
   // One past the reach says whether any is left beyond it.
-  const kept = await history({ limit: reach + 1, since, until });
+  const kept = await history(personData, { limit: reach + 1, since, until });
   const merged = [
     ...logged.actions,
     ...kept,

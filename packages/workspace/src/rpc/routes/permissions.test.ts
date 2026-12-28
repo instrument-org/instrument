@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
@@ -247,10 +248,11 @@ it("keeps in History each rule changed, and what a chat was refused before a res
   await call(permissions.reset, undefined, context);
 
   expect(
-    (await readActions({ since: start - 1000 })).map((action) =>
-      action.kind === "permission"
-        ? [action.did, action.id ?? "every chat", action.path ?? action.app]
-        : action.kind,
+    (await readActions({ personData: {}, since: start - 1000 })).map(
+      (action) =>
+        action.kind === "permission"
+          ? [action.did, action.id ?? "every chat", action.path ?? action.app]
+          : action.kind,
     ),
   ).toEqual([
     ["allowed", "every chat", path.join(os.homedir(), "Desktop")],
@@ -296,6 +298,8 @@ describe("permissions.answer", () => {
   const context = () => ({
     hasStarted: true,
     services: createMockServices({
+      personData: {},
+      preferences: PERSON_ALLOWS,
       apps,
       browser,
       tabHost,
@@ -476,7 +480,7 @@ describe("permissions.answer", () => {
         expect.objectContaining({ level: "allow", name }),
       ]);
       expect(
-        (await readActions({ since: 0 })).filter(
+        (await readActions({ personData: {}, since: 0 })).filter(
           (action) =>
             action.kind === "permission" &&
             action.id === undefined &&
@@ -725,10 +729,11 @@ describe("permissions.answer", () => {
       expect.objectContaining({ level: "never", path: "/Users/me/Pantry" }),
     ]);
     expect(
-      (await readActions({ since: start - 1000 })).map((action) =>
-        action.kind === "permission"
-          ? [action.did, action.id ?? "every chat", action.path]
-          : action.kind,
+      (await readActions({ personData: {}, since: start - 1000 })).map(
+        (action) =>
+          action.kind === "permission"
+            ? [action.did, action.id ?? "every chat", action.path]
+            : action.kind,
       ),
     ).toEqual([
       ["refused", chatId, "/Users/me/Pantry"],
@@ -1105,8 +1110,8 @@ describe("permissions.answer", () => {
           ),
       ).toEqual([["declined", true]]);
       expect(
-        (await readActions({ since: start - 1000 })).flatMap((action) =>
-          action.kind === "permission" ? [action.did] : [],
+        (await readActions({ personData: {}, since: start - 1000 })).flatMap(
+          (action) => (action.kind === "permission" ? [action.did] : []),
         ),
       ).toEqual(["allowed"]);
     });

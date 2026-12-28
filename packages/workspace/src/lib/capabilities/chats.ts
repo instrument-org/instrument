@@ -381,7 +381,11 @@ export const chatsList = defineCapability({
       (working && chat.working);
     const [listed, livenessOf] = await Promise.all([
       listChats(ctx.services.workspace),
-      chatLiveness(ctx.services.tabHost, ctx.chatId),
+      chatLiveness({
+        askedBy: ctx.chatId,
+        preferences: ctx.services.preferences,
+        tabHost: ctx.services.tabHost,
+      }),
     ]);
     const filtered = listed.filter(
       (chat) =>

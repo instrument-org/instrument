@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import {
   type AIGatewayModel,
@@ -577,6 +578,8 @@ describe("a turn asked of this computer", () => {
 
     await askActionsFor(
       createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
         browser,
         tabHost: {},
         apps,
@@ -622,6 +625,8 @@ describe("a turn asked of this computer", () => {
 
     const { turnModel } = askActionsFor(
       createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
         browser,
         tabHost: {},
         apps,
@@ -667,6 +672,8 @@ describe("a turn asked of this computer", () => {
       message,
       model: RUNNABLE,
       services: createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
         browser,
         tabHost: {},
         apps,
@@ -809,6 +816,8 @@ describe("a stop naming the message whose turn it stops", () => {
 
     await askActionsFor(
       createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
         browser,
         tabHost: {},
         apps,
@@ -1067,6 +1076,8 @@ describe("a turn this computer asked of another", () => {
       await runAskedTurnHere({
         chatId: chat.chatId,
         services: createMockServices({
+          personData: {},
+          preferences: PERSON_ALLOWS,
           browser,
           tabHost: {},
           apps,
@@ -1107,6 +1118,8 @@ describe("a turn this computer asked of another", () => {
       runAskedTurnHere({
         chatId: chat.chatId,
         services: createMockServices({
+          personData: {},
+          preferences: PERSON_ALLOWS,
           browser,
           tabHost: {},
           apps,
@@ -1116,6 +1129,8 @@ describe("a turn this computer asked of another", () => {
       runAskedTurnHere({
         chatId: chat.chatId,
         services: createMockServices({
+          personData: {},
+          preferences: PERSON_ALLOWS,
           browser,
           tabHost: {},
           apps,

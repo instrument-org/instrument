@@ -1,17 +1,21 @@
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PreferenceReads } from "../settings/preference-reads";
+
+type SharingChoice = Pick<PreferenceReads, "mayShareActions">;
 
 /**
  * Whether the person lets the chat's agent hear what they did in the app,
  * read fresh each time: off, or not read, no message carries the note and
  * `instrument activity` refuses.
  */
-export function mayShareActions(): boolean {
-  return whyActionsNotShared() === undefined;
+export function mayShareActions(preferences: SharingChoice): boolean {
+  return whyActionsNotShared(preferences) === undefined;
 }
 
 /** Why `instrument activity`, `window history` and `window sites` refuse, or undefined while the person shares what they do. */
-export function whyActionsNotShared(): string | undefined {
-  const mayShare = getWorkspaceConfig().mayShareActions?.();
+export function whyActionsNotShared(
+  preferences: SharingChoice,
+): string | undefined {
+  const mayShare = preferences.mayShareActions?.();
   if (mayShare === true) {
     return undefined;
   }

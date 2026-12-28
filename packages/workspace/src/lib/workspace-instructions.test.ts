@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
@@ -80,7 +81,14 @@ async function send(to = sessionId) {
       chatId,
       modelURI,
       prompt: "Hello",
-      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
+      services: createMockServices({
+        personData: {},
+        preferences: PERSON_ALLOWS,
+        browser,
+        tabHost: {},
+        apps,
+        workspace,
+      }),
       sessionId: to,
     })
   )._unsafeUnwrap();

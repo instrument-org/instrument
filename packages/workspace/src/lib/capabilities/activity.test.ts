@@ -9,6 +9,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import {
   forgetRecordedActions,
+  RECORDED_HISTORY,
   type RecordedAction,
   recordActions,
 } from "../../test/helpers/recorded-actions";
@@ -20,6 +21,8 @@ import { updatePermissionSettings } from "../permissions/rules";
 import { DeviceIdSchema } from "../records/device-id";
 import { createActivityCommand } from "../shell-commands/activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
+import { type PreferenceReads } from "../settings/preference-reads";
 import {
   closeRecordsCopies,
   settleRecordsCopies,
@@ -29,6 +32,7 @@ import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("activity-test");
+let preferences: PreferenceReads;
 const HOME = "/Users/mac-user";
 /** 2:30 PM on Thursday, November 5, on this computer's clock. */
 const NOW = new Date(2026, 10, 5, 14, 30);
@@ -47,7 +51,7 @@ async function activity(...args: string[]) {
   const command = createActivityCommand({
     chatId,
     role: "task",
-    services: createMockServices(),
+    services: createMockServices({ personData: RECORDED_HISTORY, preferences }),
     sessionId: StoreId.newSessionId(),
   });
   return command.execute(
@@ -63,6 +67,7 @@ async function activity(...args: string[]) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  preferences = PERSON_ALLOWS;
 });
 
 afterEach(() => {
@@ -390,37 +395,27 @@ describe("instrument activity", () => {
 
   it("refuses while the user keeps what they do to themselves", async () => {
     logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => false });
-    try {
-      const result = await activity();
+    preferences = { mayShareActions: () => false };
+    const result = await activity();
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stdout).toBe("");
-      expect(result.stderr).toMatchInlineSnapshot(`
-        "instrument activity: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument activity: the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.
+      "
+    `);
   });
 
   it("refuses while whether the user shares it was not read, without saying they turned it off", async () => {
     logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, mayShareActions: () => "not read" });
-    try {
-      const result = await activity();
+    preferences = { mayShareActions: () => "not read" };
+    const result = await activity();
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stdout).toBe("");
-      expect(result.stderr).toMatchInlineSnapshot(`
-        "instrument activity: Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it, and say so only if they ask.
-        "
-      `);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument activity: Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it, and say so only if they ask.
+      "
+    `);
   });
 });

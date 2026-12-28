@@ -1,3 +1,4 @@
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { chatAddressOf } from "@instrument-org/shared";
@@ -250,6 +251,7 @@ async function turn(...commands: string[]) {
     role: "chat",
     services: createMockServices({
       ...NO_APP,
+      preferences: PERSON_ALLOWS,
       apps,
       browser,
       tabHost,

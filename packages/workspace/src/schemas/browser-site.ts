@@ -29,7 +29,7 @@ export type BrowserSite = z.output<typeof BrowserSiteSchema>;
 
 /**
  * A site as the app reads it from its browser profile and history
- * (`readBrowserSites` on the workspace's config), which know nothing of the
+ * (`PersonData.readBrowserSites`), which know nothing of the
  * workspace's apps.
  */
 export type BrowserSiteRead = Omit<BrowserSite, "setUpAs">;

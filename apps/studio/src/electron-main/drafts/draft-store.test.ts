@@ -1260,6 +1260,74 @@ describe("a file copied into a draft", () => {
     expect(paths(found?.inFolder)).toEqual([at]);
   });
 
+  /** Runs `partway` as the next copy is being made, before it is whole. */
+  const duringCopy = (partway: () => Promise<void> | void) => {
+    const copy = fs.promises.copyFile;
+    vi.spyOn(fs.promises, "copyFile").mockImplementationOnce(
+      async (from, to) => {
+        await partway();
+        await copy(from, to);
+      },
+    );
+  };
+
+  it("is on its draft while it is copied, through a look at the folder, and what the draft was given once it lands", async () => {
+    const { from, stage, store, told } = await lent();
+    const [before] = store.snapshot().drafts;
+    let partway: Draft | undefined;
+    duringCopy(async () => {
+      partway = store.snapshot().drafts[0];
+      // Another device's edit is taken in from the file.
+      fs.writeFileSync(fileOf(), read().replace("see this", "see that"));
+      await store.reconcile();
+      expect(store.snapshot().drafts).toMatchObject([
+        { copying: partway?.copying, words: "see that" },
+      ]);
+    });
+    const { path: at } = await stage();
+
+    expect(partway).toEqual({
+      ...before,
+      copying: [
+        {
+          from,
+          id: "a",
+          mediaType: "video/quicktime",
+          name: "IMG_1.mov",
+          size: 7,
+        },
+      ],
+      folder: path.dirname(at),
+    });
+    expect(read()).not.toContain(from);
+    // No window is told of the draft with neither, nor with both.
+    const states = told.flatMap(({ drafts: [each] }) =>
+      each === undefined
+        ? []
+        : [
+            `${each.copying?.length ?? 0} copying, ${each.attached?.length ?? 0} attached`,
+          ],
+    );
+    expect(states.slice(states.indexOf("1 copying, 0 attached"))).toEqual([
+      "1 copying, 0 attached",
+      "1 copying, 0 attached",
+      "0 copying, 1 attached",
+    ]);
+    expect(store.snapshot().drafts[0]?.attached).toMatchObject([
+      { kind: "file", name: "IMG_1.mov", path: at, size: 7 },
+    ]);
+  });
+
+  it("is not the draft's once the person takes it out partway through", async () => {
+    const { apply, stage, store } = await lent();
+    duringCopy(() => {
+      apply({ at: DAY, copies: ["a"], id: "c1", paths: [], type: "detach" });
+      expect(store.snapshot().drafts[0]).not.toHaveProperty("copying");
+    });
+    await stage();
+    expect(store.snapshot().drafts[0]).not.toHaveProperty("attached");
+  });
+
   it("leaves nothing in the workspace when its draft is thrown away partway through", async () => {
     const { apply, stage } = await lent();
     const copy = fs.promises.copyFile;
@@ -1276,7 +1344,7 @@ describe("a file copied into a draft", () => {
   });
 
   it("leaves nothing behind when the disk fills partway through it, and says the disk is full", async () => {
-    const { onDiskFull, stage } = await lent();
+    const { onDiskFull, stage, store } = await lent();
     vi.spyOn(fs.promises, "copyFile").mockImplementationOnce((_from, to) => {
       fs.writeFileSync(to as string, "a vi");
       return Promise.reject(
@@ -1285,6 +1353,7 @@ describe("a file copied into a draft", () => {
     });
     await expect(stage()).rejects.toThrow("ENOSPC");
     expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+    expect(store.snapshot().drafts[0]).not.toHaveProperty("copying");
     expect(onDiskFull).toHaveBeenCalledOnce();
   });
 });

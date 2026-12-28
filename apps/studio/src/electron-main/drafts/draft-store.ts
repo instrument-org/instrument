@@ -10,6 +10,7 @@ import {
   type DraftUnstageRequest,
   claimTook,
   isOnItsWay,
+  withoutCopies,
 } from "@/shared/drafts";
 import {
   DRAFT_FILE_NAME,
@@ -23,6 +24,7 @@ import {
   makeDraftFolder,
   namedByOtherDrafts,
   parseDraftFile,
+  pastedFileOf,
   readDrafts,
   removeDraft,
   removeSentFromDraft,
@@ -254,7 +256,11 @@ export function createDraftStore({
     const taken =
       known?.file === entry.file && known.text === text
         ? withFolderOf(current, read, entry.dir)
-        : read;
+        : {
+            ...read,
+            // Only this store knows of these, which no file says.
+            ...(current.copying && { copying: current.copying }),
+          };
     const next =
       sending.has(id) && current.send !== undefined && isOnItsWay(current)
         ? { ...taken, send: current.send }
@@ -617,6 +623,50 @@ export function createDraftStore({
     return looking;
   };
 
+  /** Changes one draft from here, written through and told as a window's ops are. */
+  const change = (id: string, update: (draft: Draft) => Draft) => {
+    const was = drafts;
+    refresh([id]);
+    const before = drafts;
+    const next = drafts.map((draft) =>
+      draft.id === id ? update(draft) : draft,
+    );
+    if (next.some((draft, at) => draft !== before[at])) {
+      drafts = next;
+      persist(before);
+    }
+    if (drafts !== was) {
+      onChange(snapshot());
+    }
+  };
+
+  /**
+   * A copy that is whole, from what its draft is copying to what it was
+   * given, in one change, so the draft always has it. One the person took
+   * out meanwhile is not the draft's: whoever took it out moves the file to
+   * the Trash.
+   */
+  const landCopy = (draftId: string, itemId: string, file: string) => {
+    change(draftId, (draft) => {
+      const landed = withoutCopies(draft, [itemId]);
+      const [given] =
+        landed === draft
+          ? [draft]
+          : applyDraftOps(
+              [landed],
+              [
+                {
+                  at: Date.now(),
+                  id: draftId,
+                  items: [{ kind: "file", ...pastedFileOf(file) }],
+                  type: "attach",
+                },
+              ],
+            );
+      return given ?? draft;
+    });
+  };
+
   /**
    * Writes one staged item into its draft's own folder, under its own name,
    * so the draft keeps it past a relaunch as a path. The folder is made for
@@ -663,6 +713,15 @@ export function createDraftStore({
     // Under its own name only once whole: a write a full disk or a crash
     // cut short would go with the message as the person's picture.
     const unfinished = unfinishedPath(file);
+    if ("path" in request.content) {
+      const from = request.content.path;
+      const { mediaType, size } = pastedFileOf(from);
+      const copy = { from, id: request.itemId, mediaType, name, size };
+      change(request.draftId, (entry) => ({
+        ...entry,
+        copying: [...(entry.copying ?? []), copy],
+      }));
+    }
     try {
       await writeStagedFile(request.content, unfinished);
       if (!isAgain && fs.existsSync(file)) {
@@ -693,7 +752,9 @@ export function createDraftStore({
       });
       throw new Error(`Draft ${request.draftId} was thrown away`);
     }
-    return { path: file, size: (await fs.promises.stat(file)).size };
+    const { size } = await fs.promises.stat(file);
+    landCopy(request.draftId, request.itemId, file);
+    return { path: file, size };
   };
 
   return {
@@ -849,6 +910,10 @@ export function createDraftStore({
         return await landed;
       } finally {
         writing.delete(item);
+        // One that failed is not the draft's.
+        change(request.draftId, (draft) =>
+          withoutCopies(draft, [request.itemId]),
+        );
       }
     },
 

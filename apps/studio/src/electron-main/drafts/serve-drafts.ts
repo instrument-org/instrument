@@ -145,10 +145,12 @@ export function saveUnsavedDrafts() {
 /**
  * A draft as the next launch gets it: the person's again, as a send the quit
  * cut short wrote no message it can count on, and without what is in its
- * folder, which the folder itself says.
+ * folder, which the folder itself says, or was being copied there, which the
+ * quit ended.
  */
 function leftDraftOf({
   attached = [],
+  copying: _copying,
   folder,
   inFolder: _inFolder,
   send: _send,

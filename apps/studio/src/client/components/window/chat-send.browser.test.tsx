@@ -1,6 +1,7 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
+import { copyByMain, pasteLent } from "@/tests/copy-by-main";
 import {
   AIGatewayModel,
   AIGatewayModelURI,
@@ -185,33 +186,11 @@ function press(name: string) {
 const box = () =>
   document.querySelector<HTMLElement>("[data-group-up] [contenteditable=true]");
 
-/** Pastes a file into the box, which main copies into the draft by its path; answers what ends that copy. */
-function pasteLent(name: string) {
-  let land = () => {};
-  stage.mockImplementation(
-    ({ draftId }) =>
-      new Promise((resolve) => {
-        land = () => {
-          resolve({ path: `/drafts/${draftId}/${name}`, size: 5 });
-        };
-      }),
-  );
-  vi.spyOn(window.api, "getFilePath").mockReturnValue(
-    `/Users/mac-user/Library/Messages/Attachments/ab/${name}`,
-  );
-  const pasted = new DataTransfer();
-  pasted.items.add(new File(["video"], name, { type: "video/quicktime" }));
-  box()?.dispatchEvent(
-    new ClipboardEvent("paste", { bubbles: true, clipboardData: pasted }),
-  );
-  return () => {
-    land();
-  };
-}
-
 it("sends messages in the order they were pressed, the first waiting for its file", async () => {
   await openChat();
-  const land = pasteLent("clip.mov");
+  const main = copyByMain();
+  stage.mockImplementation(main.stage);
+  pasteLent(box(), "clip.mov");
   await settled();
   press("Send");
   await settled();
@@ -220,7 +199,7 @@ it("sends messages in the order they were pressed, the first waiting for its fil
   await settled();
   press("Send");
   await settled();
-  land();
+  main.land();
   await vi.waitFor(() => {
     expect(create).toHaveBeenCalledTimes(2);
   });
@@ -228,6 +207,35 @@ it("sends messages in the order they were pressed, the first waiting for its fil
     { prompt: "Thanks" },
     { prompt: "One more thing" },
   ]);
+});
+
+it("has a file still being copied as its chat is opened again, and sends it once it is copied", async () => {
+  await openChat();
+  const main = copyByMain();
+  stage.mockImplementation(main.stage);
+  pasteLent(box(), "clip.mov");
+  await settled();
+  window.__studioDrive?.goto("/settings");
+  await settled();
+  window.__studioDrive?.goto(`/chats/${CHAT}`);
+  await settled();
+  expect(
+    document.querySelectorAll('[data-group-up] [aria-label="Remove clip.mov"]'),
+  ).toHaveLength(1);
+
+  press("Send");
+  await settled();
+  expect(create).not.toHaveBeenCalled();
+  main.land();
+  await vi.waitFor(() => {
+    expect(create).toHaveBeenCalledOnce();
+  });
+  expect(create.mock.lastCall?.[0]).toMatchObject({
+    files: [
+      { filename: "quote.pdf" },
+      { filename: "clip.mov", path: `/drafts/${REPLY.id}/clip.mov` },
+    ],
+  });
 });
 
 it("sends a reply with its comments once a file taken off it has left its folder", async () => {

@@ -97,6 +97,12 @@ export interface Draft {
    * added. Changed only by the person, so a chip taken off stays off.
    */
   context?: DraftContextItem[];
+  /**
+   * The files main is copying into the draft's folder, each `attached` once
+   * its copy is whole. Main's alone, as `inFolder` is, and in memory only,
+   * since a quit ends the copy. A composer shows each as what it was given.
+   */
+  copying?: DraftCopy[];
   createdAt: number;
   /** Where the draft's folder is, once it has one. Main's alone, as `inFolder` is. */
   folder?: string;
@@ -150,6 +156,17 @@ export type DraftSend =
   | { chatId: ChatId; device?: string; stage: "sending" }
   | { chatId: ChatId; device?: string; messageId: string; stage: "sent" };
 
+/** A file on its way into a draft's folder. */
+export interface DraftCopy {
+  /** The file it is a copy of. */
+  from: string;
+  /** The composer's own id for it, which `stage` was asked with. */
+  id: string;
+  mediaType: string;
+  name: string;
+  size: number;
+}
+
 /** What of a draft's folder its message carried, by path: files, and folders innermost first. */
 export interface DraftCarried {
   files: string[];
@@ -159,7 +176,7 @@ export interface DraftCarried {
 /** The fields an update may set; the draft's identity, its send and its folder are not among them. */
 type DraftFields = Omit<
   Draft,
-  "createdAt" | "folder" | "id" | "inFolder" | "prefilled" | "send"
+  "copying" | "createdAt" | "folder" | "id" | "inFolder" | "prefilled" | "send"
 >;
 
 /**
@@ -176,8 +193,18 @@ export type DraftOp =
   | { at: number; id: string; items: DraftAttachment[]; type: "attach" }
   /** A draft made, with an id the window minted. Ignored where the id is taken. */
   | { draft: Draft; type: "create" }
-  /** Taken out of the draft's composer: those paths out of `attached`, stamped with `at` when one was there. */
-  | { at: number; id: string; paths: string[]; type: "detach" }
+  /**
+   * Taken out of the draft's composer: those paths out of `attached`, and
+   * the items in `copies` out of `copying`, stamped with `at` when one was
+   * there.
+   */
+  | {
+      at: number;
+      copies?: string[];
+      id: string;
+      paths: string[];
+      type: "detach";
+    }
   /**
    * Pointed at the chat it is about to be sent into, with the words it is
    * sent with: `sending`. `device` is the computer sending it, which main
@@ -342,7 +369,7 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
     case "create": {
       return drafts.some((draft) => draft.id === op.draft.id)
         ? drafts
-        : [...drafts, op.draft];
+        : [...drafts, withoutCopies(op.draft)];
     }
     case "claim": {
       // A draft already on its way, here or from another device, keeps the
@@ -383,10 +410,11 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
       return changeDraft(drafts, op.id, (draft) => {
         const had = draft.attached ?? [];
         const kept = had.filter((item) => !op.paths.includes(item.path));
-        if (kept.length === had.length) {
+        const left = withoutCopies(draft, op.copies ?? []);
+        if (kept.length === had.length && left === draft) {
           return draft;
         }
-        const { attached: _was, ...rest } = draft;
+        const { attached: _was, ...rest } = left;
         return {
           ...rest,
           ...(kept.length > 0 ? { attached: kept } : {}),
@@ -433,6 +461,16 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
  */
 function stampOf(draft: Draft, at: number): number {
   return isOnItsWay(draft) ? draft.updatedAt : at;
+}
+
+/** The draft with no copy under way, or none of those in `ids`; the same object where it has none. */
+export function withoutCopies(draft: Draft, ids?: readonly string[]): Draft {
+  const { copying = [], ...rest } = draft;
+  const kept = ids ? copying.filter(({ id }) => !ids.includes(id)) : [];
+  if (kept.length === copying.length) {
+    return draft;
+  }
+  return kept.length > 0 ? { ...rest, copying: kept } : rest;
 }
 
 /** The draft as one the person has made theirs, whatever words it was made with. */
@@ -492,6 +530,7 @@ export function draftUpdateOf(
 /** The keys an update may carry: every key but the draft's identity, its send, its folder, and its stamp. */
 function isField(key: string): key is keyof DraftFields {
   return (
+    key !== "copying" &&
     key !== "createdAt" &&
     key !== "id" &&
     key !== "folder" &&
@@ -506,12 +545,13 @@ function isOptionalField(key: keyof DraftFields): key is OptionalField {
   return key !== "words";
 }
 
-/** Whether a draft has anything in it worth keeping: words, something attached, in its folder or named in `context`, or an ask. */
+/** Whether a draft has anything in it worth keeping: words, something attached, in its folder, being copied there or named in `context`, or an ask. */
 export function holdsSomething(draft: Draft): boolean {
   return (
     draft.words.trim() !== "" ||
     (draft.attached ?? []).length > 0 ||
     (draft.inFolder ?? []).length > 0 ||
+    (draft.copying ?? []).length > 0 ||
     (draft.context ?? []).length > 0 ||
     (draft.asks ?? []).length > 0
   );

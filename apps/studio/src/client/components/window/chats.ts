@@ -361,6 +361,10 @@ export function draftName(draft: Draft): string | undefined {
     ...(draft.context ?? []),
     ...(draft.attached ?? []),
     ...(draft.inFolder ?? []),
+    ...(draft.copying ?? []).map(({ from }) => ({
+      kind: "file" as const,
+      path: from,
+    })),
   ];
   const pathsOf = (kind: "file" | "folder") =>
     items.flatMap((item) => (item.kind === kind ? [item.path] : []));

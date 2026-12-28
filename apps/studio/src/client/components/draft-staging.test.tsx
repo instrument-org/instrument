@@ -389,6 +389,57 @@ describe("a paste that cannot be read whole", () => {
 });
 
 describe("an item taken out of the box", () => {
+  it("is no longer its draft's while it is copied, nor once the copy lands in a box drawn before too", async () => {
+    let land = (_: { path: string; size: number }) => {};
+    stage.mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve;
+      }),
+    );
+    const item = lent("i1");
+    let [draft]: (Draft | undefined)[] = [
+      {
+        copying: [
+          {
+            from: "/Users/sam/Library/Messages/Attachments/IMG_1.mov",
+            id: "i1",
+            mediaType: "video/quicktime",
+            name: "IMG_1.mov",
+            size: 2,
+          },
+        ],
+        createdAt: 1,
+        id: "d1",
+        updatedAt: 1,
+        words: "",
+      },
+    ];
+    const open = () =>
+      renderHook(() =>
+        useDraftStaging({
+          apply: (ops) => {
+            [draft] = applyDraftOps(draft ? [draft] : [], ops);
+          },
+          draftFor: () => "d1",
+          input: { current: null },
+        }),
+      );
+    for (const { result } of [open(), open()]) {
+      act(() => {
+        result.current.keepItems([item]);
+      });
+      if (stage.mock.calls.length === 2) {
+        result.current.removeItem(item);
+      }
+    }
+    expect(draft).not.toHaveProperty("copying");
+
+    land({ path: "/ws/Drafts/d1/IMG_1.mov", size: 2 });
+    await settle();
+    expect(trash).toHaveBeenCalledOnce();
+    expect(draft).not.toHaveProperty("attached");
+  });
+
   it("goes to the Trash by its path", () => {
     const { result } = staging();
     result.current.removeItem({
@@ -715,6 +766,29 @@ describe("a box following its draft's folder", () => {
       added: [],
       gone: ["/ws/Drafts/d/a.png", "paste-1"],
     });
+  });
+
+  const video = {
+    from: "/Users/sam/Library/Messages/Attachments/IMG_1.mov",
+    id: "i1",
+    mediaType: "video/quicktime",
+    name: "IMG_1.mov",
+    size: 2,
+  };
+  /** The same file as the box it was dropped on had it, by its path alone. */
+  const inBox = { ...lent("i1"), source: { from: video.from } };
+
+  it("opens with a file being copied as the item it was given as, which joins the copy", () => {
+    const [item] = itemsOf({ ...withFolder([]), copying: [video] });
+    expect(item).toEqual(inBox);
+  });
+
+  it("adds a file being copied that a box put back from where it was put away does not show", () => {
+    const { hook, mergeItems } = follow();
+    hook.rerender({
+      draft: { ...withFolder(["a.png"]), copying: [video], id: "d2" },
+    });
+    expect(mergeItems.mock.lastCall?.[0].added).toEqual([inBox]);
   });
 
   it("opens with what the composer was given and what the folder has, each once", () => {

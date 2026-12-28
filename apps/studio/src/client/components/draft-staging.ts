@@ -88,7 +88,9 @@ class UnreadableFile extends Error {
  * lent (`isBorrowedPath`) are written into the draft's own folder as they
  * arrive and kept by that path, so they outlast a relaunch, and the one copy
  * in the draft's folder is the copy that goes to the chat when the draft is
- * sent. A send waits for that copy (`filesOf`). A file that could not be read
+ * sent. A send waits for that copy (`filesOf`). While main copies a file the
+ * draft says so (`copying`), so a box that takes the draft up meanwhile has
+ * the file as an item with the same id, whose ask joins the copy. A file that could not be read
  * leaves the box, which says so. A box with no draft of its own has them
  * written into a temporary folder. Taking an item out of the box takes it out
  * of the draft's folder too, to the Trash, since everything in the folder
@@ -164,9 +166,9 @@ export function useDraftStaging({
     }
   };
 
-  const detach = (draftId: string, paths: string[]) => {
-    if (paths.length > 0) {
-      apply([{ at: Date.now(), id: draftId, paths, type: "detach" }]);
+  const detach = (draftId: string, paths: string[], copies: string[] = []) => {
+    if (paths.length > 0 || copies.length > 0) {
+      apply([{ at: Date.now(), copies, id: draftId, paths, type: "detach" }]);
     }
   };
 
@@ -272,6 +274,9 @@ export function useDraftStaging({
             if (outOf !== undefined) {
               takenOut.current.delete(item.id);
               staged.current.delete(item.id);
+              // Another box of the draft waiting on this copy may have given
+              // it to the draft.
+              detach(outOf, [path]);
               await trash(outOf, written);
               return;
             }
@@ -371,6 +376,7 @@ export function useDraftStaging({
         waitFor(draftId, trash(draftId, written));
       } else if (landing) {
         takenOut.current.set(item.id, draftId);
+        detach(draftId, [], [item.id]);
         waitFor(draftId, landing);
       }
     },
@@ -480,9 +486,10 @@ export function useFolderItems({
       // there, so the box drops it, whatever it was put back with.
       const there = new Set(now.map((item) => item.path));
       const folder = draft?.folder;
-      if (missing.length > 0 || folder !== undefined) {
+      const added = [...missing.map(itemOf), ...copyingOf(draft)];
+      if (added.length > 0 || folder !== undefined) {
         box.mergeItems({
-          added: missing.map(itemOf),
+          added,
           gone: [],
           keep: (at) =>
             folder === undefined ||
@@ -516,13 +523,32 @@ export function useFolderItems({
 
 /**
  * What a draft holds, back in a composer, drawn by its icon until it is
- * given again: what its composer was given, and whatever else its folder has.
+ * given again: what its composer was given, whatever else its folder has, and
+ * what is being copied there.
  */
 export function itemsOf(draft: Draft | undefined): AttachedItem[] {
-  return unique(
-    [...(draft?.attached ?? []), ...(draft?.inFolder ?? [])],
-    (item) => item.path,
-  ).map(itemOf);
+  return [
+    ...unique(
+      [...(draft?.attached ?? []), ...(draft?.inFolder ?? [])],
+      (item) => item.path,
+    ).map(itemOf),
+    ...copyingOf(draft),
+  ];
+}
+
+/**
+ * The files being copied into a draft's folder as a composer has them, each
+ * by the id its copy was asked for with, so asking again joins that copy.
+ */
+function copyingOf(draft: Draft | undefined): FileToCopy[] {
+  return (draft?.copying ?? []).map(({ from, id, mediaType, name, size }) => ({
+    id,
+    mimeType: mediaType,
+    name,
+    size,
+    source: { from },
+    type: "file",
+  }));
 }
 
 /**

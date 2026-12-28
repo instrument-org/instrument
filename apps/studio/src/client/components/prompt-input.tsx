@@ -239,7 +239,7 @@ export interface PromptInputRef {
   /**
    * Follows a change made to what the box holds from outside it, such as a
    * file put into a draft's folder or taken out of it: adds each item whose
-   * path the box does not have yet, and drops each one whose path or id is
+   * path or id the box does not have yet, and drops each one whose path or id is
    * in `gone`, and each one with a path `keep` says no to.
    */
   mergeItems: (change: {
@@ -1394,10 +1394,13 @@ export const PromptInput = ({
             ),
         );
         const held = new Set(
-          kept.flatMap((item) => ("path" in item ? [item.path] : [])),
+          kept.flatMap((item) =>
+            "path" in item ? [item.id, item.path] : [item.id],
+          ),
         );
         const arriving = added.filter(
-          (item) => !("path" in item && held.has(item.path)),
+          (item) =>
+            !held.has(item.id) && !("path" in item && held.has(item.path)),
         );
         return kept.length === prev.length && arriving.length === 0
           ? prev

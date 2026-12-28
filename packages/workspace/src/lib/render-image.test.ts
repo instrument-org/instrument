@@ -11,6 +11,7 @@ import { FFMPEG_PATH } from "./ffmpeg";
 import {
   exceedsDecodeBudget,
   measureImage,
+  pictureFromFfmpeg,
   renderImage,
   type RenderImageResult,
 } from "./render-image";
@@ -462,6 +463,29 @@ describe("renderImage", () => {
 
     expect(result).toEqual({ state: "failed" });
   }, 30_000);
+});
+
+// ffmpeg ends a run it is told to stop with an exit code of its own, the
+// kind a picture it can't read ends with too.
+describe("pictureFromFfmpeg", () => {
+  const endless = ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64"];
+
+  it("says nothing of a picture it ran out of time on", async () => {
+    expect(
+      await pictureFromFfmpeg([...endless, "-f", "null", "-"], {
+        timeoutMs: 500,
+      }),
+    ).toBe("unavailable");
+  });
+
+  it("says nothing of a picture that comes out past the bytes allowed", async () => {
+    expect(
+      await pictureFromFfmpeg(
+        [...endless, "-frames:v", "1", "-f", "image2", "-c:v", "png", "pipe:1"],
+        { maxBuffer: 100 },
+      ),
+    ).toBe("unavailable");
+  });
 });
 
 function renderedImage(result: RenderImageResult) {

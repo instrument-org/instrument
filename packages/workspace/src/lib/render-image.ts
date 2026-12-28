@@ -335,6 +335,14 @@ export async function pictureFromFfmpeg(
     stdin: "ignore",
   });
 
+  // A run stopped for its time, or for more output than its caller allows,
+  // says nothing about the image, though it ends with an exit code of ffmpeg's
+  // own. Past execa's own limit is left to the code below: `renderImage`, which
+  // sets none, then tries a smaller encoding.
+  if (result.timedOut || (maxBuffer !== undefined && result.isMaxBuffer)) {
+    return "unavailable";
+  }
+
   // Only a run that reached ffmpeg says anything about the image. No exit code
   // means the process never got one: it failed to spawn, or a signal took it
   // down. A Node-level error code means the OS refused to start it. And the

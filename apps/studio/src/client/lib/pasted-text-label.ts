@@ -1,9 +1,13 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { displayLocale } from "@/client/lib/display-locale";
 import { ELLIPSIS, graphemes } from "@/client/lib/middle-truncate";
 import { lineCount } from "@instrument-org/shared/pasted-text";
 
 /** How many characters a paste's words and its count run to together. */
 const LABEL_CHARS = 44;
+
+/** How much of a paste its words are read from, well past what the label has room for. */
+const OPENING_CHARS = 2000;
 
 /** What sets a paste's words off from its count. */
 export const COUNT_SEPARATOR = " · ";
@@ -37,10 +41,20 @@ export function pastedTextLabel(text: string): {
   return {
     count,
     words: openingWords(
-      text,
+      plainOpening(text),
       LABEL_CHARS - COUNT_SEPARATOR.length - count.length,
     ),
   };
+}
+
+/**
+ * The start of a paste, from its first line with a letter or a number, without
+ * its Markdown marks.
+ */
+function plainOpening(text: string): string {
+  const at = text.search(/[\p{L}\p{N}]/u);
+  const lineStart = text.lastIndexOf("\n", Math.max(at, 0)) + 1;
+  return stripMarkdown(text.slice(lineStart, lineStart + OPENING_CHARS));
 }
 
 /**

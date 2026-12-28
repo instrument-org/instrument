@@ -21,6 +21,8 @@ export interface NextSteps {
    * this and `isBoxEmpty` both hold.
    */
   isChordHere: boolean;
+  /** The chat opened with these, so they are there rather than arriving. */
+  isStill?: boolean;
   /** The suggested messages, likeliest first. */
   lines: readonly string[];
   onSend: (line: string) => void;
@@ -51,7 +53,13 @@ export function NextStepRows() {
   return <Rows {...steps} />;
 }
 
-function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
+function Rows({
+  isBoxEmpty,
+  isChordHere,
+  isStill = false,
+  lines,
+  onSend,
+}: NextSteps) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollToEnd } = useMessageScroller();
   // The rows arrive a moment after the reply they follow, once nothing is
@@ -93,7 +101,8 @@ function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
       <div
         aria-label="Suggested next messages"
         className={cn(
-          "flex animate-in flex-col items-start transition-opacity duration-150 fade-in-0 select-none",
+          "flex flex-col items-start transition-opacity duration-150 select-none",
+          !isStill && "animate-in fade-in-0",
           !isBoxEmpty && "opacity-60 hover:opacity-100",
         )}
         ref={ref}

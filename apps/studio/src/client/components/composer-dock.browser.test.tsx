@@ -10,7 +10,13 @@ type Card = { height?: number; id: string };
  * on show, as a chat popped out of its tab is, with the tab's own reply box
  * beside it.
  */
-function Column({ cards }: { cards: Card[] }) {
+function Column({
+  cards,
+  isAnswered,
+}: {
+  cards: Card[];
+  isAnswered?: boolean;
+}) {
   return (
     <div>
       <div data-app-tab-active="">
@@ -19,7 +25,7 @@ function Column({ cards }: { cards: Card[] }) {
         </div>
       </div>
       <div data-composer-column="">
-        <ComposerDock first={cards[0]}>
+        <ComposerDock first={cards[0]} isAnswered={isAnswered}>
           {(card) => (
             // Keyed as the app's cards are, so one going takes its button with it.
             <div
@@ -77,7 +83,8 @@ it("opens from nothing to the card's height, and folds back to nothing once it g
     )?.offsetHeight;
   });
   watch.observe(document.body, { childList: true, subtree: true });
-  const screen = await renderInBrowser(<Column cards={[{ id: "a" }]} />);
+  const screen = await renderInBrowser(<Column cards={[]} />);
+  await screen.rerender(<Column cards={[{ id: "a" }]} />);
   watch.disconnect();
   const dock = dockOf(screen.container);
   expect(first).toBe(0);
@@ -96,6 +103,31 @@ it("opens from nothing to the card's height, and folds back to nothing once it g
   await expect
     .poll(() => screen.container.querySelector("[data-composer-dock]"))
     .toBeNull();
+});
+
+it("draws a card open from its first frame when it is in the first answer, and opens the one after it", async () => {
+  const drawn: number[] = [];
+  const watch = new MutationObserver(() => {
+    const dock = document.querySelector<HTMLElement>("[data-composer-dock]");
+    if (dock) {
+      drawn.push(dock.offsetHeight);
+    }
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+  const screen = await renderInBrowser(
+    <Column cards={[]} isAnswered={false} />,
+  );
+  await screen.rerender(<Column cards={[{ id: "a" }]} isAnswered />);
+  expect(drawn[0]).toBe(96);
+
+  await screen.rerender(<Column cards={[]} isAnswered />);
+  await expect
+    .poll(() => screen.container.querySelector("[data-composer-dock]"))
+    .toBeNull();
+  drawn.length = 0;
+  await screen.rerender(<Column cards={[{ id: "b" }]} isAnswered />);
+  watch.disconnect();
+  expect(drawn[0]).toBe(0);
 });
 
 it("hands the keyboard in a card that goes to the card that takes its place", async () => {

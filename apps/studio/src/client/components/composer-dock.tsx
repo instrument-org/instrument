@@ -15,22 +15,40 @@ const FOLD_MS = FOLD_TRANSITION.duration * 1000;
 const FOLD_EASE = `cubic-bezier(${FOLD_TRANSITION.ease.join(", ")})`;
 
 /**
+ * How a docked card comes up: it rises in the way a message arrives in the
+ * chat above it. One the dock had from the start is just there.
+ */
+export const DOCKED_CARD_ENTRY =
+  "relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 in-data-dock-still:animate-none motion-reduce:animate-none";
+
+/**
  * The card a chat waits on the person with, docked above its reply box: the
  * first of what is open (`first`), drawn by `children`. It opens from nothing
  * to its height and, once nothing is left open, folds back to nothing,
  * holding the last card as it was meanwhile (`isLeaving`), on the fold's own
  * curve, so the transcript above it moves with it a frame at a time rather
- * than jumping. The keyboard in a card that goes moves on to the card that
+ * than jumping. A card that was open before the chat was (up as the dock
+ * mounts, or in the first answer to what is open, `isAnswered`) is drawn open
+ * from its first frame. The keyboard in a card that goes moves on to the card that
  * takes its place, or to the reply box once none does.
  */
 export function ComposerDock<Card extends { id: string }>({
   children,
   first,
+  isAnswered = true,
 }: {
   children: (card: Card, isLeaving: boolean) => ReactNode;
   first: Card | undefined;
+  /** Whether what is open is known yet, for a `first` read from a query. */
+  isAnswered?: boolean;
 }) {
   const [shown, setShown] = useState(first);
+  // The card up in the first answer: undefined until there is one, null when
+  // it had none.
+  const [stillId, setStillId] = useState<null | string>();
+  if (isAnswered && stillId === undefined) {
+    setStillId(first?.id ?? null);
+  }
   const [leaving, setLeaving] = useState<Card>();
   if (first?.id !== shown?.id) {
     setShown(first);
@@ -53,7 +71,11 @@ export function ComposerDock<Card extends { id: string }>({
   }
   const isLeaving = first === undefined;
   return (
-    <DockFold cardId={card.id} isLeaving={isLeaving}>
+    <DockFold
+      cardId={card.id}
+      isLeaving={isLeaving}
+      isStill={card.id === stillId}
+    >
       {children(card, isLeaving)}
     </DockFold>
   );
@@ -64,14 +86,17 @@ function DockFold({
   cardId,
   children,
   isLeaving,
+  isStill,
 }: {
   cardId: string;
   children: ReactNode;
   isLeaving: boolean;
+  /** The card was up before the dock was, so it is drawn open at once. */
+  isStill: boolean;
 }) {
   // Drawn closed for a frame, so the height it opens to is transitioned to.
-  const [isOpened, setIsOpened] = useState(false);
-  const [isSettled, setIsSettled] = useState(false);
+  const [isOpened, setIsOpened] = useState(isStill);
+  const [isSettled, setIsSettled] = useState(isStill);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
@@ -160,6 +185,7 @@ function DockFold({
         isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0",
       )}
       data-composer-dock=""
+      data-dock-still={isStill ? "" : undefined}
       inert={isLeaving}
       onBlur={(event) => {
         const left = event.target;

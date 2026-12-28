@@ -1607,6 +1607,8 @@ const loadMath = () =>
     import("katex/dist/katex.min.css"),
   ]);
 
+// Formatting added here is also taken off where text is shown plain:
+// `stripMarkdown`, held to this renderer by `markdown-plain-text.test.tsx`.
 const baseRemarkPlugins: RemarkPluginList = [
   remarkGfmDoubleTilde,
   // Bold and italics that end on Chinese, Japanese or Korean

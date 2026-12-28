@@ -62,7 +62,7 @@ import { ChatLine, ChatLineIcon } from "./chat-line";
 import { WarningMark } from "./warning-mark";
 import { PrintAskCard } from "./print-ask-card";
 import { BashCommandPreview } from "./message-part/bash-command-section";
-import { ComposerDock } from "./composer-dock";
+import { ComposerDock, DOCKED_CARD_ENTRY } from "./composer-dock";
 import { CopyButton } from "./copy-button";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { Button } from "./ui/button";
@@ -71,10 +71,6 @@ import { Delayed } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { withoutWww } from "@instrument-org/shared";
-
-/** How a card comes up: it rises in the way a message arrives in the chat above it. */
-const CARD_ENTRY =
-  "relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none";
 
 type Decision =
   | "allowed"
@@ -204,7 +200,7 @@ export function PermissionAsksFoot({
     (a, b) => Number(answerableHere(b)) - Number(answerableHere(a)),
   );
   return (
-    <ComposerDock first={asks?.[0]}>
+    <ComposerDock first={asks?.[0]} isAnswered={asks !== undefined}>
       {(first, isLeaving) => {
         // The last card, held as it folds away, is the whole stack.
         const stack = isLeaving || !asks ? [first] : asks;
@@ -433,7 +429,7 @@ function PermissionAskCard({
   }
 
   return (
-    <ChatBox className={CARD_ENTRY} isWide>
+    <ChatBox className={DOCKED_CARD_ENTRY} isWide>
       <ChatBoxHead
         end={stackControls}
         title={
@@ -849,7 +845,7 @@ function PickAskCard({
     declineAll.isPending || dismiss.isPending || chooseFiles.isPending;
   const title = `Choose ${ask.what}`;
   return (
-    <ChatBox className={CARD_ENTRY} data-pick-ask={ask.id} isWide>
+    <ChatBox className={DOCKED_CARD_ENTRY} data-pick-ask={ask.id} isWide>
       <ChatBoxHead
         end={
           <StackControls
@@ -943,7 +939,7 @@ function AdminAskCard({
   const handCommand = commandByHand(ask.target);
   const shown = runningByHand ? handCommand : ask.target;
   return (
-    <ChatBox className={CARD_ENTRY} data-admin-ask={ask.id} isWide>
+    <ChatBox className={DOCKED_CARD_ENTRY} data-admin-ask={ask.id} isWide>
       <ChatBoxHead
         end={stackControls}
         icon={<ShieldCheckIcon />}
@@ -1186,7 +1182,7 @@ function PageWaitCard({
     return (
       <ChatBox
         className={cn(
-          CARD_ENTRY,
+          DOCKED_CARD_ENTRY,
           "grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] gap-x-3.5 gap-y-2",
         )}
         isWide
@@ -1257,7 +1253,7 @@ function PageWaitCard({
     );
   }
   return (
-    <ChatBox className={CARD_ENTRY} isWide>
+    <ChatBox className={DOCKED_CARD_ENTRY} isWide>
       <button
         className="block w-full rounded-lg text-left"
         data-page-wait={ask.target}

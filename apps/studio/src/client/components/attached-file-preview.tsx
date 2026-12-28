@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import { type OpenTarget } from "@/shared/open-target";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 
@@ -11,6 +13,7 @@ import { Badge } from "./ui/badge";
  * mark, or the file's type, and its name. Pressed, a picture opens large.
  */
 export function AttachedFilePreview({
+  buttonRef,
   filename,
   hostPath,
   isSelected,
@@ -20,6 +23,8 @@ export function AttachedFilePreview({
   size,
   url,
 }: {
+  /** The chip's own button (`AttachedItemPreview`). */
+  buttonRef?: Ref<HTMLButtonElement>;
   filename: string;
   /** Where it is on disk, which dragging it out of the window carries; none for words pasted in. */
   hostPath?: string;
@@ -34,6 +39,7 @@ export function AttachedFilePreview({
   const isImage = mimeType?.startsWith("image/") === true && Boolean(url);
   return (
     <AttachedItemPreview
+      buttonRef={buttonRef}
       extension
       icon={
         isImage && url ? (

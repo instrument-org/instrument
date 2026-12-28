@@ -93,6 +93,21 @@ let drawnPicture: DrawnPicture | null = null;
 /** Whether the picture stepped from had the keyboard, for the one stepped to. */
 let isKeyboardCarried = false;
 
+/**
+ * Whether the keyboard is in a picture, or on the file's frame around it,
+ * which has it from the file opening until the picture is drawn, and after a
+ * press on a step with nowhere left to go.
+ */
+function hasKeyboard(viewport: HTMLElement | null): boolean {
+  const place = document.activeElement;
+  return (
+    viewport !== null &&
+    place !== null &&
+    place !== document.body &&
+    (viewport.contains(place) || place.contains(viewport))
+  );
+}
+
 /** The picture a viewer mounting for `src` keeps on screen until its own is decoded. */
 function heldPictureFor(
   src: string,
@@ -191,8 +206,7 @@ export function ImageViewer({
   const carryKeyboard = (step: (() => void) | undefined) =>
     step &&
     (() => {
-      isKeyboardCarried =
-        viewportRef.current?.contains(document.activeElement) === true;
+      isKeyboardCarried = hasKeyboard(viewportRef.current);
       step();
     });
   const steps = givenSteps && {
@@ -213,7 +227,6 @@ export function ImageViewer({
     }
     const onKeyDown = (event: KeyboardEvent) => {
       const isBack = event.key === "ArrowLeft";
-      const place = document.activeElement;
       if (
         (!isBack && event.key !== "ArrowRight") ||
         event.defaultPrevented ||
@@ -222,8 +235,7 @@ export function ImageViewer({
         event.altKey ||
         event.shiftKey ||
         canPan ||
-        !place ||
-        !viewportRef.current?.contains(place)
+        !hasKeyboard(viewportRef.current)
       ) {
         return;
       }
@@ -408,7 +420,7 @@ function ImageBar({
     });
   return (
     <div
-      className="flex h-10 shrink-0 items-center gap-2 border-t border-border/60 bg-background px-3"
+      className="@container/picture-bar flex h-10 shrink-0 items-center gap-2 border-t border-border/60 bg-background px-3"
       data-picture-keys
       ref={answerChords}
     >
@@ -422,7 +434,12 @@ function ImageBar({
           >
             <CaretLeftIcon className="size-4" />
           </BarButton>
-          <span className="px-0.5 text-xs text-foreground tabular-nums">
+          {/* As wide at every step, so the arrow after it stays under the
+              pointer: two numbers of the count's digits and the word between. */}
+          <span
+            className="px-0.5 text-center text-xs text-foreground tabular-nums"
+            style={{ minWidth: `${String(steps.count).length * 2 + 4}ch` }}
+          >
             {steps.at} of {steps.count}
           </span>
           <BarButton
@@ -450,7 +467,12 @@ function ImageBar({
             <MagnifyingGlassMinusIcon className="size-4" />
           </BarButton>
           <SliderPrimitive.Root
-            className="relative mx-1 flex h-5 w-32 touch-none items-center select-none"
+            className={cn(
+              "relative mx-1 flex h-5 w-32 touch-none items-center select-none",
+              // A narrow side has no room for it beside the steps; the
+              // buttons and the menu zoom without it.
+              steps && "hidden @lg/picture-bar:flex",
+            )}
             max={SLIDER_STEPS}
             min={0}
             onValueChange={([value = 0]) => {

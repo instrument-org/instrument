@@ -8,9 +8,11 @@ import { useSyncExternalStore } from "react";
  * shown (`useIsChatPictureShown`) and brings it back into view when a step
  * lands on one scrolled away.
  *
- * A chat's pictures are the cards it has drawn: those in the turns it has
- * loaded, of the versions of edited messages it shows. Nothing is read to
- * find more. Videos are not among them, since their arrows seek.
+ * A chat's pictures are those it has drawn, a reply's cards, the chips of a
+ * sent message and an opened image step's alike (`useChatPicture`): those in
+ * the turns it has loaded, of the versions of edited messages it shows.
+ * Nothing is read to find more. Videos are not among them, since their arrows
+ * seek.
  */
 interface ChatPicture {
   /** Brings the card, or the row it was in, back into view in its transcript. */
@@ -191,10 +193,13 @@ export function useChatPictures(chatId: ChatId | undefined): readonly string[] {
 /** Whether a tab beside the chat shows this picture of it. */
 export function useIsChatPictureShown(
   chatId: ChatId | undefined,
-  hostPath: string,
+  hostPath: string | undefined,
 ): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => chatId !== undefined && shown.get(chatId) === hostPath,
+    () =>
+      chatId !== undefined &&
+      hostPath !== undefined &&
+      shown.get(chatId) === hostPath,
   );
 }

@@ -232,7 +232,7 @@ export {
 export { isInWorkspacePath } from "./lib/workspace-relative-path";
 export { FileUpload } from "./schemas/file-upload";
 export { MountedFolder } from "./schemas/mounted-folder";
-export { RelativePathSchema } from "./schemas/paths";
+export { AbsolutePathSchema, RelativePathSchema } from "./schemas/paths";
 export { type SessionMessage } from "./schemas/session/message";
 export {
   type BookmarkAsk,

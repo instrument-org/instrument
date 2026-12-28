@@ -137,10 +137,10 @@ const BADGE_META = {
 >;
 
 export function UpdateStatusIndicator() {
-  const { data: updateState } = useQuery(
+  const { data: updateState, isPending: isStatePending } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
   );
-  const { data: stuckBuild } = useQuery(
+  const { data: stuckBuild, isPending: isStuckPending } = useQuery(
     rpcClient.notices.live.stuckBuild.experimental_liveOptions(),
   );
   const { restart, restarting } = useRestartToUpdate(updateState?.type);
@@ -225,6 +225,11 @@ export function UpdateStatusIndicator() {
   const visibleBadge: null | UpdateStatusBadgeState =
     statusBadge ?? (stuckBuild && !onItsWay ? { type: "cant-update" } : null);
 
+  // Mounted with its answer, so what was up before it is drawn as it stands
+  // and only a later change moves.
+  if (isStatePending || isStuckPending) {
+    return null;
+  }
   return (
     <AnimatePresence initial={false} mode="wait">
       {visibleBadge && (

@@ -41,6 +41,16 @@ it.each([
     why: "a mark against the first word stays",
   },
   {
+    paste: `## Plan\n\n- **Fly** to [Oslo](https://example.com/oslo)${lines(12)}`,
+    says: "Plan Fly to Oslo more more more… · 15 lines",
+    why: "words without their Markdown marks",
+  },
+  {
+    paste: `def run(*args, **kwargs):${lines(12)}`,
+    says: "def run(*args, **kwargs): more… · 13 lines",
+    why: "stars in code that enclose nothing stay",
+  },
+  {
     paste: `Привет, это письмо о новой смете и сроках${lines(12)}`,
     says: "Привет, это письмо о новой смете… · 13 lines",
     why: "words in any script",

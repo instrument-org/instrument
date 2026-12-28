@@ -52,11 +52,11 @@ import { PlaceItems } from "./place-items";
 import { useBookmarkEdits } from "./bookmark-edits";
 
 /** Whether the bookmarks bar shows beyond a new tab, a preference of the workspace's: only once it is turned on. */
-export function useShowsBookmarksBar() {
+export function useShowsBookmarksBar(): boolean | undefined {
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
-  return preferences?.showBookmarksBar === true;
+  return preferences && preferences.showBookmarksBar === true;
 }
 
 /**
@@ -70,7 +70,7 @@ export function ShowBookmarksBarItem() {
   );
   return (
     <ContextMenuCheckboxItem
-      checked={isShown}
+      checked={isShown === true}
       onCheckedChange={(enabled) => {
         setShown.mutate({ enabled });
       }}

@@ -201,6 +201,7 @@ import { setArchived, trashChat } from "../window/chat-actions";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
+import { useChatTasks } from "../window/child-tasks-query";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -594,7 +595,7 @@ export function ChatConversation({
   const { data: modelsData } = useModelList();
   // What the person might send next, offered under the chat's last reply
   // once the chat is at rest.
-  const { data: nextMessages } = useQuery(
+  const { data: nextMessages, isPending: isNextPending } = useQuery(
     rpcClient.workspace.chats.live.nextMessages.experimental_liveOptions({
       input: { id },
     }),
@@ -686,15 +687,22 @@ export function ChatConversation({
     }
   }, [isSentStored]);
   const messageError = messagesQuery.error;
-  // The line at a reopened chat's end stands under its last reply, which it
-  // would push up by coming a moment later.
+  // What stands under a chat's last reply (its suggested next messages, the
+  // line reopening its tabs, the cards over the reply box) would push it up by
+  // coming a moment later, and a finished task reads as starting until the
+  // chat's tasks are in.
   const { isPending: isLeftOpenPending } = useQuery(leftOpenOptions(chatId));
-  const isHeldForLeftOpen = useFirstDrawHold({
-    applies: !isChatAlive && !isAgentAlive && sentPrompt === undefined,
-    isAnswered: !isLeftOpenPending,
+  const { isPending: isTasksPending } = useChatTasks(chatId);
+  const isHeldForRest = useFirstDrawHold({
+    applies: sentPrompt === undefined,
+    isAnswered:
+      !isLeftOpenPending &&
+      !isNextPending &&
+      !isTasksPending &&
+      questionDock.isAnswered,
     isReady: messagesQuery.data !== undefined,
   });
-  const isLoadingMessages = messagesQuery.isLoading || isHeldForLeftOpen;
+  const isLoadingMessages = messagesQuery.isLoading || isHeldForRest;
   const refetch = messagesQuery.refetch;
 
   // The live session takes over following the transcript as soon as it reports
@@ -1414,6 +1422,11 @@ export function ChatConversation({
     !messages.some((message) => message.id === editingMessage)
       ? (nextMessages ?? NO_NEXT_STEPS)
       : NO_NEXT_STEPS;
+  // The suggestions the chat opened with, which are drawn as they stand.
+  const [openedWith, setOpenedWith] = useState<readonly string[]>();
+  if (openedWith === undefined && nextMessages !== undefined) {
+    setOpenedWith(nextMessages);
+  }
   const firstNextStep = nextSteps[0];
   /**
    * Sends a suggested message as the person's own, or the one a card's
@@ -2080,6 +2093,7 @@ export function ChatConversation({
   const nextStepsShown = {
     isBoxEmpty,
     isChordHere: isNextStepChordHere,
+    isStill: nextSteps === openedWith,
     lines: nextSteps,
     onSend: pressNextStep,
   };

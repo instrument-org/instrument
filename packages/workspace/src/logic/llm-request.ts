@@ -61,7 +61,6 @@ import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { turnNoteFor } from "../lib/turn-note";
 import { turnRequest } from "../lib/turn-request";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { report } from "../lib/reporter";
 import { aiGatewayFetch } from "./ai-gateway-fetch";
 import { SessionMessage } from "../schemas/session/message";
@@ -321,12 +320,12 @@ export const llmRequestLogic = fromPromise<
     // Asked with what the turn's own request is sent with, so the summary
     // reads the request's prefix from the provider's cache.
     summarize: async (messages) => {
-      const workspaceConfig = getWorkspaceConfig();
+      const { models } = input.services;
       const fetched = await fetchAISDKModel({
         captureException: report,
-        configs: workspaceConfig.getAIProviderConfigs(),
-        modelCache: workspaceConfig.modelCache,
-        modelRoutes: workspaceConfig.modelRoutes,
+        configs: models.getAIProviderConfigs(),
+        modelCache: models.modelCache,
+        modelRoutes: models.modelRoutes,
         gatewayFetch: aiGatewayFetch,
         modelURI: input.model.uri,
       });
@@ -349,7 +348,7 @@ export const llmRequestLogic = fromPromise<
         signal,
         activity: {
           connection: connectionFor(
-            workspaceConfig.getAIProviderConfigs(),
+            models.getAIProviderConfigs(),
             input.model.params.providerConfigId,
           ),
           chatId: input.chatId,
@@ -548,18 +547,18 @@ export const llmRequestLogic = fromPromise<
 
   try {
     // Fetch AI SDK model at the last moment before making the LLM request
-    const workspaceConfig = getWorkspaceConfig();
+    const { models } = input.services;
     const aiSDKModelResult = await fetchAISDKModel({
       captureException: report,
-      configs: workspaceConfig.getAIProviderConfigs(),
+      configs: models.getAIProviderConfigs(),
       // Bytes arriving start the chunk timeout over, so a request a provider
       // holds in its queue, sending only keep-alive comments, is not aborted
       // as one that went quiet.
       gatewayFetch: fetchWithActivity(() => {
         input.self.send({ type: "llmRequest.chunkReceived" });
       }, aiGatewayFetch),
-      modelCache: workspaceConfig.modelCache,
-      modelRoutes: workspaceConfig.modelRoutes,
+      modelCache: models.modelCache,
+      modelRoutes: models.modelRoutes,
       modelURI: input.model.uri,
     });
 
@@ -625,7 +624,7 @@ export const llmRequestLogic = fromPromise<
       providerOptions: request.providerOptions,
       telemetry: activityTelemetry({
         connection: connectionFor(
-          workspaceConfig.getAIProviderConfigs(),
+          models.getAIProviderConfigs(),
           input.model.params.providerConfigId,
         ),
         chatId: input.chatId,
@@ -768,8 +767,8 @@ export const llmRequestLogic = fromPromise<
             assistantMessage.metadata.modelIdServed = part.response.modelId;
             assistantMessage.metadata.aiGatewayModelServed =
               findCachedModelByProviderId({
-                configs: workspaceConfig.getAIProviderConfigs(),
-                modelCache: workspaceConfig.modelCache,
+                configs: models.getAIProviderConfigs(),
+                modelCache: models.modelCache,
                 providerConfigId: input.model.params.providerConfigId,
                 providerId: part.response.modelId,
               });

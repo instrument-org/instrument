@@ -27,6 +27,7 @@ import { ensureChat } from "./chat-records";
 import { chatById, listChats, renameChat, setChatProject } from "./chats";
 import { createProject } from "./projects";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const workspace = recordingWorkspace();
 
@@ -137,7 +138,12 @@ describe("branchChat", () => {
   it("copies the conversation up to the reply and ends it with the note", async () => {
     const { chatId, reply } = await pricingChat("Help desk pricing");
 
-    const branch = await branchChat({ chatId, upTo: reply.id, workspace });
+    const branch = await branchChat({
+      chatId,
+      models: NO_MODELS,
+      upTo: reply.id,
+      workspace,
+    });
 
     expect((await chatById(workspace, branch))?.title).toBe(
       "Help desk pricing 2",
@@ -167,7 +173,7 @@ describe("branchChat", () => {
     const { chatId, reply } = await pricingChat("Quiet dishwashers");
     const before = await conversationOf(chatId);
 
-    await branchChat({ chatId, upTo: reply.id, workspace });
+    await branchChat({ chatId, models: NO_MODELS, upTo: reply.id, workspace });
 
     expect(await conversationOf(chatId)).toBe(before);
   });
@@ -191,10 +197,15 @@ describe("branchChat", () => {
       grants: [grant],
     }));
 
-    const branch = await branchChat({ chatId, upTo: reply.id, workspace });
+    const branch = await branchChat({
+      chatId,
+      models: NO_MODELS,
+      upTo: reply.id,
+      workspace,
+    });
 
     expect((await chatById(workspace, branch))?.project).toBe(project.id);
-    expect(await chatModelURI(branch)).toBe(model);
+    expect(await chatModelURI(NO_MODELS, branch)).toBe(model);
     expect((await readChatPermissions(branch)).grants).toEqual([grant]);
     await expect(
       fs.readFile(
@@ -222,7 +233,12 @@ describe("branchChat", () => {
     await fs.mkdir(path.dirname(notes), { recursive: true });
     await fs.writeFile(notes, "Compare at 10 and 25 agents.");
 
-    const branch = await branchChat({ chatId, upTo: reply.id, workspace });
+    const branch = await branchChat({
+      chatId,
+      models: NO_MODELS,
+      upTo: reply.id,
+      workspace,
+    });
     const branchSession = sessionOfChat(branch);
     if (branchSession === undefined) {
       throw new Error(`${branch} has no session`);
@@ -256,7 +272,7 @@ describe("branchChat", () => {
       );
 
     await expect(
-      branchChat({ chatId, upTo: reply.id, workspace }),
+      branchChat({ chatId, models: NO_MODELS, upTo: reply.id, workspace }),
     ).rejects.toThrow("The disk is full");
     spy.mockRestore();
 
@@ -269,7 +285,12 @@ describe("branchChat", () => {
     const { chatId } = await pricingChat("Renewals");
 
     await expect(
-      branchChat({ chatId, upTo: StoreId.newMessageId(), workspace }),
+      branchChat({
+        chatId,
+        models: NO_MODELS,
+        upTo: StoreId.newMessageId(),
+        workspace,
+      }),
     ).rejects.toThrow(/has no message/);
   });
 });

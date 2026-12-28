@@ -9,7 +9,9 @@ import { base } from "../../../rpc/base";
 export const chatInfo = {
   chatModelURI: base
     .input(type<{ chatId: ChatId }>())
-    .handler(({ input }) => chatModelURI(input.chatId)),
+    .handler(({ context, input }) =>
+      chatModelURI(context.services.models, input.chatId),
+    ),
   chatStartedWithApp: base
     .input(type<{ chatId: ChatId }>())
     .handler(({ input }) => chatStartedWithApp(input.chatId)),

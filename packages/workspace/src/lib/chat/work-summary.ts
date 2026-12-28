@@ -22,9 +22,9 @@ import {
 import { imageModelName } from "../transcript/image-models";
 import { type ActivityRow, type Turn, turnsOf } from "../transcript/turns-of";
 import { withoutInlineThinking } from "../without-inline-thinking";
-import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { type WorkspaceServices } from "../workspace-services";
+import { type ModelAccess } from "../model-access/model-access";
 
 const WORK_SUMMARY_INSTRUCTION = `This message is from ${APP_NAME}, not the person, and they will not see it. Don't reply to them or use any tool.
 
@@ -226,9 +226,11 @@ export function summaryFrom(answer: string): string | undefined {
 
 async function summarize({
   chatId,
+  models,
   sessionId,
 }: {
   chatId: ChatId;
+  models: ModelAccess;
   sessionId: StoreId.Session;
 }): Promise<void> {
   const transcript = await ChatReads.transcript({ chatId, sessionId });
@@ -257,12 +259,11 @@ async function summarize({
         : [],
     ),
   );
-  const workspaceConfig = getWorkspaceConfig();
   const aiSDKModel = await fetchAISDKModel({
     captureException: report,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI: model.uri,
     gatewayFetch: aiGatewayFetch,
   });
@@ -283,7 +284,7 @@ async function summarize({
     telemetry: activityTelemetry({
       chatId,
       connection: connectionFor(
-        workspaceConfig.getAIProviderConfigs(),
+        models.getAIProviderConfigs(),
         model.params.providerConfigId,
       ),
       purpose: "work-summary",
@@ -318,13 +319,15 @@ async function summarize({
  * Worked row says how long the work took, so a call that fails costs the
  * person nothing. One session's call never holds another's.
  */
-export function startWorkSummaries(_services: WorkspaceServices): void {
+export function startWorkSummaries({ models }: WorkspaceServices): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     if (notice) {
       return;
     }
-    void summarize({ chatId: id, sessionId }).catch((error: unknown) => {
-      report(error, { area: "work-summary" });
-    });
+    void summarize({ chatId: id, models, sessionId }).catch(
+      (error: unknown) => {
+        report(error, { area: "work-summary" });
+      },
+    );
   });
 }

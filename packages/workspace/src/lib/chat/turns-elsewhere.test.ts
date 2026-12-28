@@ -28,7 +28,7 @@ import { chatDir, forgetChatFolders } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type ModelAccess } from "../model-access/model-access";
 import {
   type AskActions,
   answerAsksAgain,
@@ -60,6 +60,7 @@ import { saveNote } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -578,6 +579,7 @@ describe("a turn asked of this computer", () => {
 
     await askActionsFor(
       createMockServices({
+        models: NO_MODELS,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,
@@ -611,20 +613,21 @@ describe("a turn asked of this computer", () => {
   });
 
   it("runs on this computer's default model when the ask names none, or one it lacks", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const models: ModelAccess = {
+      ...NO_MODELS,
       defaultModelURI: () =>
         Promise.resolve(
           AIGatewayModelURI.Schema.parse(
             "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
           ),
         ),
-    });
+    };
     // The model is read without the actor.
     const workspaceRef = {} as unknown as Workspace;
 
     const { turnModel } = askActionsFor(
       createMockServices({
+        models,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,
@@ -672,6 +675,7 @@ describe("a turn asked of this computer", () => {
       message,
       model: RUNNABLE,
       services: createMockServices({
+        models: NO_MODELS,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,
@@ -816,6 +820,7 @@ describe("a stop naming the message whose turn it stops", () => {
 
     await askActionsFor(
       createMockServices({
+        models: NO_MODELS,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,
@@ -1076,6 +1081,7 @@ describe("a turn this computer asked of another", () => {
       await runAskedTurnHere({
         chatId: chat.chatId,
         services: createMockServices({
+          models: NO_MODELS,
           personData: {},
           preferences: PERSON_ALLOWS,
           browser,
@@ -1118,6 +1124,7 @@ describe("a turn this computer asked of another", () => {
       runAskedTurnHere({
         chatId: chat.chatId,
         services: createMockServices({
+          models: NO_MODELS,
           personData: {},
           preferences: PERSON_ALLOWS,
           browser,
@@ -1129,6 +1136,7 @@ describe("a turn this computer asked of another", () => {
       runAskedTurnHere({
         chatId: chat.chatId,
         services: createMockServices({
+          models: NO_MODELS,
           personData: {},
           preferences: PERSON_ALLOWS,
           browser,

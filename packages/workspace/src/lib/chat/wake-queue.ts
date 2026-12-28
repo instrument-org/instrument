@@ -17,7 +17,6 @@ import { recordChanged } from "../record-changes";
 import { ownHistory } from "../records/fold";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { ChatReads } from "../chat-reads";
-import { getWorkspaceConfig } from "../workspace-config";
 import { findModel } from "../model-access/find-model";
 import { report } from "../reporter";
 import { layoutParts } from "../group-layout-parts";
@@ -27,6 +26,7 @@ import { openQuestions } from "./open-asks";
 import { turnsElsewhereOver } from "./open-elsewhere";
 import { type WorkspaceServices } from "../workspace-services";
 import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * The parts the app writes that start a session's turn: all it authors but
@@ -373,8 +373,9 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     return;
   }
   const release = countOnItsWay(chatId);
+  const { models } = wake.services;
   try {
-    const modelRead = await readChatModelURI(chatId);
+    const modelRead = await readChatModelURI(models, chatId);
     const message = await saveNote(chatId, sessionId, part, {
       services: wake.services,
     });
@@ -383,7 +384,8 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     // message, or Try again on the failure written after it, carries it to
     // the agent.
     const model = await wakeModel(
-      await wakeModelURI(chatId, sessionId, modelRead),
+      models,
+      await wakeModelURI(models, chatId, sessionId, modelRead),
     ).catch(async (error: unknown) => {
       await saveFailedTurn(wake.services.workspace, chatId, sessionId, error, {
         after: message.id,
@@ -609,6 +611,7 @@ export async function saveFailedTurn(
  * so, rather than both reading as no model chosen.
  */
 async function wakeModelURI(
+  models: ModelAccess,
   chatId: ChatId,
   sessionId: StoreId.Session,
   first: Awaited<ReturnType<typeof readChatModelURI>>,
@@ -621,7 +624,7 @@ async function wakeModelURI(
       break;
     }
     await sleep(delayMs);
-    read = await readChatModelURI(chatId);
+    read = await readChatModelURI(models, chatId);
   }
   if (read.isErr()) {
     return {
@@ -670,13 +673,15 @@ async function lastModelOf(
  * catalog can leave a model out for a moment and list it again. Throws at
  * once for a chat whose model `wakeModelURI` could not settle.
  */
-async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
+async function wakeModel(
+  models: ModelAccess,
+  settled: Awaited<ReturnType<typeof wakeModelURI>>,
+) {
   if (!settled.ok) {
     throw settled.error;
   }
   const { modelURI } = settled;
-  const workspaceConfig = getWorkspaceConfig();
-  const lookUp = () => findModel(workspaceConfig, modelURI);
+  const lookUp = () => findModel(models, modelURI);
   let result = await lookUp();
   for (const delayMs of WAKE_MODEL_RETRY_DELAYS_MS) {
     if (result.ok) {

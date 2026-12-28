@@ -14,8 +14,8 @@ import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { claudeAccountsRead } from "./model-access/model-list";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
+import { type ModelAccess } from "./model-access/model-access";
 
 /**
  * The model a chat's sessions run on, its tasks' included: the one the
@@ -27,9 +27,10 @@ import { workspacePlaces } from "./workspace-places";
  * instead, so the chat goes on here on what this computer has.
  */
 export async function chatModelURI(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
-  const read = await readChatModelURI(chatId);
+  const read = await readChatModelURI(models, chatId);
   return read.isOk() ? read.value : undefined;
 }
 
@@ -39,6 +40,7 @@ export async function chatModelURI(
  * reader that says which.
  */
 export function readChatModelURI(
+  models: ModelAccess,
   chatId: ChatId,
 ): ResultAsync<
   AIGatewayModelURI.Type | undefined,
@@ -56,8 +58,8 @@ export function readChatModelURI(
     return ResultAsync.fromSafePromise(
       uri === undefined || model?.device === workspacePlaces().deviceId
         ? Promise.resolve(uri)
-        : isReachableHere(uri).then((isReachable) =>
-            isReachable ? uri : defaultModelOr(uri),
+        : isReachableHere(models, uri).then((isReachable) =>
+            isReachable ? uri : defaultModelOr(models, uri),
           ),
     );
   });
@@ -69,6 +71,7 @@ export function readChatModelURI(
  * another computer asks for.
  */
 export async function chatModelURIElsewhere(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
   const sessionId = sessionOfChat(chatId);
@@ -79,15 +82,16 @@ export async function chatModelURIElsewhere(
   const parsed = AIGatewayModelURI.Schema.safeParse(
     settings.isOk() ? settings.value.model?.value : undefined,
   );
-  return parsed.success && parsed.data !== (await chatModelURI(chatId))
+  return parsed.success && parsed.data !== (await chatModelURI(models, chatId))
     ? parsed.data
     : undefined;
 }
 
 async function defaultModelOr(
+  models: Pick<ModelAccess, "defaultModelURI">,
   uri: AIGatewayModelURI.Type,
 ): Promise<AIGatewayModelURI.Type> {
-  return (await getWorkspaceConfig().defaultModelURI?.()) ?? uri;
+  return (await models.defaultModelURI?.()) ?? uri;
 }
 
 /**
@@ -95,27 +99,28 @@ async function defaultModelOr(
  * cached. One of the model's kind with no list yet may turn out to, as may a
  * Claude account while main can't read Claude Code.
  */
-async function isReachableHere(uri: AIGatewayModelURI.Type): Promise<boolean> {
-  const config = getWorkspaceConfig();
-  const { getAIProviderConfigs, modelCache, modelRoutes } = config;
+async function isReachableHere(
+  models: ModelAccess,
+  uri: AIGatewayModelURI.Type,
+): Promise<boolean> {
   const provider = readModelURI(uri)?.provider;
   if (
     provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type &&
-    !(await claudeAccountsRead(config))
+    !(await claudeAccountsRead(models))
   ) {
     return true;
   }
-  const connections = getAIProviderConfigs();
+  const connections = models.getAIProviderConfigs();
   const lists = connections
     .filter(({ type }) => type === provider)
-    .map(({ cacheIdentifier }) => modelCache.read(cacheIdentifier));
+    .map(({ cacheIdentifier }) => models.modelCache.read(cacheIdentifier));
   return (
     lists.includes(undefined) ||
     routeModel({
       connections,
-      models: lists.flatMap((models) => models ?? []),
-      routes: modelRoutes?.read() ?? {},
-      unavailable: modelRoutes?.unavailable(),
+      models: lists.flatMap((list) => list ?? []),
+      routes: models.modelRoutes?.read() ?? {},
+      unavailable: models.modelRoutes?.unavailable(),
       uri,
     }).kind !== "none"
   );

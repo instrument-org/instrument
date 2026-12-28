@@ -10,7 +10,7 @@ import { type Actor, createActor, fromPromise, waitFor } from "xstate";
 import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
-import { type AccountPerson, type WorkspaceConfig } from "../../types";
+import { type AccountPerson } from "../../types";
 import { grantMachine, type RefreshOutcome } from "./chatgpt-grant";
 import {
   BUILT_IN_GROK_SIGN_IN_SETUP,
@@ -302,7 +302,7 @@ function getStore() {
  */
 export async function loadGrokAccounts({
   keyFiles,
-}: Pick<WorkspaceConfig, "keyFiles">): Promise<void> {
+}: Pick<ModelAccess, "keyFiles">): Promise<void> {
   await STORE.load(keyFiles);
 }
 

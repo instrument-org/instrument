@@ -25,6 +25,7 @@ import { message } from "./message";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const reached = vi.hoisted(() => ({ models: 0 }));
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -114,7 +115,9 @@ it("writes the message and asks the other computer, running nothing here", async
   expect(sent).toEqual([]);
   expect(reached.models).toBe(0);
   // The chat's next message goes there too, until the person picks again.
-  expect((await getChatInfo(chatId))._unsafeUnwrap().computer).toBe(DEVICE_B);
+  expect((await getChatInfo(NO_MODELS, chatId))._unsafeUnwrap().computer).toBe(
+    DEVICE_B,
+  );
   const messages = (
     await ChatReads.history({ chatId, sessionId })
   )._unsafeUnwrap().messages;

@@ -3,7 +3,7 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
-import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { type KeyFileRead } from "../../types";
 import { underWayUntilSettled } from "../writes-under-way";
 import {
   chatGPTAccountProviderConfigs,
@@ -11,8 +11,9 @@ import {
 } from "./chatgpt-account";
 import { grokAccountProviderConfigs, grokAccountsRead } from "./grok-account";
 import { KEYS_NOT_READ, KEYS_NOT_WRITTEN } from "./key-store";
+import { type ModelAccess } from "./model-access";
 
-type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
+type KeyFiles = NonNullable<ModelAccess["keyFiles"]>;
 
 /** The key file the saved keys are in, by its name in the keys folder. */
 const FILE = "providers";

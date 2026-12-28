@@ -19,6 +19,8 @@ import { type Role } from "../capabilities/define";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "../model-access/model-access";
 
 let apps: WorkspaceAppsConfig;
 
@@ -50,16 +52,17 @@ const GROK_PLAN = {
 
 const previous = getWorkspaceConfig();
 const plan = { signedIn: true };
+const models: ModelAccess = {
+  ...NO_MODELS,
+  getAIProviderConfigs: () => (plan.signedIn ? [GROK_PLAN] : []),
+};
 
 beforeEach(async () => {
   guide.handedOver = true;
   plan.signedIn = true;
   getXSearchModel.mockReset();
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({
-    ...previous,
-    getAIProviderConfigs: () => (plan.signedIn ? [GROK_PLAN] : []),
-  });
+  setWorkspaceConfig({ ...previous, ...models });
   knowChat(chatId);
   await seedApp("x", {
     name: "X",
@@ -156,7 +159,7 @@ async function app(args: string[], role: Role = "chat") {
   return createAppCommand({
     chatId,
     role,
-    services: createMockServices({ ...NO_APP, apps }),
+    services: createMockServices({ ...NO_APP, apps, models }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -534,7 +537,7 @@ describe("the X tools in a script", () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
       chatId,
-      services: createMockServices({ ...NO_APP, apps }),
+      services: createMockServices({ ...NO_APP, apps, models }),
       sessionId: StoreId.newSessionId(),
     });
 

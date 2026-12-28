@@ -11,12 +11,14 @@ import {
   keyConnections,
   loadProviderConnections,
 } from "../../lib/model-access/provider-connections";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
-import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { type KeyFileRead } from "../../types";
 import { type WorkspaceRPCContext } from "../base";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { providerConfig } from "./provider-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "../../lib/model-access/model-access";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
 
 const mocks = vi.hoisted(() => ({
   forgetMediaModelsOf: vi.fn(() => Promise.resolve()),
@@ -48,7 +50,10 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   verifyAPIKey: mocks.verifyAPIKey,
 }));
 
-const key = (id: string, type = "openai") => ({
+const key = (
+  id: string,
+  type: AIGatewayProviderConfig.Type["type"] = "openai",
+) => ({
   apiKey: "key",
   cacheIdentifier: id,
   id: AIProviderConfigIdSchema.parse(id),
@@ -63,7 +68,7 @@ const file = {
   text: undefined as string | undefined,
 };
 
-const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+const keyFiles: NonNullable<ModelAccess["keyFiles"]> = {
   canSave: () => Promise.resolve(file.canSave),
   read: (): Promise<KeyFileRead> =>
     Promise.resolve(
@@ -79,16 +84,18 @@ const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
 
 // The workspace itself is never reached on these paths.
 const context = {
-  services: createMockServices({ apps: createMemoryAppsConfig() }),
-  workspaceConfig: {
-    ...getWorkspaceConfig(),
-    allAIProviderConfigs: () => [grokAccount, ...keyConnections()],
-    getAIProviderConfigs: () =>
-      [grokAccount, ...keyConnections()].filter(
-        ({ id }) => !disabledConnectionIds().has(id),
-      ),
-    keyFiles,
-  } as WorkspaceConfig,
+  services: createMockServices({
+    apps: createMemoryAppsConfig(),
+    models: {
+      ...NO_MODELS,
+      allAIProviderConfigs: () => [grokAccount, ...keyConnections()],
+      getAIProviderConfigs: () =>
+        [grokAccount, ...keyConnections()].filter(
+          ({ id }) => !disabledConnectionIds().has(id),
+        ),
+      keyFiles,
+    },
+  }),
 } as WorkspaceRPCContext;
 
 /** The keys as main last sealed them. */

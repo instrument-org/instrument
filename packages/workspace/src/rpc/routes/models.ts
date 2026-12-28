@@ -64,7 +64,7 @@ function followReports() {
 /** Every connection's chat models, fetched or cached. */
 const list = base
   .output(ModelListSchema)
-  .handler(({ context }) => listModels(context.workspaceConfig));
+  .handler(({ context }) => listModels(context.services.models));
 
 /** The default model, read again whenever what it is worked out from changes. */
 function liveDefault(read: () => Promise<AIGatewayModelURI.Type | undefined>) {
@@ -149,8 +149,8 @@ const live = {
     const changes = [publisher.subscribe("models.changed", { signal })];
     // Even the list as last listed leaves out a Claude account's models
     // until its status is known.
-    await claudeStatusKnown(context.workspaceConfig);
-    const cached = cachedModelList(context.workspaceConfig);
+    await claudeStatusKnown(context.services.models);
+    const cached = cachedModelList(context.services.models);
     if (cached) {
       yield cached;
     }
@@ -158,12 +158,12 @@ const live = {
     for await (const _ of liveRead({ changes, read: () => null })) {
       const known = isFirst
         ? undefined
-        : cachedModelList(context.workspaceConfig);
+        : cachedModelList(context.services.models);
       isFirst = false;
       if (known?.connections.some(({ isLoading }) => isLoading)) {
         yield known;
       }
-      yield await listModels(context.workspaceConfig);
+      yield await listModels(context.services.models);
     }
   }),
 };
@@ -259,12 +259,12 @@ const ImageModelListSchema = mediaModelListSchema(AIGatewayImageModel.Schema);
 export const imageModels = {
   list: base
     .output(ImageModelListSchema)
-    .handler(({ context }) => imageModelsOf(context.workspaceConfig).list()),
+    .handler(({ context }) => imageModelsOf(context.services.models).list()),
   live: {
     list: base
       .output(eventIterator(ImageModelListSchema))
       .handler(({ context, signal }) =>
-        liveMediaModels(imageModelsOf(context.workspaceConfig), signal),
+        liveMediaModels(imageModelsOf(context.services.models), signal),
       ),
     modelURI: imageModel.modelURI,
     reset: imageModel.reset,
@@ -278,12 +278,12 @@ const VideoModelListSchema = mediaModelListSchema(AIGatewayVideoModel.Schema);
 export const videoModels = {
   list: base
     .output(VideoModelListSchema)
-    .handler(({ context }) => videoModelsOf(context.workspaceConfig).list()),
+    .handler(({ context }) => videoModelsOf(context.services.models).list()),
   live: {
     list: base
       .output(eventIterator(VideoModelListSchema))
       .handler(({ context, signal }) =>
-        liveMediaModels(videoModelsOf(context.workspaceConfig), signal),
+        liveMediaModels(videoModelsOf(context.services.models), signal),
       ),
     modelURI: videoModel.modelURI,
     reset: videoModel.reset,

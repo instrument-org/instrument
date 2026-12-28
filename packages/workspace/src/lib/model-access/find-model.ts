@@ -3,8 +3,8 @@ import { readModelURI } from "@instrument-org/ai-gateway/client";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 
-import { type WorkspaceConfig } from "../../types";
 import { report } from "../reporter";
+import { type ModelAccess } from "./model-access";
 import { claudeAccountsRead } from "./model-list";
 
 /**
@@ -14,8 +14,8 @@ import { claudeAccountsRead } from "./model-list";
  * that there is no such connection.
  */
 export async function findModel(
-  config: Pick<
-    WorkspaceConfig,
+  access: Pick<
+    ModelAccess,
     "claudeAccount" | "getAIProviderConfigs" | "modelCache" | "modelRoutes"
   >,
   modelURI: AIGatewayModelURI.Type,
@@ -23,15 +23,15 @@ export async function findModel(
   const named = readModelURI(modelURI);
   const isUnread =
     named?.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type &&
-    !config
+    !access
       .getAIProviderConfigs()
       .some(({ id }) => id === named.providerConfigId) &&
-    !(await claudeAccountsRead(config));
+    !(await claudeAccountsRead(access));
   const found = await fetchModel({
     captureException: report,
-    configs: config.getAIProviderConfigs(),
-    modelCache: config.modelCache,
-    modelRoutes: config.modelRoutes,
+    configs: access.getAIProviderConfigs(),
+    modelCache: access.modelCache,
+    modelRoutes: access.modelRoutes,
     modelURI,
   });
   return isUnread && !found.ok

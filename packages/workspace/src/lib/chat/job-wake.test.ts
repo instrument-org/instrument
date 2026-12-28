@@ -28,6 +28,7 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -71,7 +72,12 @@ beforeAll(() => {
     rootDir: WorkspaceDirSchema.parse(root),
   });
   startJobWake(
-    createMockServices({ browser, tabHost: {}, workspace: workspaceRef }),
+    createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      workspace: workspaceRef,
+    }),
     {
       debounceMs: DEBOUNCE_MS,
     },
@@ -366,14 +372,14 @@ describe("a chat with a command's wake on its way", () => {
     let found = () => {};
     const lookedUp = new Promise<void>((resolve) => {
       vi.mocked(readChatModelURI).mockImplementationOnce(
-        (chatId) =>
+        (models, chatId) =>
           new ResultAsync(
             (async () => {
               resolve();
               await new Promise<void>((resume) => {
                 found = resume;
               });
-              return lookUp(chatId);
+              return lookUp(models, chatId);
             })(),
           ),
       );

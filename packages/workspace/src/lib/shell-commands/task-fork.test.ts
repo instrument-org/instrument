@@ -34,6 +34,7 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -118,7 +119,13 @@ beforeEach(async () => {
     partId: callOf(chatMessages).metadata.id,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
-    services: createMockServices({ browser, tabHost: {}, apps, workspace }),
+    services: createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      workspace,
+    }),
     sessionId: chatSessionId,
   };
   await setChatModel(
@@ -166,7 +173,13 @@ async function request(sessionId: StoreId.Session) {
       await prepareModelMessages({
         agent: instrumentAgent,
         model: createMockAIGatewayModel(chatsModel),
-        services: createMockServices({ browser, tabHost: {}, apps, workspace }),
+        services: createMockServices({
+          models: NO_MODELS,
+          browser,
+          tabHost: {},
+          apps,
+          workspace,
+        }),
         sessionId,
         signal: new AbortController().signal,
         chatId: context.chatId,

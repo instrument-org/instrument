@@ -44,11 +44,11 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { setChatModel, setChatModelChoice } from "../../lib/chat-settings";
 import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
-import { type WorkspaceConfig } from "../../types";
 import { distinct, liveRead } from "../live-read";
 import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
 import { type Workspace } from "../../lib/workspace";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 
 // Run the agent over the session as it stands, with nothing added to it. What
 // the agent answers is the request already in the transcript, so a turn that
@@ -78,7 +78,7 @@ const run = base
       return;
     }
 
-    const modelResult = await findModel(context.workspaceConfig, modelURI);
+    const modelResult = await findModel(context.services.models, modelURI);
 
     if (!modelResult.ok) {
       throw toORPCError(modelResult.error, errors);
@@ -412,7 +412,12 @@ const contextTokens = base
     if (counted.value.inputTokens === 0) {
       return counted.value;
     }
-    const models = await measuredModels(context, chatId, sessionId, modelURI);
+    const models = await measuredModels(
+      context.services.models,
+      chatId,
+      sessionId,
+      modelURI,
+    );
     const limit = "model" in models ? contextLimit(models.model) : undefined;
     return {
       ...counted.value,
@@ -431,7 +436,7 @@ const contextTokens = base
  * resolving would have given it. With no reply yet, the asked model.
  */
 async function measuredModels(
-  context: { workspaceConfig: WorkspaceConfig },
+  models: ModelAccess,
   chatId: ChatId,
   sessionId: StoreId.Session,
   modelURI: AIGatewayModelURI.Type | undefined,
@@ -443,7 +448,7 @@ async function measuredModels(
   | { error: AIGatewayTypedError.Type | undefined }
 > {
   const asked =
-    modelURI === undefined ? undefined : await modelOf(context, modelURI);
+    modelURI === undefined ? undefined : await findModel(models, modelURI);
   const last = await lastReplyModel(chatId, sessionId);
   if (last === undefined) {
     return asked?.ok ? { model: asked.value } : { error: asked?.error };
@@ -451,7 +456,7 @@ async function measuredModels(
   if (asked?.ok && asked.value.uri === last.uri) {
     return { model: asked.value };
   }
-  const resolved = await modelOf(context, last.uri);
+  const resolved = await findModel(models, last.uri);
   const model = resolved.ok ? resolved.value : withClaudeAutoCompactLimit(last);
   if (!asked?.ok) {
     return { model };
@@ -464,13 +469,6 @@ async function measuredModels(
       name: modelDisplayName(asked.value.canonicalId, asked.value.name),
     },
   };
-}
-
-function modelOf(
-  context: { workspaceConfig: WorkspaceConfig },
-  modelURI: AIGatewayModelURI.Type,
-) {
-  return findModel(context.workspaceConfig, modelURI);
 }
 
 /** The model that served the session's last reply, for a request a switch would hold back. */
@@ -505,7 +503,12 @@ const contextBreakdown = base
   .output(ContextBreakdownSchema)
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId } = input;
-    const models = await measuredModels(context, id, sessionId, modelURI);
+    const models = await measuredModels(
+      context.services.models,
+      id,
+      sessionId,
+      modelURI,
+    );
     if (!("model" in models)) {
       throw models.error
         ? toORPCError(models.error, errors)
@@ -536,7 +539,12 @@ const contextText = base
   .output(z.object({ text: z.string(), truncated: z.boolean() }).nullable())
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId, target } = input;
-    const models = await measuredModels(context, id, sessionId, modelURI);
+    const models = await measuredModels(
+      context.services.models,
+      id,
+      sessionId,
+      modelURI,
+    );
     if (!("model" in models)) {
       throw models.error
         ? toORPCError(models.error, errors)

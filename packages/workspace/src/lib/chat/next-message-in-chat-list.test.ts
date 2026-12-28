@@ -34,6 +34,7 @@ import {
 } from "./next-message";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // The one call to a model, answered here; what goes into its request is not
 // what these tests read.
@@ -61,7 +62,10 @@ vi.mock(import("./activity"), async (importOriginal) => ({
   chatActivity: () => Promise.resolve({ running: [] }),
 }));
 
-const services = createMockServices({ workspace: recordingWorkspace() });
+const services = createMockServices({
+  models: NO_MODELS,
+  workspace: recordingWorkspace(),
+});
 const previous = getWorkspaceConfig();
 let root: string;
 let stop: AbortController;

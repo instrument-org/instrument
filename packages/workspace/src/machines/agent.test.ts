@@ -16,10 +16,6 @@ import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { noteConnection, resetConnectionDrops } from "../lib/connection-drops";
 import { isToolPart } from "../lib/is-tool-part";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
@@ -31,6 +27,7 @@ import { agentMachine, type ShouldContinueResult } from "./agent";
 import { executeToolCallMachine } from "./execute-tool-call";
 import { llmRequestLogic } from "../logic/llm-request";
 import { createMockServices } from "../test/helpers/mock-services";
+import { type ModelAccess } from "../lib/model-access/model-access";
 
 describe("agentMachine", () => {
   const model = createMockAIGatewayModel();
@@ -136,7 +133,7 @@ describe("agentMachine", () => {
       model,
       parentRef: { send: noop } as unknown as AnyActorRef,
       chatId,
-      services: createMockServices(),
+      services: createMockServices({ models: services.models }),
       ...ids,
     };
   }
@@ -675,7 +672,10 @@ describe("agentMachine", () => {
     /** A turn whose requests end as `answer` says, by how many it has made: an error, or a reply. */
     function turn(
       answer: (request: number) => Promise<StoredError | undefined>,
-      provider = model.params.provider,
+      {
+        models = services.models,
+        provider = model.params.provider,
+      }: { models?: ModelAccess; provider?: typeof model.params.provider } = {},
     ) {
       const runSessionId = StoreId.newSessionId();
       const run = { requests: 0 };
@@ -716,10 +716,13 @@ describe("agentMachine", () => {
           },
         }),
         {
-          input: createAgentInput({
-            parentMessageId: StoreId.newMessageId(),
-            sessionId: runSessionId,
-          }),
+          input: {
+            ...createAgentInput({
+              parentMessageId: StoreId.newMessageId(),
+              sessionId: runSessionId,
+            }),
+            services: createMockServices({ models }),
+          },
         },
       );
       actor.start();
@@ -740,15 +743,18 @@ describe("agentMachine", () => {
       "waits out a lost connection past the retry budget, then has all of it ($provider)",
       async ({ error, heardAt, provider }) => {
         const failsUntil = { request: Infinity };
-        const { actor, run } = turn((request) => {
-          // The app hears of a drop some tries into it.
-          if (request === heardAt) {
-            noteConnection(false);
-          }
-          return Promise.resolve(
-            request < failsUntil.request ? error : undefined,
-          );
-        }, provider);
+        const { actor, run } = turn(
+          (request) => {
+            // The app hears of a drop some tries into it.
+            if (request === heardAt) {
+              noteConnection(false);
+            }
+            return Promise.resolve(
+              request < failsUntil.request ? error : undefined,
+            );
+          },
+          { provider },
+        );
 
         await vi.advanceTimersByTimeAsync(ms("1 hour"));
         expect(actor.getSnapshot().matches("WaitingForConnection")).toBe(true);
@@ -801,24 +807,20 @@ describe("agentMachine", () => {
       expect(down.actor.getSnapshot().matches("Done")).toBe(true);
       expect(down.run.requests).toBe(6);
 
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
-        getAIProviderConfigs: () =>
-          config.getAIProviderConfigs().map((connection) => ({
-            ...connection,
-            baseURL: "http://localhost:11434/v1",
-          })),
+      noteConnection(false);
+      const local = turn(failing(unreachable), {
+        models: {
+          ...services.models,
+          getAIProviderConfigs: () =>
+            services.models.getAIProviderConfigs().map((connection) => ({
+              ...connection,
+              baseURL: "http://localhost:11434/v1",
+            })),
+        },
       });
-      try {
-        noteConnection(false);
-        const local = turn(failing(unreachable));
-        await vi.advanceTimersByTimeAsync(ms("1 minute"));
-        expect(local.actor.getSnapshot().matches("Done")).toBe(true);
-        expect(local.run.requests).toBe(6);
-      } finally {
-        setWorkspaceConfig(config);
-      }
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(local.actor.getSnapshot().matches("Done")).toBe(true);
+      expect(local.run.requests).toBe(6);
     });
 
     it("spends no try on a request the computer slept through", async () => {

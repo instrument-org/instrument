@@ -28,7 +28,6 @@ import { isAnthropic } from "../is-anthropic";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { hasUnsentPrompt } from "../prompt-card";
 import { workspaceHasPhone } from "../records/device-file";
-import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { type Chat, chatIsWorking } from "./chats";
 import { suggestsNextMessage } from "../settings/suggest-next-message";
@@ -307,12 +306,12 @@ async function suggestOnSettle(
     noteNoSuggestions(chatId, "its messages could not be prepared");
     return;
   }
-  const workspaceConfig = getWorkspaceConfig();
+  const { models } = services;
   const aiSDKModel = await fetchAISDKModel({
     captureException: report,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI: model.uri,
     gatewayFetch: aiGatewayFetch,
   });
@@ -360,7 +359,7 @@ async function suggestOnSettle(
     telemetry: activityTelemetry({
       chatId,
       connection: connectionFor(
-        workspaceConfig.getAIProviderConfigs(),
+        models.getAIProviderConfigs(),
         model.params.providerConfigId,
       ),
       purpose: "next-message",

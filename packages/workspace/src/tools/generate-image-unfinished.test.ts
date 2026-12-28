@@ -10,6 +10,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { runTool } from "../test/helpers/run-tool";
 import { withTempDir } from "../test/helpers/temp-dir";
 import { GenerateImage } from "./generate-image";
+import { type WorkspaceServices } from "../lib/workspace-services";
 
 const stream = vi.hoisted(() => ({ fails: true }));
 
@@ -42,11 +43,12 @@ const model = createMockAIGatewayModel();
 const root = withTempDir("generate-image-unfinished");
 let chatId: ChatId;
 let chatDir: string;
+let services: WorkspaceServices;
 
 beforeEach(async () => {
   chatDir = path.join(root.path, "tasks", "test");
   await fs.mkdir(chatDir, { recursive: true });
-  chatId = createMockChatConfigForDir(chatDir, {
+  ({ chatId, services } = createMockChatConfigForDir(chatDir, {
     imageModel: {
       doGenerate: vi.fn(),
       maxImagesPerCall: undefined,
@@ -55,17 +57,21 @@ beforeEach(async () => {
       specificationVersion: "v4",
     } as never,
     model,
-  }).chatId;
+  }));
 });
 
 const make = async (filePath: string) =>
   (
-    await runTool(GenerateImage, {
-      chatId,
-      input: { explanation: "draw", filePath, prompt: "a poster" },
-      model,
-      signal: AbortSignal.timeout(30_000),
-    })
+    await runTool(
+      GenerateImage,
+      {
+        chatId,
+        input: { explanation: "draw", filePath, prompt: "a poster" },
+        model,
+        signal: AbortSignal.timeout(30_000),
+      },
+      services,
+    )
   )._unsafeUnwrap();
 
 /** Each picture in the chat's folder, by its name, with what is in it. */

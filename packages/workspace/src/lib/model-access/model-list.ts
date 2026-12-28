@@ -16,19 +16,13 @@ import {
   modelListOf,
 } from "@instrument-org/ai-gateway/electron";
 
-import { type WorkspaceConfig } from "../../types";
+import { report } from "../reporter";
+import { type ModelAccess } from "./model-access";
 
-/** What a model list reads of the workspace config. */
-export type ModelListConfig = Pick<
-  WorkspaceConfig,
-  | "captureException"
-  | "claudeAccount"
-  | "getAIProviderConfigs"
-  | "imageModelCache"
-  | "modelCache"
-  | "modelRoutes"
-  | "refreshExpiredCredentials"
-  | "videoModelCache"
+/** What a list of models reads the connections with. */
+type ConnectionReads = Pick<
+  ModelAccess,
+  "getAIProviderConfigs" | "refreshExpiredCredentials"
 >;
 
 /** The kinds of connection whose credential expires and is refreshed. */
@@ -42,10 +36,10 @@ const EXPIRING = new Set<AIGatewayProviderConfig.Type["type"]>([
  * the provider with one it accepts.
  */
 async function refreshExpired(
-  config: ModelListConfig,
+  access: Pick<ModelAccess, "refreshExpiredCredentials">,
   configs: readonly AIGatewayProviderConfig.Type[],
 ): Promise<void> {
-  const refresh = config.refreshExpiredCredentials;
+  const refresh = access.refreshExpiredCredentials;
   if (!refresh) {
     return;
   }
@@ -67,9 +61,9 @@ const claudeStatusReads = new WeakMap<object, Promise<void>>();
  * this list go on without it.
  */
 export function claudeStatusKnown(
-  config: Pick<ModelListConfig, "claudeAccount">,
+  access: Pick<ModelAccess, "claudeAccount">,
 ): Promise<void> {
-  const account = config.claudeAccount;
+  const account = access.claudeAccount;
   if (!account) {
     return Promise.resolve();
   }
@@ -89,9 +83,9 @@ export function claudeStatusKnown(
  * connection is not known to be signed out.
  */
 export async function claudeAccountsRead(
-  config: Pick<ModelListConfig, "claudeAccount">,
+  access: Pick<ModelAccess, "claudeAccount">,
 ): Promise<boolean> {
-  const account = config.claudeAccount;
+  const account = access.claudeAccount;
   if (!account || account.isRead()) {
     return true;
   }
@@ -105,7 +99,7 @@ type Failures = Map<string, { apiKey: string; error: ModelList["errors"][0] }>;
 const failuresByCache = new WeakMap<object, Failures>();
 
 /** What last failed among the lists `modelCache` keeps. */
-function failuresOf({ modelCache }: Pick<ModelListConfig, "modelCache">) {
+function failuresOf({ modelCache }: Pick<ModelAccess, "modelCache">) {
   let failures = failuresByCache.get(modelCache);
   if (!failures) {
     failures = new Map();
@@ -118,25 +112,27 @@ function failuresOf({ modelCache }: Pick<ModelListConfig, "modelCache">) {
  * Every model the connections that are on list, fetched or cached, and
  * whether any list failed: what the default model is picked from.
  */
-export async function fetchModels(config: ModelListConfig): Promise<{
+export async function fetchModels(
+  access: ConnectionReads & Pick<ModelAccess, "modelCache">,
+): Promise<{
   errors: ModelList["errors"];
   hasFailed: boolean;
   models: AIGatewayModel.Type[];
   providers: AIGatewayProviderConfig.Type[];
 }> {
-  await refreshExpired(config, config.getAIProviderConfigs());
+  await refreshExpired(access, access.getAIProviderConfigs());
   // Read after the refresh: each connection is a copy, with its token of then.
-  const providers = config.getAIProviderConfigs();
+  const providers = access.getAIProviderConfigs();
   if (providers.length === 0) {
     return { errors: [], hasFailed: false, models: [], providers };
   }
   const results = await fetchModelResultsForProviders(providers, {
-    captureException: config.captureException,
-    modelCache: config.modelCache,
+    captureException: report,
+    modelCache: access.modelCache,
   });
   const errors: ModelList["errors"] = [];
   const models: AIGatewayModel.Type[] = [];
-  const failures = failuresOf(config);
+  const failures = failuresOf(access);
   for (const [index, result] of results.entries()) {
     const provider = providers[index];
     if (result.ok) {
@@ -160,14 +156,14 @@ export async function fetchModels(config: ModelListConfig): Promise<{
  * Every connection's models, fetched or cached, as the picker reads them,
  * once Claude Code's status is known (`claudeStatusKnown`).
  */
-export async function listModels(config: ModelListConfig): Promise<ModelList> {
-  await claudeStatusKnown(config);
-  const { errors, models, providers } = await fetchModels(config);
+export async function listModels(access: ModelAccess): Promise<ModelList> {
+  await claudeStatusKnown(access);
+  const { errors, models, providers } = await fetchModels(access);
   return modelListOf({
     errors,
     models,
     providers,
-    routes: config.modelRoutes?.read() ?? {},
+    routes: access.modelRoutes?.read() ?? {},
   });
 }
 
@@ -177,13 +173,13 @@ export async function listModels(config: ModelListConfig): Promise<ModelList> {
  * changes. Undefined when nothing is.
  */
 export function cachedModelList(
-  config: Pick<
-    ModelListConfig,
+  access: Pick<
+    ModelAccess,
     "getAIProviderConfigs" | "modelCache" | "modelRoutes"
   >,
 ): ModelList | undefined {
-  const providers = config.getAIProviderConfigs();
-  const failures = failuresOf(config);
+  const providers = access.getAIProviderConfigs();
+  const failures = failuresOf(access);
   const errors: ModelList["errors"] = [];
   const models: AIGatewayModel.Type[] = [];
   for (const { apiKey, cacheIdentifier, id } of providers) {
@@ -191,7 +187,7 @@ export function cachedModelList(
     if (failure?.apiKey === apiKey) {
       errors.push(failure.error);
     } else {
-      models.push(...(config.modelCache.read(cacheIdentifier) ?? []));
+      models.push(...(access.modelCache.read(cacheIdentifier) ?? []));
     }
   }
   return models.length > 0 || errors.length > 0
@@ -200,7 +196,7 @@ export function cachedModelList(
         isListing: true,
         models,
         providers,
-        routes: config.modelRoutes?.read() ?? {},
+        routes: access.modelRoutes?.read() ?? {},
       })
     : undefined;
 }
@@ -236,7 +232,7 @@ interface MediaModelList<Model> {
 }
 
 function mediaModels<Model>(
-  config: ModelListConfig,
+  access: ConnectionReads,
   {
     cached,
     firstURI,
@@ -260,7 +256,7 @@ function mediaModels<Model>(
   },
 ): MediaModels<Model> {
   const connectionsOf = () =>
-    config.getAIProviderConfigs().filter(({ type }) => makes(type));
+    access.getAIProviderConfigs().filter(({ type }) => makes(type));
   const answer = (results: ListResult<Model>[]): MediaModelList<Model> => ({
     connections: results.map(({ config: each }) => ({
       displayName: each.displayName,
@@ -303,7 +299,7 @@ function mediaModels<Model>(
     },
     list: async () => {
       const connections = connectionsOf();
-      await refreshExpired(config, connections);
+      await refreshExpired(access, connections);
       return answer(
         await Promise.all(
           connections.map(async (each) => ({
@@ -318,17 +314,17 @@ function mediaModels<Model>(
 
 /** The connections that make images, with their models. */
 export function imageModels(
-  config: ModelListConfig,
+  access: ConnectionReads & Pick<ModelAccess, "imageModelCache">,
 ): MediaModels<AIGatewayImageModel.Type> {
-  const cache = config.imageModelCache;
-  return mediaModels(config, {
+  const cache = access.imageModelCache;
+  return mediaModels(access, {
     cached: ({ cacheIdentifier, type }) =>
       type === "openrouter" ? cache?.read(cacheIdentifier) : "kept",
     firstURI: firstImageModelURI,
     list: (each) =>
       listImageModels(each, {
         cache,
-        captureException: config.captureException,
+        captureException: report,
       }),
     makes: makesImages,
   });
@@ -336,10 +332,10 @@ export function imageModels(
 
 /** The connections that make videos, with their models. */
 export function videoModels(
-  config: ModelListConfig,
+  access: ConnectionReads & Pick<ModelAccess, "videoModelCache">,
 ): MediaModels<AIGatewayVideoModel.Type> {
-  const cache = config.videoModelCache;
-  return mediaModels(config, {
+  const cache = access.videoModelCache;
+  return mediaModels(access, {
     cached: ({ cacheIdentifier, type }) =>
       type === "openrouter" || type === "vercel"
         ? cache?.read(cacheIdentifier)
@@ -348,7 +344,7 @@ export function videoModels(
     list: (each) =>
       listVideoModels(each, {
         cache,
-        captureException: config.captureException,
+        captureException: report,
       }),
     makes: makesVideo,
   });

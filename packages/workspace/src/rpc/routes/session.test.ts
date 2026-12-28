@@ -44,6 +44,7 @@ import {
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -81,6 +82,7 @@ const workspaceRef = recordingWorkspace({
 const context = () => ({
   hasStarted: true,
   services: createMockServices({
+    models: NO_MODELS,
     browser,
     tabHost: {},
     apps,
@@ -99,13 +101,26 @@ beforeAll(() => {
     rootDir: WorkspaceDirSchema.parse(root),
   });
   startJobWake(
-    createMockServices({ browser, tabHost: {}, apps, workspace: workspaceRef }),
+    createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      workspace: workspaceRef,
+    }),
   );
   startChatWake(
-    createMockServices({ browser, tabHost: {}, apps, workspace: workspaceRef }),
+    createMockServices({
+      models: NO_MODELS,
+      browser,
+      tabHost: {},
+      apps,
+      workspace: workspaceRef,
+    }),
     {
       askActions: askActionsFor(
         createMockServices({
+          models: NO_MODELS,
           browser,
           tabHost: {},
           apps,
@@ -703,14 +718,14 @@ describe("session.run", () => {
       { id: chatId, modelURI: picked, sessionId: task },
       { context: context() },
     );
-    expect(await chatModelURI(chatId)).toBe(modelURI);
+    expect(await chatModelURI(NO_MODELS, chatId)).toBe(modelURI);
 
     await call(
       session.run,
       { id: chatId, modelURI: picked, sessionId: own },
       { context: context() },
     );
-    expect(await chatModelURI(chatId)).toBe(picked);
+    expect(await chatModelURI(NO_MODELS, chatId)).toBe(picked);
   });
 
   it("does nothing for a session that ends on a finished reply", async () => {

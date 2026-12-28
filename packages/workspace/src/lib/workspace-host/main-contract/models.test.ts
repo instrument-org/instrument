@@ -23,6 +23,7 @@ import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -290,7 +291,7 @@ describe("a key saved in Settings", () => {
         },
         {
           context: {
-            workspaceConfig: { ...getWorkspaceConfig(), ...host.models },
+            services: createMockServices({ models: host.models }),
           } as WorkspaceRPCContext,
         },
       );

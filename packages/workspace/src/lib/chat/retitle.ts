@@ -8,7 +8,6 @@ import { truncateAtWordBoundary } from "../sanitize-model-text";
 import { ChatReads } from "../chat-reads";
 import { chatModelURI } from "../chat-settings";
 import { updateSessionTitle } from "../update-session-title";
-import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { nameChat } from "./chat-name";
 import { settleChatTitle } from "./chats";
@@ -17,6 +16,7 @@ import { textForMessage } from "../text-for-message";
 import { type ChatId } from "../../schemas/chat-id";
 import { type WorkspaceServices } from "../workspace-services";
 import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /** How much of the latest reply the title call reads. */
 const REPLY_MAX = 600;
@@ -55,11 +55,13 @@ const triedThrough = new Map<ChatId, string>();
 export async function retitleChat({
   id,
   keep = false,
+  models,
   sessionId,
   workspace,
 }: {
   id: ChatId;
   keep?: boolean;
+  models: ModelAccess;
   sessionId: StoreId.Session;
   workspace: Workspace;
 }): Promise<string | undefined> {
@@ -91,16 +93,15 @@ export async function retitleChat({
     keep && !isUntitledChatSessionTitle(session.value.title)
       ? session.value.title
       : undefined;
-  const workspaceConfig = getWorkspaceConfig();
-  const modelURI = await chatModelURI(id);
+  const modelURI = await chatModelURI(models, id);
   if (!modelURI) {
     return undefined;
   }
   const model = await fetchModel({
     captureException: report,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI,
   });
   if (!model.ok) {
@@ -116,7 +117,7 @@ export async function retitleChat({
     message: root,
     model: model.value,
     reply,
-    workspaceConfig,
+    models,
     workspace,
   });
   if (title.isErr()) {
@@ -154,11 +155,14 @@ export async function retitleChat({
  * still working (a hand-off, a task's report while another runs) waits for
  * the one that settles it.
  */
-export function startChatRetitle(services: WorkspaceServices): void {
+export function startChatRetitle({
+  models,
+  workspace,
+}: WorkspaceServices): void {
   void (async () => {
     for await (const payload of publisher.subscribe("chat.settled")) {
       try {
-        await retitleOnSettle({ ...payload, workspace: services.workspace });
+        await retitleOnSettle({ ...payload, models, workspace });
       } catch (error) {
         report(error);
       }
@@ -179,10 +183,12 @@ function isRoot(
 
 async function retitleOnSettle({
   id,
+  models,
   sessionId,
   workspace,
 }: {
   id: ChatId;
+  models: ModelAccess;
   sessionId: StoreId.Session;
   workspace: Workspace;
 }): Promise<void> {
@@ -207,6 +213,7 @@ async function retitleOnSettle({
   const title = await retitleChat({
     id: chatId,
     keep: true,
+    models,
     sessionId,
     workspace,
   });

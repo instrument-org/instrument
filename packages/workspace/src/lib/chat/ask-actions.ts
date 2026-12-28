@@ -120,6 +120,7 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
       isWorking(services.workspace, chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
     turnModel: async (listed) =>
-      (listed && (await modelForListed(listed))) ?? (await defaultModelHere()),
+      (listed && (await modelForListed(services.models, listed))) ??
+      (await defaultModelHere(services.models)),
   };
 }

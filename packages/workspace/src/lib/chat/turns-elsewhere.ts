@@ -42,7 +42,6 @@ import { chatRecords } from "../records/chat-records";
 import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { findModel } from "../model-access/find-model";
 import { claudeAccountsRead } from "../model-access/model-list";
@@ -64,6 +63,7 @@ import {
   type ListedModelRef,
 } from "./tasks-elsewhere";
 import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * The chat's turn for a message, run on another of the person's computers:
@@ -789,18 +789,18 @@ export async function startMovedTurnNow(chatId: ChatId): Promise<boolean> {
  * connection or none lists the model.
  */
 export async function modelForListed(
+  models: ModelAccess,
   listed: ListedModelRef,
 ): Promise<AIGatewayModel.Type | undefined> {
-  const config = getWorkspaceConfig();
   if (listed.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type) {
     // Its connections are main's to tell, once it has read Claude Code.
-    await claudeAccountsRead(config);
+    await claudeAccountsRead(models);
   }
-  for (const each of config.getAIProviderConfigs()) {
+  for (const each of models.getAIProviderConfigs()) {
     if (each.type !== listed.provider) {
       continue;
     }
-    const model = config.modelCache
+    const model = models.modelCache
       .read(each.cacheIdentifier)
       ?.find(
         (cached) => cached.canonicalId === listed.id && !cached.restricted,
@@ -810,9 +810,9 @@ export async function modelForListed(
     }
     const found = await fetchModel({
       captureException: report,
-      configs: config.getAIProviderConfigs(),
-      modelCache: config.modelCache,
-      modelRoutes: config.modelRoutes,
+      configs: models.getAIProviderConfigs(),
+      modelCache: models.modelCache,
+      modelRoutes: models.modelRoutes,
       modelURI: model.uri,
     });
     if (found.ok) {
@@ -892,7 +892,7 @@ export async function runTurnForMessage({
         chatId,
         message,
         model,
-        workspaceConfig: getWorkspaceConfig(),
+        models: services.models,
         workspace: services.workspace,
       });
       if (title.isOk()) {
@@ -1029,10 +1029,12 @@ async function runAskedTurnHereNow({
   ) {
     return false;
   }
+  const { models } = services;
   const model =
-    (newest.ask.turn.model && (await modelForListed(newest.ask.turn.model))) ??
-    (await chatModelHere(chatId)) ??
-    (await defaultModelHere());
+    (newest.ask.turn.model &&
+      (await modelForListed(models, newest.ask.turn.model))) ??
+    (await chatModelHere(models, chatId)) ??
+    (await defaultModelHere(models));
   if (!model) {
     throw new TypedError.NotFound("No model on this computer runs this chat");
   }
@@ -1090,29 +1092,30 @@ async function begunAfter(
 
 /** The chat's model setting, as this computer runs it. */
 async function chatModelHere(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<AIGatewayModel.Type | undefined> {
-  return await modelHere(await chatModelURI(chatId));
+  return await modelHere(models, await chatModelURI(models, chatId));
 }
 
 /**
  * This computer's default model, which a turn runs on when it was asked with
  * no model, or with one this computer lacks.
  */
-export async function defaultModelHere(): Promise<
-  AIGatewayModel.Type | undefined
-> {
-  return await modelHere(await getWorkspaceConfig().defaultModelURI?.());
+export async function defaultModelHere(
+  models: ModelAccess,
+): Promise<AIGatewayModel.Type | undefined> {
+  return await modelHere(models, await models.defaultModelURI?.());
 }
 
 async function modelHere(
+  models: ModelAccess,
   uri: AIGatewayModelURI.Type | undefined,
 ): Promise<AIGatewayModel.Type | undefined> {
   if (uri === undefined) {
     return undefined;
   }
-  const config = getWorkspaceConfig();
-  const found = await findModel(config, uri);
+  const found = await findModel(models, uri);
   return found.ok ? found.value : undefined;
 }
 

@@ -299,7 +299,7 @@ async function checkWithModel(
   }
   return fromAccountCheck(
     await checkAccountWithRequest({
-      config: workspaceConfig,
+      models: workspaceConfig,
       modelURI: model.uri,
       signal,
     }),

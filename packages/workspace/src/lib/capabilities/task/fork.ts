@@ -20,7 +20,6 @@ import {
   noteJobsHandedTo,
 } from "../../background-processes";
 import { newMessage } from "../../new-message";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
@@ -30,6 +29,7 @@ import { CapabilityFailure, defineCapability } from "../define";
 import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 import { type WorkspaceServices } from "../../workspace-services";
+import { type ModelAccess } from "../../model-access/model-access";
 
 /**
  * `instrument task new`: starts a task, which is always a fork of the chat.
@@ -89,7 +89,10 @@ export const taskNew = defineCapability({
       return { id: ask.handle, jobs: [], name: title, on: ask.on };
     }
     const jobs = handedJobs(job, chatSessionId);
-    const { model, modelURI } = await chatModel("new", ctx);
+    const { model, modelURI } = await chatModel("new", {
+      chatId: ctx.chatId,
+      models: ctx.services.models,
+    });
     // Loaded here: it renders what every tool returned, and this command is
     // one the shell tool runs.
     const { madeRoomForTasks } = await import("../../make-room-for-tasks");
@@ -244,7 +247,7 @@ export async function startAskedTask(
   ask: TaskAsk,
   services: WorkspaceServices,
 ): Promise<ChatTask> {
-  const { model, modelURI } = await askedTaskModel(chatId);
+  const { model, modelURI } = await askedTaskModel(services.models, chatId);
   return startFork({
     asked: ask,
     assignment: ask.brief,
@@ -265,14 +268,17 @@ export async function startAskedTask(
  * asked of it with no model runs on.
  */
 export async function askedTaskModel(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<{ model: AIGatewayModel.Type; modelURI: AIGatewayModelURI.Type }> {
-  const chats = await chatModel("new", { chatId }).catch(() => undefined);
+  const chats = await chatModel("new", { chatId, models }).catch(
+    () => undefined,
+  );
   if (chats) {
     return chats;
   }
-  const modelURI = await getWorkspaceConfig().defaultModelURI?.();
-  const model = await defaultModelHere();
+  const modelURI = await models.defaultModelURI?.();
+  const model = await defaultModelHere(models);
   if (modelURI === undefined || model === undefined) {
     throw new Error("new: no model on this computer runs this task.");
   }

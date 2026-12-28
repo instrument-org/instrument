@@ -31,6 +31,7 @@ import { chatPlaces } from "./chat-for-agent";
 import { ensureChat } from "./chat-records";
 import { listChats, renameChat, setChatProject } from "./chats";
 import { type Workspace } from "../workspace";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * Starts a new chat from one of a chat's replies: the chat's own
@@ -47,11 +48,13 @@ import { type Workspace } from "../workspace";
  */
 export async function branchChat({
   chatId,
+  models,
   upTo,
   version,
   workspace,
 }: {
   chatId: ChatId;
+  models: ModelAccess;
   /** The last message the branch carries: the end of the reply it was started from. */
   upTo: StoreId.Message;
   /** The edited message whose earlier version the reply is in; none for the conversation as it stands. */
@@ -82,7 +85,7 @@ export async function branchChat({
 
   const [places, model, choice, permissions, listed] = await Promise.all([
     chatPlaces(chatId),
-    chatModelURI(chatId),
+    chatModelURI(models, chatId),
     chatModelChoice(chatId),
     readChatPermissions(chatId),
     listChats(workspace),

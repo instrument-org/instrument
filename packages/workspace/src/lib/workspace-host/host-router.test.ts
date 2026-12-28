@@ -8,11 +8,12 @@ import { applyInbox } from "./internal/inbox";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { spyOnReports } from "../../test/helpers/report-spy";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 function context(): WorkspaceRPCContext {
   return {
     hasStarted: true,
-    services: createMockServices(),
+    services: createMockServices({ models: NO_MODELS }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

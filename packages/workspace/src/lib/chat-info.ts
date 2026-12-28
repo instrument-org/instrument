@@ -22,6 +22,7 @@ import { shownTitle } from "./chat/shown-title";
 import { writingChatRecords } from "./records/chat-records";
 import { type FoldedChat, type FoldedSession } from "./records/fold";
 import { sessionOf } from "./records/session-of";
+import { type ModelAccess } from "./model-access/model-access";
 
 export interface ChatInfoListOptions {
   direction: "asc" | "desc";
@@ -29,6 +30,7 @@ export interface ChatInfoListOptions {
 }
 
 export async function getChatInfo(
+  models: ModelAccess,
   id: ChatId,
 ): Promise<Result<ChatInfo, TypedError.NotFound | TypedError.Parse>> {
   if (!isChatId(id)) {
@@ -44,17 +46,18 @@ export async function getChatInfo(
     return err(new TypedError.NotFound("App not found", { cause: error }));
   }
 
-  return readChatInfo({ dir });
+  return readChatInfo(models, dir);
 }
 
 export async function getChatInfos(
+  models: ModelAccess,
   options: ChatInfoListOptions,
 ): Promise<ChatInfo[]> {
   const dirs = chatIds().map((chatId) => chatDir(chatId));
   // Read chats concurrently; each readChatInfo is several independent fs ops
   // and a workspace can hold many chats, so a serial loop dominates latency.
   const results = await parallel({ limit: 12 }, dirs, (dir) =>
-    readChatInfo({ dir }),
+    readChatInfo(models, dir),
   );
   // Folders whose name isn't a valid chat id are skipped silently. They are a
   // recoverable, user-visible condition (listed in the Storage settings tab),
@@ -66,7 +69,7 @@ export async function getChatInfos(
   return sortChatInfos(chats, options);
 }
 
-async function readChatInfo({ dir }: { dir: ChatDir }) {
+async function readChatInfo(models: ModelAccess, dir: ChatDir) {
   const rawFolderName = path.basename(dir);
   const parsed = ChatIdSchema.safeParse(rawFolderName);
 
@@ -77,8 +80,8 @@ async function readChatInfo({ dir }: { dir: ChatDir }) {
   }
 
   const title = await chatTitle(parsed.data);
-  const modelURI = await chatModelURI(parsed.data);
-  const modelURIElsewhere = await chatModelURIElsewhere(parsed.data);
+  const modelURI = await chatModelURI(models, parsed.data);
+  const modelURIElsewhere = await chatModelURIElsewhere(models, parsed.data);
   const modelChoice = await chatModelChoice(parsed.data);
   const computer = await chatComputer(parsed.data);
   const info: ChatInfo = {

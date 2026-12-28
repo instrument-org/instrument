@@ -3,7 +3,7 @@ import { ok, type Result } from "neverthrow";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type WorkspaceConfig } from "../../types";
+import { type ModelAccess } from "../model-access/model-access";
 import { cappedTitle, numberedName, safeName } from "../folder-name";
 import { generateTitleFromUserMessage } from "../generate-title-from-user-message";
 import { listChats } from "./chats";
@@ -115,7 +115,7 @@ export async function nameChat({
   message,
   model,
   reply,
-  workspaceConfig,
+  models,
   workspace,
 }: {
   chatId: ChatId;
@@ -124,7 +124,7 @@ export async function nameChat({
   message: SessionMessage.UserWithParts;
   model: AIGatewayModel.Type;
   reply?: string;
-  workspaceConfig: WorkspaceConfig;
+  models: ModelAccess;
   workspace: Workspace;
 }): Promise<Result<string, { message: string; originalError: unknown }>> {
   // A list that cannot be read leaves the chat named as if it were alone,
@@ -146,7 +146,7 @@ export async function nameChat({
         otherTitles: recent,
         ...(rejected === undefined ? {} : { rejected }),
         ...(reply === undefined ? {} : { reply }),
-        workspaceConfig,
+        models,
       }),
     taken,
   });

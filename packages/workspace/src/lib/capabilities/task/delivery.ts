@@ -31,7 +31,10 @@ export async function deliver({
   services: WorkspaceServices;
   task: ChatTask;
 }) {
-  const { model, modelURI } = await chatModel(command, context);
+  const { model, modelURI } = await chatModel(command, {
+    chatId: context.chatId,
+    models: services.models,
+  });
   const sessionId = task.id;
   const message = await newMessage({
     fromChat: { ...(answer && { answer }), kind: "message", text: prompt },

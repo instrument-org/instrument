@@ -25,7 +25,6 @@ import { IMAGE_MODEL_SETTING_LINK } from "../model-text/context/environment-mode
 import { normalizePath } from "../lib/normalize-path";
 import { prepareSourceImage } from "../lib/prepare-source-image";
 import { isMissing, sessionToolFs } from "../lib/tool-fs";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
@@ -35,6 +34,7 @@ import {
   defineCapability,
 } from "../lib/capabilities/define";
 import { modelTool, recordedResult } from "../lib/capabilities/tool";
+import { type ModelAccess } from "../lib/model-access/model-access";
 
 const INPUT_PARAMS = {
   aspectRatio: "aspectRatio",
@@ -135,6 +135,7 @@ export const generateImageCapability = defineCapability({
       imageFrames({
         chatId: ctx.chatId,
         input,
+        models: ctx.services.models,
         sessionId: ctx.sessionId,
         signal: ctx.signal ?? new AbortController().signal,
       }),
@@ -181,8 +182,8 @@ export const generateImageCapability = defineCapability({
 
     The ${INPUT_PARAMS.aspectRatio}, ${INPUT_PARAMS.quality} and ${INPUT_PARAMS.background} values the selected image model takes are in your system information, or in the latest note that changed them.
   `,
-      execute: ({ chatId, input, partId, sessionId, signal }) =>
-        imageFrames({ chatId, input, partId, sessionId, signal }),
+      execute: ({ chatId, input, partId, sessionId, signal }, { models }) =>
+        imageFrames({ chatId, input, models, partId, sessionId, signal }),
       readOnly: false,
       // Image generation (esp. high-quality gpt-image-2.5) can run for several
       // minutes; streaming previews keep the user informed while it works.
@@ -292,6 +293,7 @@ export const GenerateImage = modelTool(generateImageCapability);
 async function* imageFrames({
   chatId,
   input,
+  models,
   partId,
   sessionId,
   signal,
@@ -302,6 +304,7 @@ async function* imageFrames({
     prompt: string;
     sourceImages?: string[];
   };
+  models: ModelAccess;
   /** The tool call, where a call made it; a script's call has none. */
   partId?: StoreId.Part;
   sessionId: StoreId.Session;
@@ -441,7 +444,7 @@ async function* imageFrames({
 
   // Exactly the model Settings names, on its connection, with nothing to
   // fall back on.
-  const selected = await selectImageModel(getWorkspaceConfig());
+  const selected = await selectImageModel(models);
   if (selected.isErr()) {
     const unmade = selected.error;
     if (unmade.type === "workspace-no-media-provider-error") {

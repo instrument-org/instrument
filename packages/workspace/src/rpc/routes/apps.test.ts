@@ -50,6 +50,7 @@ import { publisher } from "../publisher";
 import { isReportableRPCError } from "../report-policy";
 import { apps } from "./apps";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // An app's own test, which goes to its service or starts its server.
 vi.mock(import("../../lib/apps/test-app"), async (importOriginal) => ({
@@ -112,15 +113,20 @@ function options() {
   return {
     context: {
       hasStarted: true,
-      services: createMockServices({ apps: appsConfig, personData: {} }),
-      workspaceConfig: {
-        ...getWorkspaceConfig(),
-        keyFiles: {
-          canSave: () => Promise.resolve(canSave),
-          read: () => Promise.reject(new Error("No key file is read here.")),
-          write: () => Promise.reject(new Error("No key file is saved here.")),
+      services: createMockServices({
+        apps: appsConfig,
+        models: {
+          ...NO_MODELS,
+          keyFiles: {
+            canSave: () => Promise.resolve(canSave),
+            read: () => Promise.reject(new Error("No key file is read here.")),
+            write: () =>
+              Promise.reject(new Error("No key file is saved here.")),
+          },
         },
-      },
+        personData: {},
+      }),
+      workspaceConfig: getWorkspaceConfig(),
       // Nothing here reads the actor, so the cast spares the test booting a
       // workspace machine it would not use.
       workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
@@ -983,11 +989,10 @@ it("answers a search by meaning with the slugs it found, in its order, over the 
       {
         context: {
           ...context,
-          services: createMockServices({ hosted }),
-          workspaceConfig: {
-            ...context.workspaceConfig,
-            getAIProviderConfigs: () => connections,
-          },
+          services: createMockServices({
+            hosted,
+            models: { ...NO_MODELS, getAIProviderConfigs: () => connections },
+          }),
         },
       },
     ),

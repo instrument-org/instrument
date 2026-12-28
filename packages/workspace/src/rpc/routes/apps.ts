@@ -86,9 +86,10 @@ import { waitInChat } from "../../lib/chat/asks";
 import { appListChanges } from "../../lib/host-events";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../../schemas/device-id";
-import { type WorkspaceAppsConfig, type WorkspaceConfig } from "../../types";
+import { type WorkspaceAppsConfig } from "../../types";
 import { keyBase } from "../key-base";
 import { liveRead } from "../live-read";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 
 const appBase = keyBase.errors({ API_ERROR: {} });
 
@@ -373,7 +374,7 @@ const GivenKeySchema = z.object({
 
 /** Refuses keys the app does not take, that cannot be sent, or that cannot be kept. */
 async function requireKeepable(
-  { keyFiles }: WorkspaceConfig,
+  { keyFiles }: Pick<ModelAccess, "keyFiles">,
   manifest: AppManifest,
   given: GivenKey[],
 ) {
@@ -502,7 +503,7 @@ const setCredential = appBase
       origin,
       slug,
     });
-    await requireKeepable(context.workspaceConfig, manifest, keys);
+    await requireKeepable(context.services.models, manifest, keys);
     const hosts = await requireShownHosts({
       apps,
       errors,
@@ -658,7 +659,7 @@ const replaceCredential = appBase
       origin,
       slug,
     });
-    await requireKeepable(context.workspaceConfig, manifest, [key]);
+    await requireKeepable(context.services.models, manifest, [key]);
     const hosts = await requireShownHosts({
       apps,
       errors,
@@ -929,7 +930,7 @@ const catalogByMeaning = appBase
   .handler(async ({ context, input, signal }) => {
     const meant = await searchAppCatalogByMeaning(input.query, {
       activity: { purpose: "app-search", surface: "apps" },
-      configs: context.workspaceConfig.getAIProviderConfigs(),
+      configs: context.services.models.getAIProviderConfigs(),
       hosted: context.services.hosted,
       signal,
     });

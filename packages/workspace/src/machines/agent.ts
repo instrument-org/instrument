@@ -44,7 +44,6 @@ import {
   outputLimitRun,
 } from "../lib/output-limit-run";
 import { report } from "../lib/reporter";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { type WorkspaceServices } from "../lib/workspace-services";
 import { llmRequestLogic } from "../logic/llm-request";
 import { type SessionMessage } from "../schemas/session/message";
@@ -1277,8 +1276,13 @@ const WAKING_MS = ms("30 seconds");
 function isOfflineFailure(
   {
     model,
+    services: { models },
     sessionId,
-  }: { model: AIGatewayModel.Type; sessionId: StoreId.Session },
+  }: {
+    model: AIGatewayModel.Type;
+    services: Pick<WorkspaceServices, "models">;
+    sessionId: StoreId.Session;
+  },
   message?: SessionMessage.Assistant,
 ): boolean {
   if (!isOffline()) {
@@ -1295,7 +1299,7 @@ function isOfflineFailure(
   ) {
     return false;
   }
-  const connection = getWorkspaceConfig()
+  const connection = models
     .getAIProviderConfigs()
     .find((config) => config.id === model.params.providerConfigId);
   if (connection && isLocalConnection(connection)) {

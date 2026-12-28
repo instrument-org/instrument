@@ -1,14 +1,14 @@
 import { type ModelRouteTable } from "@instrument-org/ai-gateway/electron";
 
 import { publisher } from "../../rpc/publisher";
-import { type WorkspaceConfig } from "../../types";
+import { type ModelAccess } from "./model-access";
 
 /**
  * Main's side of the routes: the workspace's `state.json` in its machine
  * folder, which main writes with the rest of that file's fields, so it
  * stays the file's one writer.
  */
-type StoredRoutes = NonNullable<WorkspaceConfig["storedModelRoutes"]>;
+type StoredRoutes = NonNullable<ModelAccess["storedModelRoutes"]>;
 
 /** The routes this computer settled on, as the host has them; none before `loadModelRoutes`. */
 let routes: ModelRouteTable = {};

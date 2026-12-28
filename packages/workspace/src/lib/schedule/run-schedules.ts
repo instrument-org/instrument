@@ -10,7 +10,6 @@ import { readDarkWake } from "../records/device-status-file";
 import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp } from "../agent-news";
-import { getWorkspaceConfig } from "../workspace-config";
 import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
 import { scheduledRunVerdict } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
@@ -109,8 +108,8 @@ function followedScheduler({
       ).filter((chat) => chat !== undefined),
     log,
     memoryLow: async () => {
-      const level = await getWorkspaceConfig()
-        .browser.memoryLevel?.()
+      const level = await services.browser
+        .memoryLevel?.()
         .catch(() => "normal" as const);
       return level !== undefined && level !== "normal";
     },
@@ -128,7 +127,8 @@ function followedScheduler({
         services,
       }),
     verdict: async (chatId, isCutOff) =>
-      (await scheduledRunVerdict(chatId, { cutOff: isCutOff }))?.verdict,
+      (await scheduledRunVerdict(services.models, chatId, { cutOff: isCutOff }))
+        ?.verdict,
   });
 
   void (async () => {

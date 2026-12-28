@@ -2,13 +2,14 @@ import { AIGatewayModelURI, fetchAISDKModel } from "@instrument-org/ai-gateway";
 import { APICallError, generateText } from "ai";
 
 import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
-import { type WorkspaceConfig } from "../types";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import {
   classifyProviderError,
   providerErrorCodes,
 } from "./classify-provider-error";
+import { type ModelAccess } from "./model-access/model-access";
 import { PLAN_NOT_ELIGIBLE_CODES } from "./plan-not-eligible-codes";
+import { report } from "./reporter";
 import { usageLimitResetsAt } from "./usage-limit-reset";
 
 /**
@@ -41,21 +42,18 @@ export type AccountCheck =
  */
 export async function checkAccountWithRequest({
   modelURI,
-  config,
+  models,
   signal,
 }: {
   modelURI: AIGatewayModelURI.Type;
   /** What the request reads its connection and models from. */
-  config: Pick<
-    WorkspaceConfig,
-    "captureException" | "getAIProviderConfigs" | "modelCache"
-  >;
+  models: Pick<ModelAccess, "getAIProviderConfigs" | "modelCache">;
   signal?: AbortSignal;
 }): Promise<AccountCheck> {
   const model = await fetchAISDKModel({
-    captureException: config.captureException,
-    configs: config.getAIProviderConfigs(),
-    modelCache: config.modelCache,
+    captureException: report,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
     modelURI,
     gatewayFetch: aiGatewayFetch,
   });
@@ -73,7 +71,7 @@ export async function checkAccountWithRequest({
       telemetry: activityTelemetry({
         connection: parsed.ok
           ? connectionFor(
-              config.getAIProviderConfigs(),
+              models.getAIProviderConfigs(),
               parsed.value.params.providerConfigId,
             )
           : undefined,

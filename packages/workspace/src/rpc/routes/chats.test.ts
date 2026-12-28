@@ -33,11 +33,17 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
 const workspace = recordingWorkspace();
-const services = createMockServices({ browser, tabHost: {}, workspace });
+const services = createMockServices({
+  models: NO_MODELS,
+  browser,
+  tabHost: {},
+  workspace,
+});
 
 // A chat, and a record that is not one. The chat is a folder under a
 // workspace root of this file's own.
@@ -213,6 +219,7 @@ describe("chats.live.activity", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services: createMockServices({
+        models: NO_MODELS,
         browser,
         tabHost: {},
         workspace: recordingWorkspace({
@@ -391,11 +398,11 @@ describe("chats.setModel", () => {
       { id: chat, modelChoice: high, modelURI: sonnet },
       { context },
     );
-    expect(await chatModelURI(chat)).toBe(sonnet);
+    expect(await chatModelURI(NO_MODELS, chat)).toBe(sonnet);
     expect(await chatModelChoice(chat)).toEqual(high);
 
     await call(chats.setModel, { id: chat, modelURI: sol }, { context });
-    expect(await chatModelURI(chat)).toBe(sol);
+    expect(await chatModelURI(NO_MODELS, chat)).toBe(sol);
     expect(await chatModelChoice(chat)).toEqual(high);
 
     await call(

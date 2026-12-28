@@ -21,7 +21,6 @@ import {
   selectVideoModel,
 } from "../lib/select-media-model";
 import { isMissing, sessionToolFs, type ToolFs } from "../lib/tool-fs";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import {
   ADD_PROVIDER_LINK,
   VIDEO_MODEL_SETTING_LINK,
@@ -169,7 +168,7 @@ async function startVideo({
   const resolved = path.posix.join(dir, `${name}.mp4`);
   const shown = normalizePath(files.shown(resolved));
 
-  const selected = await selectVideoModel(getWorkspaceConfig());
+  const selected = await selectVideoModel(services.models);
   if (selected.isErr()) {
     const unmade = selected.error;
     if (unmade.type === "workspace-no-media-provider-error") {

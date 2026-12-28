@@ -31,7 +31,7 @@ installProcessWide({
 });
 await loadChatIndex();
 
-const tasks = await getChatInfos({
+const tasks = await getChatInfos(workspaceConfig, {
   direction: "desc",
   sortBy: "updatedAt",
 });

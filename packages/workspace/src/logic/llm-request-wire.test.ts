@@ -31,7 +31,6 @@ import { type AnyActorRef, createActor, waitFor } from "xstate";
 
 import { ChatWrites } from "../lib/chat-writes";
 import { generateTitleFromUserMessage } from "../lib/generate-title-from-user-message";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -757,7 +756,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
 
     it("title", async () => {
       const model = modelFor(target);
-      createMockChatConfig(ChatIdSchema.parse("wire"), {
+      const { services } = createMockChatConfig(ChatIdSchema.parse("wire"), {
         catalog: [model],
         model,
       });
@@ -772,7 +771,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
         message,
         model,
         chatId: ChatIdSchema.parse("wire"),
-        workspaceConfig: getWorkspaceConfig(),
+        models: services.models,
       });
       write(target, "title", {
         // Titles are generated without streaming, so the canned stream cannot

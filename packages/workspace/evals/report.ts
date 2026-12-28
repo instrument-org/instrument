@@ -293,7 +293,7 @@ export async function generateReport({
     );
   }
 
-  const listed = await getChatInfos({
+  const listed = await getChatInfos(workspaceConfig, {
     direction: "asc",
     sortBy: "createdAt",
   });
@@ -302,7 +302,9 @@ export async function generateReport({
   const tasks = (
     await Promise.all(
       listed.map(async (task) =>
-        resolveChat(task.id) && !(await chatModelURI(task.id)) ? [] : [task],
+        resolveChat(task.id) && !(await chatModelURI(workspaceConfig, task.id))
+          ? []
+          : [task],
       ),
     )
   ).flat();
@@ -345,7 +347,8 @@ export async function generateReport({
     const chatId = task.id;
     const run = runsByChatId.get(chatId);
 
-    const taskModelURI = run?.modelURI ?? (await chatModelURI(chatId));
+    const taskModelURI =
+      run?.modelURI ?? (await chatModelURI(workspaceConfig, chatId));
     if (taskModelURI) {
       rollupModelURIs.add(taskModelURI);
     }

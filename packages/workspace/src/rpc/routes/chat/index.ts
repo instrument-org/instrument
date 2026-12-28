@@ -56,12 +56,12 @@ const rateReplyRoute = base
 const info = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChatInfoSchema)
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     // The window waits on this to open the chat, so records that won't read
     // (kept in the cloud by a stuck sync engine) fail it rather than leave
     // it waiting; trying again waits on the same read.
     const result = await readWithin(
-      getChatInfo(input.id),
+      getChatInfo(context.services.models, input.id),
       RECORDS_READ_PROMPTLY_MS,
       () =>
         new TypedError.Storage(

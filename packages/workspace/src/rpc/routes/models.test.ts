@@ -7,8 +7,8 @@ import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { call } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getWorkspaceConfig } from "../../lib/workspace-config";
-import { type WorkspaceConfig } from "../../types";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 import { type WorkspaceRPCContext } from "../base";
 import { publisher } from "../publisher";
 import { imageModels, models } from "./models";
@@ -74,7 +74,7 @@ const google = {
   type: "google",
 } as AIGatewayProviderConfig.Type;
 
-/** A context whose config has `configs` and these caches. */
+/** A context whose models have `configs` and these caches. */
 function contextWith({
   claudeStatusKnown,
   configs,
@@ -88,8 +88,7 @@ function contextWith({
   modelCache?: (cacheIdentifier: string) => unknown[] | undefined;
   refresh?: (id: string) => Promise<boolean>;
 }) {
-  const workspaceConfig = {
-    ...getWorkspaceConfig(),
+  const access = {
     ...(claudeStatusKnown && {
       claudeAccount: {
         isRead: () => false,
@@ -113,8 +112,10 @@ function contextWith({
       unavailable: () => new Set(),
     },
     refreshExpiredCredentials: refresh,
-  } as WorkspaceConfig;
-  return { workspaceConfig } as WorkspaceRPCContext;
+  } as ModelAccess;
+  return {
+    services: createMockServices({ models: access }),
+  } as WorkspaceRPCContext;
 }
 
 beforeEach(() => {

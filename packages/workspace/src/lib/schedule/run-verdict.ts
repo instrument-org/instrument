@@ -18,8 +18,8 @@ import { videosInTheMaking } from "../chat/video-jobs";
 import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "../llm-token-limits";
 import { sessionOfChat } from "../record-folders";
 import { withoutInlineThinking } from "../without-inline-thinking";
-import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * How a scheduled run ended, read from its last reply: its work finished,
@@ -96,6 +96,7 @@ export function lastRunReply(
  * be read.
  */
 export async function scheduledRunVerdict(
+  models: ModelAccess,
   chatId: ChatId,
   { cutOff = false }: { cutOff?: boolean } = {},
 ): Promise<undefined | { reason: string; verdict: RunVerdict }> {
@@ -106,7 +107,7 @@ export async function scheduledRunVerdict(
     return { reason: "A video is still being made.", verdict: "working" };
   }
   const sessionId = sessionOfChat(chatId);
-  const modelURI = await chatModelURI(chatId);
+  const modelURI = await chatModelURI(models, chatId);
   if (!sessionId || !modelURI) {
     return undefined;
   }
@@ -119,13 +120,12 @@ export async function scheduledRunVerdict(
     return { reason: "It ended without a reply.", verdict: "stalled" };
   }
   const reply = said.length > REPLY_MAX ? `…${said.slice(-REPLY_MAX)}` : said;
-  const workspaceConfig = getWorkspaceConfig();
-  const configs = workspaceConfig.getAIProviderConfigs();
+  const configs = models.getAIProviderConfigs();
   const model = await fetchModel({
     captureException: report,
     configs,
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI,
   });
   if (!model.ok) {
@@ -134,8 +134,8 @@ export async function scheduledRunVerdict(
   const aiSDKModel = await fetchAISDKModel({
     captureException: report,
     configs,
-    modelCache: workspaceConfig.modelCache,
-    modelRoutes: workspaceConfig.modelRoutes,
+    modelCache: models.modelCache,
+    modelRoutes: models.modelRoutes,
     modelURI,
     gatewayFetch: aiGatewayFetch,
   });

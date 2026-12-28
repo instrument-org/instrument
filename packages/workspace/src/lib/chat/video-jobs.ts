@@ -31,11 +31,11 @@ import {
   selectedModelWords,
 } from "../select-media-model";
 import { sessionToolFs, type ToolFs } from "../tool-fs";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { enqueueWake, type WakePart } from "./wake-queue";
 import { type WorkspaceServices } from "../workspace-services";
+import { type ModelAccess } from "../model-access/model-access";
 
 /*
  * The videos being made. A provider makes one as a job of its own that takes
@@ -70,6 +70,7 @@ const JobSchema = z.object({
 
 type Job = z.output<typeof JobSchema>;
 type Outcome = SessionMessageDataPart.VideoOutcome;
+type ConnectionReads = Pick<ModelAccess, "getAIProviderConfigs">;
 
 /** A video on its way, for the chat's window: being made, or made and the chat still to be told. */
 export const VideoInTheMakingSchema = z.object({
@@ -174,7 +175,7 @@ export async function startVideoJobs(
     }
     jobs.set(id.data, job.data);
     if (job.data.operation === undefined && job.data.outcome === undefined) {
-      await settle(id.data, job.data, {
+      await settle(id.data, job.data, services.models, {
         id: id.data,
         model: job.data.model,
         path: job.data.path.shown,
@@ -309,13 +310,13 @@ async function step(
     }
     return;
   }
-  const outcome = job.outcome ?? (await outcomeOf(id, job));
+  const outcome = job.outcome ?? (await outcomeOf(id, job, services.models));
   if (outcome === undefined) {
     followAgain(id, services);
     return;
   }
   if (job.outcome === undefined) {
-    await settle(id, job, outcome);
+    await settle(id, job, services.models, outcome);
   }
   if (!(await isTold(id, job))) {
     await enqueueWake({
@@ -339,6 +340,7 @@ async function step(
 async function outcomeOf(
   id: StoreId.Part,
   job: Job,
+  models: ConnectionReads,
 ): Promise<Outcome | undefined> {
   const about = { id, model: job.model };
   const failed = (reason: string): Outcome => ({
@@ -348,7 +350,7 @@ async function outcomeOf(
     status: "failed",
   });
   const { connection } = job.model;
-  const standing = await standingOf(job);
+  const standing = await standingOf(job, models);
   /** What came of it once it has gone wrong `pace.tries` times in a row. */
   const wrong = (reason: string) => {
     const times = (wentWrong.get(id) ?? 0) + 1;
@@ -405,8 +407,11 @@ type Standing =
  * The connection a job was asked for on, or the one the person set up in its
  * place: signing out and in again, or adding the key again, makes a new one.
  */
-function connectionOf(job: Job): undefined | VideoProviderConfig {
-  const alike = getWorkspaceConfig()
+function connectionOf(
+  job: Job,
+  models: ConnectionReads,
+): undefined | VideoProviderConfig {
+  const alike = models
     .getAIProviderConfigs()
     .filter(isVideoConfig)
     .filter(({ type }) => type === job.providerType);
@@ -417,8 +422,11 @@ function connectionOf(job: Job): undefined | VideoProviderConfig {
 }
 
 /** How a job stands with its provider, its file read where it is finished. */
-async function standingOf(job: Job): Promise<Standing> {
-  const config = connectionOf(job);
+async function standingOf(
+  job: Job,
+  models: ConnectionReads,
+): Promise<Standing> {
+  const config = connectionOf(job, models);
   // Signed out or turned off: it may be back.
   if (!config || job.operation === undefined) {
     return { is: "unreached" };
@@ -516,12 +524,17 @@ async function writeFree(
 }
 
 /** Keeps what came of a job until its chat has been told. */
-async function settle(id: StoreId.Part, job: Job, outcome: Outcome) {
+async function settle(
+  id: StoreId.Part,
+  job: Job,
+  models: ConnectionReads,
+  outcome: Outcome,
+) {
   const settled = { ...job, outcome };
   jobs.set(id, settled);
   record(
     job,
-    connectionOf(job),
+    connectionOf(job, models),
     outcome.status === "made"
       ? undefined
       : (outcome.reason ?? "The app closed as it was asked for."),

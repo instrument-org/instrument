@@ -29,9 +29,10 @@ import {
   saveProviderConnections,
   setConnectionEnabled,
 } from "../../lib/model-access/provider-connections";
-import { type WorkspaceConfig } from "../../types";
 import { base } from "../base";
 import { publisher } from "../publisher";
+import { type ModelAccess } from "../../lib/model-access/model-access";
+import { report } from "../../lib/reporter";
 
 /** A saved key's connection as a window sees it: its key masked. */
 const KeyConnectionSchema = AIGatewayProviderConfig.Schema.omit({
@@ -61,8 +62,10 @@ function listKeys() {
 }
 
 /** Whether there is a keyring to keep a key with, without which it would last only until quit. */
-async function canSaveKeys(config: WorkspaceConfig): Promise<boolean> {
-  return (await config.keyFiles?.canSave()) ?? false;
+async function canSaveKeys({
+  keyFiles,
+}: Pick<ModelAccess, "keyFiles">): Promise<boolean> {
+  return (await keyFiles?.canSave()) ?? false;
 }
 
 /** Saves a change to the keys, or answers why it wasn't kept, in words a person can read. */
@@ -94,8 +97,10 @@ function duplicateNameMessage({
 }
 
 /** Every connection there is, turned off or not. */
-function allConnections(config: WorkspaceConfig) {
-  return config.allAIProviderConfigs?.() ?? config.getAIProviderConfigs();
+function allConnections(
+  models: Pick<ModelAccess, "allAIProviderConfigs" | "getAIProviderConfigs">,
+) {
+  return models.allAIProviderConfigs?.() ?? models.getAIProviderConfigs();
 }
 
 const list = base.output(z.array(KeyConnectionSchema)).handler(listKeys);
@@ -139,8 +144,8 @@ const remove = keyBase
 const setEnabled = base
   .input(z.object({ enabled: z.boolean(), id: AIProviderConfigIdSchema }))
   .handler(async ({ context, errors, input }) => {
-    const config = context.workspaceConfig;
-    const turned = allConnections(config).find(({ id }) => id === input.id);
+    const { apps, models } = context.services;
+    const turned = allConnections(models).find(({ id }) => id === input.id);
     if (input.id === OUR_PROVIDER_CONFIG.id || (!input.enabled && !turned)) {
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
@@ -153,16 +158,14 @@ const setEnabled = base
       });
     }
     if (input.enabled && turned?.type === "grok-account") {
-      await grokPlanSwitchedOnHere(context.services.apps).catch(
-        (error: unknown) => {
-          config.captureException(
-            new Error("Telling X a Grok account is back on failed", {
-              cause: error,
-            }),
-            { area: "auth" },
-          );
-        },
-      );
+      await grokPlanSwitchedOnHere(apps).catch((error: unknown) => {
+        report(
+          new Error("Telling X a Grok account is back on failed", {
+            cause: error,
+          }),
+          { area: "auth" },
+        );
+      });
     }
   });
 
@@ -186,7 +189,7 @@ const update = keyBase
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
     if (input.apiKey !== undefined) {
-      if (!(await canSaveKeys(context.workspaceConfig))) {
+      if (!(await canSaveKeys(context.services.models))) {
         throw errors.BAD_REQUEST({ message: KEYS_NOT_SAVABLE });
       }
       if (!input.skipValidation) {
@@ -236,7 +239,7 @@ const create = keyBase
       errors,
       input: { config: newConfig, skipValidation },
     }) => {
-      if (!(await canSaveKeys(context.workspaceConfig))) {
+      if (!(await canSaveKeys(context.services.models))) {
         throw errors.BAD_REQUEST({ message: KEYS_NOT_SAVABLE });
       }
       const duplicateName = duplicateNameMessage(newConfig);
@@ -288,9 +291,7 @@ const create = keyBase
         kind: "account",
         name: providerMetadata.name,
       });
-      void setDefaultModel({ replacing: "nothing" }).catch(
-        context.workspaceConfig.captureException,
-      );
+      void setDefaultModel({ replacing: "nothing" }).catch(report);
 
       // A server on this computer runs a model with whatever window it was
       // loaded with, often far smaller than a chat's first request.

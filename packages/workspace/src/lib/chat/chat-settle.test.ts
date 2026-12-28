@@ -26,6 +26,7 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -84,6 +85,7 @@ const workspaceRef = recordingWorkspace({
   },
 });
 const services = createMockServices({
+  models: NO_MODELS,
   browser,
   tabHost: {},
   workspace: workspaceRef,

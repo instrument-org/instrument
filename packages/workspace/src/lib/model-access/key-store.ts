@@ -1,10 +1,11 @@
 import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { type z } from "zod";
 
-import { type KeyFileName, type WorkspaceConfig } from "../../types";
+import { type KeyFileName } from "../../types";
 import { underWayUntilSettled } from "../writes-under-way";
+import { type ModelAccess } from "./model-access";
 
-type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
+type KeyFiles = NonNullable<ModelAccess["keyFiles"]>;
 
 /** Why nothing is kept in a key file that couldn't be read, as the person reads it. */
 export const KEYS_NOT_READ =

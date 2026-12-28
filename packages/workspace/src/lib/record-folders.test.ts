@@ -51,6 +51,7 @@ import {
 import { workDir } from "./work-dir";
 import { workspacePlaces } from "./workspace-places";
 import { usePlaces } from "../test/helpers/use-places";
+import { NO_MODELS } from "../test/helpers/no-models";
 
 // Each test reuses its chats' names in a fresh folder, so a store kept open
 // on disk would outlive the folder it was opened in.
@@ -145,7 +146,7 @@ describe("record folders", () => {
     expect(sessionOfChat(chat)).toBe(SESSION);
     expect(resolveChat(chat)).toBe(chat);
     expect(resolveChat(left)).toBeUndefined();
-    const chats = await getChatInfos({
+    const chats = await getChatInfos(NO_MODELS, {
       direction: "desc",
       sortBy: "updatedAt",
     });
@@ -287,7 +288,7 @@ describe("a chat's own session", () => {
     }
 
     expect(sessionOfChat(ChatIdSchema.parse("2026-09-25-settings"))).toBe(OWN);
-    const chats = await getChatInfos({
+    const chats = await getChatInfos(NO_MODELS, {
       direction: "desc",
       sortBy: "updatedAt",
     });

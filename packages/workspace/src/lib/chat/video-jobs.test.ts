@@ -40,6 +40,7 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { type WorkspaceServices } from "../workspace-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -84,7 +85,6 @@ beforeEach(async () => {
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     chatsDir: AbsolutePathSchema.parse(path.join(root.path, "chats")),
-    getAIProviderConfigs: () => configs,
     rootDir: WorkspaceDirSchema.parse(root.path),
     workFoldersDir: AbsolutePathSchema.parse(path.join(root.path, "work")),
     workspaceMachineDir: AbsolutePathSchema.parse(
@@ -97,6 +97,7 @@ beforeEach(async () => {
     },
   });
   services = createMockServices({
+    models: { ...NO_MODELS, getAIProviderConfigs: () => configs },
     browser,
     tabHost: {},
     workspace: workspaceRef,
@@ -245,12 +246,12 @@ describe("a video asked for", () => {
 
   it("keeps a scheduled run from being nudged until it is made", async () => {
     await ask();
-    expect(await scheduledRunVerdict(chatId)).toMatchObject({
+    expect(await scheduledRunVerdict(services.models, chatId)).toMatchObject({
       verdict: "working",
     });
     check.mockResolvedValue(made);
     await over();
-    expect(await scheduledRunVerdict(chatId)).toMatchObject({
+    expect(await scheduledRunVerdict(services.models, chatId)).toMatchObject({
       verdict: "stalled",
     });
   });

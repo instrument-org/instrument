@@ -29,18 +29,17 @@ import {
 } from "../../lib/model-access/provider-connections";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
-import { type WorkspaceConfig } from "../../types";
 import { base } from "../base";
 import { liveRead } from "../live-read";
 import { publisher } from "../publisher";
+import { report } from "../../lib/reporter";
 
 /** A sign-in that went wrong, as the window shows it, reported first. */
 function failedSignIn(
-  config: WorkspaceConfig,
   what: string,
   error: unknown,
 ): { error: string; outcome: "failed" } {
-  config.captureException(new Error(what, { cause: error }), {
+  report(new Error(what, { cause: error }), {
     area: "auth",
   });
   return {
@@ -98,7 +97,6 @@ export const chatgptAccount = {
       }): Promise<
         ChatGPTSignInResult | { error: string; outcome: "failed" }
       > => {
-        const config = context.workspaceConfig;
         const { models } = context.services;
         try {
           const redirectURI = await models.planSignIns?.chatGPTRedirectURI();
@@ -115,7 +113,7 @@ export const chatgptAccount = {
           return result;
         } catch (error) {
           recordSignIn("ChatGPT", "failed");
-          return failedSignIn(config, "ChatGPT sign-in failed", error);
+          return failedSignIn("ChatGPT sign-in failed", error);
         }
       },
     ),
@@ -176,7 +174,6 @@ export const grokAccount = {
         input: { chatId, forApp, forVideo, opensIn },
       }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
         const { apps, models } = context.services;
-        const config = context.workspaceConfig;
         try {
           if (forApp !== undefined && chatId !== undefined) {
             await waitInChat(forApp, chatId, { plan: "grok" });
@@ -190,7 +187,7 @@ export const grokAccount = {
               videoProviderConnected(forVideo);
             }
             await grokPlanSignedInHere(apps).catch((error: unknown) => {
-              config.captureException(
+              report(
                 new Error("Setting up X after a Grok sign-in failed", {
                   cause: error,
                 }),
@@ -205,7 +202,7 @@ export const grokAccount = {
           return result;
         } catch (error) {
           recordSignIn("Grok", "failed");
-          return failedSignIn(config, "Grok sign-in failed", error);
+          return failedSignIn("Grok sign-in failed", error);
         }
       },
     ),

@@ -25,6 +25,7 @@ import {
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -77,6 +78,7 @@ describe("the print card", () => {
   const context = () => ({
     hasStarted: true,
     services: createMockServices({
+      models: NO_MODELS,
       browser,
       tabHost: {},
       apps,
@@ -246,6 +248,7 @@ describe("the print card", () => {
     await driveAsks(
       chatId,
       createMockServices({
+        models: NO_MODELS,
         browser,
         tabHost: {},
         apps,

@@ -20,6 +20,7 @@ import {
 } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -160,6 +161,7 @@ describe("editing a message", () => {
 
     const branch = await branchChat({
       chatId,
+      models: NO_MODELS,
       upTo: replyTwo,
       version: two,
       workspace: workspaceRef,

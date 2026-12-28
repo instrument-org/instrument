@@ -84,6 +84,7 @@ import { base, toORPCError } from "../base";
 import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
 import { workspacePlaces } from "../../lib/workspace-places";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 
 const listWithParts = base
   .input(
@@ -211,9 +212,10 @@ async function storedMessageFrom({
 
 /** The model a send that names none goes on: the chat's own, or the default. */
 async function modelToSendOn(
+  models: ModelAccess,
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
-  return (await chatModelURI(chatId)) ?? effectiveDefaultModelURI();
+  return (await chatModelURI(models, chatId)) ?? effectiveDefaultModelURI();
 }
 
 /** Tells the app that the message is written, with the draft it came from where it came from one. */
@@ -529,7 +531,9 @@ const create = base
             draftAnswered(fromDraft, chatId);
             return { answered: true as const, sessionId: stored.sessionId };
           }
-          const modelURI = chosenModelURI ?? (await modelToSendOn(chatId));
+          const modelURI =
+            chosenModelURI ??
+            (await modelToSendOn(context.services.models, chatId));
           if (modelURI === undefined) {
             throw errors.INVALID_INPUT({
               message: "No model is chosen to send with",
@@ -552,7 +556,7 @@ const create = base
           }
 
           const modelResult = await findModel(
-            context.workspaceConfig,
+            context.services.models,
             modelURI,
           );
 
@@ -713,7 +717,7 @@ const create = base
                   message: ready,
                   model,
                   chatId,
-                  workspaceConfig: context.workspaceConfig,
+                  models: context.services.models,
                   workspace: context.services.workspace,
                 });
                 if (title.isOk()) {

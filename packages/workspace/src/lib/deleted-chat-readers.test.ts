@@ -88,6 +88,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { STUB_TRASH } from "../test/helpers/stub-trash";
+import { NO_MODELS } from "../test/helpers/no-models";
 
 const apps = createMemoryAppsConfig();
 
@@ -133,6 +134,7 @@ const tabHost: TabHost = {
   ),
 };
 const services = createMockServices({
+  models: NO_MODELS,
   ...NO_APP,
   apps,
   browser,
@@ -492,7 +494,7 @@ describe("a deleted chat", () => {
     ],
     [
       "chat-info",
-      () => getChatInfos({ direction: "desc", sortBy: "updatedAt" }),
+      () => getChatInfos(NO_MODELS, { direction: "desc", sortBy: "updatedAt" }),
     ],
     ["working-files", () => listWorkingFiles(workspaceRef, STUB_TRASH)],
     [
@@ -517,7 +519,7 @@ describe("a deleted chat", () => {
   /** What each reader says of one chat, by its id. */
   const byId: [string, (chat: Made) => unknown][] = [
     ["chat/chats", ({ id }) => chatById(workspaceRef, id)],
-    ["chat-info", ({ id }) => getChatInfo(id)],
+    ["chat-info", ({ id }) => getChatInfo(NO_MODELS, id)],
     ["rpc/routes/chats", ({ id }) => call(chats.byId, { id }, { context })],
     [
       "rpc/routes/activity",
@@ -556,7 +558,12 @@ describe("a deleted chat", () => {
     [
       "chat/branch-chat",
       ({ id, lastMessage }) =>
-        branchChat({ chatId: id, upTo: lastMessage, workspace: workspaceRef }),
+        branchChat({
+          chatId: id,
+          models: NO_MODELS,
+          upTo: lastMessage,
+          workspace: workspaceRef,
+        }),
     ],
     ["chat/chat-for-agent", ({ id }) => chatPlaces(id)],
     [

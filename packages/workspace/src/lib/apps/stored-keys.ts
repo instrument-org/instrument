@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type WorkspaceConfig } from "../../types";
+import { type ModelAccess } from "../model-access/model-access";
 import { keyStore } from "../model-access/key-store";
 import { type StoredAppKey } from "./origin-bound";
 
@@ -39,7 +39,7 @@ const STORE = keyStore<z.output<typeof StoreSchema>>({
 
 /** Reads the apps' keys from their key file, through main; called once as the host starts. */
 export async function loadAppKeys(
-  keyFiles: WorkspaceConfig["keyFiles"],
+  keyFiles: ModelAccess["keyFiles"],
 ): Promise<void> {
   await STORE.load(keyFiles);
 }

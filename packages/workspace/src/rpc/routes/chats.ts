@@ -516,6 +516,7 @@ const retitleChatRoute = base
     }
     const title = await retitleChat({
       id: input.id,
+      models: context.services.models,
       sessionId,
       workspace: context.services.workspace,
     });
@@ -676,8 +677,8 @@ const setChatModelRoute = base
     }),
   )
   .output(z.void())
-  .handler(async ({ errors, input }) => {
-    const before = await chatModelURI(input.id);
+  .handler(async ({ context, errors, input }) => {
+    const before = await chatModelURI(context.services.models, input.id);
     const modelSet = await setChatModel(input.id, input.modelURI);
     if (modelSet.isErr()) {
       throw toORPCError(modelSet.error, errors);
@@ -799,7 +800,7 @@ const sendPromptRoute = base
           sessionId: sessionOfChat(sent.chat) ?? null,
         };
       }
-      const modelURI = await chatModelURI(chatId);
+      const modelURI = await chatModelURI(context.services.models, chatId);
       if (!modelURI) {
         throw errors.NOT_FOUND({
           message: "The chat has no model to send with",
@@ -876,6 +877,7 @@ const branchChatRoute = base
     }
     const id = await branchChat({
       chatId,
+      models: context.services.models,
       upTo: input.upTo,
       version: input.version,
       workspace: context.services.workspace,

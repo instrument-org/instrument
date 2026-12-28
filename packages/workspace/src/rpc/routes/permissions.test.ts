@@ -82,6 +82,7 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const apps = createMemoryAppsConfig();
 
@@ -298,6 +299,7 @@ describe("permissions.answer", () => {
   const context = () => ({
     hasStarted: true,
     services: createMockServices({
+      models: NO_MODELS,
       personData: {},
       preferences: PERSON_ALLOWS,
       apps,

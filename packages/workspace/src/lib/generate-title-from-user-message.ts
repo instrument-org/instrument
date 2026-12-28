@@ -23,7 +23,7 @@ import { type LayoutTab } from "../schemas/group-layout";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type ChatId } from "../schemas/chat-id";
-import { type WorkspaceConfig } from "../types";
+import { type ModelAccess } from "./model-access/model-access";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import { TypedError } from "./errors";
 import { withoutInlineThinking } from "./without-inline-thinking";
@@ -107,7 +107,7 @@ export function generateTitleFromUserMessage({
   rejected,
   reply,
   chatId,
-  workspaceConfig,
+  models,
 }: {
   /**
    * The name the agent already gave the work, which the call keeps unless the
@@ -136,7 +136,7 @@ export function generateTitleFromUserMessage({
   reply?: string;
   /** The chat being named, which its record of model requests files the call under. */
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
+  models: ModelAccess;
 }) {
   return ResultAsync.fromPromise(
     (async () => {
@@ -172,9 +172,9 @@ export function generateTitleFromUserMessage({
 
       const aiSDKModelResult = await fetchAISDKModel({
         captureException: report,
-        configs: workspaceConfig.getAIProviderConfigs(),
-        modelCache: workspaceConfig.modelCache,
-        modelRoutes: workspaceConfig.modelRoutes,
+        configs: models.getAIProviderConfigs(),
+        modelCache: models.modelCache,
+        modelRoutes: models.modelRoutes,
         modelURI: model.uri,
         gatewayFetch: aiGatewayFetch,
       });
@@ -211,7 +211,7 @@ export function generateTitleFromUserMessage({
         }),
         telemetry: activityTelemetry({
           connection: connectionFor(
-            workspaceConfig.getAIProviderConfigs(),
+            models.getAIProviderConfigs(),
             model.params.providerConfigId,
           ),
           purpose: "chat-title",

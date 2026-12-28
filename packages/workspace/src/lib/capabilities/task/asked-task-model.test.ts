@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type ChatId } from "../../../schemas/chat-id";
+import { NO_MODELS } from "../../../test/helpers/no-models";
+import { type ModelAccess } from "../../model-access/model-access";
 
 const chatModel = vi.fn();
 const defaultModelHere = vi.fn();
@@ -11,16 +13,9 @@ vi.mock(import("../../chat/turns-elsewhere"), async (importOriginal) => ({
   ...(await importOriginal()),
   defaultModelHere,
 }));
-vi.mock(import("../../workspace-config"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getWorkspaceConfig: () =>
-    ({ defaultModelURI }) as unknown as ReturnType<
-      typeof import("../../workspace-config").getWorkspaceConfig
-    >,
-}));
-
 const { askedTaskModel } = await import("./fork");
 
+const models: ModelAccess = { ...NO_MODELS, defaultModelURI };
 const chatId = "2026-12-20-asked-task-abcd" as ChatId;
 
 describe("askedTaskModel", () => {
@@ -30,7 +25,7 @@ describe("askedTaskModel", () => {
 
   it("runs on the chat's model where this computer has it", async () => {
     chatModel.mockResolvedValue({ model: "chat model", modelURI: "chat-uri" });
-    await expect(askedTaskModel(chatId)).resolves.toEqual({
+    await expect(askedTaskModel(models, chatId)).resolves.toEqual({
       model: "chat model",
       modelURI: "chat-uri",
     });
@@ -42,7 +37,7 @@ describe("askedTaskModel", () => {
     );
     defaultModelURI.mockResolvedValue("default-uri");
     defaultModelHere.mockResolvedValue("default model");
-    await expect(askedTaskModel(chatId)).resolves.toEqual({
+    await expect(askedTaskModel(models, chatId)).resolves.toEqual({
       model: "default model",
       modelURI: "default-uri",
     });
@@ -52,6 +47,6 @@ describe("askedTaskModel", () => {
     chatModel.mockRejectedValue(new Error("no provider"));
     defaultModelURI.mockResolvedValue(undefined);
     defaultModelHere.mockResolvedValue(undefined);
-    await expect(askedTaskModel(chatId)).rejects.toThrow(/no model/);
+    await expect(askedTaskModel(models, chatId)).rejects.toThrow(/no model/);
   });
 });

@@ -3,6 +3,7 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "@/client/components/prompt-input";
+import { useDraftStaging } from "@/client/components/draft-staging";
 import { createDraftAtom } from "@/client/drafts/store";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { type Draft } from "@/shared/drafts";
@@ -45,6 +46,7 @@ export function AppAskBox({
 }) {
   const shell = useShell();
   const createDraft = useSetAtom(createDraftAtom);
+  const staging = useDraftStaging({ input: inputRef });
   const setWords = useSetAtom(typedWordsAtom);
   // Words are kept per app, so a tab moving between apps never carries one
   // app's words or chip into another's box.
@@ -63,6 +65,7 @@ export function AppAskBox({
     <PromptInput
       draftKey={key}
       isLoading={false}
+      onItemsChange={staging.keepItems}
       modelChoice={shell.defaultModelChoice}
       modelURI={shell.defaultModelURI}
       onModelChange={shell.setDefaultModelURI}
@@ -87,7 +90,12 @@ export function AppAskBox({
           words: sending.prompt,
         };
         createDraft(draft);
-        shell.startChat(draft.id, sending, tabId, { fromPage: true });
+        shell.startChat(
+          draft.id,
+          { ...sending, files: staging.filesOf(sending.files) },
+          tabId,
+          { fromPage: true },
+        );
         // The page comes back to this tab with an empty box.
         setWords({ key, words: "" });
       }}

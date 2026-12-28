@@ -146,7 +146,7 @@ describe("a window's ops", () => {
     const { apply, store } = await open();
     apply({ draft: draft("a"), type: "create" });
     const pasted = await store.stage({
-      content: Buffer.from("png").toString("base64"),
+      content: Buffer.from("png"),
       draftId: "a",
       itemId: "i",
       name: "image.png",
@@ -251,7 +251,7 @@ describe("a window's ops", () => {
       type: "create",
     });
     const pasted = await store.stage({
-      content: Buffer.from("png").toString("base64"),
+      content: Buffer.from("png"),
       draftId: "a",
       itemId: "i",
       name: "image.png",
@@ -961,7 +961,7 @@ describe("a sync engine's conflict copy", () => {
 });
 
 describe("a paste into a draft", () => {
-  const PNG = Buffer.from("not really a png").toString("base64");
+  const PNG = Buffer.from("not really a png");
 
   it("lands in the draft's own folder, made for it, the second of one name numbered", async () => {
     const { apply, store } = await open();
@@ -1175,6 +1175,69 @@ describe("a paste into a draft", () => {
   });
 });
 
+describe("a file copied into a draft", () => {
+  /** A store with a draft, and a file outside the workspace to copy into it. */
+  async function lent() {
+    const opened = await open();
+    opened.apply({ draft: draft("c1", { words: "see this" }), type: "create" });
+    const from = path.join(disk, "IMG_1.mov");
+    fs.writeFileSync(from, "a video");
+    const stage = () =>
+      opened.store.stage({
+        content: { path: from },
+        draftId: "c1",
+        itemId: "a",
+        name: "IMG_1.mov",
+      });
+    return { ...opened, from, stage };
+  }
+
+  it("is in the draft's folder, its original where it was, and is not copied again for a box drawn again", async () => {
+    const { from, stage } = await lent();
+    const copyFile = vi.spyOn(fs.promises, "copyFile");
+    const [first, again] = await Promise.all([stage(), stage()]);
+    expect(fs.readFileSync(from, "utf8")).toBe("a video");
+    // Its owner deletes it.
+    fs.rmSync(from);
+    const later = await stage();
+
+    expect([again, later]).toEqual([first, first]);
+    expect(copyFile).toHaveBeenCalledOnce();
+    expect(path.relative(root, first.path)).toBe(
+      path.join(".instrument", "drafts", "2026-10-19", "IMG_1.mov"),
+    );
+    expect(first.size).toBe(7);
+  });
+
+  it("leaves nothing in the workspace when its draft is thrown away partway through", async () => {
+    const { apply, stage } = await lent();
+    const copy = fs.promises.copyFile;
+    vi.spyOn(fs.promises, "copyFile").mockImplementationOnce(
+      async (from, to) => {
+        fs.writeFileSync(to as string, "a vi");
+        apply({ id: "c1", type: "remove" });
+        await copy(from, to);
+      },
+    );
+    await expect(stage()).rejects.toThrow("thrown away");
+    expect(tree()).toEqual([]);
+    expect(trashed()).toEqual(["IMG_1.mov"]);
+  });
+
+  it("leaves nothing behind when the disk fills partway through it, and says the disk is full", async () => {
+    const { onDiskFull, stage } = await lent();
+    vi.spyOn(fs.promises, "copyFile").mockImplementationOnce((_from, to) => {
+      fs.writeFileSync(to as string, "a vi");
+      return Promise.reject(
+        Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }),
+      );
+    });
+    await expect(stage()).rejects.toThrow("ENOSPC");
+    expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+    expect(onDiskFull).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a draft's folder as what goes with it", () => {
   /** A draft with words, on disk, and its folder. */
   async function written() {
@@ -1352,7 +1415,7 @@ describe("a file the app wrote into a draft's folder", () => {
     const opened = await open();
     opened.apply({ draft: draft("a", { words: "Compare" }), type: "create" });
     const { path: at } = await opened.store.stage({
-      content: SCRIPT.toString("base64"),
+      content: SCRIPT,
       draftId: "a",
       itemId: "guide-1",
       name: "prices.py",

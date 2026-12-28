@@ -1287,7 +1287,7 @@ export function NewChatView({
             )
           }
           onSubmit={(sending) => {
-            const send = staging.asStaged(sending);
+            const send = { ...sending, files: staging.filesOf(sending.files) };
             cancelWords(newChatWordsKey(tabId));
             const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
             sentHere.current = id;

@@ -1,6 +1,7 @@
 import { troubledFiles } from "@/client/components/toast-leads";
 import { pictureAbsenceLabel } from "@/client/hooks/use-file-presence";
 import { isWebImageSource } from "@/client/lib/blocked-image";
+import { base64Of } from "@/client/lib/read-file";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -136,20 +137,6 @@ function pastedName(type: string): string {
     .map((part) => part.toString().padStart(2, "0"))
     .join("");
   return `Pasted image ${stamp}.${extension || "png"}`;
-}
-
-function base64Of(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      const url = typeof reader.result === "string" ? reader.result : "";
-      resolve(url.replace(/^data:[^,]*,/, ""));
-    });
-    reader.addEventListener("error", () => {
-      reject(reader.error ?? new Error("Couldn’t read the file"));
-    });
-    reader.readAsDataURL(file);
-  });
 }
 
 // ---------------------------------------------------------------- size

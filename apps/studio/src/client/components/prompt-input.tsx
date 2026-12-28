@@ -93,6 +93,7 @@ import {
   isBorrowedPath,
   splitTransferItems,
 } from "@/client/lib/transfer-items";
+import { dataUrlOf } from "@/client/lib/read-file";
 import { cn, commandKeyHeld, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -156,16 +157,23 @@ import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 import { SessionContextRing } from "./session-context-ring";
 import { Spinner } from "./ui/spinner";
 
+/**
+ * A file the box needs a copy of, since it has no place of its own that
+ * lasts: `file` is what the window can read (a pasted picture, a dropped
+ * file), and `from` is where one that is only lent lies (`isBorrowedPath`).
+ */
+export interface FileToCopy {
+  id: string;
+  mimeType: string;
+  name: string;
+  size: number;
+  source: { file: Blob; from?: string } | { file?: undefined; from: string };
+  type: "file";
+  url?: string;
+}
+
 export type AttachedItem =
-  | {
-      content: string;
-      id: string;
-      mimeType: string;
-      name: string;
-      size: number;
-      type: "file";
-      url?: string;
-    }
+  | FileToCopy
   | {
       id: string;
       mimeType: string;
@@ -182,6 +190,24 @@ export type AttachedItem =
     };
 
 const MAX_FILE_PREVIEW_SIZE = 10 * 1024 * 1024;
+
+/** A file known by its path alone, as the box takes it: where it lies, or to be copied where it is only lent. */
+function fileAt({
+  mimeType,
+  name,
+  path,
+  size,
+}: {
+  mimeType: string;
+  name: string;
+  path: string;
+  size: number;
+}): AttachedItem {
+  const file = { id: ulid(), mimeType, name, size, type: "file" as const };
+  return isBorrowedPath(path)
+    ? { ...file, source: { from: path } }
+    : { ...file, path };
+}
 
 /** Everything a submit clears, so a rejected one can put it back, and everything a surface keeps of a composer it puts away. */
 export interface PromptInputDraft {
@@ -341,7 +367,8 @@ interface PromptInputProps {
   /** Without it, the box offers no choices about the model. */
   onModelChoiceChange?: (choice: ModelChoice | undefined) => void;
   onSubmit: (value: {
-    files?: FileUpload.Input[];
+    /** A file to copy goes as its copy, which `useDraftStaging`'s `filesOf` gives. */
+    files?: (FileToCopy | FileUpload.Input)[];
     folders?: { path: string }[];
     /** Sent with the command key: the agent stops the step it is on and reads this next. */
     interrupt?: boolean;
@@ -879,61 +906,46 @@ export const PromptInput = ({
 
   const processFiles = (files: File[] | FileList) => {
     for (const file of files) {
-      const shouldCreatePreview =
-        file.size <= MAX_FILE_PREVIEW_SIZE && file.type.startsWith("image/");
-      const filePath = window.api.getFilePath(file);
-      const shouldUsePath =
-        filePath.trim().length > 0 && !isBorrowedPath(filePath);
-
-      if (shouldUsePath && !shouldCreatePreview) {
-        setAttachedItems((prev) => [
-          ...prev,
-          {
-            id: ulid(),
-            mimeType: file.type,
-            name: file.name,
-            path: filePath,
-            size: file.size,
-            type: "file",
-          },
-        ]);
+      const path = window.api.getFilePath(file);
+      const attached = {
+        id: ulid(),
+        mimeType: file.type,
+        name: file.name,
+        size: file.size,
+        type: "file" as const,
+      };
+      const item: AttachedItem =
+        path.trim() === ""
+          ? { ...attached, source: { file } }
+          : isBorrowedPath(path)
+            ? { ...attached, source: { file, from: path } }
+            : { ...attached, path };
+      const add = (added: AttachedItem) => {
+        setAttachedItems((prev) => [...prev, added]);
+      };
+      if (
+        file.size > MAX_FILE_PREVIEW_SIZE ||
+        !file.type.startsWith("image/")
+      ) {
+        add(item);
         continue;
       }
-
-      const reader = new FileReader();
-      reader.addEventListener("load", () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.split(",")[1] ?? "";
-        setAttachedItems((prev) => [
-          ...prev,
-          shouldUsePath
-            ? {
-                id: ulid(),
-                mimeType: file.type,
-                name: file.name,
-                path: filePath,
-                size: file.size,
-                type: "file",
-                url: dataUrl,
-              }
-            : {
-                content: base64,
-                id: ulid(),
-                mimeType: file.type,
-                name: file.name,
-                size: file.size,
-                type: "file",
-                url: shouldCreatePreview ? dataUrl : undefined,
-              },
-        ]);
-      });
-      reader.addEventListener("error", () => {
-        toast.error("Couldn’t attach the file", {
-          cause: reader.error,
-          line: fileLine({ path: file.name }),
-        });
-      });
-      reader.readAsDataURL(file);
+      dataUrlOf(file).then(
+        (url) => {
+          add({ ...item, url });
+        },
+        (error: unknown) => {
+          if ("source" in item) {
+            // Whether it can be read is its copy's to say.
+            add(item);
+            return;
+          }
+          toast.error("Couldn’t attach the file", {
+            cause: error,
+            line: fileLine({ path: file.name }),
+          });
+        },
+      );
     }
   };
 
@@ -1010,7 +1022,8 @@ export const PromptInput = ({
 
   // What the Photos picker hands over is kept by its path, as files added
   // from the open panel are: moved into the draft's own folder where the box
-  // writes into one, so it outlasts a relaunch and goes with the message.
+  // writes into one, so it outlasts a relaunch and goes with the message. A
+  // box with no draft is given it in a temporary folder, to copy it from.
   const handlePhotosPick = async () => {
     const draftId = draftFor?.();
     const [error, photos] = await safe(
@@ -1024,21 +1037,21 @@ export const PromptInput = ({
       return;
     }
     const added = photos.map(
-      ({ filename, mimeType, path, size }) =>
-        ({
-          id: ulid(),
-          mimeType,
-          name: filename,
-          path,
-          size,
-          type: "file",
-        }) satisfies AttachedItem,
+      ({ filename, mimeType, path, size }): AttachedItem => {
+        const photo = { mimeType, name: filename, path, size };
+        return draftId === undefined
+          ? fileAt(photo)
+          : { ...photo, id: ulid(), type: "file" };
+      },
     );
     setAttachedItems((prev) => {
       const held = new Set(
         prev.flatMap((item) => ("path" in item ? [item.path] : [])),
       );
-      return [...prev, ...added.filter((item) => !held.has(item.path))];
+      return [
+        ...prev,
+        ...added.filter((item) => !("path" in item && held.has(item.path))),
+      ];
     });
   };
 
@@ -1060,14 +1073,12 @@ export const PromptInput = ({
         ? prev
         : [
             ...prev,
-            {
-              id: ulid(),
+            fileAt({
               mimeType: file.mimeType,
               name: file.filename,
               path: file.path,
               size: file.size,
-              type: "file",
-            },
+            }),
           ],
     );
   };
@@ -1264,16 +1275,16 @@ export const PromptInput = ({
     onSubmit({
       files:
         attachedFiles.length > 0
-          ? attachedFiles.map((f) => ({
-              filename: f.name,
-              ...("path" in f
+          ? attachedFiles.map((f) =>
+              "path" in f
                 ? {
+                    filename: f.name,
                     mimeType: f.mimeType,
                     path: f.path,
                     size: f.size,
                   }
-                : { content: f.content }),
-            }))
+                : f,
+            )
           : undefined,
       folders:
         attachedFolders.length > 0
@@ -1451,16 +1462,8 @@ export const PromptInput = ({
         }
         setAttachedItems((prev) => [
           ...prev,
-          ...restFiles.map(
-            ({ mimeType, path, size }) =>
-              ({
-                id: ulid(),
-                mimeType,
-                name: shownName(path),
-                path,
-                size,
-                type: "file",
-              }) satisfies AttachedItem,
+          ...restFiles.map(({ mimeType, path, size }) =>
+            fileAt({ mimeType, name: shownName(path), path, size }),
           ),
         ]);
       });
@@ -1526,23 +1529,17 @@ export const PromptInput = ({
       const lineCount = text.split("\n").length;
       const filename = `pasted-text-${lineCount}-lines.txt`;
 
-      const reader = new FileReader();
-      reader.addEventListener("load", () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.split(",")[1] ?? "";
-        setAttachedItems((prev) => [
-          ...prev,
-          {
-            content: base64,
-            id: ulid(),
-            mimeType: "text/plain",
-            name: filename,
-            size: blob.size,
-            type: "file",
-          },
-        ]);
-      });
-      reader.readAsDataURL(blob);
+      setAttachedItems((prev) => [
+        ...prev,
+        {
+          id: ulid(),
+          mimeType: "text/plain",
+          name: filename,
+          size: blob.size,
+          source: { file: blob },
+          type: "file",
+        },
+      ]);
 
       toast.info("Attached your text as a file", {
         lead: <FileLead path={filename} />,

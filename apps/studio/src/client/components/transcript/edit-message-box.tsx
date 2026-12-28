@@ -15,6 +15,7 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "../prompt-input";
+import { useDraftStaging } from "../draft-staging";
 import { normalizeAttachmentFilePath } from "../sent-file-chips";
 import { Button } from "../ui/button";
 import { type MessageEditing } from "./message-editing";
@@ -49,6 +50,10 @@ export function EditMessageBox({
     chatId,
   );
   const words = opener.text?.text ?? "";
+  const staging = useDraftStaging({ input: ref });
+  // Whether a send is waiting for the copies of what the box was given.
+  const [isCopying, setIsCopying] = useState(false);
+  const isSending = editing.isSending || isCopying;
   const draftKey = editDraftKey(id);
   // What the box held when it was last drawn; nothing for one just opened.
   const [left] = useState(() => editItems.get(id));
@@ -108,7 +113,7 @@ export function EditMessageBox({
           event.key === "Escape" &&
           !event.defaultPrevented &&
           !event.nativeEvent.isComposing &&
-          !editing.isSending
+          !isSending
         ) {
           event.preventDefault();
           event.stopPropagation();
@@ -120,7 +125,7 @@ export function EditMessageBox({
         autoResizeMaxHeight={400}
         besidePlus={
           <Button
-            disabled={editing.isSending}
+            disabled={isSending}
             onClick={editing.onCancel}
             size="sm"
             variant="ghost"
@@ -129,18 +134,29 @@ export function EditMessageBox({
           </Button>
         }
         draftKey={draftKey}
-        isLoading={editing.isSending}
+        isLoading={isSending}
         keepsWords
         modelChoice={editing.modelChoice}
         modelURI={editing.modelURI}
-        onEscape={editing.isSending ? undefined : editing.onCancel}
+        onEscape={isSending ? undefined : editing.onCancel}
         onItemsChange={(items) => {
           editItems.set(id, { items, placed: placed.current });
+          staging.keepItems(items);
         }}
         onModelChange={editing.onModelChange}
         onModelChoiceChange={editing.onModelChoiceChange}
         onSubmit={(value) => {
-          editing.onSend(id, value);
+          setIsCopying(true);
+          staging.filesOf(value.files).then(
+            (sent) => {
+              setIsCopying(false);
+              editing.onSend(id, { ...value, files: sent });
+            },
+            () => {
+              // The file that could not be read has left the box, which said so.
+              setIsCopying(false);
+            },
+          );
         }}
         placeholder="Your message"
         ref={ref}

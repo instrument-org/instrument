@@ -284,13 +284,18 @@ export interface DraftUnstageRequest {
   sha256: string;
 }
 
-/** What `stage` is given: bytes with no file behind them, base64, for one draft. */
+/** What `stage` is given: bytes with no file behind them, or a file to copy, for one draft. */
 export interface DraftStageRequest {
-  content: string;
+  content: Uint8Array | { path: string };
   draftId: string;
   itemId: string;
   name: string;
 }
+
+/** What a window asks `stage` for: the same, or with no draft, from a box that writes into none. */
+export type WindowStageRequest = Omit<DraftStageRequest, "draftId"> & {
+  draftId: string | undefined;
+};
 
 /** A window's side of main's drafts, as the preload hands it over. */
 export interface DraftsBridge {
@@ -300,10 +305,14 @@ export interface DraftsBridge {
   initial: DraftsSnapshot;
   /** Every change main makes, from any window or from disk; returns the stop. */
   onChange: (listener: (snapshot: DraftsSnapshot) => void) => () => void;
-  /** Writes pasted bytes into the draft's own folder; answers where. */
+  /**
+   * Writes pasted bytes, or a copy of a file, into the draft's own folder,
+   * or a temporary one with no draft; answers where. Null where main may not
+   * read the file, which the window then reads itself.
+   */
   stage: (
-    request: DraftStageRequest,
-  ) => Promise<{ path: string; size: number }>;
+    request: WindowStageRequest,
+  ) => Promise<{ path: string; size: number } | null>;
   /** Moves something in the draft's folder to the Trash; nothing for a path outside it. */
   trash: (request: DraftTrashRequest) => Promise<void>;
 }

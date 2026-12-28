@@ -57,7 +57,8 @@ const CHAT_ARRIVAL_MS = ms("3 seconds");
 
 /** What the composer hands over to start the chat. */
 export interface DraftSend {
-  files?: FileUpload.Input[];
+  /** Waited for before the message goes, which fails with them. */
+  files?: FileUpload.Input[] | Promise<FileUpload.Input[] | undefined>;
   folders?: { path: string }[];
   modelChoice?: ModelChoice | undefined;
   modelURI: AIGatewayModelURI.Type;
@@ -465,7 +466,6 @@ export function useDrafts({
       // while another was still on its way.
       const message = {
         ...(asks ? { asks } : {}),
-        files: send.files,
         folders: send.folders,
         fromDraft: id,
         id: chatId,
@@ -481,6 +481,7 @@ export function useDrafts({
         await ready;
         await createMessage.mutateAsync({
           ...message,
+          files: await send.files,
           // A context that cannot be gathered is a chat told less, not a
           // chat that never starts: the send goes on without it.
           viewing: withDraftLinks(await viewing, draftLinksOf(draft), {

@@ -1901,8 +1901,8 @@ export function ChatConversation({
           : undefined
       }
       onDictatingChange={setComposerDictating}
-      onItemRemoved={draftKey.scope === "chat" ? staging.removeItem : undefined}
-      onItemsChange={draftKey.scope === "chat" ? staging.keepItems : undefined}
+      onItemRemoved={staging.removeItem}
+      onItemsChange={staging.keepItems}
       onModelChange={pickModel}
       onModelChoiceChange={pickModelChoice}
       onShowQuote={(words) => {
@@ -1930,7 +1930,8 @@ export function ChatConversation({
           modelURI,
           prompt,
           whenDone: sendsWhenDone,
-        } = staging.asStaged(sending);
+        } = sending;
+        const copied = staging.filesOf(files);
         // The composer empties on submit rather than on the reply, so a send the
         // workspace rejects has to hand the prompt and its attachments back --
         // nothing else holds them, and a toast the user cannot act on is worse
@@ -1979,9 +1980,10 @@ export function ChatConversation({
           sendContext(),
           marked,
           outgoing?.sentElsewhere,
+          copied,
           outgoing && staging.whenRemoved(outgoing.draftId),
         ]).then(
-          ([viewing, asksSent, sentElsewhere]) => {
+          ([viewing, asksSent, sentElsewhere, filesSent]) => {
             if (outgoing && sentElsewhere && draftKey.scope === "chat") {
               dropPending();
               // The other device sent what it had of the reply: anything
@@ -2013,7 +2015,7 @@ export function ChatConversation({
             sendMessage(
               {
                 ...(asksSent ? { asks: asksSent } : {}),
-                files,
+                files: filesSent,
                 folders,
                 ...(outgoing ? { fromDraft: outgoing.draftId } : {}),
                 id,

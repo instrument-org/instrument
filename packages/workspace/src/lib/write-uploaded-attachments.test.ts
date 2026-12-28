@@ -142,6 +142,20 @@ describe("writeUploadedAttachments", () => {
     ).resolves.toBe(CONTENT);
   });
 
+  // The app's temporary folder is emptied at the next launch.
+  it("copies a file from the app's temporary folder", async () => {
+    const file = await writeSourceFile(path.join(outsideDir, "photo.jpg"));
+
+    const [attached] = await attach([{ ...file, temporary: true }]);
+
+    expect(attached?.filePath).toBe(
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo.jpg`,
+    );
+    await expect(attachmentsIn(recordDir)).resolves.toEqual([
+      path.join(messageId, "photo.jpg"),
+    ]);
+  });
+
   // The user's way of saying "this one": reveal a file the chat has already
   // made and drag it back into the composer.
   it("records a file the chat's own work folder holds where it lies", async () => {

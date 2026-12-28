@@ -26,13 +26,14 @@ import {
 } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { isInside } from "@/shared/window/host-path";
-import { BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import path from "node:path";
 
 import { logger } from "../lib/electron-logger";
 import { trashAndLocate } from "../lib/trash-journaled";
 import { createDraftStore } from "./draft-store";
 import { createNewTabDrafts } from "./new-tab-drafts";
+import { isReadRefused, temporaryFiles } from "./staged-file";
 
 /** What a window loading before the workspace opens reads. */
 const NO_DRAFTS: DraftsSnapshot = { acks: {}, drafts: [], loading: true };
@@ -49,6 +50,11 @@ let isLoaded = false;
 function shown(snapshot: DraftsSnapshot): DraftsSnapshot {
   return isLoaded ? snapshot : { ...snapshot, loading: true };
 }
+
+/** What the boxes that write into no draft are given. */
+const TEMPORARY = temporaryFiles(() =>
+  path.join(app.getPath("userData"), "temporary-attachments"),
+);
 
 /** Main's own readers of the drafts, told of each change as the windows are. */
 const listeners = new Set<(snapshot: DraftsSnapshot) => void>();
@@ -448,10 +454,10 @@ export function unstageFromDraft(
 /**
  * Answers the windows about the drafts: all of them, synchronously, for a
  * preload that is loading; each batch of ops a window sends, answered once it
- * is on disk; bytes pasted into a draft; and a file taken out of one. Every
- * change, whichever window or file manager made it, reaches every window.
- * Registered before any window exists; until the workspace opens
- * (`openDrafts`) there are none.
+ * is on disk; bytes pasted into a draft, or a file copied into it; and a file
+ * taken out of one. Every change, whichever window or file manager made it,
+ * reaches every window. Registered before any window exists; until the
+ * workspace opens (`openDrafts`) there are none.
  */
 export function serveDrafts() {
   ipcMain.on(DRAFTS_CHANNEL.load, (event) => {
@@ -474,14 +480,36 @@ export function serveDrafts() {
     store.apply(batch);
     NEW_TAB_DRAFTS?.applied(batch, store.snapshot().drafts);
   });
+  void TEMPORARY.clear();
   ipcMain.handle(DRAFTS_CHANNEL.stage, async (_event, request: unknown) => {
-    await whenOpsApply();
-    return getStore().stage(request);
+    try {
+      if (!hasDraft(request)) {
+        return await TEMPORARY.stage(request);
+      }
+      await whenOpsApply();
+      return await getStore().stage(request);
+    } catch (error) {
+      if (isReadRefused(error)) {
+        logger.warn("Main could not copy a file into a message", error);
+        return null;
+      }
+      throw error;
+    }
   });
   ipcMain.handle(DRAFTS_CHANNEL.trash, async (_event, request: unknown) => {
     await whenOpsApply();
     return getStore().trash(request);
   });
+}
+
+/** Whether what a window asks to stage is for a draft. */
+function hasDraft(request: unknown): boolean {
+  return (
+    typeof request === "object" &&
+    request !== null &&
+    "draftId" in request &&
+    request.draftId !== undefined
+  );
 }
 
 /**

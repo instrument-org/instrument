@@ -34,7 +34,7 @@ import {
   DRAFTS_CHANNEL,
   type DraftOpBatch,
   type DraftsSnapshot,
-  type DraftStageRequest,
+  type WindowStageRequest,
   type DraftTrashRequest,
 } from "@/shared/drafts";
 import { LEAVING_CHANNEL } from "@/shared/leaving";
@@ -410,13 +410,13 @@ const api: Window["api"] = {
         ipcRenderer.off(DRAFTS_CHANNEL.changed, forward);
       };
     },
-    stage: async (request: DraftStageRequest) => {
+    stage: async (request: WindowStageRequest) => {
       const answer: unknown = await ipcRenderer.invoke(
         DRAFTS_CHANNEL.stage,
         request,
       );
       // Main's answer to the stage it was asked for.
-      return answer as { path: string; size: number };
+      return answer as { path: string; size: number } | null;
     },
     trash: async (request: DraftTrashRequest) => {
       await ipcRenderer.invoke(DRAFTS_CHANNEL.trash, request);

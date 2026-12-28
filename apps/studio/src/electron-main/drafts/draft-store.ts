@@ -44,6 +44,7 @@ import { z } from "zod";
 import { logger } from "../lib/electron-logger";
 import { draftFileOf, draftOf, withFolderOf } from "./draft-record";
 import { freeNameIn } from "./free-name";
+import { IdSchema, StagedFileSchema, writeStagedFile } from "./staged-file";
 
 /**
  * How often a workspace a phone has used reads its drafts folder whatever
@@ -56,20 +57,9 @@ export const PHONE_DRAFTS_RECHECK_MS = ms("15 seconds");
 /** How long after a draft could not be written it is written again. */
 export const UNSAVED_RETRY_MS = ms("5 seconds");
 
-/** An id a window made, which one draft or one pasted item is known by. */
-const IdSchema = z.string().regex(/^[\w-]+$/);
-
-/** Bytes pasted into a draft, named by a file's own name and never a path. */
-const StageRequestSchema = z.object({
-  content: z.string(),
+/** Bytes pasted into a draft, or a file to copy into it. */
+const StageRequestSchema = StagedFileSchema.extend({
   draftId: IdSchema,
-  itemId: IdSchema,
-  name: z
-    .string()
-    .min(1)
-    .refine(
-      (name) => name === path.basename(name) && name !== "." && name !== "..",
-    ),
 }) satisfies z.ZodType<DraftStageRequest>;
 
 /** A file the app wrote into one draft's folder, by its name there and the hash of its bytes as written. */
@@ -174,6 +164,8 @@ export function createDraftStore({
   const acks: Record<string, number> = {};
   /** By draft and pasted item: where its bytes were written, so a second stage of one item writes over the first. */
   const staged = new Map<string, string>();
+  /** The staged items being written, by draft and item. */
+  const writing = new Map<string, Promise<{ path: string; size: number }>>();
   /** Files moved into drafts so far, which numbers each one's key in `staged`. */
   let movedCount = 0;
   /** Every file holding each draft, as the latest look at the folder found them. */
@@ -624,6 +616,81 @@ export function createDraftStore({
     return looking;
   };
 
+  /**
+   * Writes one staged item into its draft's own folder, under its own name,
+   * so the draft keeps it past a relaunch as a path. The folder is made for
+   * it if the draft has none yet, since a paste can arrive before any words
+   * have.
+   */
+  const placeInDraft = async (
+    request: DraftStageRequest,
+    item: string,
+  ): Promise<{ path: string; size: number }> => {
+    const draft = drafts.find((entry) => entry.id === request.draftId);
+    if (draft === undefined) {
+      throw new Error(`No draft ${request.draftId} to paste into`);
+    }
+    const where = write(draft, { force: true });
+    if (where === undefined) {
+      throw new Error(`Could not make a folder for draft ${draft.id}`);
+    }
+    // The one already written, where it is still in the folder the draft is
+    // in now: a draft's folder can be taken away and made again.
+    const was = staged.get(item);
+    // Names already pasted into this folder, one still being written too.
+    const pasted = new Set(
+      [...staged.values()]
+        .filter((other) => path.dirname(other) === where.dir)
+        .map((other) => path.basename(other)),
+    );
+    const isAgain = was !== undefined && path.dirname(was) === where.dir;
+    // Copied once: the file it was copied from may be gone by now.
+    if (isAgain && "path" in request.content) {
+      const kept = await fs.promises.stat(was).catch(() => undefined);
+      if (kept !== undefined) {
+        return { path: was, size: kept.size };
+      }
+    }
+    const nameIn = () =>
+      path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
+    let file = isAgain ? was : nameIn();
+    staged.set(item, file);
+    // Under its own name only once whole: a write a full disk or a crash
+    // cut short would go with the message as the person's picture.
+    const unfinished = unfinishedPath(file);
+    try {
+      await writeStagedFile(request.content, unfinished);
+      if (!isAgain && fs.existsSync(file)) {
+        // Something else took the name meanwhile.
+        file = nameIn();
+        if (staged.has(item)) {
+          staged.set(item, file);
+        }
+      }
+      await renameWhenAllowed(unfinished, file);
+    } catch (error) {
+      if (!isAgain) {
+        staged.delete(item);
+      }
+      await fs.promises.rm(unfinished, { force: true });
+      if (isStorageFullError(error)) {
+        onDiskFull();
+      }
+      throw error;
+    }
+    // The draft was thrown away while its bytes were written: they go to
+    // the Trash with the rest of what it had.
+    if (!staged.has(item)) {
+      await trashLeftInDraft({
+        dir: where.dir,
+        left: [{ kind: "file", path: file }],
+        moveToTrash: (target) => trashLeftBy(request.draftId, target),
+      });
+      throw new Error(`Draft ${request.draftId} was thrown away`);
+    }
+    return { path: file, size: (await fs.promises.stat(file)).size };
+  };
+
   return {
     /**
      * Applies a window's ops, writes them through, and tells every window.
@@ -759,71 +826,25 @@ export function createDraftStore({
     unsaved: () => drafts.filter((draft) => unsaved.has(draft.id)),
 
     /**
-     * Writes bytes pasted into a draft with no file behind them into the
-     * draft's own folder, under their own name, so the draft keeps them past
-     * a relaunch as a path. The folder is made for it if the draft has none
-     * yet, since a paste can arrive before any words have.
+     * Writes bytes pasted into a draft with no file behind them, or a copy of
+     * a file that is only lent, into the draft's own folder (`placeInDraft`).
+     * An item asked for again while it is written, as a box drawn again asks,
+     * is answered by the write under way.
      */
     async stage(asked: unknown): Promise<{ path: string; size: number }> {
       const request = StageRequestSchema.parse(asked);
-      const draft = drafts.find((entry) => entry.id === request.draftId);
-      if (draft === undefined) {
-        throw new Error(`No draft ${request.draftId} to paste into`);
+      const item = `${request.draftId}/${request.itemId}`;
+      const underWay = writing.get(item);
+      if (underWay !== undefined) {
+        return underWay;
       }
-      const where = write(draft, { force: true });
-      if (where === undefined) {
-        throw new Error(`Could not make a folder for draft ${draft.id}`);
-      }
-      const item = `${draft.id}/${request.itemId}`;
-      // The one already written, where it is still in the folder the draft is
-      // in now: a draft's folder can be taken away and made again.
-      const was = staged.get(item);
-      // Names already pasted into this folder, one still being written too.
-      const pasted = new Set(
-        [...staged.values()]
-          .filter((other) => path.dirname(other) === where.dir)
-          .map((other) => path.basename(other)),
-      );
-      const isAgain = was !== undefined && path.dirname(was) === where.dir;
-      const nameIn = () =>
-        path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
-      let file = isAgain ? was : nameIn();
-      staged.set(item, file);
-      const bytes = Buffer.from(request.content, "base64");
-      // Under its own name only once whole: a write a full disk or a crash
-      // cut short would go with the message as the person's picture.
-      const unfinished = unfinishedPath(file);
+      const landed = placeInDraft(request, item);
+      writing.set(item, landed);
       try {
-        await fs.promises.writeFile(unfinished, bytes);
-        if (!isAgain && fs.existsSync(file)) {
-          // Something else took the name meanwhile.
-          file = nameIn();
-          if (staged.has(item)) {
-            staged.set(item, file);
-          }
-        }
-        await renameWhenAllowed(unfinished, file);
-      } catch (error) {
-        if (!isAgain) {
-          staged.delete(item);
-        }
-        await fs.promises.rm(unfinished, { force: true });
-        if (isStorageFullError(error)) {
-          onDiskFull();
-        }
-        throw error;
+        return await landed;
+      } finally {
+        writing.delete(item);
       }
-      // The draft was thrown away while its bytes were written: they go to
-      // the Trash with the rest of what it had.
-      if (!staged.has(item)) {
-        await trashLeftInDraft({
-          dir: where.dir,
-          left: [{ kind: "file", path: file }],
-          moveToTrash: (target) => trashLeftBy(request.draftId, target),
-        });
-        throw new Error(`Draft ${request.draftId} was thrown away`);
-      }
-      return { path: file, size: bytes.byteLength };
     },
 
     /**

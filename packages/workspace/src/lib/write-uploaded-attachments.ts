@@ -154,12 +154,12 @@ export async function writeUploadedAttachments({
 
 /**
  * Whether the chat's copy of a file is the only one: pasted bytes, or a file
- * from a draft's folder, which goes with the draft. Asked of what was sent
+ * the app wrote for the message, which goes. Asked of what was sent
  * rather than of where it landed, since a file picked on a card, or copied for
  * another computer to work on, is still the person's own where it lies.
  */
 function chatHasOnlyACopy(input: FileUpload.Type): boolean {
-  return "content" in input || pastedIntoADraft(input.path);
+  return "content" in input || isAppsCopy(input);
 }
 
 /**
@@ -357,9 +357,10 @@ function prepareUploadedFiles({
       // file itself, into the draft's own folder, and sending the draft takes
       // that folder away, so a message left pointing at it would point at
       // nothing. It is copied into the chat like the bytes it came from. So
-      // is a file picked on a card, which gives the chat a copy and leaves
+      // is one written into a temporary folder for a box with no draft, and
+      // so is a file picked on a card, which gives the chat a copy and leaves
       // the original closed.
-      if ("path" in file && !copied && !pastedIntoADraft(file.path)) {
+      if ("path" in file && !copied && !isAppsCopy(file)) {
         yield* await validatePathUpload({ file });
 
         preparedFiles.push({
@@ -420,6 +421,11 @@ function attachedInPlaceStoredPath(
       path.resolve(workspacePlaces().rootDir),
     ) ?? given
   );
+}
+
+/** Whether a file is a copy the app wrote for the message, in a draft's folder or a temporary one. */
+function isAppsCopy(file: PathFileUpload): boolean {
+  return file.temporary === true || pastedIntoADraft(file.path);
 }
 
 /**

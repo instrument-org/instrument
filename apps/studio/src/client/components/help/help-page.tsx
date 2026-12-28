@@ -8,7 +8,11 @@ import {
   useWindowFocused,
 } from "@/client/components/help/notices";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
-import { PromptInput } from "@/client/components/prompt-input";
+import { useDraftStaging } from "@/client/components/draft-staging";
+import {
+  PromptInput,
+  type PromptInputRef,
+} from "@/client/components/prompt-input";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import { Button } from "@/client/components/ui/button";
@@ -66,7 +70,13 @@ import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom, useStore } from "jotai";
-import { type MouseEvent, type ReactNode, useContext, useEffect } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 import { ulid } from "ulid";
 
 /**
@@ -174,6 +184,8 @@ function AskBox() {
   const groupTab = useGroupTab();
   const appWindow = useContext(WindowContext);
   const createDraft = useSetAtom(createDraftAtom);
+  const input = useRef<PromptInputRef>(null);
+  const staging = useDraftStaging({ input });
   const ask = (sending: Parameters<typeof shell.startChat>[1]) => {
     if (!groupTab) {
       appWindow?.ask(sending.prompt, { isTyped: true });
@@ -206,9 +218,13 @@ function AskBox() {
         modelChoice={shell.defaultModelChoice}
         modelURI={shell.defaultModelURI}
         onModelChange={shell.setDefaultModelURI}
+        onItemsChange={staging.keepItems}
         onModelChoiceChange={shell.setDefaultModelChoice}
-        onSubmit={ask}
+        onSubmit={(sending) => {
+          ask({ ...sending, files: staging.filesOf(sending.files) });
+        }}
         placeholder={`Ask about ${APP_NAME}`}
+        ref={input}
       />
       <div
         aria-label="Suggested questions"

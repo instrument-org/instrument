@@ -12,7 +12,7 @@ import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
 import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { useDrafts } from "./use-drafts";
+import { type DraftSend, useDrafts } from "./use-drafts";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 const calls = vi.hoisted(() => ({
@@ -327,7 +327,7 @@ describe("the words a chat was started with", () => {
 });
 
 describe("a first send that fails", () => {
-  function send() {
+  function send(files?: DraftSend["files"]) {
     let drafts: ReturnType<typeof useDrafts> | undefined;
     const { store } = renderWithProviders(
       <Drafts
@@ -340,9 +340,30 @@ describe("a first send that fails", () => {
       tabId: TAB.id,
       words: "Plan the trip",
     });
-    drafts?.startChat(id, { modelURI: MODEL, prompt: "Plan the trip" }, TAB.id);
+    drafts?.startChat(
+      id,
+      { files, modelURI: MODEL, prompt: "Plan the trip" },
+      TAB.id,
+    );
     return { drafts: () => drafts, id, store };
   }
+
+  it("sends nothing where a file it was given could not be copied", async () => {
+    calls.listed.mockResolvedValueOnce([]);
+    calls.create.mockClear();
+    calls.trash.mockClear();
+    const { id, store } = send(Promise.reject(new Error("no copy")));
+    await waitFor(() => {
+      expect(calls.trash).toHaveBeenCalledWith({
+        id: calls.chat,
+        unsent: true,
+      });
+    });
+    expect(calls.create).not.toHaveBeenCalled();
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === id)?.send,
+    ).toBeUndefined();
+  });
 
   it("takes away the chat it made when nothing was stored in it", async () => {
     calls.create.mockRejectedValueOnce(new Error("no model"));

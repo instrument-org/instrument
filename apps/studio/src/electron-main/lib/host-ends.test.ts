@@ -638,7 +638,7 @@ async function addDraft(words: string): Promise<Pick<Draft, "id" | "words">> {
     },
   ]);
   await stageIntoDraft({
-    content: Buffer.from("tomatoes, beans").toString("base64"),
+    content: Buffer.from("tomatoes, beans"),
     draftId: id,
     itemId: `${id}-item`,
     name: "beds.txt",

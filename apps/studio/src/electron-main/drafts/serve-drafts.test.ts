@@ -20,6 +20,7 @@ import { openDrafts } from "./serve-drafts";
 const workspace = vi.hoisted(() => ({ dir: "" }));
 
 vi.mock("electron", () => ({
+  app: { getPath: () => path.join(workspace.dir, "user-data") },
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: vi.fn(), on: vi.fn() },
   shell: { trashItem: vi.fn() },
@@ -419,3 +420,34 @@ describe("a quit with drafts it cannot save", () => {
     );
   });
 });
+
+it.each(["EACCES", "EPERM"])(
+  "answers null for a file main may not read (%s), for the window to read",
+  async (code) => {
+    workspace.dir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+    );
+    await launch(Promise.resolve());
+    const stage = vi
+      .mocked(ipcMain.handle)
+      .mock.calls.find(([channel]) => channel === DRAFTS_CHANNEL.stage)?.[1];
+    const request = {
+      content: { path: path.join(workspace.dir, "IMG_1.mov") },
+      draftId: undefined,
+      itemId: "a",
+      name: "IMG_1.mov",
+    };
+    const copyFile = vi.spyOn(fs.promises, "copyFile");
+    onTestFinished(() => {
+      copyFile.mockRestore();
+    });
+    copyFile.mockRejectedValueOnce(Object.assign(new Error(code), { code }));
+    await expect(stage?.({} as never, request)).resolves.toBeNull();
+
+    // Any other failure is an error: the window's read would fail too.
+    copyFile.mockRejectedValueOnce(
+      Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }),
+    );
+    await expect(stage?.({} as never, request)).rejects.toThrow("ENOSPC");
+  },
+);

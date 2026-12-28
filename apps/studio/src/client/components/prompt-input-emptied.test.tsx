@@ -24,11 +24,11 @@ const CHAT = ChatIdSchema.parse("2026-10-21-dishwashers");
 
 /** Bytes with no file behind them, which the reply has no path of until they are written. */
 const PICTURE: AttachedItem = {
-  content: "aGk=",
   id: "picture",
   mimeType: "image/png",
   name: "image.png",
   size: 2,
+  source: { file: new Blob(["hi"]) },
   type: "file",
 };
 

@@ -593,7 +593,7 @@ export function serveGuides({
       try {
         await giveGuideFiles(files, given, async ({ content, filename }) => {
           const staged = await drafts.stage({
-            content,
+            content: Buffer.from(content, "base64"),
             draftId,
             itemId: `guide-${digestOf(`${guide.id}\n${filename}`)}`,
             name: filename,

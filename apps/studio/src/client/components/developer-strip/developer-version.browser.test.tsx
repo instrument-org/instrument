@@ -38,7 +38,7 @@ beforeEach(() => {
       userDataPath: "/data/Instrument",
     },
     "preferences.getAppVersion": { version: "3.1.17" },
-    "preferences.platformApiServer": { label: "Production" },
+    "preferences.platformApiServer": { label: undefined },
     "utils.exceptionEvents": [],
     "utils.live.exceptions": { total: 0, version: 0 },
     "workspaces.current": { name: "Instrument", pinned: false },

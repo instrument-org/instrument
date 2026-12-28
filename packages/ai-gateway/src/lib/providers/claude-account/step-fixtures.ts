@@ -147,6 +147,8 @@ export async function replayStep(step: RecordedStep) {
   return {
     awaitingToolCallIds: session.awaitingToolCallIds,
     contextWindow: session.contextWindow,
+    fastMode: session.fastMode,
+    forkPoint: session.forkPoint,
     parts,
   };
 }

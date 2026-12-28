@@ -1,5 +1,9 @@
 import { APICallError } from "@ai-sdk/provider";
 import {
+  STREAM_ENDED_EARLY_CODE,
+  STREAM_ENDED_EARLY_MESSAGE,
+} from "@instrument-org/shared";
+import {
   type SDKAssistantMessageError,
   type SDKMessage,
   type SDKRateLimitInfo,
@@ -158,6 +162,26 @@ type PlanErrorKind =
   | "image_error"
   | "prompt_too_long"
   | "unknown";
+
+/**
+ * A reply whose connection to the API dropped partway. It carries no status:
+ * the workspace takes one of the API's own from this provider as a failure
+ * Claude Code has spent its retries on, and ends the turn there.
+ */
+export function connectionDropped() {
+  return new APICallError({
+    isRetryable: true,
+    message: STREAM_ENDED_EARLY_MESSAGE,
+    requestBodyValues: {},
+    responseBody: JSON.stringify({
+      error: {
+        code: STREAM_ENDED_EARLY_CODE,
+        message: STREAM_ENDED_EARLY_MESSAGE,
+      },
+    }),
+    url: "claude-account://",
+  });
+}
 
 /** Claude Code's words for a refusal for want of usage credits. */
 const NEEDS_CREDITS_TEXT =

@@ -119,6 +119,12 @@ describe("getErrorAction", () => {
       refusedMedia: ["digest"],
     },
     {
+      case: "retries a Claude account's reply whose connection dropped",
+      error: apiCall({ classification: "transient" }),
+      expected: { type: "retry" },
+      provider: claudeAccount,
+    },
+    {
       case: "retries a call to a tool that does not exist",
       error: { kind: "no-such-tool", message: "Tool not found", toolName: "x" },
       expected: { type: "retry" },

@@ -17,5 +17,119 @@
     "What have I ordered this month?",
     "What can I still return?"
   ],
-  "signIn": "https://www.amazon.com/gp/sign-in.html"
+  "signIn": "https://www.amazon.com/gp/sign-in.html",
+  "addresses": [
+    "https://www.amazon.ae",
+    "https://www.amazon.com.au",
+    "https://www.amazon.com.be",
+    "https://www.amazon.com.br",
+    "https://www.amazon.ca",
+    "https://www.amazon.de",
+    "https://www.amazon.eg",
+    "https://www.amazon.es",
+    "https://www.amazon.fr",
+    "https://www.amazon.co.uk",
+    "https://www.amazon.ie",
+    "https://www.amazon.in",
+    "https://www.amazon.it",
+    "https://www.amazon.co.jp",
+    "https://www.amazon.com.mx",
+    "https://www.amazon.nl",
+    "https://www.amazon.pl",
+    "https://www.amazon.sa",
+    "https://www.amazon.se",
+    "https://www.amazon.sg",
+    "https://www.amazon.com.tr",
+    "https://www.amazon.co.za"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.amazon.ae",
+      "signIn": "https://www.amazon.ae/gp/sign-in.html"
+    },
+    "AU": {
+      "home": "https://www.amazon.com.au",
+      "signIn": "https://www.amazon.com.au/gp/sign-in.html"
+    },
+    "BE": {
+      "home": "https://www.amazon.com.be",
+      "signIn": "https://www.amazon.com.be/gp/sign-in.html"
+    },
+    "BR": {
+      "home": "https://www.amazon.com.br",
+      "signIn": "https://www.amazon.com.br/gp/sign-in.html"
+    },
+    "CA": {
+      "home": "https://www.amazon.ca",
+      "signIn": "https://www.amazon.ca/gp/sign-in.html"
+    },
+    "DE": {
+      "home": "https://www.amazon.de",
+      "signIn": "https://www.amazon.de/gp/sign-in.html"
+    },
+    "EG": {
+      "home": "https://www.amazon.eg",
+      "signIn": "https://www.amazon.eg/gp/sign-in.html"
+    },
+    "ES": {
+      "home": "https://www.amazon.es",
+      "signIn": "https://www.amazon.es/gp/sign-in.html"
+    },
+    "FR": {
+      "home": "https://www.amazon.fr",
+      "signIn": "https://www.amazon.fr/gp/sign-in.html"
+    },
+    "GB": {
+      "home": "https://www.amazon.co.uk",
+      "signIn": "https://www.amazon.co.uk/gp/sign-in.html"
+    },
+    "IE": {
+      "home": "https://www.amazon.ie",
+      "signIn": "https://www.amazon.ie/gp/sign-in.html"
+    },
+    "IN": {
+      "home": "https://www.amazon.in",
+      "signIn": "https://www.amazon.in/gp/sign-in.html"
+    },
+    "IT": {
+      "home": "https://www.amazon.it",
+      "signIn": "https://www.amazon.it/gp/sign-in.html"
+    },
+    "JP": {
+      "home": "https://www.amazon.co.jp",
+      "signIn": "https://www.amazon.co.jp/gp/sign-in.html"
+    },
+    "MX": {
+      "home": "https://www.amazon.com.mx",
+      "signIn": "https://www.amazon.com.mx/gp/sign-in.html"
+    },
+    "NL": {
+      "home": "https://www.amazon.nl",
+      "signIn": "https://www.amazon.nl/gp/sign-in.html"
+    },
+    "PL": {
+      "home": "https://www.amazon.pl",
+      "signIn": "https://www.amazon.pl/gp/sign-in.html"
+    },
+    "SA": {
+      "home": "https://www.amazon.sa",
+      "signIn": "https://www.amazon.sa/gp/sign-in.html"
+    },
+    "SE": {
+      "home": "https://www.amazon.se",
+      "signIn": "https://www.amazon.se/gp/sign-in.html"
+    },
+    "SG": {
+      "home": "https://www.amazon.sg",
+      "signIn": "https://www.amazon.sg/gp/sign-in.html"
+    },
+    "TR": {
+      "home": "https://www.amazon.com.tr",
+      "signIn": "https://www.amazon.com.tr/gp/sign-in.html"
+    },
+    "ZA": {
+      "home": "https://www.amazon.co.za",
+      "signIn": "https://www.amazon.co.za/gp/sign-in.html"
+    }
+  }
 }

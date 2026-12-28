@@ -9,6 +9,13 @@
   "interfaces": [],
   "home": "https://www.petsmart.com",
   "signIn": "https://www.petsmart.com/account/",
+  "addresses": ["https://www.petsmart.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.petsmart.ca",
+      "signIn": "https://www.petsmart.ca/account/"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "rank": 39,

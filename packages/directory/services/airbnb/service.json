@@ -9,6 +9,160 @@
   "interfaces": [],
   "home": "https://www.airbnb.com",
   "signIn": "https://www.airbnb.com/login",
+  "addresses": [
+    "https://www.airbnb.ae",
+    "https://www.airbnb.at",
+    "https://www.airbnb.com.au",
+    "https://www.airbnb.be",
+    "https://www.airbnb.com.br",
+    "https://www.airbnb.ca",
+    "https://www.airbnb.ch",
+    "https://www.airbnb.cz",
+    "https://www.airbnb.de",
+    "https://www.airbnb.dk",
+    "https://www.airbnb.es",
+    "https://www.airbnb.fi",
+    "https://www.airbnb.fr",
+    "https://www.airbnb.co.uk",
+    "https://www.airbnb.com.hk",
+    "https://www.airbnb.ie",
+    "https://www.airbnb.co.in",
+    "https://www.airbnb.it",
+    "https://www.airbnb.jp",
+    "https://www.airbnb.co.kr",
+    "https://www.airbnb.mx",
+    "https://www.airbnb.nl",
+    "https://www.airbnb.no",
+    "https://www.airbnb.co.nz",
+    "https://www.airbnb.pl",
+    "https://www.airbnb.pt",
+    "https://www.airbnb.se",
+    "https://www.airbnb.com.sg",
+    "https://www.airbnb.com.tr",
+    "https://www.airbnb.co.za"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.airbnb.ae",
+      "signIn": "https://www.airbnb.ae/login"
+    },
+    "AT": {
+      "home": "https://www.airbnb.at",
+      "signIn": "https://www.airbnb.at/login"
+    },
+    "AU": {
+      "home": "https://www.airbnb.com.au",
+      "signIn": "https://www.airbnb.com.au/login"
+    },
+    "BE": {
+      "home": "https://www.airbnb.be",
+      "signIn": "https://www.airbnb.be/login"
+    },
+    "BR": {
+      "home": "https://www.airbnb.com.br",
+      "signIn": "https://www.airbnb.com.br/login"
+    },
+    "CA": {
+      "home": "https://www.airbnb.ca",
+      "signIn": "https://www.airbnb.ca/login"
+    },
+    "CH": {
+      "home": "https://www.airbnb.ch",
+      "signIn": "https://www.airbnb.ch/login"
+    },
+    "CZ": {
+      "home": "https://www.airbnb.cz",
+      "signIn": "https://www.airbnb.cz/login"
+    },
+    "DE": {
+      "home": "https://www.airbnb.de",
+      "signIn": "https://www.airbnb.de/login"
+    },
+    "DK": {
+      "home": "https://www.airbnb.dk",
+      "signIn": "https://www.airbnb.dk/login"
+    },
+    "ES": {
+      "home": "https://www.airbnb.es",
+      "signIn": "https://www.airbnb.es/login"
+    },
+    "FI": {
+      "home": "https://www.airbnb.fi",
+      "signIn": "https://www.airbnb.fi/login"
+    },
+    "FR": {
+      "home": "https://www.airbnb.fr",
+      "signIn": "https://www.airbnb.fr/login"
+    },
+    "GB": {
+      "home": "https://www.airbnb.co.uk",
+      "signIn": "https://www.airbnb.co.uk/login"
+    },
+    "HK": {
+      "home": "https://www.airbnb.com.hk",
+      "signIn": "https://www.airbnb.com.hk/login"
+    },
+    "IE": {
+      "home": "https://www.airbnb.ie",
+      "signIn": "https://www.airbnb.ie/login"
+    },
+    "IN": {
+      "home": "https://www.airbnb.co.in",
+      "signIn": "https://www.airbnb.co.in/login"
+    },
+    "IT": {
+      "home": "https://www.airbnb.it",
+      "signIn": "https://www.airbnb.it/login"
+    },
+    "JP": {
+      "home": "https://www.airbnb.jp",
+      "signIn": "https://www.airbnb.jp/login"
+    },
+    "KR": {
+      "home": "https://www.airbnb.co.kr",
+      "signIn": "https://www.airbnb.co.kr/login"
+    },
+    "MX": {
+      "home": "https://www.airbnb.mx",
+      "signIn": "https://www.airbnb.mx/login"
+    },
+    "NL": {
+      "home": "https://www.airbnb.nl",
+      "signIn": "https://www.airbnb.nl/login"
+    },
+    "NO": {
+      "home": "https://www.airbnb.no",
+      "signIn": "https://www.airbnb.no/login"
+    },
+    "NZ": {
+      "home": "https://www.airbnb.co.nz",
+      "signIn": "https://www.airbnb.co.nz/login"
+    },
+    "PL": {
+      "home": "https://www.airbnb.pl",
+      "signIn": "https://www.airbnb.pl/login"
+    },
+    "PT": {
+      "home": "https://www.airbnb.pt",
+      "signIn": "https://www.airbnb.pt/login"
+    },
+    "SE": {
+      "home": "https://www.airbnb.se",
+      "signIn": "https://www.airbnb.se/login"
+    },
+    "SG": {
+      "home": "https://www.airbnb.com.sg",
+      "signIn": "https://www.airbnb.com.sg/login"
+    },
+    "TR": {
+      "home": "https://www.airbnb.com.tr",
+      "signIn": "https://www.airbnb.com.tr/login"
+    },
+    "ZA": {
+      "home": "https://www.airbnb.co.za",
+      "signIn": "https://www.airbnb.co.za/login"
+    }
+  },
   "category": "travel",
   "aliases": ["airbnb host"],
   "tier": "listed",

@@ -9,6 +9,27 @@
   "interfaces": [],
   "home": "https://www.landsend.com",
   "signIn": "https://www.landsend.com/co/account/login",
+  "addresses": [
+    "https://www.landsend.at",
+    "https://www.landsend.de",
+    "https://www.landsend.fr",
+    "https://www.landsend.co.uk"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.landsend.at"
+    },
+    "DE": {
+      "home": "https://www.landsend.de"
+    },
+    "FR": {
+      "home": "https://www.landsend.fr"
+    },
+    "GB": {
+      "home": "https://www.landsend.co.uk",
+      "signIn": "https://www.landsend.co.uk/Account"
+    }
+  },
   "category": "shopping",
   "aliases": ["landsend"],
   "tier": "listed",

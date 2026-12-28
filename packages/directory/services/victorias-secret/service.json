@@ -9,6 +9,12 @@
   "interfaces": [],
   "home": "https://www.victoriassecret.com",
   "signIn": "https://www.victoriassecret.com/account/signin",
+  "addresses": ["https://www.victoriassecret.co.uk"],
+  "countries": {
+    "GB": {
+      "home": "https://www.victoriassecret.co.uk"
+    }
+  },
   "category": "shopping",
   "aliases": ["victoria's secret", "vs"],
   "tier": "listed",

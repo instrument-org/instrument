@@ -12,5 +12,14 @@
   "tier": "listed",
   "rank": 11,
   "examples": ["When does my order arrive?", "What did I buy last month?"],
-  "signIn": "https://www.walmart.com/account/login"
+  "signIn": "https://www.walmart.com/account/login",
+  "addresses": ["https://www.walmart.ca", "https://www.walmart.com.mx"],
+  "countries": {
+    "CA": {
+      "home": "https://www.walmart.ca"
+    },
+    "MX": {
+      "home": "https://www.walmart.com.mx"
+    }
+  }
 }

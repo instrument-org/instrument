@@ -8,6 +8,13 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://usa.experian.com",
+  "addresses": ["https://www.experian.co.uk"],
+  "countries": {
+    "GB": {
+      "home": "https://www.experian.co.uk",
+      "signIn": "https://account.experian.co.uk/login"
+    }
+  },
   "category": "money",
   "tier": "listed",
   "rank": 68,

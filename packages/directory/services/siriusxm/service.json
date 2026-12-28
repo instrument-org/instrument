@@ -9,6 +9,13 @@
   "interfaces": [],
   "home": "https://www.siriusxm.com",
   "signIn": "https://care.siriusxm.com/accountcenter/login",
+  "addresses": ["https://www.siriusxm.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.siriusxm.ca",
+      "signIn": "https://care.siriusxm.ca/accountcenter/login"
+    }
+  },
   "category": "entertainment",
   "aliases": ["sirius", "sirius xm"],
   "tier": "listed",

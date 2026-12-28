@@ -9,6 +9,12 @@
   "interfaces": [],
   "home": "https://www.carfax.com/Service/",
   "signIn": "https://www.carfax.com/signin",
+  "addresses": ["https://www.carfax.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.carfax.ca"
+    }
+  },
   "category": "cars",
   "tier": "listed",
   "examples": [

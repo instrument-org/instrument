@@ -9,6 +9,122 @@
   "interfaces": [],
   "home": "https://www.ticketmaster.com",
   "signIn": "https://my.ticketmaster.com/account",
+  "addresses": [
+    "https://www.ticketmaster.ae",
+    "https://www.ticketmaster.at",
+    "https://www.ticketmaster.com.au",
+    "https://www.ticketmaster.be",
+    "https://www.ticketmaster.com.br",
+    "https://www.ticketmaster.ca",
+    "https://www.ticketmaster.ch",
+    "https://www.ticketmaster.cz",
+    "https://www.ticketmaster.de",
+    "https://www.ticketmaster.dk",
+    "https://www.ticketmaster.es",
+    "https://www.ticketmaster.fi",
+    "https://www.ticketmaster.fr",
+    "https://www.ticketmaster.co.uk",
+    "https://www.ticketmaster.ie",
+    "https://www.ticketmaster.it",
+    "https://www.ticketmaster.com.mx",
+    "https://www.ticketmaster.nl",
+    "https://www.ticketmaster.no",
+    "https://www.ticketmaster.co.nz",
+    "https://www.ticketmaster.pl",
+    "https://www.ticketmaster.se",
+    "https://www.ticketmaster.co.za"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.ticketmaster.ae",
+      "signIn": "https://my.ticketmaster.ae/account"
+    },
+    "AT": {
+      "home": "https://www.ticketmaster.at",
+      "signIn": "https://my.ticketmaster.at/account"
+    },
+    "AU": {
+      "home": "https://www.ticketmaster.com.au",
+      "signIn": "https://my.ticketmaster.com.au/account"
+    },
+    "BE": {
+      "home": "https://www.ticketmaster.be",
+      "signIn": "https://my.ticketmaster.be/account"
+    },
+    "BR": {
+      "home": "https://www.ticketmaster.com.br"
+    },
+    "CA": {
+      "home": "https://www.ticketmaster.ca",
+      "signIn": "https://my.ticketmaster.ca/account"
+    },
+    "CH": {
+      "home": "https://www.ticketmaster.ch",
+      "signIn": "https://my.ticketmaster.ch/account"
+    },
+    "CZ": {
+      "home": "https://www.ticketmaster.cz",
+      "signIn": "https://my.ticketmaster.cz/account"
+    },
+    "DE": {
+      "home": "https://www.ticketmaster.de",
+      "signIn": "https://my.ticketmaster.de/account"
+    },
+    "DK": {
+      "home": "https://www.ticketmaster.dk",
+      "signIn": "https://my.ticketmaster.dk/account"
+    },
+    "ES": {
+      "home": "https://www.ticketmaster.es",
+      "signIn": "https://my.ticketmaster.es/account"
+    },
+    "FI": {
+      "home": "https://www.ticketmaster.fi",
+      "signIn": "https://my.ticketmaster.fi/account"
+    },
+    "FR": {
+      "home": "https://www.ticketmaster.fr",
+      "signIn": "https://my.ticketmaster.fr/account"
+    },
+    "GB": {
+      "home": "https://www.ticketmaster.co.uk",
+      "signIn": "https://my.ticketmaster.co.uk/account"
+    },
+    "IE": {
+      "home": "https://www.ticketmaster.ie",
+      "signIn": "https://my.ticketmaster.ie/account"
+    },
+    "IT": {
+      "home": "https://www.ticketmaster.it"
+    },
+    "MX": {
+      "home": "https://www.ticketmaster.com.mx"
+    },
+    "NL": {
+      "home": "https://www.ticketmaster.nl",
+      "signIn": "https://my.ticketmaster.nl/account"
+    },
+    "NO": {
+      "home": "https://www.ticketmaster.no",
+      "signIn": "https://my.ticketmaster.no/account"
+    },
+    "NZ": {
+      "home": "https://www.ticketmaster.co.nz",
+      "signIn": "https://my.ticketmaster.co.nz/account"
+    },
+    "PL": {
+      "home": "https://www.ticketmaster.pl",
+      "signIn": "https://my.ticketmaster.pl/account"
+    },
+    "SE": {
+      "home": "https://www.ticketmaster.se",
+      "signIn": "https://my.ticketmaster.se/account"
+    },
+    "ZA": {
+      "home": "https://www.ticketmaster.co.za",
+      "signIn": "https://my.ticketmaster.co.za/account"
+    }
+  },
   "category": "entertainment",
   "aliases": ["ticket master"],
   "tier": "listed",

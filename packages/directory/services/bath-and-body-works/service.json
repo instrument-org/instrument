@@ -9,6 +9,13 @@
   "interfaces": [],
   "home": "https://www.bathandbodyworks.com",
   "signIn": "https://www.bathandbodyworks.com/my-account",
+  "addresses": ["https://www.bathandbodyworks.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.bathandbodyworks.ca",
+      "signIn": "https://www.bathandbodyworks.ca/my-account"
+    }
+  },
   "category": "shopping",
   "aliases": ["bbw", "bath and body works"],
   "tier": "listed",

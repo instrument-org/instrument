@@ -8,6 +8,58 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://read.amazon.com/kindle-library",
+  "addresses": [
+    "https://read.amazon.com.au",
+    "https://ler.amazon.com.br",
+    "https://read.amazon.ca",
+    "https://lesen.amazon.de",
+    "https://leer.amazon.es",
+    "https://lire.amazon.fr",
+    "https://read.amazon.co.uk",
+    "https://read.amazon.in",
+    "https://leggi.amazon.it",
+    "https://read.amazon.co.jp",
+    "https://leer.amazon.com.mx",
+    "https://lezen.amazon.nl"
+  ],
+  "countries": {
+    "AU": {
+      "home": "https://read.amazon.com.au"
+    },
+    "BR": {
+      "home": "https://ler.amazon.com.br"
+    },
+    "CA": {
+      "home": "https://read.amazon.ca"
+    },
+    "DE": {
+      "home": "https://lesen.amazon.de"
+    },
+    "ES": {
+      "home": "https://leer.amazon.es"
+    },
+    "FR": {
+      "home": "https://lire.amazon.fr"
+    },
+    "GB": {
+      "home": "https://read.amazon.co.uk"
+    },
+    "IN": {
+      "home": "https://read.amazon.in"
+    },
+    "IT": {
+      "home": "https://leggi.amazon.it"
+    },
+    "JP": {
+      "home": "https://read.amazon.co.jp"
+    },
+    "MX": {
+      "home": "https://leer.amazon.com.mx"
+    },
+    "NL": {
+      "home": "https://lezen.amazon.nl"
+    }
+  },
   "category": "entertainment",
   "aliases": ["kindle cloud reader", "amazon kindle"],
   "tier": "listed",

@@ -9,6 +9,16 @@
   "interfaces": [],
   "home": "https://www.transunion.com",
   "signIn": "https://members.transunion.com/login",
+  "addresses": ["https://www.transunion.ca", "https://www.transunion.co.uk"],
+  "countries": {
+    "CA": {
+      "home": "https://www.transunion.ca",
+      "signIn": "https://members.transunion.ca/tucan_en/login.page"
+    },
+    "GB": {
+      "home": "https://www.transunion.co.uk"
+    }
+  },
   "category": "money",
   "aliases": ["trans union"],
   "tier": "listed",

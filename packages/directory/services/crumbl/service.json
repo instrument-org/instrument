@@ -9,6 +9,17 @@
   "interfaces": [],
   "home": "https://crumblcookies.com",
   "signIn": "https://crumblcookies.com/login",
+  "addresses": ["https://crumblcookies.ca", "https://crumblcookies.mx"],
+  "countries": {
+    "CA": {
+      "home": "https://crumblcookies.ca",
+      "signIn": "https://crumblcookies.ca/login"
+    },
+    "MX": {
+      "home": "https://crumblcookies.mx",
+      "signIn": "https://crumblcookies.mx/login"
+    }
+  },
   "category": "food",
   "tier": "listed",
   "rank": 18.67,

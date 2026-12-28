@@ -9,6 +9,25 @@
   "interfaces": [],
   "home": "https://nextdoor.com/",
   "signIn": "https://nextdoor.com/login/",
+  "addresses": [
+    "https://nextdoor.de",
+    "https://nextdoor.co.uk",
+    "https://nextdoor.nl"
+  ],
+  "countries": {
+    "DE": {
+      "home": "https://nextdoor.de",
+      "signIn": "https://nextdoor.de/login/"
+    },
+    "GB": {
+      "home": "https://nextdoor.co.uk",
+      "signIn": "https://nextdoor.co.uk/login/"
+    },
+    "NL": {
+      "home": "https://nextdoor.nl",
+      "signIn": "https://nextdoor.nl/login/"
+    }
+  },
   "category": "social",
   "tier": "listed",
   "rank": 19,

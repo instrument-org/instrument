@@ -20,6 +20,7 @@ import { type PersonData } from "../person-data";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // The checks that ask a server or a registry answer "can't tell" unless a
 // case says otherwise, so no test reaches the network.
@@ -49,7 +50,7 @@ async function appWithStdin(stdin: string | undefined, ...args: string[]) {
   return createAppCommand({
     chatId,
     role: "chat",
-    services: createMockServices({ apps, personData }),
+    services: createMockServices({ models: NO_MODELS, apps, personData }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -821,7 +822,7 @@ describe("app icon", () => {
     return createAppCommand({
       chatId,
       role: "chat",
-      services: createMockServices({ apps, personData }),
+      services: createMockServices({ models: NO_MODELS, apps, personData }),
       sessionId: StoreId.newSessionId(),
     }).execute(
       ["icon", slug, file],

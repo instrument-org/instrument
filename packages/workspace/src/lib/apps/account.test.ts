@@ -38,6 +38,7 @@ import {
   startedSignIn,
 } from "../../test/helpers/memory-sign-in-pages";
 import { newDeviceId } from "../records/device-id";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const slug = AppSlugSchema.parse("teamchat");
 let server: http.Server;
@@ -176,7 +177,7 @@ async function signIn(account: string) {
 
 /** The app's row in what a chat starts with, as the agent reads it. */
 async function row() {
-  return (await buildAppsContextText(apps))
+  return (await buildAppsContextText({ apps, models: NO_MODELS }))
     .split("\n")
     .find((line) => line.startsWith("- "));
 }

@@ -47,6 +47,7 @@ import {
   waysByApp,
   withWays,
 } from "./store";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * What the chat is told about apps when its session starts: the apps
@@ -57,9 +58,13 @@ import {
  * otherwise send every guide on every request. What changes after this arrives
  * as app events on later turns; `instrument app list` is the ground truth.
  */
-export async function buildAppsContextText(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
-): Promise<string> {
+export async function buildAppsContextText({
+  apps,
+  models,
+}: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
+  models: Pick<ModelAccess, "getAIProviderConfigs">;
+}): Promise<string> {
   const { apps: present, invalid } = await listApps();
   const everyWay = await withWays(present);
   const connections = await connectionsAsMacosSays(
@@ -81,7 +86,7 @@ export async function buildAppsContextText(
         ? ""
         : `, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? commandHere(app.manifest.command) : app.manifest.type}`;
     const called = looks.get(app.slug)?.name;
-    return `- ${app.slug} (${app.name}${reach}${called === undefined ? "" : `, ${accountCalled(called)}`}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, nextSteps: false, ways })}`;
+    return `- ${app.slug} (${app.name}${reach}${called === undefined ? "" : `, ${accountCalled(called)}`}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, models, nextSteps: false, ways })}`;
   });
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
@@ -316,9 +321,14 @@ function appStanding(
   app: AppInfo,
   connection: AppConnection | undefined,
   {
+    models,
     nextSteps = true,
     noSignInAt,
-  }: { nextSteps?: boolean; noSignInAt?: string } = {},
+  }: {
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+    nextSteps?: boolean;
+    noSignInAt?: string;
+  },
 ): string {
   const { manifest } = app;
   const standing = describeConnection(connection, app.manifestHash, {
@@ -333,7 +343,7 @@ function appStanding(
   if (!isXApp(manifest) || manifest.type !== "web") {
     return standing;
   }
-  const plan = grokPlanSignedIn()
+  const plan = grokPlanSignedIn(models)
     ? "signed in"
     : "not signed in on this computer";
   return `search through the Grok subscription (${plan}) · ${new URL(manifest.url).host} ${standing}`;
@@ -350,18 +360,21 @@ export function standingWithWays(
   {
     connections,
     elsewhere,
+    models,
     nextSteps = true,
     noSignInAt,
     ways,
   }: {
     connections: Record<string, AppConnection>;
     elsewhere: Map<string, string>;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
     nextSteps?: boolean;
     noSignInAt?: string;
     ways: readonly AppInfo[];
   },
 ): string {
   const standing = appStanding(app, connections[app.slug], {
+    models,
     nextSteps,
     noSignInAt,
   });
@@ -375,7 +388,7 @@ export function standingWithWays(
       said: [
         each === app
           ? standing
-          : appStanding(each, connections[each.slug], { nextSteps }),
+          : appStanding(each, connections[each.slug], { models, nextSteps }),
         accountNote(each, connections[each.slug]),
         connectedOnAnother(each, connections, elsewhere),
       ].filter((words) => words !== undefined),

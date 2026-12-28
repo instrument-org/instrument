@@ -28,6 +28,7 @@ import { addWay } from "../apps/set-up";
 import { wayReference } from "../apps/way-reference";
 import { createAppCommand } from "./app";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // A request's address check resolves the host, so the suite answers DNS.
 vi.mock("node:dns/promises", () => ({
@@ -138,7 +139,7 @@ async function inChat(role: "chat" | "task" = "chat", stdin?: string) {
     createAppCommand({
       chatId,
       role,
-      services: createMockServices({ apps, personData: {} }),
+      services: createMockServices({ models: NO_MODELS, apps, personData: {} }),
       sessionId,
     }).execute(
       args,
@@ -447,7 +448,11 @@ describe("one app with several ways", () => {
         {
           chatId: ChatIdSchema.parse(`app-ways-${++chats}`),
           role: "chat",
-          services: createMockServices({ apps, personData: {} }),
+          services: createMockServices({
+            models: NO_MODELS,
+            apps,
+            personData: {},
+          }),
           sessionId: StoreId.newSessionId(),
         },
         "script",

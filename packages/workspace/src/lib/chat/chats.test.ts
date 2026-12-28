@@ -102,6 +102,7 @@ import { workspaceLayout } from "../workspace-layout";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -1705,6 +1706,7 @@ describe("listChats", () => {
       partId,
       { event: "connected", name: "Reminders", slug: "apple-reminders" },
       createMockServices({
+        models: NO_MODELS,
         apps,
         preferences: {},
         workspace: {} as Workspace,
@@ -2932,7 +2934,7 @@ describe("startChatListFile", () => {
       phoneFound = resolve;
     });
     const writes = fileWrites();
-    startChatListFile(createMockServices({ workspace }), {
+    startChatListFile(createMockServices({ models: NO_MODELS, workspace }), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
@@ -2970,7 +2972,7 @@ describe("startChatListFile", () => {
       };
     const controller = new AbortController();
     const writes = fileWrites();
-    startChatListFile(createMockServices({ workspace }), {
+    startChatListFile(createMockServices({ models: NO_MODELS, workspace }), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       writeAfterMs: 10,
@@ -3015,7 +3017,7 @@ describe("startChatListFile", () => {
       ).chats[0]?.starred;
     const controller = new AbortController();
     const writes = fileWrites();
-    startChatListFile(createMockServices({ workspace }), {
+    startChatListFile(createMockServices({ models: NO_MODELS, workspace }), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,

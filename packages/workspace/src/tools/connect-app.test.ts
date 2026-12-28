@@ -19,10 +19,6 @@ import { forgetApps } from "../test/helpers/seed-app";
 import { noteGrokPlanRefused } from "../lib/apps/x-site";
 import { type ChatId } from "../schemas/chat-id";
 import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
-import {
   closeAsksOf,
   openPermissionAsks,
   signInOfCall,
@@ -43,13 +39,17 @@ import {
 import { withTurnContext } from "../lib/turn-context";
 import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "../lib/model-access/model-access";
 
 let apps: WorkspaceAppsConfig;
 let personData: PersonData = {};
+let models: ModelAccess = NO_MODELS;
 const services = () =>
   createMockServices({
     ...NO_APP,
     apps,
+    models,
     personData,
     workspace: recordingWorkspace(),
   });
@@ -109,6 +109,7 @@ const manifest = {
 beforeEach(async () => {
   here.installed = [];
   here.run = undefined;
+  models = NO_MODELS;
   apps = {
     ...createMemoryAppsConfig(),
     oauth: memoryOAuth(),
@@ -1017,9 +1018,8 @@ describe("connect_app for X", () => {
 
   beforeEach(async () => {
     plan.signedIn = false;
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    models = {
+      ...NO_MODELS,
       getAIProviderConfigs: () =>
         plan.signedIn
           ? [
@@ -1031,7 +1031,7 @@ describe("connect_app for X", () => {
               },
             ]
           : [],
-    });
+    };
     await writeApp({
       guide: "",
       manifest: { type: "web", url: "https://x.com" },
@@ -1132,17 +1132,23 @@ describe("connect_app for X", () => {
   it("answers the plan's row by the plan and the card, whatever the site's sign-in", async () => {
     await recordConnection(apps, "x", { status: "declined" });
     const row = { name: "X", plan: "grok" as const, slug: "x" };
-    expect(await signInProgress(apps, [row])).toEqual([
+    expect(await signInProgress([row], { apps, models })).toEqual([
       { ...row, standing: "waiting" },
     ]);
     // Turned down on the card, which keeps it.
     expect(
-      await signInProgress(apps, [{ ...row, standing: "declined" }]),
+      await signInProgress([{ ...row, standing: "declined" }], {
+        apps,
+        models,
+      }),
     ).toEqual([{ ...row, standing: "declined" }]);
 
     plan.signedIn = true;
     expect(
-      await signInProgress(apps, [{ ...row, standing: "declined" }]),
+      await signInProgress([{ ...row, standing: "declined" }], {
+        apps,
+        models,
+      }),
     ).toEqual([{ ...row, standing: "connected" }]);
   });
 

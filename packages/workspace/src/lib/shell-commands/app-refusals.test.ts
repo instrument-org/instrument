@@ -35,6 +35,7 @@ import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 /**
  * What a request or a tool call says when the app has nothing connected that
@@ -237,6 +238,7 @@ async function inChat(role: "chat" | "task") {
           signal: AbortSignal.timeout(10_000),
         },
         createMockServices({
+          models: NO_MODELS,
           ...NO_APP,
           apps,
           workspace: recordingWorkspace(),
@@ -249,7 +251,11 @@ async function inChat(role: "chat" | "task") {
       createAppCommand({
         chatId,
         role,
-        services: createMockServices({ apps, personData: {} }),
+        services: createMockServices({
+          models: NO_MODELS,
+          apps,
+          personData: {},
+        }),
         sessionId,
       }).execute(
         args,

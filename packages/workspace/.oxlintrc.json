@@ -32,11 +32,9 @@
         "src/lib/apps/account.test.ts": 3,
         "src/lib/apps/app-list.test.ts": 3,
         "src/lib/apps/command-sign-ins.test.ts": 4,
-        "src/lib/apps/context.test.ts": 4,
         "src/lib/apps/git-sign-in.test.ts": 4,
         "src/lib/apps/mac-app.test.ts": 4,
         "src/lib/apps/scripted-app.test.ts": 4,
-        "src/lib/apps/x-site.ts": 1,
         "src/lib/bin-programs.test.ts": 6,
         "src/lib/capabilities/activity.test.ts": 4,
         "src/lib/capabilities/chats.test.ts": 1,
@@ -80,7 +78,6 @@
         "src/lib/run-uv.test.ts": 5,
         "src/lib/settings/settings-store.test.ts": 3,
         "src/lib/shell-commands/app-catalog.test.ts": 6,
-        "src/lib/shell-commands/app-x.test.ts": 3,
         "src/lib/shell-commands/git.test.ts": 3,
         "src/lib/shell-commands/python.test.ts": 3,
         "src/lib/skills-move.test.ts": 3,
@@ -142,8 +139,7 @@
         "src/test/helpers/mock-chat-config.ts": 3,
         "src/test/helpers/system-temp.ts": 2,
         "src/test/helpers/use-places.ts": 4,
-        "src/test/setup.ts": 3,
-        "src/tools/connect-app.test.ts": 2
+        "src/test/setup.ts": 3
       }
     ]
   },

@@ -34,6 +34,7 @@ import { type PreferenceReads } from "../settings/preference-reads";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
@@ -64,6 +65,7 @@ beforeAll(() => {
   // A subscriber for the file's life, as the workspace starts one.
   startAppEvents(
     createMockServices({
+      models: NO_MODELS,
       get apps() {
         return apps;
       },
@@ -405,7 +407,7 @@ describe("a card asking for several apps", () => {
     await answerRow("drive", "connected");
     await answerRow("docs", "declined");
 
-    const signIns = await openSignInsOf(apps, chatId);
+    const signIns = await openSignInsOf(chatId, { apps, models: NO_MODELS });
 
     expect(
       questionAnswerModelNote({
@@ -423,7 +425,9 @@ describe("a card asking for several apps", () => {
     `);
 
     await answerRow("gmail", "connected");
-    expect(await openSignInsOf(apps, chatId)).toBeUndefined();
+    expect(
+      await openSignInsOf(chatId, { apps, models: NO_MODELS }),
+    ).toBeUndefined();
   });
 
   it("wakes once more, with that one app, for a sign-in to a skipped app after the card settled", async () => {
@@ -574,7 +578,7 @@ describe("Not now from another computer", () => {
     await owner.catchUp(chatId);
     await driveAsks(
       chatId,
-      createMockServices({ apps, preferences, workspace }),
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
     );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -634,7 +638,7 @@ describe("Not now from another computer", () => {
     try {
       await driveAsks(
         chatId,
-        createMockServices({ apps, preferences, workspace }),
+        createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
       );
       await new Promise((resolve) => setTimeout(resolve, 40));
     } finally {
@@ -656,7 +660,9 @@ describe("a launch after a sign-in finished as the app quit", () => {
     // Saved as connected, with the app gone before its event went out.
     await setStatus("linear", "connected");
 
-    await driveOwedAsks(createMockServices({ apps, preferences, workspace }));
+    await driveOwedAsks(
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
 
     expect(await openAsks(chatId)).toEqual([]);
     expect(
@@ -784,7 +790,7 @@ describe("a card's row asking for X's Grok plan", () => {
     await owner.catchUp(chatId);
     await driveAsks(
       chatId,
-      createMockServices({ apps, preferences, workspace }),
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
     );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -900,7 +906,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     await say("connected");
     await driveAsks(
       chatId,
-      createMockServices({ apps, preferences, workspace }),
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
     );
     expect(await asked(chatId)).toEqual([UPLOADS]);
 
@@ -943,7 +949,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     await owner.catchUp(chatId);
     await driveAsks(
       chatId,
-      createMockServices({ apps, preferences, workspace }),
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
     );
 
     await vi.waitFor(() => {
@@ -971,7 +977,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     });
     await driveAsks(
       chatId,
-      createMockServices({ apps, preferences, workspace }),
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
     );
     expect(told(chatId)).toEqual([]);
   });
@@ -1063,7 +1069,9 @@ describe("a card's row asking for an app's saved key to go further", () => {
     const { chatId } = await chatAskingFor(UPLOADS);
     allow(UPLOADS);
 
-    await driveOwedAsks(createMockServices({ apps, preferences, workspace }));
+    await driveOwedAsks(
+      createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
+    );
 
     expect(await asked(chatId)).toEqual([]);
     expect(told(chatId)).toEqual([

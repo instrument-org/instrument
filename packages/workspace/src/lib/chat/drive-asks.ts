@@ -87,6 +87,7 @@ import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
 import { chatTabs, type ChatTabsOptions } from "./chat-page-tabs";
+import { type ModelAccess } from "../model-access/model-access";
 
 /**
  * The driver: on the computer an ask belongs to, and only there, moves
@@ -269,7 +270,10 @@ async function step(
     // a Grok plan, or for an app's key to go to further addresses, leaves the
     // app connected: the addresses are kept as turned down beside its
     // connection, and the plan on the card alone (`refreshSignIn`).
-    for (const app of (await signInProgress(services.apps, ask.apps)) ?? []) {
+    for (const app of (await signInProgress(ask.apps, {
+      apps,
+      models: services.models,
+    })) ?? []) {
       if (app.standing !== "connected" && app.standing !== "declined") {
         if (app.hosts !== undefined) {
           await recordHostsAnswered(apps, app.slug, app.hosts, "declined");
@@ -969,7 +973,10 @@ async function wake(
       stage.outcome,
       ask,
       ask.kind === "question"
-        ? await openSignInsOf(services.apps, chatId)
+        ? await openSignInsOf(chatId, {
+            apps: services.apps,
+            models: services.models,
+          })
         : undefined,
     );
     if (part === undefined) {
@@ -1075,8 +1082,14 @@ function wakePartOf(
  * something else; undefined when none waits.
  */
 export async function openSignInsOf(
-  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
   chatId: ChatId,
+  {
+    apps,
+    models,
+  }: {
+    apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+  },
 ): Promise<SessionMessageDataPart.SignInProgress | undefined> {
   const open: SessionMessageDataPart.SignInProgress = [];
   for (const { ask, live } of await chatAskStates(chatId)) {
@@ -1085,7 +1098,7 @@ export async function openSignInsOf(
     }
     const progress =
       ask.device === thisDevice()
-        ? await signInProgress(apps, ask.apps)
+        ? await signInProgress(ask.apps, { apps, models })
         : ask.apps;
     if (progress !== undefined && !signInsSettled(progress)) {
       open.push(...progress);
@@ -1132,7 +1145,10 @@ export async function refreshSignIn(
       ? { ...app, standing: "declined" as const }
       : app,
   );
-  const progress = await signInProgress(services.apps, asked);
+  const progress = await signInProgress(asked, {
+    apps,
+    models: services.models,
+  });
   // Every app on it is gone since it asked: nothing left to answer.
   if (progress === undefined) {
     return close(

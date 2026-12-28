@@ -101,6 +101,7 @@ import { executeError } from "../lib/execute-error";
 import { SITE_SIGN_IN_WORDS } from "../lib/screen-words";
 import { maySuggestApp } from "../lib/apps/suggestion";
 import { suggestAppLine } from "../model-text/notes/suggest-app-model-text";
+import { type ModelAccess } from "../lib/model-access/model-access";
 
 // A task runs the chat's agent where no card is seen.
 const ROLE_REFUSAL =
@@ -191,6 +192,7 @@ const connectAppCapability = defineCapability({
               slugs.includes(app) ||
               slugs.slice(0, index).some((each) => splitWay(each).app === app),
             chatId,
+            models: services.models,
             personData: services.personData,
             preferences: services.preferences,
             seenSignedIn: signedIn.has(siteOf(slug)),
@@ -266,6 +268,7 @@ async function askFor(
   {
     beside,
     chatId,
+    models,
     personData,
     preferences,
     seenSignedIn,
@@ -276,6 +279,7 @@ async function askFor(
     beside: boolean;
     /** The chat asking. */
     chatId: ChatId;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
     personData: Pick<PersonData, "browserHasSiteData">;
     preferences: Pick<PreferenceReads, "mayOfferFeedback">;
     /** Whether the agent saw the app's site load signed in. */
@@ -344,7 +348,7 @@ async function askFor(
   const needsPlan =
     !seenSignedIn &&
     isXApp(manifest) &&
-    !grokPlanSignedIn() &&
+    !grokPlanSignedIn(models) &&
     (connected || grokPlanRefusedLately(chatId));
   // Asking again would set a working connection back to waiting, for every
   // chat that uses it.

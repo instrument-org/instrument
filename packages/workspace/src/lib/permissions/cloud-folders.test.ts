@@ -15,6 +15,7 @@ import { withFolderLevel } from "../chat/drive-asks";
 import { shellPath } from "../workspace-fs-layout";
 import { cloudFolders } from "./cloud-folders";
 import { resetPermissionSettings, updatePermissionSettings } from "./rules";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 let apps: WorkspaceAppsConfig;
 
@@ -90,9 +91,13 @@ it("tells a chat where an app's allowed folder is, and nothing of one that asks"
     setup: { service: "dropbox", type: "web", url: "https://www.dropbox.com" },
   });
   const folder = `dropbox's files at \`${shellPath(path.join(home, "Dropbox"))}\``;
-  expect(await buildAppsContextText(apps)).not.toContain(folder);
+  expect(await buildAppsContextText({ apps, models: NO_MODELS })).not.toContain(
+    folder,
+  );
   await setDropbox("allow");
-  expect(await buildAppsContextText(apps)).toContain(folder);
+  expect(await buildAppsContextText({ apps, models: NO_MODELS })).toContain(
+    folder,
+  );
 });
 
 it.each(["box", "dropbox", "google-drive", "icloud", "onedrive"])(

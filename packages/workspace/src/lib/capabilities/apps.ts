@@ -591,7 +591,7 @@ async function callGate(
     return app;
   }
   if (isXApp(app.manifest)) {
-    if (!grokPlanSignedIn()) {
+    if (!grokPlanSignedIn(ctx.services.models)) {
       console.warn(`App call refused: ${app.slug} (no Grok plan)`);
       // The chat's next ask for X asks for the plan.
       noteGrokPlanRefused(ctx.chatId);
@@ -1941,6 +1941,7 @@ export const appsList = defineCapability({
         status: standingWithWays(app, {
           connections,
           elsewhere,
+          models: services.models,
           noSignInAt: noSignInAt[index],
           ways: waysOf.get(app.slug) ?? [],
         }),

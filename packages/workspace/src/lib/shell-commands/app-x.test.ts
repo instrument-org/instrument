@@ -16,7 +16,6 @@ import { grokPlanRefusedLately } from "../apps/x-site";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import { type Role } from "../capabilities/define";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { NO_MODELS } from "../../test/helpers/no-models";
@@ -50,7 +49,6 @@ const GROK_PLAN = {
   type: "grok-account" as const,
 };
 
-const previous = getWorkspaceConfig();
 const plan = { signedIn: true };
 const models: ModelAccess = {
   ...NO_MODELS,
@@ -62,7 +60,6 @@ beforeEach(async () => {
   plan.signedIn = true;
   getXSearchModel.mockReset();
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...previous, ...models });
   knowChat(chatId);
   await seedApp("x", {
     name: "X",
@@ -71,7 +68,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig(previous);
   await forgetApps();
 });
 

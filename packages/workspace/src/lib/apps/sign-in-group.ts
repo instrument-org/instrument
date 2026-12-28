@@ -6,6 +6,7 @@ import { type CardRowAsk } from "./card-row";
 import { keyOrigins, sentAppKeys } from "./credential-origin";
 import { type AppInfo, loadApp } from "./store";
 import { grokPlanSignedIn } from "./x-site";
+import { type ModelAccess } from "../model-access/model-access";
 
 type SignInProgress = SessionMessageDataPart.SignInProgress;
 
@@ -41,8 +42,11 @@ function standingOf(
  * keeps. The app's own connection is its site's, which the row neither
  * asks for nor writes.
  */
-function planStanding(row: CardApp): SignInProgress[number]["standing"] {
-  if (grokPlanSignedIn()) {
+function planStanding(
+  models: Pick<ModelAccess, "getAIProviderConfigs">,
+  row: CardApp,
+): SignInProgress[number]["standing"] {
+  if (grokPlanSignedIn(models)) {
     return "connected";
   }
   return row.standing === "declined" ? "declined" : "waiting";
@@ -80,8 +84,14 @@ async function addressStanding(
  * left to answer, so it is left out; undefined when none is left.
  */
 export async function signInProgress(
-  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
   card: CardApp[],
+  {
+    apps,
+    models,
+  }: {
+    apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">;
+    models: Pick<ModelAccess, "getAIProviderConfigs">;
+  },
 ): Promise<SignInProgress | undefined> {
   const rows = await Promise.all(
     card.map(async (row) => {
@@ -99,7 +109,7 @@ export async function signInProgress(
             name: loaded.value.name,
             plan,
             slug,
-            standing: planStanding(row),
+            standing: planStanding(models, row),
           },
         ];
       }

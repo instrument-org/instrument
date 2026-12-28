@@ -202,28 +202,29 @@ export function rangesOf<T>(
       );
 }
 
+/** The rows a kind has among the best matches before every other kind's are in. */
+const BEST_PER_KIND = 2;
+
 /**
- * The command menu's results from what each kind found, the kinds in the
- * order ties keep. One row is promoted over every section: the first of the
- * `remembered` picks the words still find, or else the best
- * match of any kind when it is exact or the words start its name, or start
- * words of an open one's, a pinned one first. Each section lists its kind's best `perKind` without the
- * promoted row, and the sections go by the step of their kind's best match,
- * so a kind the words start a name in sits over one that only contains them.
+ * The best matches of every kind in one list, `limit` at most, from what each
+ * kind found, the kinds in the order ties keep. The first is the first of the
+ * `remembered` picks the words still find, or else the best match of any kind
+ * when it is exact or the words start its name, or start words of an open
+ * one's, a pinned one first. The rest go by step, and then by the step of
+ * their kind's best match. Each kind's best two are taken before the rest of
+ * it, so many matches of one kind leave room for the others, and of matches
+ * as good as each other, every kind's best before any kind's second.
  */
-export function orderSearch<T>({
+export function bestMatches<T>({
   kinds,
-  perKind,
+  limit,
   remembered,
 }: {
-  kinds: readonly { found: readonly Found<T>[]; label: string }[];
-  perKind: number;
+  kinds: readonly { found: readonly Found<T>[] }[];
+  limit: number;
   /** The ids picked for these words before, the likeliest first. */
   remembered: readonly string[];
-}): {
-  promoted: Found<T> | undefined;
-  sections: { label: string; rows: Found<T>[] }[];
-} {
+}): Found<T>[] {
   const all = kinds.flatMap((kind) => kind.found);
   const promoted =
     remembered
@@ -240,14 +241,28 @@ export function orderSearch<T>({
           Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
           compareMatches(a, b),
       )[0];
-  const sections = kinds
-    .map((kind) => ({
-      label: kind.label,
-      rows: kind.found.filter((found) => found !== promoted).slice(0, perKind),
-      step: kind.found[0]?.step ?? NO_MATCH,
-    }))
-    .filter((section) => section.rows.length > 0)
-    .toSorted((a, b) => a.step - b.step)
-    .map(({ label, rows }) => ({ label, rows }));
-  return { promoted, sections };
+  const ranked = kinds
+    .toSorted(
+      (a, b) => (a.found[0]?.step ?? NO_MATCH) - (b.found[0]?.step ?? NO_MATCH),
+    )
+    .flatMap((kind) =>
+      kind.found
+        .filter((found) => found !== promoted)
+        .map((found, index) => ({ found, index })),
+    )
+    .toSorted((a, b) => a.found.step - b.found.step);
+  const taken = new Set(
+    ranked
+      .toSorted(
+        (a, b) =>
+          Number(a.index >= BEST_PER_KIND) - Number(b.index >= BEST_PER_KIND) ||
+          a.found.step - b.found.step ||
+          a.index - b.index,
+      )
+      .slice(0, promoted ? limit - 1 : limit),
+  );
+  return [
+    ...(promoted ? [promoted] : []),
+    ...ranked.filter((each) => taken.has(each)).map(({ found }) => found),
+  ];
 }

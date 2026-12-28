@@ -7,7 +7,7 @@ import {
 import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { getDefaultStore } from "jotai";
 import { installWindowStubs } from "@/tests/window-stubs";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileAddressOf } from "@/shared/bookmark-address";
@@ -81,6 +81,7 @@ vi.mock("@/client/bookmarks/store", async (importOriginal) => {
   const { keptPaths } = await import("@/shared/bookmark-address");
   const bookmarksAtom = atom([
     { title: "Weather Radar", url: "https://radar.example.com/" },
+    { title: "Settings › Memory", url: "instrument://settings/memory" },
     {
       title: "Tax Returns",
       url: fileAddressOf(join(tmpdir(), "Tax Returns"), { isFolder: true }),
@@ -203,7 +204,11 @@ function MenuRows({
         row.type === "header" ? (
           <li key={`header-${index}`}>{row.label}</li>
         ) : row.type === "item" ? (
-          <li data-bookmarked={row.isBookmarked} key={row.id}>
+          <li
+            data-bookmarked={row.isBookmarked}
+            data-where={row.detail}
+            key={row.id}
+          >
             <button
               onClick={() => {
                 row.run();
@@ -227,7 +232,6 @@ describe("the debug pages in the command menu in developer mode", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Top result",
           "Debug Pages",
           "Search the web for “debug”",
           "Start a chat",
@@ -278,7 +282,7 @@ describe("folders and bookmarks in the command menu", () => {
     expect(
       await screen.findByRole("button", { name: "Documents" }),
     ).toBeTruthy();
-    expect(screen.getAllByRole("listitem")[1]?.textContent).toBe("Documents");
+    expect(screen.getAllByRole("listitem")[0]?.textContent).toBe("Documents");
     expect(screen.queryByRole("button", { name: "Backup Disk" })).toBeNull();
   });
 
@@ -301,15 +305,97 @@ describe("folders and bookmarks in the command menu", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Top result",
           "Weather Radar",
-          "Web",
           "Weather Today",
           "Search the web for “weather”",
           "Start a chat",
         ]
       `);
   });
+});
+
+describe("rows that would read the same", () => {
+  it("are one: a page at the same site by the same title, and an app over its website", async () => {
+    answers.set("apps.live.list", {
+      apps: [
+        {
+          connectedHere: true,
+          connections: [],
+          home: "https://mail.example.com/",
+          icon: undefined,
+          look: { color: "#007fc3", isChosen: false },
+          name: "Postbox",
+          slug: "postbox",
+          status: "connected",
+          type: "web",
+        },
+      ],
+      commandLines: [],
+      invalid: [],
+      toSetUp: [],
+    });
+    answers.set(
+      "history.live.recent",
+      [
+        ["Postbox", "https://mail.example.com/u/1"],
+        ["Postbox inbox", "https://mail.example.com/a"],
+        ["Postbox inbox", "https://mail.example.com/b"],
+        ["Postbox inbox", "https://mail.example.org/"],
+      ].map(([title, url]) => ({ favicon: undefined, title, url })),
+    );
+    renderWithProviders(<MenuRows words="postbox" />);
+
+    await screen.findByRole("button", { name: "Postbox" });
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual([
+      "Postbox",
+      "Postbox inbox",
+      "Postbox inbox",
+      "Search the web for “postbox”",
+      "Start a chat",
+    ]);
+  });
+});
+
+it("lists a part of Settings once when it is bookmarked too", async () => {
+  renderWithProviders(<MenuRows words="memory" />);
+
+  await screen.findByRole("button", { name: "Memory" });
+  expect(
+    screen.queryByRole("button", { name: "Settings › Memory" }),
+  ).toBeNull();
+});
+
+it("leaves a setting named as a command to the command", async () => {
+  renderWithProviders(<MenuRows words="check for updates" />);
+
+  await screen.findByRole("button", { name: "Check for Updates" });
+  expect(
+    screen.queryByRole("button", { name: "Check for updates" }),
+  ).toBeNull();
+});
+
+it("lists Instrument's own page before a visited site's page of the same name", async () => {
+  answers.set("history.live.recent", [
+    {
+      favicon: undefined,
+      at: Date.now(),
+      title: "Settings",
+      url: "https://mail.example.com/settings",
+      visitCount: 9,
+    },
+  ]);
+  const { container } = renderWithProviders(<MenuRows words="settings" />);
+
+  await waitFor(() => {
+    expect(screen.getAllByRole("button", { name: "Settings" })).toHaveLength(2);
+  });
+  expect(
+    [...container.querySelectorAll("li")]
+      .filter((item) => item.textContent === "Settings")
+      .map((item) => item.dataset.where),
+  ).toEqual([undefined, "mail.example.com"]);
 });
 
 describe("a folder kept as a bookmark", () => {
@@ -325,18 +411,17 @@ describe("a folder kept as a bookmark", () => {
     expect(opened).toEqual([folderHref(join(tmpdir(), "Tax Returns"))]);
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
-      [
-        "Top result",
-        "Tax Returns",
-        "Search the web for “tax”",
-        "Start a chat",
-      ]
-    `);
+        [
+          "Tax Returns",
+          "Search the web for “tax”",
+          "Start a chat",
+        ]
+      `);
   });
 });
 
 describe("a page visited before the recent ones", () => {
-  it("is found under Web by the words in its title", async () => {
+  it("is found by the words in its title", async () => {
     answers.set("history.find", [
       {
         at: 1,
@@ -352,7 +437,6 @@ describe("a page visited before the recent ones", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Top result",
           "Lantern Festival Tickets",
           "Search the web for “lantern”",
           "Start a chat",
@@ -400,7 +484,6 @@ describe("a tab group closed lately", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
         [
-          "Recently closed",
           "Garden Planting Calendar",
           "Search the web for “planting”",
           "Start a chat",

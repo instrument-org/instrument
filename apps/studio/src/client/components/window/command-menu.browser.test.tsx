@@ -383,7 +383,6 @@ describe("the menu's list", () => {
       .toMatchTextContent("Keyboard Shortcuts");
     expect(top()).toBe(start.top);
     expect(height()).toBeLessThan(start.height);
-    expect(list.element().querySelector("[class*='border-t']")).toBeNull();
 
     await userEvent.fill(field, "");
     await expect.element(page.getByText("New Tab Group")).toBeVisible();

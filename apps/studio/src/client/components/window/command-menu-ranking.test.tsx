@@ -173,11 +173,8 @@ describe("what the command menu lists first", () => {
     await screen.findByRole("button", { name: "wireframe-notes.md" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "wireframes",
-        "# Files",
         "wireframe-notes.md",
-        "# Chats",
         "Review the wireframes",
         "New wireframes for the phone",
         "Search the web for “wire”",
@@ -192,7 +189,6 @@ describe("what the command menu lists first", () => {
     await screen.findByRole("button", { name: PHONE.title });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Chats",
         "New wireframes for the phone",
         "Search the web for “phone”",
         "Start a chat",
@@ -208,16 +204,13 @@ describe("what the command menu lists first", () => {
 
     await screen.findByRole("button", { name: "wireframe-notes.md" });
     await vi.waitFor(() => {
-      expect(listed()[1]).toBe(PHONE.title);
+      expect(listed()[0]).toBe(PHONE.title);
     });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "New wireframes for the phone",
-        "# Files",
         "wireframes",
         "wireframe-notes.md",
-        "# Chats",
         "Review the wireframes",
         "Search the web for “wire”",
         "Start a chat",
@@ -233,7 +226,7 @@ describe("what the command menu lists first", () => {
     rerender(<MenuRows words="wire" />);
 
     await vi.waitFor(() => {
-      expect(listed().slice(0, 2)).toEqual(["# Top result", REVIEW.title]);
+      expect(listed().slice(0, 2)).toEqual([REVIEW.title, "wireframes"]);
     });
   });
 });
@@ -253,7 +246,7 @@ describe("one of the app's own pages", () => {
     renderWithProviders(<MenuRows words={words} />);
 
     await screen.findAllByRole("button", { name: title });
-    expect(listed().slice(0, 2)).toEqual(["# Top result", title]);
+    expect(listed()[0]).toBe(title);
   });
 
   it("is listed among the pages when the words are only inside its name", async () => {
@@ -263,9 +256,7 @@ describe("one of the app's own pages", () => {
     await screen.findByRole("button", { name: "Bookmarks" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Instrument",
         "Bookmarks",
-        "# Commands",
         "Show Bookmarks Bar",
         "Search the web for “mark”",
         "Start a chat",
@@ -282,7 +273,6 @@ describe("a part of Settings", () => {
     await screen.findByRole("button", { name: "AI providers" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Instrument",
         "AI providers",
         "Search the web for “providers”",
         "Start a chat",
@@ -297,11 +287,8 @@ describe("a part of Settings", () => {
     await screen.findByRole("button", { name: "Apps Settings" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "Apps",
-        "# Instrument",
         "Apps Settings",
-        "# Settings",
         "Suggest apps",
         "Search the web for “apps”",
         "Start a chat",
@@ -316,11 +303,8 @@ describe("a part of Settings", () => {
     await screen.findByRole("button", { name: "History Settings" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "History",
-        "# Instrument",
         "History Settings",
-        "# Settings",
         "Save history",
         "Show history",
         "Clear history",
@@ -339,9 +323,7 @@ describe("sending feedback", () => {
     await screen.findByRole("button", { name: "Send Feedback…" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Commands",
         "Send Feedback…",
-        "# Settings",
         "Ask for feedback",
         "Search the web for “feedback”",
         "Start a chat",
@@ -372,9 +354,7 @@ describe("a name one wrong letter away", () => {
     await screen.findByRole("button", { name: "wireframes" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Files",
         "wireframes",
-        "# Chats",
         "Review the wireframes",
         "New wireframes for the phone",
         "Search the web for “wirefarmes”",
@@ -389,7 +369,6 @@ describe("a name one wrong letter away", () => {
     await screen.findByRole("button", { name: FARMERS.title });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "Farmers market plan",
         "Search the web for “farme”",
         "Start a chat",
@@ -399,22 +378,55 @@ describe("a name one wrong letter away", () => {
 });
 
 describe("an archived chat", () => {
-  it("is counted after the chats the words find, not listed", async () => {
+  it("is not listed", async () => {
     shell.chats = [REVIEW, { ...PHONE, archived: true }, FARMERS];
     renderWithProviders(<MenuRows words="wireframes" />);
 
     await screen.findByRole("button", { name: REVIEW.title });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "wireframes",
-        "# Chats",
         "Review the wireframes",
-        "1 archived chat",
         "Search the web for “wireframes”",
         "Start a chat",
       ]
     `);
+  });
+});
+
+describe("archived chats alone", () => {
+  it("are counted among the best matches", async () => {
+    shell.chats = [{ ...FARMERS, archived: true }];
+    renderWithProviders(<MenuRows words="farmers" />);
+
+    await screen.findByRole("button", { name: "1 archived chat" });
+    expect(listed()[0]).toBe("1 archived chat");
+  });
+});
+
+describe("more than the menu has room for", () => {
+  it("leaves the last place to a chat the words were said in", async () => {
+    const plans = Array.from({ length: 12 }, (_, index) =>
+      chat(`plan-${index}`, `Plan ${index + 1} for the garden`, index),
+    );
+    const seeds = chat("seeds", "Seed order", 90);
+    shell.chats = [...plans, seeds];
+    answers.set("workspace.chats.findMessages", [
+      {
+        at: NOW,
+        chatId: seeds.id,
+        excerpt: [{ isMatch: true, text: "garden" }],
+      },
+    ]);
+    renderWithProviders(<MenuRows words="garden" />);
+
+    await screen.findByRole("button", { name: "Seed order" });
+    expect(listed()).toEqual([
+      ...plans.slice(0, 8).map((plan) => plan.title),
+      "Seed order",
+      "Search the web for “garden”",
+      "Start a chat",
+    ]);
   });
 });
 
@@ -475,7 +487,7 @@ describe("a chat's row in the command menu", () => {
 });
 
 describe("a chat the words were said in", () => {
-  it("is listed under Messages, unless a row has it by its title", async () => {
+  it("is listed after the names the words find, unless a row has it by its title", async () => {
     const seeds = chat("seeds", "Garden plan", 90);
     shell.chats = [FARMERS, seeds];
     answers.set(
@@ -494,9 +506,7 @@ describe("a chat the words were said in", () => {
     await screen.findByRole("button", { name: "Garden plan" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Chats",
         "Farmers market plan",
-        "# Messages",
         "Garden plan",
         "Search the web for “market”",
         "Start a chat",
@@ -515,7 +525,6 @@ describe("a chat the words are not in the title of", () => {
     await screen.findByRole("button", { name: "Farmers market plan" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Chats",
         "Farmers market plan",
         "Search the web for “heirloom”",
         "Start a chat",

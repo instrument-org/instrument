@@ -92,7 +92,7 @@ import {
   findNamed,
   type Found,
   type Named,
-  orderSearch,
+  bestMatches,
   rangesOf,
 } from "@/client/components/window/name-search";
 import {
@@ -150,7 +150,7 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
-import { isProvidedSource, skillSourceLabel } from "@/client/lib/skill-source";
+import { isProvidedSource } from "@/client/lib/skill-source";
 import { WindowContext } from "@/client/components/window/context";
 import { SHORTCUTS, type ShortcutAccelerator } from "@/shared/shortcuts";
 import {
@@ -220,11 +220,8 @@ import { chatPickMakesGroup } from "@/shared/window/beside-chat";
 import { TabMark } from "./row-half";
 import { useRecentlyClosed } from "./window-space-menu";
 
-/**
- * Rows per kind past which a search stops listing, the same three the
- * address field shows, so every kind's best fits above the fold.
- */
-const PER_KIND_SHOWN = 3;
+/** The matches a search lists, which fit the menu without scrolling. */
+const BEST_SHOWN = 9;
 
 /** The closes a search looks through, newest first: the ones History's menu lists. */
 const MOST_CLOSED_LISTED = 10;
@@ -279,11 +276,11 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
 /** Fewer typed letters than this are said in nearly every chat. */
 const FEWEST_LETTERS_FOR_MESSAGES = 3;
 /** The chats asked for by what was said in them: more than are listed, since some already are by name. */
-const MESSAGES_ASKED = 12;
+const MESSAGES_ASKED = 20;
 
 /**
  * What people also type for a command or one of the app's own pages, by its
- * row's id. Found by the start of a word, after every row whose name matches.
+ * row's id. Found by the start of a word, as a word of its name is.
  */
 const OTHER_WORDS: Partial<Record<string, string>> = {
   "clear-browsing-data": "cache cookies",
@@ -356,11 +353,11 @@ type Item = {
 /** Where a screen a row names opens: where a pick goes (`PickPlace`), or a tab group of its own (`newGroup`). */
 export type ScreenPlace = "newGroup" | PickPlace;
 
-/** A second name for a row that never puts it over one whose name matches (`Named.also`). */
+/** Another word people type for a row, which finds it as a word of its name does (`Named.also`). */
 function alsoOf(name: string | undefined): Pick<Named<unknown>, "also"> {
   return name === undefined
     ? {}
-    : { also: { atBest: MATCH_STEPS.inside, name } };
+    : { also: { atBest: MATCH_STEPS.startsWords, name } };
 }
 
 /** A row made for what a search found, given what to draw as matched in its name. */
@@ -378,14 +375,16 @@ type Row =
  * then what they find by name (`name-match.ts`) among this window's tab
  * groups and the tabs open in them, files and folders, chats, projects, the
  * apps set up here, pages,
- * and commands with the actions for the tab in front. One row is promoted
- * over the sections as the top result: what the person picked the last time
- * they typed these words, or words that go on from them, or else the best match of any kind when the words
- * are its name or start it. The sections follow in the order of their best
- * match, three rows each at most (`orderSearch`). A name one wrong letter
- * away is found only when nothing else was. Then the chats the words were
- * said in that no row lists yet, newest first, and a web search for words
- * that are a search. Before anything is typed,
+ * and commands with the actions for the tab in front. The first is what the
+ * person picked the last time they typed these words, or words that go on
+ * from them, or else the best match of any kind when the words are its name
+ * or start it. The best of every kind follow in one list with no headings
+ * (`bestMatches`), the last of them a chat the words were said in that no
+ * row lists by name. Each row says by itself what it is: only something of
+ * the app's own (a command, a page of it) and a folder stand without a muted
+ * word after the name. A name one wrong letter away is found only when
+ * nothing else was. Under a line is a web search for words that are a
+ * search. Before anything is typed,
  * the tab groups as the sidebar lists them, the chats talked to last that
  * none of them has open, what the tab in front offers (a chat, a
  * page or a file), and the commands worth reaching often.
@@ -424,6 +423,8 @@ export function useCommandMenuRows({
   words: string;
 }): {
   isBang: boolean;
+  /** The commands a search looks through, and Start a chat, for what the agent is told of the menu. */
+  commands: readonly { id: string; label: string }[];
   rows: Row[];
   selection: Selection;
   words: string;
@@ -946,7 +947,7 @@ export function useCommandMenuRows({
         .map((entry) => ({
           otherWords: "otherWords" in entry ? entry.otherWords : undefined,
           row: {
-            detail: settingsTabTitle(entry.tab),
+            detail: `Settings › ${settingsTabTitle(entry.tab)}`,
             icon: <ScreenMark name="settings" />,
             id: `setting-${entry.id}`,
             label: entry.title,
@@ -1156,15 +1157,62 @@ export function useCommandMenuRows({
       ...entry,
       value: (ranges) => thingItem(entry.value, entry.id, ranges),
     }));
+  // The apps set up here, each with its website where a pick opens that.
+  const appRows = (installed.data?.apps ?? []).flatMap((record) => {
+    const app = appsBySlug.get(record.slug);
+    return app === undefined
+      ? []
+      : [
+          {
+            app: { ...app, name: app.title ?? app.name },
+            slug: record.slug,
+            website: websiteOfApp(record),
+          },
+        ];
+  });
+  const ownTitles = new Set([
+    settingsPage.label,
+    ...pageNames,
+    ...shownSettingsTabs.map((tab) => `Settings › ${settingsTabTitle(tab)}`),
+  ]);
+  const readsAs = (name: string, where: string | undefined) =>
+    `${name}\n${where ?? ""}`;
+  const appsReadAs = new Set(
+    appRows.map(({ app, website }) =>
+      readsAs(app.name, website && whereOfAddress(website)),
+    ),
+  );
+  // An action for the tab in front is found among the commands, and says
+  // what it acts on.
+  const searchedCommands = [
+    ...frontActions.map((action) => ({
+      ...action,
+      detail: front && `This ${front.kind}`,
+    })),
+    ...menuCommands.commands
+      .filter((command) => command.id !== menuCommands.split?.id)
+      .map(({ chord, icon, id, label, leavesItself, run, scope }) => ({
+        ...(chord === undefined ? {} : { chord }),
+        detail: scope && `This ${scope}`,
+        icon: <span className="contents [&_svg]:size-4">{icon}</span>,
+        id: `command:${id}`,
+        label,
+        ...(leavesItself ? { leavesItself } : {}),
+        run,
+      })),
+    ...commands,
+  ];
+  const commandNames = new Set(
+    searchedCommands.map(({ label }) => label.toLowerCase()),
+  );
   const searched: {
     entries: Named<ItemOf>[];
-    label: string;
+    /** Whether the words ask for the whole kind. */
+    listsAll?: boolean;
     words?: ReturnType<typeof foldWords>;
   }[] = [
     {
       entries: thingsOf(openGroups),
-      // copy: neil
-      label: "Open tabs",
     },
     // The tabs and tab groups closed lately, as History's menu lists them,
     // found by the same rule as Settings' rows. A chat closed by itself is
@@ -1184,7 +1232,9 @@ export function useCommandMenuRows({
                 name: titleOfTab(entry.tab),
                 value: (ranges) => ({
                   detail:
-                    entry.tabCount > 1 ? `${entry.tabCount} tabs` : undefined,
+                    entry.tabCount > 1
+                      ? `Recently closed · ${entry.tabCount} tabs`
+                      : "Recently closed",
                   icon: (
                     <TabMark
                       appsBySlug={appsBySlug}
@@ -1203,32 +1253,23 @@ export function useCommandMenuRows({
               }),
             )
         : [],
-      label: "Recently closed",
     },
     // The sidebar's folders and the files opened lately.
     {
       entries: thingsOf([...sources.named.folders, ...sources.named.files]),
-      label: "Files",
     },
-    { entries: thingsOf(sources.named.chats), label: "Chats" },
+    { entries: thingsOf(sources.named.chats) },
     {
       entries: thingsOf(sources.named.projects),
-      label: "Projects",
+      listsAll: projectAsk.name === "",
       words: foldWords(projectAsk.name),
     },
     {
-      entries: (installed.data?.apps ?? [])
-        .flatMap(({ slug }) => {
-          const app = appsBySlug.get(slug);
-          return app === undefined ? [] : [[slug, app] as const];
-        })
-        .map(([slug, app]) => ({
-          id: `app:${slug}`,
-          name: app.title ?? app.name,
-          value: (ranges) =>
-            appItem(slug, { ...app, name: app.title ?? app.name }, ranges),
-        })),
-      label: "Apps",
+      entries: appRows.map(({ app, slug, website }) => ({
+        id: `app:${slug}`,
+        name: app.name,
+        value: (ranges) => appItem(slug, app, website, ranges),
+      })),
     },
     {
       entries: (skillList.data ?? [])
@@ -1239,7 +1280,7 @@ export function useCommandMenuRows({
           name: skill.title,
           // Its folder, as Settings' row opens it.
           value: (ranges) => ({
-            detail: skillSourceLabel(skill.source),
+            detail: "Skill",
             icon: <CubeIcon />,
             id: `skill:${skill.id}`,
             label: skill.title,
@@ -1251,11 +1292,14 @@ export function useCommandMenuRows({
             type: "item",
           }),
         })),
-      label: "Skills",
     },
     {
       entries: [
-        ...thingsOf(sources.named.screens),
+        // A bookmark of one of these pages under the page's own name is left
+        // to the page's row.
+        ...thingsOf(
+          sources.named.screens.filter(({ name }) => !ownTitles.has(name)),
+        ),
         ...[...ownPages, ...debugIndex].map(
           (page): Named<ItemOf> => ({
             ...alsoOf(otherWordsOf(page.id)),
@@ -1275,52 +1319,51 @@ export function useCommandMenuRows({
           }),
         ),
       ],
-      label: "Instrument",
     },
-    { entries: thingsOf(sources.named.pages), label: "Web" },
-    // An action for the tab in front is found among the commands, and says
-    // what it acts on. A command found by what it acts on is one that only
-    // contains the words.
+    // Pages whose rows would read the same are one row, the best of them,
+    // and one that would read as an app's row is left to the app. Its visits
+    // don't put a site's page over Instrument's own page of the same name.
     {
-      entries: [
-        ...frontActions.map((action) => ({
-          ...action,
-          detail: front && `This ${front.kind}`,
-        })),
-        ...menuCommands.commands
-          .filter((command) => command.id !== menuCommands.split?.id)
-          .map(({ chord, icon, id, label, leavesItself, run, scope }) => ({
-            ...(chord === undefined ? {} : { chord }),
-            detail: scope && `This ${scope}`,
-            icon: <span className="contents [&_svg]:size-4">{icon}</span>,
-            id: `command:${id}`,
-            label,
-            ...(leavesItself ? { leavesItself } : {}),
-            run,
-          })),
-        ...commands,
-      ].map((command) => ({
-        ...alsoOf(otherWordsOf(command.id) ?? command.detail),
+      entries: thingsOf(
+        sources.named.pages.flatMap((entry) => {
+          const row = readsAs(entry.name, entry.value.where);
+          return appsReadAs.has(row)
+            ? []
+            : [
+                {
+                  ...entry,
+                  row,
+                  use: ownTitles.has(entry.name) ? undefined : entry.use,
+                },
+              ];
+        }),
+      ),
+    },
+    // A command found by what it acts on is one that only contains the words.
+    {
+      entries: searchedCommands.map((command) => ({
+        ...(command.detail === undefined
+          ? {}
+          : { also: { atBest: MATCH_STEPS.inside, name: command.detail } }),
+        ...alsoOf(otherWordsOf(command.id)),
         id: command.id,
         name: command.label,
         value: (ranges) => ({ ...command, ranges, type: "item" }),
       })),
-      label: "Commands",
     },
     // After the commands, so words that name a command and a setting both
-    // still put the command first.
+    // still put the command first. A setting named as a command is left to it.
     {
-      entries: settingsEntryRows.map(
-        ({ otherWords, row }): Named<ItemOf> => ({
-          ...(otherWords === undefined
-            ? {}
-            : { also: { atBest: MATCH_STEPS.inside, name: otherWords } }),
-          id: row.id,
-          name: row.label,
-          value: (ranges) => ({ ...row, ranges, type: "item" }),
-        }),
-      ),
-      label: "Settings",
+      entries: settingsEntryRows
+        .filter(({ row }) => !commandNames.has(row.label.toLowerCase()))
+        .map(
+          ({ otherWords, row }): Named<ItemOf> => ({
+            ...alsoOf(otherWords),
+            id: row.id,
+            name: row.label,
+            value: (ranges) => ({ ...row, ranges, type: "item" }),
+          }),
+        ),
     },
   ];
   // Each kind's matches, each ready to be made its row: one that notes the
@@ -1329,7 +1372,7 @@ export function useCommandMenuRows({
     searched.map((kind) => {
       const kindWords = kind.words ?? folded;
       const found: Found<ItemOf>[] =
-        kind.label === "Projects" && projectAsk.name === ""
+        kind.listsAll === true
           ? kind.entries.map((entry) => ({
               entry,
               name: entry.name,
@@ -1366,7 +1409,6 @@ export function useCommandMenuRows({
             },
           }),
         ),
-        label: kind.label,
       };
     });
   const exact = isSearch ? find(false) : [];
@@ -1375,22 +1417,8 @@ export function useCommandMenuRows({
     isSearch && exact.every((kind) => kind.found.length === 0)
       ? find(true)
       : exact;
-  const ordered = orderSearch({
-    kinds,
-    perKind: PER_KIND_SHOWN,
-    remembered: isSearch ? rememberedPicks(picks.log, words, sources.now) : [],
-  });
-  const foundSections: { items: Item[]; label: string }[] = [
-    ...(ordered.promoted
-      ? [{ items: [ordered.promoted.entry.value()], label: "Top result" }]
-      : []),
-    ...ordered.sections.map((section) => ({
-      items: section.rows.map((row) => row.entry.value()),
-      label: section.label,
-    })),
-  ];
-  // The archived chats the words find are counted after the chats, as the
-  // chat list counts what its filter keeps out, and its search lists them.
+  // The archived chats the words find are only counted, as the chat list
+  // counts what its filter keeps out, and its search lists them.
   const archivedCount = isSearch
     ? findNamed(sources.archivedChats, folded).length
     : 0;
@@ -1407,42 +1435,24 @@ export function useCommandMenuRows({
     },
     type: "item",
   };
-  const kindOrder = searched.map((kind) => kind.label);
-  const chatsAt = foundSections.findIndex(
-    (section) => section.label === "Chats",
-  );
-  const afterChats = foundSections.findIndex(
-    (section) => kindOrder.indexOf(section.label) > kindOrder.indexOf("Chats"),
-  );
-  const named =
-    archivedCount === 0
-      ? foundSections
-      : chatsAt === -1
-        ? foundSections.toSpliced(
-            afterChats === -1 ? foundSections.length : afterChats,
-            0,
-            {
-              items: [archivedItem],
-              label: "Chats",
-            },
-          )
-        : foundSections.with(chatsAt, {
-            items: [...(foundSections[chatsAt]?.items ?? []), archivedItem],
-            label: "Chats",
-          });
-
+  const bestNamed = (limit: number) =>
+    bestMatches({
+      kinds,
+      limit,
+      remembered: isSearch
+        ? rememberedPicks(picks.log, words, sources.now)
+        : [],
+    }).map((found) => found.entry.value());
   // The chats the words were said in, but the ones a row lists already and
   // the archived ones, which are only counted.
-  const listedIds = new Set(
-    named.flatMap((section) => section.items.map((item) => item.id)),
-  );
+  const listedIds = new Set(bestNamed(BEST_SHOWN).map((item) => item.id));
   for (const row of sources.groupRows) {
     if (row.chat !== undefined && listedIds.has(`group:${row.entry.group}`)) {
       listedIds.add(`chat:${row.chat}`);
     }
   }
-  const messageItems = (isSearch ? saidIn : [])
-    .flatMap(({ at, chatId, excerpt }): Item[] => {
+  const messageItems = (isSearch ? saidIn : []).flatMap(
+    ({ at, chatId, excerpt }): Item[] => {
       const chat = chats.find((each) => each.id === chatId);
       return chat === undefined ||
         listedIds.has(`chat:${chatId}`) ||
@@ -1459,8 +1469,25 @@ export function useCommandMenuRows({
               excerpt,
             },
           ];
-    })
-    .slice(0, PER_KIND_SHOWN);
+    },
+  );
+  // The best few of everything found, a chat found by what was said in it
+  // among them whenever there is one.
+  const namedItems = bestNamed(
+    messageItems.length > 0 ? BEST_SHOWN - 1 : BEST_SHOWN,
+  );
+  const listed = [
+    ...namedItems,
+    ...messageItems.slice(0, BEST_SHOWN - namedItems.length),
+  ];
+  const bestItems =
+    listed.length === 0 && archivedCount > 0 ? [archivedItem] : listed;
+  // Words that are no address, or a name whose ending no site has, which may
+  // as well be a search.
+  const isWebSearch =
+    (address === undefined ||
+      (address.kind === "page" && address.doubt === "host")) &&
+    isSearchWords(words);
 
   // The chats this window's groups have a tab on.
   const openChats = new Set(
@@ -1617,20 +1644,22 @@ export function useCommandMenuRows({
                 },
               ]
             : []),
-          ...named,
-          { items: messageItems, label: "Messages" },
-          // Words that are no address, or a name whose ending no site has,
-          // which may as well be a search.
-          ...((address === undefined ||
-            (address.kind === "page" && address.doubt === "host")) &&
-          isSearchWords(words)
-            ? [
-                {
-                  items: [webSearchItem, ...pastSearchItems, startChatItem],
-                  label: "",
-                },
-              ]
-            : []),
+          { divided: typedPath !== undefined, items: bestItems, label: "" },
+          {
+            divided: bestItems.length > 0,
+            items: isWebSearch
+              ? [
+                  webSearchItem,
+                  // Past searches take the room the matches leave.
+                  ...pastSearchItems.slice(
+                    0,
+                    Math.max(0, BEST_SHOWN - bestItems.length),
+                  ),
+                  startChatItem,
+                ]
+              : [],
+            label: "",
+          },
         ];
 
   function appItem(
@@ -1641,9 +1670,11 @@ export function useCommandMenuRows({
       name: string;
       site: string | undefined;
     },
+    website: string | undefined,
     ranges: null | number[],
   ): Item {
     return {
+      detail: website === undefined ? "App" : whereOfAddress(website),
       icon: (
         <AccountIcon face={app.face}>
           <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
@@ -1655,8 +1686,6 @@ export function useCommandMenuRows({
       ranges,
       // Its website where it has one, its page in Instrument otherwise.
       run: (place) => {
-        const record = installed.data?.apps.find((each) => each.slug === slug);
-        const website = record && websiteOfApp(record);
         if (website === undefined) {
           openScreen(`${APPS_HREF}/${slug}`, place);
         } else {
@@ -1664,6 +1693,7 @@ export function useCommandMenuRows({
         }
       },
       type: "item",
+      ...(website === undefined ? {} : switchToOf(website)),
     };
   }
 
@@ -1872,6 +1902,7 @@ export function useCommandMenuRows({
 
   function projectItem(project: Project, ranges: null | number[]): Item {
     return {
+      detail: "Project",
       icon: <ProjectMark project={project} />,
       id: `project:${project.id}`,
       label: project.name,
@@ -1959,7 +1990,13 @@ export function useCommandMenuRows({
     typed,
     words,
   });
-  return { isBang, rows, selection, words };
+  return {
+    commands: [...searchedCommands, startChatItem],
+    isBang,
+    rows,
+    selection,
+    words,
+  };
 }
 
 /**

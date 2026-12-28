@@ -2,9 +2,9 @@ import { foldWords, MATCH_STEPS } from "@/shared/name-match";
 import { describe, expect, it } from "vitest";
 
 import {
+  bestMatches,
   findNamed,
   type Named,
-  orderSearch,
   rangesOf,
   usageOf,
 } from "./name-search";
@@ -34,34 +34,25 @@ const CHATS = [
   }),
 ];
 
-/** The menu's results for words, as the ids of the promoted row and of each section's rows. */
-function ordered(
+/** The menu's results for words, as their ids. */
+function best(
   typed: string,
-  kinds: { entries: Named<null>[]; label: string }[],
-  ...remembered: string[]
+  kinds: Named<null>[][],
+  {
+    limit = 9,
+    remembered = [],
+  }: { limit?: number; remembered?: string[] } = {},
 ) {
-  const words = foldWords(typed);
-  const { promoted, sections } = orderSearch({
-    kinds: kinds.map((kind) => ({
-      found: findNamed(kind.entries, words),
-      label: kind.label,
+  return bestMatches({
+    kinds: kinds.map((entries) => ({
+      found: findNamed(entries, foldWords(typed)),
     })),
-    perKind: 3,
+    limit,
     remembered,
-  });
-  return {
-    promoted: promoted?.entry.id,
-    sections: sections.map(
-      (section) =>
-        `${section.label}: ${section.rows.map((row) => row.entry.id).join(", ")}`,
-    ),
-  };
+  }).map(({ entry }) => entry.id);
 }
 
-const KINDS = [
-  { entries: FOLDERS, label: "Files" },
-  { entries: CHATS, label: "Chats" },
-];
+const KINDS = [FOLDERS, CHATS];
 
 describe("how much something is used", () => {
   it("halves for every week since it was last opened", () => {
@@ -76,110 +67,53 @@ describe("how much something is used", () => {
 });
 
 describe("the command menu's results", () => {
-  it("promotes a pinned folder the words start over chats that contain them", () => {
-    expect(ordered("wireframes", KINDS)).toMatchInlineSnapshot(`
-      {
-        "promoted": "folder:wireframes",
-        "sections": [
-          "Chats: chat:review, chat:new",
-        ],
-      }
-    `);
-    expect(ordered("wire", KINDS)).toMatchInlineSnapshot(`
-      {
-        "promoted": "folder:wireframes",
-        "sections": [
-          "Chats: chat:kit, chat:review, chat:new",
-        ],
-      }
+  it("start with a pinned folder the words start, over chats that contain them", () => {
+    expect(best("wire", KINDS)).toMatchInlineSnapshot(`
+      [
+        "folder:wireframes",
+        "chat:kit",
+        "chat:review",
+        "chat:new",
+      ]
     `);
   });
 
-  it("promotes a pinned name the words start over an unpinned one they are", () => {
-    expect(
-      ordered("wire", [
-        { entries: FOLDERS, label: "Files" },
-        { entries: [named("chat:wire", "Wire")], label: "Chats" },
-      ]).promoted,
-    ).toBe("folder:wireframes");
+  it("start with a pinned name the words start over an unpinned one they are", () => {
+    expect(best("wire", [FOLDERS, [named("chat:wire", "Wire")]])[0]).toBe(
+      "folder:wireframes",
+    );
   });
 
-  it("orders the sections by their best match, and ties as the kinds were given", () => {
+  it("go by how well they match, and ties as the kinds were given", () => {
     const kinds = [
-      {
-        entries: [named("file:notes", "meeting-notes.md")],
-        label: "Files",
-      },
-      {
-        entries: [named("chat:notes", "Notes for the board")],
-        label: "Chats",
-      },
-      {
-        entries: [named("page:keynotes", "Keynotes of the year")],
-        label: "Pages",
-      },
-      {
-        entries: [named("command:notes", "Notes")],
-        label: "Commands",
-      },
+      [named("file:notes", "meeting-notes.md")],
+      [named("chat:notes", "Notes for the board")],
+      [named("page:keynotes", "Keynotes of the year")],
+      [named("command:notes", "Notes"), named("command:board", "Board notes")],
     ];
-    // The command is the words exactly and is promoted out of its section,
-    // which still goes by it; then the chat the words start, then the file
-    // with a word they start, then the page that only contains them.
-    expect(ordered("notes", kinds)).toMatchInlineSnapshot(`
-      {
-        "promoted": "command:notes",
-        "sections": [
-          "Chats: chat:notes",
-          "Files: file:notes",
-          "Pages: page:keynotes",
-        ],
-      }
+    // The words exactly, then started by them, then with a word they start,
+    // the commands first for their better best match, then only containing them.
+    expect(best("notes", kinds)).toMatchInlineSnapshot(`
+      [
+        "command:notes",
+        "chat:notes",
+        "command:board",
+        "file:notes",
+        "page:keynotes",
+      ]
     `);
-    expect(ordered("not", [...kinds].slice(0, 2).reverse()).sections).toEqual([
-      "Files: file:notes",
+  });
+
+  it("start with the remembered pick while the words still find it", () => {
+    expect(best("wire", KINDS, { remembered: ["chat:new"] })).toEqual([
+      "chat:new",
+      "folder:wireframes",
+      "chat:kit",
+      "chat:review",
     ]);
-  });
-
-  it("promotes nothing when the best match only starts a later word", () => {
-    expect(
-      ordered("frames", [
-        { entries: [named("file:a", "wire-frames.html")], label: "Files" },
-        { entries: [named("chat:b", "Picture frames")], label: "Chats" },
-      ]),
-    ).toMatchInlineSnapshot(`
-      {
-        "promoted": undefined,
-        "sections": [
-          "Files: file:a",
-          "Chats: chat:b",
-        ],
-      }
-    `);
-  });
-
-  it("puts the remembered pick first while the words still find it", () => {
-    expect(ordered("wire", KINDS, "chat:new")).toMatchInlineSnapshot(`
-      {
-        "promoted": "chat:new",
-        "sections": [
-          "Files: folder:wireframes",
-          "Chats: chat:kit, chat:review",
-        ],
-      }
-    `);
-    expect(ordered("down", KINDS, "chat:new").promoted).toBe(
+    expect(best("down", KINDS, { remembered: ["chat:new"] })).toEqual([
       "folder:downloads",
-    );
-  });
-
-  it("lists three of a kind at most", () => {
-    const chats = ["a", "b", "c", "d", "e"].map((letter) =>
-      named(`chat:${letter}`, `Plan ${letter} notes`),
-    );
-    expect(
-      ordered("notes", [{ entries: chats, label: "Chats" }]).sections,
-    ).toEqual(["Chats: chat:a, chat:b, chat:c"]);
+    ]);
   });
 });
 
@@ -233,17 +167,15 @@ describe("what is open", () => {
   ];
 
   it("goes over a closed one the words find as well, however much more that one is used", () => {
-    expect(
-      ordered("rea", [
-        { entries: GROUPS, label: "Open tabs" },
-        { entries: READ_CHATS, label: "Chats" },
-      ]).promoted,
-    ).toBe("group:reading");
+    expect(best("rea", [READ_CHATS, GROUPS])[0]).toBe("group:reading");
   });
 
-  it("is promoted when the words start a later word of its name", () => {
+  it("goes first when the words start a later word of its name", () => {
     expect(
-      ordered("list", [{ entries: GROUPS, label: "Open tabs" }]).promoted,
+      best("list", [
+        [named("file:list", "Shopping list", { pinned: true })],
+        GROUPS,
+      ])[0],
     ).toBe("group:reading");
   });
 });
@@ -322,5 +254,55 @@ describe("entries of one row", () => {
     expect(
       findNamed(GROUP, foldWords("market")).map((found) => found.entry.id),
     ).toEqual(["tab:prices"]);
+  });
+});
+
+describe("the best matches", () => {
+  const chats = ["a", "b", "c", "d", "e", "f"].map((letter) =>
+    named(`chat:${letter}`, `Plan ${letter}`),
+  );
+
+  it("take two of a kind before the rest of it, each in its place by how well it matches", () => {
+    expect(
+      best(
+        "plan",
+        [
+          chats,
+          [named("file:garden", "garden-plan.pdf")],
+          [named("page:planet", "Planet guide")],
+        ],
+        { limit: 5 },
+      ),
+    ).toEqual(["chat:a", "chat:b", "chat:c", "page:planet", "file:garden"]);
+  });
+
+  it("take every kind's best before a second as good", () => {
+    expect(
+      best(
+        "new",
+        [
+          [named("file:a", "New lease.pdf"), named("file:b", "New menu.pdf")],
+          [named("chat:a", "New roof"), named("chat:b", "New sofa")],
+          [named("command:tab", "New Tab")],
+        ],
+        { limit: 4, remembered: ["file:b"] },
+      ),
+    ).toEqual(["file:b", "file:a", "chat:a", "command:tab"]);
+  });
+
+  it("give the room left to the best of the rest", () => {
+    expect(best("plan", [chats], { limit: 5 })).toEqual([
+      "chat:a",
+      "chat:b",
+      "chat:c",
+      "chat:d",
+      "chat:e",
+    ]);
+  });
+
+  it("start with the remembered pick, listed once", () => {
+    expect(best("plan", [chats], { limit: 3, remembered: ["chat:f"] })).toEqual(
+      ["chat:f", "chat:a", "chat:b"],
+    );
   });
 });

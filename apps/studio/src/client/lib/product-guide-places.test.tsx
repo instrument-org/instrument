@@ -600,26 +600,17 @@ function Row() {
   );
 }
 
-function Commands({ words }: { words: string }) {
-  const { rows } = useCommandMenuRows({
+function Commands() {
+  const { commands } = useCommandMenuRows({
     active: true,
     closeGroups: () => undefined,
     done: (run) => run,
     openPage: none,
     openScreen: none,
     showTab: none,
-    words,
+    words: "",
   });
-  const from = rows.findIndex(
-    (row) => row.type === "header" && row.label === "Commands",
-  );
-  const section = from === -1 ? [] : rows.slice(from + 1);
-  const end = section.findIndex((row) => row.type === "header");
-  return section
-    .slice(0, end === -1 ? undefined : end)
-    .map((row) =>
-      row.type === "item" ? <button key={row.id}>{row.label}</button> : null,
-    );
+  return commands.map(({ id, label }) => <button key={id}>{label}</button>);
 }
 
 /** The card the start of a page's address field opens. */
@@ -1431,17 +1422,10 @@ const SECTIONS: {
       [
         "Commands",
         async () => {
-          let all: Offer[][] = [[]];
-          for (const words of "abcdefghijklmnopqrstuvwxyz") {
-            show(<Commands words={words} />);
-            await settle();
-            all = either(all, controls());
-            cleanup();
-          }
-          return all.map((group) =>
-            group
-              .filter(({ label }) => !label.startsWith("Search the web"))
-              .toSorted((a, b) => a.label.localeCompare(b.label, "en")),
+          show(<Commands />);
+          await settle();
+          return controls().map((group) =>
+            group.toSorted((a, b) => a.label.localeCompare(b.label, "en")),
           );
         },
       ],

@@ -9,7 +9,7 @@ import { useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
 import { cn } from "../lib/utils";
-import { ComposerDock } from "./composer-dock";
+import { ComposerDock, DOCKED_CARD_ENTRY } from "./composer-dock";
 import {
   type ChooseOutput,
   forgetQuestionCardDraftsAtom,
@@ -95,7 +95,13 @@ export function useQuestionDock(chatId: ChatId) {
           text: question.question,
         };
   };
-  return { docked, questionOnScreen, send, setShown };
+  return {
+    docked,
+    isAnswered: asks !== undefined,
+    questionOnScreen,
+    send,
+    setShown,
+  };
 }
 
 /**
@@ -104,12 +110,12 @@ export function useQuestionDock(chatId: ChatId) {
  * answers together once it is done.
  */
 export function QuestionDock({
-  dock: { docked, send, setShown },
+  dock: { docked, isAnswered, send, setShown },
 }: {
   dock: ReturnType<typeof useQuestionDock>;
 }) {
   return (
-    <ComposerDock first={docked[0]}>
+    <ComposerDock first={docked[0]} isAnswered={isAnswered}>
       {(card) => {
         const waiting = Math.max(0, docked.length - 1);
         return (
@@ -120,8 +126,7 @@ export function QuestionDock({
             {waiting > 0 ? (
               <div className="absolute inset-x-3 bottom-1 h-6 chat-box" />
             ) : null}
-            {/* Rises in the way a message arrives in the chat above it. */}
-            <div className="relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
+            <div className={DOCKED_CARD_ENTRY}>
               <QuestionCard
                 askId={card.id}
                 isWide

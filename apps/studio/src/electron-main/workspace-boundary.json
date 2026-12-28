@@ -429,6 +429,7 @@
     "searchAppCatalogByMeaning": ["rpc/routes/apps.ts"],
     "sentAppKeys": ["rpc/routes/apps.ts"],
     "setAccountLook": ["rpc/routes/apps.ts"],
+    "setAppCatalogCountry": ["lib/app-catalog.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setOfficeTextWorkerFactory": ["lib/create-workspace-actor.ts"],

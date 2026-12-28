@@ -86,7 +86,7 @@ export function seatbeltProfile(
   const listedFolders = rules
     .filter(
       (rule) =>
-        rule.listed &&
+        rule.listed === true &&
         levelAllowingEveryFolder(
           rule.level,
           rule,

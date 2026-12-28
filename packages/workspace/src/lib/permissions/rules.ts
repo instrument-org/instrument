@@ -369,8 +369,10 @@ export interface Rule {
    * Set for a place that asks first whose names, sizes and dates programs
    * and the shell see without a card (App files on macOS and Windows):
    * listing a folder in it is allowed, and opening or changing a file asks.
+   * `shell` shows them to the shell's own commands alone, whose listing puts
+   * a card in the chat while macOS asks the person about the folder.
    */
-  listed?: true;
+  listed?: "shell" | true;
   path: string;
   /** Set for a folder the person said not now to in this chat. */
   denied?: true;
@@ -520,6 +522,15 @@ function placeRules(home: string, settings: PermissionSettings): Rule[] {
     // Asking as the place does, without the listing.
     for (const placePath of listed ? (place.unlisted ?? []) : []) {
       rules.push({ level, path: placePath, place: place.id, source: "place" });
+    }
+    for (const placePath of listed ? (place.shellListed ?? []) : []) {
+      rules.push({
+        level,
+        listed: "shell",
+        path: placePath,
+        place: place.id,
+        source: "place",
+      });
     }
     for (const placePath of place.closedUnlessAllowed ?? []) {
       rules.push({

@@ -20,7 +20,7 @@ const CASE_INSENSITIVE =
  */
 export function canonicalizeThroughMissing(
   hostPath: string,
-  realpath: (existing: string) => string = realpathSync,
+  realpath: (existing: string) => string = realPathOf,
 ): null | string {
   const missing: string[] = [];
   let current = hostPath;
@@ -40,6 +40,48 @@ export function canonicalizeThroughMissing(
     }
     missing.push(nodePath.basename(current));
     current = parent;
+  }
+}
+
+/**
+ * An existing path with every link on it followed, and on Windows with each
+ * 8.3 short name (`INSTRU~1`) as the long one, which `realpathSync` leaves as
+ * spelled.
+ */
+function realPathOf(existing: string): string {
+  const real = realpathSync(existing);
+  return process.platform === "win32" ? withLongNames(real) : real;
+}
+
+/**
+ * An existing path with no link on it, each short name written out and all
+ * else as spelled. `realpathSync.native` alone would also turn a mapped or
+ * substituted drive into what it stands for (`Z:\x` into
+ * `\\server\share\x`), so only the names below the drive are taken from
+ * it. The path as given where the system cannot resolve it, as on some RAM
+ * disks, or where the names it answers do not lead back to the same place.
+ */
+function withLongNames(real: string): string {
+  const { root } = nodePath.parse(real);
+  const names = real.slice(root.length).split(nodePath.sep).filter(Boolean);
+  if (names.length === 0) {
+    return real;
+  }
+  try {
+    const opened = realpathSync.native(real);
+    const openedNames = opened.split(nodePath.sep).slice(-names.length);
+    const long = nodePath.join(
+      root,
+      ...names.map((name, index) => {
+        const openedName = openedNames[index] ?? name;
+        return openedName.toLowerCase() === name.toLowerCase()
+          ? name
+          : openedName;
+      }),
+    );
+    return long === real || realpathSync.native(long) !== opened ? real : long;
+  } catch {
+    return real;
   }
 }
 
@@ -160,9 +202,10 @@ export function withoutShellEscapes(
 /**
  * Where a path really is, as the rules compare paths: absolute, every link
  * on the way followed (through a tail that does not exist yet), on macOS off
- * the Data volume, and on Windows without the dots and spaces that end a
- * name. The path as given, made absolute, where it cannot be resolved, which
- * is also where the system cannot follow it.
+ * the Data volume, and on Windows with short names written out and without
+ * the dots and spaces that end a name. The path as given, made absolute,
+ * where it cannot be resolved, which is also where the system cannot follow
+ * it.
  */
 export function realHostPath(hostPath: string): string {
   const resolved = nodePath.resolve(hostPath);
@@ -171,7 +214,10 @@ export function realHostPath(hostPath: string): string {
   );
 }
 
-/** Where a path really is, as `realHostPath` answers it, with Windows' short names written out. */
+/**
+ * Where a path really is, as `realHostPath` answers it, with a mapped or
+ * substituted Windows drive as the folder it stands for.
+ */
 export function openedHostPath(hostPath: string): string {
   return windowsOpenedPath(realHostPath(hostPath));
 }
@@ -187,7 +233,7 @@ function isEnoent(error: unknown): boolean {
  */
 export function realRoot(hostRoot: string): null | string | undefined {
   try {
-    return realpathSync(hostRoot);
+    return realPathOf(hostRoot);
   } catch (error) {
     return isEnoent(error) ? undefined : null;
   }

@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  canonicalizeThroughMissing,
   namesStream,
   realHostPath,
   withoutShellEscapes,
@@ -97,3 +98,58 @@ describe("realHostPath", () => {
     },
   );
 });
+
+// The system's resolver is stood in for, as it answers on Windows, over a
+// folder that is there by its short name; `windows-short-names.test.ts` asks
+// a real disk.
+describe.skipIf(process.platform === "win32")(
+  "realHostPath on Windows, by what the system resolves",
+  () => {
+    const { platform } = process;
+    const root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "short-names-")),
+    );
+    const short = path.join(root, "INSTRU~1");
+    fs.mkdirSync(short);
+
+    afterEach(() => {
+      Object.defineProperty(process, "platform", { value: platform });
+      vi.restoreAllMocks();
+    });
+
+    afterAll(() => {
+      fs.rmSync(root, { force: true, recursive: true });
+    });
+
+    const onWindows = (native: (given: string) => string) => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+      vi.spyOn(fs.realpathSync, "native").mockImplementation((given) =>
+        native(String(given)),
+      );
+    };
+    const long = (given: string) => given.replace("INSTRU~1", ".instrument");
+
+    it("keeps a mapped drive as spelled and writes the short name out", () => {
+      onWindows((given) => `/server/share${long(given)}`);
+      expect(realHostPath(path.join(short, "new"))).toBe(
+        path.join(root, ".instrument", "new"),
+      );
+    });
+
+    it.each([
+      [
+        "the system cannot resolve it",
+        () => {
+          throw Object.assign(new Error("EISDIR"), { code: "EISDIR" });
+        },
+      ],
+      [
+        "the names it answers lead elsewhere",
+        (given: string) => `/volume${long(given)}/${given.length}`,
+      ],
+    ])("keeps a path as spelled where %s", (_case, native) => {
+      onWindows(native);
+      expect(canonicalizeThroughMissing(short)).toBe(short);
+    });
+  },
+);

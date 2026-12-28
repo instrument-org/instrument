@@ -11,7 +11,9 @@
  * - What an older build wrote straight into the workspace folder is set aside
  *   there in a file of its own, sent once. A chat deleted and put back by a
  *   computer that did not have that file yet comes back without it, and only
- *   the computer that set it aside has it.
+ *   the computer that set it aside has it. Where the older build ran on the
+ *   computer that puts the chat back, its log goes on from before that message
+ *   with the same line numbers, and takes the place of the copies that have it.
  */
 
 /** Something wrong with a chat once all is quiet. */
@@ -26,6 +28,8 @@ export interface Problem {
 export function isKnownTrashRace(
   { missing, repeatsNumber = false }: Problem,
   chat: {
+    /** The messages an older build wrote straight into the workspace folder. */
+    fromOlderBuild: ReadonlySet<string>;
     /** The messages and titles kept of the chat in any computer's Trash, or for its Put Back. */
     inTrash: ReadonlySet<string>;
     /** The messages on a line of the live chat that readers pass over. */
@@ -48,7 +52,9 @@ export function isKnownTrashRace(
       (each) =>
         chat.inTrash.has(each) ||
         (chat.wasPutBack &&
-          (chat.passedOver.has(each) || chat.setAside.has(each))),
+          (chat.fromOlderBuild.has(each) ||
+            chat.passedOver.has(each) ||
+            chat.setAside.has(each))),
     )
   );
 }

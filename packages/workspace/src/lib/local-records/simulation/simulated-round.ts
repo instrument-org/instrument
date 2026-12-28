@@ -117,6 +117,8 @@ class Round {
   readonly #folderDir: string;
   /** While the workspace folder is lost, the chats each computer listed as it went. */
   #listedAsLost: ReadonlyMap<SimulatedComputer, readonly ChatId[]> | undefined;
+  /** The messages an older build wrote. */
+  readonly #fromOlderBuild = new Set<string>();
   /** How often each kind of step comes, in this round. */
   readonly #odds: ReadonlyMap<Step, number>;
   readonly #putBack: () => void;
@@ -239,6 +241,7 @@ class Round {
           `${name} says ${message} in ${nameOf(chat)}, in an older build`,
         );
         this.#says(computer, chat, message);
+        this.#fromOlderBuild.add(messageId(message));
         await computer.sayInOlderBuild(chat, message);
         this.#took(chat, message);
         return;
@@ -652,6 +655,7 @@ class Round {
       filesUnder(computer.chatDir(chat)),
     );
     return {
+      fromOlderBuild: this.#fromOlderBuild,
       inTrash: new Set(
         this.#computers.flatMap(({ layout, trashDir }) =>
           [trashDir, layout.trashedFromFolderDir].flatMap((dir) => [

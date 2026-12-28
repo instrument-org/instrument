@@ -1,6 +1,8 @@
 import { type WebContents } from "electron";
 
+import { getMutedTabsStore } from "@/electron-main/stores/workspace/muted-tabs";
 import {
+  type BrowserTargetId,
   type TabSound,
   type TabSoundNews,
 } from "@instrument-org/workspace/electron";
@@ -9,7 +11,7 @@ import { isSoundMarked, pageMediaChanged } from "./page-media";
 
 /**
  * Who last set whether a tab's page is muted. "app" is every guest's start
- * (muted) and what a person's use of the page sets (heard); "agent" is
+ * and what a person's use of the page sets (heard); "agent" is
  * `agent-browser mute`/`unmute`; "person" is a click on a speaker.
  */
 type SetBy = "agent" | "app" | "person";
@@ -26,20 +28,40 @@ interface SoundRecord {
   /** What the agent driving the page has not been told yet, oldest first. */
   news: TabSoundNews[];
   setBy: SetBy;
+  targetId: BrowserTargetId;
 }
+
+/** The most tabs remembered as muted by the person, the one muted longest ago going first. */
+const MUTED_TABS_MOST = 200;
+
+/** How long a tab the person went back to has for its guest to come up and be heard. */
+const RETURN_MS = 30_000;
+
+/** When the person went back to each tab whose guest has yet to come up, by `Date.now()`. */
+const returnedAt = new Map<BrowserTargetId, number>();
 
 const records = new Map<number, SoundRecord>();
 
 /**
- * Starts a guest muted and follows its sound. An agent drives a page, often
- * while nobody is looking, and its CDP clicks count as the user gesture a
- * page needs to start sound, so a page plays aloud only once a person uses
- * it, opens it from the window, or an agent unmutes it on purpose.
+ * Sets a new guest's sound and follows it. It starts muted: an agent drives a
+ * page, often while nobody is looking, and its CDP clicks count as the user
+ * gesture a page needs to start sound, so a page plays aloud only once a
+ * person uses it, opens it from the window or goes back to its tab, or an
+ * agent unmutes it on purpose. A tab the person muted is still muted by them.
  */
-export function startMuted(contents: WebContents) {
-  const record: SoundRecord = { agentAt: 0, news: [], setBy: "app" };
+export function startSound(contents: WebContents, targetId: BrowserTargetId) {
+  const isMutedByPerson = getMutedTabsStore().get("targets").includes(targetId);
+  const isReturning =
+    Date.now() - (returnedAt.get(targetId) ?? -Infinity) < RETURN_MS;
+  returnedAt.delete(targetId);
+  const record: SoundRecord = {
+    agentAt: 0,
+    news: [],
+    setBy: isMutedByPerson ? "person" : "app",
+    targetId,
+  };
   records.set(contents.id, record);
-  contents.setAudioMuted(true);
+  contents.setAudioMuted(isMutedByPerson || !isReturning);
   contents.on("audio-state-changed", ({ audible }) => {
     if (
       audible &&
@@ -53,6 +75,14 @@ export function startMuted(contents: WebContents) {
   contents.once("destroyed", () => {
     records.delete(contents.id);
   });
+}
+
+/**
+ * The person went back to a tab whose guest is gone, after a restart, a crash
+ * or a discard: the guest that comes up for it may play sound from its start.
+ */
+export function hearOnReturn(targetId: BrowserTargetId) {
+  returnedAt.set(targetId, Date.now());
 }
 
 /**
@@ -104,6 +134,7 @@ export function setMutedByPerson(contents: WebContents, muted: boolean) {
   contents.setAudioMuted(muted);
   if (record) {
     record.setBy = "person";
+    rememberMuted(record.targetId, muted);
     if (muted) {
       tell(record, "mutedByPerson");
     } else if (wasMutedByPerson) {
@@ -113,17 +144,32 @@ export function setMutedByPerson(contents: WebContents, muted: boolean) {
   pageMediaChanged();
 }
 
+/** Keeps whether the person muted a tab, for the next guest it has, on this launch or a later one. */
+function rememberMuted(targetId: BrowserTargetId, muted: boolean) {
+  const store = getMutedTabsStore();
+  const targets = store.get("targets");
+  if (!muted && !targets.includes(targetId)) {
+    return;
+  }
+  const others = targets.filter((each) => each !== targetId);
+  store.set(
+    "targets",
+    muted ? [...others, targetId].slice(-MUTED_TABS_MOST) : others,
+  );
+}
+
 /**
- * `agent-browser mute` or `unmute`. Muting always works; unmuting a page
- * the person muted is refused.
+ * `agent-browser mute` or `unmute`. A page the person muted stays theirs:
+ * muting it changes nothing, and unmuting it is refused.
  */
 export function setMutedByAgent(
   contents: WebContents,
   muted: boolean,
 ): TabSound {
   const record = records.get(contents.id);
-  if (!muted && contents.isAudioMuted() && record?.setBy === "person") {
-    return { refused: true, state: soundState(contents) };
+  if (contents.isAudioMuted() && record?.setBy === "person") {
+    const state = soundState(contents);
+    return muted ? { state } : { refused: true, state };
   }
   contents.setAudioMuted(muted);
   if (record) {

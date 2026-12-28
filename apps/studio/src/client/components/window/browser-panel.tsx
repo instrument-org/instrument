@@ -106,6 +106,7 @@ import {
 } from "@/client/components/window/page-error-layout";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { isPersonPresent } from "@/client/lib/person-present";
 import { safe } from "@orpc/client";
 import {
   BROWSER_ZOOM_MAX,
@@ -363,9 +364,17 @@ export function BrowserPanel({
   );
   const savePage = useMutation(rpcClient.browser.page.saveAs.mutationOptions());
   const sharePage = useMutation(rpcClient.browser.page.share.mutationOptions());
-  const { mutate: openBrowser, status: openStatus } = useMutation(
-    rpcClient.workspace.browser.open.mutationOptions(),
-  );
+  const { mutate: openBrowser, status: openStatus } = useMutation({
+    ...rpcClient.workspace.browser.open.mutationOptions(),
+    // Said ahead of the open, so the page is heard from its first sound.
+    onMutate: ({ targetId: opened }) => {
+      if (isPersonPresent()) {
+        void safe(
+          rpcClient.browser.hearPageOnReturn.call({ targetId: opened }),
+        );
+      }
+    },
+  });
 
   // The target whose page crashed again each time it was opened, so the
   // panel stopped opening it and says so; stamped like `failure`.

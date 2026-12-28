@@ -17,6 +17,7 @@ import {
   useExtensionSidePanelOf,
 } from "./extension-side-panel";
 import { type GroupOwn, isNewChatTab } from "@/shared/window/tab-model";
+import { dragAtom } from "./drag/session";
 import { useWindowTabs } from "./window-tabs";
 
 /**
@@ -53,6 +54,14 @@ export const sidesFitAtomOf = atomFamily((_sides: number) => atom(true));
  * pushes shut or brings back never brings the panel in or out under it.
  */
 export const sidesResizingAtom = atom(false);
+
+/** The group of one side that has moved it aside for the one a drop would make (`slot`), if any. */
+const openingSideAtom = atom((get) => {
+  const landing = get(dragAtom)?.landing;
+  return landing?.kind === "side" && landing.slot !== undefined
+    ? landing.group
+    : undefined;
+});
 
 /** The groups whose panel the person showed while the window had no room for it, floating until the room changes. */
 const shownWithoutRoomAtom = atom<ReadonlySet<string>>(new Set<string>());
@@ -244,7 +253,11 @@ export function useSidePanel(group: string | undefined) {
     sidePanelScheduledWholeAtom(group ?? ""),
   );
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
-  const sides = layout?.sides.length ?? 1;
+  // A side about to be made counts, so the panel steps out for it with the
+  // side that moves aside.
+  const isOpening = useAtomValue(openingSideAtom) === group;
+  const sides =
+    group !== undefined && isOpening ? 2 : (layout?.sides.length ?? 1);
   const hasRoom = useAtomValue(sidePanelRoomAtomOf(sides));
   const sidesFit = useAtomValue(sidesFitAtomOf(sides));
   const side = layout?.sides[layout.focused];

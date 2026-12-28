@@ -191,11 +191,14 @@ function edgeLineOf(page: Rect, side: 0 | 1): Rect {
 export function edgeAt({
   armed,
   held,
+  keep,
   point,
   sides,
 }: {
   armed?: 0 | 1 | undefined;
   held: HeldInGroup;
+  /** How far in the end `armed` holds, where a place stands open there. */
+  keep?: number | undefined;
   point: Point;
   sides: readonly Rect[];
 }): 0 | 1 | undefined {
@@ -207,9 +210,7 @@ export function edgeAt({
   const isPiece = held.kind !== "content";
   const reach = (end: 0 | 1) =>
     armed === end
-      ? isPiece
-        ? PIECE_EDGE_KEEP_PX
-        : EDGE_KEEP_PX
+      ? (keep ?? (isPiece ? PIECE_EDGE_KEEP_PX : EDGE_KEEP_PX))
       : isPiece
         ? PIECE_EDGE_PX
         : EDGE_PX;
@@ -249,6 +250,7 @@ export type SideZone =
 export function sideZoneAt({
   armed,
   held,
+  keep,
   point,
   sides,
   waits,
@@ -256,6 +258,8 @@ export function sideZoneAt({
   /** The edge the last measure was at, which holds a little farther in. */
   armed?: 0 | 1 | undefined;
   held: HeldInGroup;
+  /** How far in that edge holds, where the place it makes stands open (`edgeAt`). */
+  keep?: number | undefined;
   point: Point;
   /** Each side's page, left first, in the window's px. */
   sides: readonly Rect[];
@@ -267,7 +271,7 @@ export function sideZoneAt({
   if (!rect) {
     return undefined;
   }
-  const reached = edgeAt({ armed, held, point, sides });
+  const reached = edgeAt({ armed, held, keep, point, sides });
   const edge = reached === waits ? undefined : reached;
   if (sides.length === 1) {
     if (edge !== undefined) {

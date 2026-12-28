@@ -111,17 +111,27 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { ShellContext, useShell } from "./shell-context";
 import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
-import { useSideGlide } from "./use-side-glide";
+import { dragAtom } from "./drag/session";
+import { heldTabsOf, tabsOfHeldGroup } from "./drag/held-tabs";
+import { useMoveAside, useSideGlide } from "./use-side-glide";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
 import {
   type GroupLayout,
   type GroupSide,
+  chatSideOfTwo,
   selectedTabIn,
+  sizedAs,
 } from "@/shared/window/tab-model";
 import { ShowSidePanelControl } from "./side-panel";
-import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
+import { NO_OPENERS, nextUpAfter } from "@/shared/window/tab-openers";
+import {
+  sidePanelRoomAtomOf,
+  sidesFitAtomOf,
+  sidesResizingAtom,
+  useSidePanel,
+} from "./side-panel-state";
 import {
   type GutterPushes,
   gutterPushesAt,
@@ -340,6 +350,7 @@ function GroupSides({
   isUp: boolean;
 }) {
   const windowTabs = useWindowTabs();
+  const store = useStore();
   const layout = useGroupLayout(group);
   const [dragged, setDragged] = useState<number>();
   // The share a drag last reached, read as it ends: the handle keeps the
@@ -370,12 +381,57 @@ function GroupSides({
     },
     [setSidesResizing],
   );
+  const own = windowTabs.groupOwn[group];
   // A group that only ever shows one page takes nothing dropped on it.
-  const takesDrops = windowTabs.groupOwn[group]?.showsOnly === undefined;
+  const takesDrops = own?.showsOnly === undefined;
   useSidePagesTarget({
     group,
     isOn: useIsActiveTab() && takesDrops,
     layout,
+    newSlot: (held, side) => {
+      // The side panel steps out for a second side it has no room beside.
+      const panelLeaves =
+        sidePanel.isOpen &&
+        !sidePanel.showsExtension &&
+        !(store.get(sidePanelRoomAtomOf(2)) && store.get(sidesFitAtomOf(2)));
+      const row =
+        (rowRef.current?.offsetWidth ?? 0) +
+        (panelLeaves ? sidePanelWidth : 0) -
+        WINDOW_CARD_GAP;
+      if (row < SIDE_WIDTH_MIN * 2) {
+        return undefined;
+      }
+      const state = store.get(windowTabsAtom);
+      const [lone] = layout.sides;
+      const loneUp =
+        held.kind === "tab" && held.group === group && lone
+          ? nextUpAfter(lone.tabs, held.id, state.openers ?? NO_OPENERS)
+          : lone?.tabs.find((tab) => tab.id === lone.up);
+      const { front } =
+        held.kind === "group" ? tabsOfHeldGroup(held, state) : {};
+      const [brought] =
+        front === undefined
+          ? heldTabsOf(held, state.tabs)
+          : state.tabs.filter((tab) => tab.id === front);
+      const beside = sizedAs(loneUp);
+      // A tab of another window, and a link still to name its address, as a page.
+      const made = brought ? sizedAs(brought) : "page";
+      const left = leftWidthAt(
+        sideShare({
+          chatSide:
+            side === 0
+              ? chatSideOfTwo(made, beside)
+              : chatSideOfTwo(beside, made),
+          room: row,
+          // A split closed before leaves the group the share it had.
+          share: own?.share,
+          sideWidth: own?.sideWidth,
+        }),
+        row,
+      );
+      const width = side === 0 ? left : row - left;
+      return { beside: row - width, width };
+    },
     scroller: () => scrollerRef.current,
   });
 
@@ -441,7 +497,6 @@ function GroupSides({
   /** The same room measured now, for a drag. */
   const roomNow = () =>
     (rowRef.current?.offsetWidth ?? rowWidth) - WINDOW_CARD_GAP;
-  const own = windowTabs.groupOwn[group];
   // A drag under way stands at its share, over the width a drag kept.
   const sideWidth = dragged === undefined ? own?.sideWidth : undefined;
   const shareOfTwo = sideShare({
@@ -502,6 +557,35 @@ function GroupSides({
             showsAt: leftOf(staying, isTraded),
           },
   });
+  // A lone side moves aside for the side that letting go would make.
+  const drag = useAtomValue(dragAtom);
+  const landing = drag?.landing;
+  const isLone = isUp && !isTwo && !isMoving;
+  const opening =
+    isLone &&
+    landing?.kind === "side" &&
+    landing.group === group &&
+    landing.slot !== undefined
+      ? { ...landing.slot, side: landing.side }
+      : undefined;
+  const asideOf = (side: 0 | 1) =>
+    opening?.side === side ? opening.width + WINDOW_CARD_GAP : 0;
+  useMoveAside({
+    beside: opening?.beside,
+    isLone,
+    row: rowRef,
+    side: opening?.side,
+  });
+  // The place left for what is held: a split's side, or the one it makes.
+  const slot = lifted
+    ? {
+        left: leftOf(lifted.side, isTraded),
+        width: widthAt(lifted.side),
+      }
+    : opening && {
+        left: opening.side === 0 ? 0 : rowWidth - opening.width,
+        width: opening.width,
+      };
   // The sides as drawn, in their places, with a side closing still in its
   // place as it shrinks away.
   const drawnSides: {
@@ -794,20 +878,17 @@ function GroupSides({
       data-guest-clip=""
       ref={scrollerRef}
     >
-      {lifted && (
-        // The place left for the side held, where letting go puts it.
+      {slot && (
+        // Where letting go puts what is held.
         <div
           className="absolute inset-y-0.5 ml-0.5 rounded-pane bg-foreground/[0.03]"
           data-side-slot=""
-          style={{
-            left: leftOf(lifted.side, isTraded),
-            width: widthAt(lifted.side),
-          }}
+          style={slot}
         />
       )}
       <div
-        // Over the slot, which the other side glides across.
-        className={cn("flex h-full", lifted && "relative")}
+        // Over the slot, which the side that stays glides across.
+        className={cn("flex h-full", (lifted || isLone) && "relative")}
         data-group-sides=""
         ref={rowRef}
         style={{
@@ -848,6 +929,7 @@ function GroupSides({
               : undefined;
           const moving = (
             <SideMotion
+              aside={opening && { left: asideOf(0), right: asideOf(1) }}
               fixedPlace={fixedPlace}
               from={
                 each.leaving
@@ -884,9 +966,19 @@ function GroupSides({
                   group={group}
                   drawsSidePanel={drawsSidePanel}
                   hasKeyboard={isUp && layout.focused === each.at}
-                  isFirst={each.at === (isTraded ? 1 : 0)}
+                  isFirst={
+                    each.at === (isTraded ? 1 : 0) && opening?.side !== 0
+                  }
                   isUp={isUp}
-                  isLast={each.at === (isTraded ? 0 : layout.sides.length - 1)}
+                  isLosingTab={
+                    opening !== undefined &&
+                    drag?.held.kind === "tab" &&
+                    drag.held.group === group
+                  }
+                  isLast={
+                    each.at === (isTraded ? 0 : layout.sides.length - 1) &&
+                    opening?.side !== 1
+                  }
                   layout={layout}
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
@@ -1050,6 +1142,7 @@ type SidePlace = { flexBasis: string; flexGrow: number };
  * (`data-guest-clip`). The gap beside it, when it has one, is part of it.
  */
 function SideMotion({
+  aside,
   fixedPlace,
   children,
   from,
@@ -1061,6 +1154,8 @@ function SideMotion({
   to,
   translate,
 }: {
+  /** The room a lone side leaves at each end, in px, moved aside for one to come. */
+  aside: undefined | { left: number; right: number };
   /** Its place at a width in px, as CSS, or the place beside one taking the rest (`SIDE_PLACE_FIXED`). */
   fixedPlace: { basis: string } | "rest" | undefined;
   children: ReactNode;
@@ -1111,6 +1206,7 @@ function SideMotion({
         ...(fixedPlace === undefined || fixedPlace === "rest"
           ? {}
           : { "--fixed-basis": fixedPlace.basis }),
+        ...(aside && { marginLeft: aside.left, marginRight: aside.right }),
         ...(translate === undefined ? {} : { translate }),
         minWidth:
           isMoving || glides
@@ -1149,6 +1245,7 @@ const SideCard = memo(function SideCard({
   hasKeyboard,
   isFirst,
   isLast,
+  isLosingTab,
   isUp,
   layout,
   place,
@@ -1162,6 +1259,8 @@ const SideCard = memo(function SideCard({
   hasKeyboard: boolean;
   isFirst: boolean;
   isLast: boolean;
+  /** Whether one of its tabs is held where it makes a side of its own, which leaves this one drawn without it. */
+  isLosingTab: boolean;
   /** Whether the side's group is the one on screen. */
   isUp: boolean;
   layout: GroupLayout;
@@ -1562,11 +1661,12 @@ const SideCard = memo(function SideCard({
   // the sidebar's toggle at its start and the pane's corner at its end
   // (`PaneTop`). One held over it or carried off it keeps the strip, and a
   // piece of the window held over that row brings it up to land in.
-  const hasStrip =
-    drawn.tabs.length > 1 ||
-    drawn.heldAt !== undefined ||
-    drawn.carriedKey !== undefined ||
-    isLandedOn;
+  const hasStrip = isLosingTab
+    ? tabs.length > 2
+    : drawn.tabs.length > 1 ||
+      drawn.heldAt !== undefined ||
+      drawn.carriedKey !== undefined ||
+      isLandedOn;
   const newTabHere = () => {
     windowTabs.openScreen(
       newTabHrefOn(store.get(windowTabsAtom), group, sideIndex),

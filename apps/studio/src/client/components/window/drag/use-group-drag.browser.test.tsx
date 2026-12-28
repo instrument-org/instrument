@@ -75,6 +75,7 @@ function Pages({ left = 0, sides }: { left?: number; sides: 1 | 2 }) {
     group: "up",
     isOn: true,
     layout,
+    newSlot: () => undefined,
     scroller: () => document.querySelector<HTMLElement>("[data-pages]"),
   });
   return (
@@ -455,6 +456,7 @@ function LoneSide({
     group: "up",
     isOn: true,
     layout: { focused: 0, sides: [{ tabs, up: "only" }] },
+    newSlot: () => undefined,
     scroller: () => document.querySelector<HTMLElement>("[data-pages]"),
   });
   return (

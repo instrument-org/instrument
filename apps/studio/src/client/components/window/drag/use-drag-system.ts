@@ -83,6 +83,7 @@ import {
   followNative,
   dragPoint,
   followNativeNowhere,
+  dragAtom,
   followRemote,
   releaseNative,
   setCarrier,
@@ -645,7 +646,13 @@ function useCarrier() {
       changeTabs("putUpBack", held.group, upAtStart);
     };
     const showWhereItIs = (isOff: boolean) => {
-      const isGone = isOff && collapses && !isEnded;
+      const landing = store.get(dragAtom)?.landing;
+      // Held where it makes a side of its own beside the one it is on.
+      const isBeside =
+        landing?.kind === "side" &&
+        landing.slot !== undefined &&
+        landing.group === held.group;
+      const isGone = ((isOff && collapses) || isBeside) && !isEnded;
       if (isGone && !isNeighborUp) {
         const now = store.get(windowTabsAtom);
         const side =
@@ -662,6 +669,9 @@ function useCarrier() {
         select(held.key);
       }
     };
+    const stopWatching = store.sub(dragAtom, () => {
+      showWhereItIs(wasOff);
+    });
     // The press selected the tab, which is what its picture has to show.
     const starting = afterNextPaint().then(async () => {
       const moving = groupTabStanding(store.get(windowTabsAtom), held.key);
@@ -708,6 +718,7 @@ function useCarrier() {
     return {
       cancel: () => {
         isEnded = true;
+        stopWatching();
         putBack();
         void starting
           .then((started) =>
@@ -731,6 +742,7 @@ function useCarrier() {
       release: async (up) => {
         const started = await starting.catch(() => false);
         isEnded = true;
+        stopWatching();
         if (!started) {
           putBack();
           return "stays";

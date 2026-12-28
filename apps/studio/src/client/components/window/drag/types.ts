@@ -166,6 +166,12 @@ export type Landing =
        */
       row?: { line?: Rect; lit: Rect };
       side: 0 | 1;
+      /**
+       * How wide the side it makes will be, and the lone one beside it,
+       * which moves aside for it while it is held there (`useMoveAside`);
+       * none in a row too narrow for two, where the edge's line shows it.
+       */
+      slot?: { beside: number; width: number };
       split: boolean;
     }
   /** The side a side held trades places with, which shows in its place while it is held there (`useLiftedSide`). */

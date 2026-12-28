@@ -109,6 +109,7 @@ import {
 import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { report } from "../reporter";
 import {
+  type AvailabilityServices,
   type CapabilityContext,
   CapabilityFailure,
   defineCapability,
@@ -128,8 +129,16 @@ const NAME = WINDOW_COMMAND.name;
 const NO_ANSWER =
   "it did not answer in time. Look at the tabs before trying again.";
 
+/** Whether the app has tabs to ask, which it has with every window closed too. */
+const hasTabs = ({ tabHost }: AvailabilityServices) =>
+  tabHost.tabs !== undefined;
+
 /** Changing what the person sees is the chat's. */
-const CHATS = { roleRefusal: WINDOW_IS_THE_CHATS, roles: ["chat"] } as const;
+const CHATS = {
+  available: hasTabs,
+  roleRefusal: WINDOW_IS_THE_CHATS,
+  roles: ["chat"],
+} as const;
 
 /** What one argument of a change came to: done, or why not. */
 const Outcome = z.object({
@@ -623,6 +632,7 @@ export const windowList = defineCapability({
           otherGroupsLine(windows, layout.group.id),
         ].join("\n");
   },
+  where: { available: hasTabs },
 });
 
 export const windowRead = defineCapability({
@@ -659,6 +669,7 @@ export const windowRead = defineCapability({
     script: { positional: ["tab"] },
   },
   text: (text) => text,
+  where: { available: hasTabs },
 });
 
 /** Why a look is refused outside a turn the person's own message started. */
@@ -722,6 +733,8 @@ export const windowLook = defineCapability({
           ]),
     ].join("\n"),
   where: {
+    available: (services) =>
+      hasTabs(services) && services.tabHost.windowCamera !== undefined,
     roleRefusal: LOOKING_IS_THE_CHATS,
     roles: ["chat"],
   },
@@ -1578,7 +1591,11 @@ export const windowWait = defineCapability({
     cli: { help: "", positional: ["tab"], words: ["window", "wait"] },
   },
   text: (said) => said,
-  where: { roleRefusal: WAITING_IS_THE_CHATS, roles: ["chat"] },
+  where: {
+    available: hasTabs,
+    roleRefusal: WAITING_IS_THE_CHATS,
+    roles: ["chat"],
+  },
 });
 
 /** Has a card close once its page's human check passes, answering whether the page is one that can be seen to. */

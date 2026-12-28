@@ -425,6 +425,8 @@ describe("createActionsPart", () => {
     const { logged, rows } = await setup();
     logged([[2, { kind: "file", path: "/Users/mac-user/a.txt" }]]);
 
-    expect(await rows({ mayShareActions: () => false })).toBeUndefined();
+    expect(
+      await rows({ ...PERSON_ALLOWS, mayShareActions: () => false }),
+    ).toBeUndefined();
   });
 });

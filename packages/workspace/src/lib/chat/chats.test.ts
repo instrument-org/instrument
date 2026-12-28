@@ -102,6 +102,7 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NO_MODELS } from "../../test/helpers/no-models";
+import { PERSON_NOT_READ } from "../../test/helpers/person-allows";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -1734,7 +1735,7 @@ describe("listChats", () => {
       createMockServices({
         models: NO_MODELS,
         apps,
-        preferences: {},
+        preferences: PERSON_NOT_READ,
         workspace: {} as Workspace,
       }),
     );

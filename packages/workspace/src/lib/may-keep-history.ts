@@ -20,12 +20,12 @@ export function installMayKeepHistory(
 }
 
 /**
- * Whether the person keeps a history as it stands now, undefined where
- * nothing says. Throws before it is installed.
+ * Whether the person keeps a history as it stands now. Throws before it is
+ * installed.
  */
-export function mayKeepHistory(): PersonChoice | undefined {
+export function mayKeepHistory(): PersonChoice {
   if (!installed) {
     throw new WorkspaceNotStartedError();
   }
-  return installed.mayKeepHistory?.();
+  return installed.mayKeepHistory();
 }

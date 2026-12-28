@@ -23,6 +23,7 @@ import { runTool } from "../test/helpers/run-tool";
 import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { LoadSkill } from "./load-skill";
 import { usePlaces } from "../test/helpers/use-places";
+import { PERSON_NOT_READ } from "../test/helpers/person-allows";
 
 vi.mock(import("../lib/skill-environments"));
 
@@ -246,7 +247,7 @@ describe("LoadSkill", () => {
     await createSkill({ name: "existing-skill" });
     await createSkill({ name: "guide-page" });
     const args = baseExecuteArgs();
-    let preferences: PreferenceReads = {};
+    let preferences: PreferenceReads = PERSON_NOT_READ;
     const catalog = async () => {
       const { buildAvailableSkillsContext } =
         await import("../model-text/context/available-skills-context");
@@ -265,7 +266,10 @@ describe("LoadSkill", () => {
       state: "not-found",
     });
 
-    preferences = { isFeatureOn: (feature) => feature === "guides" };
+    preferences = {
+      ...PERSON_NOT_READ,
+      isFeatureOn: (feature) => feature === "guides",
+    };
     expect(await catalog()).toContain(`name="instrument:guide-page"`);
     expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
       skillName: "guide-page",

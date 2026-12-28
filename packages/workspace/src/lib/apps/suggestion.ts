@@ -109,7 +109,7 @@ export async function maySuggestApp(
   const site = suggestableSite(app);
   return (
     site !== undefined &&
-    preferences.mayOfferFeedback?.() === true &&
+    preferences.mayOfferFeedback() === true &&
     !(await siteSuggested(site))
   );
 }

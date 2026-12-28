@@ -97,10 +97,10 @@ export function modelTool<
     });
 
   const agentTool: AnyAgentTool = {
-    aiSDKTool: async ({ chatId, model }, services) =>
+    aiSDKTool: async ({ chatId, model }) =>
       built(
         await (typeof spec.description === "function"
-          ? spec.description({ chatId, model }, services)
+          ? spec.description({ chatId, model })
           : spec.description),
         toolInputSchemaForLLM(inputSchema),
       ),

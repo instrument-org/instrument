@@ -390,7 +390,7 @@ describe("instrument activity", () => {
 
   it("refuses while the user keeps what they do to themselves", async () => {
     logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
-    preferences = { mayShareActions: () => false };
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
     const result = await activity();
 
     expect(result.exitCode).toBe(1);
@@ -403,7 +403,7 @@ describe("instrument activity", () => {
 
   it("refuses while whether the user shares it was not read, without saying they turned it off", async () => {
     logged([[ago(30), { kind: "file", path: `${HOME}/one.txt` }]]);
-    preferences = { mayShareActions: () => "not read" };
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => "not read" };
     const result = await activity();
 
     expect(result.exitCode).toBe(1);

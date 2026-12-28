@@ -22,6 +22,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { settings } from "./settings";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { PERSON_NOT_READ } from "../../test/helpers/person-allows";
 
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -37,7 +38,7 @@ let controller: AbortController;
 let stop: () => void;
 const context = (): WorkspaceRPCContext => ({
   hasStarted: true,
-  services: createMockServices({ preferences: {} }),
+  services: createMockServices({ preferences: PERSON_NOT_READ }),
 });
 
 beforeEach(async () => {

@@ -293,10 +293,10 @@ export const llmRequestLogic = fromPromise<
 
   const tools: ToolSet = {};
   for (const tool of agentTools) {
-    tools[tool.name as string] = await tool.aiSDKTool(
-      { model: input.model, chatId: input.chatId },
-      input.services,
-    );
+    tools[tool.name as string] = await tool.aiSDKTool({
+      model: input.model,
+      chatId: input.chatId,
+    });
   }
 
   let read: ReadonlySet<StoreId.Message> | undefined;

@@ -14,6 +14,7 @@ import {
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
+import { PERSON_NOT_READ } from "../../../test/helpers/person-allows";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -66,6 +67,7 @@ describe("the person's settings and flags the host reaches through main", () => 
     let withoutSandbox = false;
     const main = standInMain({
       preferences: {
+        ...PERSON_NOT_READ,
         isFeatureOn: (feature) => flags.has(feature),
         mayKeepHistory: () => keepsHistory,
         programsWithoutSandbox: () => withoutSandbox,
@@ -75,7 +77,7 @@ describe("the person's settings and flags the host reaches through main", () => 
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(true);
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
-    expect(host.preferences.mayKeepHistory?.()).toBe(false);
+    expect(host.preferences.mayKeepHistory()).toBe(false);
     expect(host.preferences.programsWithoutSandbox?.()).toBe(false);
 
     flags.add("other_computers");
@@ -84,7 +86,7 @@ describe("the person's settings and flags the host reaches through main", () => 
     state.update(preferencesStateOf(main.preferences));
 
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(true);
-    expect(host.preferences.mayKeepHistory?.()).toBe(true);
+    expect(host.preferences.mayKeepHistory()).toBe(true);
     expect(host.preferences.programsWithoutSandbox?.()).toBe(true);
   });
 
@@ -92,9 +94,9 @@ describe("the person's settings and flags the host reaches through main", () => 
     const { host } = hostServicesOf(standInMain());
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(false);
-    expect(host.preferences.mayOfferFeedback?.()).toBe("not read");
-    expect(host.preferences.mayShareActions?.()).toBe("not read");
-    expect(host.preferences.mayKeepHistory?.()).toBe("not read");
+    expect(host.preferences.mayOfferFeedback()).toBe("not read");
+    expect(host.preferences.mayShareActions()).toBe("not read");
+    expect(host.preferences.mayKeepHistory()).toBe("not read");
     expect(host.preferences.programsWithoutSandbox?.()).toBe("not read");
     expect(host.preferences.appSettings).toBeUndefined();
   });
@@ -111,6 +113,7 @@ describe("the person's settings and flags the host reaches through main", () => 
     const { host } = hostServicesOf(
       standInMain({
         preferences: {
+          ...PERSON_NOT_READ,
           appSettings: {
             list: () => Promise.resolve([zoom]),
             set: (id, value) => {

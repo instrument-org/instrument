@@ -46,7 +46,7 @@ cpSync(
   { recursive: true },
 );
 
-const { chatId, services } = createMockChatConfigForDir(fixturesPath, {
+const { chatId } = createMockChatConfigForDir(fixturesPath, {
   model,
 });
 
@@ -457,13 +457,10 @@ describe("ReadFile", () => {
 
   it("tells the model which media it can read", async () => {
     const mediaLine = async (features: AIGatewayModel.ModelFeatures[]) => {
-      const tool = await ReadFile.aiSDKTool(
-        {
-          model: createMockAIGatewayModel({ features }),
-          chatId,
-        },
-        services,
-      );
+      const tool = await ReadFile.aiSDKTool({
+        model: createMockAIGatewayModel({ features }),
+        chatId,
+      });
       const description =
         typeof tool.description === "string" ? tool.description : "";
       return description

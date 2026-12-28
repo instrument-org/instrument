@@ -168,10 +168,7 @@ export function startRatingCards({
 }): void {
   void (async () => {
     for await (const settle of publisher.subscribe("chat.settled")) {
-      if (
-        settle.by !== undefined ||
-        preferences.mayOfferFeedback?.() !== true
-      ) {
+      if (settle.by !== undefined || preferences.mayOfferFeedback() !== true) {
         continue;
       }
       try {

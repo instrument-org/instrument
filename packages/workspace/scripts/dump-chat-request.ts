@@ -9,7 +9,6 @@ import * as z from "zod";
 
 import { reportPlaces } from "../evals/utils";
 import { installForScript } from "./lib/install-for-script";
-import { createStubServices } from "./lib/stub-services";
 import { instrumentAgent } from "../src/agents/instrument";
 
 // The bash tool builds its description from the running workspace (mount paths,
@@ -37,13 +36,10 @@ const tools = await Promise.all(
     function: {
       description:
         typeof agentTool.description === "function"
-          ? await agentTool.description(
-              {
-                model: undefined as never,
-                chatId: undefined as never,
-              },
-              createStubServices(),
-            )
+          ? await agentTool.description({
+              model: undefined as never,
+              chatId: undefined as never,
+            })
           : agentTool.description,
       name: agentTool.name,
       parameters: z.toJSONSchema(agentTool.inputSchema, { io: "input" }),

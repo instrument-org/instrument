@@ -1,5 +1,6 @@
 import { type AvailabilityServices } from "../../lib/capabilities/define";
 import { type WorkspaceServices } from "../../lib/workspace-services";
+import { PERSON_ALLOWS, PERSON_NOT_READ } from "./person-allows";
 
 const AREAS = Object.keys({
   apps: true,
@@ -55,6 +56,45 @@ export function createMockServices(
  */
 export const NO_APP: AvailabilityServices = {
   personData: {},
-  preferences: {},
+  preferences: PERSON_NOT_READ,
   printing: undefined,
+  tabHost: {},
+};
+
+/** Stands for a function of the app's that a test asks after and never calls. */
+function neverCalled(): never {
+  throw new Error("A test called a function of the app's it only asks after");
+}
+
+/** The same services with everything an app can have, where `NO_APP` has none of it. */
+export const WHOLE_APP: {
+  [Area in keyof AvailabilityServices]-?: Required<
+    NonNullable<AvailabilityServices[Area]>
+  >;
+} = {
+  personData: {
+    approximateLocation: neverCalled,
+    bookmarks: { change: neverCalled, list: neverCalled },
+    browserHasSiteData: neverCalled,
+    readBrowserSites: neverCalled,
+    readPersonHistory: neverCalled,
+  },
+  preferences: {
+    ...PERSON_ALLOWS,
+    appSettings: { list: neverCalled, set: neverCalled },
+    isFeatureOn: () => true,
+    programsWithoutSandbox: () => true,
+  },
+  printing: { pdfOfPage: neverCalled, printSilently: neverCalled },
+  tabHost: {
+    guideStepOf: neverCalled,
+    pages: { close: neverCalled, open: neverCalled },
+    tablessPages: { list: neverCalled },
+    tabs: { act: neverCalled, read: neverCalled },
+    windowCamera: {
+      capture: neverCalled,
+      frame: neverCalled,
+      pageShows: neverCalled,
+    },
+  },
 };

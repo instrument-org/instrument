@@ -21,7 +21,7 @@ import {
   type LayoutSnapshot,
   type ListedGroup,
 } from "../../schemas/group-layout";
-import { type TabAsk } from "../../schemas/window-tab";
+import { NO_WINDOW_OPEN, type TabAsk } from "../../schemas/window-tab";
 import {
   type BrowserSite,
   type BrowserSiteRead,
@@ -706,6 +706,50 @@ beforeEach(() => {
     tablessPages: tabless.tablessPages,
     tabs: answeringWindow(),
   };
+});
+
+describe("instrument window where the app lacks what it needs", () => {
+  const UNAVAILABLE = "is not available on this computer.";
+
+  it("refuses every form that needs the tabs where there are none, and its help lists the rest", async () => {
+    tabHost = {};
+
+    const refused = await Promise.all(
+      [
+        ["list"],
+        ["read", pageTab],
+        ["look"],
+        ["show", "https://example.com"],
+        ["wait", pageTab, "--title", "Sign in", "--reason", "It asks"],
+      ].map((args) => run({}, ...args)),
+    );
+    expect(refused.map(({ stderr }) => stderr)).toEqual(
+      ["list", "read", "look", "show", "wait"].map(
+        (form) => `instrument window: window.${form} ${UNAVAILABLE}\n`,
+      ),
+    );
+    const { stdout } = await run({}, "help");
+    expect(
+      [...stdout.matchAll(/^ {2}instrument window (\w+)/gm)].map(
+        ([, form]) => form,
+      ),
+    ).toEqual(["history", "sites"]);
+  });
+
+  it("refuses a look alone where the tabs have no camera", async () => {
+    expect((await run({}, "look")).stderr).toContain(UNAVAILABLE);
+    expect((await run({}, "list")).exitCode).toBe(0);
+  });
+
+  it("asks the tabs where every window is closed", async () => {
+    tabHost = {
+      tabs: {
+        act: () => Promise.resolve({ refused: NO_WINDOW_OPEN }),
+        read: () => Promise.resolve({ refused: NO_WINDOW_OPEN }),
+      },
+    };
+    expect((await run({}, "list")).stderr).toContain(NO_WINDOW_OPEN);
+  });
 });
 
 describe("tabStanding", () => {
@@ -2195,7 +2239,7 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists only what was closed while the user keeps their history from chats", async () => {
-    preferences = { mayShareActions: () => false };
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
     const refused = await run({}, "history");
     const closed = await run({}, "history", "--closed");
     const onSite = await run({}, "history", "--site", "example.com");
@@ -2556,7 +2600,7 @@ describe("sites", () => {
   });
 
   it("refuses while the user keeps their history from chats", async () => {
-    preferences = { mayShareActions: () => false };
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
     const result = await run({}, "sites");
 
     expect(result.exitCode).toBe(1);

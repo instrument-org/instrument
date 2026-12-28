@@ -6,7 +6,10 @@ import { StoreId } from "../../schemas/store-id";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
-import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import {
+  createMockServices,
+  WHOLE_APP,
+} from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("window-look");
 
@@ -19,7 +22,7 @@ async function look(role: "chat" | "task", command = "instrument window look") {
   const bash = await createLocalBashEnv({
     chatId,
     role,
-    services: createMockServices(NO_APP),
+    services: createMockServices(WHOLE_APP),
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(command);

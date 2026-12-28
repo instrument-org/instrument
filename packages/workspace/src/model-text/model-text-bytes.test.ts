@@ -104,7 +104,12 @@ import { NO_MODELS } from "../test/helpers/no-models";
 import { type ModelAccess } from "../lib/model-access/model-access";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
-import { createMockServices } from "../test/helpers/mock-services";
+import {
+  createMockServices,
+  NO_APP,
+  WHOLE_APP,
+} from "../test/helpers/mock-services";
+import { type AvailabilityServices } from "../lib/capabilities/define";
 
 const apps = createMemoryAppsConfig();
 
@@ -330,6 +335,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
   async function rendered(
     models: ModelAccess,
     model = createMockAIGatewayModel(),
+    has: AvailabilityServices = NO_APP,
   ) {
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) throw new Error("missing chat session");
@@ -339,7 +345,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
         model,
         sessionId,
       },
-      createMockServices({ apps, models, preferences: {} }),
+      createMockServices({ ...has, apps, models }),
     );
     return messages.map((message) =>
       message.parts
@@ -371,6 +377,13 @@ describe.skipIf(WINDOWS)("the context message", () => {
         createMockAIGatewayModel({ providerId: "openrouter" }),
       ),
     ).toMatchSnapshot();
+  });
+
+  it("opens with the same system prompt whatever the app has", async () => {
+    const [inApp] = await rendered(NO_MODELS, undefined, WHOLE_APP);
+    const [alone] = await rendered(NO_MODELS, undefined, NO_APP);
+    expect(inApp).toContain("instrument window");
+    expect(inApp).toBe(alone);
   });
 
   it("pins the system information and user lines on their own", async () => {

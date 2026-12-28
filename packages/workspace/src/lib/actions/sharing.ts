@@ -15,7 +15,7 @@ export function mayShareActions(preferences: SharingChoice): boolean {
 export function whyActionsNotShared(
   preferences: SharingChoice,
 ): string | undefined {
-  const mayShare = preferences.mayShareActions?.();
+  const mayShare = preferences.mayShareActions();
   if (mayShare === true) {
     return undefined;
   }

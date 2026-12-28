@@ -38,7 +38,10 @@ export type WorkspaceAreas = Omit<WorkspaceServices, "workspace">;
  */
 export function servicesOf(
   given: Partial<WorkspaceAreas> &
-    Pick<WorkspaceAreas, "apps" | "browser" | "hosted" | "models" | "trash">,
+    Pick<
+      WorkspaceAreas,
+      "apps" | "browser" | "hosted" | "models" | "preferences" | "trash"
+    >,
 ): WorkspaceAreas {
-  return { files: {}, personData: {}, preferences: {}, tabHost: {}, ...given };
+  return { files: {}, personData: {}, tabHost: {}, ...given };
 }

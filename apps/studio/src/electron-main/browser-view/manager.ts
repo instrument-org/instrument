@@ -223,9 +223,12 @@ import { createPutAwaySound } from "./put-away-sound";
 import {
   agentArrives,
   allowSoundForPerson,
+  allowSoundOnceShown,
+  carrySound,
   hasSoundNews,
   setMutedByAgent,
   setMutedByPerson,
+  soundShown,
   soundState,
   startSound,
   takeSoundNews,
@@ -451,7 +454,7 @@ export interface BrowserViewManager {
   // browser does, and is remembered for the site (`site-zoom.ts`).
   zoomGuest: (targetId: BrowserTargetId, factor: number) => void;
   // Let a guest play sound, as a page the person opened from the window
-  // does (every guest starts muted).
+  // does (every guest starts muted), from when a slot first shows it.
   allowSound: (targetId: BrowserTargetId) => void;
   // Mute or unmute guests for the person, from a speaker they clicked: only
   // they can unmute a page they muted (`tab-sound.ts`).
@@ -1792,6 +1795,9 @@ function createBrowserViewManager(): BrowserViewManager {
     noteSignInOpened(opener.targetId, targetId, url);
     pageIdentities.goingTo(popup, url);
     bindGuest(entry, popup, { adopted: true });
+    if (!byAgent) {
+      allowSoundForPerson(popup);
+    }
     // Attached before its page commits, so the page reads the identity its
     // request carried (`page-identity.ts`) rather than the default.
     ensureDebuggerAttached(entry);
@@ -2194,6 +2200,9 @@ function createBrowserViewManager(): BrowserViewManager {
     hostId: number,
   ) {
     const returnTo = historyOfGuest(existing.targetId);
+    if (existing.webContents && !existing.webContents.isDestroyed()) {
+      carrySound(existing.webContents, existing.targetId);
+    }
     // The page goes on: what waits for it to go waits on, and its reload is no visit.
     const { destructionListeners } = existing;
     existing.destructionListeners = new Set();
@@ -3094,6 +3103,9 @@ function createBrowserViewManager(): BrowserViewManager {
           if (entry.webContents && !entry.spare) {
             selectExtensionTab(entry.webContents);
           }
+          if (entry.webContents && !entry.webContents.isDestroyed()) {
+            soundShown(entry.webContents);
+          }
         }
         // Another window showing this tab says so only while this one shows it.
         if (changed) {
@@ -3131,7 +3143,7 @@ function createBrowserViewManager(): BrowserViewManager {
     allowSound: (targetId) => {
       const guest = liveGuestOf(targetId);
       if (guest) {
-        allowSoundForPerson(guest);
+        allowSoundOnceShown(guest, entries.get(targetId)?.shown === true);
       }
     },
     setSoundMutedByPerson: (targetIds, muted) => {

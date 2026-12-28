@@ -25,6 +25,9 @@ vi.mock("./page-media", () => ({
 
 const {
   agentArrives,
+  allowSoundOnceShown,
+  carrySound,
+  soundShown,
   hearOnReturn,
   allowSoundForPerson,
   setMutedByAgent,
@@ -118,6 +121,35 @@ describe("tab sound", () => {
 
     expect(setMutedByAgent(guest, true)).toEqual({ state: "mutedByPerson" });
     expect(setMutedByAgent(guest, false)).toMatchObject({ refused: true });
+  });
+
+  it("lets a page the person opened out of sight be heard once it is shown", () => {
+    const opened = page().guest;
+    const agents = page().guest;
+    allowSoundOnceShown(opened, false);
+    expect(opened.isAudioMuted()).toBe(true);
+
+    soundShown(opened);
+    soundShown(agents);
+
+    expect(opened.isAudioMuted()).toBe(false);
+    expect(agents.isAudioMuted()).toBe(true);
+  });
+
+  it("carries a page's sound to its guest in another window", () => {
+    const heard = page(target(903)).guest;
+    allowSoundForPerson(heard);
+    carrySound(heard, target(903));
+    carrySound(page(target(904)).guest, target(904));
+    const byAgent = page(target(905)).guest;
+    setMutedByAgent(byAgent, false);
+    carrySound(byAgent, target(905));
+
+    expect(page(target(903)).guest.isAudioMuted()).toBe(false);
+    expect(page(target(904)).guest.isAudioMuted()).toBe(true);
+    const moved = page(target(905)).guest;
+    agentArrives(moved);
+    expect(moved.isAudioMuted()).toBe(false);
   });
 
   it("mutes a silent page again when an agent arrives, but not one playing", () => {

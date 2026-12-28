@@ -23,6 +23,8 @@ type SetBy = "agent" | "app" | "person";
 const AGENT_STARTED_SOUND_MS = 10_000;
 
 interface SoundRecord {
+  /** The person opened the page, which is out of sight: it may play sound once a slot shows it. */
+  isHeardOnceShown: boolean;
   /** When an agent last sent the page a command, by `Date.now()`. */
   agentAt: number;
   /** What the agent driving the page has not been told yet, oldest first. */
@@ -40,6 +42,12 @@ const RETURN_MS = 30_000;
 /** When the person went back to each tab whose guest has yet to come up, by `Date.now()`. */
 const returnedAt = new Map<BrowserTargetId, number>();
 
+/** The sound of each page moving to another window, for the guest it has there. */
+const carried = new Map<
+  BrowserTargetId,
+  { at: number; muted: boolean; record: SoundRecord }
+>();
+
 const records = new Map<number, SoundRecord>();
 
 /**
@@ -47,21 +55,31 @@ const records = new Map<number, SoundRecord>();
  * page, often while nobody is looking, and its CDP clicks count as the user
  * gesture a page needs to start sound, so a page plays aloud only once a
  * person uses it, opens it from the window or goes back to its tab, or an
- * agent unmutes it on purpose. A tab the person muted is still muted by them.
+ * agent unmutes it on purpose. A tab the person muted is still muted by them,
+ * and one that moved from another window sounds as it did there.
  */
 export function startSound(contents: WebContents, targetId: BrowserTargetId) {
   const isMutedByPerson = getMutedTabsStore().get("targets").includes(targetId);
   const isReturning =
     Date.now() - (returnedAt.get(targetId) ?? -Infinity) < RETURN_MS;
   returnedAt.delete(targetId);
-  const record: SoundRecord = {
+  const moved = carried.get(targetId);
+  carried.delete(targetId);
+  const from =
+    moved !== undefined && Date.now() - moved.at < RETURN_MS
+      ? moved
+      : undefined;
+  const record: SoundRecord = from?.record ?? {
     agentAt: 0,
+    isHeardOnceShown: false,
     news: [],
     setBy: isMutedByPerson ? "person" : "app",
     targetId,
   };
   records.set(contents.id, record);
-  contents.setAudioMuted(isMutedByPerson || !isReturning);
+  contents.setAudioMuted(
+    isMutedByPerson || (!isReturning && (from?.muted ?? true)),
+  );
   contents.on("audio-state-changed", ({ audible }) => {
     if (
       audible &&
@@ -83,6 +101,41 @@ export function startSound(contents: WebContents, targetId: BrowserTargetId) {
  */
 export function hearOnReturn(targetId: BrowserTargetId) {
   returnedAt.set(targetId, Date.now());
+}
+
+/** Keeps a page's sound for the guest that takes its place in another window. */
+export function carrySound(contents: WebContents, targetId: BrowserTargetId) {
+  const record = records.get(contents.id);
+  if (record) {
+    carried.set(targetId, {
+      at: Date.now(),
+      muted: contents.isAudioMuted(),
+      record,
+    });
+  }
+}
+
+/**
+ * A page the person opened: it plays sound at once where a slot shows it, and
+ * otherwise from the first time one does, as Chromium holds back the media of
+ * a tab nobody has looked at yet.
+ */
+export function allowSoundOnceShown(contents: WebContents, isShown: boolean) {
+  const record = records.get(contents.id);
+  if (isShown || !record) {
+    allowSoundForPerson(contents);
+  } else {
+    record.isHeardOnceShown = true;
+  }
+}
+
+/** A slot shows the page. */
+export function soundShown(contents: WebContents) {
+  const record = records.get(contents.id);
+  if (record?.isHeardOnceShown) {
+    record.isHeardOnceShown = false;
+    allowSoundForPerson(contents);
+  }
 }
 
 /**

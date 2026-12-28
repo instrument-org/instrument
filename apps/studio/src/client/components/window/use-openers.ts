@@ -2148,6 +2148,7 @@ export function useOpeners({
         after: place.after,
         ...from,
         group: place.group,
+        isPersons: !isAgent,
         ...popup,
         ...(asking?.openedBy === undefined
           ? {}
@@ -2161,6 +2162,7 @@ export function useOpeners({
         ...(across === undefined ? { after: place.after } : { side: across }),
         ...from,
         group: place.group,
+        isPersons: !isAgent,
         ...popup,
       });
     }

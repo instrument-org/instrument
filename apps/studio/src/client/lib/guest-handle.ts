@@ -82,7 +82,11 @@ export interface GuestHandle {
   openDevTools(): void;
   /** The system's print dialog for the page. */
   print(): void;
-  reload(options?: { ignoreCache?: boolean }): void;
+  /**
+   * Loads the page again. A person's reload lets it play sound, as `load`
+   * does; `byItself` is one nobody asked for, as when the page's file changed.
+   */
+  reload(options?: { byItself?: boolean; ignoreCache?: boolean }): void;
   /** Runs `code` in the page and settles with what it returns. */
   run(code: string): Promise<unknown>;
   /** A message to the guest's preload, on a channel it listens on. */

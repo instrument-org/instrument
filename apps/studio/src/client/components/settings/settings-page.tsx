@@ -384,15 +384,17 @@ export function SettingsPage({
             tabIndex={-1}
             type="button"
           />
-          <div className="absolute inset-y-0 left-0 z-30 flex w-64 flex-col gap-2 overflow-y-auto border-r border-border bg-background px-3 py-3 shadow-xl-soft scroll-fade-none">
-            {searchField}
-            {isSearching ? (
-              results
-            ) : (
-              <p className="px-2 py-1 text-sm text-muted-foreground">
-                Type a setting’s name to find it.
-              </p>
-            )}
+          <div className="absolute inset-y-0 left-0 z-30 w-64 border-r border-border bg-background shadow-xl-soft">
+            <div className="flex h-full flex-col gap-2 overflow-y-auto scroll-fade-y px-3 py-3">
+              {searchField}
+              {isSearching ? (
+                results
+              ) : (
+                <p className="px-2 py-1 text-sm text-muted-foreground">
+                  Type a setting’s name to find it.
+                </p>
+              )}
+            </div>
           </div>
         </>
       )}

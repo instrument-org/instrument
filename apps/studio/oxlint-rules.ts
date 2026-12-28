@@ -2492,7 +2492,7 @@ const noStackedDocComments = defineRule({
 // choice is read from the whole class list: the `className` it is in, or the
 // `cn(...)` call, or the string alone.
 const scrollingClass = /(?:^|\s)!?overflow-(?:[xy]-)?(?:auto|scroll)!?(?:\s|$)/;
-const scrollFadeChoice = /(?:^|[\s"'`])scroll-fade-(?:x|y|none)(?:[\s"'`]|$)/;
+const scrollFadeChoice = /(?:^|[\s"'`])scroll-fade-(?:x|y|b|none)(?:[\s"'`]|$)/;
 
 function classListOf(node: ESTree.Node): ESTree.Node {
   let list: ESTree.Node = node;
@@ -2553,7 +2553,7 @@ const scrollFade = defineRule({
   meta: {
     messages: {
       scrollFade:
-        "A scroller fades out at an edge with more past it (docs/principles/scroll-edges-fade.md). Add scroll-fade-y or scroll-fade-x, or scroll-fade-none where it should end at a hard edge: a document page, a grid with frozen headers, or a scroller that draws its own background or border, which the mask would fade too (put the fade on a scroller inside that box instead).",
+        "A scroller fades out at an edge with more past it (docs/principles/scroll-edges-fade.md). Add scroll-fade-y or scroll-fade-x, scroll-fade-b under a sticky heading, or scroll-fade-none where it should end at a hard edge: a document page, a grid with frozen headers, or a scroller that draws its own background or border, which the mask would fade too (put the fade on a scroller inside that box instead).",
     },
     schema: [],
     type: "suggestion",

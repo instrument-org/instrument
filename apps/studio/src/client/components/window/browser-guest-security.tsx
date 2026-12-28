@@ -147,76 +147,79 @@ export function CertificatePickerSheet({
     mutate({ fingerprint: null, id: request.id });
   };
   return (
-    <div className="absolute inset-0 flex items-start justify-center overflow-y-auto bg-card p-6 pt-[12%] scroll-fade-none">
-      <form
-        className={cn(
-          dialogSurface,
-          "w-full max-w-md space-y-4 rounded-xl bg-popover p-5",
-        )}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+    <div className="absolute inset-0 bg-card">
+      <div className="flex h-full items-start justify-center overflow-y-auto scroll-fade-y p-6 pt-[12%]">
+        <form
+          className={cn(
+            dialogSurface,
+            "w-full max-w-md space-y-4 rounded-xl bg-popover p-5",
+          )}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              cancel();
+            }
+          }}
+          onSubmit={(event) => {
             event.preventDefault();
-            cancel();
-          }
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          mutate({ fingerprint: picked, id: request.id });
-        }}
-      >
-        <div className="space-y-1">
-          <p className="font-medium break-words" id={`${ids}-title`}>
-            Choose a certificate for {request.site}
-          </p>
-        </div>
-        <RadioGroup
-          aria-labelledby={`${ids}-title`}
-          className="gap-1"
-          onValueChange={setPicked}
-          value={picked}
+            mutate({ fingerprint: picked, id: request.id });
+          }}
         >
-          {request.certificates.map((certificate, index) => (
-            <Label
-              className="flex items-start gap-3 rounded-lg p-2 font-normal hover:bg-foreground/5"
-              htmlFor={`${ids}-${String(index)}`}
-              key={certificate.fingerprint}
-            >
-              <RadioGroupItem
-                autoFocus={certificate.fingerprint === picked}
-                className="mt-0.5"
-                id={`${ids}-${String(index)}`}
-                value={certificate.fingerprint}
-              />
-              <span className="min-w-0 space-y-0.5">
-                <span className="block font-medium break-words">
-                  {certificate.subject}
-                </span>
-                <span className="block text-xs break-words text-muted-foreground">
-                  Issued by {certificate.issuer} · Expires{" "}
-                  {new Date(certificate.validExpiry * 1000).toLocaleDateString(
-                    displayLocale,
-                    { dateStyle: "medium" },
-                  )}
-                </span>
-              </span>
-            </Label>
-          ))}
-        </RadioGroup>
-        <div className="flex justify-end gap-2">
-          <Button
-            disabled={isPending}
-            onClick={cancel}
-            size="sm"
-            type="button"
-            variant="outline"
+          <div className="space-y-1">
+            <p className="font-medium break-words" id={`${ids}-title`}>
+              Choose a certificate for {request.site}
+            </p>
+          </div>
+          <RadioGroup
+            aria-labelledby={`${ids}-title`}
+            className="gap-1"
+            onValueChange={setPicked}
+            value={picked}
           >
-            Cancel
-          </Button>
-          <Button disabled={isPending || !picked} size="sm" type="submit">
-            Continue
-          </Button>
-        </div>
-      </form>
+            {request.certificates.map((certificate, index) => (
+              <Label
+                className="flex items-start gap-3 rounded-lg p-2 font-normal hover:bg-foreground/5"
+                htmlFor={`${ids}-${String(index)}`}
+                key={certificate.fingerprint}
+              >
+                <RadioGroupItem
+                  autoFocus={certificate.fingerprint === picked}
+                  className="mt-0.5"
+                  id={`${ids}-${String(index)}`}
+                  value={certificate.fingerprint}
+                />
+                <span className="min-w-0 space-y-0.5">
+                  <span className="block font-medium break-words">
+                    {certificate.subject}
+                  </span>
+                  <span className="block text-xs break-words text-muted-foreground">
+                    Issued by {certificate.issuer} · Expires{" "}
+                    {new Date(
+                      certificate.validExpiry * 1000,
+                    ).toLocaleDateString(displayLocale, {
+                      dateStyle: "medium",
+                    })}
+                  </span>
+                </span>
+              </Label>
+            ))}
+          </RadioGroup>
+          <div className="flex justify-end gap-2">
+            <Button
+              disabled={isPending}
+              onClick={cancel}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Cancel
+            </Button>
+            <Button disabled={isPending || !picked} size="sm" type="submit">
+              Continue
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Marks every `scroll-fade-y` and `scroll-fade-x` scroller with
+ * Marks every `scroll-fade-y`, `scroll-fade-b` and `scroll-fade-x` scroller with
  * `data-overflow-y` / `data-overflow-x` while it has something to scroll to on
  * that axis, and the stylesheet draws the fade only while the mark is there
  * (`globals.css`). The fade is a scroll-driven animation, and Chromium holds
@@ -10,10 +10,10 @@
  * Read from the document rather than measured by each scroller, so the
  * utility class alone is the whole of a fade and no component has to know.
  * A scroller is measured when it or a direct child changes size, when a child
- * comes or goes, and when text directly inside it changes, which together are
- * what move its scroll size.
+ * comes or goes, when text directly inside it changes, and when a text box is
+ * typed in, which together are what move its scroll size.
  */
-const FADED = ".scroll-fade-y, .scroll-fade-x";
+const FADED = ".scroll-fade-y, .scroll-fade-b, .scroll-fade-x";
 
 export function watchScrollFades(root: Element = document.documentElement) {
   const watched = new WeakSet<Element>();
@@ -26,7 +26,8 @@ export function watchScrollFades(root: Element = document.documentElement) {
     const { classList } = scroller;
     scroller.toggleAttribute(
       "data-overflow-y",
-      classList.contains("scroll-fade-y") &&
+      (classList.contains("scroll-fade-y") ||
+        classList.contains("scroll-fade-b")) &&
         scroller.scrollHeight > scroller.clientHeight,
     );
     scroller.toggleAttribute(
@@ -143,6 +144,14 @@ export function watchScrollFades(root: Element = document.documentElement) {
     }
   });
 
+  // What is typed in a text box is its value, which is no change to the document.
+  const onInput = ({ target }: Event) => {
+    if (target instanceof Element && watched.has(target)) {
+      measure(target);
+    }
+  };
+  root.addEventListener("input", onInput);
+
   observer.observe(root, {
     attributeFilter: ["class"],
     characterData: true,
@@ -152,6 +161,7 @@ export function watchScrollFades(root: Element = document.documentElement) {
   watchWithin(root);
 
   return () => {
+    root.removeEventListener("input", onInput);
     observer.disconnect();
     sizes.disconnect();
   };

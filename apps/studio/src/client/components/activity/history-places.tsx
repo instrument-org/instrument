@@ -49,57 +49,64 @@ export function HistoryPlaces({
     <nav
       aria-label="History"
       className={cn(
-        isNarrow
-          ? "flex shrink-0 flex-wrap items-center gap-1 border-b px-4 py-2"
-          : "flex w-60 shrink-0 flex-col gap-0.5 overflow-y-auto border-r px-2.5 py-3 scroll-fade-none",
+        "shrink-0",
+        isNarrow ? "border-b" : "w-60 border-r",
         PAGE_SIDEBAR_CLASS,
       )}
     >
-      {PLACES.map(({ icon: Icon, show: each }) => {
-        if (each === "computers" && !hasOtherComputers && show !== each) {
-          return null;
+      <div
+        className={
+          isNarrow
+            ? "flex flex-wrap items-center gap-1 px-4 py-2"
+            : "flex h-full flex-col gap-0.5 overflow-y-auto scroll-fade-y px-2.5 py-3"
         }
-        const label = each === undefined ? "All" : SHOW_LABELS[each];
-        return (
-          <Fragment key={label}>
-            {each === "closed" && !isNarrow ? (
-              <div className="my-1.5 h-px shrink-0 bg-border" />
-            ) : null}
-            <button
-              aria-current={show === each ? "page" : undefined}
-              className={
-                isNarrow
-                  ? cn(
-                      "h-7 rounded-full px-3 text-[13px]",
-                      show === each
-                        ? "bg-foreground text-background"
-                        : "text-muted-foreground ring-1 ring-border hover:bg-foreground/5 hover:text-foreground",
-                    )
-                  : cn(
-                      "flex h-8 w-full shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm",
-                      show === each
-                        ? "bg-foreground/8 font-medium"
-                        : "hover:bg-foreground/5",
-                    )
-              }
-              onClick={() => {
-                onShow(each);
-              }}
-              type="button"
-            >
-              {isNarrow ? null : (
-                <Icon className="size-4 shrink-0 text-foreground/70" />
-              )}
-              <span className="min-w-0 flex-1 truncate">{label}</span>
-              {each === "closed" && !isNarrow && closedCount > 0 ? (
-                <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                  {closedCount}
-                </span>
+      >
+        {PLACES.map(({ icon: Icon, show: each }) => {
+          if (each === "computers" && !hasOtherComputers && show !== each) {
+            return null;
+          }
+          const label = each === undefined ? "All" : SHOW_LABELS[each];
+          return (
+            <Fragment key={label}>
+              {each === "closed" && !isNarrow ? (
+                <div className="my-1.5 h-px shrink-0 bg-border" />
               ) : null}
-            </button>
-          </Fragment>
-        );
-      })}
+              <button
+                aria-current={show === each ? "page" : undefined}
+                className={
+                  isNarrow
+                    ? cn(
+                        "h-7 rounded-full px-3 text-[13px]",
+                        show === each
+                          ? "bg-foreground text-background"
+                          : "text-muted-foreground ring-1 ring-border hover:bg-foreground/5 hover:text-foreground",
+                      )
+                    : cn(
+                        "flex h-8 w-full shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm",
+                        show === each
+                          ? "bg-foreground/8 font-medium"
+                          : "hover:bg-foreground/5",
+                      )
+                }
+                onClick={() => {
+                  onShow(each);
+                }}
+                type="button"
+              >
+                {isNarrow ? null : (
+                  <Icon className="size-4 shrink-0 text-foreground/70" />
+                )}
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {each === "closed" && !isNarrow && closedCount > 0 ? (
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                    {closedCount}
+                  </span>
+                ) : null}
+              </button>
+            </Fragment>
+          );
+        })}
+      </div>
     </nav>
   );
 }

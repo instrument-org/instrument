@@ -1385,8 +1385,8 @@ body {
   initial-value: 0px;
 }
 
-/* Scroll-driven edge fades for a scroll area, `scroll-fade-y` down and
-   `scroll-fade-x` across. The mask's stops are registered as animatable
+/* Scroll-driven edge fades for a scroll area, `scroll-fade-y` down,
+   `scroll-fade-x` across and `scroll-fade-b` at the bottom alone. The mask's stops are registered as animatable
    lengths and driven by the element's own scroll timeline, so the start fade
    appears only once scrolled in and the end fade clears at the end. Registering
    the stops via @property is what makes them interpolate.
@@ -1515,6 +1515,26 @@ body {
     animation-range:
       0 var(--scroll-fade-size),
       calc(100% - var(--scroll-fade-size)) 100%;
+  }
+}
+
+/* The bottom edge alone, for a scroller with something held at its top, such
+   as a sticky heading, which a top fade would dim. */
+@utility scroll-fade-b {
+  --scroll-fade-size: 1.5rem;
+
+  &[data-overflow-y] {
+    mask-image: linear-gradient(
+      to bottom,
+      black calc(100% - var(--scroll-fade-bottom)),
+      transparent
+    );
+    animation-name: scroll-fade-reveal-bottom;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - var(--scroll-fade-size)) 100%;
   }
 }
 

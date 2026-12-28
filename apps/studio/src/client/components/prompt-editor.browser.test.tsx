@@ -395,7 +395,7 @@ describe("PromptEditor in a browser", () => {
     const rows = () =>
       [
         ...document.querySelectorAll(
-          '[data-slot="popover-content"] button, [data-slot="popover-content"] > div',
+          '[data-slot="popover-content"] button, [data-slot="popover-content"] > div > div',
         ),
       ].map((row) => row.textContent);
 

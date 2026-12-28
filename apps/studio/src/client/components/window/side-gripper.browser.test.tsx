@@ -199,3 +199,25 @@ it("opens a menu at a click or a right-click on the gripper, which swaps the sid
   expect(up()).not.toBe(split);
   expect(sidesOf(up())).toEqual([right]);
 });
+
+it.each(["left", "right"] as const)(
+  "closes its menu on a second %s click",
+  async (button) => {
+    await renderAppWindow();
+    runWindowCommand("newTabInSplit");
+    await settled();
+    const click = () =>
+      userEvent.click(page.getByRole("button", { name: "Move side" }).nth(1), {
+        button,
+      });
+    const item = page.getByRole("menuitem", { name: "Swap Sides" });
+
+    await click();
+    await expect.element(item).toBeVisible();
+    await click();
+    await settled();
+    await expect.element(item).not.toBeInTheDocument();
+    await click();
+    await expect.element(item).toBeVisible();
+  },
+);

@@ -1944,6 +1944,12 @@ function SideGripper({
   side: 0 | 1;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  // The press closes an open menu before the click arrives.
+  const wasOpenAtPress = useRef(false);
+  const toggle = () => {
+    setIsOpen(!wasOpenAtPress.current);
+    wasOpenAtPress.current = false;
+  };
   return (
     // Not modal, so a click into a web page while it is up lands there.
     <DropdownMenu modal={false} onOpenChange={setIsOpen} open={isOpen}>
@@ -1956,12 +1962,10 @@ function SideGripper({
               "touch-none [-webkit-app-region:no-drag]",
             )}
             data-side-gripper=""
-            onClick={() => {
-              setIsOpen(!isOpen);
-            }}
+            onClick={toggle}
             onContextMenu={(event) => {
               event.preventDefault();
-              setIsOpen(!isOpen);
+              toggle();
             }}
             onMouseDown={(event) => {
               // The keyboard stays where it is, through a drag and the menu.
@@ -1971,6 +1975,7 @@ function SideGripper({
               // A menu opens on the press; this one waits for the click, as
               // the press may become a drag.
               event.preventDefault();
+              wasOpenAtPress.current = isOpen;
               pressSideGripper(event, { group, side });
             }}
             type="button"

@@ -9,6 +9,92 @@
   "interfaces": [],
   "home": "https://www.budget.com/en/home",
   "signIn": "https://www.budget.com/en/loyalty-profile/fastbreak/login",
+  "addresses": [
+    "https://www.budget.at",
+    "https://www.budget.com.au",
+    "https://www.budget.be",
+    "https://www.budget.com.br",
+    "https://www.budget.ch",
+    "https://www.budget.de",
+    "https://www.budget.dk",
+    "https://www.budget.es",
+    "https://www.budget.fr",
+    "https://www.budget.co.uk",
+    "https://www.budget.ie",
+    "https://www.budget.com.mx",
+    "https://www.budget.nl",
+    "https://www.budget.no",
+    "https://www.budget.co.nz",
+    "https://www.budget.pl",
+    "https://www.budget.com.pt",
+    "https://www.budget.se",
+    "https://www.budget.com.tr",
+    "https://www.budget.co.za"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.budget.at"
+    },
+    "AU": {
+      "home": "https://www.budget.com.au",
+      "signIn": "https://www.budget.com.au/en/loyalty-profile/fastbreak/login"
+    },
+    "BE": {
+      "home": "https://www.budget.be"
+    },
+    "BR": {
+      "home": "https://www.budget.com.br"
+    },
+    "CH": {
+      "home": "https://www.budget.ch"
+    },
+    "DE": {
+      "home": "https://www.budget.de"
+    },
+    "DK": {
+      "home": "https://www.budget.dk"
+    },
+    "ES": {
+      "home": "https://www.budget.es"
+    },
+    "FR": {
+      "home": "https://www.budget.fr"
+    },
+    "GB": {
+      "home": "https://www.budget.co.uk"
+    },
+    "IE": {
+      "home": "https://www.budget.ie"
+    },
+    "MX": {
+      "home": "https://www.budget.com.mx"
+    },
+    "NL": {
+      "home": "https://www.budget.nl"
+    },
+    "NO": {
+      "home": "https://www.budget.no"
+    },
+    "NZ": {
+      "home": "https://www.budget.co.nz",
+      "signIn": "https://www.budget.co.nz/en/loyalty-profile/fastbreak/login"
+    },
+    "PL": {
+      "home": "https://www.budget.pl"
+    },
+    "PT": {
+      "home": "https://www.budget.com.pt"
+    },
+    "SE": {
+      "home": "https://www.budget.se"
+    },
+    "TR": {
+      "home": "https://www.budget.com.tr"
+    },
+    "ZA": {
+      "home": "https://www.budget.co.za"
+    }
+  },
   "category": "travel",
   "aliases": ["budget car rental"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.kohls.com",
+  "signIn": "https://www.kohls.com/myaccount/dashboard.jsp",
   "category": "shopping",
   "aliases": ["kohls cash"],
   "tier": "listed",

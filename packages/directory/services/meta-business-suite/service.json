@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://business.facebook.com/",
+  "signIn": "https://business.facebook.com/business/loginpage/",
   "category": "marketing",
   "tier": "listed",
   "rank": 16,

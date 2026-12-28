@@ -28,6 +28,7 @@ import {
 import { type ClaimedInvite } from "@/shared/connect-outcome";
 import { type SignInOutcome } from "@/shared/sign-in-outcome";
 import {
+  isForModels,
   type SignInPurpose,
   type WebsiteWaitPlace,
 } from "@/shared/website-wait";
@@ -146,7 +147,7 @@ export function receiveInstrumentCallback(
  * land. Resolves "canceled" when the user gives up from the app.
  *
  * The API sends every account with no plan on to the website's plans, which
- * is followed only for `models`, Instrument's own AI: everything else that
+ * is followed only for Instrument's own AI (`isForModels`): everything else that
  * asks for a sign-in comes with a free account, so it ends on the app's page.
  * The window `windowId` shows the wait at `place`.
  */
@@ -212,10 +213,9 @@ export async function signInSocial({
         ...(name && { name }),
       };
       email = signedIn.user.email;
-      next =
-        purpose === "models"
-          ? continueOnWebsite(signedIn.next, authServerPort)
-          : undefined;
+      next = isForModels(purpose)
+        ? continueOnWebsite(signedIn.next, authServerPort)
+        : undefined;
     } catch (error) {
       throw new Error("Login failed", { cause: error });
     }

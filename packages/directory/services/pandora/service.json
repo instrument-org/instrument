@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.pandora.com",
+  "signIn": "https://www.pandora.com/account/sign-in",
   "category": "entertainment",
   "tier": "listed",
   "rank": 42,

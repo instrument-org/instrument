@@ -45,6 +45,7 @@ export {
   isListedAddress,
   catalogKeyHelp,
   applyServedAppCatalog,
+  setAppCatalogCountry,
   findCatalogEntry,
   getAppCatalog,
   isPackageInDirectory,
@@ -464,7 +465,12 @@ export {
   type WorkspaceEvent,
   workspaceMachine,
 } from "./machines/workspace";
-export { type MemoryLevel } from "./machines/page-lifetime";
+export {
+  DRIVEN_SLEEP_AFTER_MS,
+  type MemoryLevel,
+  SLEEP_AFTER_MS,
+  SLEEP_RECHECK_MS,
+} from "./machines/page-lifetime";
 export { router as workspaceRouter } from "./rpc";
 export { openAsks } from "./lib/chat/open-asks";
 export { askTargetName, siteOf } from "./lib/permissions/ask-target";

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://turo.com",
+  "signIn": "https://turo.com/account",
   "category": "travel",
   "tier": "listed",
   "rank": 40,

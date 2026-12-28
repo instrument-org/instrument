@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.chilis.com",
+  "signIn": "https://www.chilis.com/login",
   "category": "food",
   "aliases": ["chilis grill and bar"],
   "tier": "listed",

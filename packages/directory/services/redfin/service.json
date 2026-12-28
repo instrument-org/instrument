@@ -8,6 +8,14 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.redfin.com",
+  "signIn": "https://www.redfin.com/myredfin",
+  "addresses": ["https://www.redfin.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.redfin.ca",
+      "signIn": "https://www.redfin.ca/myredfin"
+    }
+  },
   "category": "home",
   "tier": "listed",
   "rank": 24,

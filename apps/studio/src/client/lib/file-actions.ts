@@ -8,6 +8,10 @@ import { type ViewerFile } from "../atoms/viewer-file";
 import { rpcClient } from "../rpc/client";
 import { downloadBlob } from "./download-blob";
 
+/**
+ * Copies an image's pixels or a text file's text, or the file itself where it
+ * has neither to give (an SVG, or a GIF, whose pixels the app can't read).
+ */
 export async function copyFileToClipboard({
   hostPath,
   isImage,
@@ -20,6 +24,21 @@ export async function copyFileToClipboard({
       filePath: hostPath,
       isImage,
     }),
+  );
+  if (!error) {
+    return;
+  }
+  if (isDefinedError(error) && error.code === "UNSUPPORTED_TYPE") {
+    await copyFileItself(hostPath);
+    return;
+  }
+  copyFailed(hostPath, error);
+  throw error;
+}
+
+async function copyFileItself(hostPath: string) {
+  const [error] = await safe(
+    rpcClient.files.copyToClipboard.call({ paths: [hostPath] }),
   );
   if (error) {
     copyFailed(hostPath, error);
@@ -70,32 +89,16 @@ const IS_TEXT_LIKE: Record<FileType, boolean> = {
  * Copies a file the way a paste elsewhere can use it: an image's pixels and a
  * text file's text, and anything else as the file itself, as the file
  * manager's Copy leaves it, for a chat app, mail or the file manager to paste.
- * A file whose bytes turn out not to be text goes as the file too.
+ * An image or text file whose contents can't be copied goes as the file too.
  */
 export async function copyFile(file: ViewerFile) {
   const fileType = getFileType(file);
-  if (fileType === "image" || IS_TEXT_LIKE[fileType]) {
-    const [error] = await safe(
-      rpcClient.utils.copyFileToClipboard.call({
-        filePath: file.hostPath,
-        isImage: fileType === "image",
-      }),
-    );
-    if (!error) {
-      return;
-    }
-    if (!(isDefinedError(error) && error.code === "UNSUPPORTED_TYPE")) {
-      copyFailed(file.hostPath, error);
-      throw error;
-    }
+  const isImage = fileType === "image";
+  if (isImage || IS_TEXT_LIKE[fileType]) {
+    await copyFileToClipboard({ hostPath: file.hostPath, isImage });
+    return;
   }
-  const [error] = await safe(
-    rpcClient.files.copyToClipboard.call({ paths: [file.hostPath] }),
-  );
-  if (error) {
-    copyFailed(file.hostPath, error);
-    throw error;
-  }
+  await copyFileItself(file.hostPath);
 }
 
 export async function downloadFile(file: ViewerFile) {

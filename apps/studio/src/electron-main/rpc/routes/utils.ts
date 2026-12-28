@@ -662,8 +662,20 @@ const copyFileToClipboard = base
 
     const isBinary = await isBinaryFile(buffer);
 
-    if (input.isImage && isBinary) {
-      const png = nativeImage.createFromBuffer(buffer).toPNG();
+    if (input.isImage && !isBinary) {
+      // An SVG, whose bytes are its source code. Copy then puts the file
+      // itself on the clipboard, as the Finder's does.
+      throw errors.UNSUPPORTED_TYPE();
+    }
+    if (input.isImage) {
+      const image = nativeImage.createFromBuffer(buffer);
+      if (image.isEmpty()) {
+        // Electron decodes only PNG and JPEG here, and gives an empty image
+        // for a GIF, WebP or HEIC. Copy then puts the file itself on the
+        // clipboard, which keeps a GIF moving.
+        throw errors.UNSUPPORTED_TYPE();
+      }
+      const png = image.toPNG();
       await clipboard.write([
         new ClipboardItem({
           "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }),

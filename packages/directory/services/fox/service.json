@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.fox.com",
+  "signIn": "https://www.fox.com/login",
   "category": "entertainment",
   "aliases": ["fox one"],
   "tier": "listed",

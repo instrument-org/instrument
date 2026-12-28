@@ -1,3 +1,4 @@
+import { stripInlineMarkdown } from "@instrument-org/shared/strip-markdown";
 import { withoutUnseen } from "@instrument-org/shared";
 import { z } from "zod";
 
@@ -243,7 +244,7 @@ export async function siteSkillsAt(
                 {
                   ...(entry.description === undefined
                     ? {}
-                    : { description: entry.description }),
+                    : { description: stripInlineMarkdown(entry.description) }),
                   name: entry.name,
                   source: source.href,
                 },

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://cash.app",
+  "signIn": "https://cash.app/account",
   "category": "money",
   "aliases": ["cashapp"],
   "tier": "listed",

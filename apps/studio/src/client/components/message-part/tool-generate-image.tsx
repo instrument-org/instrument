@@ -14,9 +14,10 @@ import {
 } from "@instrument-org/workspace/client";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useHostPaths } from "../../hooks/use-host-paths";
+import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getComputerFileUrl } from "../../lib/computer-file-url";
 import { copyFileToClipboard } from "../../lib/file-actions";
@@ -31,6 +32,7 @@ import { ImageWithFallback } from "../image-with-fallback";
 import { ImageWaitBloom } from "./image-wait-bloom";
 import { PromptText } from "./prompt-text";
 import { isActiveToolPart } from "./tool-call-utils";
+import { useTicking } from "../transcript/time";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ToolCapabilityFailure } from "./tool-capability-failure";
 import {
@@ -148,7 +150,11 @@ export function ToolGenerateImage({
       </ToolCardHeader>
 
       {isGenerating ? (
-        <StreamingImagePreview id={id} image={previewImage} />
+        <StreamingImagePreview
+          id={id}
+          image={previewImage}
+          since={part.metadata.startedAt ?? part.metadata.createdAt}
+        />
       ) : (
         successOutput?.images.map((image, index) => (
           <GeneratedImage
@@ -289,6 +295,8 @@ function GeneratedImage({
 }) {
   const filename = shownName(filePath);
   const src = useChatImageSrc(id, filePath, modifiedAt);
+  const hostPath = useHostPaths(id, [filePath])[filePath] ?? undefined;
+  const { isShownBeside, ref } = useChatPicture({ chatId: id, hostPath });
   const [undrawableSrc, setUndrawableSrc] = useState<null | string>(null);
 
   const image = (
@@ -318,10 +326,14 @@ function GeneratedImage({
         image
       ) : (
         <button
-          className="block size-full cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={cn(
+            "block size-full cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            isShownBeside && "ring-2 ring-ring ring-inset",
+          )}
           onClick={() => {
             onOpen({ filePath, modifiedAt });
           }}
+          ref={ref}
           type="button"
         >
           {image}
@@ -331,18 +343,8 @@ function GeneratedImage({
   );
 }
 
-function GeneratingPill() {
-  const [elapsedMs, setElapsedMs] = useState(0);
-
-  useEffect(() => {
-    const start = Date.now();
-    const id = setInterval(() => {
-      setElapsedMs(Date.now() - start);
-    }, 1000);
-    return () => {
-      clearInterval(id);
-    };
-  }, []);
+function GeneratingPill({ since }: { since: Date }) {
+  const elapsedMs = useTicking(true) - since.getTime();
 
   return (
     <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-background/70 px-2 py-0.5 text-[11px] font-medium ring-1 ring-border/50 backdrop-blur-sm">
@@ -397,6 +399,7 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
       />
       <ConfirmedIconButton
         className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
+        disabled={!hostPath}
         icon={CopyIcon}
         onClick={handleCopy}
         successTooltip="Copied"
@@ -593,9 +596,11 @@ function SourceThumbnail({
 function StreamingImagePreview({
   id,
   image,
+  since,
 }: {
   id: ChatId;
   image?: { filePath: string; modifiedAt: number };
+  since: Date;
 }) {
   const src = useChatImageSrc(id, image?.filePath, image?.modifiedAt);
   return (
@@ -625,7 +630,7 @@ function StreamingImagePreview({
         />
       )}
 
-      <GeneratingPill />
+      <GeneratingPill since={since} />
     </div>
   );
 }

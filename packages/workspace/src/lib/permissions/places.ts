@@ -341,12 +341,14 @@ export function appFolderParents(
  * `openUnlessClosed` paths open while it asks first and closed only when it
  * is Not allowed. A `listed` place shows programs and the shell the names,
  * sizes and dates in it while it asks first, but in its `unlisted` folders;
- * opening or changing a file in it still asks.
+ * opening or changing a file in it still asks. A `shellListed` folder shows
+ * them to the shell's own commands and to no program.
  */
 export interface PlacePaths {
   closedUnlessAllowed?: string[];
   id: PlaceId;
   listed?: true;
+  shellListed?: string[];
   openUnlessClosed?: string[];
   paths: string[];
   unlisted?: string[];
@@ -401,9 +403,9 @@ export function placePaths(
       },
       { id: "drives", paths: ["/Volumes"] },
       // Listed, so a program sees what is in it without opening a file. But
-      // not the apps' containers: macOS asks the person before a program
-      // looks into another app's container, in a dialog the program waits
-      // on. Caches is open, since what is in it is made again from
+      // not the apps' containers or Photos' own folder: macOS asks the
+      // person before a program looks into one, in a dialog the program
+      // waits on. Caches is open, since what is in it is made again from
       // something else, but for the browsers', closed with their profiles,
       // and so is `~/.cache`, where command-line tools keep theirs on a Mac
       // too (Hugging Face's downloads, Whisper's models).
@@ -419,17 +421,37 @@ export function placePaths(
           ".cache",
         ),
         paths: inHome("Library"),
-        unlisted: inHome("Library/Containers", "Library/Group Containers"),
+        // Every app's iCloud folder. macOS asks about them all in one dialog,
+        // which a program waits on with nothing in the chat to say so.
+        shellListed: inHome("Library/Mobile Documents"),
+        unlisted: inHome(
+          "Library/Containers",
+          "Library/Group Containers",
+          "Library/Photos",
+        ),
       },
-      // The Photos, Music and TV libraries are folders macOS asks the
-      // person about before any program reads them, in a dialog the program
-      // waits on. Closed here, the sandbox refuses a native walk over the
-      // home folder before it reaches macOS's question. Two places, so a
-      // person who keeps their own photos in the library can open just that.
-      { id: "photos", paths: inHome("Pictures/Photos Library.photoslibrary") },
+      // The folders of Photos, Photo Booth, Music, GarageBand and TV, which
+      // macOS asks the person about before any program reads them, in a dialog
+      // the program waits on. Closed here, the sandbox refuses a native walk
+      // over the home folder before it reaches macOS's question. Two places, so
+      // a person who keeps their own photos in the library can open just that.
+      {
+        id: "photos",
+        paths: inHome(
+          "Pictures/Photos Library.photoslibrary",
+          "Pictures/Photo Booth Library",
+        ),
+      },
       {
         id: "mediaLibraries",
-        paths: inHome("Music/Music", "Music/iTunes", "Movies/TV"),
+        paths: inHome(
+          "Music/Music",
+          "Music/iTunes",
+          "Music/GarageBand",
+          "Movies/TV",
+          "Library/Caches/com.apple.Music",
+          "Library/Caches/com.apple.TV",
+        ),
       },
     );
   } else if (platform === "linux") {

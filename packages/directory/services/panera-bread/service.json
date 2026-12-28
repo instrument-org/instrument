@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.panerabread.com",
+  "signIn": "https://www.panerabread.com/en-us/home.html?overlay=sign-in",
   "category": "food",
   "aliases": ["panera", "mypanera"],
   "tier": "listed",

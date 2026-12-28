@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.paramountplus.com",
+  "signIn": "https://www.paramountplus.com/account/signin/",
   "category": "entertainment",
   "aliases": ["paramount plus"],
   "tier": "listed",

@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { forgetApps, seedApp } from "../../test/helpers/seed-app";
+import { forgetApps, seedApp, seedApps } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   READ_THE_GUIDE_FIRST,
@@ -137,28 +137,30 @@ describe("the apps a session starts with", () => {
       { length: 5 },
       (_, index) => `user${index}@example.com`,
     );
+    const seeds: Parameters<typeof seedApps>[0] = {};
     for (const [index, account] of accounts.entries()) {
-      await seedApp(`gmail-${index}`, {
+      seeds[`gmail-${index}`] = {
         name: "Gmail",
         setup: {
           account,
           type: "web",
           url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}`,
         },
-      });
+      };
     }
     for (let index = 0; index < 20; index++) {
-      await seedApp(`youtube-music-${index}`, {
+      seeds[`youtube-music-${index}`] = {
         name: "YouTube Music",
         setup: { type: "web", url: "https://music.youtube.com" },
-      });
+      };
     }
     for (let index = 0; index < 175; index++) {
-      await seedApp(`site-${index}`, {
+      seeds[`site-${index}`] = {
         name: `Site ${index}`,
         setup: { type: "web", url: `https://site-${index}.example.com` },
-      });
+      };
     }
+    await seedApps(seeds);
 
     const text = await buildAppsContextText();
     const count = (part: string) => text.split(part).length - 1;

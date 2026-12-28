@@ -8,6 +8,42 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://order.fiveguys.com",
+  "addresses": [
+    "https://www.fiveguys.ca",
+    "https://www.fiveguys.de",
+    "https://www.fiveguys.es",
+    "https://www.fiveguys.fr",
+    "https://www.fiveguys.co.uk",
+    "https://www.fiveguys.ie",
+    "https://www.fiveguys.it",
+    "https://www.fiveguys.nl"
+  ],
+  "countries": {
+    "CA": {
+      "home": "https://www.fiveguys.ca"
+    },
+    "DE": {
+      "home": "https://www.fiveguys.de"
+    },
+    "ES": {
+      "home": "https://www.fiveguys.es"
+    },
+    "FR": {
+      "home": "https://www.fiveguys.fr"
+    },
+    "GB": {
+      "home": "https://www.fiveguys.co.uk"
+    },
+    "IE": {
+      "home": "https://www.fiveguys.ie"
+    },
+    "IT": {
+      "home": "https://www.fiveguys.it"
+    },
+    "NL": {
+      "home": "https://www.fiveguys.nl"
+    }
+  },
   "category": "food",
   "tier": "listed",
   "examples": ["What did I order last time?", "Is my order ready?"]

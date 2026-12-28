@@ -345,24 +345,26 @@ describe("QuestionCard with one question", () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
-  it("trades Skip for Send once the user has typed an answer of their own", () => {
+  it("sends the words typed with Send", () => {
     const onAnswer = open();
-    const own = screen.getByLabelText("Your own answer");
-    fireEvent.change(own, { target: { value: "   " } });
-    expect(screen.getByRole("button", { name: "Skip" })).toBeDefined();
-
-    fireEvent.change(own, { target: { value: "Svelte" } });
-    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Your own answer"), {
+      target: { value: "Svelte" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
       replies: [{ picked: ["Svelte"] }],
     });
   });
 
-  it.each(["Skip", "Close"])("skips the question with %s", (name) => {
+  it("skips without sending the words typed", () => {
     const onAnswer = open();
-    fireEvent.click(screen.getByRole("button", { name }));
-    expect(onAnswer).toHaveBeenCalledWith({ replies: [{ skipped: true }] });
+    fireEvent.change(screen.getByLabelText("Your own answer"), {
+      target: { value: "Svelte" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
+      replies: [{ skipped: true }],
+    });
   });
 });
 
@@ -416,7 +418,7 @@ describe("QuestionCard with several questions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onShow()).toBe("Which competitors?");
-    expect(container.textContent).toContain("0 picked");
+    expect(container.textContent).not.toContain("picked");
 
     // Several picks only tick boxes, so the person moves on with the arrow.
     fireEvent.click(screen.getByRole("checkbox", { name: "Zendesk" }));
@@ -451,12 +453,14 @@ describe("QuestionCard with several questions", () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
-  it("closes with every question not answered yet skipped", () => {
+  it("skips a question without sending the choice ticked on it", () => {
     const { onAnswer } = open();
     fireEvent.click(screen.getByRole("radio", { name: /25 agents/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Zendesk" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
 
-    expect(onAnswer).toHaveBeenCalledWith({
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
       replies: [
         { picked: ["25 agents"] },
         { skipped: true },
@@ -491,7 +495,7 @@ describe("QuestionCard detail", () => {
     expect(container.querySelector("[data-detail]")).toBeNull();
   });
 
-  it("shows the first choice's detail, then the one the keyboard moves to, restating a choice that has none", () => {
+  it("shows the first choice's detail, then the one the keyboard moves to, with the description of a choice that has none", () => {
     const { container } = renderWithProviders(
       <QuestionCard onAnswer={vi.fn()} questions={LAYOUT} status="open" />,
     );
@@ -501,7 +505,7 @@ describe("QuestionCard detail", () => {
     fireEvent.focus(screen.getByRole("radio", { name: /One-page summary/ }));
     expect(area()?.querySelector("table")).toBeNull();
     expect(area()?.querySelector("[data-restated]")?.textContent).toBe(
-      "One-page summaryA short write-up with the numbers in it",
+      "A short write-up with the numbers in it",
     );
   });
 });

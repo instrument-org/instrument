@@ -86,6 +86,7 @@ import { WindowCorner } from "./inbox-toggle";
 import { SidebarHiddenHint } from "./sidebar-hidden-hint";
 import { useCloseStrandedHostedPages } from "./hosted-page";
 import { DragLayer } from "./drag/drag-layer";
+import { SidePicture } from "./drag/side-picture";
 import { useDragSystem } from "./drag/use-drag-system";
 import { useGroupTabMoves } from "./tab-drag";
 import {
@@ -569,6 +570,7 @@ export function WindowShell({
                   <SidePanelRail
                     group={groupUp}
                     isOpen={sidePanel.isOpen}
+                    isSplitOpening={sidePanel.isSplitOpening}
                     onCollapse={() => {
                       sidePanel.setOpen(false);
                     }}
@@ -661,6 +663,7 @@ export function WindowShell({
                   }}
                 />
               </ShellContext>
+              <SidePicture />
               <DragLayer
                 chatTitles={chatTitles}
                 entries={[...groupList.open, ...groupList.elsewhere]}

@@ -33,6 +33,8 @@ export const taskSend = defineCapability({
     /** The cards an idle task's turn ended on that are still up, which an answer wakes it from again. */
     cards: z.array(z.string()),
     id: z.string(),
+    /** Set when `--answer` found no answered card, so the message went alone. */
+    noAnswer: z.literal(true).optional(),
     /** Whether it was working when the message reached it. */
     running: z.boolean(),
     now: z.boolean(),
@@ -52,11 +54,6 @@ export const taskSend = defineCapability({
       );
     }
     const answer = withAnswer ? await lastAnsweredCard(ctx.chatId) : undefined;
-    if (withAnswer && answer === undefined) {
-      throw new Error(
-        "send --answer: none of your cards has an answer yet. When the user answered by writing to you, quote their words in the message instead.",
-      );
-    }
     const { message: sent, running } = await deliver({
       answer,
       command: "send",
@@ -69,7 +66,13 @@ export const taskSend = defineCapability({
     const cards = running
       ? []
       : (await openAsksOf(task.chatId, task.id)).map(cardNamed);
-    return { cards, id: task.handle, now, running };
+    return {
+      cards,
+      id: task.handle,
+      ...(withAnswer && answer === undefined && { noAnswer: true as const }),
+      now,
+      running,
+    };
   },
   summary:
     "Deliver a message into a task: it runs now if idle; if busy, the task hears it at its next step. Follow-ups, corrections, answers to its questions.",
@@ -82,12 +85,14 @@ export const taskSend = defineCapability({
       words: ["task", "send"],
     },
   },
-  text: ({ cards, id, now, running }) =>
-    running
-      ? now
-        ? `Sent to ${id}. Its step in flight was stopped, and it takes this up as its next turn; you will be told when that turn finishes.`
-        : `Sent to ${id}. It is busy and will hear this at its next step; you will be told when its turn finishes. If its latest step has run for minutes without a tool call, \`send --now\` interrupts it.`
-      : `Sent to ${id}. It is running now; you will be told when it finishes.${cards.length > 0 ? ` Its card${cards.length === 1 ? " is" : "s are"} still up for the person (${cards.join("; ")}), and their answer wakes it again.` : ""}`,
+  text: ({ cards, id, noAnswer, now, running }) =>
+    `${
+      running
+        ? now
+          ? `Sent to ${id}. Its step in flight was stopped, and it takes this up as its next turn; you will be told when that turn finishes.`
+          : `Sent to ${id}. It is busy and will hear this at its next step; you will be told when its turn finishes. If its latest step has run for minutes without a tool call, \`send --now\` interrupts it.`
+        : `Sent to ${id}. It is running now; you will be told when it finishes.${cards.length > 0 ? ` Its card${cards.length === 1 ? " is" : "s are"} still up for the person (${cards.join("; ")}), and their answer wakes it again.` : ""}`
+    }${noAnswer ? ` None of your cards has an answer, so only your message went: if it leaves out what the user said, send their words.` : ""}`,
   where: TASKS_ARE_THE_CHATS,
 });
 

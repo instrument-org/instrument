@@ -1,5 +1,4 @@
 import { FilePicture } from "@/client/components/window/file-picture";
-import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import {
@@ -23,6 +22,11 @@ import { shownName, withoutWww } from "@instrument-org/shared";
 /** The theme an SVG icon draws itself for, where it carries one of each. */
 export const FAVICON_SCHEME_CLASS_NAME = "scheme-light dark:scheme-dark";
 
+/**
+ * A site's icon. Shown the moment it loads, with no fade: main answers nearly
+ * every one from its copy on disk, and a fade would run on every icon in the
+ * window at each launch.
+ */
 export function Favicon({
   className,
   fallback,
@@ -51,13 +55,6 @@ export function Favicon({
   // icon later, it asks again.
   const isIconless = useIsIconlessThisSession(url);
   const faviconUrl = useFaviconUrl(url, theme);
-  // Taken apart here: what goes to the element's ref is a ref to the lint,
-  // and the class beside it is read in render.
-  const {
-    attach,
-    className: arrivalClassName,
-    onLoad: arrived,
-  } = useImageArrival(faviconUrl, "icon");
 
   const icon = isIconless ? (
     (fallback ?? <FaviconFallback className={className} label={hostname} />)
@@ -74,14 +71,11 @@ export function Favicon({
           : theme === "light"
             ? "scheme-light"
             : "scheme-dark",
-        arrivalClassName,
         className,
       )}
       onError={() => {
         markIconlessThisSession(url);
       }}
-      onLoad={arrived}
-      ref={attach}
       src={faviconUrl}
       style={style}
     />

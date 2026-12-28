@@ -110,7 +110,7 @@ describe("app setup from a task", () => {
     );
   });
 
-  it("reads a guide and refuses to write one", async () => {
+  it("reads a guide, and adds to its end what a task learned", async () => {
     await chatSetsUp("task-guide");
     const { slug } = (await loadApp("task-guide"))._unsafeUnwrap();
     const guide = await readAppGuide(slug);
@@ -122,9 +122,13 @@ describe("app setup from a task", () => {
     const written = await app("task", ["guide", "task-guide"], {
       stdin: "How the service works.",
     });
-    expect(written.exitCode).toBe(1);
-    expect(written.stderr).toBe(`instrument app: ${APP_SETUP_IS_THE_CHATS}\n`);
-    expect(await readAppGuide(slug)).toBe(guide);
+    expect(written.exitCode).toBe(0);
+    const added = `${(guide ?? "").trimEnd()}\n\nHow the service works.`;
+    expect((await readAppGuide(slug))?.trimEnd()).toBe(added);
+
+    // Handed back whole with more in it, it is written as given.
+    await app("task", ["guide", "task-guide"], { stdin: `${added}\nMore.` });
+    expect((await readAppGuide(slug))?.trimEnd()).toBe(`${added}\nMore.`);
   });
 
   it("reads the account an app names and refuses to name one", async () => {

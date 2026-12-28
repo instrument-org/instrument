@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.evite.com",
+  "signIn": "https://www.evite.com/my-events",
   "category": "life",
   "tier": "listed",
   "rank": 14,

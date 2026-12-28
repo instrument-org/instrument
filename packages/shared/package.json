@@ -37,6 +37,7 @@
     "./skill-mention": "./src/skill-mention.ts",
     "./spreadsheet-colors": "./src/spreadsheet-colors.ts",
     "./strip-markdown": "./src/strip-markdown.ts",
+    "./tally-writes": "./src/tally-writes.ts",
     "./windows-version": "./src/windows-version.ts"
   },
   "scripts": {

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://simplifi.quicken.com",
+  "signIn": "https://simplifi.quicken.com/login",
   "category": "money",
   "aliases": ["quicken", "simplifi"],
   "tier": "listed",

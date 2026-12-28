@@ -59,6 +59,7 @@ import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useContinueSession } from "@/client/hooks/use-continue-session";
+import { useFirstDrawHold } from "@/client/hooks/use-first-draw-hold";
 import { useTurnSettleWindow } from "@/client/hooks/use-turn-settle-window";
 import {
   itemsOf,
@@ -130,7 +131,7 @@ import {
 } from "../computer-picker";
 import { type WorkspaceDevice } from "../settings/computers-section";
 import {
-  isAsleepAWhile,
+  useAsleepAWhile,
   keptHereBy,
   onlyHereName,
   onlyHereNote,
@@ -139,7 +140,6 @@ import {
   useTurnElsewhere,
 } from "../transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { getSharedNow } from "@/client/lib/relative-time";
 import { ModelPicker } from "../model-picker";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
@@ -160,7 +160,6 @@ import {
   useMessageScroller,
   useMessageScrollerScrollable,
 } from "../ui/message-scroller";
-import { Spinner } from "../ui/spinner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
 import { useMessageCardEdits } from "@/client/hooks/use-message-card-edits";
@@ -173,7 +172,7 @@ import {
   MessageCardSendsContext,
   messageCardKey,
 } from "../message-card-sends";
-import { LeftOpenLine } from "../transcript/left-open-line";
+import { LeftOpenLine, leftOpenOptions } from "../transcript/left-open-line";
 import {
   closeEditAtom,
   editingMessagesAtom,
@@ -197,6 +196,8 @@ import { ChatSeparatorRow } from "../chat-separator";
 import { setArchived, trashChat } from "../window/chat-actions";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { askChatHead } from "../window/chat-head-requests";
+import { ChatLoading } from "../window/chat-loading";
+import { useChatTasks } from "../window/child-tasks-query";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -601,7 +602,7 @@ export function ChatConversation({
   );
   // What the person might send next, offered under the chat's last reply
   // once the chat is at rest.
-  const { data: nextMessages } = useQuery(
+  const { data: nextMessages, isPending: isNextPending } = useQuery(
     rpcClient.workspace.chats.live.nextMessages.experimental_liveOptions({
       input: { id },
     }),
@@ -693,7 +694,22 @@ export function ChatConversation({
     }
   }, [isSentStored]);
   const messageError = messagesQuery.error;
-  const isLoadingMessages = messagesQuery.isLoading;
+  // What stands under a chat's last reply (its suggested next messages, the
+  // line reopening its tabs, the cards over the reply box) would push it up by
+  // coming a moment later, and a finished task reads as starting until the
+  // chat's tasks are in.
+  const { isPending: isLeftOpenPending } = useQuery(leftOpenOptions(chatId));
+  const { isPending: isTasksPending } = useChatTasks(chatId);
+  const isHeldForRest = useFirstDrawHold({
+    applies: sentPrompt === undefined,
+    isAnswered:
+      !isLeftOpenPending &&
+      !isNextPending &&
+      !isTasksPending &&
+      questionDock.isAnswered,
+    isReady: messagesQuery.data !== undefined,
+  });
+  const isLoadingMessages = messagesQuery.isLoading || isHeldForRest;
   const refetch = messagesQuery.refetch;
 
   // The live session takes over following the transcript as soon as it reports
@@ -991,7 +1007,7 @@ export function ChatConversation({
     (device) => device.device === turnElsewhere?.device,
   );
   const elsewhereName = lineNameOf(turnElsewhere?.device ?? "", computerChoice);
-  const isElsewhereAsleep = isAsleepAWhile(elsewhereComputer, getSharedNow());
+  const isElsewhereAsleep = useAsleepAWhile(elsewhereComputer);
   // The message under way, which a pick in the computer menu moves.
   const runsOnNow =
     turnElsewhere?.status === "waiting" ||
@@ -1419,6 +1435,11 @@ export function ChatConversation({
     preferences?.suggestNextMessage !== false
       ? (nextMessages ?? NO_NEXT_STEPS)
       : NO_NEXT_STEPS;
+  // The suggestions the chat opened with, which are drawn as they stand.
+  const [openedWith, setOpenedWith] = useState<readonly string[]>();
+  if (openedWith === undefined && nextMessages !== undefined) {
+    setOpenedWith(nextMessages);
+  }
   const firstNextStep = nextSteps[0];
   /**
    * Sends a suggested message as the person's own, or the one a card's
@@ -2055,6 +2076,7 @@ export function ChatConversation({
   const nextStepsShown = {
     isBoxEmpty,
     isChordHere: isNextStepChordHere,
+    isStill: nextSteps === openedWith,
     lines: nextSteps,
     onSend: pressNextStep,
   };
@@ -2140,12 +2162,7 @@ export function ChatConversation({
                       text={sentPrompt}
                     />
                   ) : isLoadingMessages ? (
-                    <div className="flex animate-in justify-center py-4 opacity-0 duration-150 fade-in-0 [animation-delay:500ms] [animation-fill-mode:forwards]">
-                      <Spinner
-                        className="size-4 text-muted-foreground"
-                        delay={0}
-                      />
-                    </div>
+                    <ChatLoading />
                   ) : messageError ? (
                     <Alert className="mt-4" variant="warning">
                       <AlertTitle>Couldn’t load the messages</AlertTitle>

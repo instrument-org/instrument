@@ -8,6 +8,158 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.adidas.com",
+  "signIn": "https://www.adidas.com/us/account-login",
+  "addresses": [
+    "https://www.adidas.ae",
+    "https://www.adidas.at",
+    "https://www.adidas.com.au",
+    "https://www.adidas.be",
+    "https://www.adidas.com.br",
+    "https://www.adidas.ca",
+    "https://www.adidas.ch",
+    "https://www.adidas.cz",
+    "https://www.adidas.de",
+    "https://www.adidas.dk",
+    "https://www.adidas.es",
+    "https://www.adidas.fi",
+    "https://www.adidas.fr",
+    "https://www.adidas.co.uk",
+    "https://www.adidas.com.hk",
+    "https://www.adidas.ie",
+    "https://www.adidas.co.in",
+    "https://www.adidas.it",
+    "https://www.adidas.jp",
+    "https://www.adidas.co.kr",
+    "https://www.adidas.mx",
+    "https://www.adidas.nl",
+    "https://www.adidas.no",
+    "https://www.adidas.co.nz",
+    "https://www.adidas.pl",
+    "https://www.adidas.pt",
+    "https://www.adidas.se",
+    "https://www.adidas.com.sg",
+    "https://www.adidas.com.tr",
+    "https://www.adidas.co.za"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.adidas.ae"
+    },
+    "AT": {
+      "home": "https://www.adidas.at",
+      "signIn": "https://www.adidas.at/account-login"
+    },
+    "AU": {
+      "home": "https://www.adidas.com.au",
+      "signIn": "https://www.adidas.com.au/account-login"
+    },
+    "BE": {
+      "home": "https://www.adidas.be",
+      "signIn": "https://www.adidas.be/nl/account-login"
+    },
+    "BR": {
+      "home": "https://www.adidas.com.br",
+      "signIn": "https://www.adidas.com.br/account-login"
+    },
+    "CA": {
+      "home": "https://www.adidas.ca",
+      "signIn": "https://www.adidas.ca/en/account-login"
+    },
+    "CH": {
+      "home": "https://www.adidas.ch",
+      "signIn": "https://www.adidas.ch/de/account-login"
+    },
+    "CZ": {
+      "home": "https://www.adidas.cz",
+      "signIn": "https://www.adidas.cz/account-login"
+    },
+    "DE": {
+      "home": "https://www.adidas.de",
+      "signIn": "https://www.adidas.de/account-login"
+    },
+    "DK": {
+      "home": "https://www.adidas.dk",
+      "signIn": "https://www.adidas.dk/account-login"
+    },
+    "ES": {
+      "home": "https://www.adidas.es",
+      "signIn": "https://www.adidas.es/account-login"
+    },
+    "FI": {
+      "home": "https://www.adidas.fi",
+      "signIn": "https://www.adidas.fi/account-login"
+    },
+    "FR": {
+      "home": "https://www.adidas.fr",
+      "signIn": "https://www.adidas.fr/account-login"
+    },
+    "GB": {
+      "home": "https://www.adidas.co.uk",
+      "signIn": "https://www.adidas.co.uk/account-login"
+    },
+    "HK": {
+      "home": "https://www.adidas.com.hk"
+    },
+    "IE": {
+      "home": "https://www.adidas.ie",
+      "signIn": "https://www.adidas.ie/account-login"
+    },
+    "IN": {
+      "home": "https://www.adidas.co.in",
+      "signIn": "https://www.adidas.co.in/account-login"
+    },
+    "IT": {
+      "home": "https://www.adidas.it",
+      "signIn": "https://www.adidas.it/account-login"
+    },
+    "JP": {
+      "home": "https://www.adidas.jp",
+      "signIn": "https://www.adidas.jp/account-login"
+    },
+    "KR": {
+      "home": "https://www.adidas.co.kr",
+      "signIn": "https://www.adidas.co.kr/account-login"
+    },
+    "MX": {
+      "home": "https://www.adidas.mx",
+      "signIn": "https://www.adidas.mx/account-login"
+    },
+    "NL": {
+      "home": "https://www.adidas.nl",
+      "signIn": "https://www.adidas.nl/account-login"
+    },
+    "NO": {
+      "home": "https://www.adidas.no",
+      "signIn": "https://www.adidas.no/account-login"
+    },
+    "NZ": {
+      "home": "https://www.adidas.co.nz",
+      "signIn": "https://www.adidas.co.nz/account-login"
+    },
+    "PL": {
+      "home": "https://www.adidas.pl",
+      "signIn": "https://www.adidas.pl/account-login"
+    },
+    "PT": {
+      "home": "https://www.adidas.pt",
+      "signIn": "https://www.adidas.pt/account-login"
+    },
+    "SE": {
+      "home": "https://www.adidas.se",
+      "signIn": "https://www.adidas.se/account-login"
+    },
+    "SG": {
+      "home": "https://www.adidas.com.sg",
+      "signIn": "https://www.adidas.com.sg/account-login"
+    },
+    "TR": {
+      "home": "https://www.adidas.com.tr",
+      "signIn": "https://www.adidas.com.tr/tr/account-login"
+    },
+    "ZA": {
+      "home": "https://www.adidas.co.za"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "rank": 62,

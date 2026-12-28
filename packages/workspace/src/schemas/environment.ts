@@ -35,6 +35,12 @@ export const EnvironmentSchema = z.object({
   outputFolder: z.string(),
   /** `process.platform`, which decides the shell guidance a computer gets. */
   platform: z.string(),
+  /**
+   * The country the computer's region setting names, by its two-letter code;
+   * empty when it names none or is not shared. Absent on a baseline written before it was
+   * told, which counts as empty.
+   */
+  region: z.string().optional(),
   timeZone: z.string(),
   /**
    * The video model Settings names and the options `generate_video` takes for

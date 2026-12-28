@@ -19,7 +19,11 @@ import { TabIdSchema, TabsModelSchema } from "@/shared/tabs";
 import { z } from "zod";
 
 import { agentCloseOnList } from "./agent-tab-closes";
-import { createKeptStateStore, rewriteFolderAddresses } from "./kept-state";
+import {
+  createKeptStateStore,
+  rewriteFolderAddresses,
+  STANDING_WRITES_APART_MS,
+} from "./kept-state";
 
 let dir: string;
 
@@ -718,6 +722,42 @@ describe("writing a beat later", () => {
         '{"a":1,"b":[2]}\n',
       );
     });
+  });
+
+  it("waits longer to write only where a tab stands, and no longer once another change comes", async () => {
+    const store = createKeptStateStore(() => dir);
+    const standing = (value: number) => {
+      store.set("layout", "a", value, { isStanding: true });
+    };
+    vi.useFakeTimers();
+    const write = vi.spyOn(fs.promises, "writeFile");
+    standing(1);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.waitFor(() => {
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    for (let value = 2; value < 20; value += 1) {
+      standing(value);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(write).toHaveBeenCalledTimes(1);
+
+    store.set("layout", "b", "a tab opened");
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.waitFor(() => {
+      expect(write).toHaveBeenCalledTimes(2);
+    });
+
+    standing(20);
+    await vi.advanceTimersByTimeAsync(STANDING_WRITES_APART_MS);
+    await vi.waitFor(() => {
+      expect(write).toHaveBeenCalledTimes(3);
+    });
+    write.mockRestore();
+    vi.useRealTimers();
+    await settled();
+    expect(read("layout.json")).toEqual({ a: 20, b: "a tab opened" });
   });
 
   it("never lands a write over one made after it", async () => {

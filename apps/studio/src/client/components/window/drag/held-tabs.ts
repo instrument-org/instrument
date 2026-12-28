@@ -9,7 +9,11 @@ import { matchScreen } from "@/shared/window/window-href";
 import { windowApi } from "@/shared/window-api";
 import { expandHomePath } from "@instrument-org/shared";
 
-import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
+import {
+  type GroupLayout,
+  groupLayoutOf,
+  type WindowTabs,
+} from "@/shared/window/tab-model";
 import { type DroppedFile, type Held } from "./types";
 
 /** The files a drop carries, by path, folders told from files. */
@@ -114,6 +118,7 @@ export function opensOf(held: Held): { id: string; opens: Opens }[] {
     case "group":
     case "rows":
     case "section":
+    case "side":
     case "tab":
     case "well": {
       return [];
@@ -172,10 +177,20 @@ export function heldKeysOf(held: Held): string[] {
     case "group":
     case "rows":
     case "section":
+    case "side":
     case "well": {
       return [];
     }
   }
+}
+
+/** The tabs of a split's side held, in strip order, and the one up there; none once its group is one side. */
+export function tabsOfHeldSide(
+  held: Extract<Held, { kind: "side" }>,
+  { sides }: GroupLayout,
+): { front: string | undefined; tabs: readonly WindowTab[] } {
+  const side = sides.length === 2 ? sides[held.side] : undefined;
+  return { front: side?.up, tabs: side?.tabs ?? [] };
 }
 
 /**

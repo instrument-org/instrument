@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useNow } from "@/client/hooks/use-now";
+
+const MINUTE_MS = 60_000;
 
 /**
  * The clock a list reads its "how long ago" and its day heads from, ticking
@@ -6,14 +8,5 @@ import { useEffect, useState } from "react";
  * the same moment and the list is re-read on the tick rather than per row.
  */
 export function useMinuteClock(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 60_000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
+  return new Date(useNow(MINUTE_MS));
 }

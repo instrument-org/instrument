@@ -1,7 +1,6 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
-import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { type OpenTarget } from "@/shared/open-target";
 import {
   keepMiddleButtonFromScrolling,
@@ -296,6 +295,7 @@ function splitFirstWord(
 export function ChipButton({
   className,
   onActivate,
+  tabIndex = 0,
   ...props
 }: Omit<React.ComponentProps<"span">, "onClick" | "onKeyDown" | "role"> & {
   onActivate: (event: {
@@ -317,7 +317,7 @@ export function ChipButton({
         }
       }}
       role="button"
-      tabIndex={0}
+      tabIndex={tabIndex}
     />
   );
 }
@@ -949,6 +949,10 @@ function MailLink({
  * this session to have none draws none at once: a transcript naming one host
  * repeatedly is the ordinary case, and each render after the first would
  * otherwise hold the width of an icon about to be taken away again.
+ *
+ * Shown the moment it loads, with no fade: main answers nearly every one from
+ * its copy on disk, and a fade makes a gap of a few frames into a motion beside
+ * every link of a chat being opened.
  */
 export function SiteIcon({
   className,
@@ -959,11 +963,6 @@ export function SiteIcon({
 }) {
   const isIconless = useIsIconlessThisSession(href);
   const src = useFaviconUrl(href);
-  const {
-    attach,
-    className: arrivalClassName,
-    onLoad: arrived,
-  } = useImageArrival(src, "icon");
 
   if (isIconless) {
     return null;
@@ -982,14 +981,11 @@ export function SiteIcon({
       className={cn(
         "my-0! size-4 shrink-0 rounded-xs align-middle",
         FAVICON_SCHEME_CLASS_NAME,
-        arrivalClassName,
         className,
       )}
       onError={() => {
         markIconlessThisSession(href);
       }}
-      onLoad={arrived}
-      ref={attach}
       src={src}
     />
   );

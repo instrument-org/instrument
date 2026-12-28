@@ -119,6 +119,23 @@ describe("environmentChange", () => {
   });
 });
 
+describe("the region setting", () => {
+  it("tells a chat from before it was told, once", () => {
+    expect(environmentChange(MAC, { ...MAC, region: "PT" })).toEqual({
+      region: "PT",
+    });
+    const portugal = { ...MAC, region: "PT" };
+    expect(environmentChange(portugal, { ...portugal })).toBeUndefined();
+  });
+
+  it("is nothing to tell where there is none, unless there was", () => {
+    expect(environmentChange(MAC, { ...MAC, region: "" })).toBeUndefined();
+    expect(
+      environmentChange({ ...MAC, region: "PT" }, { ...MAC, region: "" }),
+    ).toEqual({ region: "" });
+  });
+});
+
 describe("lastToldEnvironment", () => {
   it("lays every note since the baseline over what it recorded, in order", () => {
     const messages = [

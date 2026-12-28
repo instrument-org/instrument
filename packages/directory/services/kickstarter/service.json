@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.kickstarter.com",
+  "signIn": "https://www.kickstarter.com/profile/backings",
   "category": "shopping",
   "tier": "listed",
   "rank": 100,

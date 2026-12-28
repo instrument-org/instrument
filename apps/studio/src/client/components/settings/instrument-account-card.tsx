@@ -1,4 +1,3 @@
-import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { LineBrandIconGlyph } from "@/client/components/brand-icon";
 import {
@@ -7,9 +6,13 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
+import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { useOfferCopy } from "@/client/hooks/use-offer-copy";
 import { useLiveUser } from "@/client/hooks/use-live-user";
+import { modelsHeldBack } from "@/client/lib/billing";
+import { showConnectToast } from "@/client/lib/connect-toast";
+import { takePlanStep } from "@/client/lib/take-plan-step";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -17,8 +20,9 @@ import { useQuery } from "@tanstack/react-query";
 /**
  * Instrument, the first row of the subscriptions. Signed out it offers an
  * account, since Providers is where people look for a way to get AI working,
- * and its button is the page's one teal one; signed in it names the account
- * and its plan, and the account itself is managed on the Account page. It
+ * and its button is the page's one teal one, which goes straight to Google;
+ * signed in it names the account and its plan, or offers the trial or the
+ * plans to one with neither, and the account itself is managed on the Account page. It
  * has no more menu: Instrument can't be disabled, only signed out of.
  */
 export function InstrumentAccountCard() {
@@ -27,6 +31,18 @@ export function InstrumentAccountCard() {
   );
   const { data: user } = useLiveUser();
   const offerCopy = useOfferCopy({ enabled: hasToken === false });
+  const google = useInstrumentConnect();
+
+  // The app-wide dialog waits on the browser and the window says a sign-in
+  // that went through; only one that didn't is this row's to say.
+  const signIn = async () => {
+    const result = await google.start({
+      purpose: offerCopy.isTrial ? "trial" : "models",
+    });
+    if (result && result.outcome.kind !== "ready") {
+      showConnectToast(result, "instrument", () => void signIn());
+    }
+  };
 
   if (hasToken === undefined) {
     return null;
@@ -52,20 +68,21 @@ export function InstrumentAccountCard() {
       }
     >
       {hasToken ? (
-        <Button
-          onClick={() => {
-            openSettings({ tab: "Account" });
-          }}
-          size="sm"
-        >
-          Account
-        </Button>
+        <>
+          <Button
+            onClick={() => {
+              openSettings({ tab: "Account" });
+            }}
+            size="sm"
+          >
+            Account
+          </Button>
+          <PlanStepButton />
+        </>
       ) : (
         <Button
           onClick={() => {
-            openLogin({ instrumentOnly: true }, () => {
-              openSettings({ tab: "Providers" });
-            });
+            void signIn();
           }}
           size="sm"
           variant="brand"
@@ -74,6 +91,26 @@ export function InstrumentAccountCard() {
         </Button>
       )}
     </SettingsRow>
+  );
+}
+
+/** Starts the trial, or chooses a plan, for an account that has neither. */
+function PlanStepButton() {
+  const { data: status } = useBillingStatus();
+  const action = modelsHeldBack(status, new Date())?.action;
+  if (action?.kind !== "start-trial" && action?.kind !== "choose-plan") {
+    return null;
+  }
+  return (
+    <Button
+      onClick={() => {
+        takePlanStep(action);
+      }}
+      size="sm"
+      variant={action.kind === "start-trial" ? "brand" : "default"}
+    >
+      {action.label}
+    </Button>
   );
 }
 

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sporcle.com",
+  "signIn": "https://www.sporcle.com/login/",
   "category": "games",
   "tier": "listed",
   "rank": 24,

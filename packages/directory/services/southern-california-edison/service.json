@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sce.com",
+  "signIn": "https://www.sce.com/mysce/myaccount",
   "category": "home",
   "aliases": ["sce", "edison"],
   "tier": "listed",

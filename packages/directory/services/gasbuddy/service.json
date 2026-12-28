@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.gasbuddy.com",
+  "signIn": "https://www.gasbuddy.com/account/savings",
   "category": "cars",
   "aliases": ["gas buddy"],
   "tier": "listed",

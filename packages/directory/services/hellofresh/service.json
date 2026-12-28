@@ -8,6 +8,91 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hellofresh.com",
+  "signIn": "https://www.hellofresh.com/login",
+  "addresses": [
+    "https://www.hellofresh.at",
+    "https://www.hellofresh.com.au",
+    "https://www.hellofresh.be",
+    "https://www.hellofresh.ca",
+    "https://www.hellofresh.ch",
+    "https://www.hellofresh.de",
+    "https://www.hellofresh.dk",
+    "https://www.hellofresh.es",
+    "https://www.hellofresh.fr",
+    "https://www.hellofresh.co.uk",
+    "https://www.hellofresh.ie",
+    "https://www.hellofresh.it",
+    "https://www.hellofresh.nl",
+    "https://www.hellofresh.no",
+    "https://www.hellofresh.co.nz",
+    "https://www.hellofresh.se"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.hellofresh.at",
+      "signIn": "https://www.hellofresh.at/login"
+    },
+    "AU": {
+      "home": "https://www.hellofresh.com.au",
+      "signIn": "https://www.hellofresh.com.au/login"
+    },
+    "BE": {
+      "home": "https://www.hellofresh.be",
+      "signIn": "https://www.hellofresh.be/login"
+    },
+    "CA": {
+      "home": "https://www.hellofresh.ca",
+      "signIn": "https://www.hellofresh.ca/login"
+    },
+    "CH": {
+      "home": "https://www.hellofresh.ch",
+      "signIn": "https://www.hellofresh.ch/login"
+    },
+    "DE": {
+      "home": "https://www.hellofresh.de",
+      "signIn": "https://www.hellofresh.de/login"
+    },
+    "DK": {
+      "home": "https://www.hellofresh.dk",
+      "signIn": "https://www.hellofresh.dk/login"
+    },
+    "ES": {
+      "home": "https://www.hellofresh.es",
+      "signIn": "https://www.hellofresh.es/login"
+    },
+    "FR": {
+      "home": "https://www.hellofresh.fr",
+      "signIn": "https://www.hellofresh.fr/login"
+    },
+    "GB": {
+      "home": "https://www.hellofresh.co.uk",
+      "signIn": "https://www.hellofresh.co.uk/login"
+    },
+    "IE": {
+      "home": "https://www.hellofresh.ie",
+      "signIn": "https://www.hellofresh.ie/login"
+    },
+    "IT": {
+      "home": "https://www.hellofresh.it",
+      "signIn": "https://www.hellofresh.it/login"
+    },
+    "NL": {
+      "home": "https://www.hellofresh.nl",
+      "signIn": "https://www.hellofresh.nl/login"
+    },
+    "NO": {
+      "home": "https://www.hellofresh.no",
+      "signIn": "https://www.hellofresh.no/login"
+    },
+    "NZ": {
+      "home": "https://www.hellofresh.co.nz",
+      "signIn": "https://www.hellofresh.co.nz/login"
+    },
+    "SE": {
+      "home": "https://www.hellofresh.se",
+      "signIn": "https://www.hellofresh.se/login"
+    }
+  },
   "category": "food",
   "tier": "listed",
   "rank": 21,

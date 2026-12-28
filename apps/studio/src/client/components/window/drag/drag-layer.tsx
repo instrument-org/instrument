@@ -17,11 +17,13 @@ import { useTabTitle } from "../tab-title";
 import { type TabGroup } from "../tab-groups";
 import { useWindowTabs } from "../window-tabs";
 import { ownLinkInAir } from "./content-drag";
-import { heldTabsOf } from "./held-tabs";
+import { liftedSideAtom, ridesAsPicture } from "./held-side";
+import { heldTabsOf, tabsOfHeldSide } from "./held-tabs";
 import { type Rect } from "./landing";
 import { type Drag, dragAtom, dragPoint, useDragFrame } from "./session";
 import { DROP_LOOK, HELD_LOOK } from "./tone";
 import { outcomeOf } from "./letting-go";
+import { type Held } from "./types";
 import { isPulledFree } from "./use-sidebar-drag";
 
 /** How far left of the pointer a chip's mark stands, and above it the chip's top, at most. */
@@ -42,8 +44,8 @@ const PULL_FREE_MS = 180;
 /**
  * What a drag draws over the window that nothing else draws, and only once
  * the pointer is where letting go would land: a side's tab bar with a line
- * after its last tab, the half a split takes, or a new tab lit, with a line
- * down the group's outer edge where the pointer reached it; the line in a strip's gap, or in Favorites', and
+ * after its last tab, or a new tab lit; the half a split takes, in a row
+ * too narrow to show it open; the line in a strip's gap, or in Favorites', and
  * the tab or the row of Favorites what is held goes into, ringed; and at the
  * pointer, what is held raised with a line under it saying what letting go
  * does. Only a tab's own strip, which stands the tab at the pointer among
@@ -67,9 +69,11 @@ export function DragLayer({
   // A page's middle that opens a link held as a new tab lights nothing:
   // only the pointer says so.
   const row = landing?.kind === "side" ? landing.row : undefined;
+  // A side standing aside shows the place itself (`GroupSides`).
+  const showsSlot = landing?.kind === "side" && landing.slot !== undefined;
   const lit =
     row?.lit ??
-    ((landing?.kind === "side" && !landing.isMiddle) ||
+    ((landing?.kind === "side" && !landing.isMiddle && !showsSlot) ||
     landing?.kind === "newTab"
       ? landing.lit
       : undefined);
@@ -80,8 +84,6 @@ export function DragLayer({
   } else if (!drag && shown) {
     setShown(undefined);
   }
-  // Nothing in the group is drawn again while something is held over it:
-  // the page stays as it is, and only this layer shows where it would land.
   // A section of the side panel is held in the panel itself (`PanelSections`).
   if (!drag || drag.held.kind === "section") {
     return null;
@@ -95,9 +97,7 @@ export function DragLayer({
   const line =
     landing?.kind === "strip" || landing?.kind === "favorite"
       ? landing.line
-      : landing?.kind === "side"
-        ? (landing.edge ?? row?.line)
-        : undefined;
+      : row?.line;
   return (
     <div
       aria-hidden
@@ -122,14 +122,7 @@ export function DragLayer({
           }}
         />
       )}
-      {line && (
-        <DropLine
-          key={
-            landing?.kind === "side" && landing.edge ? "edge" : landing?.kind
-          }
-          line={line}
-        />
-      )}
+      {line && <DropLine key={landing?.kind} line={line} />}
       {ringed && (
         <div
           className={cn(
@@ -157,9 +150,8 @@ export function DragLayer({
 }
 
 /**
- * The one line a drop draws: in a strip's gap, between Favorites' rows, or
- * down a group's outer edge, as the bookmarks bar draws its own
- * (`BarDropLine`), gliding from gap to gap in 90ms rather than jumping.
+ * The one line a drop draws: in a strip's gap or between Favorites' rows, as
+ * the bookmarks bar draws its own (`BarDropLine`), gliding from gap to gap in 90ms rather than jumping.
  */
 function DropLine({ line }: { line: Rect }) {
   return (
@@ -196,6 +188,7 @@ function AtPointer({
   projects: readonly Project[];
 }) {
   const { layoutOf } = useWindowTabs();
+  const lifted = useAtomValue(liftedSideAtom);
   const ref = useRef<HTMLDivElement>(null);
   const mode = useRef<string>(undefined);
   const gliding = useRef<number>(undefined);
@@ -211,8 +204,18 @@ function AtPointer({
   // window main shows its picture. The system's drag shows its own, so
   // under it goes only the line; this window's own link shows none
   // (`startLinkDrag`), so it rides here as a piece of the window does.
+  // A split's side rides as a picture of itself over the split
+  // and past the window's edge (`SidePicture`), and as a chip elsewhere,
+  // once that picture is taken.
+  const isPicture =
+    held.kind === "side" &&
+    (lifted?.phase === "taking" ||
+      ridesAsPicture(lifted, landing) ||
+      (landing?.kind === "window" && lifted?.isCarriedOutside === true));
   const isShown =
-    !drag.isOff && !(landing?.kind === "strip" && landing.line === undefined);
+    !isPicture &&
+    !drag.isOff &&
+    !(landing?.kind === "strip" && landing.line === undefined);
   const isOwnLink = drag.input === "native" && ownLinkInAir() !== undefined;
   const isNative = drag.input === "native" && !isOwnLink;
   const isDocked = isGroup && landing?.kind === "sidebar";
@@ -491,7 +494,7 @@ function WindowPicture({
   );
 }
 
-/** A held tab's (a whole group's tab up), files' or link's mark and name, files saying how many more go with the first. */
+/** A held tab's (a whole group's or a split's side's tab up), files' or link's mark and name, files and a side saying how many more go with the first. */
 function HeldChip({
   chatTitles,
   drag,
@@ -532,10 +535,20 @@ function HeldChip({
       </>
     );
   }
+  /** A split's side's tabs, the one up first, which names them. */
+  const sideTabsOf = (side: Extract<Held, { kind: "side" }>) => {
+    const { front, tabs: own } = tabsOfHeldSide(side, layoutOf(side.group));
+    return [
+      ...own.filter((tab) => tab.id === front),
+      ...own.filter((tab) => tab.id !== front),
+    ];
+  };
   const tabs =
     held.kind === "group"
       ? upTabOf(held.group, held.half)
-      : heldTabsOf(held, allTabs);
+      : held.kind === "side"
+        ? sideTabsOf(held)
+        : heldTabsOf(held, allTabs);
   const [first] = tabs;
   if (!first) {
     return held.kind === "files" ? (

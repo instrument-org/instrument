@@ -8,6 +8,136 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.expedia.com",
+  "signIn": "https://www.expedia.com/login",
+  "addresses": [
+    "https://www.expedia.ae",
+    "https://www.expedia.at",
+    "https://www.expedia.com.au",
+    "https://www.expedia.be",
+    "https://www.expedia.com.br",
+    "https://www.expedia.ca",
+    "https://www.expedia.ch",
+    "https://www.expedia.de",
+    "https://www.expedia.dk",
+    "https://www.expedia.es",
+    "https://www.expedia.fi",
+    "https://www.expedia.fr",
+    "https://www.expedia.co.uk",
+    "https://www.expedia.com.hk",
+    "https://www.expedia.ie",
+    "https://www.expedia.co.in",
+    "https://www.expedia.it",
+    "https://www.expedia.co.jp",
+    "https://www.expedia.co.kr",
+    "https://www.expedia.mx",
+    "https://www.expedia.nl",
+    "https://www.expedia.no",
+    "https://www.expedia.co.nz",
+    "https://www.expedia.se",
+    "https://www.expedia.com.sg"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.expedia.ae",
+      "signIn": "https://www.expedia.ae/login"
+    },
+    "AT": {
+      "home": "https://www.expedia.at",
+      "signIn": "https://www.expedia.at/login"
+    },
+    "AU": {
+      "home": "https://www.expedia.com.au",
+      "signIn": "https://www.expedia.com.au/login"
+    },
+    "BE": {
+      "home": "https://www.expedia.be",
+      "signIn": "https://www.expedia.be/login"
+    },
+    "BR": {
+      "home": "https://www.expedia.com.br",
+      "signIn": "https://www.expedia.com.br/login"
+    },
+    "CA": {
+      "home": "https://www.expedia.ca",
+      "signIn": "https://www.expedia.ca/login"
+    },
+    "CH": {
+      "home": "https://www.expedia.ch",
+      "signIn": "https://www.expedia.ch/login"
+    },
+    "DE": {
+      "home": "https://www.expedia.de",
+      "signIn": "https://www.expedia.de/login"
+    },
+    "DK": {
+      "home": "https://www.expedia.dk",
+      "signIn": "https://www.expedia.dk/login"
+    },
+    "ES": {
+      "home": "https://www.expedia.es",
+      "signIn": "https://www.expedia.es/login"
+    },
+    "FI": {
+      "home": "https://www.expedia.fi",
+      "signIn": "https://www.expedia.fi/login"
+    },
+    "FR": {
+      "home": "https://www.expedia.fr",
+      "signIn": "https://www.expedia.fr/login"
+    },
+    "GB": {
+      "home": "https://www.expedia.co.uk",
+      "signIn": "https://www.expedia.co.uk/login"
+    },
+    "HK": {
+      "home": "https://www.expedia.com.hk",
+      "signIn": "https://www.expedia.com.hk/login"
+    },
+    "IE": {
+      "home": "https://www.expedia.ie",
+      "signIn": "https://www.expedia.ie/login"
+    },
+    "IN": {
+      "home": "https://www.expedia.co.in",
+      "signIn": "https://www.expedia.co.in/login"
+    },
+    "IT": {
+      "home": "https://www.expedia.it",
+      "signIn": "https://www.expedia.it/login"
+    },
+    "JP": {
+      "home": "https://www.expedia.co.jp",
+      "signIn": "https://www.expedia.co.jp/login"
+    },
+    "KR": {
+      "home": "https://www.expedia.co.kr",
+      "signIn": "https://www.expedia.co.kr/login"
+    },
+    "MX": {
+      "home": "https://www.expedia.mx",
+      "signIn": "https://www.expedia.mx/login"
+    },
+    "NL": {
+      "home": "https://www.expedia.nl",
+      "signIn": "https://www.expedia.nl/login"
+    },
+    "NO": {
+      "home": "https://www.expedia.no",
+      "signIn": "https://www.expedia.no/login"
+    },
+    "NZ": {
+      "home": "https://www.expedia.co.nz",
+      "signIn": "https://www.expedia.co.nz/login"
+    },
+    "SE": {
+      "home": "https://www.expedia.se",
+      "signIn": "https://www.expedia.se/login"
+    },
+    "SG": {
+      "home": "https://www.expedia.com.sg",
+      "signIn": "https://www.expedia.com.sg/login"
+    }
+  },
   "category": "travel",
   "tier": "listed",
   "rank": 12,

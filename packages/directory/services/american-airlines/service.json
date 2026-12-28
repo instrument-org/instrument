@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.aa.com",
+  "signIn": "https://www.aa.com/loyalty/login",
   "category": "travel",
   "aliases": ["aa", "american", "aadvantage"],
   "tier": "listed",

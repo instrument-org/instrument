@@ -5,13 +5,14 @@ import {
   forgetUnlistedPictures,
   sweepPictures,
 } from "@/electron-main/windows/closed-pictures";
+import { pictureOf } from "@/electron-main/windows/tab-picture";
 import { readPictures } from "@/electron-main/windows/tab-pictures";
 import {
   keepWindowPictures,
   takePagePicture,
   takeWindowPictures,
 } from "@/electron-main/windows/take-pictures";
-import { webContents } from "electron";
+import { BrowserWindow, webContents } from "electron";
 import { z } from "zod";
 
 const RectSchema = z.object({
@@ -47,6 +48,12 @@ export const tabPictures = {
   keep: base
     .input(z.object({ id: z.number() }))
     .handler(({ input }) => keepWindowPictures(input.id)),
+  /** A picture of a part of the window that asks, in its CSS px, as an address an image can load, kept nowhere. */
+  ofPart: base.input(RectSchema).handler(async ({ context, input }) => {
+    const contents = webContents.fromId(context.webContentsId);
+    const window = contents && BrowserWindow.fromWebContents(contents);
+    return window ? pictureOf(window, input) : null;
+  }),
   read: base
     .input(
       z.object({

@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.okx.com",
-  "signIn": "https://app.okx.com/en-us/account/login",
+  "signIn": "https://app.okx.com/account/login",
   "category": "money",
   "tier": "listed",
   "examples": [

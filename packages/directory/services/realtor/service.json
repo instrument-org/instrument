@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.realtor.com",
+  "signIn": "https://www.realtor.com/myaccount",
   "category": "home",
   "aliases": ["realtor"],
   "tier": "listed",

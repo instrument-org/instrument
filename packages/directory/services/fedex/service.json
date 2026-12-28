@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.fedex.com",
+  "signIn": "https://www.fedex.com/secure-login/",
   "category": "home",
   "aliases": ["fedex ground", "fedex express"],
   "tier": "listed",

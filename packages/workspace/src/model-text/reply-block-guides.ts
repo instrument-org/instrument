@@ -15,6 +15,7 @@ import {
   type ReplyBlockName,
   type ReplyBlockSetting,
 } from "../lib/reply-blocks";
+import { CHATS_COMMAND } from "./commands/chats-command";
 
 /**
  * What the system prompt tells the agent about each reply block: when to
@@ -96,7 +97,7 @@ const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
       Thanks,
       Sam
     `,
-    more: `\`message\` is ${oneOf(settingValues(AGENT_MESSAGE_LANGUAGE, "message"))}; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for work set up as its own chat, or for a prompt for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.`,
+    more: `\`message\` is ${oneOf(settingValues(AGENT_MESSAGE_LANGUAGE, "message"))}; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`${CHATS_COMMAND.name} new\`); \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.`,
   },
   [AGENT_TIMELINE_LANGUAGE]: {
     lead: `Dated things told in order (what happened, what is coming, a day's plan), three or more and in the reply itself, go in a \`\`\`${AGENT_TIMELINE_LANGUAGE} fence in place of a list: each line the date or time, a colon, and what happened; a line starting with \`# \` heads a group, such as a day of a trip. Dates that are one detail of something else stay in its sentence or table.`,

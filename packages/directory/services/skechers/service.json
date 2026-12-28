@@ -9,6 +9,130 @@
   "interfaces": [],
   "home": "https://www.skechers.com",
   "signIn": "https://www.skechers.com/login/",
+  "addresses": [
+    "https://www.skechers.at",
+    "https://www.skechers.com.au",
+    "https://www.skechers.be",
+    "https://www.skechers.ca",
+    "https://www.skechers.ch",
+    "https://www.skechers.cz",
+    "https://www.skechers.de",
+    "https://skechers.dk",
+    "https://www.skechers.es",
+    "https://skechers.fi",
+    "https://www.skechers.fr",
+    "https://www.skechers.co.uk",
+    "https://www.skechers.com.hk",
+    "https://www.skechers.ie",
+    "https://www.skechers.in",
+    "https://www.skechers.it",
+    "https://www.skechers.jp",
+    "https://www.skechers.com.mx",
+    "https://www.skechers.nl",
+    "https://skechers.no",
+    "https://www.skechers.co.nz",
+    "https://www.skechers.pl",
+    "https://www.skechers.pt",
+    "https://skechers.se",
+    "https://www.skechers.com.sg",
+    "https://www.skechers.com.tr"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.skechers.at",
+      "signIn": "https://www.skechers.at/login/"
+    },
+    "AU": {
+      "home": "https://www.skechers.com.au"
+    },
+    "BE": {
+      "home": "https://www.skechers.be",
+      "signIn": "https://www.skechers.be/login/"
+    },
+    "CA": {
+      "home": "https://www.skechers.ca"
+    },
+    "CH": {
+      "home": "https://www.skechers.ch",
+      "signIn": "https://www.skechers.ch/login/"
+    },
+    "CZ": {
+      "home": "https://www.skechers.cz",
+      "signIn": "https://www.skechers.cz/login/"
+    },
+    "DE": {
+      "home": "https://www.skechers.de",
+      "signIn": "https://www.skechers.de/login/"
+    },
+    "DK": {
+      "home": "https://skechers.dk"
+    },
+    "ES": {
+      "home": "https://www.skechers.es",
+      "signIn": "https://www.skechers.es/login/"
+    },
+    "FI": {
+      "home": "https://skechers.fi"
+    },
+    "FR": {
+      "home": "https://www.skechers.fr",
+      "signIn": "https://www.skechers.fr/login/"
+    },
+    "GB": {
+      "home": "https://www.skechers.co.uk",
+      "signIn": "https://www.skechers.co.uk/login/"
+    },
+    "HK": {
+      "home": "https://www.skechers.com.hk",
+      "signIn": "https://www.skechers.com.hk/account/login"
+    },
+    "IE": {
+      "home": "https://www.skechers.ie",
+      "signIn": "https://www.skechers.ie/login/"
+    },
+    "IN": {
+      "home": "https://www.skechers.in",
+      "signIn": "https://www.skechers.in/login/"
+    },
+    "IT": {
+      "home": "https://www.skechers.it",
+      "signIn": "https://www.skechers.it/login/"
+    },
+    "JP": {
+      "home": "https://www.skechers.jp",
+      "signIn": "https://www.skechers.jp/login/"
+    },
+    "MX": {
+      "home": "https://www.skechers.com.mx"
+    },
+    "NL": {
+      "home": "https://www.skechers.nl",
+      "signIn": "https://www.skechers.nl/login/"
+    },
+    "NO": {
+      "home": "https://skechers.no"
+    },
+    "NZ": {
+      "home": "https://www.skechers.co.nz"
+    },
+    "PL": {
+      "home": "https://www.skechers.pl",
+      "signIn": "https://www.skechers.pl/login/"
+    },
+    "PT": {
+      "home": "https://www.skechers.pt",
+      "signIn": "https://www.skechers.pt/login/"
+    },
+    "SE": {
+      "home": "https://skechers.se"
+    },
+    "SG": {
+      "home": "https://www.skechers.com.sg"
+    },
+    "TR": {
+      "home": "https://www.skechers.com.tr"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "rank": 63,

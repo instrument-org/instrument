@@ -113,7 +113,7 @@ describe("siteSkillsAt", () => {
           $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
           skills: [
             {
-              description: "Take payments.",
+              description: "Take `card` payments.",
               digest: "sha256:abc",
               name: "payments",
               type: "skill-md",
@@ -126,7 +126,7 @@ describe("siteSkillsAt", () => {
       from: "docs.example",
       skills: [
         {
-          description: "Take payments.",
+          description: "Take card payments.",
           name: "payments",
           source:
             "https://docs.example/.well-known/agent-skills/payments/SKILL.md",

@@ -9,13 +9,14 @@
 //   node mac-studio-host.mjs tunnel --host <ssh-host> [--local-port <port>]
 //   node mac-studio-host.mjs status --host <ssh-host>
 //   node mac-studio-host.mjs reset-vm --base <utm-vm> --vm <utm-vm> --host <ssh-host> [--dir <folder>] [--purpose <words>]
-//   node mac-studio-host.mjs release --host <ssh-host>
+//   node mac-studio-host.mjs release --host <ssh-host> [--keep-running]
 //
 // Every command but status takes the host for the agent session running it
 // (the `claude` process it runs under) in a lock file on this computer,
 // `~/.instrument-test-hosts/<host>.json`, and refuses while another live
 // session holds it. The lock lapses when its session ends or after
-// LOCK_IDLE_MS without a command, and `release` gives it up.
+// LOCK_IDLE_MS without a command. `release` shuts down the VMs the session
+// started with reset-vm, unless given --keep-running, and gives the lock up.
 //
 // `--dir` defaults to $INSTRUMENT_VM_DIR, this computer's folder of base VMs.
 //
@@ -88,7 +89,8 @@ async function main() {
   const command = argv.shift();
   const host = takeFlag("--host");
   if (!host || !HOST_PATTERN.test(host)) fail("Pass --host <ssh-host>.");
-  if (command === "release") return report(releaseHost(host));
+  if (command === "release")
+    return report(await releaseHost(host, takeSwitch("--keep-running")));
   if (command !== "status") holdHost(host, takeFlag("--purpose", command));
   switch (command) {
     case "install-preview": {
@@ -477,17 +479,81 @@ function holdHost(host, purpose) {
       purpose: held?.pid === pid ? held.purpose : purpose,
       since: held?.pid === pid ? held.since : now,
       touched: now,
+      vms: held?.pid === pid ? (held.vms ?? []) : [],
     }),
   );
 }
 
-function releaseHost(host) {
+/** Notes in this session's lock that it is starting `vm`, for `release`. */
+function recordVm(host, vm, mac) {
   const held = readLock(host);
-  if (held && held.pid !== sessionPid() && isAlive(held.pid)) {
+  const others = (held.vms ?? []).filter(({ name }) => name !== vm);
+  writeFileSync(
+    lockPath(host),
+    JSON.stringify({ ...held, vms: [...others, { mac, name: vm }] }),
+  );
+}
+
+/**
+ * Shuts down the VMs this session started, then gives up its lock. The lock
+ * goes last: a session waiting for the host may reset a VM of the same name
+ * seconds later, and a late power-off would stop that one.
+ */
+async function releaseHost(host, keepRunning) {
+  const held = readLock(host);
+  const mine = held?.pid === sessionPid();
+  if (held && !mine && isAlive(held.pid)) {
     fail(`${host} is held by another session (pid ${held.pid}); not released.`);
   }
+  const vms = [];
+  for (const { mac, name } of (mine && held.vms) || []) {
+    vms.push({
+      name,
+      state: keepRunning ? "left as it was" : await shutDownVm(host, name, mac),
+    });
+  }
   rmSync(lockPath(host), { force: true });
-  return { host, released: true };
+  return { host, released: true, vms };
+}
+
+/**
+ * Shuts a VM down from inside, so its disk is left as a normal shutdown
+ * leaves it, and powers it off when macOS can't be asked or doesn't stop
+ * within a minute. The VM is kept, so it can be started again.
+ */
+async function shutDownVm(host, vm, mac) {
+  // utmctl would launch a UTM that isn't running, and without it no VM runs.
+  if (spawnSync("pgrep", ["-x", "UTM"]).status !== 0) return "already stopped";
+  if (vmStatus(vm) !== "started") return "already stopped";
+  // Every macOS VM can answer to the same name, so the one that answers has
+  // to have this VM's MAC address before it is told to shut down.
+  const asked =
+    mac &&
+    spawnSync(
+      "ssh",
+      [
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=5",
+        host,
+        `ifconfig -a | grep -qi "ether ${mac}" && sudo -n -l /sbin/shutdown >/dev/null 2>&1 && echo asked && sudo -n /sbin/shutdown -h now`,
+      ],
+      { encoding: "utf8", timeout: 30_000 },
+    ).stdout?.startsWith("asked");
+  for (let i = 0; asked && i < 30; i++) {
+    if (vmStatus(vm) === "stopped") return "shut down";
+    await sleep(2000);
+  }
+  if (await powerOff(vm)) return "powered off";
+  fail(`${vm} did not stop within 30 seconds, so ${host} was not released.`);
+}
+
+/** Powers a VM off as if its plug were pulled, and says whether it stopped. */
+async function powerOff(vm) {
+  utm("stop", vm, "--force");
+  for (let i = 0; i < 12 && vmStatus(vm) !== "stopped"; i++) await sleep(2500);
+  return vmStatus(vm) === "stopped";
 }
 
 function utm(...args) {
@@ -581,13 +647,8 @@ async function resetVm(host, base, vm, dir) {
     );
   if (dir) checkBaseBundle(base, dir);
   // The clone is thrown away, so it is powered off rather than shut down.
-  if (vmStatus(vm) === "started") {
-    utm("stop", vm, "--force");
-    for (let i = 0; i < 12 && vmStatus(vm) !== "stopped"; i++)
-      await sleep(2500);
-    if (vmStatus(vm) !== "stopped")
-      fail(`${vm} did not stop within 30 seconds, so it was not deleted.`);
-  }
+  if (vmStatus(vm) === "started" && !(await powerOff(vm)))
+    fail(`${vm} did not stop within 30 seconds, so it was not deleted.`);
   if (!/not found|Error/u.test(vmStatus(vm))) {
     utm("delete", vm);
     // A delete UTM ignored would leave the old clone to be started again.
@@ -596,13 +657,15 @@ async function resetVm(host, base, vm, dir) {
         `UTM did not delete ${vm}. A UTM launched hidden ignores VM commands until its window has been shown once (utmapp/UTM#7949): open UTM from the Dock, then run this again.`,
       );
   }
+  let mac;
   if (dir) {
-    await cloneBeside(base, vm, dir);
+    mac = await cloneBeside(base, vm, dir);
   } else {
     const cloned = utm("clone", base, "--name", vm);
     if (!cloned.ok || vmStatus(vm) !== "stopped")
       fail(`Cloning ${base} failed: ${cloned.out}`);
   }
+  recordVm(host, vm, mac);
   await startHidden(vm);
   for (let i = 0; i < 36; i++) {
     const probe = spawnSync(
@@ -644,7 +707,7 @@ function checkBaseBundle(base, dir) {
  * of its own, which is all `utmctl clone` changes in an Apple VM, and a MAC
  * address of its own, so it can run beside its base: every macOS bundle comes
  * from one install and would otherwise share the base's. A bundle left behind
- * by a delete UTM could not reach is removed first.
+ * by a delete UTM could not reach is removed first. Returns the MAC address.
  */
 async function cloneBeside(base, vm, dir) {
   const from = path.join(dir, `${base}.utm`);
@@ -656,10 +719,11 @@ async function cloneBeside(base, vm, dir) {
     fail(`Cloning ${from} failed: ${copied.stderr.trim()}`);
   }
   const config = path.join(to, "config.plist");
+  const mac = randomMacAddress();
   for (const [key, value] of [
     ["Information.UUID", randomUUID().toUpperCase()],
     ["Information.Name", vm],
-    ["Network.0.MacAddress", randomMacAddress()],
+    ["Network.0.MacAddress", mac],
   ]) {
     const set = spawnSync(
       "plutil",
@@ -681,6 +745,7 @@ async function cloneBeside(base, vm, dir) {
     fail(
       `UTM did not register ${to}. A UTM launched hidden ignores VM commands until its window has been shown once (utmapp/UTM#7949): open UTM from the Dock, then run this again.`,
     );
+  return mac;
 }
 
 /** A random locally administered unicast MAC address, as UTM makes one. */

@@ -66,7 +66,7 @@ function sidebarReach(bounds: Rect): Rect {
 }
 
 /**
- * The sidebar's list of groups as a place to land: a tab, files or a
+ * The sidebar's list of groups as a place to land: a tab, a split's side, files or a
  * link make a group of their own at the line between two rows, or go into
  * the group of a row they rest on, which is ringed, the rows standing
  * still under them; a whole group, by
@@ -94,7 +94,8 @@ export function useSidebarTarget(nav: () => HTMLElement | null) {
       }
       const { drop } = sidebarDropAt(point.x, point.y, {
         carries: "tab",
-        from: held.kind === "tab" ? held.group : undefined,
+        from:
+          held.kind === "tab" || held.kind === "side" ? held.group : undefined,
         pick: (at, spans) => steadyAt("sidebar", at, spans),
       });
       return drop ? { drop, kind: "sidebar" } : undefined;

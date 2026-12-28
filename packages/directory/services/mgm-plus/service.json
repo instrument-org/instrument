@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.mgmplus.com/",
+  "signIn": "https://www.mgmplus.com/login",
   "category": "entertainment",
   "aliases": ["mgm plus", "epix"],
   "tier": "listed",

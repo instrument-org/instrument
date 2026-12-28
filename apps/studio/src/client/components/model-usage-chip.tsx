@@ -1,11 +1,17 @@
 import { modelDisplayName } from "@instrument-org/ai-gateway/client";
-import { type AIProviderType } from "@instrument-org/shared";
+import {
+  type AIProviderConfigId,
+  type AIProviderType,
+  OUR_MODELS,
+} from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { sift } from "radashi";
 
 import { modelName, type ModelUsage } from "../lib/models-answered";
+import { providerSettingsRequest } from "../lib/provider-settings";
 import { cn } from "../lib/utils";
 import { ModelChip } from "./model-chip";
+import { SettingsContextMenu } from "./settings-context-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -30,6 +36,8 @@ export function ModelUsageChip({
         modelDisplayName(usage.modelId, usage.requested?.name)
       }
       provider={usage.provider}
+      providerConfigId={usage.requested?.params.providerConfigId}
+      providerName={usage.requested?.providerName}
       rows={getModelInfoRows(usage)}
     />
   );
@@ -52,6 +60,7 @@ export function RecordedModelChip({
       className={className}
       name={name}
       provider={model.provider}
+      providerName={model.providerName}
       rows={sift([
         { label: "Model:", value: name },
         model.providerName && {
@@ -68,19 +77,35 @@ function ModelCardChip({
   className,
   name,
   provider,
+  providerConfigId,
+  providerName,
   rows,
 }: {
   className?: string;
   name: string;
   provider?: AIProviderType;
+  providerConfigId?: AIProviderConfigId | undefined;
+  providerName?: string | undefined;
   rows: { label: string; value: string }[];
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="min-w-0">
-          <ModelChip className={className} name={name} provider={provider} />
-        </div>
+        <SettingsContextMenu
+          label={
+            provider === OUR_MODELS.providerType
+              ? "Account Settings"
+              : `Manage ${providerName?.trim() || "AI Providers"}`
+          }
+          request={providerSettingsRequest({
+            configId: providerConfigId,
+            provider,
+          })}
+        >
+          <div className="min-w-0">
+            <ModelChip className={className} name={name} provider={provider} />
+          </div>
+        </SettingsContextMenu>
       </TooltipTrigger>
       <TooltipContent align="start" className="p-3 text-xs" side="top">
         <div className="space-y-2">

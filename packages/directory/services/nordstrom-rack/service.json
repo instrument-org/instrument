@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nordstromrack.com",
+  "signIn": "https://www.nordstromrack.com/signin",
   "category": "shopping",
   "aliases": ["rack", "the rack"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://photocircle.app/",
+  "signIn": "https://photocircle.app/open",
   "category": "social",
   "tier": "listed",
   "examples": [

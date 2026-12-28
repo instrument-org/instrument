@@ -1,5 +1,6 @@
 import { type RPCOutput } from "@/client/rpc/client";
 import { noticeFor, readModelStatus } from "@/client/lib/model-status";
+import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { ariaSnapshot } from "@/tests/aria-snapshot";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
@@ -8,6 +9,7 @@ import {
   type ModelChoice,
 } from "@instrument-org/ai-gateway/schemas";
 import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
+import { getDefaultStore } from "jotai";
 import { useState } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -210,6 +212,9 @@ describe("ModelPicker in a browser", () => {
     expect(
       page.getByRole("button", { name: "Add a provider" }).elements(),
     ).toEqual([]);
+    expect(page.getByRole("button", { name: /^Manage/ }).elements()).toEqual(
+      [],
+    );
   });
 
   it("opens with nothing connected to one way to add a provider, with no search or rail", async () => {
@@ -304,7 +309,9 @@ describe("ModelPicker in a browser", () => {
     await expect
       .element(rail.getByRole("button", { name: /^Claude account models/ }))
       .toHaveAttribute("aria-current", "true");
-    expect(rail.getByRole("button").elements()).toHaveLength(3);
+    expect(
+      rail.getByRole("button", { name: /models/ }).elements(),
+    ).toHaveLength(2);
     await expect
       .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
       .toBeVisible();
@@ -326,7 +333,35 @@ describe("ModelPicker in a browser", () => {
     await expect
       .element(page.getByRole("button", { name: "Account: sam@example.com" }))
       .toBeVisible();
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Manage accounts" }),
+    );
+    expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+      settings: { setting: "claude-account", tab: "Providers" },
+    });
   });
+
+  it.each([
+    [
+      "a key",
+      () => sonnet,
+      "Manage Anthropic",
+      { setting: "provider:anthropic-key", tab: "Providers" },
+    ],
+    ["Instrument", () => autoModel, "Account settings", { tab: "Account" }],
+  ])(
+    "opens the settings of %s from the gear on its rail entry, by keyboard too",
+    async (_kind, model, name, settings) => {
+      await openPicker(model(), { models: [autoModel, sonnet] });
+      page.getByRole("button", { name }).element().focus();
+      await userEvent.keyboard("{Enter}");
+      expect(getDefaultStore().get(pageRequestAtom)).toEqual({ settings });
+      await expect
+        .element(page.getByRole("navigation", { name: "AI providers" }))
+        .not.toBeInTheDocument();
+    },
+  );
 
   // An account whose plan has no session limit drew both meters empty while
   // its read was out, then dropped to one.
@@ -363,6 +398,7 @@ describe("ModelPicker in a browser", () => {
         - button "Instrument models (has the chosen model)":
           - img
           - text: Instrument models (has the chosen model)
+        - button "Account settings"
         - button "Anthropic models":
           - img
           - text: Anthropic models
@@ -445,6 +481,7 @@ describe("ModelPicker in a browser", () => {
           - button "Instrument models (has the chosen model)":
             - img
             - text: Instrument models (has the chosen model)
+          - button "Account settings"
           - button "Add a provider"
         - listbox "Suggestions":
           - paragraph: Start your free trial to use Instrument’s AI models.
@@ -469,6 +506,7 @@ describe("ModelPicker in a browser", () => {
           - button "Instrument models (has the chosen model)":
             - img
             - text: Instrument models (has the chosen model)
+          - button "Account settings"
           - button "Add a provider"
         - listbox "Suggestions":
           - paragraph: Your free trial has ended.
@@ -494,6 +532,7 @@ describe("ModelPicker in a browser", () => {
           - button "Instrument models (has the chosen model)":
             - img
             - text: Instrument models (has the chosen model)
+          - button "Account settings"
           - button "Add a provider"
         - listbox "Suggestions":
           - paragraph: You can’t use Instrument’s AI models right now.
@@ -517,6 +556,7 @@ describe("ModelPicker in a browser", () => {
           - button "Instrument models (has the chosen model)":
             - img
             - text: Instrument models (has the chosen model)
+          - button "Account settings"
           - button "Add a provider"
         - listbox "Suggestions":
           - paragraph: Choose a plan to use Instrument’s AI models.
@@ -555,6 +595,7 @@ describe("ModelPicker in a browser", () => {
         - button "Instrument models (has the chosen model)":
           - img
           - text: Instrument models (has the chosen model)
+        - button "Account settings"
         - button "Add a provider"
       - listbox "Suggestions":
         - option "Auto Recommended (chosen)" [selected]:
@@ -596,6 +637,7 @@ describe("ModelPicker in a browser", () => {
         - button "Instrument models (has the chosen model)":
           - img
           - text: Instrument models (has the chosen model)
+        - button "Account settings"
         - button "Add a provider"
       - listbox "Suggestions":
         - option "Auto Recommended Picks a model for each turn. (chosen)" [selected]:
@@ -621,6 +663,7 @@ describe("ModelPicker in a browser", () => {
         - button "Anthropic models (has the chosen model)":
           - img
           - text: Anthropic models (has the chosen model)
+        - button "Manage Anthropic"
         - button "Add a provider"
       - listbox "Suggestions":
         - text: Latest

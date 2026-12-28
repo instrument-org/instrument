@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.findagrave.com",
+  "signIn": "https://www.findagrave.com/login",
   "category": "life",
   "aliases": ["findagrave"],
   "tier": "listed",

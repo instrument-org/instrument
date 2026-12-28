@@ -400,6 +400,17 @@ describe("opened files", () => {
     expect(history.openedFiles(1)).toHaveLength(1);
   });
 
+  it("finds files by words across the name and its own folder, not the folders above", () => {
+    const history = store();
+    history.addFileOpen({ at: 1, path: "/home/Recipes/Soup.md", via: "tab" });
+    history.addFileOpen({ at: 2, path: "/recipes/old/soup.md", via: "tab" });
+    expect(
+      history
+        .openedFilesMatching(["recipes", "SOUP"], 10)
+        .map((file) => file.path),
+    ).toEqual(["/home/Recipes/Soup.md"]);
+  });
+
   it("follows a renamed file and every file under a moved folder, and leaves a sibling with the same prefix", () => {
     const history = store();
     history.addFileOpen({ at: 1, path: "/a/doc.txt", via: "tab" });

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.mercari.com",
+  "signIn": "https://www.mercari.com/login/",
   "category": "shopping",
   "tier": "listed",
   "rank": 79,

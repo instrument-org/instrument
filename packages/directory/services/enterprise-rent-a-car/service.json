@@ -9,6 +9,40 @@
   "interfaces": [],
   "home": "https://www.enterprise.com",
   "signIn": "https://www.enterprise.com/en/emerald-login.html",
+  "addresses": [
+    "https://www.enterprise.ca",
+    "https://www.enterprise.de",
+    "https://www.enterprise.es",
+    "https://www.enterprise.fr",
+    "https://www.enterprise.co.uk",
+    "https://www.enterprise.ie"
+  ],
+  "countries": {
+    "CA": {
+      "home": "https://www.enterprise.ca",
+      "signIn": "https://www.enterprise.ca/en/emerald-login.html"
+    },
+    "DE": {
+      "home": "https://www.enterprise.de",
+      "signIn": "https://www.enterprise.de/en/emerald-login.html"
+    },
+    "ES": {
+      "home": "https://www.enterprise.es",
+      "signIn": "https://www.enterprise.es/en/emerald-login.html"
+    },
+    "FR": {
+      "home": "https://www.enterprise.fr",
+      "signIn": "https://www.enterprise.fr/en/emerald-login.html"
+    },
+    "GB": {
+      "home": "https://www.enterprise.co.uk",
+      "signIn": "https://www.enterprise.co.uk/en/emerald-login.html"
+    },
+    "IE": {
+      "home": "https://www.enterprise.ie",
+      "signIn": "https://www.enterprise.ie/en/emerald-login.html"
+    }
+  },
   "category": "travel",
   "aliases": ["enterprise", "enterprise plus"],
   "tier": "listed",

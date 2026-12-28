@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://stockx.com",
+  "signIn": "https://stockx.com/login",
   "category": "shopping",
   "tier": "listed",
   "rank": 75,

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sling.com",
+  "signIn": "https://www.sling.com/sign-in",
   "category": "entertainment",
   "aliases": ["sling"],
   "tier": "listed",

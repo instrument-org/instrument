@@ -549,6 +549,11 @@ export interface WorkspaceConfig {
    */
   mayScheduleChats?: () => boolean;
   /**
+   * Starts a run of a scheduled chat now, as the person's Run Now does, and
+   * says whether one started. Absent where nothing runs schedules.
+   */
+  runScheduledChat?: (chatId: ChatId) => Promise<boolean>;
+  /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and
    * `instrument activity`. Absent means it may.
@@ -588,6 +593,19 @@ export interface WorkspaceConfig {
    * found nothing or failed; absent where no app is behind the workspace.
    */
   approximateLocation?: () => Promise<ApproximateLocation | undefined>;
+  /**
+   * The country this computer's region setting names, by its two-letter
+   * code, read from the machine alone, which every session is told.
+   * Undefined when the setting names none or the person keeps it from chats;
+   * absent where no app is behind the workspace.
+   */
+  systemCountry?: () => string | undefined;
+  /**
+   * The person's languages as the in-app browser's `Accept-Language` gives
+   * them, for the requests `web_fetch` makes. Absent where no app is behind
+   * the workspace, which asks for US English.
+   */
+  acceptLanguage?: () => string;
   /**
    * Whether the in-app browser keeps anything for the sites of these
    * addresses (a cookie, session ones included, Local Storage or IndexedDB),

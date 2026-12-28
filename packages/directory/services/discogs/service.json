@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.discogs.com",
+  "signIn": "https://www.discogs.com/sell/purchases",
   "category": "entertainment",
   "tier": "listed",
   "rank": 68,

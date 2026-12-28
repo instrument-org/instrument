@@ -26,6 +26,13 @@ type LeftOpenTab = {
   title: string;
 };
 
+/** What the chat had open beside it, asked where the chat loads and read by its line. */
+export function leftOpenOptions(chatId: ChatId) {
+  return rpcClient.workspace.chats.live.leftOpen.experimental_liveOptions({
+    input: { id: chatId },
+  });
+}
+
 /**
  * The tabs the chat had open beside it when the person last sent from it,
  * as one button under its last reply: a mark for each, then how many and
@@ -45,11 +52,7 @@ type LeftOpenTab = {
  * a page that opens at another address does not keep it up.
  */
 export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
-  const { data } = useQuery(
-    rpcClient.workspace.chats.live.leftOpen.experimental_liveOptions({
-      input: { id: chatId },
-    }),
-  );
+  const { data } = useQuery(leftOpenOptions(chatId));
   const openPage = use(PageOpenContext);
   const openFile = use(FileOpenContext);
   const openTabs = use(WindowContext)?.openTabs;

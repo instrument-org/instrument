@@ -3,9 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { apply, on, userData } = vi.hoisted(() => ({
+const { apply, on, setCountry, userData } = vi.hoisted(() => ({
   apply: vi.fn<(document: unknown) => "older" | "unreadable" | "used">(),
   on: vi.fn<(event: string, listener: () => void) => void>(),
+  setCountry: vi.fn<(country: string | undefined) => void>(),
   userData: { dir: "" },
 }));
 
@@ -20,7 +21,9 @@ vi.mock("@/electron-main/stores/workspace/session", () => ({
 }));
 vi.mock("@instrument-org/workspace/electron", () => ({
   applyServedAppCatalog: apply,
+  setAppCatalogCountry: setCountry,
 }));
+vi.mock("./system-country", () => ({ systemCountry: () => "DE" }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }),
 }));
@@ -82,6 +85,14 @@ describe("app catalog", () => {
     await fetchAppCatalog();
 
     expect(sentEtag(1)).toBeNull();
+  });
+
+  it("gives the directory the computer's country at launch", async () => {
+    const { startAppCatalog } = await load();
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    startAppCatalog();
+
+    expect(setCountry).toHaveBeenCalledWith("DE");
   });
 
   it("uses the kept copy at launch before asking", async () => {

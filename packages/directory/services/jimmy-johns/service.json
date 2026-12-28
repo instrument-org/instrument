@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.jimmyjohns.com",
+  "signIn": "https://www.jimmyjohns.com/my-account/sign-in",
   "category": "food",
   "aliases": ["jimmy johns"],
   "tier": "listed",

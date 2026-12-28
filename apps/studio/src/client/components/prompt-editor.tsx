@@ -538,7 +538,8 @@ const tokenTarget = () => {
 
 /** Whether a press in a chip is for something in it that does something: a link, a menu. The rest are the box's, to put its caret by the chip. */
 const isForChipControl = (event: Event) =>
-  event.target instanceof Element && event.target.closest("a, button") !== null;
+  event.target instanceof Element &&
+  event.target.closest('a, button, [role="button"]') !== null;
 
 /** Scrolls the caret's line out from under the fade at the box's edges (`scroll-padding`), before the editor brings it into view at all. */
 function keepClearOfFade(view: EditorView, scroller: HTMLElement) {

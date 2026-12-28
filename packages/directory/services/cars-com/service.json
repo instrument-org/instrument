@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.cars.com",
+  "signIn": "https://www.cars.com/signin/",
   "category": "cars",
   "aliases": ["cars"],
   "tier": "listed",

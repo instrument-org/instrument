@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.gap.com",
+  "signIn": "https://secure-www.gap.com/my-account/sign-in",
   "category": "shopping",
   "aliases": ["gap inc"],
   "tier": "listed",

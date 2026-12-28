@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.myfitnesspal.com",
+  "signIn": "https://www.myfitnesspal.com/account/login",
   "category": "life",
   "aliases": ["mfp"],
   "tier": "listed",

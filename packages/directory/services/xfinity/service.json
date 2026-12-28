@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.xfinity.com",
+  "signIn": "https://login.xfinity.com/login",
   "category": "home",
   "aliases": ["comcast"],
   "tier": "listed",

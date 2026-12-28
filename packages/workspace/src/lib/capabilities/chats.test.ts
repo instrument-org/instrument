@@ -1,3 +1,4 @@
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { chatAddressOf } from "@instrument-org/shared";
 import { errAsync } from "neverthrow";
@@ -17,7 +18,16 @@ import { beginChatChangeTracking, consumeChatChanges } from "../chat-changes";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { type ChatActivity } from "../chat/activity";
-import { chatById, chatRecordTitle, markChatUnread } from "../chat/chats";
+import {
+  chatById,
+  chatRecordTitle,
+  listChats,
+  markChatUnread,
+} from "../chat/chats";
+import { startsTurn } from "../chat/starts-turn";
+import { takeNewChatSlot } from "../chat/message-cap";
+import { setChatModel } from "../chat-settings";
+import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { recordAsk } from "../chat/asks";
 import { openAsks } from "../chat/open-asks";
 import { undoChatChanges } from "../chat/organize";
@@ -85,6 +95,11 @@ vi.mock(import("../workspace-actor-ref"), () => ({
       },
     }) as never,
   setWorkspaceActorRef: vi.fn(),
+}));
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchModel: () =>
+    Promise.resolve({ ok: true, value: createMockAIGatewayModel() }) as never,
 }));
 // Closing a chat's tabs asks the window, which a test has none of.
 vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
@@ -1216,7 +1231,7 @@ describe("a task's instrument chats", () => {
     const refused = await bash.exec("instrument chats archive lisbon");
     expect(refused.exitCode).toBe(1);
     expect(refused.stderr).toMatchInlineSnapshot(`
-      "instrument chats: only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.
+      "instrument chats: only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.
       "
     `);
     expect((await chatById(ChatIdSchema.parse("lisbon")))?.archived).toBe(
@@ -1360,73 +1375,201 @@ describe("a chat filed under a project on a folder of the user's", () => {
   });
 });
 
-describe("instrument chats schedule", () => {
-  const rule = JSON.stringify({
-    recurrenceRules: [{ frequency: "daily" }],
-    start: "2026-09-17T08:00:00",
-    timeZone: "America/New_York",
+/** Every day at 8:00 AM in New York, from the day the chats are on. */
+const DAILY = JSON.stringify({
+  recurrenceRules: [{ frequency: "daily" }],
+  start: "2026-09-17T08:00:00",
+  timeZone: "America/New_York",
+});
+const MONDAYS = JSON.stringify({
+  recurrenceRules: [{ byDay: [{ day: "mo" }], frequency: "weekly" }],
+  start: "2026-09-21T09:00:00",
+  timeZone: "America/New_York",
+});
+
+function scheduling(on: boolean) {
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    mayScheduleChats: () => on,
   });
-  const scheduling = (on: boolean) => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      mayScheduleChats: () => on,
-    });
-  };
+}
+
+/** A command with words on its stdin. */
+const withStdin = (command: string, words: string) =>
+  one(`${command} <<'EOF'\n${words}\nEOF`);
+
+describe("instrument chats schedule", () => {
+  const scheduleIn = async (chatId: ChatId) =>
+    (await chatById(chatId))?.schedule;
 
   it("is refused on a computer that doesn't run scheduled chats", async () => {
     scheduling(false);
     const refused = await one(
-      `instrument chats schedule "Every day at 8:00 AM" '${rule}'`,
+      `instrument chats schedule "$INSTRUMENT_CHAT" '${DAILY}'`,
     );
     expect(refused.exitCode).not.toBe(0);
     expect(refused.stderr).toContain("not available on this computer");
-    expect((await chatById(own.chatId))?.schedule).toBeUndefined();
+    expect(await scheduleIn(own.chatId)).toBeUndefined();
   });
 
-  it("sets this chat's schedule as a change Undo takes back", async () => {
+  it("sets this chat's schedule with what each run does, as a change Undo takes back", async () => {
     scheduling(true);
-    const set = await one(
-      `instrument chats schedule "Every day at 8:00 AM" '${rule}'`,
+    const set = await withStdin(
+      `instrument chats schedule "$INSTRUMENT_CHAT" '${DAILY}' --name "Morning check"`,
+      "Check the pages.",
     );
-    expect(set.exitCode).toBe(0);
-    expect(set.stdout).toContain("Scheduled this chat.\nEvery day at 8:00 AM");
+    expect(set.stderr).toBe("");
+    expect(set.stdout).toContain("Scheduled this chat.\nMorning check");
     expect(set.stdout).toContain("Thu, Sep 17, 2026, 8:00 AM EDT");
-    const schedule = (await chatById(own.chatId))?.schedule;
+    expect(set.stdout).toContain("Each run:\nCheck the pages.");
+    const schedule = await scheduleIn(own.chatId);
     expect(schedule).toMatchObject({
-      name: "Every day at 8:00 AM",
+      instructions: "Check the pages.",
+      name: "Morning check",
       paused: false,
       runsOn: getWorkspaceConfig().deviceId,
     });
-    expect(set.changes).toEqual([
-      { after: schedule, before: null, chat: own.chatId, field: "schedule" },
-    ]);
+    const change = {
+      after: schedule,
+      before: null,
+      chat: own.chatId,
+      field: "schedule",
+    };
+    expect(set.changes).toEqual([change]);
     expect(await undoChatChanges(set.changes)).toEqual({
       skipped: 0,
       undone: 1,
-      undoneChanges: [
-        { after: schedule, before: null, chat: own.chatId, field: "schedule" },
-      ],
+      undoneChanges: [change],
     });
-    expect((await chatById(own.chatId))?.schedule).toBeUndefined();
+    expect(await scheduleIn(own.chatId)).toBeUndefined();
   });
 
-  it("pauses, resumes and stops it", async () => {
+  it("schedules another chat, naming it for its times, and says what a new rule replaced", async () => {
     scheduling(true);
-    await one(`instrument chats schedule "Every day at 8:00 AM" '${rule}'`);
-    expect((await one("instrument chats schedule --pause")).stdout).toContain(
-      "Paused this chat's schedule.",
+    const lisbon = ChatIdSchema.parse("lisbon");
+    await withStdin(
+      `instrument chats schedule lisbon '${DAILY}'`,
+      "Check fares.",
     );
-    expect((await chatById(own.chatId))?.schedule?.paused).toBe(true);
-    await one("instrument chats schedule --resume");
-    expect((await chatById(own.chatId))?.schedule?.paused).toBe(false);
-    await one("instrument chats schedule --stop");
-    expect((await chatById(own.chatId))?.schedule).toBeUndefined();
+    const first = await scheduleIn(lisbon);
+    expect(first?.name).toBe("Every day at 8:00 AM");
+    expect(await scheduleIn(own.chatId)).toBeUndefined();
+
+    const replaced = await one(`instrument chats schedule lisbon '${MONDAYS}'`);
+    expect(replaced.stdout).toContain(
+      'in place of its schedule "Every day at 8:00 AM"',
+    );
+    const second = await scheduleIn(lisbon);
+    expect(second?.name).not.toBe(first?.name);
+    expect(second?.instructions).toBe("Check fares.");
+
+    await withStdin("instrument chats schedule lisbon", "Check hotels.");
+    expect(await scheduleIn(lisbon)).toEqual({
+      ...second,
+      instructions: "Check hotels.",
+    });
+  });
+
+  it("takes a rule alone as this chat's", async () => {
+    scheduling(true);
+    await one(`instrument chats schedule '${DAILY}'`);
+    expect((await scheduleIn(own.chatId))?.name).toBe("Every day at 8:00 AM");
+  });
+
+  it("refuses a chat there is none of, naming where ids are", async () => {
+    scheduling(true);
+    const refused = await one(
+      `instrument chats schedule "Morning check" '${DAILY}'`,
+    );
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain("no chat with the id Morning check");
+    expect(refused.stderr).toContain(own.chatId);
+  });
+
+  it.each([
+    ["a flag", "--pause", "--resume", "--stop"],
+    ["a bare word", "pause", "resume", "stop"],
+  ])("pauses, resumes and stops it by %s", async (_, pause, resume, stop) => {
+    scheduling(true);
+    await one(`instrument chats schedule '${DAILY}'`);
+    await one(`instrument chats schedule ${pause}`);
+    expect((await scheduleIn(own.chatId))?.paused).toBe(true);
+    await one(`instrument chats schedule ${resume}`);
+    expect((await scheduleIn(own.chatId))?.paused).toBe(false);
+    await one(`instrument chats schedule ${stop}`);
+    expect(await scheduleIn(own.chatId)).toBeUndefined();
+  });
+
+  it("skips one coming run, and lists the times when there is none then", async () => {
+    scheduling(true);
+    await one(`instrument chats schedule lisbon '${DAILY}'`);
+    const missed = await one(
+      "instrument chats schedule lisbon --skip 2026-09-18T09:00:00",
+    );
+    expect(missed.exitCode).not.toBe(0);
+    expect(missed.stderr).toContain("2026-09-18T08:00:00");
+
+    const skipped = await one(
+      "instrument chats schedule lisbon --skip 2026-09-18T08:00:00",
+    );
+    expect(skipped.stdout).toContain("Thu, Sep 17, 2026, 8:00 AM EDT");
+    expect(skipped.stdout).not.toContain("  Fri, Sep 18, 2026, 8:00 AM EDT");
+    expect(skipped.stdout).toContain("Sat, Sep 19, 2026, 8:00 AM EDT");
+  });
+
+  it("starts a run of another chat now, and none in this one", async () => {
+    scheduling(true);
+    const ran: ChatId[] = [];
+    let starts = true;
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      runScheduledChat: (chatId) => {
+        ran.push(chatId);
+        return Promise.resolve(starts);
+      },
+    });
+    await one(`instrument chats schedule lisbon '${DAILY}'`);
+    await one(`instrument chats schedule '${DAILY}'`);
+    const here = await one("instrument chats schedule --run-now");
+    expect(here.exitCode).not.toBe(0);
+    expect(ran).toEqual([]);
+
+    const there = await one("instrument chats schedule lisbon --run-now");
+    expect(there.stdout).toContain("Started a run of lisbon");
+    expect(ran).toEqual(["lisbon"]);
+    starts = false;
+    const busy = await one("instrument chats schedule lisbon --run-now");
+    expect(busy.exitCode).not.toBe(0);
+  });
+
+  it("lists every scheduled chat with its next run", async () => {
+    scheduling(true);
+    await one(`instrument chats schedule lisbon '${DAILY}'`);
+    await one(`instrument chats schedule porto '${MONDAYS}'`);
+    await one("instrument chats schedule porto --pause");
+    const { stdout } = await one("instrument chats list --scheduled");
+    expect(stdout).toMatch(
+      /lisbon .*schedule: Every day at 8:00 AM, next Thu, Sep 17, 2026, 8:00 AM EDT/,
+    );
+    expect(stdout).toMatch(/porto .*, paused/);
+    expect(stdout).not.toContain("groceries");
+  });
+
+  it("shows the schedule for a bare list, set or not", async () => {
+    scheduling(true);
+    const none = await one("instrument chats schedule list");
+    expect(none.exitCode).toBe(0);
+    expect(none.stdout).toContain("This chat has no schedule.");
+    await one(`instrument chats schedule '${DAILY}'`);
+    const shown = await one("instrument chats schedule list");
+    expect(shown.stdout).toMatch(/^Every day at 8:00 AM\n/);
+    expect(shown.changes).toEqual([]);
   });
 
   it("says why a rule is refused", async () => {
     scheduling(true);
     const often = await one(
-      `instrument chats schedule "Every 10 minutes" '${JSON.stringify({
+      `instrument chats schedule '${JSON.stringify({
         recurrenceRules: [{ frequency: "minutely", interval: 10 }],
         start: "2026-09-17T08:00:00",
         timeZone: "America/New_York",
@@ -1434,5 +1577,166 @@ describe("instrument chats schedule", () => {
     );
     expect(often.exitCode).not.toBe(0);
     expect(often.stderr).toContain("needs an end");
+  });
+});
+
+describe("instrument chats new", () => {
+  const MODEL = AIGatewayModelURI.Schema.parse(
+    "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+  );
+
+  beforeEach(async () => {
+    await setChatModel(own.chatId, MODEL);
+  });
+
+  const idsNow = async () => (await listChats()).map((each) => each.id);
+
+  it("starts a chat in this chat's project, saying which chat it came from, and Undo archives it", async () => {
+    const travel = await createProject({ name: "Travel" });
+    await one("instrument chats project Travel organizer");
+    const before = await idsNow();
+    const made = await withStdin(
+      "instrument chats new --name 'Fare watch'",
+      "Find fares to Lisbon.",
+    );
+    expect(made.stderr).toBe("");
+    const [id] = (await idsNow()).filter((each) => !before.includes(each));
+    if (!id) throw new Error("no chat was made");
+    expect(made.stdout).toContain(`Started ${id}: Fare watch.`);
+    expect(await chatById(id)).toMatchObject({
+      project: travel.id,
+      title: "Fare watch",
+    });
+    expect(sent.value).toMatchObject([
+      {
+        type: "addMessage",
+        value: {
+          id,
+          message: {
+            parts: expect.arrayContaining([
+              expect.objectContaining({ text: "Find fares to Lisbon." }),
+              expect.objectContaining({
+                data: { chat: own.chatId, title: "Tidy up my chats" },
+                type: "data-startedFromChat",
+              }),
+            ]),
+          },
+        },
+      },
+    ]);
+    expect(made.changes).toEqual([
+      {
+        after: true,
+        before: false,
+        chat: id,
+        field: "created",
+        title: "Fare watch",
+      },
+    ]);
+    await undoChatChanges(made.changes);
+    expect((await chatById(id))?.archived).toBe(true);
+  });
+
+  it("makes several scheduled chats in one turn, each waiting for its first run", async () => {
+    scheduling(true);
+    const before = await idsNow();
+    const { changes, results } = await turn(
+      `instrument chats new --name 'Fares' --schedule '${DAILY}' <<'EOF'\nCheck fares.\nEOF`,
+      `instrument chats new --name 'Hotels' --schedule '${MONDAYS}' <<'EOF'\nCheck hotels.\nEOF`,
+    );
+    expect(results.map((result) => result.stderr)).toEqual(["", ""]);
+    expect(changes).toHaveLength(2);
+    const made = (await listChats()).filter(
+      (each) => !before.includes(each.id),
+    );
+    expect(
+      made
+        .map((each) => [each.title, each.schedule?.instructions, each.working])
+        .toSorted(),
+    ).toEqual([
+      ["Fares", "Check fares.", false],
+      ["Hotels", "Check hotels.", false],
+    ]);
+    // Nothing runs until the schedule says so, and the messages they wait
+    // with don't read as turns nothing answered.
+    expect(sent.value).toEqual([]);
+    for (const { id } of made) {
+      const read = await ChatReads.sessionWithMessages({
+        chatId: id,
+        sessionId: sessionOfChat(id) ?? StoreId.newSessionId(),
+      });
+      expect(read._unsafeUnwrap().messages.map(startsTurn)).toEqual([false]);
+    }
+  });
+
+  it.each([
+    ["a rule that is refused", "--name Fares --schedule '{}'"],
+    ["a project there is none of", "--name Fares --project Nowhere"],
+  ])("makes no chat for %s", async (_, flags) => {
+    scheduling(true);
+    const before = await idsNow();
+    const refused = await withStdin(
+      `instrument chats new ${flags}`,
+      "Check fares.",
+    );
+    expect(refused.exitCode).not.toBe(0);
+    expect(await idsNow()).toEqual(before);
+    expect(sent.value).toEqual([]);
+  });
+
+  it("makes no chat from one another chat started, until the person writes there", async () => {
+    const asker = own;
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId, ChatIdSchema.parse("started"), {
+      createdAt: at(10),
+    });
+    await ChatWrites.startSession(chatId, { createdAt: at(10), id: sessionId });
+    await setChatModel(chatId, MODEL);
+    const send = async (
+      startedFrom?: SessionMessageDataPart.StartedFromChatDataPart,
+    ) => {
+      const message = await newMessage({
+        chatId,
+        modelChoice: null,
+        modelURI: MODEL,
+        prompt: "Find fares.",
+        sessionId,
+        ...(startedFrom && { startedFrom }),
+      });
+      if (message.isErr() || !message.value) {
+        throw new Error("no message to send");
+      }
+      const saved = await ChatWrites.sendMessage(message.value, chatId);
+      expect(saved.isOk()).toBe(true);
+    };
+    await send({ chat: asker.chatId, title: "Tidy up my chats" });
+    own = { chatId, sessionId };
+    const before = await idsNow();
+    const start = () =>
+      withStdin("instrument chats new --name Hotels", "Find hotels.");
+
+    const refused = await start();
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain("another chat started this one");
+    expect(await idsNow()).toEqual(before);
+
+    await send();
+    expect((await start()).stderr).toBe("");
+    expect(await idsNow()).toHaveLength(before.length + 1);
+  });
+
+  it("makes no chat past the cap", async () => {
+    vi.setSystemTime(at(59));
+    while (takeNewChatSlot()) {
+      // Fills the window.
+    }
+    const before = await idsNow();
+    const refused = await withStdin(
+      "instrument chats new --name Fares",
+      "Check fares.",
+    );
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain("in the last 5 minutes");
+    expect(await idsNow()).toEqual(before);
   });
 });

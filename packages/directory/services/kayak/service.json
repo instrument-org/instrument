@@ -8,6 +8,103 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.kayak.com",
+  "signIn": "https://www.kayak.com/login",
+  "addresses": [
+    "https://www.kayak.ae",
+    "https://www.kayak.com.au",
+    "https://www.kayak.com.br",
+    "https://www.kayak.ch",
+    "https://www.kayak.de",
+    "https://www.kayak.dk",
+    "https://www.kayak.es",
+    "https://www.kayak.fr",
+    "https://www.kayak.co.uk",
+    "https://www.kayak.com.hk",
+    "https://www.kayak.ie",
+    "https://www.kayak.co.in",
+    "https://www.kayak.it",
+    "https://www.kayak.co.jp",
+    "https://www.kayak.co.kr",
+    "https://www.kayak.com.mx",
+    "https://www.kayak.nl",
+    "https://www.kayak.no",
+    "https://www.kayak.pl",
+    "https://www.kayak.pt",
+    "https://www.kayak.se",
+    "https://www.kayak.sg",
+    "https://www.kayak.com.tr"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.kayak.ae"
+    },
+    "AU": {
+      "home": "https://www.kayak.com.au"
+    },
+    "BR": {
+      "home": "https://www.kayak.com.br"
+    },
+    "CH": {
+      "home": "https://www.kayak.ch"
+    },
+    "DE": {
+      "home": "https://www.kayak.de"
+    },
+    "DK": {
+      "home": "https://www.kayak.dk"
+    },
+    "ES": {
+      "home": "https://www.kayak.es"
+    },
+    "FR": {
+      "home": "https://www.kayak.fr"
+    },
+    "GB": {
+      "home": "https://www.kayak.co.uk"
+    },
+    "HK": {
+      "home": "https://www.kayak.com.hk"
+    },
+    "IE": {
+      "home": "https://www.kayak.ie"
+    },
+    "IN": {
+      "home": "https://www.kayak.co.in"
+    },
+    "IT": {
+      "home": "https://www.kayak.it"
+    },
+    "JP": {
+      "home": "https://www.kayak.co.jp"
+    },
+    "KR": {
+      "home": "https://www.kayak.co.kr"
+    },
+    "MX": {
+      "home": "https://www.kayak.com.mx"
+    },
+    "NL": {
+      "home": "https://www.kayak.nl"
+    },
+    "NO": {
+      "home": "https://www.kayak.no"
+    },
+    "PL": {
+      "home": "https://www.kayak.pl"
+    },
+    "PT": {
+      "home": "https://www.kayak.pt"
+    },
+    "SE": {
+      "home": "https://www.kayak.se"
+    },
+    "SG": {
+      "home": "https://www.kayak.sg"
+    },
+    "TR": {
+      "home": "https://www.kayak.com.tr"
+    }
+  },
   "category": "travel",
   "aliases": ["kayak travel"],
   "tier": "listed",

@@ -8,6 +8,16 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.cargurus.com",
+  "signIn": "https://www.cargurus.com/Cars/myAccount/saved-listings",
+  "addresses": ["https://www.cargurus.ca", "https://www.cargurus.co.uk"],
+  "countries": {
+    "CA": {
+      "home": "https://www.cargurus.ca"
+    },
+    "GB": {
+      "home": "https://www.cargurus.co.uk"
+    }
+  },
   "category": "cars",
   "tier": "listed",
   "rank": 10,

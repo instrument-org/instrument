@@ -1,3 +1,14 @@
+import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import { MOVE_TO_NEW_TAB_GROUP } from "@instrument-org/workspace/client";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
 import {
@@ -27,6 +38,7 @@ import {
   placeCaretAfterPress,
   setHomeFocus,
 } from "@/client/lib/keyboard-home";
+import { placeSlotsAgain } from "@/client/hooks/use-browser-slot";
 import {
   heldThroughSlides,
   holdPageWidths,
@@ -87,7 +99,9 @@ import { PaneTopContext } from "./pane-top";
 import { SideErrorBoundary } from "./side-error-boundary";
 import { TabRowControl } from "./tab-location-row";
 import {
+  pressSideGripper,
   pressSideTab,
+  useLiftedSide,
   useSidePagesTarget,
   useSideStrip,
   useStripLandsHere,
@@ -98,16 +112,27 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { ShellContext, useShell } from "./shell-context";
 import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
+import { dragAtom } from "./drag/session";
+import { heldTabsOf, tabsOfHeldGroup } from "./drag/held-tabs";
+import { useSideGlide } from "./use-side-glide";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
 import {
   type GroupLayout,
   type GroupSide,
+  chatSideOfTwo,
   selectedTabIn,
+  sizedAs,
 } from "@/shared/window/tab-model";
 import { ShowSidePanelControl } from "./side-panel";
-import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
+import { NO_OPENERS, nextUpAfter } from "@/shared/window/tab-openers";
+import {
+  sidePanelRoomAtomOf,
+  sidesFitAtomOf,
+  sidesResizingAtom,
+  useSidePanel,
+} from "./side-panel-state";
 import {
   type GutterPushes,
   gutterPushesAt,
@@ -248,7 +273,7 @@ export function GroupView({ group }: { group: string | undefined }) {
             // (kept-screens.browser.test.tsx).
             className={cn(
               "absolute inset-0 flex min-h-0 min-w-0",
-              !isUp && "invisible opacity-0 skip-contents",
+              !isUp && "skip-contents invisible opacity-0",
             )}
             inert={!isUp}
             key={each}
@@ -300,7 +325,10 @@ const DrawnGroup = memo(function DrawnGroup({
   );
 });
 
-/** Scrolls a group's row the least that shows the side with the keyboard. */
+/** How wide the focused side's line (`FOCUSED_SIDE`) is, in layout px, outside its card. */
+const FOCUSED_SIDE_LINE = 2;
+
+/** Scrolls a group's row the least that shows the side with the keyboard, its line included. */
 function showSideWithKeyboard(scroller: HTMLElement) {
   const side = scroller.querySelector<HTMLElement>(
     "[data-group-side][data-keyboard]",
@@ -309,9 +337,9 @@ function showSideWithKeyboard(scroller: HTMLElement) {
     return;
   }
   scroller.scrollLeft = scrollToShow({
-    end: side.offsetLeft + side.offsetWidth,
+    end: side.offsetLeft + side.offsetWidth + FOCUSED_SIDE_LINE,
     scroll: scroller.scrollLeft,
-    start: side.offsetLeft,
+    start: side.offsetLeft - FOCUSED_SIDE_LINE,
     view: scroller.clientWidth,
   });
 }
@@ -326,6 +354,7 @@ function GroupSides({
   isUp: boolean;
 }) {
   const windowTabs = useWindowTabs();
+  const store = useStore();
   const layout = useGroupLayout(group);
   const [dragged, setDragged] = useState<number>();
   // The share a drag last reached, read as it ends: the handle keeps the
@@ -356,12 +385,57 @@ function GroupSides({
     },
     [setSidesResizing],
   );
+  const own = windowTabs.groupOwn[group];
   // A group that only ever shows one page takes nothing dropped on it.
-  const takesDrops = windowTabs.groupOwn[group]?.showsOnly === undefined;
+  const takesDrops = own?.showsOnly === undefined;
   useSidePagesTarget({
     group,
     isOn: useIsActiveTab() && takesDrops,
     layout,
+    newSlot: (held, side) => {
+      // The side panel steps out for a second side it has no room beside.
+      const panelLeaves =
+        sidePanel.isOpen &&
+        !sidePanel.showsExtension &&
+        !(store.get(sidePanelRoomAtomOf(2)) && store.get(sidesFitAtomOf(2)));
+      const row =
+        (rowRef.current?.offsetWidth ?? 0) +
+        (panelLeaves ? sidePanelWidth : 0) -
+        WINDOW_CARD_GAP;
+      if (row < SIDE_WIDTH_MIN * 2) {
+        return undefined;
+      }
+      const state = store.get(windowTabsAtom);
+      const [lone] = layout.sides;
+      const loneUp =
+        held.kind === "tab" && held.group === group && lone
+          ? nextUpAfter(lone.tabs, held.id, state.openers ?? NO_OPENERS)
+          : lone?.tabs.find((tab) => tab.id === lone.up);
+      const { front } =
+        held.kind === "group" ? tabsOfHeldGroup(held, state) : {};
+      const [brought] =
+        front === undefined
+          ? heldTabsOf(held, state.tabs)
+          : state.tabs.filter((tab) => tab.id === front);
+      const beside = sizedAs(loneUp);
+      // A tab of another window, and a link still to name its address, as a page.
+      const made = brought ? sizedAs(brought) : "page";
+      const left = leftWidthAt(
+        sideShare({
+          chatSide:
+            side === 0
+              ? chatSideOfTwo(made, beside)
+              : chatSideOfTwo(beside, made),
+          room: row,
+          // A split closed before leaves the group the share it had.
+          share: own?.share,
+          sideWidth: own?.sideWidth,
+        }),
+        row,
+      );
+      const width = side === 0 ? left : row - left;
+      return { beside: row - width, width };
+    },
     scroller: () => scrollerRef.current,
   });
 
@@ -427,7 +501,6 @@ function GroupSides({
   /** The same room measured now, for a drag. */
   const roomNow = () =>
     (rowRef.current?.offsetWidth ?? rowWidth) - WINDOW_CARD_GAP;
-  const own = windowTabs.groupOwn[group];
   // A drag under way stands at its share, over the width a drag kept.
   const sideWidth = dragged === undefined ? own?.sideWidth : undefined;
   const shareOfTwo = sideShare({
@@ -464,6 +537,58 @@ function GroupSides({
     const left = leftWidthAt(share, room);
     return at === 0 ? left : room - left;
   };
+  // A side held by its gripper is out of its place, and the other shows in
+  // that place while it is held over the other's own, as letting go leaves
+  // them.
+  const liftedSide = useLiftedSide(group, layout);
+  const lifted = isUp && hasGutter ? liftedSide : undefined;
+  const isTraded = lifted?.isOverOther === true;
+  /** Where a side stands in the row, from its left, as laid out or traded with the other. */
+  const leftOf = (at: 0 | 1, traded: boolean) =>
+    (at === 0) === traded ? widthAt(at === 0 ? 1 : 0) + WINDOW_CARD_GAP : 0;
+  const staying = lifted && (lifted.side === 0 ? 1 : 0);
+  const stayingKey =
+    staying === undefined ? undefined : motionSides.keys[staying];
+  useSideGlide({
+    row: rowRef,
+    stays:
+      staying === undefined || stayingKey === undefined
+        ? undefined
+        : {
+            at: staying,
+            key: stayingKey,
+            laidOutAt: leftOf(staying, false),
+            showsAt: leftOf(staying, isTraded),
+          },
+  });
+  // A lone side stands aside for the side that letting go would make, at
+  // once and at the width it keeps, as a side opens anywhere: a page laid
+  // out for its new width inside a card still sliding there reads as two
+  // moves.
+  const drag = useAtomValue(dragAtom);
+  const landing = drag?.landing;
+  const isLone = isUp && !isTwo && !isMoving;
+  const opening =
+    isLone &&
+    landing?.kind === "side" &&
+    landing.group === group &&
+    landing.slot !== undefined
+      ? { ...landing.slot, side: landing.side }
+      : undefined;
+  const isOpeningAt = opening?.side;
+  useLayoutEffect(() => {
+    placeSlotsAgain();
+  }, [isOpeningAt]);
+  // The place left for what is held: a split's side, or the one it makes.
+  const slot = lifted
+    ? {
+        left: leftOf(lifted.side, isTraded),
+        width: widthAt(lifted.side),
+      }
+    : opening && {
+        left: opening.side === 0 ? 0 : opening.beside + WINDOW_CARD_GAP,
+        width: opening.width,
+      };
   // The sides as drawn, in their places, with a side closing still in its
   // place as it shrinks away.
   const drawnSides: {
@@ -756,8 +881,17 @@ function GroupSides({
       data-guest-clip=""
       ref={scrollerRef}
     >
+      {slot && (
+        // Where letting go puts what is held.
+        <div
+          className="absolute inset-y-0.5 ml-0.5 rounded-pane bg-foreground/[0.03]"
+          data-side-slot=""
+          style={slot}
+        />
+      )}
       <div
-        className="flex h-full"
+        // Over the slot, which the side that stays glides across.
+        className={cn("flex h-full", (lifted || isLone) && "relative")}
         data-group-sides=""
         ref={rowRef}
         style={{
@@ -798,6 +932,13 @@ function GroupSides({
               : undefined;
           const moving = (
             <SideMotion
+              aside={
+                opening && {
+                  left:
+                    opening.side === 0 ? opening.width + WINDOW_CARD_GAP : 0,
+                  width: opening.beside,
+                }
+              }
               fixedPlace={fixedPlace}
               from={
                 each.leaving
@@ -815,6 +956,13 @@ function GroupSides({
               }}
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
+              translate={
+                each.at === lifted?.side
+                  ? OUT_OF_SIGHT
+                  : isTraded
+                    ? `${leftOf(each.at, true) - leftOf(each.at, false)}px`
+                    : undefined
+              }
             >
               {each.leaving || each.side === undefined ? (
                 <div
@@ -827,9 +975,19 @@ function GroupSides({
                   group={group}
                   drawsSidePanel={drawsSidePanel}
                   hasKeyboard={isUp && layout.focused === each.at}
-                  isFirst={each.at === 0}
+                  isFirst={
+                    each.at === (isTraded ? 1 : 0) && opening?.side !== 0
+                  }
                   isUp={isUp}
-                  isLast={each.at === layout.sides.length - 1}
+                  isLosingTab={
+                    opening !== undefined &&
+                    drag?.held.kind === "tab" &&
+                    drag.held.group === group
+                  }
+                  isLast={
+                    each.at === (isTraded ? 0 : layout.sides.length - 1) &&
+                    opening?.side !== 1
+                  }
                   layout={layout}
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
@@ -865,7 +1023,7 @@ function GroupSides({
             label="Resize sides"
             // On the handle alone: a property the row's every screen
             // inherited would style them all again as the row changes width.
-            left={gutterAt}
+            left={isTraded ? room - gutterAt : gutterAt}
             max={Math.max(room - SIDE_WIDTH_MIN, SIDE_WIDTH_MIN)}
             min={SIDE_WIDTH_MIN}
             onReset={() => {
@@ -942,6 +1100,9 @@ function GroupSides({
   );
 }
 
+/** A side held by its gripper, moved off the row's left, where the row cuts it and its page and scrolls no further. */
+const OUT_OF_SIGHT = "-200vw";
+
 /** A side's card fills its place, one object so the card is handed the same one each time. */
 const SIDE_FILLS_PLACE: CSSProperties = { flex: "1 1 0px" };
 
@@ -990,6 +1151,7 @@ type SidePlace = { flexBasis: string; flexGrow: number };
  * (`data-guest-clip`). The gap beside it, when it has one, is part of it.
  */
 function SideMotion({
+  aside,
   fixedPlace,
   children,
   from,
@@ -999,7 +1161,10 @@ function SideMotion({
   onEnd,
   opensFrom,
   to,
+  translate,
 }: {
+  /** Where a lone side stands aside for one to come, and how wide, in px. */
+  aside: undefined | { left: number; width: number };
   /** Its place at a width in px, as CSS, or the place beside one taking the rest (`SIDE_PLACE_FIXED`). */
   fixedPlace: { basis: string } | "rest" | undefined;
   children: ReactNode;
@@ -1014,6 +1179,8 @@ function SideMotion({
   /** The end of the row the side opens from and closes into. */
   opensFrom: "end" | "start";
   to: SidePlace;
+  /** How far it shows from its place, as CSS, while a side is held. */
+  translate: string | undefined;
 }) {
   // A side opening is drawn where it lands, so no animation ends its move:
   // it lands the frame after.
@@ -1048,10 +1215,16 @@ function SideMotion({
         ...(fixedPlace === undefined || fixedPlace === "rest"
           ? {}
           : { "--fixed-basis": fixedPlace.basis }),
+        ...(translate === undefined ? {} : { translate }),
         minWidth:
           isMoving || glides
             ? 0
             : SIDE_WIDTH_MIN + (gap === undefined ? 0 : WINDOW_CARD_GAP),
+        ...(aside && {
+          marginLeft: aside.left,
+          maxWidth: aside.width,
+          minWidth: aside.width,
+        }),
       }}
       transition={{ duration: 0 }}
     >
@@ -1085,6 +1258,7 @@ const SideCard = memo(function SideCard({
   hasKeyboard,
   isFirst,
   isLast,
+  isLosingTab,
   isUp,
   layout,
   place,
@@ -1098,6 +1272,8 @@ const SideCard = memo(function SideCard({
   hasKeyboard: boolean;
   isFirst: boolean;
   isLast: boolean;
+  /** Whether one of its tabs is held where it makes a side of its own, which leaves this one drawn without it. */
+  isLosingTab: boolean;
   /** Whether the side's group is the one on screen. */
   isUp: boolean;
   layout: GroupLayout;
@@ -1353,6 +1529,11 @@ const SideCard = memo(function SideCard({
     groupTabCount === 1 &&
     (listedGroups ?? []).every((listed) => listed === group);
   const [firstHere] = tabs;
+  /** Where a group made from this one goes: in its project, under its row unless it is pinned. */
+  const besideThisGroup = () => ({
+    project: windowTabs.groupOwn[group]?.project ?? null,
+    ...(windowTabs.groupOwn[group]?.pinned ? {} : { place: { after: group } }),
+  });
   // What the side's strip and its menus do, each one function for as long as
   // the side is drawn: they close over the tabs as they are, which change
   // with every switch, and the strip draws every tab again for a new one.
@@ -1376,10 +1557,7 @@ const SideCard = memo(function SideCard({
         ? (tab) => {
             groups.make({
               moving: tab.id,
-              project: windowTabs.groupOwn[group]?.project ?? null,
-              ...(windowTabs.groupOwn[group]?.pinned
-                ? {}
-                : { place: { after: group } }),
+              ...besideThisGroup(),
             });
           }
         : undefined,
@@ -1496,11 +1674,12 @@ const SideCard = memo(function SideCard({
   // the sidebar's toggle at its start and the pane's corner at its end
   // (`PaneTop`). One held over it or carried off it keeps the strip, and a
   // piece of the window held over that row brings it up to land in.
-  const hasStrip =
-    drawn.tabs.length > 1 ||
-    drawn.heldAt !== undefined ||
-    drawn.carriedKey !== undefined ||
-    isLandedOn;
+  const hasStrip = isLosingTab
+    ? tabs.length > 2
+    : drawn.tabs.length > 1 ||
+      drawn.heldAt !== undefined ||
+      drawn.carriedKey !== undefined ||
+      isLandedOn;
   const newTabHere = () => {
     windowTabs.openScreen(
       newTabHrefOn(store.get(windowTabsAtom), group, sideIndex),
@@ -1516,15 +1695,32 @@ const SideCard = memo(function SideCard({
   const sidePanel = useSidePanel(group);
   const splitControl =
     layout.sides.length === 2 ? (
-      <TabRowControl
-        chord="closeSplit"
-        disabled={split.onCloseSplit === undefined}
-        icon={<XIcon className="size-4" />}
-        label="Close Split"
-        onClick={() => {
-          split.onCloseSplit?.();
-        }}
-      />
+      <div className="flex shrink-0 items-center gap-0.5">
+        <SideGripper
+          group={group}
+          onMoveToNewGroup={() => {
+            groups.make({
+              fill: (made) => {
+                groups.moveSide(group, sideIndex, made);
+              },
+              ...besideThisGroup(),
+            });
+          }}
+          onSwapSides={() => {
+            windowTabs.swapSides(group);
+          }}
+          side={sideIndex}
+        />
+        <TabRowControl
+          chord="closeSplit"
+          disabled={split.onCloseSplit === undefined}
+          icon={<XIcon className="size-4" />}
+          label="Close Split"
+          onClick={() => {
+            split.onCloseSplit?.();
+          }}
+        />
+      </div>
     ) : sidePanel.isShown ? null : (
       <ShowSidePanelControl
         onClick={() => {
@@ -1665,7 +1861,7 @@ const SideCard = memo(function SideCard({
                 // sight as a group behind the one up is (`GroupView`).
                 className={cn(
                   "absolute inset-0",
-                  !isTabUp && "invisible opacity-0 skip-contents",
+                  !isTabUp && "skip-contents invisible opacity-0",
                 )}
                 inert={!isTabUp}
                 key={visitIdOf(tab)}
@@ -1731,6 +1927,78 @@ const SideCard = memo(function SideCard({
     </div>
   );
 });
+
+/** The dots before a split side's ×, which hold all of its tabs as one to drag, and open a menu when clicked, with either button. */
+function SideGripper({
+  group,
+  onMoveToNewGroup,
+  onSwapSides,
+  side,
+}: {
+  group: string;
+  onMoveToNewGroup: () => void;
+  onSwapSides: () => void;
+  side: 0 | 1;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    // Not modal, so a click into a web page while it is up lands there.
+    <DropdownMenu modal={false} onOpenChange={setIsOpen} open={isOpen}>
+      <ToolbarTooltip label="Drag to move">
+        <DropdownMenuTrigger asChild>
+          <button
+            aria-label="Move side"
+            className={cn(
+              TOOLBAR_ICON_BUTTON_CLASSNAME,
+              "touch-none [-webkit-app-region:no-drag]",
+            )}
+            data-side-gripper=""
+            onClick={() => {
+              setIsOpen(!isOpen);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setIsOpen(!isOpen);
+            }}
+            onMouseDown={(event) => {
+              // The keyboard stays where it is, through a drag and the menu.
+              event.preventDefault();
+            }}
+            onPointerDown={(event) => {
+              // A menu opens on the press; this one waits for the click, as
+              // the press may become a drag.
+              event.preventDefault();
+              pressSideGripper(event, { group, side });
+            }}
+            type="button"
+          >
+            <svg
+              aria-hidden
+              className="size-4"
+              fill="currentColor"
+              viewBox="0 0 16 16"
+            >
+              <circle cx="5.5" cy="5.5" r="1.25" />
+              <circle cx="10.5" cy="5.5" r="1.25" />
+              <circle cx="5.5" cy="10.5" r="1.25" />
+              <circle cx="10.5" cy="10.5" r="1.25" />
+            </svg>
+          </button>
+        </DropdownMenuTrigger>
+      </ToolbarTooltip>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onSwapSides}>
+          <ArrowsLeftRightIcon className="size-4" />
+          Swap Sides
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onMoveToNewGroup}>
+          <TabGroupIcon className="size-4" />
+          {MOVE_TO_NEW_TAB_GROUP}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /**
  * The group's grounds: a strip darker than the toolbar under it, as a

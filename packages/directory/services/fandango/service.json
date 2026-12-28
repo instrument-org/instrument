@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.fandango.com",
+  "signIn": "https://www.fandango.com/accounts/dashboard",
   "category": "entertainment",
   "tier": "listed",
   "rank": 55,

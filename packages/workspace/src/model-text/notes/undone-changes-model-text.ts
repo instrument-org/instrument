@@ -16,6 +16,7 @@ const PROJECT_FIELD_WORDS: Record<ProjectFieldChange["field"], string> = {
 
 const CHAT_FIELD_WORDS: Record<ChatChange["field"], string> = {
   archived: "archive",
+  created: "start",
   project: "project",
   schedule: "schedule",
   starred: "star",
@@ -92,8 +93,16 @@ export function undoneChatsModelNote(
       CHAT_FIELD_WORDS[change.field],
     ]);
   }
-  const said = [...fields].map(
-    ([chat, words]) => `chat ${chat}'s ${listed(words)} as before`,
+  const started = new Set<string>(
+    data.changes
+      .filter((change) => change.field === "created")
+      .map((change) => change.chat),
+  );
+  // A chat the turn started is put away whole, whatever else it changed there.
+  const said = [...fields].map(([chat, words]) =>
+    started.has(chat)
+      ? `chat ${chat}, which you started, is archived and runs nothing`
+      : `chat ${chat}'s ${listed(words)} as before`,
   );
   return systemNote`
     The user clicked Undo on your earlier chat changes: ${said.join("; ")}${except(data.undone.skipped)}. Do not redo them unless asked.

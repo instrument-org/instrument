@@ -75,6 +75,7 @@ import * as xGuide from "./guides/x-guide";
 import * as signInProgress from "./notes/sign-in-progress-model-text";
 import * as signedIn from "./notes/signed-in-model-text";
 import * as skillChanges from "./notes/skill-changes-model-text";
+import * as startedFromChat from "./notes/started-from-chat-model-text";
 import * as stoppedToolCall from "./notes/stopped-tool-call-model-text";
 import * as systemNote from "./notes/system-note";
 import * as tabSound from "./notes/tab-sound-model-text";
@@ -176,6 +177,7 @@ const ENVIRONMENT: Environment = {
   imageOptions: "Sizes: 1024x1024.",
   outputFolder: "/Users/mac-user/Instrument/Files",
   platform: "darwin",
+  region: "US",
   timeZone: "America/Los_Angeles",
   videoOptions: "- duration: 3 to 15 seconds",
   workspaceSkillsFolder: "/Users/mac-user/Instrument/Skills",
@@ -263,6 +265,7 @@ const MODULES = {
   signedIn,
   videoEvent,
   skillChanges,
+  startedFromChat,
   stoppedToolCall,
   systemNote,
   tabSound,

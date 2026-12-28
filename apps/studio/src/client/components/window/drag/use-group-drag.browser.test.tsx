@@ -75,26 +75,29 @@ function Pages({ left = 0, sides }: { left?: number; sides: 1 | 2 }) {
     group: "up",
     isOn: true,
     layout,
+    newSlot: () => undefined,
     scroller: () => document.querySelector<HTMLElement>("[data-pages]"),
   });
   return (
     <div
       data-pages=""
       style={{
-        display: "flex",
         height: 600,
         left,
         position: "fixed",
         top: 100,
       }}
     >
-      {layout.sides.map((_, side) => (
-        <div
-          data-side-page={side}
-          key={side}
-          style={{ height: 600, width: 400 }}
-        />
-      ))}
+      <div data-group-sides="" style={{ display: "flex" }}>
+        {layout.sides.map((_, side) => (
+          <div
+            data-group-side=""
+            data-side-page={side}
+            key={side}
+            style={{ height: 600, width: 400 }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -453,6 +456,7 @@ function LoneSide({
     group: "up",
     isOn: true,
     layout: { focused: 0, sides: [{ tabs, up: "only" }] },
+    newSlot: () => undefined,
     scroller: () => document.querySelector<HTMLElement>("[data-pages]"),
   });
   return (
@@ -646,8 +650,17 @@ it("shows files over a page as the last tab on its side's tab bar, and as the to
     },
     side: 1,
   });
-  // At the group's edge the line down it says so instead.
-  expect(holdFilesAt(795, 400)).not.toHaveProperty("row");
+  // At the group's outer edge, where it joins that side past whatever the
+  // page takes itself, it shows the same.
+  expect(holdFilesAt(795, 400)).toMatchObject({
+    isAtEdge: true,
+    kind: "side",
+    row: {
+      line: { height: 28, left: 501, top: 6, width: 2 },
+      lit: { height: 40, left: 400, top: 0, width: 400 },
+    },
+    side: 1,
+  });
   endFromElsewhere("native");
 });
 
@@ -674,4 +687,29 @@ it("leaves files over a page to its message box, but one kept out of sight, and 
   box.style.visibility = "hidden";
   expect(holdFilesAt(200, 400)).toMatchObject({ kind: "side" });
   endFromElsewhere("native");
+});
+
+it("trades a split's side with the other one, anywhere on its page, and lands it nowhere on its own", async () => {
+  const landed = vi.fn();
+  setLander(landed);
+  await renderInBrowser(<Pages sides={2} />);
+  const held = { group: "up", kind: "side", side: 0 } as const;
+  pressToDrag(
+    { button: 0, clientX: 380, clientY: 20, isPrimary: true },
+    () => ({ grab: { x: 0, y: 0 }, held }),
+  );
+  pointer("pointermove", 370, 40);
+  pointer("pointermove", 200, 400);
+  expect(currentDrag()?.landing).toBeUndefined();
+  const swap = {
+    group: "up",
+    kind: "swap",
+    side: 1,
+  };
+  for (const x of [410, 600, 795]) {
+    pointer("pointermove", x, 400);
+    expect(currentDrag()?.landing).toEqual(swap);
+  }
+  pointer("pointerup", 795, 400);
+  expect(landed).toHaveBeenCalledWith(held, swap);
 });

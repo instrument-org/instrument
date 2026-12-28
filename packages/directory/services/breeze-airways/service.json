@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.flybreeze.com",
+  "signIn": "https://www.flybreeze.com/login",
   "category": "travel",
   "aliases": ["breeze"],
   "tier": "listed",

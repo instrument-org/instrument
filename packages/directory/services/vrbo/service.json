@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.vrbo.com",
+  "signIn": "https://www.vrbo.com/login",
   "category": "travel",
   "tier": "listed",
   "rank": 15,

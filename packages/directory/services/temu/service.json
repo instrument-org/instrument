@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.temu.com",
+  "signIn": "https://www.temu.com/login.html",
   "category": "shopping",
   "tier": "listed",
   "rank": 16,

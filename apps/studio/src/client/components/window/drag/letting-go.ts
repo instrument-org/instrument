@@ -15,7 +15,7 @@ import {
  * layer says. Each line says what opens or moves, and where, in the words a
  * person would use: a group by its name, left and right for halves.
  *
- * - `move`: a tab or a whole group goes there, as itself.
+ * - `move`: a tab, a split's side or a whole group goes there, as itself.
  * - `open`: a link or files open there as the tabs their addresses name.
  * - `keep`: kept on the bookmarks bar.
  * - `favorite`: a folder or a place stands among Favorites' rows there.
@@ -66,7 +66,8 @@ export function outcomeOf(
     tabCount?: number;
   } = {},
 ): Outcome {
-  const isOwnTab = held.kind === "tab" || held.kind === "group";
+  const isOwnTab =
+    held.kind === "tab" || held.kind === "side" || held.kind === "group";
   // A bookmark, a shortcut or a place held by the pointer, a link that is a
   // piece of the window, which a page's content never takes.
   const isPiece = opensAsBookmark(held) || placeOf(held) !== undefined;
@@ -131,17 +132,33 @@ export function outcomeOf(
           ? goes(undefined)
           : nothing;
       }
-      if (isPageOwnPlace(held) || (opensAsBookmark(held) && !landing.edge)) {
+      if (
+        isPageOwnPlace(held) ||
+        (opensAsBookmark(held) && !landing.isAtEdge)
+      ) {
         return nothing;
       }
-      if (landing.isLone) {
+      if (landing.isLone && isOwnTab) {
         // Only content opens as a new tab of a page it is let go on.
-        return isOwnTab ? nothing : goes("Open in a new tab");
+        return nothing;
+      }
+      if (!landing.split) {
+        // The side's own tab bar, lit, says which side.
+        return goes(
+          held.kind === "tab"
+            ? "Move here"
+            : opens > 1
+              ? `Open ${String(opens)} tabs here`
+              : "Open in a new tab",
+        );
       }
       const where = landing.side === 0 ? "the left" : "the right";
       return goes(
         held.kind === "tab" ? `Move to ${where}` : `Open on ${where}`,
       );
+    }
+    case "swap": {
+      return held.kind === "side" ? goes("Swap sides") : nothing;
     }
     case "section": {
       // The place opened for it says it.
@@ -157,7 +174,7 @@ export function outcomeOf(
       }
       const title = groupTitle(landing.drop.group);
       return goes(
-        held.kind === "tab"
+        isOwnTab
           ? title
             ? `Move to ${title}`
             : "Move to this group"

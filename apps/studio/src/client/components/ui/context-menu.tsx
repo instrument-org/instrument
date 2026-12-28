@@ -1,3 +1,4 @@
+import { rememberFocus, returnFocus } from "@/client/components/ui/layer-focus";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -101,8 +102,10 @@ export function useOpeningReleaseGuard({
 function ContextMenuContent({
   className,
   collisionPadding,
+  onCloseAutoFocus,
   onPointerDownCapture,
   onPointerUpCapture,
+  ref,
   style,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
@@ -124,6 +127,10 @@ function ContextMenuContent({
         )}
         collisionPadding={chromeCollisionPadding}
         data-slot="context-menu-content"
+        onCloseAutoFocus={(event) => {
+          returnFocus(event, onCloseAutoFocus);
+        }}
+        ref={(element) => rememberFocus(element, ref)}
         {...releaseGuard}
         style={style}
         {...props}

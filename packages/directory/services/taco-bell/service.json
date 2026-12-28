@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.tacobell.com",
+  "signIn": "https://www.tacobell.com/login/yum",
   "category": "food",
   "aliases": ["tacobell"],
   "tier": "listed",

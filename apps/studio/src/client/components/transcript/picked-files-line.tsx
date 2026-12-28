@@ -1,5 +1,7 @@
+import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { cn } from "@/client/lib/utils";
 import {
   type ChatId,
   type SessionMessageDataPart,
@@ -47,23 +49,16 @@ export function PickedFilesLine({
             };
             return picked.of === "photos" &&
               file.mimeType.startsWith("image/") &&
+              hostPath &&
               url ? (
-              <button
-                aria-label={file.filename}
-                className="size-7 shrink-0 overflow-hidden rounded-md ring-1 ring-foreground/8 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <PickedPhoto
+                chatId={chatId}
+                filename={file.filename}
+                hostPath={hostPath}
                 key={file.filePath}
-                onClick={open}
-                title={file.filename}
-                type="button"
-              >
-                <ImageWithFallback
-                  alt=""
-                  className="size-full object-cover"
-                  fallbackClassName="size-4"
-                  filename={file.filename}
-                  src={url}
-                />
-              </button>
+                onOpen={open}
+                url={url}
+              />
             ) : (
               <button
                 className="inline-flex h-6 max-w-48 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-1.5 text-xs text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
@@ -82,5 +77,42 @@ export function PickedFilesLine({
         </span>
       </div>
     </ChatLine>
+  );
+}
+
+function PickedPhoto({
+  chatId,
+  filename,
+  hostPath,
+  onOpen,
+  url,
+}: {
+  chatId: ChatId;
+  filename: string;
+  hostPath: string;
+  onOpen: () => void;
+  url: string;
+}) {
+  const { isShownBeside, ref } = useChatPicture({ chatId, hostPath });
+  return (
+    <button
+      aria-label={filename}
+      className={cn(
+        "size-7 shrink-0 overflow-hidden rounded-md ring-1 ring-foreground/8 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        isShownBeside && "ring-2 ring-ring",
+      )}
+      onClick={onOpen}
+      ref={ref}
+      title={filename}
+      type="button"
+    >
+      <ImageWithFallback
+        alt=""
+        className="size-full object-cover"
+        fallbackClassName="size-4"
+        filename={filename}
+        src={url}
+      />
+    </button>
   );
 }

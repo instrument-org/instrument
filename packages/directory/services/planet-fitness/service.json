@@ -8,6 +8,18 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.planetfitness.com",
+  "signIn": "https://www.planetfitness.com/my-account/profile",
+  "addresses": ["https://www.planetfitness.ca", "https://www.planetfitness.mx"],
+  "countries": {
+    "CA": {
+      "home": "https://www.planetfitness.ca",
+      "signIn": "https://www.planetfitness.ca/my-account/profile"
+    },
+    "MX": {
+      "home": "https://www.planetfitness.mx",
+      "signIn": "https://www.planetfitness.mx/my-account/profile"
+    }
+  },
   "category": "life",
   "aliases": ["pf"],
   "tier": "listed",

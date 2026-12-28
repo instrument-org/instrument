@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.bjs.com",
+  "signIn": "https://www.bjs.com/account/manageOrders/",
   "category": "shopping",
   "aliases": ["bjs", "bj's"],
   "tier": "listed",

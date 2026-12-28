@@ -78,6 +78,7 @@ export const SETTINGS_INDEX = [
   {
     detail: "Choose your preferred color scheme.",
     id: "theme",
+    otherWords: "dark mode light appearance",
     tab: "General",
     title: "Theme",
   },
@@ -85,7 +86,7 @@ export const SETTINGS_INDEX = [
     detail: "Make everything in the app larger or smaller.",
     id: "zoom",
     tab: "General",
-    otherWords: "zoom",
+    otherWords: "zoom font size bigger smaller",
     title: "Text size",
   },
   {
@@ -330,6 +331,13 @@ export const SETTINGS_INDEX = [
     title: "Approximate location",
   },
   {
+    detail:
+      "Whether chats are told the country your computer is set to, so answers fit it.",
+    id: "share-region",
+    tab: "Permissions",
+    title: "Share your region with chats",
+  },
+  {
     detail: `On a Mac, whether ${APP_NAME} can find and connect to devices on your network, such as a file server or smart home hub.`,
     id: "local-network",
     tab: "Permissions",
@@ -468,7 +476,13 @@ export const SETTINGS_INDEX = [
     title: "Send a test notification",
   },
   { id: "view-log", mark: "diagnostic-log", tab: "About", title: "View log" },
-  { id: "log-out", mark: "account", tab: "Account", title: "Sign out" },
+  {
+    id: "log-out",
+    mark: "account",
+    otherWords: "log out logout",
+    tab: "Account",
+    title: "Sign out",
+  },
 ] as const satisfies readonly SettingsEntry[];
 
 /** A row's mark: the id of an entry that isn't a label on another row. */

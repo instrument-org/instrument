@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.papajohns.com",
+  "signIn": "https://www.papajohns.com/order/login",
   "category": "food",
   "aliases": ["papa john's"],
   "tier": "listed",

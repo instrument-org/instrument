@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.newyorker.com/",
+  "signIn": "https://www.newyorker.com/auth/initiate?redirectURL=%2Faccount%2Fprofile&source=VERSO_NAVIGATION",
   "category": "entertainment",
   "aliases": ["new yorker"],
   "tier": "listed",

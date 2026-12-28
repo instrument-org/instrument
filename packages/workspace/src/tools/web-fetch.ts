@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CHAT_FOLDER_NAMES, FOLDER_VARIABLES } from "../constants";
 import { absolutePathJoin } from "../lib/absolute-path-join";
+import { getWorkspaceConfig } from "../lib/workspace-config";
 import { htmlToMarkdown } from "../lib/html-to-markdown/convert";
 import { pageTitle } from "../lib/page-title";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
@@ -769,7 +770,8 @@ function requestHeaders(userAgent: string): Record<string, string> {
   return {
     Accept:
       "text/markdown;q=1.0, text/html;q=0.9, text/plain;q=0.8, application/json;q=0.8, */*;q=0.1",
-    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Language":
+      getWorkspaceConfig().acceptLanguage?.() ?? "en-US,en;q=0.9",
     "User-Agent": userAgent,
   };
 }

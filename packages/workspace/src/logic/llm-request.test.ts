@@ -1324,6 +1324,52 @@ describe("llmRequestLogic", () => {
     );
   });
 
+  describe("how much of a Claude plan is used", () => {
+    async function planUsage(rateLimit: {
+      isUsingOverage: boolean;
+      utilization: null | number;
+    }) {
+      const { messages } = await createAndRunTestMachine({
+        chunks: [
+          { id: "1", type: "text-start" },
+          { delta: "Hello", id: "1", type: "text-delta" },
+          { id: "1", type: "text-end" },
+        ],
+        providerMetadata: {
+          "claude-account": {
+            rateLimit: {
+              rateLimitType: "seven_day",
+              resetsAt: 1_800_000_000,
+              status: "allowed_warning",
+              ...rateLimit,
+            },
+          },
+        },
+      });
+      const reply = messages.at(-1);
+      return reply?.role === "assistant"
+        ? reply.metadata.planUsage
+        : "no reply";
+    }
+
+    it("records the share as a percent, with its limit and reset", async () => {
+      expect(
+        await planUsage({ isUsingOverage: false, utilization: 0.57 }),
+      ).toEqual({
+        limit: "seven_day",
+        percentUsed: 57,
+        resetsAt: 1_800_000_000,
+      });
+    });
+
+    it.each([
+      { isUsingOverage: false, utilization: null },
+      { isUsingOverage: true, utilization: 0.9 },
+    ])("records nothing for %o", async (rateLimit) => {
+      expect(await planUsage(rateLimit)).toBeUndefined();
+    });
+  });
+
   // The AI SDK seeds its response metadata with the id we sent and overwrites it
   // only when the provider reports one, so an id equal to the request is not
   // evidence that anything named it. Only a difference can have come from the

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.dairyqueen.com",
+  "signIn": "https://www.dairyqueen.com/sign-in/",
   "category": "food",
   "aliases": ["dq"],
   "tier": "listed",

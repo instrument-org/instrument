@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.53.com",
+  "signIn": "https://secure.53.com/olb/login-redirect.html",
   "category": "money",
   "aliases": ["fifth third", "53"],
   "tier": "listed",

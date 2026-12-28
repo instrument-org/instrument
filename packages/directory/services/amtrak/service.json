@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.amtrak.com",
+  "signIn": "https://www.amtrak.com/guestrewards/account-overview",
   "category": "travel",
   "aliases": ["amtrak guest rewards"],
   "tier": "listed",

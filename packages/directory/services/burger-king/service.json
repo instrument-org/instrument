@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.bk.com",
+  "signIn": "https://www.bk.com/signin",
   "category": "food",
   "aliases": ["bk", "royal perks"],
   "tier": "listed",

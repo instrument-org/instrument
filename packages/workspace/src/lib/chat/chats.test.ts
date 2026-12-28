@@ -12,6 +12,7 @@ import {
   vi,
 } from "vitest";
 
+import { createSystemMessage } from "../../agents/shared";
 import { publisher } from "../../rpc/publisher";
 import {
   AbsolutePathSchema,
@@ -85,6 +86,7 @@ import { runningDevicesFolder } from "../local-records/held-copies";
 import { startChatListFile } from "./chat-list-file";
 import { bumpChatGeneration } from "../chat-generation";
 import { closeWorkspaceDb } from "../workspace-db";
+import { findMessages } from "../workspace-index";
 import { createProject } from "./projects";
 import { stuckFile } from "../../test/helpers/stuck-file";
 import { CopierClient } from "../local-records/copier-client";
@@ -2788,6 +2790,49 @@ describe("liveChatRows", () => {
     } finally {
       stop();
       await reply.live.clear();
+    }
+  });
+
+  it("puts what was said where a search finds it, until the chat is gone", async () => {
+    const chatId = await freshChat();
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      workspaceDbFile: AbsolutePathSchema.parse(
+        path.join(config.rootDir, "machine", "workspace.db"),
+      ),
+    });
+    const said = (words: string) =>
+      findMessages(words, { chatIds: new Set(listChatIds()), limit: 5 }).length;
+    try {
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "Get **heirloom** tomatoes.", {
+        minute: 2,
+      });
+      await ChatWrites.saveMessageWithParts(
+        createSystemMessage({
+          agentName: "instrument",
+          now: new Date(),
+          sessionId,
+          text: "Connected apps: a florist",
+        }),
+        await chatFor(sessionId),
+      );
+      const [chat] = await listChats();
+      expect(
+        ["grocery list", "heirloom tomatoes", "florist"].map(said),
+      ).toEqual([1, 1, 0]);
+
+      await chatGone(chat!.id);
+      expect(
+        findMessages("grocery list", {
+          chatIds: new Set([chat!.id]),
+          limit: 5,
+        }),
+      ).toEqual([]);
+    } finally {
+      closeWorkspaceDb();
     }
   });
 

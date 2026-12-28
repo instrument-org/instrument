@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.pinterest.com",
+  "signIn": "https://www.pinterest.com/login/",
   "category": "social",
   "tier": "listed",
   "rank": 15,

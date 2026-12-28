@@ -235,7 +235,7 @@ export function sideIndexOf(
 }
 
 /** What a side's tab up is, as a split is sized by it: a New Tab with nothing written is either. */
-function sizedAs(tab: undefined | WindowTab): "blank" | "chat" | "page" {
+export function sizedAs(tab: undefined | WindowTab): "blank" | "chat" | "page" {
   if (tab === undefined || isHomeTab(tab)) {
     return "blank";
   }
@@ -254,6 +254,14 @@ export function chatSideOf({ sides }: GroupLayout): 0 | 1 | undefined {
   const [left, right] = sides.map((side) =>
     sizedAs(side.tabs.find((tab) => tab.id === side.up)),
   );
+  return left && right && chatSideOfTwo(left, right);
+}
+
+/** `chatSideOf` for two sides by what each has up. */
+export function chatSideOfTwo(
+  left: ReturnType<typeof sizedAs>,
+  right: ReturnType<typeof sizedAs>,
+): 0 | 1 | undefined {
   if (left === right) {
     return undefined;
   }

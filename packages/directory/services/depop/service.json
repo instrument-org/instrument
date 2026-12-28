@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.depop.com",
+  "signIn": "https://www.depop.com/login/",
   "category": "shopping",
   "tier": "listed",
   "rank": 77,

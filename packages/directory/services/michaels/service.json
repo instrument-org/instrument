@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.michaels.com",
+  "signIn": "https://www.michaels.com/signin",
   "category": "shopping",
   "tier": "listed",
   "rank": 87,

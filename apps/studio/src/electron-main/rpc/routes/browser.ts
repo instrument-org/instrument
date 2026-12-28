@@ -417,6 +417,17 @@ const syncGuestShown = base
     }
   });
 
+// Whether any of a window can be seen, as its page's visibility says: main
+// lets the pages up in one that can't rest (`covered-pages.ts`).
+const syncWindowInView = base
+  .input(z.object({ inView: z.boolean() }))
+  .handler(({ context, input }) => {
+    getBrowserViewManager().setWindowInView(
+      context.webContentsId,
+      input.inView,
+    );
+  });
+
 // Whether a window shows a tab's notice of a page that failed to load, the
 // tab being up: main reloads the page by itself only while it does.
 const syncFailureShown = base
@@ -1325,6 +1336,7 @@ export const browser = {
   returnsKeyboard,
   syncHostFocus,
   syncRasterBudget,
+  syncWindowInView,
   noteChordLeftAlone,
   noteKeyWentNowhere,
   noteWheelMissedPage,

@@ -8,6 +8,13 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.chevrolet.com",
+  "signIn": "https://www.chevrolet.com/myaccount/overview",
+  "addresses": ["https://www.chevrolet.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.chevrolet.ca"
+    }
+  },
   "category": "cars",
   "aliases": ["chevy"],
   "tier": "listed",

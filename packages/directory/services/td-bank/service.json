@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.td.com",
+  "signIn": "https://onlinebanking.tdbank.com/#/authentication/login",
   "category": "money",
   "aliases": ["td"],
   "tier": "listed",

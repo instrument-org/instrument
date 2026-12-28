@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.totalwine.com",
+  "signIn": "https://www.totalwine.com/login",
   "category": "food",
   "aliases": ["total wine"],
   "tier": "listed",

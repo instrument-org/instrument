@@ -534,7 +534,8 @@ function cycle(pool: string[], index: number): string {
   return pool[index % pool.length] ?? "";
 }
 
-function preferredAcceptLanguage(): string {
+/** The person's languages, in the order their computer lists them, as `Accept-Language`. */
+export function preferredAcceptLanguage(): string {
   return weightedAcceptLanguage(preferredLanguages());
 }
 

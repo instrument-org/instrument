@@ -53,7 +53,7 @@ function applyTabAsk(
     logger.error(`Could not apply the tab change ${ask.command.op}`, error);
   }
   const { changes } = outcome;
-  keepTabChanges(windowId, changes);
+  keepTabChanges(windowId, changes, ask.command.op);
   if (ask.guest !== undefined) {
     const kept = keptTabsOf(windowId);
     const { up } = keptTabIds([

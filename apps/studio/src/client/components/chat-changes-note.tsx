@@ -80,7 +80,11 @@ export function ChatChangesNote({
       heading={chatChangesHeading(changes)}
       hidden={byChat.length - shown.length}
       icon={
-        changes.every((change) => change.field === "schedule")
+        changes.every(
+          (change) =>
+            change.field === "schedule" ||
+            (change.field === "created" && change.schedule !== undefined),
+        )
           ? ClockIcon
           : BroomIcon
       }
@@ -136,6 +140,9 @@ function stillStands(change: ChatChange, row: Chat) {
     case "project": {
       return (row.project ?? null) === change.after;
     }
+    case "created": {
+      return !row.archived;
+    }
     case "schedule": {
       return isEqual(row.schedule ?? null, change.after);
     }
@@ -148,7 +155,8 @@ function titleOf(chat: ChatId, changes: ChatChange[], row: Chat | undefined) {
     return row.title;
   }
   const renamed = changes.findLast((change) => change.field === "title");
-  return renamed?.after ?? chat;
+  const made = changes.find((change) => change.field === "created");
+  return renamed?.after ?? made?.title ?? chat;
 }
 
 /** One chat the turn touched: its title, then a line for each change. */
@@ -218,6 +226,11 @@ function changeWords(
           <ProjectName id={change.after} projects={projects} undone={undone} />
         </>
       );
+    }
+    case "created": {
+      return change.schedule === undefined
+        ? "Started"
+        : `Scheduled “${change.schedule}”`;
     }
     case "schedule": {
       if (change.after === null) {

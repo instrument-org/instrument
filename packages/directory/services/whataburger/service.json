@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://whataburger.com",
+  "signIn": "https://whataburger.com/account",
   "category": "food",
   "tier": "listed",
   "examples": [

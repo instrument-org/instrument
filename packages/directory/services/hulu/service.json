@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hulu.com",
+  "signIn": "https://secure.hulu.com/account",
   "category": "entertainment",
   "tier": "listed",
   "rank": 13,

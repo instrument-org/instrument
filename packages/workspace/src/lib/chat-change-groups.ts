@@ -45,6 +45,11 @@ function groupOf(change: ChatChange): Omit<ChatChangeGroup, "changes"> {
             verb: "Moved",
           };
     }
+    case "created": {
+      return change.schedule === undefined
+        ? { key: "created", verb: "Started" }
+        : { key: "scheduled", verb: "Scheduled" };
+    }
     case "schedule": {
       return change.after === null
         ? { key: "unscheduled", verb: "Stopped scheduling" }
@@ -78,6 +83,10 @@ export function chatChangesHeading(changes: readonly ChatChange[]): string {
   const [only] = groups;
   const count = chatsChanged(changes).length;
   const chats = count === 1 ? "a chat" : `${count.toString()} chats`;
+  // Some scheduled and some not are all still started.
+  if (groups.length > 1 && changes.every(({ field }) => field === "created")) {
+    return `Started ${chats}`;
+  }
   if (groups.length !== 1 || !only) {
     return `Organized ${chats}`;
   }

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://itch.io",
+  "signIn": "https://itch.io/login",
   "category": "games",
   "aliases": ["itch"],
   "tier": "listed",

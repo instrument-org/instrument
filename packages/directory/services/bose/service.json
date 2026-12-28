@@ -9,6 +9,12 @@
   "interfaces": [],
   "home": "https://www.bose.com/home",
   "signIn": "https://www.bose.com/login",
+  "addresses": ["https://www.bose.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.bose.ca"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "examples": [

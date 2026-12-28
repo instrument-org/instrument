@@ -35,6 +35,24 @@ vi.mock("@/client/components/connect-button", () => ({
       </button>
       <button
         onClick={() => {
+          onResult({
+            outcome: {
+              invite: {
+                endsAt: Date.UTC(2027, 0, 28, 12),
+                from: "Priya",
+                name: "Sam",
+                shownAs: { months: 1, plan: "basic" },
+              },
+              kind: "ready",
+            },
+          });
+        }}
+        type="button"
+      >
+        Google ready with an invite
+      </button>
+      <button
+        onClick={() => {
           onResult({ outcome: { kind: "sign-up-refused" } });
         }}
         type="button"
@@ -63,6 +81,17 @@ describe("FreeAccountStep", () => {
   it("goes on once Google signs in", () => {
     renderStep();
     fireEvent.click(screen.getByRole("button", { name: "Google ready" }));
+    expect(calls).toEqual(["continue"]);
+  });
+
+  it("welcomes someone whose sign-in claimed an invite, then goes on", () => {
+    renderStep();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Google ready with an invite" }),
+    );
+    expect(screen.getByRole("heading", { name: "Welcome, Sam" })).toBeDefined();
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(calls).toEqual(["continue"]);
   });
 

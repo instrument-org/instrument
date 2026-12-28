@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://starlink.com",
+  "signIn": "https://starlink.com/account/home",
   "category": "home",
   "tier": "listed",
   "rank": 21,

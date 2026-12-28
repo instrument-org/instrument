@@ -8,6 +8,14 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.carnival.com",
+  "signIn": "https://www.carnival.com/profile/signup-signin/sign-in",
+  "addresses": ["https://www.carnival.com.au"],
+  "countries": {
+    "AU": {
+      "home": "https://www.carnival.com.au",
+      "signIn": "https://www.carnival.com.au/profile/signup-signin/sign-in"
+    }
+  },
   "category": "travel",
   "aliases": ["carnival cruise"],
   "tier": "listed",

@@ -1,3 +1,4 @@
+import { onPageClock } from "@/client/lib/page-clock";
 import { cn } from "@/client/lib/utils";
 import { useEffect, useState } from "react";
 
@@ -61,6 +62,7 @@ function Spinner({
       />
       <span
         className="absolute inset-0 animate-spinner rounded-full"
+        {...onPageClock}
         style={{
           background:
             "conic-gradient(from 0deg, transparent 0deg, currentColor 270deg, transparent 270deg)",

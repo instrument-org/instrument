@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.humblebundle.com",
+  "signIn": "https://www.humblebundle.com/home/purchases",
   "category": "games",
   "aliases": ["humble"],
   "tier": "listed",

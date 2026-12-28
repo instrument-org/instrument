@@ -9,6 +9,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://x.com",
+  "signIn": "https://x.com/login",
   "category": "social",
   "aliases": ["twitter", "tweetdeck"],
   "tier": "listed",

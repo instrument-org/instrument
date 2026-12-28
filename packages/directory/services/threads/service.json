@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.threads.com/",
+  "signIn": "https://www.threads.com/login",
   "category": "social",
   "aliases": ["threads net"],
   "tier": "listed",

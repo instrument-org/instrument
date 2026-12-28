@@ -16,7 +16,6 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { QuestionIcon } from "@phosphor-icons/react/Question";
-import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
@@ -73,6 +72,9 @@ type Choice = ChooseQuestion["choices"][number];
 /** How long the pointer rests on a choice before the detail area follows it. */
 const DETAIL_HOVER_REST_MS = 150;
 
+/** The longest label Quick Look's title shows whole in a narrow window. */
+const LOOK_TITLE_CHARS = 40;
+
 /** Where the person is with one question before they send the card. */
 interface Draft {
   /** What they typed into the row for their own answer. */
@@ -128,16 +130,15 @@ function isSettled(draft: Draft) {
  * how it was answered, so it can be drawn without a session behind it.
  *
  * While `open`, it shows one question at a time under a header with the
- * question, where it is among several ("2 of 4") with a way back and
- * forward, and a close that skips every question not answered yet. A click
- * on a choice of a question of one answer is that answer: the card moves on
- * to the next question still waiting, or sends once none is. A question of
- * several answers counts its picks and moves on with its button. Every
- * question has a row for the person's own words, Skip, and the button, which
- * waits until the question has an answer and then takes the place of Skip:
- * Next while another question still waits, Send once none does. A question whose
- * choices carry `detail` shows it beside the choices, or under them in a
- * narrow chat, for the choice the keyboard is on or the pointer rests on.
+ * question and where it is among several ("2 of 4") with a way back and
+ * forward. A click on a choice of a question of one answer is that answer:
+ * the card moves on to the next question still waiting, or sends once none
+ * is. A question of several answers counts its picks and moves on with its
+ * button. Every question has a row for the person's own words, Skip, which
+ * drops whatever was picked or typed there, and the button, which waits until
+ * the question has an answer: Next while another question still waits, Send
+ * once none does. A question whose choices carry `detail` shows it beside the choices
+ * at every width, for the choice the keyboard is on or the pointer rests on.
  *
  * `ended` is a card nothing is listening to any more; `closed` is one that
  * was answered or failed, `inReply` one the person answered by writing in
@@ -314,19 +315,6 @@ export function QuestionCard({
       onAnswer({ replies: next.map(replyOf) });
     }
   };
-  /** Skips every question not answered yet, sending the answers given. */
-  const close = () => {
-    if (isHolding) {
-      return;
-    }
-    onAnswer({
-      replies: questions.map((_, index) => {
-        const draft = draftAt(index);
-        return replyOf(hasReply(draft) ? draft : { ...draft, skipped: true });
-      }),
-    });
-  };
-
   const pick = (label: string) => {
     if (question?.multiSelect) {
       setDrafts(
@@ -370,49 +358,37 @@ export function QuestionCard({
     >
       <ChatBoxHead
         end={
-          <>
-            {isSeveral ? (
-              <span className="-my-0.5 flex items-center gap-0.5">
-                <Button
-                  aria-label="Previous question"
-                  className="size-6"
-                  disabled={step === 0}
-                  onClick={() => {
-                    setStep((at) => Math.max(0, at - 1));
-                  }}
-                  size="icon"
-                  variant="ghost-muted"
-                >
-                  <CaretLeftIcon className="size-3.5" />
-                </Button>
-                <span>
-                  {`${String(step + 1)} of ${String(questions.length)}`}
-                </span>
-                <Button
-                  aria-label="Next question"
-                  className="size-6"
-                  disabled={step === questions.length - 1}
-                  onClick={() => {
-                    setStep((at) => Math.min(questions.length - 1, at + 1));
-                  }}
-                  size="icon"
-                  variant="ghost-muted"
-                >
-                  <CaretRightIcon className="size-3.5" />
-                </Button>
+          isSeveral ? (
+            <span className="-my-0.5 flex items-center gap-0.5">
+              <Button
+                aria-label="Previous question"
+                className="size-6"
+                disabled={step === 0}
+                onClick={() => {
+                  setStep((at) => Math.max(0, at - 1));
+                }}
+                size="icon"
+                variant="ghost-muted"
+              >
+                <CaretLeftIcon className="size-3.5" />
+              </Button>
+              <span>
+                {`${String(step + 1)} of ${String(questions.length)}`}
               </span>
-            ) : null}
-            <Button
-              aria-label="Close"
-              className="-my-0.5 -mr-1.5 size-6"
-              disabled={isHolding}
-              onClick={close}
-              size="icon"
-              variant="ghost-muted"
-            >
-              <XIcon className="size-3.5" />
-            </Button>
-          </>
+              <Button
+                aria-label="Next question"
+                className="size-6"
+                disabled={step === questions.length - 1}
+                onClick={() => {
+                  setStep((at) => Math.min(questions.length - 1, at + 1));
+                }}
+                size="icon"
+                variant="ghost-muted"
+              >
+                <CaretRightIcon className="size-3.5" />
+              </Button>
+            </span>
+          ) : undefined
         }
         icon={<QuestionIcon />}
         title={
@@ -487,15 +463,13 @@ export function QuestionCard({
         className="short:mt-1"
         start={
           <span className="text-xs text-faint-foreground tabular-nums">
-            {question?.multiSelect
+            {question?.multiSelect && pickedCount > 0
               ? `${String(pickedCount)} picked`
               : (place ?? "")}
           </span>
         }
       >
         <Button
-          aria-hidden={isAnswered}
-          className={cn(isAnswered && "invisible")}
           disabled={isHolding}
           onClick={skip}
           size="compact"
@@ -521,7 +495,9 @@ export function QuestionCard({
 /**
  * One question while the card is open: its choices and a row for the
  * person's own words, and, when any choice carries detail, the area that
- * shows it: beside the choices in a wide chat, under them in a narrow one.
+ * shows it beside them. The choice on show runs into that area in one shade,
+ * so the area reads as that choice's, and the pointer reaches it straight
+ * across without crossing another choice.
  */
 function QuestionStep({
   dictation,
@@ -554,17 +530,30 @@ function QuestionStep({
     rest.current = undefined;
   };
   useEffect(() => stopResting, []);
+  const { isCut, ref: besideRef } = useIsCut(shown);
 
   const choices = (
-    <ChoiceList role={isMulti ? "group" : "radiogroup"}>
+    <ChoiceList
+      isBesideDetail={hasDetail}
+      role={isMulti ? "group" : "radiogroup"}
+    >
       {question.choices.map((choice, index) => {
         const isSelected = draft.picked.includes(choice.label);
+        const isShown = hasDetail && index === shown;
         return (
           <button
             aria-checked={isSelected}
-            className={rowClassName(isSelected)}
+            aria-description={hasDetail ? choice.description : undefined}
+            className={cn(
+              rowClassName(isSelected),
+              hasDetail && "rounded-r-none",
+              hasDetail && isSelected && "bg-transparent",
+              isShown &&
+                "bg-(--question-shade) text-foreground hover:bg-(--question-shade) focus-visible:bg-(--question-shade)",
+            )}
             data-card-home={index === 0 ? "" : undefined}
             data-choice=""
+            data-choice-shown={isShown || undefined}
             key={index}
             onClick={() => {
               onPick(choice.label);
@@ -591,9 +580,21 @@ function QuestionStep({
             {/* A label a reply typed in the chat can name it by. */}
             <NumberKey isPicked={isSelected}>{index + 1}</NumberKey>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span>{choice.label}</span>
+              <span
+                className={cn(hasDetail && "line-clamp-2")}
+                data-may-cut={hasDetail || undefined}
+              >
+                {choice.label}
+              </span>
               {choice.description ? (
-                <span className="text-xs text-faint-foreground">
+                <span
+                  aria-hidden={hasDetail || undefined}
+                  className={cn(
+                    "text-xs text-faint-foreground",
+                    hasDetail && "hidden @2xl/question:line-clamp-2",
+                  )}
+                  data-may-cut={hasDetail || undefined}
+                >
                   {choice.description}
                 </span>
               ) : null}
@@ -659,107 +660,191 @@ function QuestionStep({
     return choices;
   }
   return (
-    // Wide enough, the detail sits beside the choices at their height;
-    // narrower, it sits under them at a fixed height.
-    <div className="flex flex-col gap-3 @2xl/question:flex-row @2xl/question:items-stretch @2xl/question:gap-5">
-      <div className="min-w-0 @2xl/question:w-[46%] @2xl/question:shrink-0">
-        {choices}
-      </div>
-      <DetailArea choice={shownChoice} choices={question.choices} />
+    <div className="question-beside flex" ref={besideRef}>
+      <div className="w-[43%] shrink-0 @2xl/question:w-[46%]">{choices}</div>
+      <DetailArea
+        choices={question.choices}
+        isCut={isCut}
+        shown={shownChoice}
+      />
     </div>
   );
 }
 
 /**
- * What the choice being looked at means: its detail as Markdown, drawn as a
- * reply is, scrolling inside the area; or, for a choice without any, its own
- * label and description, so the area never stands empty. Its open button
- * shows the detail in Quick Look, with room to read it.
+ * Whether the choice on show has more than the card draws: words cut at two
+ * lines (`data-may-cut`), a detail that scrolls, or a picture, which is drawn
+ * no larger than the area.
+ */
+function useIsCut(shown: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isCut, setIsCut] = useState(false);
+  useLayoutEffect(() => {
+    const beside = ref.current;
+    const area = beside?.querySelector("[data-detail-shown]");
+    if (!beside || !area) {
+      return;
+    }
+    const measure = () => {
+      const parts = beside.querySelectorAll(
+        "[data-choice-shown] [data-may-cut], [data-detail-shown] [data-may-cut], [data-detail-shown] :is(.markdown-table-frame, pre)",
+      );
+      setIsCut(
+        area.querySelector("img") !== null ||
+          [...parts].some(
+            (each) =>
+              each.scrollHeight > each.clientHeight + 1 ||
+              each.scrollWidth > each.clientWidth + 1,
+          ),
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(beside);
+    for (const each of area.querySelectorAll("[data-may-cut] > *")) {
+      observer.observe(each);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [shown]);
+  return { isCut, ref };
+}
+
+/**
+ * What the choice on show means: its description, where the card is too
+ * narrow for one under each choice, and its detail as Markdown, scrolling
+ * under it. A choice with no detail has its description alone, or its label
+ * without one, so the area never stands empty.
  *
- * Narrow, it is as tall as the tallest of `choices` would make it, up to a
+ * With more than fits (`isCut`), a button in its corner opens the whole of it
+ * in Quick Look, and so does a press anywhere on the area that isn't on a
+ * link or a control or the end of selecting words.
+ *
+ * It is as tall as the choices or the tallest of `choices`' details up to a
  * share of the chat's height, and never changes height under the pointer:
  * the card sits on the composer, so any change in its height moves the
- * choices above it, and would slide another choice under a pointer at rest,
- * which would then show its own detail, and so on. A longer detail scrolls
- * inside the area or opens in Quick Look.
+ * choices, and would slide another one under a pointer at rest, which would
+ * then show its own detail, and so on.
  */
 function DetailArea({
-  choice,
   choices,
+  isCut,
+  shown,
 }: {
-  choice: Choice;
   choices: Choice[];
+  isCut: boolean;
+  shown: Choice;
 }) {
   const lookId = useId();
   const setLookAt = useSetAtom(lookAtAtom);
+  const open = () => {
+    setLookAt({
+      content: { id: lookId, title: shown.label },
+      kind: "content",
+    });
+  };
   return (
     <div
-      className="group/detail relative min-w-0 rounded-lg ring-1 ring-foreground/10 ring-inset @2xl/question:min-h-40 @2xl/question:flex-1"
+      className={cn(
+        "question-detail relative min-h-16 min-w-0 flex-1 rounded-lg bg-(--question-shade)",
+        shown === choices[0] && "rounded-tl-none",
+        isCut && "cursor-pointer",
+      )}
       data-detail=""
+      onClick={(event) => {
+        const isOnControl =
+          event.target instanceof Element &&
+          event.target.closest("a, button, summary, [role=link]") !== null;
+        if (isCut && !isOnControl && window.getSelection()?.isCollapsed) {
+          open();
+        }
+      }}
     >
-      {/* Narrow, every choice's detail laid out unseen in one cell gives the
-          area its height; wide, the choices give it. */}
+      {/* Every choice's detail laid out unseen in one cell gives the area its
+          height. */}
       <div
         aria-hidden
-        className={cn(
-          "invisible grid overflow-hidden p-4 pr-11 *:col-start-1 *:row-start-1",
-          "max-h-[min(18rem,calc(var(--conversation-height,40rem)*0.25))]",
-          "@2xl/question:hidden",
-        )}
+        className="invisible grid max-h-[min(13.5rem,calc(var(--conversation-height,40rem)*0.4))] overflow-hidden *:col-start-1 *:row-start-1 *:min-w-0"
         inert
       >
         {choices.map((each, index) => (
-          <DetailBody choice={each} key={index} />
+          <div className="flex flex-col" key={index}>
+            <DetailContent choice={each} />
+          </div>
         ))}
       </div>
-      <div
-        className="absolute inset-0 overflow-y-auto scroll-fade-y p-4 pr-11"
-        data-detail-shown=""
-      >
-        <DetailBody choice={choice} />
+      <div className="absolute inset-0 flex flex-col" data-detail-shown="">
+        <DetailContent choice={shown} key={choices.indexOf(shown)} />
       </div>
-      {choice.detail ? (
+      {isCut ? (
         <Button
           aria-label="Open detail"
-          className="absolute top-2 right-2 size-7 bg-card ring-1 ring-border/70"
-          onClick={() => {
-            setLookAt({
-              content: { id: lookId, title: choice.label },
-              kind: "content",
-            });
-          }}
+          className="absolute top-1 right-1 size-6"
+          onClick={open}
           size="icon"
           variant="ghost-muted"
         >
           <ArrowsOutSimpleIcon className="size-3.5" />
         </Button>
       ) : null}
-      {choice.detail ? (
-        <LookedAtContent id={lookId}>
+      <LookedAtContent id={lookId}>
+        {shown.label.length > LOOK_TITLE_CHARS ? (
+          <p className="font-medium">{shown.label}</p>
+        ) : null}
+        {shown.description ? <p>{shown.description}</p> : null}
+        {shown.detail ? (
           <CodeBlockWrapContext value={false}>
-            <Markdown markdown={choice.detail} />
+            <Markdown markdown={shown.detail} />
           </CodeBlockWrapContext>
-        </LookedAtContent>
-      ) : null}
+        ) : null}
+      </LookedAtContent>
     </div>
   );
 }
 
-/** A choice's detail as Markdown, or its label and description without one. */
-function DetailBody({ choice }: { choice: Choice }) {
-  return choice.detail ? (
-    <CodeBlockWrapContext value={false}>
-      <SessionMarkdown markdown={choice.detail} />
-    </CodeBlockWrapContext>
-  ) : (
-    <div className="flex h-full flex-col justify-center" data-restated="">
-      <p className="text-sm font-medium">{choice.label}</p>
+/**
+ * A choice's description over its detail. The description's line ends clear
+ * of the corner the open button stands in, and a detail with no such line
+ * over it keeps clear of it itself.
+ */
+function DetailContent({ choice }: { choice: Choice }) {
+  if (!choice.detail) {
+    return (
+      <p
+        className="overflow-y-auto scroll-fade-y py-2 pr-8 pl-3 text-xs leading-4.5 text-muted-foreground"
+        data-may-cut=""
+        data-restated=""
+      >
+        {choice.description ?? choice.label}
+      </p>
+    );
+  }
+  return (
+    <>
       {choice.description ? (
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p
+          className="mt-2 mr-8 mb-1 ml-3 line-clamp-2 shrink-0 text-xs leading-4.5 text-muted-foreground @2xl/question:hidden"
+          data-may-cut=""
+        >
           {choice.description}
         </p>
       ) : null}
-    </div>
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto scroll-fade-y pb-2 pl-3 @2xl/question:pt-2 @2xl/question:pr-8",
+          choice.description ? "pr-3" : "pt-2 pr-8",
+        )}
+        data-may-cut=""
+      >
+        <CodeBlockWrapContext value={false}>
+          <SessionMarkdown
+            className="text-[13px] leading-5"
+            markdown={choice.detail}
+          />
+        </CodeBlockWrapContext>
+      </div>
+    </>
   );
 }
 
@@ -774,9 +859,12 @@ function DetailBody({ choice }: { choice: Choice }) {
  */
 function ChoiceList({
   children,
+  isBesideDetail,
   role,
 }: {
   children: ReactNode;
+  /** Whether the rows end at the detail area, which the one on show runs into. */
+  isBesideDetail: boolean;
   role: "group" | "radiogroup";
 }) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -803,7 +891,8 @@ function ChoiceList({
     // fade is a mask, so it comes out to whatever the box is drawn on.
     <div
       className={cn(
-        "relative -mx-2 flex max-h-[calc(var(--conversation-height)*0.4)] flex-col gap-0.5 overflow-y-auto scroll-fade-none *:shrink-0",
+        "relative -ml-2 flex max-h-[calc(var(--conversation-height)*0.4)] flex-col gap-0.5 overflow-y-auto scroll-fade-none *:shrink-0",
+        !isBesideDetail && "-mr-2",
         more.above && "mask-t-from-[calc(100%-2.5rem)]",
         more.below && "mask-b-from-[calc(100%-2.5rem)]",
       )}

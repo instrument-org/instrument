@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.economist.com/",
+  "signIn": "https://myaccount.economist.com/s/",
   "category": "entertainment",
   "aliases": ["economist"],
   "tier": "listed",

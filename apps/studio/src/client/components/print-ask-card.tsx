@@ -19,6 +19,7 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { ChatBox, ChatBoxActions, ChatBoxHead, ChatBoxLine } from "./chat-box";
 import { ChatLine } from "./chat-line";
+import { DOCKED_CARD_ENTRY } from "./composer-dock";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -412,11 +413,7 @@ export function PrintAskCard({
     change({ pages: pagesRange(next, pageCount) });
   };
   return (
-    <ChatBox
-      className="relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
-      data-print-ask={ask.id}
-      isWide
-    >
+    <ChatBox className={DOCKED_CARD_ENTRY} data-print-ask={ask.id} isWide>
       <ChatBoxHead
         end={stackControls ?? undefined}
         icon={<PrinterIcon />}

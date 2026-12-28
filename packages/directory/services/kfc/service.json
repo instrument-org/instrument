@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.kfc.com/",
+  "signIn": "https://www.kfc.com/log-in",
   "category": "food",
   "aliases": ["kentucky fried chicken"],
   "tier": "listed",

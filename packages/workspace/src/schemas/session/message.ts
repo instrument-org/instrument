@@ -28,6 +28,7 @@ import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
+import { startedFromChatModelNote } from "../../model-text/notes/started-from-chat-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
 import { videoEventModelNote } from "../../model-text/notes/video-event-model-text";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
@@ -315,6 +316,20 @@ export namespace SessionMessage {
      */
     extraUsage: z
       .object({ planResetsAt: z.number().optional() })
+      .optional()
+      .catch(undefined),
+    /**
+     * How much of the person's Claude plan was used as of this reply, where
+     * Claude Code said: `limit` is its name for the limit ("five_hour",
+     * "seven_day"), and `resetsAt` is in seconds since the epoch. Absent on a
+     * reply served from extra usage.
+     */
+    planUsage: z
+      .object({
+        limit: z.string(),
+        percentUsed: z.number(),
+        resetsAt: z.number(),
+      })
       .optional()
       .catch(undefined),
     /**
@@ -1026,6 +1041,7 @@ const USER_TURN_NOTES = [
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),
   noted("scheduledRun", ({ data }) => scheduledRunModelNote(data)),
+  noted("startedFromChat", ({ data }) => startedFromChatModelNote(data)),
   noted("appEvent", ({ data }) => appEventModelNote(data)),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),

@@ -9,6 +9,16 @@
   "interfaces": [],
   "home": "https://myaccounts.capitalone.com",
   "signIn": "https://verified.capitalone.com/auth/signin",
+  "addresses": ["https://www.capitalone.ca", "https://www.capitalone.co.uk"],
+  "countries": {
+    "CA": {
+      "home": "https://www.capitalone.ca"
+    },
+    "GB": {
+      "home": "https://www.capitalone.co.uk",
+      "signIn": "https://myaccount.capitalone.co.uk/login"
+    }
+  },
   "category": "money",
   "aliases": ["capital one 360"],
   "tier": "listed",

@@ -138,10 +138,13 @@ describe("WebsiteWaitModal", () => {
         "Sign in with Google to use image generation with a free Instrument account.",
       ),
     ).toBeDefined();
+    // The terms are for making the account, which only Google's page does.
+    expect(screen.getByText(/Terms of Service/)).toBeDefined();
     await say({ wait: { id: 1, stage: "plans", wants: "trial" } });
     expect(
       screen.getByText("Starting your free trial in your browser"),
     ).toBeDefined();
+    expect(screen.queryByText(/Terms of Service/)).toBeNull();
     await say({ wait: { got: "trial", id: 1, stage: "landed" } });
     expect(screen.getByText("Your free trial has started")).toBeDefined();
   });

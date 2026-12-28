@@ -1,5 +1,6 @@
 import { noResultsFor } from "@/client/lib/no-results";
 import { ExternalLink } from "@/client/components/external-link";
+import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { Button } from "@/client/components/ui/button";
 import { selectTriggerStyles } from "@/client/components/ui/select";
@@ -43,6 +44,8 @@ import {
 import { contactReport } from "@/client/lib/problem-reports";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
+import { IconButton } from "@/client/components/icon-button";
+import { providerSettingsRequest } from "@/client/lib/provider-settings";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
@@ -785,12 +788,14 @@ function PickerPanel({
             setQuery("");
             setShowAll(false);
           }}
+          onOpenLink={isOtherComputer ? undefined : onOpenLink}
           openedGroup={searching ? undefined : openedGroup}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!searching && openedGroup && openedGroup.members.length > 1 && (
             <AccountMenu
               accounts={openedGroup.members}
+              canManage={!isOtherComputer}
               onChoose={(id) => {
                 setOpenId(id);
                 setShowAll(false);
@@ -914,7 +919,8 @@ function PickerPanel({
 
 /**
  * The panel's rail: each connection, a plan's accounts as one entry, with
- * the chosen model named under the one that has it, then Add a provider.
+ * the chosen model named under the one that has it, then Add a provider. The
+ * open entry has the way to its place in Settings.
  */
 export function ProviderRail({
   chosenConnection,
@@ -922,6 +928,7 @@ export function ProviderRail({
   groups,
   onAddProvider,
   onOpen,
+  onOpenLink,
   openedGroup,
 }: {
   chosenConnection: string | undefined;
@@ -931,6 +938,8 @@ export function ProviderRail({
   onAddProvider?: () => void;
   /** Opens a connection's list, by its id. */
   onOpen: (id: string | undefined) => void;
+  /** Closes the picker before Settings opens; without it, no entry offers Settings. */
+  onOpenLink?: (() => void) | undefined;
   /** The entry whose list shows, none while a search does. */
   openedGroup: RailGroup<RailEntry> | undefined;
 }) {
@@ -948,59 +957,74 @@ export function ProviderRail({
           const troubled = group.members.find(
             (entry) => entry.failed ?? entry.missing,
           );
+          const canManage =
+            isOpen &&
+            onOpenLink !== undefined &&
+            group.members.some((entry) => !entry.missing);
           return (
-            <button
-              aria-current={isOpen ? "true" : undefined}
-              className={cn(
-                "flex min-h-8 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
-                isOpen && "bg-black/[0.06] font-medium dark:bg-white/10",
-              )}
-              key={group.id}
-              onClick={() => {
-                // A plan's accounts open on the one with the chosen model.
-                onOpen((held ?? group.members[0])?.id);
-              }}
-              type="button"
-            >
-              <AIProviderIcon
-                className="size-4 shrink-0"
-                colored
-                type={group.provider}
-              />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">
-                  {group.name}
-                  {/* Named for what pressing it shows, so the accessibility
-                      tree says where the rest of the models are while the
-                      list holds one connection's. */}
-                  <span className="sr-only"> models</span>
+            <div className="relative flex shrink-0" key={group.id}>
+              <button
+                aria-current={isOpen ? "true" : undefined}
+                className={cn(
+                  "flex min-h-8 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
+                  isOpen && "bg-black/[0.06] font-medium dark:bg-white/10",
+                  canManage && "pr-9",
+                )}
+                onClick={() => {
+                  // A plan's accounts open on the one with the chosen model.
+                  onOpen((held ?? group.members[0])?.id);
+                }}
+                type="button"
+              >
+                <AIProviderIcon
+                  className="size-4 shrink-0"
+                  colored
+                  type={group.provider}
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">
+                    {group.name}
+                    {/* Named for what pressing it shows, so the accessibility
+                        tree says where the rest of the models are while the
+                        list holds one connection's. */}
+                    <span className="sr-only"> models</span>
+                  </span>
+                  {/* Where the chosen model lives, named under its
+                      connection, so browsing another connection does not
+                      lose it and the connection's own name keeps its room. */}
+                  {held && !held.failed && !held.missing && (
+                    <>
+                      {chosenName && (
+                        <span
+                          aria-hidden
+                          className="truncate text-xs font-normal text-muted-foreground"
+                        >
+                          {chosenName}
+                        </span>
+                      )}
+                      <span className="sr-only">(has the chosen model)</span>
+                    </>
+                  )}
                 </span>
-                {/* Where the chosen model lives, named under its
-                    connection, so browsing another connection does not
-                    lose it and the connection's own name keeps its room. */}
-                {held && !held.failed && !held.missing && (
+                {troubled && (
                   <>
-                    {chosenName && (
-                      <span
-                        aria-hidden
-                        className="truncate text-xs font-normal text-muted-foreground"
-                      >
-                        {chosenName}
-                      </span>
+                    <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
+                    {troubled.missing && (
+                      <span className="sr-only">(has the chosen model)</span>
                     )}
-                    <span className="sr-only">(has the chosen model)</span>
                   </>
                 )}
-              </span>
-              {troubled && (
-                <>
-                  <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
-                  {troubled.missing && (
-                    <span className="sr-only">(has the chosen model)</span>
-                  )}
-                </>
+              </button>
+              {canManage && (
+                <ManageButton
+                  className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                  configId={group.members[0]?.id}
+                  name={group.name}
+                  onOpenLink={onOpenLink}
+                  provider={group.provider}
+                />
               )}
-            </button>
+            </div>
           );
         })}
         <span className="flex-1" />
@@ -1098,12 +1122,15 @@ const CLAUDE_LIMITS = [
  */
 export function AccountMenu({
   accounts,
+  canManage = true,
   onChoose,
   onOpenLink,
   openId,
   provider,
 }: {
   accounts: RailEntry[];
+  /** Whether the accounts are this computer's, with a place in its Settings. */
+  canManage?: boolean;
   onChoose: (id: string) => void;
   onOpenLink: () => void;
   openId: string | undefined;
@@ -1113,7 +1140,7 @@ export function AccountMenu({
   const openSettings = useOpenSettings();
   const opened = accounts.find((account) => account.id === openId);
   return (
-    <div className="flex shrink-0 justify-end px-3 pt-2">
+    <div className="flex shrink-0 items-center justify-end gap-0.5 px-3 pt-2">
       {/* The list's keys stay with the list: the menu's events end here. */}
       <span
         className="contents"
@@ -1159,7 +1186,52 @@ export function AccountMenu({
           </DropdownMenuContent>
         </DropdownMenu>
       </span>
+      {canManage && (
+        <ManageButton
+          configId={openId}
+          name="accounts"
+          onOpenLink={onOpenLink}
+          provider={provider}
+        />
+      )}
     </div>
+  );
+}
+
+/** The gear beside a connection or a plan's accounts, to their place in Settings. */
+function ManageButton({
+  className,
+  configId,
+  name,
+  onOpenLink,
+  provider,
+}: {
+  className?: string;
+  configId: string | undefined;
+  /** What it manages, for its tooltip and its label. */
+  name: string;
+  /** Closes the picker, whose panel would sit over Settings. */
+  onOpenLink: () => void;
+  provider: AIProviderType;
+}) {
+  const openSettings = useOpenSettings();
+  const label =
+    provider === OUR_MODELS.providerType
+      ? "Account settings"
+      : `Manage ${name}`;
+  return (
+    <IconButton
+      aria-label={label}
+      className={cn("size-6 p-0 text-muted-foreground", className)}
+      icon={GearSixIcon}
+      onClick={() => {
+        onOpenLink();
+        openSettings(providerSettingsRequest({ configId, provider }));
+      }}
+      // The list takes Enter for its lit row.
+      onKeyDown={stopEvent}
+      tooltip={label}
+    />
   );
 }
 
@@ -2010,10 +2082,10 @@ export function FailedConnection({
         </Button>
         <Button
           onClick={() => {
+            onOpenLink();
             if (isOurs) {
-              openSettings({ tab: "General" });
+              openSettings({ tab: "Account" });
             } else if (saved) {
-              onOpenLink();
               manageProvider(saved);
             } else {
               openSettings({ tab: "Providers" });

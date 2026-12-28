@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.carmax.com",
+  "signIn": "https://www.carmax.com/mycarmax/sign-in",
   "category": "cars",
   "tier": "listed",
   "rank": 13,

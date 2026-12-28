@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.playstation.com",
+  "signIn": "https://library.playstation.com/recently-purchased",
   "category": "games",
   "aliases": ["ps5", "psn", "playstation network"],
   "tier": "listed",

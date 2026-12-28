@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { SelectionBar } from "@/client/components/selection-bar";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
@@ -1140,7 +1141,7 @@ function MemoryRow({
           {memoryLabel(memory.name)}
         </span>
         <span className="block truncate text-caption text-muted-foreground">
-          {memory.text}
+          {stripMarkdown(memory.text)}
         </span>
       </SettingsListRow>
     </li>

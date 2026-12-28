@@ -8,6 +8,111 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sixt.com",
+  "signIn": "https://www.sixt.com/account/",
+  "addresses": [
+    "https://www.sixt.ae",
+    "https://www.sixt.at",
+    "https://www.sixt.com.au",
+    "https://www.sixt.be",
+    "https://www.sixt.com.br",
+    "https://www.sixt.ca",
+    "https://www.sixt.ch",
+    "https://www.sixt.de",
+    "https://www.sixt.dk",
+    "https://www.sixt.es",
+    "https://www.sixt.fi",
+    "https://www.sixt.fr",
+    "https://www.sixt.co.uk",
+    "https://www.sixt.ie",
+    "https://www.sixt.it",
+    "https://www.sixt.jp",
+    "https://www.sixt.co.kr",
+    "https://www.sixt.com.mx",
+    "https://www.sixt.nl",
+    "https://www.sixt.no",
+    "https://www.sixt.nz",
+    "https://www.sixt.pl",
+    "https://www.sixt.pt",
+    "https://www.sixt.se",
+    "https://www.sixt.com.sg"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.sixt.ae"
+    },
+    "AT": {
+      "home": "https://www.sixt.at"
+    },
+    "AU": {
+      "home": "https://www.sixt.com.au"
+    },
+    "BE": {
+      "home": "https://www.sixt.be"
+    },
+    "BR": {
+      "home": "https://www.sixt.com.br"
+    },
+    "CA": {
+      "home": "https://www.sixt.ca"
+    },
+    "CH": {
+      "home": "https://www.sixt.ch"
+    },
+    "DE": {
+      "home": "https://www.sixt.de"
+    },
+    "DK": {
+      "home": "https://www.sixt.dk"
+    },
+    "ES": {
+      "home": "https://www.sixt.es"
+    },
+    "FI": {
+      "home": "https://www.sixt.fi"
+    },
+    "FR": {
+      "home": "https://www.sixt.fr"
+    },
+    "GB": {
+      "home": "https://www.sixt.co.uk"
+    },
+    "IE": {
+      "home": "https://www.sixt.ie"
+    },
+    "IT": {
+      "home": "https://www.sixt.it"
+    },
+    "JP": {
+      "home": "https://www.sixt.jp"
+    },
+    "KR": {
+      "home": "https://www.sixt.co.kr"
+    },
+    "MX": {
+      "home": "https://www.sixt.com.mx"
+    },
+    "NL": {
+      "home": "https://www.sixt.nl"
+    },
+    "NO": {
+      "home": "https://www.sixt.no"
+    },
+    "NZ": {
+      "home": "https://www.sixt.nz"
+    },
+    "PL": {
+      "home": "https://www.sixt.pl"
+    },
+    "PT": {
+      "home": "https://www.sixt.pt"
+    },
+    "SE": {
+      "home": "https://www.sixt.se"
+    },
+    "SG": {
+      "home": "https://www.sixt.com.sg"
+    }
+  },
   "category": "travel",
   "tier": "listed",
   "examples": [

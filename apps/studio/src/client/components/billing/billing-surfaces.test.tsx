@@ -10,6 +10,7 @@ import { getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
+import { InstrumentAccountCard } from "../settings/instrument-account-card";
 import { WindowContext, type WindowContextValue } from "../window/context";
 import { useChatNote } from "./chat-note";
 
@@ -452,6 +453,34 @@ beforeEach(() => {
   platform.status = null;
 });
 
+describe("Instrument's row in Settings > AI providers", () => {
+  it.each([
+    { button: "Start free trial", name: "the trial", status: () => onFree() },
+    {
+      button: "Choose a plan",
+      name: "the plans once the trial is used up",
+      status: () =>
+        onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
+    },
+  ])("offers $name to an account with no plan", async ({ button, status }) => {
+    platform.status = status();
+    renderWithProviders(<InstrumentAccountCard />);
+
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+    expect(openWebsite).toHaveBeenCalledWith(
+      expect.objectContaining({ page: "plans" }),
+    );
+  });
+
+  it("offers nothing more on a plan", async () => {
+    platform.status = onBasic();
+    renderWithProviders(<InstrumentAccountCard />);
+
+    expect(await screen.findByText("Basic")).toBeDefined();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+});
+
 describe("Settings > Account", () => {
   it.each([
     {
@@ -472,7 +501,7 @@ describe("Settings > Account", () => {
     {
       expected: [
         "Free account",
-        "^Includes web search, dictation and images. A plan adds Instrument’s AI models.$",
+        "^Includes web search, dictation and image generation. A plan adds Instrument’s AI models.$",
         "Choose a plan",
       ],
       name: "the free account once the trial is used up",
@@ -552,7 +581,11 @@ describe("Settings > Account", () => {
         "Get access to Instrument’s AI models with a 7-day free trial, no card required.",
       ),
     ).toBeDefined();
-    expect(screen.queryByText(/free web search/)).toBeNull();
+    // What the account has already stands above what the trial adds.
+    expect(
+      screen.getByText("Includes web search, dictation and image generation."),
+    ).toBeDefined();
+    expect(screen.queryByText(/used your free/)).toBeNull();
     // The free window is not a plan's limit, so it gets no meter.
     expect(screen.queryByRole("meter")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
@@ -566,7 +599,7 @@ describe("Settings > Account", () => {
 
     expect(
       await screen.findByText(
-        `You’ve used your free web search, images, and suggestions until ${periodEnd}.`,
+        `You’ve used your free web search, image generation, and suggestions until ${periodEnd}.`,
       ),
     ).toBeDefined();
     expect(
@@ -595,7 +628,7 @@ describe("Settings > Account", () => {
 
     // Search and images are only paused, and dictation is kept for a plan.
     expect(
-      await screen.findByText(/^Includes web search and images\./),
+      await screen.findByText(/^Includes web search and image generation\./),
     ).toBeDefined();
   });
 
@@ -1160,6 +1193,90 @@ describe("the chat's billing notice", () => {
     expect(
       await screen.findByText("You’re using Claude extra usage."),
     ).toBeDefined();
+  });
+
+  describe("a Claude plan close to a limit", () => {
+    const WORK =
+      "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=work" as AIGatewayModelURI.Type;
+    const HOME =
+      "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=home" as AIGatewayModelURI.Type;
+    const near = /^You’ve used \d+% of your Claude plan/;
+    const resetsAt = () => Math.floor(Date.now() / 1000) + 3600;
+    const reply = (
+      providerConfigId: string,
+      percentUsed: number,
+      { limit = "five_hour", reset = resetsAt() } = {},
+    ) => ({
+      id: `msg_${providerConfigId}_${String(percentUsed)}_${limit}`,
+      metadata: {
+        aiGatewayModel: {
+          name: "Claude",
+          params: { provider: "claude-account", providerConfigId },
+        },
+        createdAt: new Date(),
+        planUsage: { limit, percentUsed, resetsAt: reset },
+        sessionId: "s",
+      },
+      parts: [],
+      role: "assistant",
+    });
+    const harness = (
+      modelURI: AIGatewayModelURI.Type,
+      ...messages: object[]
+    ) => (
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={messages as unknown as SessionMessage.WithParts[]}
+        modelURI={modelURI}
+      />
+    );
+
+    beforeEach(() => {
+      // Noon, so a reset an hour on is later today and never "tomorrow at".
+      vi.useFakeTimers({ now: new Date(2026, 5, 10, 12), toFake: ["Date"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    });
+
+    it("says so from 80%, and each limit stays dismissed until its reset", async () => {
+      const { rerender } = renderWithProviders(
+        harness(WORK, reply("work", 86)),
+      );
+      expect(
+        await screen.findByText(
+          /^You’ve used 86% of your Claude plan for this session\. It resets at /,
+        ),
+      ).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      rerender(harness(WORK, reply("work", 90)));
+      expect(screen.queryByText(near)).toBeNull();
+
+      rerender(harness(WORK, reply("work", 89, { limit: "seven_day" })));
+      expect(await screen.findByText(/89% .* for this week\./)).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      rerender(harness(WORK, reply("work", 91)));
+      expect(screen.queryByText(near)).toBeNull();
+
+      rerender(
+        harness(WORK, reply("work", 82, { reset: resetsAt() + 18_000 })),
+      );
+      expect(
+        await screen.findByText(/82% .* for this session\./),
+      ).toBeDefined();
+    });
+
+    it("goes by the last reply on the chat's own account, until the reset", async () => {
+      const messages = [reply("work", 86), reply("home", 40)];
+      const { rerender } = renderWithProviders(harness(WORK, ...messages));
+      expect(await screen.findByText(near)).toBeDefined();
+      rerender(harness(HOME, ...messages));
+      expect(screen.queryByText(near)).toBeNull();
+      rerender(harness(WORK, ...messages, reply("work", 79.9)));
+      expect(screen.queryByText(near)).toBeNull();
+      rerender(harness(WORK, reply("work", 86, { reset: resetsAt() - 3601 })));
+      expect(screen.queryByText(near)).toBeNull();
+    });
   });
 
   const untimedChatGPTStop = (hoursAgo: number) =>

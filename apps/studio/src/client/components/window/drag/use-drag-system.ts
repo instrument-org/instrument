@@ -81,7 +81,9 @@ import {
   type Carry,
   endFromElsewhere,
   followNative,
+  dragPoint,
   followNativeNowhere,
+  dragAtom,
   followRemote,
   releaseNative,
   setCarrier,
@@ -356,7 +358,52 @@ function useLander(
       case "favorite":
       case "into":
       case "section":
+      case "swap":
       case "unfavorite": {
+        return;
+      }
+    }
+  };
+
+  /** A split's side traded with the other, or its tabs moved to a group (`moveSide`). */
+  const landSide = (
+    held: Extract<Held, { kind: "side" }>,
+    landing: Landing,
+  ) => {
+    // Closed from under the drag, the split has no side to move.
+    if (
+      groupLayoutOf(store.get(windowTabsAtom), held.group).sides.length !== 2
+    ) {
+      return;
+    }
+    const fill = (group: string) => {
+      groups.moveSide(held.group, held.side, group);
+    };
+    switch (landing.kind) {
+      case "swap": {
+        windowTabs.swapSides(held.group);
+        return;
+      }
+      case "sidebar": {
+        const { drop } = landing;
+        // The window follows the tabs, as it does one tab moved there.
+        if (drop.kind === "into") {
+          fill(drop.group);
+          groups.show(drop.group);
+        } else {
+          fillRoom(groups.make({ fill, place: drop.place }));
+        }
+        return;
+      }
+      case "window": {
+        groups.moveToNewWindow(
+          groups.make({ fill, isShownHere: false }),
+          openGroups,
+          { ...dragPoint },
+        );
+        return;
+      }
+      default: {
         return;
       }
     }
@@ -473,7 +520,9 @@ function useLander(
         return;
       }
       case "move": {
-        if (landing && (held.kind === "tab" || held.kind === "group")) {
+        if (landing && held.kind === "side") {
+          landSide(held, landing);
+        } else if (landing && (held.kind === "tab" || held.kind === "group")) {
           moveTo(held, landing);
         }
         return;
@@ -597,7 +646,13 @@ function useCarrier() {
       changeTabs("putUpBack", held.group, upAtStart);
     };
     const showWhereItIs = (isOff: boolean) => {
-      const isGone = isOff && collapses && !isEnded;
+      const landing = store.get(dragAtom)?.landing;
+      // Held where it makes a side of its own beside the one it is on.
+      const isBeside =
+        landing?.kind === "side" &&
+        landing.slot !== undefined &&
+        landing.group === held.group;
+      const isGone = ((isOff && collapses) || isBeside) && !isEnded;
       if (isGone && !isNeighborUp) {
         const now = store.get(windowTabsAtom);
         const side =
@@ -614,6 +669,9 @@ function useCarrier() {
         select(held.key);
       }
     };
+    const stopWatching = store.sub(dragAtom, () => {
+      showWhereItIs(wasOff);
+    });
     // The press selected the tab, which is what its picture has to show.
     const starting = afterNextPaint().then(async () => {
       const moving = groupTabStanding(store.get(windowTabsAtom), held.key);
@@ -660,6 +718,7 @@ function useCarrier() {
     return {
       cancel: () => {
         isEnded = true;
+        stopWatching();
         putBack();
         void starting
           .then((started) =>
@@ -683,6 +742,7 @@ function useCarrier() {
       release: async (up) => {
         const started = await starting.catch(() => false);
         isEnded = true;
+        stopWatching();
         if (!started) {
           putBack();
           return "stays";

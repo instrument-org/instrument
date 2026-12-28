@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.disneyplus.com",
+  "signIn": "https://www.disneyplus.com/identity/login",
   "category": "entertainment",
   "aliases": ["disney plus"],
   "tier": "listed",

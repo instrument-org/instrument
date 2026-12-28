@@ -2,6 +2,7 @@ import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import {
   AppChipIcon,
   ChipBody,
+  ChipButton,
   INLINE_CHIP_CLASS_NAME,
   ProjectChipIcon,
 } from "@/client/components/inline-link";
@@ -22,7 +23,9 @@ import {
   type AppMention as AppMentionRef,
   type ProjectMention as ProjectMentionRef,
 } from "@/client/lib/app-mention";
+import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { cn } from "@/client/lib/utils";
+import { type ReactNode } from "react";
 
 /** What a menu needs of an app to offer it and draw its row. */
 export interface ComposerApp extends AppMentionRef {
@@ -42,14 +45,12 @@ export interface ComposerApp extends AppMentionRef {
  * it is connected (a directory card's Connect) has its face in the draft too.
  * A slug neither knows wears the generic mark and the name the token carries.
  * One that names an account goes by what the account is called at the moment.
+ * A press opens the app's page.
  */
 export function AppMention({ app }: { app: AppMentionRef }) {
   const known = useAppsBySlug().get(app.slug);
   return (
-    <span
-      className={cn(INLINE_CHIP_CLASS_NAME, "hover:bg-muted/50")}
-      data-app={app.slug}
-    >
+    <ScreenChip href={`/apps/${app.slug}`}>
       <ChipBody icon={<AppChipIcon label={app.name} slug={app.slug} />}>
         {known === undefined
           ? app.name
@@ -57,7 +58,34 @@ export function AppMention({ app }: { app: AppMentionRef }) {
             ? known.name
             : (known.title ?? known.name)}
       </ChipBody>
-    </span>
+    </ScreenChip>
+  );
+}
+
+/**
+ * A chip in the composer's words that opens a screen of the window's, by the
+ * gestures the transcript's chips answer; inert where nothing can be opened.
+ */
+function ScreenChip({ children, href }: { children: ReactNode; href: string }) {
+  const gestures = useOpenGestures({ href, kind: "screen" });
+  const open = gestures.destinations.find((entry) => entry.id === "open");
+  if (!open) {
+    return (
+      <span className={cn(INLINE_CHIP_CLASS_NAME, "hover:bg-muted/50")}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <ChipButton
+      onActivate={gestures.opening(open.run).onClick}
+      onAuxClick={gestures.onAuxClick}
+      onContextMenu={gestures.onContextMenu}
+      // The composer's own controls stay the tab order.
+      tabIndex={-1}
+    >
+      {children}
+    </ChipButton>
   );
 }
 
@@ -95,18 +123,16 @@ export interface ComposerProject extends ProjectMarkSpec {
 
 /**
  * A project named in the composer: the chip the transcript draws for a link
- * to a project, so what was written and what was sent read as one thing.
+ * to a project, so what was written and what was sent read as one thing. A
+ * press opens the project's page.
  */
 export function ProjectMention({ project }: { project: ProjectMentionRef }) {
   return (
-    <span
-      className={cn(INLINE_CHIP_CLASS_NAME, "hover:bg-muted/50")}
-      data-project={project.id}
-    >
+    <ScreenChip href={`/projects/${project.id}`}>
       <ChipBody icon={<ProjectChipIcon id={project.id} />}>
         {project.name}
       </ChipBody>
-    </span>
+    </ScreenChip>
   );
 }
 

@@ -18,6 +18,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
+import { TermsFooter } from "@/client/components/terms-footer";
 import { Button, buttonVariants } from "@/client/components/ui/button";
 import { WebsiteWaitRow } from "@/client/components/website-wait-row";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
@@ -203,6 +204,8 @@ function WaitContent({
           stage={wait.stage}
         />
       </div>
+      {/* Google's page can make the account, from a button with no terms by it. */}
+      {wait.stage === "google" && <TermsFooter className="mt-6" />}
     </>
   );
 }

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.match.com",
+  "signIn": "https://www.match.com/login",
   "category": "social",
   "aliases": ["match.com"],
   "tier": "listed",

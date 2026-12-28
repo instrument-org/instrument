@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nerdwallet.com",
+  "signIn": "https://www.nerdwallet.com/home/dashboard",
   "category": "money",
   "tier": "listed",
   "rank": 74,

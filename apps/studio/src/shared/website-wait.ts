@@ -1,7 +1,8 @@
 /**
  * What the person pressed a Google sign-in for. `models` is Instrument's own
- * AI, the one that goes on to the website's plans for an account with none;
- * the rest come with a free account, so the app's own page ends them.
+ * AI and `trial` its free trial, the two that go on to the website's plans for
+ * an account with none (`isForModels`); the rest come with a free account, so
+ * the app's own page ends them.
  */
 export const SIGN_IN_PURPOSES = [
   "account",
@@ -9,9 +10,15 @@ export const SIGN_IN_PURPOSES = [
   "images",
   "models",
   "search",
+  "trial",
 ] as const;
 
 export type SignInPurpose = (typeof SIGN_IN_PURPOSES)[number];
+
+/** Whether a sign-in was for Instrument's own AI, on a plan or the trial. */
+export function isForModels(purpose: SignInPurpose) {
+  return purpose === "models" || purpose === "trial";
+}
 
 /** What the website gives an account: a paid plan, or the free trial. */
 export type PlanOrTrial = "plan" | "trial";

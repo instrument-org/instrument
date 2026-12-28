@@ -24,6 +24,8 @@ import {
   browserSites,
 } from "@/electron-main/browser-view/browser-sites";
 import { approximateLocation } from "@/electron-main/platform-api/location";
+import { preferredAcceptLanguage } from "@/electron-main/lib/user-agent";
+import { systemCountry } from "@/electron-main/lib/system-country";
 import {
   leavePagesForQuit,
   pageDialogs,
@@ -91,7 +93,10 @@ import {
   finishBeforeLeaving,
 } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
-import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
+import {
+  runScheduledChatNow,
+  scheduledChatsQuitStops,
+} from "@/electron-main/schedules/start-schedules";
 import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
@@ -369,7 +374,13 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       maySuggestNextMessage: () =>
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
+      systemCountry: () =>
+        getWorkspacePreferences().get("shareRegionWithChats")
+          ? systemCountry()
+          : undefined,
+      acceptLanguage: preferredAcceptLanguage,
       mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
+      runScheduledChat: runScheduledChatNow,
       readBrowserSites: browserSites,
       browserHasSiteData,
       readPersonHistory: personHistory,

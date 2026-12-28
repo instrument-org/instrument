@@ -47,6 +47,8 @@ export const CONNECT_PLANS: Record<
 interface Context {
   /** Whether the Instrument account has a plan or trial, where that is known. */
   hasPlan?: boolean;
+  /** What the Instrument account includes with no plan, for a sign-in that was for it. */
+  included?: string;
   /** The model the sign-in made the default, when it made one. */
   modelName?: string;
   now?: Date;
@@ -222,7 +224,7 @@ export interface ConnectToastCopy {
 export function connectToast(
   outcome: ConnectOutcome,
   provider: ConnectProvider,
-  { hasPlan = true, modelName, now = new Date() }: Context = {},
+  { hasPlan = true, included, modelName, now = new Date() }: Context = {},
 ): ConnectToastCopy | undefined {
   const name = CONNECT_NAMES[provider];
   switch (outcome.kind) {
@@ -264,7 +266,9 @@ export function connectToast(
     }
     case "ready": {
       return {
-        description: hasPlan ? readyLine(provider, modelName) : undefined,
+        description: hasPlan
+          ? readyLine(provider, modelName)
+          : included && `You can use ${included} with any AI.`,
         isError: false,
         title:
           provider === "instrument"

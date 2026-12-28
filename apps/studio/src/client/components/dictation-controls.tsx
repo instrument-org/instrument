@@ -1,4 +1,5 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { SettingsContextMenu } from "@/client/components/settings-context-menu";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import {
   DictationDownloadPopover,
@@ -106,28 +107,33 @@ function DictationButton({
         <DownloadRing />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              aria-label={
-                phase.kind === "starting"
-                  ? "Starting the microphone"
-                  : "Dictate"
-              }
-              className={cn(
-                box,
-                "shrink-0 rounded-full p-0",
-                isOpen && "bg-foreground/6 text-foreground",
-                className,
-              )}
-              disabled={disabled || phase.kind === "starting"}
-              onClick={dictation.start}
-              variant="ghost-muted"
+            <SettingsContextMenu
+              label="Dictation Settings"
+              request={{ setting: "dictation-microphone" }}
             >
-              {phase.kind === "starting" ? (
-                <Spinner className={icon} delay={0} />
-              ) : (
-                <MicrophoneIcon className={icon} />
-              )}
-            </Button>
+              <Button
+                aria-label={
+                  phase.kind === "starting"
+                    ? "Starting the microphone"
+                    : "Dictate"
+                }
+                className={cn(
+                  box,
+                  "shrink-0 rounded-full p-0",
+                  isOpen && "bg-foreground/6 text-foreground",
+                  className,
+                )}
+                disabled={disabled || phase.kind === "starting"}
+                onClick={dictation.start}
+                variant="ghost-muted"
+              >
+                {phase.kind === "starting" ? (
+                  <Spinner className={icon} delay={0} />
+                ) : (
+                  <MicrophoneIcon className={icon} />
+                )}
+              </Button>
+            </SettingsContextMenu>
           </TooltipTrigger>
           <TooltipContent className="flex items-center gap-2">
             Dictate

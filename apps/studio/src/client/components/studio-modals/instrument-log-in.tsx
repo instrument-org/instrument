@@ -16,12 +16,17 @@ import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import {
   accountNotice,
   type BillingNotice,
+  includedFeatureList,
   nextStepFor,
+  offersTrial,
 } from "@/client/lib/billing";
-import { openAccount } from "@/client/lib/billing-website";
+import { inviteWelcome } from "@/client/lib/invite-welcome";
+import { openAddProvider } from "@/client/atoms/website-wait";
+import { openAccount, openPlans } from "@/client/lib/billing-website";
 import { showConnectToast } from "@/client/lib/connect-toast";
 import { toast } from "@/client/lib/toast";
-import { type SignInPurpose } from "@/shared/website-wait";
+import { type ClaimedInvite } from "@/shared/connect-outcome";
+import { isForModels, type SignInPurpose } from "@/shared/website-wait";
 import {
   type AfterSignInPage,
   type InstrumentSignInNext,
@@ -30,21 +35,24 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 type Status = RPCOutput["billing"]["status"];
 
 /**
- * What follows a Google sign-in. Only one for Instrument's own AI goes on to
- * the plans, and only with no other AI to run on: the rest came for what a
- * free account has.
+ * What follows a Google sign-in. With no plan and no other AI to run on, one
+ * for Instrument's own AI goes on to the plans, and one for the account itself
+ * to a choice of what to chat with. The rest came for something a free account
+ * has, and go back to it.
  */
 export function nextAfterInstrumentSignIn({
   hasOwnAI,
+  invite,
   purpose = "models",
   status,
 }: {
   hasOwnAI: boolean;
+  invite?: ClaimedInvite;
   purpose?: SignInPurpose;
   status: Status | undefined;
 }): InstrumentSignInNext {
@@ -55,10 +63,24 @@ export function nextAfterInstrumentSignIn({
   ) {
     return { kind: "notice", notice };
   }
-  return hasPlan(status) || hasOwnAI || purpose !== "models"
-    ? { kind: "finish" }
-    : { kind: "plans" };
+  if (invite) {
+    return { invite, kind: "invite" };
+  }
+  if (hasPlan(status) || hasOwnAI) {
+    return { kind: "finish" };
+  }
+  if (isForModels(purpose)) {
+    return { kind: "plans" };
+  }
+  return purpose === "account" && status
+    ? { kind: "signed-in" }
+    : { kind: "finish" };
 }
+
+/** Whether a sign-in that found a plan has the default model still to ask for. */
+const asksForModel = ({ purpose }: ConnectResult) =>
+  // The rest came for what a free account has, not for its models.
+  purpose === undefined || purpose === "account" || isForModels(purpose);
 
 const hasPlan = (status: Status | undefined) =>
   status?.account.tier === "paid" || status?.account.tier === "trial";
@@ -172,6 +194,8 @@ export function InstrumentSignInCheck({
     setNext(
       nextAfterInstrumentSignIn({
         hasOwnAI,
+        invite:
+          result.outcome.kind === "ready" ? result.outcome.invite : undefined,
         purpose: result.purpose,
         status: status.data,
       }),
@@ -186,16 +210,20 @@ export function InstrumentSignInCheck({
     told.current = true;
     if (next.kind === "finish") {
       showConnectToast(
-        { ...result, hasPlan: hasPlan(status.data) },
+        {
+          ...result,
+          hasPlan: hasPlan(status.data),
+          included:
+            result.purpose === "account" && status.data
+              ? includedFeatureList(status.data)
+              : undefined,
+        },
         "instrument",
       );
       onFinish(
         isDefaultElsewhere === true &&
           hasPlan(status.data) &&
-          // The rest came for what a free account has, not for its models.
-          (result.purpose === undefined ||
-            result.purpose === "models" ||
-            result.purpose === "account"),
+          asksForModel(result),
       );
     } else {
       onNext({ ...next, status: status.data });
@@ -206,8 +234,9 @@ export function InstrumentSignInCheck({
 
 /**
  * The page a sign-in goes on to when it isn't done: billing's next step for
- * a payment that didn't go through or access that was revoked, otherwise
- * the way to the website's plans. `onBack` puts Back on the plans page, for
+ * a payment that didn't go through or access that was revoked, the welcome of
+ * an invite, a choice of what to chat with, or the way to the website's
+ * plans. `onBack` puts Back on the plans page, for
  * a dialog with a page to go back to; without it, it offers Not now.
  */
 export function AfterInstrumentSignIn({
@@ -218,21 +247,125 @@ export function AfterInstrumentSignIn({
 }: {
   next: AfterSignInPage;
   onBack?: () => void;
-  onFinish: () => void;
+  /** With `asksDefaultModel`, as `InstrumentSignInCheck`'s. */
+  onFinish: (asksDefaultModel: boolean) => void;
   result: ConnectResult;
 }) {
+  const isDefaultElsewhere = useIsDefaultElsewhere();
+  const finish = () => {
+    onFinish(false);
+  };
   const finishSignedIn = () => {
     showConnectToast({ ...result, hasPlan: false }, "instrument");
-    onFinish();
+    finish();
   };
-  return next.kind === "plans" ? (
-    <SeePlansPage onBack={onBack} onFinish={onFinish} onSkip={finishSignedIn} />
-  ) : (
-    <AccountNoticePage
-      notice={next.notice}
-      onFinish={finishSignedIn}
-      status={next.status}
-    />
+  switch (next.kind) {
+    case "invite": {
+      const { line, title } = inviteWelcome(next.invite);
+      return (
+        <CenteredPage line={line} title={title}>
+          <Button
+            className="h-9 px-5"
+            onClick={() => {
+              onFinish(isDefaultElsewhere === true && asksForModel(result));
+            }}
+            variant="brand"
+          >
+            Continue
+          </Button>
+        </CenteredPage>
+      );
+    }
+    case "notice": {
+      return (
+        <AccountNoticePage
+          notice={next.notice}
+          onFinish={finishSignedIn}
+          status={next.status}
+        />
+      );
+    }
+    case "plans": {
+      return (
+        <SeePlansPage
+          onBack={onBack}
+          onFinish={finish}
+          onSkip={finishSignedIn}
+        />
+      );
+    }
+    case "signed-in": {
+      return <SignedInPage onFinish={finish} status={next.status} />;
+    }
+  }
+}
+
+/**
+ * Signed in with no plan and no AI of their own: what the free account
+ * includes, and the ways to something to chat with. The wait on the website
+ * stands in for this page, and closes it once a plan or a trial lands.
+ */
+function SignedInPage({
+  onFinish,
+  status,
+}: {
+  onFinish: () => void;
+  status: Status | undefined;
+}) {
+  const { data: offer } = useQuery(rpcClient.billing.offer.queryOptions());
+  const isTrial = offersTrial(status);
+  const included = status && includedFeatureList(status);
+  const days = offer?.trial?.days;
+  const next = isTrial
+    ? `try ${APP_NAME}’s AI free${days ? ` for ${String(days)} days` : ""} or use your own`
+    : "choose a plan or use your own AI";
+  return (
+    <CenteredPage
+      line={`${included ? `Your free account includes ${included}. ` : ""}To start chatting, ${next}.`}
+      title="You’re signed in"
+    >
+      <div className="flex w-80 max-w-full flex-col gap-2">
+        <Button
+          className="h-9"
+          onClick={() => {
+            openPlans(undefined, { isTrial });
+          }}
+          variant="brand"
+        >
+          {isTrial ? "Start free trial" : "Choose a plan"}
+        </Button>
+        <Button className="h-9" onClick={openAddProvider}>
+          Use my own AI
+        </Button>
+        <Button className="h-9" onClick={onFinish} variant="ghost-muted">
+          Not now
+        </Button>
+      </div>
+    </CenteredPage>
+  );
+}
+
+/** A short page after a sign-in, laid out as the wait on the browser is. */
+function CenteredPage({
+  children,
+  line,
+  title,
+}: {
+  children: ReactNode;
+  line: string;
+  title: string;
+}) {
+  return (
+    <div className="flex flex-col items-center scroll-fade-y overflow-y-auto px-8 pt-10 pb-8 text-center">
+      <BrandMark className="size-15" />
+      <h1 className="mt-5 font-serif text-[26px]/[34px] font-medium">
+        {title}
+      </h1>
+      <p className="mt-2 mb-6 max-w-90 text-[15px]/[22px] text-pretty text-muted-foreground">
+        {line}
+      </p>
+      {children}
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 # Sends to other computers as chat records
 
-Status: open. Steps 1 to 6 built; step 7, the phone, remains. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
+Status: open. Steps 1 to 6 are built, and the phone's half of step 7: it sends through the records, and leaves a `send:` draft only for a computer whose status has no `takesTurns` (3.1.9 and older). Removing `send-asked-drafts.ts` remains. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
 
 ## Why
 

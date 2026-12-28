@@ -30,7 +30,7 @@ export type SideShows = "newTab" | "other" | "site";
  * page takes it itself through the system's drag, or nothing. The one rule
  * for every target over a page, in precedence order:
  *
- * 1. The group's outer edge (`sideZoneAt`'s `edge`) makes a side of a lone
+ * 1. The group's outer edge (`sideZoneAt`'s `isAtEdge`) makes a side of a lone
  *    side's end, or joins the side there of two.
  * 2. Content (files or a link held by the system's drag) goes to whatever
  *    in the page takes it: a box, a field, a web page, a folder, or
@@ -80,7 +80,7 @@ export function pageLandingOf({
   zone: SideZone | undefined;
 }): Landing | "native" | undefined {
   const landingOf = (of: SideZone): Landing => ({
-    ...(of.edge ? { edge: of.edge } : {}),
+    ...(of.isAtEdge ? { isAtEdge: true } : {}),
     group,
     ...(of.kind === "join" && of.isLone ? { isLone: true } : {}),
     kind: "side",
@@ -91,7 +91,7 @@ export function pageLandingOf({
   if (isPageOwnPlace(held)) {
     return undefined;
   }
-  if (zone?.edge) {
+  if (zone?.isAtEdge) {
     return landingOf(zone);
   }
   if (opensAsBookmark(held)) {

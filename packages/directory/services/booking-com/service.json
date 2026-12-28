@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.booking.com",
+  "signIn": "https://account.booking.com/sign-in",
   "category": "travel",
   "aliases": ["booking"],
   "tier": "listed",

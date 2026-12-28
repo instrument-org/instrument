@@ -7,10 +7,10 @@ import { INSTRUMENT_COMMAND } from "./instrument-command";
  * the workspace machinery the command runs against.
  */
 export const CHATS_COMMAND = {
-  description: `The user's chats: \`history [words]\`, earlier chats with a line per turn, narrowed to the ones with every word; organized by the chat alone: \`list\` (\`--unread --waiting\` for what needs the user, \`--working\`), \`rename\`, \`archive\`, \`unarchive\`, \`project\`, \`mark-read\`, \`mark-unread\`, and \`stop\` for other chats the user asked to stop. This chat is \`$${CHAT_VARIABLE}\`. Bookmark one with \`instrument bookmarks add instrument://chat/<id> <title>\`.`,
+  description: `The user's chats: \`history [words]\`, earlier chats with a line per turn, narrowed to the ones with every word; organized by the chat alone: \`list\` (\`--unread --waiting\` for what needs the user, \`--working\`), \`new\` for work the user asked to have as a chat of its own, \`rename\`, \`archive\`, \`unarchive\`, \`star\`, \`unstar\`, \`project\`, \`mark-read\`, \`mark-unread\`, and \`stop\` for other chats the user asked to stop. This chat is \`$${CHAT_VARIABLE}\`. Bookmark one with \`instrument bookmarks add instrument://chat/<id> <title>\`.`,
   name: `${INSTRUMENT_COMMAND.name} chats`,
   summary:
-    "The user's chats: their history turn by turn, which need them, and rename, archive, file, mark read or stop them.",
+    "The user's chats: their history turn by turn, which need them, and start, rename, archive, star, file, mark read or stop them.",
   word: "chats",
 } as const;
 
@@ -22,4 +22,4 @@ export const THIS_CHAT_LEFT_OUT = `This chat is not in the list. Everything said
 
 /** Why a task's `instrument chats` does nothing: the chat organizes, from what the task reports. */
 export const CHATS_ARE_THE_CHATS =
-  "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.";
+  "only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.";

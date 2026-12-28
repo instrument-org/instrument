@@ -9,6 +9,30 @@
   "interfaces": [],
   "home": "https://www.disneystore.com",
   "signIn": "https://www.disneystore.com/account",
+  "addresses": [
+    "https://www.disneystore.de",
+    "https://www.disneystore.es",
+    "https://www.disneystore.fr",
+    "https://www.disneystore.co.uk",
+    "https://www.disneystore.it"
+  ],
+  "countries": {
+    "DE": {
+      "home": "https://www.disneystore.de"
+    },
+    "ES": {
+      "home": "https://www.disneystore.es"
+    },
+    "FR": {
+      "home": "https://www.disneystore.fr"
+    },
+    "GB": {
+      "home": "https://www.disneystore.co.uk"
+    },
+    "IT": {
+      "home": "https://www.disneystore.it"
+    }
+  },
   "category": "shopping",
   "aliases": ["shop disney"],
   "tier": "listed",

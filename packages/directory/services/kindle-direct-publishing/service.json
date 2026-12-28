@@ -7,7 +7,7 @@
   "domain": "kdp.amazon.com",
   "authMethods": [],
   "interfaces": [],
-  "home": "https://kdp.amazon.com/en_US/bookshelf",
+  "home": "https://kdp.amazon.com/bookshelf",
   "category": "stores",
   "aliases": ["kdp", "amazon kdp"],
   "tier": "listed",

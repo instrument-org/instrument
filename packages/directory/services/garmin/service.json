@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://connect.garmin.com",
-  "signIn": "https://www.garmin.com/en-US/account/",
+  "signIn": "https://www.garmin.com/account/",
   "category": "life",
   "aliases": ["garmin connect", "navionics"],
   "tier": "listed",

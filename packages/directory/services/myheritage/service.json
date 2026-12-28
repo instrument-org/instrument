@@ -8,6 +8,111 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.myheritage.com",
+  "signIn": "https://www.myheritage.com/login",
+  "addresses": [
+    "https://www.myheritage.at",
+    "https://www.myheritage.com.br",
+    "https://www.myheritage.ch",
+    "https://www.myheritage.cz",
+    "https://www.myheritage.de",
+    "https://www.myheritage.dk",
+    "https://www.myheritage.es",
+    "https://www.myheritage.fi",
+    "https://www.myheritage.fr",
+    "https://www.myheritage.ie",
+    "https://www.myheritage.co.in",
+    "https://www.myheritage.it",
+    "https://www.myheritage.jp",
+    "https://www.myheritage.co.kr",
+    "https://www.myheritage.nl",
+    "https://www.myheritage.no",
+    "https://www.myheritage.pl",
+    "https://www.myheritage.com.pt",
+    "https://www.myheritage.se",
+    "https://www.myheritage.com.tr"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.myheritage.at",
+      "signIn": "https://www.myheritage.at/login"
+    },
+    "BR": {
+      "home": "https://www.myheritage.com.br",
+      "signIn": "https://www.myheritage.com.br/login"
+    },
+    "CH": {
+      "home": "https://www.myheritage.ch",
+      "signIn": "https://www.myheritage.ch/login"
+    },
+    "CZ": {
+      "home": "https://www.myheritage.cz",
+      "signIn": "https://www.myheritage.cz/login"
+    },
+    "DE": {
+      "home": "https://www.myheritage.de",
+      "signIn": "https://www.myheritage.de/login"
+    },
+    "DK": {
+      "home": "https://www.myheritage.dk",
+      "signIn": "https://www.myheritage.dk/login"
+    },
+    "ES": {
+      "home": "https://www.myheritage.es",
+      "signIn": "https://www.myheritage.es/login"
+    },
+    "FI": {
+      "home": "https://www.myheritage.fi",
+      "signIn": "https://www.myheritage.fi/login"
+    },
+    "FR": {
+      "home": "https://www.myheritage.fr",
+      "signIn": "https://www.myheritage.fr/login"
+    },
+    "IE": {
+      "home": "https://www.myheritage.ie",
+      "signIn": "https://www.myheritage.ie/login"
+    },
+    "IN": {
+      "home": "https://www.myheritage.co.in",
+      "signIn": "https://www.myheritage.co.in/login"
+    },
+    "IT": {
+      "home": "https://www.myheritage.it",
+      "signIn": "https://www.myheritage.it/login"
+    },
+    "JP": {
+      "home": "https://www.myheritage.jp",
+      "signIn": "https://www.myheritage.jp/login"
+    },
+    "KR": {
+      "home": "https://www.myheritage.co.kr",
+      "signIn": "https://www.myheritage.co.kr/login"
+    },
+    "NL": {
+      "home": "https://www.myheritage.nl",
+      "signIn": "https://www.myheritage.nl/login"
+    },
+    "NO": {
+      "home": "https://www.myheritage.no",
+      "signIn": "https://www.myheritage.no/login"
+    },
+    "PL": {
+      "home": "https://www.myheritage.pl",
+      "signIn": "https://www.myheritage.pl/login"
+    },
+    "PT": {
+      "home": "https://www.myheritage.com.pt",
+      "signIn": "https://www.myheritage.com.pt/login"
+    },
+    "SE": {
+      "home": "https://www.myheritage.se",
+      "signIn": "https://www.myheritage.se/login"
+    },
+    "TR": {
+      "home": "https://www.myheritage.com.tr",
+      "signIn": "https://www.myheritage.com.tr/login"
+    }
+  },
   "category": "life",
   "tier": "listed",
   "examples": [

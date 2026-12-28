@@ -8,6 +8,66 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.groupon.com",
+  "signIn": "https://www.groupon.com/login",
+  "addresses": [
+    "https://www.groupon.ae",
+    "https://www.groupon.com.au",
+    "https://www.groupon.be",
+    "https://www.groupon.de",
+    "https://www.groupon.es",
+    "https://www.groupon.fr",
+    "https://www.groupon.co.uk",
+    "https://www.groupon.ie",
+    "https://www.groupon.it",
+    "https://www.groupon.nl",
+    "https://www.groupon.pl"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.groupon.ae",
+      "signIn": "https://www.groupon.ae/login"
+    },
+    "AU": {
+      "home": "https://www.groupon.com.au",
+      "signIn": "https://www.groupon.com.au/login"
+    },
+    "BE": {
+      "home": "https://www.groupon.be",
+      "signIn": "https://www.groupon.be/login"
+    },
+    "DE": {
+      "home": "https://www.groupon.de",
+      "signIn": "https://www.groupon.de/login"
+    },
+    "ES": {
+      "home": "https://www.groupon.es",
+      "signIn": "https://www.groupon.es/login"
+    },
+    "FR": {
+      "home": "https://www.groupon.fr",
+      "signIn": "https://www.groupon.fr/login"
+    },
+    "GB": {
+      "home": "https://www.groupon.co.uk",
+      "signIn": "https://www.groupon.co.uk/login"
+    },
+    "IE": {
+      "home": "https://www.groupon.ie",
+      "signIn": "https://www.groupon.ie/login"
+    },
+    "IT": {
+      "home": "https://www.groupon.it",
+      "signIn": "https://www.groupon.it/login"
+    },
+    "NL": {
+      "home": "https://www.groupon.nl",
+      "signIn": "https://www.groupon.nl/login"
+    },
+    "PL": {
+      "home": "https://www.groupon.pl",
+      "signIn": "https://www.groupon.pl/login"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "rank": 96,

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.revolve.com",
+  "signIn": "https://www.revolve.com/r/SignIn.jsp",
   "category": "shopping",
   "tier": "listed",
   "rank": 73,

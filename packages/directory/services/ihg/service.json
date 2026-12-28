@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ihg.com",
+  "signIn": "https://www.ihg.com/rewardsclub/us/en/sign-in",
   "category": "travel",
   "aliases": ["ihg one rewards", "holiday inn"],
   "tier": "listed",

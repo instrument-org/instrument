@@ -85,6 +85,7 @@ describe("matchSettings", () => {
       {
         "chats": [
           "Chats that can’t be opened",
+          "Share your region with chats",
           "Share recent activity with chats",
         ],
         "clear": [
@@ -107,13 +108,13 @@ describe("matchSettings", () => {
     ]);
   });
 
-  it("matches only words the result shows, as written", () => {
+  it("matches only words the result shows or is also searched by, as written", () => {
     expect({
-      dark: titles("dark"),
+      preferred: titles("preferred"),
       pro: titles("pro"),
     }).toMatchInlineSnapshot(`
       {
-        "dark": [],
+        "preferred": [],
         "pro": [
           "Add an AI provider",
           "Image model",
@@ -138,7 +139,7 @@ describe("matchSettings", () => {
           "entry": {
             "detail": "Make everything in the app larger or smaller.",
             "id": "zoom",
-            "otherWords": "zoom",
+            "otherWords": "zoom font size bigger smaller",
             "tab": "General",
             "title": "Text size",
           },

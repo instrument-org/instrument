@@ -24,6 +24,7 @@ import {
   appTabsAtom,
   groupOfHref,
   openInNewWindow,
+  openInNewWindowAt,
   useAppTabs,
 } from "./app-tabs";
 import {
@@ -599,6 +600,19 @@ export function useTabGroupActions() {
     }
   };
 
+  /** All of the tabs on one side of a split into another group, in their order, the one up still up. */
+  const moveSide = (from: string, side: 0 | 1, group: string) => {
+    const { sides } = groupLayoutOf(store.get(windowTabsAtom), from);
+    const moving = sides.length === 2 ? sides[side] : undefined;
+    if (moving?.up === undefined) {
+      return;
+    }
+    for (const tab of moving.tabs) {
+      moveTab(tab.id, group);
+    }
+    windowTabs.select(moving.up);
+  };
+
   /**
    * Moves tabs as an agent asks, in the order given (`moveTab`): into a
    * group, onto a side of one, or to a place beside a tab. The tab the
@@ -877,12 +891,20 @@ export function useTabGroupActions() {
    * this window's list once the new one lists it, so it is never listed
    * nowhere.
    */
-  const moveToNewWindow = (group: string, list: readonly TabGroup[]) => {
-    void openInNewWindow(groupHref(group)).then((opened) => {
-      if (opened) {
-        letGo(group, list);
-      }
-    });
+  const moveToNewWindow = (
+    group: string,
+    list: readonly TabGroup[],
+    /** Where it was let go past the window's edge, in the page's px. */
+    at?: { x: number; y: number },
+  ) => {
+    const href = groupHref(group);
+    void (at ? openInNewWindowAt(at, href) : openInNewWindow(href)).then(
+      (opened) => {
+        if (opened) {
+          letGo(group, list);
+        }
+      },
+    );
   };
 
   /**
@@ -1376,6 +1398,7 @@ export function useTabGroupActions() {
     listGettingStarted,
     make,
     moveOff,
+    moveSide,
     moveTab,
     moveTabs,
     moveToNewWindow,

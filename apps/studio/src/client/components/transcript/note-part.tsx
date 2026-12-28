@@ -15,6 +15,7 @@ import { SettingChangesNote } from "../setting-changes-note";
 import { FolderChangesNote } from "../folder-changes-note";
 import { PermissionAnswerNote } from "../permission-asks";
 import { PrintAnswerNote } from "../print-ask-card";
+import { StartedFromLine } from "./started-from-line";
 import { ScheduledRunNote } from "../scheduled-run-note";
 import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { SetupChangesNote } from "../setup-changes-note";
@@ -133,6 +134,9 @@ export function renderDataPart(
           ranAt={part.metadata.createdAt.getTime()}
         />
       );
+    }
+    case "data-startedFromChat": {
+      return <StartedFromLine key={part.metadata.id} part={part} />;
     }
     case "data-taskEvent": {
       // The conversation was woken by it; what it says about it is its reply.

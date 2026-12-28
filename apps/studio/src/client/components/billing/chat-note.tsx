@@ -29,6 +29,10 @@ import { contactReport } from "@/client/lib/problem-reports";
 import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
+  planUsageWarning,
+  planUsageWarningText,
+} from "@/client/lib/plan-usage";
+import {
   hasUsageReturned,
   lastPlanAccountStop,
   planAccountNoteText,
@@ -97,6 +101,12 @@ function providerOf(modelURI: AIGatewayModelURI.Type | undefined) {
   return query ? new URLSearchParams(query).get("provider") : null;
 }
 
+/** The connection a model's address names, where it names one. */
+function providerConfigIdOf(modelURI: AIGatewayModelURI.Type | undefined) {
+  const query = modelURI?.split("?")[1];
+  return query ? new URLSearchParams(query).get("providerConfigId") : null;
+}
+
 /**
  * Whether a model runs on the account a plan stop came from: the same
  * provider and, where both name one, the same connection, since a person can
@@ -109,10 +119,7 @@ function isOnStoppedAccount(
   if (providerOf(modelURI) !== stopped.stop.provider) {
     return false;
   }
-  const query = modelURI?.split("?")[1];
-  const providerConfigId = query
-    ? new URLSearchParams(query).get("providerConfigId")
-    : null;
+  const providerConfigId = providerConfigIdOf(modelURI);
   return (
     providerConfigId === null ||
     stopped.providerConfigId === undefined ||
@@ -246,10 +253,18 @@ export function useChatNote({
   // PM" turns into Continue without waiting on anything else to change, and
   // one with no reset redraws as it ages (`untimedStopAge`). The trial's last
   // day turns from tomorrow into today at midnight, and is over at its end.
-  // Claude's extra usage is said until the plan resets, when the redraw takes
-  // it away.
+  // Claude's extra usage, and a Claude plan close to its limit, are said until
+  // the plan resets, when the redraw takes them away.
   const extraUsage =
     provider === "claude-account" ? extraUsageRun(messages, now) : undefined;
+  const planUsage =
+    provider === "claude-account"
+      ? planUsageWarning({
+          messages,
+          now,
+          providerConfigId: providerConfigIdOf(modelURI),
+        })
+      : undefined;
   const ending = isOurs
     ? trialEnding(isSignedIn ? status : undefined, now)
     : undefined;
@@ -260,7 +275,9 @@ export function useChatNote({
         ? (plan.stop.resetsAt ?? untimedStopAgesAt(plan.stop, now))
         : plan?.stop.kind === "credits-required"
           ? plan.stop.resetsAt
-          : (ending?.changesAt ?? extraUsage?.planResetsAt);
+          : (ending?.changesAt ??
+            extraUsage?.planResetsAt ??
+            planUsage?.resetsAt);
   const [, redraw] = useState(0);
   useEffect(() => {
     const wait = resetsAt ? resetsAt.getTime() - Date.now() : 0;
@@ -544,6 +561,44 @@ export function useChatNote({
           tone="neutral"
         >
           {title}
+        </ReplyNote>
+      ),
+    };
+  }
+
+  // A Claude plan close to a limit, as the usage warning below says of
+  // Instrument's.
+  if (
+    planUsage &&
+    dismissals !== undefined &&
+    planUsage.resetsAt.toISOString() !==
+      dismissals[dismissalKey.planUsage(planUsage.key)]?.about
+  ) {
+    return {
+      holdsSend: false,
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton
+              onClick={() => {
+                openClaudeUsage();
+              }}
+            >
+              Manage usage
+            </ReplyNoteButton>
+          }
+          data-plan-account-note="near-limit"
+          icon={GaugeIcon}
+          onDismiss={() => {
+            dismiss(
+              dismissalKey.planUsage(planUsage.key),
+              planUsage.resetsAt.toISOString(),
+            );
+          }}
+          tone="neutral"
+        >
+          {planUsageWarningText(planUsage, now)}
         </ReplyNote>
       ),
     };

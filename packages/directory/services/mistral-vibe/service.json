@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://chat.mistral.ai",
+  "signIn": "https://chat.mistral.ai/login?return_to=%2Fwork",
   "category": "ai",
   "aliases": ["le chat", "mistral", "vibe"],
   "tier": "listed",

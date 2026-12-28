@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://cava.com/",
+  "signIn": "https://cava.com/auth/login",
   "category": "food",
   "tier": "listed",
   "rank": 34,

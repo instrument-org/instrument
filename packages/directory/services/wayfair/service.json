@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.wayfair.com",
+  "signIn": "https://www.wayfair.com/v/account/authentication/login",
   "category": "shopping",
   "tier": "listed",
   "rank": 40,

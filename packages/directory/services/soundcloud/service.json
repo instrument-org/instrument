@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://soundcloud.com",
+  "signIn": "https://soundcloud.com/signin",
   "category": "entertainment",
   "tier": "listed",
   "rank": 45,

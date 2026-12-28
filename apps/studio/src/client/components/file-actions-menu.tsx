@@ -50,6 +50,26 @@ const LEAVING_ROWS = new Set<OpenDestination["id"]>([
   "showInFiles",
 ]);
 
+/** The rows of a menu in a list, which closes ahead of those that put something up in this window. */
+export function leavingFirst(
+  rows: OpenDestination[],
+  onLeave: (() => void) | undefined,
+): OpenDestination[] {
+  return onLeave
+    ? rows.map((row) =>
+        LEAVING_ROWS.has(row.id)
+          ? {
+              ...row,
+              run: () => {
+                onLeave();
+                row.run();
+              },
+            }
+          : row,
+      )
+    : rows;
+}
+
 /**
  * A file's rows wherever the app draws it (a reply's card or link, a file's
  * own tab), from the list every file menu reads (`linkMenuRows`): opening it
@@ -184,21 +204,7 @@ export function FileActionsMenuItems({
       {hasVersionActions && rows.length > 0 && <Separator />}
       <LinkRowItems
         components={menuComponents}
-        destinations={
-          onLeave
-            ? rows.map((row) =>
-                LEAVING_ROWS.has(row.id)
-                  ? {
-                      ...row,
-                      run: () => {
-                        onLeave();
-                        row.run();
-                      },
-                    }
-                  : row,
-              )
-            : rows
-        }
+        destinations={leavingFirst(rows, onLeave)}
         icons={{
           showInFiles: <ShowInFolderIcon className="size-4" kind="file" />,
         }}

@@ -26,6 +26,8 @@ import { FileTypeIcon } from "./extend/file-system-icons";
 import { formatByteSize } from "./extend/file-system-format";
 import { ChatFileMenu, ChatFileMenuItems } from "./chat-file-menu";
 import { type FileMenuExtras } from "./file-actions-menu";
+import { WindowContext } from "./window/context";
+import { PlaceMenu, usePlaceMenuProps } from "./window/place-menu";
 import { FileThumbnail } from "./file-thumbnail";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { type MediaCardShape } from "./media-card-shape";
@@ -160,17 +162,21 @@ export function PresentFileCard({
 export function FolderRowCard({
   hostPath,
   onClick,
+  onLeave,
   path,
 }: {
   /** Where the folder is on this computer, once known: what its count and size are read from. */
   hostPath?: string;
   onClick: () => void;
+  /** Closes the list the card is in, as its menu goes somewhere. */
+  onLeave?: (() => void) | undefined;
   path: string;
 }) {
   const name = shownName(path);
   const isListRow = useContext(IsListRowContext);
   const { count, ref, size } = useFolderSummary(hostPath);
-  return (
+  const isInWindow = useContext(WindowContext) !== null;
+  const card = (
     <div className={isListRow ? LIST_ROW_CARD : ROW_CARD} ref={ref}>
       <button
         aria-label={`Open ${name}`}
@@ -212,6 +218,28 @@ export function FolderRowCard({
       </div>
       <OpensArrow />
     </div>
+  );
+  if (hostPath === undefined || !isInWindow) {
+    return card;
+  }
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <FolderCardMenu hostPath={hostPath} onLeave={onLeave} />
+    </ContextMenu>
+  );
+}
+
+/** The menu every folder outside Files' own listing has (`PlaceMenu`). */
+function FolderCardMenu({
+  hostPath,
+  onLeave,
+}: {
+  hostPath: string;
+  onLeave: (() => void) | undefined;
+}) {
+  return (
+    <PlaceMenu {...usePlaceMenuProps()(hostPath, "folder")} onLeave={onLeave} />
   );
 }
 

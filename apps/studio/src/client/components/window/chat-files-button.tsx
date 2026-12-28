@@ -1,4 +1,5 @@
 import { CardVersionContext } from "@/client/components/card-version";
+import { ComposerDraftContext } from "@/client/components/composer-draft-context";
 import { CountedMark } from "@/client/components/counted-mark";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { type FileMenuExtras } from "@/client/components/file-actions-menu";
@@ -78,7 +79,7 @@ export function ChatFilesButton({ chatId }: { chatId: ChatId }) {
   const files = [
     ...(data?.made ?? []).map((file) => ({ ...file, isSent: false })),
     ...(data?.sent ?? []).map((file) => ({ ...file, isSent: true })),
-  ].toSorted((a, b) => b.at - a.at);
+  ];
   const [only] = files;
   if (only === undefined) {
     return null;
@@ -118,7 +119,14 @@ function OnlyFile({ chatId, file }: { chatId: ChatId; file: ChatFile }) {
   );
 }
 
-function FilesByKind({ chatId, files }: { chatId: ChatId; files: ChatFile[] }) {
+function FilesByKind({
+  chatId,
+  files,
+}: {
+  chatId: ChatId;
+  /** Those the chat made first, then those it was sent, as its row has them. */
+  files: ChatFile[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const kinds = Object.values(
     group(files, (file) => kindOf(file.path)),
@@ -165,13 +173,15 @@ function FilesByKind({ chatId, files }: { chatId: ChatId; files: ChatFile[] }) {
           event.preventDefault();
         }}
       >
-        <FilesList
-          chatId={chatId}
-          files={files}
-          onLeave={() => {
-            setIsOpen(false);
-          }}
-        />
+        <ComposerDraftContext value={{ chatId, scope: "chat" }}>
+          <FilesList
+            chatId={chatId}
+            files={files}
+            onLeave={() => {
+              setIsOpen(false);
+            }}
+          />
+        </ComposerDraftContext>
       </PopoverContent>
     </Popover>
   );
@@ -192,9 +202,9 @@ function FilesList({
   const words = search.trim().toLowerCase();
   const days = Object.entries(
     group(
-      files.filter((file) =>
-        shownName(file.path).toLowerCase().includes(words),
-      ),
+      files
+        .filter((file) => shownName(file.path).toLowerCase().includes(words))
+        .toSorted((a, b) => b.at - a.at),
       (file) => dayWords(new Date(file.at), now),
     ),
   );
@@ -284,7 +294,12 @@ function ListedFile({
   return (
     <MiddleOrOptionClickOpens target={target}>
       {isFolderPath(file.path) ? (
-        <FolderRowCard hostPath={hostPath} onClick={open} path={file.path} />
+        <FolderRowCard
+          hostPath={hostPath}
+          onClick={open}
+          onLeave={onLeave}
+          path={file.path}
+        />
       ) : (
         <CardVersionContext
           value={

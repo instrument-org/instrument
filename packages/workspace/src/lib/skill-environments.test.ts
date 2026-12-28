@@ -712,7 +712,7 @@ describe("pythonLayerEnv", () => {
       path.join(root.path, "work", ".venv"),
     );
 
-    const env = pythonLayerEnv(layer, "/mine");
+    const env = pythonLayerEnv(venvSitePackages(layer), "/mine");
     const [siteDir, ...rest] = (env.PYTHONPATH ?? "").split(path.delimiter);
 
     expect(rest).toEqual(["/mine"]);
@@ -724,6 +724,8 @@ describe("pythonLayerEnv", () => {
     expect(source).toContain("INSTRUMENT_EXTRA_SITE_PACKAGES");
     expect(source).toContain("site.addsitedir(extra)");
     expect(env.INSTRUMENT_EXTRA_SITE_PACKAGES).toBe(venvSitePackages(layer));
-    expect(pythonLayerEnv(layer, undefined).PYTHONPATH).toBe(siteDir);
+    expect(pythonLayerEnv(venvSitePackages(layer), undefined).PYTHONPATH).toBe(
+      siteDir,
+    );
   });
 });

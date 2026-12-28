@@ -13,12 +13,7 @@ import { ensureManagedPython, runUvCommand } from "./run-uv";
 import { runtimeLayout } from "./runtime-dir";
 import { SKILL_COPY_IGNORE } from "./skill-artifact-ignore";
 import { getSkillPackageFingerprint } from "./skill-package-fingerprint";
-import {
-  MANAGED_PYTHON_VERSION,
-  nearestVenv,
-  venvPython,
-  venvSitePackages,
-} from "./uv";
+import { MANAGED_PYTHON_VERSION, nearestVenv, venvPython } from "./uv";
 import { hasUsableVenv, type VenvError } from "./venv";
 import { getWorkspaceConfig } from "./workspace-config";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -329,17 +324,17 @@ function siteLayerDir(): AbsolutePath {
 }
 
 /**
- * The variables that put `layer`'s site-packages after the interpreter's
+ * The variables that put the packages in `sitePackages` after the interpreter's
  * own, in the Python started with them and every Python that one starts:
  * the folder holding the layer's `sitecustomize` ahead of what `PYTHONPATH`
  * was, and the folder it adds.
  */
 export function pythonLayerEnv(
-  layer: AbsolutePath,
+  sitePackages: string,
   pythonPath: string | undefined,
 ): Record<string, string> {
   return {
-    [EXTRA_SITE_PACKAGES]: venvSitePackages(layer),
+    [EXTRA_SITE_PACKAGES]: sitePackages,
     PYTHONPATH: [siteLayerDir(), pythonPath]
       .filter(Boolean)
       .join(path.delimiter),

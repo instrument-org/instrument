@@ -816,12 +816,12 @@ describe("mayPageNavigateTo", () => {
     await fs.rm(root, { force: true, recursive: true });
   });
 
-  const roots = () => [path.join(root, "task")];
+  const roots = () => [[path.join(root, "task")]];
 
-  it("leaves every navigation alone in a tab no agent has driven", () => {
+  it("leaves every navigation alone in a tab no agent is attached to", () => {
     expect(
       mayPageNavigateTo(
-        null,
+        [],
         at("task/output/confine.html"),
         at("other/secret.txt"),
       ),
@@ -863,6 +863,19 @@ describe("mayPageNavigateTo", () => {
     expect(
       mayPageNavigateTo(roots(), at("task/output/confine.html"), at(target)),
     ).toBe(false);
+  });
+
+  it("keeps a page within the folders of each agent attached to its tab", () => {
+    const both = [
+      ...roots(),
+      [path.join(root, "task"), path.join(root, "other")],
+    ];
+    const to = (target: string) =>
+      mayPageNavigateTo(both, at("task/output/confine.html"), at(target));
+    expect({
+      ofBoth: to("task/index.html"),
+      ofOne: to("other/secret.txt"),
+    }).toEqual({ ofBoth: true, ofOne: false });
   });
 
   it("keeps a blank page the agent opened from going to a file", () => {

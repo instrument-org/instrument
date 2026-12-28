@@ -77,10 +77,10 @@ export function hasGuest(entry: BrowserEntry) {
 }
 
 export interface BrowserEntry {
-  // The folders on this computer the agent attached to this guest can read;
-  // null while none is attached. See `mayPageNavigateTo`.
-  agentFileRoots: null | readonly string[];
-  // The agents attached to this guest, and what their commands left on it.
+  // The folders on this computer each agent attached to this guest can read,
+  // by its attachment. See `mayPageNavigateTo`.
+  agentFileRoots: Map<string, readonly string[]>;
+  // The agents attached to this guest, and what each one's commands left on it.
   // They go with the entry: a page another window takes is a fresh guest,
   // with nothing on it to put back.
   agents: AgentsAtPage;
@@ -110,8 +110,8 @@ export interface BrowserEntry {
   // any reason: explicit close, detach, renderer crash). Drained as part of
   // the disposer chain so they never fire more than once. Used to surface
   // "view destroyed" to higher layers (e.g. the window browser machine).
-  /** Captures of the guest in several pieces that have not finished, each by its hold, which keep it awake to draw each piece. */
-  captureHolds: Set<number>;
+  /** Captures of the guest in several pieces that have not finished, each by its hold with the attachment of the agent taking it, which keep it awake to draw each piece. */
+  captureHolds: Map<number, string>;
   destructionListeners: Set<() => void>;
   detachListeners: Set<() => void>;
   // Disposers run once when the entry is torn down (either via explicit close
@@ -245,7 +245,7 @@ export function createEntry({
   targetId: BrowserTargetId;
 }): BrowserEntry {
   return {
-    agentFileRoots: null,
+    agentFileRoots: new Map(),
     agents: noAgentsAtPage(),
     asleep: false,
     attach: createAttachSignal(),
@@ -254,7 +254,7 @@ export function createEntry({
     authorizedDownloadAt: 0,
     authorizedDownloadName: null,
     authorizedDownloadPath: null,
-    captureHolds: new Set(),
+    captureHolds: new Map(),
     destructionListeners: new Set(),
     detachListeners: new Set(),
     disposers: new Set(),

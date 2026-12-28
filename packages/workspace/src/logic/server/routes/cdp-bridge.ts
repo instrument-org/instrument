@@ -1,6 +1,7 @@
 import type { Protocol } from "devtools-protocol";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
@@ -171,7 +172,7 @@ const ADDRESSED_EVENTS = /^(?:Network|Fetch|Page)\./;
 
 /** One page an agent's connection drives, under the session id its frames carry. */
 export interface TargetSession {
-  /** Takes the agent off the page, which main puts back as the last one leaves (`BrowserConfig.attach`). */
+  /** Takes the agent off the page, where main then puts back what it left (`BrowserConfig.attach`). */
   end: () => void;
   /** Whether a session id is this page's own or one of its frames'. */
   owns: (sessionId: string) => boolean;
@@ -376,6 +377,8 @@ export function openTargetSession({
   targetId: BrowserTargetId;
 }): TargetSession {
   const hasTarget = browser.getTargetMeta(targetId) !== null;
+  /** What names this agent at the page to main (`BrowserConfig.attach`). */
+  const attachment = randomUUID();
 
   // Gates a held `Page.navigate` response on the main frame's load (see the
   // command handler).
@@ -385,8 +388,8 @@ export function openTargetSession({
   // Commands are handled in arrival order behind `queue`, and the first one
   // waits for the layout and the page's current address, so nothing is
   // answered against a page the bridge has not yet judged.
-  // Set once the session has ended, after which a layout read still in
-  // flight must not give main this agent's folders for another's page.
+  // Set once the session has ended, after which nothing more of the agent's
+  // goes to main.
   let ended = false;
   // The document of the page's main frame as main had it when it last told
   // the bridge: as the connection opens, with each event, and when it
@@ -399,7 +402,11 @@ export function openTargetSession({
     currentUrl: () => documentUrl,
     onLayout: async (layout) => {
       if (!ended) {
-        await browser.setAgentFileRoots(targetId, hostRootsOf(layout));
+        await browser.setAgentFileRoots(
+          targetId,
+          attachment,
+          hostRootsOf(layout),
+        );
       }
     },
     readLayout: hasTarget ? readLayout : undefined,
@@ -415,11 +422,14 @@ export function openTargetSession({
     frameSession: string | undefined,
     judged?: JudgedDocument,
   ) =>
-    judged !== undefined
-      ? browser.sendCommand(targetId, method, params, frameSession, judged)
-      : frameSession === undefined
-        ? browser.sendCommand(targetId, method, params)
-        : browser.sendCommand(targetId, method, params, frameSession);
+    browser.sendCommand(
+      targetId,
+      method,
+      params,
+      frameSession,
+      judged,
+      attachment,
+    );
 
   /**
    * Sends a command to the page, or to one of its frames by its session;
@@ -436,6 +446,7 @@ export function openTargetSession({
     const { capture } = browser;
     return capture && isAnsweredCapture(method)
       ? answerCapture({
+          attachment,
           capture,
           frameSession,
           judged,
@@ -675,7 +686,7 @@ export function openTargetSession({
     }
   };
 
-  const leave = attachToGuest(browser, targetId, {
+  const leave = attachToGuest(browser, targetId, attachment, {
     onDetach,
     onDocument: (url) => {
       documentUrl = url;

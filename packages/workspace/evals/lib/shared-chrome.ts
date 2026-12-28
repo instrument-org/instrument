@@ -512,10 +512,11 @@ export async function launchSharedChrome(
 
   const partitionDir = AbsolutePathSchema.parse(profile);
 
-  /** Puts a page back once no agent is attached to it, as the app does. */
-  const putBackLeftPage = (page: Page) => {
+  /** Puts back what an agent left on a page once its `attachment` has ended, as the app does. */
+  const putBackLeftPage = (page: Page, attachment: string | undefined) => {
     for (const { frameSession, method, params } of takeWhatIsLeft(
       page.agents,
+      attachment,
     )) {
       void send(method, params, frameSession ?? page.session).catch(
         () => undefined,
@@ -642,6 +643,7 @@ export async function launchSharedChrome(
         params: unknown,
         frameSession?: string,
         judged?: JudgedDocument,
+        attachment?: string,
       ) => {
         const page = pages.get(targetId);
         if (!page) {
@@ -704,25 +706,26 @@ export async function launchSharedChrome(
         }
         return sendNoting(
           page.agents,
+          attachment,
           { frameSession, method, params },
           {
             send: () => send(method, params, frameSession ?? page.session),
             settled: () => {
-              putBackLeftPage(page);
+              putBackLeftPage(page, attachment);
             },
           },
         );
         // The overloads of sendCommand are one function at runtime.
       }) as BrowserConfig["sendCommand"],
-      attach: (targetId, signal) => {
+      attach: (targetId, attachment, signal) => {
         const page = pages.get(targetId);
         if (page) {
-          page.agents.attached += 1;
+          page.agents.attached.add(attachment);
           signal.addEventListener(
             "abort",
             () => {
-              page.agents.attached -= 1;
-              putBackLeftPage(page);
+              page.agents.attached.delete(attachment);
+              putBackLeftPage(page, attachment);
             },
             { once: true },
           );

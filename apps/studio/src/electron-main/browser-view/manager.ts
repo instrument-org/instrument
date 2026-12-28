@@ -1146,7 +1146,7 @@ function createBrowserViewManager(): BrowserViewManager {
       const from = pageDocument();
       return (
         (!isFileUrl(url) || (from !== undefined && isFileUrl(from))) &&
-        mayPageNavigateTo(entry.agentFileRoots, from, url)
+        mayPageNavigateTo(entry.agentFileRoots.values(), from, url)
       );
     };
 
@@ -1156,7 +1156,11 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on("will-frame-navigate", (details) => {
       if (
         details.isMainFrame &&
-        !mayPageNavigateTo(entry.agentFileRoots, pageDocument(), details.url)
+        !mayPageNavigateTo(
+          entry.agentFileRoots.values(),
+          pageDocument(),
+          details.url,
+        )
       ) {
         log.warn(
           `refused a page taking its tab outside the agent's folders targetId=${targetId}`,
@@ -2966,10 +2970,10 @@ function createBrowserViewManager(): BrowserViewManager {
   const capture: NonNullable<BrowserConfig["capture"]> = {
     frame: async (targetId, judged) =>
       captureViewportFrame(await guestToCapture(targetId, judged)),
-    hold: async (targetId) => {
+    hold: async (targetId, attachment) => {
       const entry = await guestToCapture(targetId);
-      const held = await holdCapture(entry);
-      putBackLeftPage(entry);
+      const held = await holdCapture(entry, attachment);
+      putBackLeftPage(entry, attachment);
       return held;
     },
     printToPDF: async (targetId, params, judged) =>
@@ -2983,29 +2987,37 @@ function createBrowserViewManager(): BrowserViewManager {
   };
 
   /**
-   * Puts a page back once no agent is attached to it, the one place anything
-   * agents left on a page is undone: as the last leaves, however it does, and
-   * as a command or hold of one that left before its answer is answered.
+   * Puts back what an agent left on a page once its `attachment` has ended,
+   * the one place anything agents left on a page is undone: as it leaves,
+   * however it does, and as a command or hold of its that was still under
+   * way then is answered (one naming no attachment is put back as it is).
+   * What an agent still attached has set too stays (`takeWhatIsLeft`).
    * Nothing here is waited for, so a page that answers nothing keeps no agent
    * from attaching, and nothing wakes a page asleep.
    */
-  function putBackLeftPage(entry: BrowserEntry) {
+  function putBackLeftPage(
+    entry: BrowserEntry,
+    attachment: string | undefined,
+  ) {
     const { agents, targetId } = entry;
     if (
-      agents.attached > 0 ||
+      (attachment !== undefined && agents.attached.has(attachment)) ||
       entry.closing ||
       entries.get(targetId) !== entry
     ) {
       return;
     }
-    entry.agentFileRoots = null;
-    if (entry.captureHolds.size > 0) {
-      for (const hold of entry.captureHolds) {
+    if (attachment !== undefined) {
+      entry.agentFileRoots.delete(attachment);
+    }
+    const held = [...entry.captureHolds].filter(([, by]) => by === attachment);
+    if (held.length > 0) {
+      for (const [hold] of held) {
         releaseCapture(entry, hold);
       }
       tellGuestsChanged();
     }
-    const left = takeWhatIsLeft(agents);
+    const left = takeWhatIsLeft(agents, attachment);
     for (const { frameSession, method, params } of left) {
       void sendToGuest(targetId, method, params, frameSession, {
         asleep: true,
@@ -3019,11 +3031,11 @@ function createBrowserViewManager(): BrowserViewManager {
     }
   }
 
-  /** Streams what a guest tells until `signal` aborts: to an agent attached to it, or to one only listening (`BrowserConfig.attach` and `events`). */
+  /** Streams what a guest tells until `signal` aborts: to an agent attached to it as `attachment`, or to one only listening (`BrowserConfig.attach` and `events`). */
   function streamGuest(
     targetId: BrowserTargetId,
     signal: AbortSignal,
-    { attached }: { attached: boolean },
+    attachment?: string,
   ): Promise<AsyncIterable<BrowserEvent>> {
     const { end, push, stream } = createEventStream<BrowserEvent>(signal);
     const stops: (() => void)[] = [];
@@ -3044,7 +3056,9 @@ function createBrowserViewManager(): BrowserViewManager {
         },
         onEvent: (method, params, frameSession) => {
           push({
-            ...(attached && { document: judgedDocumentOf(targetId) }),
+            ...(attachment !== undefined && {
+              document: judgedDocumentOf(targetId),
+            }),
             ...(frameSession !== undefined && { frameSession }),
             method,
             params,
@@ -3055,15 +3069,15 @@ function createBrowserViewManager(): BrowserViewManager {
       }),
     );
     const entry = entries.get(targetId);
-    if (attached && entry) {
-      entry.agents.attached += 1;
+    if (attachment !== undefined && entry) {
+      entry.agents.attached.add(attachment);
       stops.push(
         subscribeTitle(targetId, () => {
           push({ type: "title" });
         }),
         () => {
-          entry.agents.attached -= 1;
-          putBackLeftPage(entry);
+          entry.agents.attached.delete(attachment);
+          putBackLeftPage(entry, attachment);
         },
       );
     }
@@ -3074,8 +3088,8 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   const browser: BrowserViewManager["browser"] = {
-    attach: (targetId, signal) =>
-      streamGuest(targetId, signal, { attached: true }),
+    attach: (targetId, attachment, signal) =>
+      streamGuest(targetId, signal, attachment),
     capture,
     hasNoWindow: false,
     closeTarget: (targetId) => {
@@ -3268,6 +3282,7 @@ function createBrowserViewManager(): BrowserViewManager {
       params?: unknown,
       frameSession?: string,
       judged?: JudgedDocument,
+      attachment?: string,
     ) => {
       const entry = entries.get(targetId);
       const send = () =>
@@ -3278,11 +3293,12 @@ function createBrowserViewManager(): BrowserViewManager {
       return entry
         ? sendNoting(
             entry.agents,
+            attachment,
             { frameSession, method, params },
             {
               send,
               settled: () => {
-                putBackLeftPage(entry);
+                putBackLeftPage(entry, attachment);
               },
             },
           )
@@ -3300,15 +3316,14 @@ function createBrowserViewManager(): BrowserViewManager {
       sleepGuest(entry, guest);
       notifyEntriesChanged();
     },
-    setAgentFileRoots: (targetId, roots) => {
+    setAgentFileRoots: (targetId, attachment, roots) => {
       const entry = entries.get(targetId);
-      if (entry && entry.agents.attached > 0) {
-        entry.agentFileRoots = roots;
+      if (entry?.agents.attached.has(attachment)) {
+        entry.agentFileRoots.set(attachment, roots);
       }
       return Promise.resolve();
     },
-    events: (targetId, signal) =>
-      streamGuest(targetId, signal, { attached: false }),
+    events: (targetId, signal) => streamGuest(targetId, signal),
   };
 
   function browserOverLink(closed: AbortSignal): AgentsBrowser {
@@ -3318,13 +3333,14 @@ function createBrowserViewManager(): BrowserViewManager {
       answer.finally(tellGuestsChanged);
     return {
       ...browser,
-      attach: (targetId, signal) =>
-        browser.attach(targetId, AbortSignal.any([signal, closed])),
+      attach: (targetId, attachment, signal) =>
+        browser.attach(targetId, attachment, AbortSignal.any([signal, closed])),
       // A held page reads as busy (`isGuestBusy`) until its last release,
       // so each hold and release is told as an answer is.
       capture: {
         ...capture,
-        hold: (targetId) => answered(capture.hold(targetId)),
+        hold: (targetId, attachment) =>
+          answered(capture.hold(targetId, attachment)),
         release: (targetId, hold) => {
           capture.release(targetId, hold);
           tellGuestsChanged();
@@ -3340,6 +3356,7 @@ function createBrowserViewManager(): BrowserViewManager {
         params?: unknown,
         frameSession?: string,
         judged?: JudgedDocument,
+        attachment?: string,
       ) => {
         const answer = browser.sendCommand(
           targetId,
@@ -3347,13 +3364,14 @@ function createBrowserViewManager(): BrowserViewManager {
           params,
           frameSession,
           judged,
+          attachment,
         );
         // Only a navigation changes what the guests' reads say without an
         // event main hears first: the rest are told as their events come.
         return NAVIGATIONS.has(method) ? answered(answer) : answer;
       }) satisfies BrowserConfig["sendCommand"],
-      setAgentFileRoots: (targetId, roots) =>
-        answered(browser.setAgentFileRoots(targetId, roots)),
+      setAgentFileRoots: (targetId, attachment, roots) =>
+        answered(browser.setAgentFileRoots(targetId, attachment, roots)),
       tabSound: (targetId, muted) =>
         answered(browser.tabSound(targetId, muted)),
       takeTabSoundNews: (targetId) =>

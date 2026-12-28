@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { eventsOf, whenDestroyedOf } from "../test/helpers/browser-events";
+import {
+  attachOf,
+  eventsOf,
+  whenDestroyedOf,
+} from "../test/helpers/browser-events";
 import { browserTargetOf } from "../types";
 import { StoreId } from "../schemas/store-id";
 import {
@@ -26,7 +30,7 @@ describe("attachToGuest", () => {
       title: () => undefined as void,
     };
     const browser = {
-      attach: eventsOf(
+      attach: attachOf(
         (_target, onDetach, onEvent, onTitle) => {
           tell = { detach: onDetach, event: onEvent, title: onTitle };
           return vi.fn();
@@ -34,7 +38,7 @@ describe("attachToGuest", () => {
         () => "https://a.example/",
       ),
     };
-    attachToGuest(browser, targetId, {
+    attachToGuest(browser, targetId, "agent", {
       onDetach: () => heard.push("detached"),
       onDocument: (url) => heard.push(String(url)),
       onEvent: (method, _params, frame) => heard.push(`${method}@${frame}`),

@@ -31,7 +31,7 @@ export function createStubBrowserConfig(): BrowserConfig {
     whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
     setAgentFileRoots: () => Promise.resolve(),
-    attach: (_targetId, signal) =>
+    attach: (_targetId, _attachment, signal) =>
       Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
     events: (_targetId, signal) =>
       Promise.resolve(createEventStream<BrowserEvent>(signal).stream),

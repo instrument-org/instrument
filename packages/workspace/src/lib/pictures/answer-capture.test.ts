@@ -31,7 +31,9 @@ function rowValues({ data, height, width }: Bitmap) {
 function captureOf(frame: Bitmap = rowsFrom(2, 2, 1)) {
   return {
     frame: vi.fn(() => Promise.resolve(frame)),
-    hold: vi.fn(() => Promise.resolve({ hold: 7, pageZoom: 1 })),
+    hold: vi.fn((_targetId: BrowserTargetId, _attachment: string) =>
+      Promise.resolve({ hold: 7, pageZoom: 1 }),
+    ),
     printToPDF: vi.fn(() => Promise.resolve(new Uint8Array([37, 80, 68, 70]))),
     release: vi.fn(),
   } satisfies NonNullable<BrowserConfig["capture"]>;
@@ -46,6 +48,7 @@ const asked = (
   frameSession?: string,
 ) =>
   answerCapture({
+    attachment: "agent",
     capture,
     frameSession,
     judged: { url: "https://a.example/" },
@@ -176,10 +179,14 @@ describe("answerCapture", () => {
     )) as Protocol.Page.CaptureScreenshotResponse;
 
     expect({
-      held: capture.hold.mock.calls.length,
+      held: capture.hold.mock.calls,
       released: capture.release.mock.calls.length,
       rows: rowValues(decodePng(Buffer.from(data, "base64"))),
-    }).toEqual({ held: 1, released: 1, rows: [0, 1, 2, 3, 4] });
+    }).toEqual({
+      held: [[TARGET, "agent"]],
+      released: 1,
+      rows: [0, 1, 2, 3, 4],
+    });
   });
 
   it("keeps the pieces' color profile in a JPEG of a page taller than the viewport", async () => {

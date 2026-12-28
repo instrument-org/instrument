@@ -307,7 +307,7 @@ export const MAIN_OVERRIDES: {
         "Main takes a capture of the viewport as the frame's pixels (`capture.frame`), not as Page.captureScreenshot",
       );
     }
-    return entry.capturesRunning > 0
+    return entry.captureHolds.size > 0
       ? await forward()
       : await withoutAgentPointer(entry, forward);
   },
@@ -676,32 +676,34 @@ export async function captureViewportFrame(
   return { data: bitmap, height, width };
 }
 
+let lastHold = 0;
+
 /** What each held guest's agent pointer comes back with once its last hold is let go (`holdCapture`). */
 const pointerHeld = new WeakMap<BrowserEntry, Promise<() => void>>();
 
 /**
- * Holds a guest for a capture taken a piece at a time: counted on the
- * entry, so it is not put to sleep between two pieces, and with the agent's
- * pointer hidden until `releaseCapture` lets go of its last hold. Answers
- * the page's zoom, which the pieces are measured under.
+ * Holds a guest for a capture taken a piece at a time: kept on the entry, so
+ * it is not put to sleep between two pieces, and with the agent's pointer
+ * hidden until `releaseCapture` lets go of its last hold. Answers the hold,
+ * and the page's zoom, which the pieces are measured under.
  */
 export async function holdCapture(
   entry: BrowserEntry,
-): Promise<{ pageZoom: number }> {
-  entry.capturesRunning += 1;
+): Promise<{ hold: number; pageZoom: number }> {
+  const hold = ++lastHold;
+  entry.captureHolds.add(hold);
   const hidden = pointerHeld.get(entry) ?? hideAgentPointer(entry);
   pointerHeld.set(entry, hidden);
   await hidden;
-  return { pageZoom: entry.webContents?.getZoomFactor() ?? 1 };
+  return { hold, pageZoom: entry.webContents?.getZoomFactor() ?? 1 };
 }
 
-/** Lets go of one hold `holdCapture` took; the last one brings the agent's pointer back. */
-export function releaseCapture(entry: BrowserEntry): void {
-  if (entry.capturesRunning === 0) {
+/** Lets go of a hold `holdCapture` took, unless it was let go of before; the last one brings the agent's pointer back. */
+export function releaseCapture(entry: BrowserEntry, hold: number): void {
+  if (!entry.captureHolds.delete(hold)) {
     return;
   }
-  entry.capturesRunning -= 1;
-  if (entry.capturesRunning === 0) {
+  if (entry.captureHolds.size === 0) {
     const hidden = pointerHeld.get(entry);
     pointerHeld.delete(entry);
     void hidden?.then((unhide) => {

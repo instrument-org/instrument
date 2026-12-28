@@ -282,16 +282,17 @@ describe("forgetting or putting back some of several", () => {
     await saveMemory(dir, { name: "one", text: "One." });
     await saveMemory(dir, { name: "two", text: "Two." });
     const trash: WorkspaceTrash = {
-      putBackFromTrash: async (id) => {
+      putBack: async (id) => {
         if (id === "two") {
           throw new Error("No longer in the Trash");
         }
       },
-      trashItem: async (item) => {
+      move: async (item) => {
         if (item.endsWith("two.md")) {
           throw new Error("The Trash is full");
         }
         await fs.rm(item);
+        return null;
       },
     };
     const forgotten: string[] = [];
@@ -334,11 +335,10 @@ describe("putBackMemories", () => {
     await fs.mkdir(bin);
     const inBin = new Map<string, string>();
     const trash: WorkspaceTrash = {
-      ...STUB_TRASH,
-      putBackFromTrash: async (id) => {
+      putBack: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
-      trashItemUndoably: async (item) => {
+      move: async (item) => {
         inBin.set("roofer", item);
         await fs.rename(item, path.join(bin, "roofer"));
         return "roofer";

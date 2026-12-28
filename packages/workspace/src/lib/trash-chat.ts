@@ -221,11 +221,10 @@ export async function putBackChat({
 }: {
   id: ChatId;
   putBack: readonly string[];
-  trash: Pick<WorkspaceTrash, "putBackFromTrash">;
+  trash: Pick<WorkspaceTrash, "putBack">;
 }): Promise<void> {
   const [records, ...rest] = putBack;
-  const { putBackFromTrash } = trash;
-  if (records === undefined || !putBackFromTrash) {
+  if (records === undefined) {
     throw new Error("That chat can’t be restored.");
   }
   // Sent whole to the workspace folder once its local copy is back.
@@ -233,11 +232,11 @@ export async function putBackChat({
     chat: id,
     chatsDir: workspacePlaces().chatsDir,
     copier: installedRecordsCopier(),
-    moveBack: () => putBackFromTrash(records),
+    moveBack: () => trash.putBack(records),
     onError: report,
   });
   for (const each of rest) {
-    await putBackFromTrash(each).catch((error: unknown) => {
+    await trash.putBack(each).catch((error: unknown) => {
       report(error);
     });
   }
@@ -273,14 +272,9 @@ export async function toTrash(
   trash: WorkspaceTrash,
   item: AbsolutePath,
 ): Promise<null | string> {
-  const { trashItem, trashItemUndoably } = trash;
   let back: null | string = null;
   await whileLetGo(item, async () => {
-    if (trashItemUndoably) {
-      back = await trashItemUndoably(item);
-    } else {
-      await trashItem(item);
-    }
+    back = await trash.move(item);
   });
   return back;
 }

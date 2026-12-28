@@ -19,7 +19,10 @@ export function createStubServices(): WorkspaceServices {
       models: NO_MODELS,
       preferences: PERSON_ALLOWS,
       printing: undefined,
-      trash: { trashItem: () => Promise.resolve() },
+      trash: {
+        move: () => Promise.reject(new Error("Not implemented")),
+        putBack: () => Promise.reject(new Error("Not implemented")),
+      },
     }),
   );
 }

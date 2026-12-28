@@ -1,6 +1,10 @@
 import type { NavigationEntry, WebContents, WebContentsView } from "electron";
 
 import {
+  type AgentsAtPage,
+  noAgentsAtPage,
+} from "@instrument-org/workspace/browser";
+import {
   type AbsolutePath,
   type BrowserTargetId,
 } from "@instrument-org/workspace/schemas";
@@ -73,10 +77,13 @@ export function hasGuest(entry: BrowserEntry) {
 }
 
 export interface BrowserEntry {
-  // The folders on this computer the agent driving this guest can read, set
-  // by the CDP bridge; null until an agent has driven it. See
-  // `mayPageNavigateTo`.
+  // The folders on this computer the agent attached to this guest can read;
+  // null while none is attached. See `mayPageNavigateTo`.
   agentFileRoots: null | readonly string[];
+  // The agents attached to this guest, and what their commands left on it.
+  // They go with the entry: a page another window takes is a fresh guest,
+  // with nothing on it to put back.
+  agents: AgentsAtPage;
   // Whether the guest is asleep: hidden in the pool and throttled, drawing
   // nothing until a command or a slot wakes it (`guest-sleep.ts`).
   asleep: boolean;
@@ -103,8 +110,8 @@ export interface BrowserEntry {
   // any reason: explicit close, detach, renderer crash). Drained as part of
   // the disposer chain so they never fire more than once. Used to surface
   // "view destroyed" to higher layers (e.g. the window browser machine).
-  /** Captures of the guest in several pieces that have not finished, which keep it awake to draw each. */
-  capturesRunning: number;
+  /** Captures of the guest in several pieces that have not finished, each by its hold, which keep it awake to draw each piece. */
+  captureHolds: Set<number>;
   destructionListeners: Set<() => void>;
   detachListeners: Set<() => void>;
   // Disposers run once when the entry is torn down (either via explicit close
@@ -239,6 +246,7 @@ export function createEntry({
 }): BrowserEntry {
   return {
     agentFileRoots: null,
+    agents: noAgentsAtPage(),
     asleep: false,
     attach: createAttachSignal(),
     closeAsked: false,
@@ -246,7 +254,7 @@ export function createEntry({
     authorizedDownloadAt: 0,
     authorizedDownloadName: null,
     authorizedDownloadPath: null,
-    capturesRunning: 0,
+    captureHolds: new Set(),
     destructionListeners: new Set(),
     detachListeners: new Set(),
     disposers: new Set(),

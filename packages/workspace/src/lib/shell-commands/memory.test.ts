@@ -20,6 +20,7 @@ import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { ChatWrites } from "../chat-writes";
 import { listMemories, memoryDir } from "../memory/store";
 import { createMemoryCommand } from "./memory";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 import { usePlaces } from "../../test/helpers/use-places";
 import { type WorkspaceServices } from "../workspace-services";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -228,7 +229,8 @@ describe("memory", () => {
     services = createMockServices({
       ...services,
       trash: {
-        trashItem: () =>
+        ...STUB_TRASH,
+        move: () =>
           Promise.reject(
             new Error(
               "“answers.md” couldn’t be moved to the trash because you don’t have permission to access it.",

@@ -899,7 +899,10 @@ async function bootWorkspace(rootDir: string) {
         modelCache: noopModelCache,
       },
       preferences: PERSON_ALLOWS,
-      trash: { trashItem: () => Promise.reject(new Error("Not implemented")) },
+      trash: {
+        move: () => Promise.reject(new Error("Not implemented")),
+        putBack: () => Promise.reject(new Error("Not implemented")),
+      },
     }),
   });
 }

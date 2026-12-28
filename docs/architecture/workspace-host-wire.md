@@ -19,6 +19,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
+| `services.browser.attach` | stream | electron |
 | `services.browser.capture.frame` | call | electron |
 | `services.browser.capture.hold` | call | electron |
 | `services.browser.capture.printToPDF` | call | electron |
@@ -103,9 +104,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.tabHost.windowCamera.pageShows` | call | electron |
 | `services.telemetry.captureException` | notice | electron |
 | `services.telemetry.reportUnseenError` | notice | secret |
-| `services.trash.putBackFromTrash` | call | electron |
-| `services.trash.trashItem` | call | electron |
-| `services.trash.trashItemUndoably` | call | electron |
+| `services.trash.move` | call | electron |
+| `services.trash.putBack` | call | electron |
 
 ## Functions the host answers itself
 

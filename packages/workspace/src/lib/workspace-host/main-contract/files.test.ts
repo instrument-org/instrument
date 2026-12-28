@@ -343,29 +343,28 @@ describe("the file and Trash calls the host makes through main", () => {
     const { host } = hostServicesOf(
       standInMain({
         trash: {
-          putBackFromTrash: async (id) => {
+          putBack: async (id) => {
             const [from, to] = id.split("\n");
             if (!from || !to || !fs.existsSync(from)) {
               throw new Error("That was already put back.");
             }
             await fs.promises.rename(from, to);
           },
-          trashItemUndoably: async (at) => {
+          move: async (at) => {
             const into = path.join(trash, path.basename(at));
             await fs.promises.rename(at, into);
             return `${into}\n${at}`;
           },
-          trashItem: () => Promise.resolve(),
         },
       }),
     );
 
-    const id = await host.trash.trashItemUndoably?.(file as AbsolutePath);
+    const id = await host.trash.move(file as AbsolutePath);
     expect(fs.existsSync(file)).toBe(false);
-    await host.trash.putBackFromTrash?.(id ?? "");
+    await host.trash.putBack(id ?? "");
 
     expect(fs.readFileSync(file, "utf8")).toBe("milk");
-    await expect(host.trash.putBackFromTrash?.(id ?? "")).rejects.toThrow(
+    await expect(host.trash.putBack(id ?? "")).rejects.toThrow(
       "That was already put back.",
     );
   });
@@ -387,7 +386,5 @@ describe("the file and Trash calls the host makes through main", () => {
     expect(iconed).toEqual([dir]);
     expect(host.files.driveNames).toBeUndefined();
     expect(host.files.macAppAccess).toBeUndefined();
-    expect(host.trash.putBackFromTrash).toBeUndefined();
-    expect(host.trash.trashItemUndoably).toBeUndefined();
   });
 });

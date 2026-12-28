@@ -69,6 +69,7 @@ import { type ChatId } from "../src/schemas/chat-id";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
 import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
+import { STUB_TRASH } from "../src/test/helpers/stub-trash";
 import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { platformSearchClient } from "./lib/platform-search";
 import {
@@ -1347,13 +1348,10 @@ export async function buildEvalWorkspace(
           tabs: standInWindow.agentTabs,
           windowCamera: standInWindow.camera,
         },
-        trash: {
-          // The app moves it to the system's Trash; a run's workspace is thrown
-          // away whole, so here it goes at once. A rejection would fail every
-          // `memory forget` an agent runs.
-          trashItem: (target) =>
-            fs.promises.rm(target, { force: true, recursive: true }),
-        },
+        // The app moves it to the system's Trash; a run's workspace is thrown
+        // away whole, so here it goes at once. A rejection would fail every
+        // `memory forget` an agent runs.
+        trash: STUB_TRASH,
       }),
       start,
     });

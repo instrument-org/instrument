@@ -16,7 +16,6 @@ import { printingFromMain } from "./printing";
 import { noticeLane, rowsFromMain } from "../crossing";
 import { MAIN_ROWS, type MainServices, type Notice } from "../protocol";
 import { tabHostFromMain } from "./tab-host";
-import { trashFromMain } from "./trash";
 
 export type { MainClient } from "./from-main";
 
@@ -98,6 +97,6 @@ export function servicesFromMain({
     preferences: preferencesFromMain(parts),
     printing: printingFromMain(parts),
     tabHost: tabHostFromMain(parts),
-    trash: trashFromMain(parts),
+    trash: main.trash,
   };
 }

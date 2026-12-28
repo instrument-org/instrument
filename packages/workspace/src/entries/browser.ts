@@ -30,13 +30,11 @@ export {
   scriptStillRunningMessage,
 } from "../lib/running-page-script";
 export {
-  emptyLeftOnPage,
-  frameAutoAttach,
+  type AgentsAtPage,
   isPageWork,
-  type LeftOnPage,
-  noteLeftOnPage,
-  noteSetting,
-  undoLeftOnPage,
+  noAgentsAtPage,
+  sendNoting,
+  takeWhatIsLeft,
 } from "../logic/server/routes/cdp-page-commands";
 export { type BrowserSiteRead } from "../schemas/browser-site";
 export { type SignInCookieSite } from "../schemas/session/message-data-part";

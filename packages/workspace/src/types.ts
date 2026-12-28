@@ -77,10 +77,13 @@ export interface BrowserConfig {
     ) => Promise<Bitmap>;
     /**
      * Keeps the guest awake and the agent's pointer hidden while a capture
-     * is taken a piece at a time, until as many `release`s; answers the
+     * is taken a piece at a time, until `release` is given the `hold` it
+     * answers or the last agent leaves the page (`attach`); answers the
      * page's zoom, which the pieces are measured under.
      */
-    hold: (targetId: BrowserTargetId) => Promise<{ pageZoom: number }>;
+    hold: (
+      targetId: BrowserTargetId,
+    ) => Promise<{ hold: number; pageZoom: number }>;
     /**
      * The page as a PDF, printed as `Page.printToPDF`'s params ask, with
      * the agent's pointer hidden. `judged` is as `sendCommand` takes it.
@@ -90,7 +93,7 @@ export interface BrowserConfig {
       params: unknown,
       judged?: JudgedDocument,
     ) => Promise<Uint8Array>;
-    release: (targetId: BrowserTargetId) => void;
+    release: (targetId: BrowserTargetId, hold: number) => void;
   };
   /**
    * The address the page in the target is at, moves a web page made without
@@ -236,27 +239,40 @@ export interface BrowserConfig {
     judged?: JudgedDocument,
   ): Promise<unknown>;
   /**
-   * The folders on this computer the agent driving a guest can read, or null
-   * once no agent is connected. While they are set, a page the agent can read
-   * may not take the tab to a file outside them (a link, a script setting
-   * `location`), so the agent cannot use a page of its own to open a file it
-   * could not open itself. Resolves once they are set.
+   * The folders on this computer the agent attached to a guest can read, the
+   * last one said where two are. Until the last agent leaves (`attach`), a
+   * page the agent can read may not take the tab to a file outside them (a
+   * link, a script setting `location`), so the agent cannot use a page of its
+   * own to open a file it could not open itself. Resolves once they are set;
+   * does nothing for a guest no agent is attached to.
    */
   setAgentFileRoots: (
     targetId: BrowserTargetId,
-    roots: null | readonly string[],
+    roots: readonly string[],
   ) => Promise<void>;
   /**
+   * Puts an agent at a guest until `signal` aborts, its process goes away or
+   * the guest does, and tells what `events` tells, each event with the
+   * document it came in, and the page setting its title. As the last agent
+   * leaves, main puts back what the commands sent to the page, by any of
+   * them, left on it, lets go of the captures it is held for, and forgets the
+   * folders they can read. A command that ends with no agent at the page is
+   * put back at once. Attached as this is called, so a command sent after it
+   * is heard.
+   */
+  attach: (
+    targetId: BrowserTargetId,
+    signal: AbortSignal,
+  ) => Promise<AsyncIterable<BrowserEvent>>;
+  /**
    * What the guest tells, in the order it happened, until `signal` aborts
-   * (`BrowserEvent`): every event of its debugger, the page setting its
-   * title where `titles` asks for that, and last its debugger letting go of
-   * it. Hearing starts as this is called, so a command sent after it is
-   * heard; a target with no guest is let go of at once.
+   * (`BrowserEvent`): every event of its debugger, and last its debugger
+   * letting go of it. Hearing starts as this is called, so a command sent
+   * after it is heard; a target with no guest is let go of at once.
    */
   events: (
     targetId: BrowserTargetId,
     signal: AbortSignal,
-    options?: { documents?: boolean; titles?: boolean },
   ) => Promise<AsyncIterable<BrowserEvent>>;
 }
 
@@ -268,14 +284,14 @@ export interface JudgedDocument {
   url?: string;
 }
 
-/** What a guest tells an agent's connection (`BrowserConfig.events`). */
+/** What a guest tells (`BrowserConfig.attach` and `events`). */
 export type BrowserEvent =
   /**
    * An event of the guest's debugger. `frameSession` is set on an event from
    * a frame attached under a session of its own (see `sendCommand`), and
    * absent on the page's own. `document` is the document of the guest's main
    * frame as main had it when it heard the event (`getLoadedDocumentUrl`),
-   * set where `documents` asks for it.
+   * told only to an attached agent.
    */
   | {
       document?: JudgedDocument;
@@ -289,7 +305,10 @@ export type BrowserEvent =
    * took its page. Nothing follows it.
    */
   | { type: "detached" }
-  /** The page set its title, by a load or from script, which no event of its debugger says. */
+  /**
+   * The page set its title, by a load or from script, which no event of its
+   * debugger says; told only to an attached agent.
+   */
   | { type: "title" };
 
 export interface BrowserTarget {

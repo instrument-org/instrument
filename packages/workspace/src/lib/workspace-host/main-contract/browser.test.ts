@@ -61,28 +61,34 @@ function makeMain() {
       | undefined
       | ((method: string, params: unknown, frameSession?: string) => void),
     detach: undefined as undefined | (() => void),
+    title: undefined as undefined | (() => void),
     stopped: 0,
   };
   const send = vi.fn(
     (_target: BrowserTargetId, method: string, params: unknown) =>
       Promise.resolve({ method, params, result: { value: "page text" } }),
   );
+  const listen: Parameters<typeof eventsOf>[0] = (
+    _target,
+    onDetach,
+    onEvent,
+    onTitle,
+  ) => {
+    listeners.detach = onDetach;
+    listeners.emit = onEvent;
+    listeners.title = onTitle;
+    return () => {
+      listeners.stopped += 1;
+    };
+  };
   const browser: BrowserConfig = {
     contentBlocking: (targets, blocking) =>
       Promise.resolve({
         task: blocking ?? targets.length > 0,
         workspace: true,
       }),
-    events: eventsOf(
-      (_target, onDetach, onEvent) => {
-        listeners.detach = onDetach;
-        listeners.emit = onEvent;
-        return () => {
-          listeners.stopped += 1;
-        };
-      },
-      () => guest.url,
-    ),
+    attach: eventsOf(listen, () => guest.url),
+    events: eventsOf(listen),
     getLoadedDocumentUrl: (target) =>
       Promise.resolve(target === targetId ? guest.url : undefined),
     getTargetAddress: (target) =>
@@ -225,24 +231,19 @@ describe("the in-app browser across a port", () => {
     }
 
     await host.setAgentFileRoots(targetId, [TASK]);
-    await host.setAgentFileRoots(targetId, null);
-    expect(told).toEqual([
-      { setAgentFileRoots: [targetId, [TASK]] },
-      { setAgentFileRoots: [targetId, null] },
-    ]);
+    expect(told).toEqual([{ setAgentFileRoots: [targetId, [TASK]] }]);
   });
 
-  it("streams a guest's events, each with its document, until the debugger lets go", async () => {
+  it("streams what a guest tells an attached agent, each event with its document, until the debugger lets go", async () => {
     const { main, guest, listeners } = makeMain();
     const { host } = linked(main);
 
-    const events = await host.events(targetId, new AbortController().signal, {
-      documents: true,
-    });
+    const events = await host.attach(targetId, new AbortController().signal);
     const items = heard(events);
     listeners.emit?.("Page.loadEventFired", { timestamp: 1 });
     guest.url = "https://example.com/next";
     listeners.emit?.("Runtime.bindingCalled", { name: "b" }, "frame-1");
+    listeners.title?.();
     listeners.detach?.();
 
     expect(await items).toEqual([
@@ -259,6 +260,7 @@ describe("the in-app browser across a port", () => {
         params: { name: "b" },
         type: "cdp",
       },
+      { type: "title" },
       { type: "detached" },
     ]);
   });
@@ -340,11 +342,12 @@ describe("the in-app browser across a port", () => {
   });
 
   it("has the bridge judge a command again once, where main has moved on to another page the agent can read", async () => {
-    const { main, guest, send, told } = makeMain();
+    const { main, guest, listeners, send } = makeMain();
     const { host } = linked(main);
     const sent: unknown[] = [];
     const session = openTargetSession({
       onDetach: vi.fn(),
+      onPageChanged: vi.fn(),
       readLayout: () =>
         Promise.resolve(
           buildWorkspaceFsLayout({ chatHostRoot: WorkDirSchema.parse(TASK) }),
@@ -371,10 +374,9 @@ describe("the in-app browser across a port", () => {
     expect(send).toHaveBeenCalledExactlyOnceWith(targetId, "Runtime.evaluate", {
       expression: "document.title",
     });
+    expect(listeners.stopped).toBe(0);
     session.end();
-    await expect
-      .poll(() => told)
-      .toContainEqual({ setAgentFileRoots: [targetId, null] });
+    await expect.poll(() => listeners.stopped).toBe(1);
   });
 
   it("leaves out what main's browser has only with a window", () => {

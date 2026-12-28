@@ -9,6 +9,7 @@ import { unavailableWebSearchClient } from "../../schemas/web-search";
 import { NO_MODELS } from "./no-models";
 import { PERSON_NOT_READ } from "./person-allows";
 import { createStubBrowserConfig } from "./stub-browser-config";
+import { STUB_TRASH } from "./stub-trash";
 
 /**
  * What a test has main's side of the host answer with: the services of a
@@ -26,7 +27,7 @@ export function standInMain({
       hosted: { webSearch: unavailableWebSearchClient },
       models: NO_MODELS,
       preferences: PERSON_NOT_READ,
-      trash: { trashItem: () => Promise.resolve() },
+      trash: STUB_TRASH,
       ...given,
     }),
     telemetry: telemetry ?? { captureException: () => undefined },

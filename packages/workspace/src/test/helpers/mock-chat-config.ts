@@ -3,7 +3,6 @@ import {
   type AISDKImageModelResult,
   type AISDKWebSearchModelResult,
 } from "@instrument-org/ai-gateway";
-import fs from "node:fs/promises";
 import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
 // The values come from the subpaths rather than the package root, which every
 // test file using this helper would otherwise pay a second of module
@@ -31,6 +30,7 @@ import {
 import { createMockAIGatewayModel } from "./mock-ai-gateway-model";
 import { mxcTestConfig } from "./mxc-test-config";
 import { createStubBrowserConfig } from "./stub-browser-config";
+import { STUB_TRASH } from "./stub-trash";
 import { MOCK_WORKSPACE_ROOT } from "./mock-workspace-root";
 import { PERSON_ALLOWS } from "./person-allows";
 import { forgetChat, placeChat } from "../../lib/record-folders";
@@ -172,10 +172,7 @@ export function createMockChatConfig(
     preferences: PERSON_ALLOWS,
     printing: undefined,
     tabHost: {},
-    trash: {
-      // Gone from where it was, as the Trash leaves it.
-      trashItem: (target) => fs.rm(target, { force: true, recursive: true }),
-    },
+    trash: STUB_TRASH,
     workspace: recordingWorkspace(),
   });
   // As the process that runs the workspace does when it starts.

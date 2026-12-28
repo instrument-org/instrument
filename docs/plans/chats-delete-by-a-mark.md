@@ -87,7 +87,7 @@ A folder's name has its chat's opening words. The shell leaves deleted chats out
 
 - **The host** does everything but carry files: stops the chat, writes the marks, answers who is deleted, runs the sweep, writes `purged`, and removes the local copy, the work folder, the machine-folder entries and the rows in `workspace.db`. It alone writes chat records and synced stores.
 - **The copier** carries the marks as it carries any line, and alone touches `.instrument/chats/` in the workspace folder. The host says when a purged chat's folder may go and the copier removes it.
-- **Main** has no part of its own. It passes the host's calls to the copier, whose one client it is, and closes the tabs and pages the host names. Nothing about a chat goes to the system Trash, so `trashItemUndoably` and `putBackFromTrash` stay only for what else uses them.
+- **Main** has no part of its own. It passes the host's calls to the copier, whose one client it is, and closes the tabs and pages the host names. Nothing about a chat goes to the system Trash, so `trash.move` and `trash.putBack` stay only for what else uses them.
 
 ## What delete does
 

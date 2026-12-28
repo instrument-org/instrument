@@ -1,39 +1,64 @@
 import { noop } from "radashi";
 
-import { type BrowserConfig, type BrowserTargetId } from "../types";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTargetId,
+} from "../types";
 import { report } from "./reporter";
+
+interface GuestListener {
+  /** Its debugger let go of the guest, at once for a target with none. */
+  onDetach?: () => void;
+  onEvent?: (method: string, params: unknown, frameSession?: string) => void;
+}
 
 /**
  * Hears what a guest tells (`BrowserConfig.events`) until the answer is
- * called: each event of its debugger as `onEvent`, where given after
- * `onDocument` with the document of its main frame as main had it then, its
- * page setting its title as `onTitle` where given, and `onDetach` once its
- * debugger lets go of it, at once for a target with no guest. Nothing is
- * heard after the answer is called. What `events` throws as it is called is
- * thrown here.
+ * called, after which nothing is heard. What `events` throws as it is called
+ * is thrown here.
  */
 export function watchBrowserEvents(
   browser: Pick<BrowserConfig, "events">,
   targetId: BrowserTargetId,
+  listener: GuestListener,
+): () => void {
+  return hear((signal) => browser.events(targetId, signal), listener);
+}
+
+/**
+ * Puts an agent at a guest (`BrowserConfig.attach`) until the answer is
+ * called, hearing what the guest tells as `watchBrowserEvents` does: before
+ * each event, `onDocument` with the document of its main frame as main had it
+ * then, and `onTitle` as its page sets its title.
+ */
+export function attachToGuest(
+  browser: Pick<BrowserConfig, "attach">,
+  targetId: BrowserTargetId,
+  listener: GuestListener & {
+    onDocument: (url: string | undefined) => void;
+    onTitle: () => void;
+  },
+): () => void {
+  return hear((signal) => browser.attach(targetId, signal), listener);
+}
+
+function hear(
+  open: (signal: AbortSignal) => Promise<AsyncIterable<BrowserEvent>>,
   {
     onDetach,
     onDocument,
     onEvent,
     onTitle,
-  }: {
-    onDetach?: () => void;
+  }: GuestListener & {
     onDocument?: (url: string | undefined) => void;
-    onEvent?: (method: string, params: unknown, frameSession?: string) => void;
     onTitle?: () => void;
   },
 ): () => void {
   const stopped = new AbortController();
   const { signal } = stopped;
-  const events = browser.events(targetId, signal, {
-    documents: onDocument !== undefined,
-    titles: onTitle !== undefined,
-  });
-  const hear = async () => {
+  const events = open(signal);
+  const listen = async () => {
     for await (const event of await events) {
       if (signal.aborted) {
         return;
@@ -52,7 +77,7 @@ export function watchBrowserEvents(
       }
     }
   };
-  hear().catch((error: unknown) => {
+  listen().catch((error: unknown) => {
     report(error);
   });
   return () => {

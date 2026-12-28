@@ -15,6 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { withResolvers } from "radashi";
 import {
   afterEach,
   beforeEach,
@@ -2115,22 +2116,65 @@ describe("getBrowserViewManager", () => {
       expect(tells(() => guest.emit("devtools-closed"))).toBe(false);
     });
 
-    it("ends what a link to the host left running on a page once the link closes", async () => {
-      const host = hostWith(1471);
-      const manager = getBrowserViewManager();
-      const targetId = browserTargetOf(StoreId.newTabId());
-      void manager.browser
-        .createTarget(targetId, partition, { webContentsId: 1471 })
-        .catch(() => undefined);
-      const { calls, guest, sendCommand } = quietGuest(host, targetId, 14701);
-      const closing = new AbortController();
-      const linked = manager.browserOverLink(closing.signal);
+    describe("a page agents were attached to", () => {
+      const PUT_BACK = [
+        ["Runtime.removeBinding", "frame-session"],
+        ["Page.removeScriptToEvaluateOnNewDocument", undefined],
+        ["Fetch.disable", undefined],
+        ["Target.setAutoAttach", undefined],
+      ];
       const work = path.join(os.tmpdir(), "linked-agent", "work");
       const outside = pathToFileURL(
         path.join(os.tmpdir(), "linked-agent", "elsewhere.txt"),
       ).href;
-      /** Whether the page may take its tab to `outside`, as a link on it would. */
-      const mayLeave = () => {
+      let hostId = 1470;
+
+      const nextWindow = () => {
+        hostId += 1;
+        return Object.assign(hostWith(hostId), {
+          isDestroyed: () => false,
+          isFocused: () => false,
+        });
+      };
+
+      /** A page of a window's, as one run of the host reaches it. */
+      const linkedPage = () => {
+        const host = nextWindow();
+        const manager = getBrowserViewManager();
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: hostId })
+          .catch(() => undefined);
+        const page = quietGuest(host, targetId, hostId * 10);
+        const crash = new AbortController();
+        const linked = manager.browserOverLink(crash.signal);
+        // The manager's own link always has its capture rows.
+        const capture = linked.capture!;
+        return {
+          /** Attaches an agent; answers what it calls to leave. */
+          attach: async () => {
+            const leaving = new AbortController();
+            await linked.attach(targetId, leaving.signal);
+            await linked.setAgentFileRoots(targetId, [work]);
+            return () => {
+              leaving.abort();
+            };
+          },
+          capture,
+          crash: () => {
+            crash.abort();
+          },
+          linked,
+          manager,
+          targetId,
+          ...page,
+        };
+      };
+      type LinkedPage = ReturnType<typeof linkedPage>;
+      type Guest = LinkedPage["guest"];
+
+      /** Whether the page may take its tab to a file outside the agent's folders, as a link on it would. */
+      const mayLeave = (guest: Guest) => {
         const preventDefault = vi.fn();
         guest.emit("will-frame-navigate", {
           isMainFrame: true,
@@ -2140,74 +2184,168 @@ describe("getBrowserViewManager", () => {
         return preventDefault.mock.calls.length === 0;
       };
 
-      const events = (
-        await linked.events(targetId, new AbortController().signal)
-      )[Symbol.asyncIterator]();
-      const ended = events.next();
-      await linked.sendCommand(
-        targetId,
-        "Page.addScriptToEvaluateOnNewDocument",
-        { source: "void 0" },
-      );
-      await linked.sendCommand(
-        targetId,
-        "Security.setIgnoreCertificateErrors",
-        { ignore: true },
-      );
-      await linked.sendCommand(
-        targetId,
-        "Runtime.addBinding",
-        { name: "toAgent" },
-        "frame-session",
-      );
-      await linked.setAgentFileRoots(targetId, [work]);
-      expect(mayLeave()).toBe(false);
-      calls.length = 0;
-      sendCommand.mockClear();
-
-      closing.abort();
-      await vi.advanceTimersByTimeAsync(0);
-
-      await expect(ended).resolves.toEqual({ done: true, value: undefined });
-      const sentTo = (frameSession?: string) =>
+      /** What puts a page back of what a guest was sent, with the frame's session each went to. */
+      const putBack = ({ sendCommand }: Pick<LinkedPage, "sendCommand">) =>
         sendCommand.mock.calls
-          .filter((call) => Reflect.get(call, 2) === frameSession)
-          .map(([method]) => method);
-      expect({ frame: sentTo("frame-session"), page: sentTo() }).toEqual({
-        frame: ["Runtime.removeBinding"],
-        // First, since it waits on no wake.
-        page: [
-          "Target.setAutoAttach",
-          "Page.removeScriptToEvaluateOnNewDocument",
-          "Security.setIgnoreCertificateErrors",
-        ],
+          .map((call): [string, unknown] => [call[0], Reflect.get(call, 2)])
+          .filter(([method]) => PUT_BACK.some(([undo]) => undo === method));
+
+      it.each([
+        { ending: "its agent leaves" },
+        { ending: "the host crashes" },
+        { ending: "another window takes it" },
+      ])("is put back once $ending", async ({ ending }) => {
+        const page = linkedPage();
+        const { capture, guest, linked, manager, targetId } = page;
+        const leaves = await page.attach();
+        await linked.sendCommand(
+          targetId,
+          "Page.addScriptToEvaluateOnNewDocument",
+          { source: "void 0" },
+        );
+        await linked.sendCommand(targetId, "Fetch.enable", {});
+        await linked.sendCommand(targetId, "Target.setAutoAttach", {
+          autoAttach: true,
+        });
+        await linked.sendCommand(
+          targetId,
+          "Runtime.addBinding",
+          { name: "toAgent" },
+          "frame-session",
+        );
+        await capture.hold(targetId);
+        const answered = withResolvers<{ identifier: string }>();
+        page.sendCommand.mockImplementationOnce(() => answered.promise);
+        void linked.sendCommand(
+          targetId,
+          "Page.addScriptToEvaluateOnNewDocument",
+          { source: "void 1" },
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        page.sendCommand.mockClear();
+        const isBusy = () => manager.browser.isGuestBusy(targetId);
+        expect({ busy: isBusy(), mayLeave: mayLeave(guest) }).toEqual({
+          busy: true,
+          mayLeave: false,
+        });
+
+        let now: Pick<LinkedPage, "guest" | "sendCommand"> = page;
+        if (ending === "its agent leaves") {
+          leaves();
+        } else if (ending === "the host crashes") {
+          page.crash();
+        } else {
+          const other = nextWindow();
+          void manager.handOffGuest(targetId, hostId);
+          await vi.advanceTimersByTimeAsync(0);
+          now = quietGuest(other, targetId, hostId * 10);
+          // Its answer came after the page went, to a guest it says nothing of.
+          await linked.setAgentFileRoots(targetId, [work]);
+        }
+        await vi.advanceTimersByTimeAsync(0);
+
+        // The other window's is a fresh guest, which nothing was left on.
+        const undone = ending === "another window takes it" ? [] : PUT_BACK;
+        expect(putBack(page)).toEqual(undone);
+        expect({ busy: isBusy(), mayLeave: mayLeave(now.guest) }).toEqual({
+          busy: false,
+          mayLeave: true,
+        });
+
+        // What comes after nobody is there: an answer to a command of the
+        // agent's, and a hold and a setting it asked for as it went.
+        now.sendCommand.mockClear();
+        answered.resolve({ identifier: "late" });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(putBack(now)).toEqual(
+          ending === "another window takes it" ? [] : [PUT_BACK[1]],
+        );
+        now.sendCommand.mockClear();
+        await capture.hold(targetId);
+        expect(isBusy()).toBe(false);
+        await linked.sendCommand(targetId, "Fetch.enable", {});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(putBack(now)).toEqual([["Fetch.disable", undefined]]);
       });
-      expect(mayLeave()).toBe(true);
-    });
 
-    it("keeps a page asleep for what is sent as an agent leaves it, and wakes it for a command that needs it drawing", async () => {
-      const host = hostWith(1482);
-      const manager = getBrowserViewManager();
-      const targetId = browserTargetOf(StoreId.newTabId());
-      void manager.browser
-        .createTarget(targetId, partition, { webContentsId: 1482 })
-        .catch(() => undefined);
-      quietGuest(host, targetId, 14802);
-      manager.browser.sleepGuest(targetId);
-      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+      it("stays asleep as what its agent left is put back, and wakes for a command", async () => {
+        const page = linkedPage();
+        const { linked, manager, targetId } = page;
+        const leaves = await page.attach();
+        await linked.sendCommand(targetId, "Fetch.enable", {});
+        manager.browser.sleepGuest(targetId);
+        page.sendCommand.mockClear();
 
-      void manager.browser
-        .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
-        .catch(() => undefined);
-      void manager.browser
-        .sendCommand(targetId, "Accessibility.disable", {})
-        .catch(() => undefined);
-      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+        leaves();
+        await vi.advanceTimersByTimeAsync(0);
 
-      void manager.browser
-        .sendCommand(targetId, "Runtime.evaluate", { expression: "1" })
-        .catch(() => undefined);
-      expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
+        expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
+        expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+        void linked.sendCommand(targetId, "Runtime.evaluate", {
+          expression: "1",
+        });
+        expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
+      });
+
+      it("is put back only once the last of two agents leaves", async () => {
+        const page = linkedPage();
+        const { guest, linked, targetId } = page;
+        const firstLeaves = await page.attach();
+        const secondLeaves = await page.attach();
+        await linked.sendCommand(targetId, "Fetch.enable", {});
+        page.sendCommand.mockClear();
+
+        firstLeaves();
+        firstLeaves();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(putBack(page)).toEqual([]);
+        expect(mayLeave(guest)).toBe(false);
+
+        secondLeaves();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
+        expect(mayLeave(guest)).toBe(true);
+      });
+
+      it("takes the next agent while it answers nothing that puts it back", async () => {
+        const page = linkedPage();
+        const { guest, linked, targetId } = page;
+        const leaves = await page.attach();
+        const answers = page.sendCommand.getMockImplementation();
+        page.sendCommand.mockImplementation((method, params) =>
+          method.startsWith("Fetch.")
+            ? new Promise(() => undefined)
+            : answers!(method, params),
+        );
+        void linked.sendCommand(targetId, "Fetch.enable", {});
+        await vi.advanceTimersByTimeAsync(0);
+
+        leaves();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
+
+        await page.attach();
+        expect(mayLeave(guest)).toBe(false);
+        await expect(
+          linked.sendCommand(targetId, "Page.getLayoutMetrics", {}),
+        ).resolves.toBeDefined();
+      });
+
+      it("has a late release of one agent's capture leave another's held", async () => {
+        const page = linkedPage();
+        const { capture, manager, targetId } = page;
+        const leaves = await page.attach();
+        const { hold: first } = await capture.hold(targetId);
+        leaves();
+        await page.attach();
+        const { hold: second } = await capture.hold(targetId);
+        const isBusy = () => manager.browser.isGuestBusy(targetId);
+
+        capture.release(targetId, first);
+        expect(isBusy()).toBe(true);
+        capture.release(targetId, second);
+        expect(isBusy()).toBe(false);
+      });
     });
 
     it("tells what watches the guests after a link's navigation and capture holds, not after its other commands", async () => {
@@ -2242,7 +2380,7 @@ describe("getBrowserViewManager", () => {
           }),
         ),
         hold: await tells(() => linked.capture?.hold(targetId)),
-        release: await tells(() => linked.capture?.release(targetId)),
+        release: await tells(() => linked.capture?.release(targetId, 0)),
       }).toEqual({
         evaluate: false,
         hold: true,
@@ -2250,40 +2388,6 @@ describe("getBrowserViewManager", () => {
         release: true,
       });
       stop();
-    });
-
-    it("keeps a page a link holds for a capture busy until the link lets go or closes", async () => {
-      const host = hostWith(1491);
-      const manager = getBrowserViewManager();
-      const targetId = browserTargetOf(StoreId.newTabId());
-      void manager.browser
-        .createTarget(targetId, partition, { webContentsId: 1491 })
-        .catch(() => undefined);
-      quietGuest(host, targetId, 14901);
-      const closing = new AbortController();
-      const linked = manager.browserOverLink(closing.signal);
-      // The manager's own link always has its capture rows.
-      const capture = linked.capture!;
-      const busy = () => manager.browser.isGuestBusy(targetId);
-
-      await capture.hold(targetId);
-      await capture.hold(targetId);
-      const heldTwice = busy();
-      capture.release(targetId);
-      const heldOnce = busy();
-      // A release the link never held lets go of nothing.
-      capture.release(targetId);
-      capture.release(targetId);
-      const released = busy();
-      await capture.hold(targetId);
-      closing.abort();
-
-      expect({ closed: busy(), heldOnce, heldTwice, released }).toEqual({
-        closed: false,
-        heldOnce: true,
-        heldTwice: true,
-        released: false,
-      });
     });
 
     describe("keeping a spare guest for the next page tab", () => {

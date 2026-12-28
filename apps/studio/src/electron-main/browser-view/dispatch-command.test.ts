@@ -671,19 +671,18 @@ describe("sendCommand", () => {
     it("answers the page's zoom and holds the page until its last hold is let go", async () => {
       const entry = makeEntry({ pageZoom: 0.5 });
 
-      const held = [await holdCapture(entry), await holdCapture(entry)];
-      const both = entry.capturesRunning;
-      releaseCapture(entry);
-      const one = entry.capturesRunning;
-      releaseCapture(entry);
-      releaseCapture(entry);
+      const first = await holdCapture(entry);
+      const second = await holdCapture(entry);
+      releaseCapture(entry, first.hold);
+      releaseCapture(entry, first.hold);
+      const one = entry.captureHolds.size;
+      releaseCapture(entry, second.hold);
 
-      expect({ both, held, left: entry.capturesRunning, one }).toEqual({
-        both: 2,
-        held: [{ pageZoom: 0.5 }, { pageZoom: 0.5 }],
-        left: 0,
-        one: 1,
-      });
+      expect({
+        left: entry.captureHolds.size,
+        one,
+        zooms: [first.pageZoom, second.pageZoom],
+      }).toEqual({ left: 0, one: 1, zooms: [0.5, 0.5] });
     });
   });
 

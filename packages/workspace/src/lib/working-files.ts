@@ -193,8 +193,7 @@ export async function putBackWorkingFiles({
   trash: WorkspaceTrash;
   workspace: Workspace;
 }): Promise<void> {
-  const { putBackFromTrash } = trash;
-  if (!putBackFromTrash || resolveChat(chatId) === undefined) {
+  if (resolveChat(chatId) === undefined) {
     throw new Error("Those files can’t be restored.");
   }
   if (chatAtWork(chatId, workspace)) {
@@ -207,7 +206,7 @@ export async function putBackWorkingFiles({
   moving.add(chatId);
   try {
     ownWorkFolder(path.dirname(aside), { make: true });
-    await putBackFromTrash(putBack);
+    await trash.putBack(putBack);
     const work = workDir(chatId);
     try {
       rmdirSync(work);

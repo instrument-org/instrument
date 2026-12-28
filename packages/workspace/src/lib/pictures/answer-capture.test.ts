@@ -31,7 +31,7 @@ function rowValues({ data, height, width }: Bitmap) {
 function captureOf(frame: Bitmap = rowsFrom(2, 2, 1)) {
   return {
     frame: vi.fn(() => Promise.resolve(frame)),
-    hold: vi.fn(() => Promise.resolve({ pageZoom: 1 })),
+    hold: vi.fn(() => Promise.resolve({ hold: 7, pageZoom: 1 })),
     printToPDF: vi.fn(() => Promise.resolve(new Uint8Array([37, 80, 68, 70]))),
     release: vi.fn(),
   } satisfies NonNullable<BrowserConfig["capture"]>;
@@ -101,7 +101,7 @@ describe("answerCapture", () => {
 
   it("takes a clip in view out of the visible viewport at the page's zoom, without reaching beyond it", async () => {
     const capture = captureOf();
-    capture.hold.mockResolvedValue({ pageZoom: 0.5 });
+    capture.hold.mockResolvedValue({ hold: 7, pageZoom: 0.5 });
     // A guest that draws a tenth of a pixel to a unit, each row of the
     // capture its own gray.
     const send = vi.fn((method: string) =>
@@ -296,7 +296,7 @@ describe("answerCapture", () => {
 
   it("takes the pieces where the page's zoom draws them", async () => {
     const capture = captureOf();
-    capture.hold.mockResolvedValue({ pageZoom: 0.5 });
+    capture.hold.mockResolvedValue({ hold: 7, pageZoom: 0.5 });
     const send = vi.fn((method: string) =>
       Promise.resolve(
         method === "Page.getLayoutMetrics"
@@ -401,6 +401,6 @@ describe("answerCapture", () => {
         send,
       ),
     ).rejects.toThrow("not drawn");
-    expect(capture.release.mock.calls).toEqual([[TARGET]]);
+    expect(capture.release.mock.calls).toEqual([[TARGET, 7]]);
   });
 });

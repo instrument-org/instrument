@@ -4,7 +4,7 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 import { z } from "zod";
 
 import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
-import { watchBrowserEvents } from "../../../lib/browser-events";
+import { attachToGuest } from "../../../lib/browser-events";
 import { DocumentChangedError } from "../../../lib/document-changed-error";
 import {
   answerCapture,
@@ -30,15 +30,7 @@ import {
   type JudgedDocument,
   type BrowserConfig,
 } from "../../../types";
-import {
-  emptyLeftOnPage,
-  frameAutoAttach,
-  isLivenessCheck,
-  type LeftOnPage,
-  noteLeftOnPage,
-  noteSetting,
-  undoLeftOnPage,
-} from "./cdp-page-commands";
+import { frameAutoAttach, isLivenessCheck } from "./cdp-page-commands";
 import { report } from "../../../lib/reporter";
 
 // CDP wire envelopes. Inbound is from agent-browser (untrusted JSON), outbound
@@ -177,18 +169,9 @@ const WITHHELD_EVENTS =
  */
 const ADDRESSED_EVENTS = /^(?:Network|Fetch|Page)\./;
 
-/**
- * Connections to each target, so the main process forgets an agent's folders
- * only once no agent is connected to the tab.
- */
-const connectionsByTarget = new Map<BrowserTargetId, number>();
-
-/** The targets an agent asked for the frames of, which the last connection to leave each stops. */
-const watchedForFrames = new Set<BrowserTargetId>();
-
 /** One page an agent's connection drives, under the session id its frames carry. */
 export interface TargetSession {
-  /** Stops listening to the page and puts back what the agent changed on it and its frames. */
+  /** Takes the agent off the page, which main puts back as the last one leaves (`BrowserConfig.attach`). */
   end: () => void;
   /** Whether a session id is this page's own or one of its frames'. */
   owns: (sessionId: string) => boolean;
@@ -209,7 +192,6 @@ interface Frame {
   announced: boolean;
   /** Its frame id, which Chromium uses as its target id. */
   frameId: string;
-  left: LeftOnPage;
   /** The session it was announced on: the page's, or the frame it is inside. */
   parent: string | undefined;
   /** The address of its document, as its attachment and its own navigations name it. */
@@ -364,16 +346,17 @@ export function notYourFiles(paths: readonly string[]) {
 /**
  * Wires one page to an agent's connection: its events go out tagged with
  * `sessionId`, its commands go to the page's debugger behind the local-file
- * gate, a navigation's answer waits for the main frame's load, and ending the
- * session undoes what the agent set up on the page. `send` writes a frame to
- * the connection; `onDetach` hears the page going away. `readLayout` reads
- * the folders of the agent's chat, which are the local files the gate lets
+ * gate, and a navigation's answer waits for the main frame's load. `send`
+ * writes a frame to the connection; `onDetach` hears the page going away, and
+ * `onPageChanged` its main frame navigating or loading, or its title being
+ * set, whether or not the agent may see the page. `readLayout` reads the folders of the agent's chat, which are the local files the gate lets
  * the page show. `refuseAnswer` turns a guest's answer into an error for the
  * agent, when the command is not to have it.
  */
 export function openTargetSession({
   browser,
   onDetach,
+  onPageChanged,
   readLayout,
   refuseAnswer,
   send,
@@ -382,6 +365,7 @@ export function openTargetSession({
 }: {
   browser: BrowserConfig;
   onDetach: () => void;
+  onPageChanged: () => void;
   readLayout: () => Promise<WorkspaceFsLayout>;
   refuseAnswer?: (
     method: string,
@@ -391,8 +375,6 @@ export function openTargetSession({
   sessionId: string;
   targetId: BrowserTargetId;
 }): TargetSession {
-  let unsubscribe: (() => void) | null = null;
-
   const hasTarget = browser.getTargetMeta(targetId) !== null;
 
   // Gates a held `Page.navigate` response on the main frame's load (see the
@@ -404,12 +386,8 @@ export function openTargetSession({
   // waits for the layout and the page's current address, so nothing is
   // answered against a page the bridge has not yet judged.
   // Set once the session has ended, after which a layout read still in
-  // flight must not hand the main process folders nobody is connected for.
+  // flight must not give main this agent's folders for another's page.
   let ended = false;
-  // Set once the page has gone: its tab closed, or another window took it,
-  // where nothing this connection set up comes along.
-  let pageGone = false;
-  const leftOnPage = emptyLeftOnPage();
   // The document of the page's main frame as main had it when it last told
   // the bridge: as the connection opens, with each event, and when it
   // refuses a command judged against another (`DocumentChangedError`).
@@ -429,11 +407,6 @@ export function openTargetSession({
   let queue = Promise.all([readDocument(), fileGate.load()])
     .then(noop)
     .catch(report);
-
-  connectionsByTarget.set(
-    targetId,
-    (connectionsByTarget.get(targetId) ?? 0) + 1,
-  );
 
   /** Sends a command to the guest's debugger, as `toGuest` does one it does not answer itself. */
   const sendCommand = (
@@ -568,7 +541,6 @@ export function openTargetSession({
     const frame: Frame = {
       announced: false,
       frameId: targetInfo.targetId,
-      left: emptyLeftOnPage(),
       parent,
       url: targetInfo.url,
     };
@@ -626,6 +598,13 @@ export function openTargetSession({
   };
 
   const onEvent = (method: string, params: unknown, frameSession?: string) => {
+    if (
+      frameSession === undefined &&
+      (method === "Page.loadEventFired" ||
+        (method === "Page.frameNavigated" && isMainFrame(params)))
+    ) {
+      onPageChanged();
+    }
     const handedOff = documentHandoff.observe(
       method,
       params,
@@ -696,15 +675,13 @@ export function openTargetSession({
     }
   };
 
-  unsubscribe = watchBrowserEvents(browser, targetId, {
-    onDetach: () => {
-      pageGone = true;
-      onDetach();
-    },
+  const leave = attachToGuest(browser, targetId, {
+    onDetach,
     onDocument: (url) => {
       documentUrl = url;
     },
     onEvent,
+    onTitle: onPageChanged,
   });
 
   /**
@@ -824,8 +801,7 @@ export function openTargetSession({
     }
 
     // A command still waiting its turn when the connection ended goes
-    // nowhere: the teardown has already put the page back, and nothing would
-    // put back what this one changed.
+    // nowhere: the page may be the person's again.
     if (ended) {
       return;
     }
@@ -857,28 +833,11 @@ export function openTargetSession({
         ? loadGate.nextMainFrameLoad(NAVIGATE_HOLD_CAP_MS)
         : undefined;
 
-    noteSetting(frame?.left ?? leftOnPage, method);
-    if (method === "Target.setAutoAttach") {
-      watchedForFrames.add(targetId);
-    }
     (judged
       ? toGuestJudged(method, params ?? {}, frame, frameSession)
       : toGuest(method, params ?? {}, frameSession)
     )
       .then(async (result) => {
-        if (ended) {
-          // The teardown put back only what had been answered by then, so
-          // what this answer would have left on the page is taken back here.
-          const late = emptyLeftOnPage();
-          noteLeftOnPage(late, method, params, result);
-          if (!pageGone && browser.getTargetMeta(targetId) !== null) {
-            for (const [undo, undoParams] of undoLeftOnPage(late)) {
-              void toGuest(undo, undoParams, frameSession).catch(noop);
-            }
-          }
-        } else {
-          noteLeftOnPage(frame?.left ?? leftOnPage, method, params, result);
-        }
         // Electron answers `Page.navigate` as soon as the load is committed,
         // and agent-browser's `open` returns on that answer rather than
         // blocking for the load event -- so a read one step later saw an empty
@@ -909,46 +868,14 @@ export function openTargetSession({
   };
 
   const end = () => {
-    unsubscribe?.();
-    unsubscribe = null;
+    leave();
     if (ended) {
       return;
     }
     ended = true;
-    // What this connection set up must not outlive it on the page or on any
-    // frame it drove: an interception or a debugger holding them, blocked
-    // addresses, disabled scripts, a throttled CPU or network, anything it
-    // left to run on every later load, or a check it switched off. A page
-    // that has gone, or is going, keeps none of it, and a command sent to it
-    // would only wake a guest on its way out. Nothing is sent for what the
-    // agent never changed, since that would wake a page asleep for nothing.
-    const isGone = pageGone || browser.getTargetMeta(targetId) === null;
-    if (!isGone) {
-      for (const [method, params] of undoLeftOnPage(leftOnPage)) {
-        void browser.sendCommand(targetId, method, params).catch(noop);
-      }
-      for (const [frameSession, frame] of frames) {
-        for (const [method, params] of undoLeftOnPage(frame.left)) {
-          void toGuest(method, params, frameSession).catch(noop);
-        }
-      }
-    }
     for (const frameSession of frames.keys()) {
       if (frames.get(frameSession)?.parent === undefined) {
         dropFrame(frameSession);
-      }
-    }
-    const remaining = (connectionsByTarget.get(targetId) ?? 1) - 1;
-    if (remaining > 0) {
-      connectionsByTarget.set(targetId, remaining);
-    } else {
-      connectionsByTarget.delete(targetId);
-      void browser.setAgentFileRoots(targetId, null).catch(report);
-      // With no agent left, nothing is watching the page's frames.
-      if (watchedForFrames.delete(targetId) && !isGone) {
-        void browser
-          .sendCommand(targetId, "Target.setAutoAttach", frameAutoAttach(false))
-          .catch(noop);
       }
     }
   };
@@ -1022,6 +949,12 @@ function navigationTargetOf(method: string, params: unknown) {
   }
   const url = (params as undefined | { url?: unknown })?.url;
   return typeof url === "string" ? url : undefined;
+}
+
+function isMainFrame(params: unknown): boolean {
+  const frame = (params as undefined | { frame?: { parentId?: unknown } })
+    ?.frame;
+  return frame !== undefined && frame.parentId === undefined;
 }
 
 function noop() {

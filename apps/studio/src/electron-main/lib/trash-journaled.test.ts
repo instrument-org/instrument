@@ -1,13 +1,13 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { FINDER_DELETE } from "./finder-trash";
 import { TrashNoPermissionError } from "./mac-native";
-import { trashAndLocate } from "./trash-journaled";
+import { trashAndLocate, trashJournaled } from "./trash-journaled";
 
 // What the Mac's Trash calls and Finder answer, which a test sets.
 const mac = vi.hoisted(() => ({
@@ -102,6 +102,27 @@ describe("trashAndLocate", () => {
     await expect(trashAndLocate("/Users/mac-user/a.md")).rejects.toThrow(
       "couldn’t be moved to the trash",
     );
+  });
+});
+
+describe("trashJournaled", () => {
+  it("answers no way back where nobody says where a thing went", async () => {
+    // Its Trash is looked in too, which is an empty home's here.
+    const home = mkdtempSync(path.join(os.tmpdir(), "trash-journaled-"));
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      rmSync(home, { force: true, recursive: true });
+    });
+    const file = path.join(home, "a.md");
+    writeFileSync(file, "milk");
+    mac.native.mockImplementation((at) => {
+      rmSync(at);
+      return Promise.resolve(null);
+    });
+
+    expect(await trashJournaled(file, { onlyById: true })).toBeNull();
   });
 });
 

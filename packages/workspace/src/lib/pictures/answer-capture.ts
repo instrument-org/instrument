@@ -150,7 +150,7 @@ export async function answerCapture({
     }
     // A long page is many captures, each of which the guest has to draw:
     // held, so it is not put to sleep between two of them.
-    const { pageZoom } = await capture.hold(targetId);
+    const { hold, pageZoom } = await capture.hold(targetId);
     try {
       return await atPageWidth(send, () =>
         captureClip({
@@ -170,7 +170,7 @@ export async function answerCapture({
         }),
       );
     } finally {
-      capture.release(targetId);
+      capture.release(targetId, hold);
     }
   }
   // The viewport: the shape agent-browser's `screenshot` asks for.

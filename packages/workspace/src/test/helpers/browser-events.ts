@@ -8,22 +8,20 @@ import {
 } from "../../types";
 
 /**
- * `BrowserConfig.events` over a test's own listeners: `subscribe` is called
- * as the stream is asked for, and what stops it when the stream's signal
- * aborts. `onTitle` is given only where the stream asks for titles, and
- * each event carries `documentOf` its target where it asks for documents.
+ * `BrowserConfig.events`, or `attach` where `documentOf` answers the document
+ * each event came in, over a test's own listeners: `subscribe` is called as
+ * the stream is asked for, and what stops it when the stream's signal aborts.
  */
 export function eventsOf(
   subscribe: (
     targetId: BrowserTargetId,
     onDetach: () => void,
     onEvent: (method: string, params: unknown, frameSession?: string) => void,
-    onTitle?: () => void,
+    onTitle: () => void,
   ) => () => void,
-  documentOf: (targetId: BrowserTargetId) => string | undefined = () =>
-    undefined,
+  documentOf?: (targetId: BrowserTargetId) => string | undefined,
 ): BrowserConfig["events"] {
-  return (targetId, signal, options) => {
+  return (targetId, signal) => {
     const { end, push, stream } = createEventStream<BrowserEvent>(signal);
     const stop = subscribe(
       targetId,
@@ -32,21 +30,18 @@ export function eventsOf(
         end();
       },
       (method, params, frameSession) => {
-        const url = documentOf(targetId);
-        const document = options?.documents
-          ? { document: url === undefined ? {} : { url } }
-          : {};
-        push(
-          frameSession === undefined
-            ? { ...document, method, params, type: "cdp" }
-            : { ...document, frameSession, method, params, type: "cdp" },
-        );
+        const url = documentOf?.(targetId);
+        push({
+          ...(documentOf && { document: url === undefined ? {} : { url } }),
+          ...(frameSession !== undefined && { frameSession }),
+          method,
+          params,
+          type: "cdp",
+        });
       },
-      options?.titles
-        ? () => {
-            push({ type: "title" });
-          }
-        : undefined,
+      () => {
+        push({ type: "title" });
+      },
     );
     signal.addEventListener("abort", stop, { once: true });
     return Promise.resolve(stream);

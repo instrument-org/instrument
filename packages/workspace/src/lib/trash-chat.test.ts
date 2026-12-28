@@ -36,6 +36,7 @@ import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { installReporter } from "./reporter";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 import { usePlaces } from "../test/helpers/use-places";
 
 let rootDir: string;
@@ -82,9 +83,11 @@ beforeEach(async () => {
   });
   // A test that puts a chat back has a Trash of its own.
   trash = {
-    trashItem: async (item) => {
+    ...STUB_TRASH,
+    move: async (item) => {
       trashed.push(path.relative(rootDir, item));
       await fs.rm(item, { force: true, recursive: true });
+      return null;
     },
   };
   await fs.mkdir(path.join(rootDir, "template"));
@@ -214,7 +217,8 @@ describe("trashChat", () => {
     await fs.mkdir(workDir(otherChat), { recursive: true });
     const trashedWithPackages: boolean[] = [];
     trash = {
-      trashItem: async (item) => {
+      ...STUB_TRASH,
+      move: async (item) => {
         trashedWithPackages.push(
           await fs.access(path.join(item, "node_modules")).then(
             () => true,
@@ -223,6 +227,7 @@ describe("trashChat", () => {
         );
         trashed.push(path.relative(rootDir, item));
         await fs.rm(item, { force: true, recursive: true });
+        return null;
       },
     };
 
@@ -278,12 +283,14 @@ describe("trashChat", () => {
       }),
     );
     trash = {
-      trashItem: async (item) => {
+      ...STUB_TRASH,
+      move: async (item) => {
         if (item === work) {
           throw new Error("A file in it is open");
         }
         trashed.push(path.relative(rootDir, item));
         await fs.rm(item, { force: true, recursive: true });
+        return null;
       },
     };
 
@@ -316,7 +323,8 @@ describe("trashChat", () => {
     const chat = await chatFor();
     const sent: string[] = [];
     trash = {
-      trashItem: () => Promise.reject(new Error("The Trash is full")),
+      ...STUB_TRASH,
+      move: () => Promise.reject(new Error("The Trash is full")),
     };
 
     vi.useFakeTimers({ toFake: ["setTimeout"] });
@@ -367,9 +375,11 @@ describe("trashChat", () => {
     }, 200);
     const runningWhenTrashed: boolean[] = [];
     trash = {
-      trashItem: async (item) => {
+      ...STUB_TRASH,
+      move: async (item) => {
         runningWhenTrashed.push(running);
         await fs.rm(item, { force: true, recursive: true });
+        return null;
       },
     };
 
@@ -392,7 +402,8 @@ describe("trashChat", () => {
     const records = chatDir(chat);
     const lateWrites: string[] = [];
     trash = {
-      trashItem: async (item) => {
+      ...STUB_TRASH,
+      move: async (item) => {
         await fs.rm(item, { force: true, recursive: true });
         if (item === records) {
           // A stopped turn writing how it ended, after its folder went.
@@ -400,6 +411,7 @@ describe("trashChat", () => {
             lateWrites.push(error instanceof Error ? error.message : "");
           });
         }
+        return null;
       },
     };
 
@@ -420,13 +432,15 @@ describe("trashChat", () => {
     const chat = await chatFor();
     let tries = 0;
     trash = {
-      trashItem: async (item) => {
+      ...STUB_TRASH,
+      move: async (item) => {
         tries += 1;
         if (tries === 1) {
           throw new Error("A file in it is open");
         }
         trashed.push(path.relative(rootDir, item));
         await fs.rm(item, { force: true, recursive: true });
+        return null;
       },
     };
 
@@ -453,10 +467,10 @@ describe("trashChat", () => {
     const inBin = new Map<string, string>();
     trash = {
       ...trash,
-      putBackFromTrash: async (id) => {
+      putBack: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
-      trashItemUndoably: async (item) => {
+      move: async (item) => {
         const id = `item-${inBin.size}`;
         inBin.set(id, item);
         await fs.rename(item, path.join(bin, id));
@@ -510,7 +524,7 @@ describe("trashChat", () => {
     trash = {
       ...trash,
       // As the app's Trash does, refusing a name that is taken.
-      putBackFromTrash: async (id) => {
+      putBack: async (id) => {
         const to = inBin.get(id) ?? "";
         if (await fs.stat(to).catch(() => undefined)) {
           throw new Error(
@@ -519,7 +533,7 @@ describe("trashChat", () => {
         }
         await fs.rename(path.join(bin, id), to);
       },
-      trashItemUndoably: async (item) => {
+      move: async (item) => {
         const id = `item-${inBin.size}`;
         inBin.set(id, item);
         await fs.rename(item, path.join(bin, id));
@@ -578,10 +592,10 @@ describe("trashChat", () => {
     const inBin = new Map<string, string>();
     trash = {
       ...trash,
-      putBackFromTrash: async (id) => {
+      putBack: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
-      trashItemUndoably: async (item) => {
+      move: async (item) => {
         const id = `item-${inBin.size}`;
         inBin.set(id, item);
         await fs.rename(item, path.join(bin, id));

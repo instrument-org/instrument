@@ -2,10 +2,7 @@ import type { Protocol } from "devtools-protocol";
 
 import { WebSocket } from "ws";
 
-import {
-  onTargetDestroyed,
-  watchBrowserEvents,
-} from "../../../lib/browser-events";
+import { onTargetDestroyed } from "../../../lib/browser-events";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
 import { actOnTabs } from "../../../lib/chat/act-on-tabs";
@@ -159,7 +156,7 @@ function logSharedPage({ tabId, targetId }: Tab): void {
  * it when an agent opened it.
  *
  * Each attached tab is a `TargetSession` (`cdp-bridge.ts`), so the
- * local-file gate, the held navigate, and the teardown hold per tab.
+ * local-file gate and the held navigate hold per tab.
  */
 export function handleTaskCdpClient({
   browser,
@@ -176,8 +173,6 @@ export function handleTaskCdpClient({
 }) {
   const actor = { chatId, sessionId };
   const attached = new Map<string, Attached>();
-  /** Per attached tab, the watch that tells the agent where the tab has gone. */
-  const watches = new Map<string, () => void>();
   /** The tabs the agent has been told of. */
   const announced = new Map<string, Tab>();
   /** Of those, the ones an agent of the chat opened. */
@@ -295,8 +290,6 @@ export function handleTaskCdpClient({
   };
 
   const detach = (tabId: string) => {
-    watches.get(tabId)?.();
-    watches.delete(tabId);
     const entry = attached.get(tabId);
     if (entry) {
       attached.delete(tabId);
@@ -484,32 +477,16 @@ export function handleTaskCdpClient({
    * them a tab it drove by clicks still lists the page it opened, and one
    * whose page sets its title from script lists the title it loaded with.
    */
-  const watch = (tab: Tab) => {
-    const told = async () => {
-      if (attached.has(tab.tabId)) {
-        event("Target.targetInfoChanged", {
-          targetInfo: targetInfo(tab, await liveTabTitles(browser)),
-        } satisfies Protocol.Target.TargetInfoChangedEvent);
-      }
-    };
-    const tell = () => {
-      queue = queue.then(told).catch(report);
-    };
-    const stop = watchBrowserEvents(browser, tab.targetId, {
-      onEvent: (method, params, frame) => {
-        if (frame !== undefined) {
-          return;
+  const tellPageChanged = (tab: Tab) => {
+    queue = queue
+      .then(async () => {
+        if (attached.has(tab.tabId)) {
+          event("Target.targetInfoChanged", {
+            targetInfo: targetInfo(tab, await liveTabTitles(browser)),
+          } satisfies Protocol.Target.TargetInfoChangedEvent);
         }
-        if (
-          method === "Page.loadEventFired" ||
-          (method === "Page.frameNavigated" && isMainFrame(params))
-        ) {
-          tell();
-        }
-      },
-      onTitle: tell,
-    });
-    watches.set(tab.tabId, stop);
+      })
+      .catch(report);
   };
 
   const open = (entry: Attached): TargetSession => {
@@ -529,6 +506,9 @@ export function handleTaskCdpClient({
             }
           })
           .catch(report);
+      },
+      onPageChanged: () => {
+        tellPageChanged(tab);
       },
       readLayout: () => sessionLayout({ chatId, sessionId }),
       // A `find role` the wrapper armed a check for, which matched more
@@ -553,7 +533,6 @@ export function handleTaskCdpClient({
     });
     entry.session = session;
     entry.leavePage = joinPage(entry, sessionId);
-    watch(tab);
     if (downloadBehavior !== undefined) {
       void browser
         .sendCommand(
@@ -811,8 +790,8 @@ export function handleTaskCdpClient({
       return;
     }
     // A page's own command arrives on its session, behind that page's file
-    // gate and teardown. Sent here with none, it would reach a tab with
-    // neither, so only the Browser domain is taken here; agent-browser's
+    // gate. Sent here with none, it would reach a tab with no
+    // gate, so only the Browser domain is taken here; agent-browser's
     // provider connection is never a direct page, so it sends nothing else
     // without a session.
     if (!method.startsWith("Browser.")) {
@@ -984,10 +963,6 @@ export function handleTaskCdpClient({
     forgetPageRequests(sessionId);
     stopAnnouncing();
     stopClosing();
-    for (const stop of watches.values()) {
-      stop();
-    }
-    watches.clear();
     for (const entry of attached.values()) {
       entry.session?.end();
       entry.leavePage?.();
@@ -1013,12 +988,6 @@ function notYourTab({ tabId }: Tab): string {
  * that does not answer.
  */
 const NO_PAGE_SESSION = "Session with given id not found";
-
-function isMainFrame(params: unknown): boolean {
-  const frame = (params as undefined | { frame?: { parentId?: unknown } })
-    ?.frame;
-  return frame !== undefined && frame.parentId === undefined;
-}
 
 function noop() {
   // A best-effort command on a guest that may already be gone.

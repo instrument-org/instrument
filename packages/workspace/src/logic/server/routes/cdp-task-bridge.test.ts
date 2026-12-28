@@ -235,6 +235,22 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       return Promise.resolve();
     },
   };
+  const listen: Parameters<typeof eventsOf>[0] = (
+    targetId,
+    onDetach,
+    onEvent,
+    onTitle,
+  ) => {
+    subscribers.set(targetId, [
+      ...(subscribers.get(targetId) ?? []),
+      { onDetach, onEvent },
+    ]);
+    titleWatchers.set(targetId, [
+      ...(titleWatchers.get(targetId) ?? []),
+      onTitle,
+    ]);
+    return vi.fn();
+  };
   browser = {
     whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
       destroyedListeners.set(targetId, [
@@ -266,19 +282,8 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     personInputAt: () => undefined,
     sendCommand: judgingBy(loadedDocumentOf, sendCommand),
     setAgentFileRoots: vi.fn(() => Promise.resolve()),
-    events: eventsOf((targetId, onDetach, onEvent, onTitle) => {
-      subscribers.set(targetId, [
-        ...(subscribers.get(targetId) ?? []),
-        { onDetach, onEvent },
-      ]);
-      if (onTitle) {
-        titleWatchers.set(targetId, [
-          ...(titleWatchers.get(targetId) ?? []),
-          onTitle,
-        ]);
-      }
-      return vi.fn();
-    }, loadedDocumentOf),
+    attach: eventsOf(listen, loadedDocumentOf),
+    events: eventsOf(listen),
   } as unknown as BrowserConfig;
   tabHost = {
     pages: tablessHost.pages,

@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { eventsOf, whenDestroyedOf } from "../test/helpers/browser-events";
 import { browserTargetOf } from "../types";
 import { StoreId } from "../schemas/store-id";
-import { onTargetDestroyed, watchBrowserEvents } from "./browser-events";
+import {
+  attachToGuest,
+  onTargetDestroyed,
+  watchBrowserEvents,
+} from "./browser-events";
 
 const targetId = browserTargetOf(StoreId.newTabId());
 
@@ -12,8 +16,8 @@ async function delivered() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-describe("watchBrowserEvents", () => {
-  it("hears a guest's events and titles in order, then its detach", async () => {
+describe("attachToGuest", () => {
+  it("hears a guest's events, each after its document, and titles in order, then its detach", async () => {
     const heard: string[] = [];
     let tell = {
       detach: () => undefined as void,
@@ -22,13 +26,17 @@ describe("watchBrowserEvents", () => {
       title: () => undefined as void,
     };
     const browser = {
-      events: eventsOf((_target, onDetach, onEvent, onTitle) => {
-        tell = { detach: onDetach, event: onEvent, title: onTitle ?? vi.fn() };
-        return vi.fn();
-      }),
+      attach: eventsOf(
+        (_target, onDetach, onEvent, onTitle) => {
+          tell = { detach: onDetach, event: onEvent, title: onTitle };
+          return vi.fn();
+        },
+        () => "https://a.example/",
+      ),
     };
-    watchBrowserEvents(browser, targetId, {
+    attachToGuest(browser, targetId, {
       onDetach: () => heard.push("detached"),
+      onDocument: (url) => heard.push(String(url)),
       onEvent: (method, _params, frame) => heard.push(`${method}@${frame}`),
       onTitle: () => heard.push("title"),
     });
@@ -39,13 +47,17 @@ describe("watchBrowserEvents", () => {
     tell.event("Page.loadEventFired", {});
     await delivered();
     expect(heard).toEqual([
+      "https://a.example/",
       "Page.frameNavigated@undefined",
       "title",
+      "https://a.example/",
       "Runtime.consoleAPICalled@frame-1",
       "detached",
     ]);
   });
+});
 
+describe("watchBrowserEvents", () => {
   it("hears nothing once stopped, events already told included, and lets go of the guest", async () => {
     const heard = vi.fn();
     const letGo = vi.fn();

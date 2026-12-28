@@ -16,6 +16,12 @@ import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { DocumentChangedError } from "../../src/lib/document-changed-error";
 import { createEventStream } from "../../src/lib/event-stream";
 import {
+  type AgentsAtPage,
+  noAgentsAtPage,
+  sendNoting,
+  takeWhatIsLeft,
+} from "../../src/logic/server/routes/cdp-page-commands";
+import {
   type BrowserConfig,
   type BrowserEvent,
   type BrowserTargetId,
@@ -72,6 +78,7 @@ function chromePath(): string {
 }
 
 interface Page {
+  agents: AgentsAtPage;
   chromeId: string;
   destroyed: Set<() => void>;
   listeners: Set<{
@@ -438,6 +445,7 @@ export async function launchSharedChrome(
         await pinSize(sessionId);
       }
       pages.set(id, {
+        agents: noAgentsAtPage(),
         chromeId: targetId,
         destroyed: new Set(),
         listeners: new Set(),
@@ -503,6 +511,48 @@ export async function launchSharedChrome(
   };
 
   const partitionDir = AbsolutePathSchema.parse(profile);
+
+  /** Puts a page back once no agent is attached to it, as the app does. */
+  const putBackLeftPage = (page: Page) => {
+    for (const { frameSession, method, params } of takeWhatIsLeft(
+      page.agents,
+    )) {
+      void send(method, params, frameSession ?? page.session).catch(
+        () => undefined,
+      );
+    }
+  };
+
+  /** What a page tells, each event with its document, to an agent or to one only listening. */
+  const streamPage: BrowserConfig["events"] = (targetId, signal) => {
+    const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+    const page = pages.get(targetId);
+    if (!page) {
+      push({ type: "detached" });
+      end();
+      return Promise.resolve(stream);
+    }
+    const listener = {
+      onDetach: () => {
+        push({ type: "detached" });
+        end();
+      },
+      onEvent: (method: string, params: unknown, frameSession?: string) => {
+        push({
+          document: { url: page.url },
+          ...(frameSession !== undefined && { frameSession }),
+          method,
+          params,
+          type: "cdp",
+        });
+      },
+    };
+    page.listeners.add(listener);
+    signal.addEventListener("abort", () => {
+      page.listeners.delete(listener);
+    });
+    return Promise.resolve(stream);
+  };
 
   return {
     cookieDomains: async () => {
@@ -652,40 +702,34 @@ export async function launchSharedChrome(
               .catch(() => undefined);
           }, pinned.afterMs).unref();
         }
-        return send(method, params, frameSession ?? page.session);
+        return sendNoting(
+          page.agents,
+          { frameSession, method, params },
+          {
+            send: () => send(method, params, frameSession ?? page.session),
+            settled: () => {
+              putBackLeftPage(page);
+            },
+          },
+        );
         // The overloads of sendCommand are one function at runtime.
       }) as BrowserConfig["sendCommand"],
-      events: (targetId, signal, options) => {
-        const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+      attach: (targetId, signal) => {
         const page = pages.get(targetId);
-        if (!page) {
-          push({ type: "detached" });
-          end();
-          return Promise.resolve(stream);
+        if (page) {
+          page.agents.attached += 1;
+          signal.addEventListener(
+            "abort",
+            () => {
+              page.agents.attached -= 1;
+              putBackLeftPage(page);
+            },
+            { once: true },
+          );
         }
-        const listener = {
-          onDetach: () => {
-            push({ type: "detached" });
-            end();
-          },
-          onEvent: (method: string, params: unknown, frameSession?: string) => {
-            const url = pages.get(targetId)?.url;
-            const document = options?.documents
-              ? { document: url === undefined ? {} : { url } }
-              : {};
-            push(
-              frameSession === undefined
-                ? { ...document, method, params, type: "cdp" }
-                : { ...document, frameSession, method, params, type: "cdp" },
-            );
-          },
-        };
-        page.listeners.add(listener);
-        signal.addEventListener("abort", () => {
-          page.listeners.delete(listener);
-        });
-        return Promise.resolve(stream);
+        return streamPage(targetId, signal);
       },
+      events: streamPage,
     }),
     close: () => {
       ws.close();

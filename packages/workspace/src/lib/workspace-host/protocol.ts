@@ -96,7 +96,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 37;
+export const HOST_PROTOCOL_VERSION = 38;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -493,6 +493,7 @@ export type BrowserService = Omit<
 >;
 
 const browserRows = {
+  attach: "stream",
   capture: {
     frame: "call",
     hold: "call",
@@ -922,6 +923,7 @@ export type WhyInMain =
 
 /** Why each row main serves the host lives in main (`WhyInMain`). */
 export const WHY_IN_MAIN = {
+  "services.browser.attach": "electron",
   "services.browser.capture.frame": "electron",
   "services.browser.capture.hold": "electron",
   "services.browser.capture.printToPDF": "electron",

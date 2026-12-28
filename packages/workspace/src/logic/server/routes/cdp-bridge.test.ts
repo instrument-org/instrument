@@ -201,7 +201,7 @@ describe("openTargetSession on a local page", () => {
       ...(withCapture && {
         capture: {
           frame: viewportFrame,
-          hold: () => Promise.resolve({ pageZoom: 1 }),
+          hold: () => Promise.resolve({ hold: 1, pageZoom: 1 }),
           printToPDF: () => Promise.resolve(new Uint8Array()),
           release: vi.fn(),
         },
@@ -223,7 +223,7 @@ describe("openTargetSession on a local page", () => {
       listTargets: () => Promise.resolve([]),
       sendCommand: judgingBy(() => guest.url, sendCommand),
       setAgentFileRoots,
-      events: eventsOf(
+      attach: eventsOf(
         (_target, onDetach, onEvent) => {
           events.detach = onDetach;
           events.emit = onEvent;
@@ -234,6 +234,7 @@ describe("openTargetSession on a local page", () => {
     } as unknown as BrowserConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
+      onPageChanged: vi.fn(),
       readLayout: chatLayout,
       send: (frame) => sent.push(frame),
       sessionId: `session-${target}`,
@@ -605,11 +606,7 @@ describe("openTargetSession on a local page", () => {
     for (let i = 0; i < 20; i++) {
       await flush();
     }
-    expect(early.setAgentFileRoots).toHaveBeenCalledWith(target, null);
-    expect(early.setAgentFileRoots).not.toHaveBeenCalledWith(
-      target,
-      expect.any(Array),
-    );
+    expect(early.setAgentFileRoots).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -641,40 +638,8 @@ describe("openTargetSession on a local page", () => {
     expect(pageEvents[0]).toContain("confine.html");
   });
 
-  it("puts back only what the agent changed about the page when it leaves", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Page.enable");
-    await command("Accessibility.enable");
-    await command("Fetch.enable");
-    await command("Network.setBlockedURLs", { urls: ["*.png"] });
-    await command("Runtime.evaluate", { expression: "document.title" });
-    sendCommand.mockClear();
-    close();
-    expect(
-      sendCommand.mock.calls.map(([, method, params]) => [method, params]),
-    ).toEqual([
-      ["Accessibility.disable", {}],
-      ["Fetch.disable", {}],
-      ["Network.setBlockedURLs", { urls: [] }],
-    ]);
-  });
-
-  it("puts back a setting whose command the page never answered", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Page.enable");
-    sendCommand.mockImplementationOnce(() =>
-      Promise.reject(new Error("CDP command timed out")),
-    );
-    await command("Emulation.setScriptExecutionDisabled", { value: true });
-    sendCommand.mockClear();
-    close();
-    expect(
-      sendCommand.mock.calls.map(([, method, params]) => [method, params]),
-    ).toEqual([["Emulation.setScriptExecutionDisabled", { value: false }]]);
-  });
-
   it("answers agent-browser's check of a page asleep without sending it anything", async () => {
-    const { close, command, guest, sendCommand } = connect();
+    const { command, guest, sendCommand } = connect();
     await command("Page.enable");
     guest.isAsleep = true;
     sendCommand.mockClear();
@@ -682,7 +647,6 @@ describe("openTargetSession on a local page", () => {
     expect(check).toMatchObject({
       result: { result: { type: "number", value: 1 } },
     });
-    close();
     expect(sendCommand).not.toHaveBeenCalled();
 
     const other = connect();
@@ -691,300 +655,19 @@ describe("openTargetSession on a local page", () => {
     expect(other.sendCommand).toHaveBeenCalledOnce();
   });
 
-  it("takes back the scripts, bindings, and switched-off checks the agent left when it leaves", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Page.addScriptToEvaluateOnNewDocument", { source: "a" });
-    await command("Page.addScriptToEvaluateOnNewDocument", { source: "b" });
-    await command("Page.removeScriptToEvaluateOnNewDocument", {
-      identifier: "script-1",
+  it("never sends the guest a command still waiting its turn when the agent left", async () => {
+    const page = connect();
+    // Queued behind the first read of the chat's folders.
+    const pending = page.command("Network.setCacheDisabled", {
+      cacheDisabled: true,
     });
-    await command("Runtime.addBinding", { name: "leak" });
-    await command("Security.setIgnoreCertificateErrors", { ignore: true });
-    sendCommand.mockClear();
-    close();
-    const undone = sendCommand.mock.calls
-      .map(([, method, params]) => [method, params])
-      .filter(([method]) =>
-        /^(?:Page\.removeScript|Runtime\.removeBinding|Security\.|Page\.setBypassCSP)/.test(
-          String(method),
-        ),
-      );
-    expect(undone).toMatchInlineSnapshot(`
-      [
-        [
-          "Page.removeScriptToEvaluateOnNewDocument",
-          {
-            "identifier": "script-2",
-          },
-        ],
-        [
-          "Runtime.removeBinding",
-          {
-            "name": "leak",
-          },
-        ],
-        [
-          "Security.setIgnoreCertificateErrors",
-          {
-            "ignore": false,
-          },
-        ],
-      ]
-    `);
-  });
-
-  it("puts back the place, time, language, browser, and touch screen it emulated, and ends its trace, when it leaves", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Emulation.setGeolocationOverride", {
-      latitude: 1,
-      longitude: 2,
-    });
-    await command("Emulation.setTimezoneOverride", {
-      timezoneId: "Asia/Tokyo",
-    });
-    await command("Emulation.setLocaleOverride", { locale: "ja-JP" });
-    await command("Emulation.setUserAgentOverride", { userAgent: "bot" });
-    await command("Emulation.setTouchEmulationEnabled", {
-      enabled: true,
-      maxTouchPoints: 5,
-    });
-    await command("Tracing.start", {});
-    sendCommand.mockClear();
-    close();
-    const undone = sendCommand.mock.calls
-      .map(([, method, params]) => [method, params])
-      .filter(([method]) =>
-        /^(?:Emulation\.(?:clearGeolocation|setTimezone|setLocale|setUserAgent|setTouchEmulation)|Tracing\.)/.test(
-          String(method),
-        ),
-      );
-    expect(undone).toMatchInlineSnapshot(`
-      [
-        [
-          "Emulation.clearGeolocationOverride",
-          {},
-        ],
-        [
-          "Emulation.setTimezoneOverride",
-          {
-            "timezoneId": "",
-          },
-        ],
-        [
-          "Emulation.setLocaleOverride",
-          {},
-        ],
-        [
-          "Emulation.setUserAgentOverride",
-          {
-            "userAgent": "",
-          },
-        ],
-        [
-          "Emulation.setTouchEmulationEnabled",
-          {
-            "enabled": false,
-          },
-        ],
-        [
-          "Tracing.end",
-          {},
-        ],
-      ]
-    `);
-  });
-
-  it("ends no trace the agent already ended", async () => {
-    const { close, command, sendCommand } = connect();
-    await command("Tracing.start", {});
-    await command("Tracing.end", {});
-    sendCommand.mockClear();
-    close();
-    expect(
-      sendCommand.mock.calls.some(([, method]) => method === "Tracing.end"),
-    ).toBe(false);
-  });
-
-  // The teardown puts back what had been answered when the connection
-  // closed. A command the guest answers after that is put back as its
-  // answer arrives.
-  describe("a command answered after its agent left", () => {
-    /** Sends a command the guest answers only when told to, and closes the connection meanwhile. */
-    async function leavesBeforeAnswer(
-      method: string,
-      params: unknown,
-      result: unknown = {},
-    ) {
-      const page = connect();
-      await page.command("Page.enable");
-      let answer!: (result: unknown) => void;
-      page.sendCommand.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve;
-          }),
-      );
-      await page.command(method, params);
-      page.close();
-      page.sendCommand.mockClear();
-      return {
-        ...page,
-        answers: async () => {
-          answer(result);
-          await flush();
-          return page.sendCommand.mock.calls.map(([, sent, sentParams]) => [
-            sent,
-            sentParams,
-          ]);
-        },
-      };
-    }
-
-    it.each([
-      [
-        "Emulation.setGeolocationOverride",
-        { latitude: 1, longitude: 2 },
-        ["Emulation.clearGeolocationOverride", {}],
-      ],
-      [
-        "Emulation.setLocaleOverride",
-        { locale: "ja-JP" },
-        ["Emulation.setLocaleOverride", {}],
-      ],
-      [
-        "Emulation.setTimezoneOverride",
-        { timezoneId: "Asia/Tokyo" },
-        ["Emulation.setTimezoneOverride", { timezoneId: "" }],
-      ],
-      [
-        "Emulation.setTouchEmulationEnabled",
-        { enabled: true, maxTouchPoints: 5 },
-        ["Emulation.setTouchEmulationEnabled", { enabled: false }],
-      ],
-      [
-        "Emulation.setUserAgentOverride",
-        { userAgent: "bot" },
-        ["Emulation.setUserAgentOverride", { userAgent: "" }],
-      ],
-      [
-        "Page.setBypassCSP",
-        { enabled: true },
-        ["Page.setBypassCSP", { enabled: false }],
-      ],
-      [
-        "Security.setIgnoreCertificateErrors",
-        { ignore: true },
-        ["Security.setIgnoreCertificateErrors", { ignore: false }],
-      ],
-      ["Tracing.start", {}, ["Tracing.end", {}]],
-      [
-        "Runtime.addBinding",
-        { name: "leak" },
-        ["Runtime.removeBinding", { name: "leak" }],
-      ],
-    ])("puts %s back when its answer arrives", async (method, params, undo) => {
-      const { answers } = await leavesBeforeAnswer(method, params);
-      expect(await answers()).toEqual([undo]);
-    });
-
-    it("takes back a script whose identifier arrives after the agent left", async () => {
-      const { answers } = await leavesBeforeAnswer(
-        "Page.addScriptToEvaluateOnNewDocument",
-        { source: "a" },
-        { identifier: "late-script" },
-      );
-      expect(await answers()).toEqual([
-        [
-          "Page.removeScriptToEvaluateOnNewDocument",
-          { identifier: "late-script" },
-        ],
-      ]);
-    });
-
-    it("sends nothing for a command that leaves nothing on the page", async () => {
-      const { answers } = await leavesBeforeAnswer("Runtime.evaluate", {
-        expression: "1",
-      });
-      expect(await answers()).toEqual([]);
-    });
-
-    it("sends nothing to a page that has gone by then", async () => {
-      const { answers, guest } = await leavesBeforeAnswer(
-        "Emulation.setTouchEmulationEnabled",
-        { enabled: true },
-      );
-      guest.isGone = true;
-      expect(await answers()).toEqual([]);
-    });
-
-    it("never sends the guest a command still waiting its turn when the agent left", async () => {
-      const page = connect();
-      // Queued behind the first read of the chat's folders.
-      const pending = page.command("Network.setCacheDisabled", {
-        cacheDisabled: true,
-      });
-      page.close();
-      await pending;
-      expect(page.sendCommand).not.toHaveBeenCalledWith(
-        expect.anything(),
-        "Network.setCacheDisabled",
-        { cacheDisabled: true },
-      );
-    });
-  });
-
-  // A page gone keeps nothing the agent set up, and a command sent to it
-  // would only wake a guest on its way out.
-  it.each([
-    [
-      "went away",
-      async (page: ReturnType<typeof connect>) => {
-        await page.detach();
-      },
-    ],
-    [
-      "is gone",
-      (page: ReturnType<typeof connect>) => {
-        page.guest.isGone = true;
-        return Promise.resolve();
-      },
-    ],
-  ])("sends nothing to a page that %s as its agent leaves", async (_, go) => {
-    const target = BrowserTargetIdSchema.parse(
-      "tab_00000000018888888888888887",
-    );
-    const page = connect(target);
-    await page.command("Page.enable");
-    page.sendCommand.mockClear();
-    await go(page);
     page.close();
-    expect(page.sendCommand).not.toHaveBeenCalled();
-    expect(page.setAgentFileRoots).toHaveBeenCalledWith(target, null);
-  });
-
-  it("releases interception and forgets the agent's folders when its last connection closes", async () => {
-    const target = BrowserTargetIdSchema.parse(
-      "tab_00000000018888888888888889",
+    await pending;
+    expect(page.sendCommand).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "Network.setCacheDisabled",
+      { cacheDisabled: true },
     );
-    const first = connect(target);
-    const second = connect(target);
-    await first.command("Fetch.enable");
-    await first.command("Target.setAutoAttach", { autoAttach: true });
-    await second.command("Page.enable");
-    first.close();
-    expect(first.sendCommand).toHaveBeenLastCalledWith(
-      target,
-      "Fetch.disable",
-      {},
-    );
-    expect(first.setAgentFileRoots).not.toHaveBeenCalledWith(target, null);
-    second.close();
-    expect(second.sendCommand).toHaveBeenLastCalledWith(
-      target,
-      "Target.setAutoAttach",
-      { autoAttach: false, flatten: true, waitForDebuggerOnStart: false },
-    );
-    expect(second.setAgentFileRoots).toHaveBeenCalledWith(target, null);
   });
 });
 
@@ -1023,7 +706,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
       getLoadedDocumentUrl: () => Promise.resolve(guest.url),
       sendCommand: judgingBy(() => guest.url, sendCommand),
       setAgentFileRoots: vi.fn(() => Promise.resolve()),
-      events: eventsOf(
+      attach: eventsOf(
         (_target, _onDetach, onEvent) => {
           events.emit = onEvent;
           return vi.fn();
@@ -1033,6 +716,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
     } as unknown as BrowserConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
+      onPageChanged: vi.fn(),
       readLayout: chatLayout,
       send: (frame) => sent.push(frame),
       sessionId: "page-session",
@@ -1289,69 +973,5 @@ describe("openTargetSession with a frame in a process of its own", () => {
     expect(
       toAgent("Target.detachedFromTarget").map((frame) => frame.sessionId),
     ).toEqual([FRAME, "page-session"]);
-  });
-
-  it("puts back what the agent left on a frame, and stops attaching frames, when it leaves", async () => {
-    const { attaches, close, command, sendCommand, target } = connect();
-    await command("Target.setAutoAttach", { autoAttach: true });
-    await attaches("iframe", "https://booking.example/widget");
-    await command("Fetch.enable", {}, FRAME);
-    await command(
-      "Page.addScriptToEvaluateOnNewDocument",
-      { source: "1" },
-      FRAME,
-    );
-    sendCommand.mockClear();
-
-    close();
-
-    expect(sendCommand).toHaveBeenCalledWith(
-      target,
-      "Page.removeScriptToEvaluateOnNewDocument",
-      { identifier: "frame-script" },
-      FRAME,
-    );
-    expect(sendCommand).toHaveBeenCalledWith(
-      target,
-      "Fetch.disable",
-      {},
-      FRAME,
-    );
-    expect(sendCommand).toHaveBeenLastCalledWith(
-      target,
-      "Target.setAutoAttach",
-      {
-        autoAttach: false,
-        flatten: true,
-        waitForDebuggerOnStart: false,
-      },
-    );
-  });
-
-  it("puts back on its frame what a frame's command left when it is answered after the agent left", async () => {
-    const { attaches, close, command, sendCommand, target } = connect();
-    await command("Page.enable");
-    await attaches("iframe", "https://booking.example/widget");
-    let answer!: (result: unknown) => void;
-    sendCommand.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    );
-    await command(
-      "Emulation.setTouchEmulationEnabled",
-      { enabled: true },
-      FRAME,
-    );
-    close();
-    sendCommand.mockClear();
-
-    answer({});
-    await flush();
-
-    expect(sendCommand.mock.calls).toEqual([
-      [target, "Emulation.setTouchEmulationEnabled", { enabled: false }, FRAME],
-    ]);
   });
 });

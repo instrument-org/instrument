@@ -906,18 +906,6 @@ describe("MessageError", () => {
       ).not.toBeNull();
     });
 
-    it("waits rather than erring while too many tasks are running", () => {
-      renderError({
-        error: refusal({ code: "concurrency-limit" }, 429),
-        isAgentRunning: true,
-      });
-
-      expect(
-        screen.getByText("Waiting for one of your other tasks to finish"),
-      ).not.toBeNull();
-      expect(screen.queryByRole("alert")).toBeNull();
-    });
-
     it("says nothing about a wait the turn got past", () => {
       const { container } = renderError({
         draws: "nothing",

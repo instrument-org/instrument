@@ -61,7 +61,6 @@ import { chatListOptions } from "./window/chat-list-query";
 import { Button } from "./ui/button";
 import { WarningMark } from "./warning-mark";
 import { Spinner } from "./ui/spinner";
-import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 
 interface ErrorAction {
   label: string;
@@ -195,14 +194,9 @@ export function MessageError({
   const platformError = parsePlatformApiError(message);
   // A turn our platform turned away for the plan ends on one plain line: the
   // way forward is the notice over the reply box, not a card in the
-  // transcript. Too many tasks at once is a wait while the turn waits it out.
+  // transcript.
   const stopLine = platformError ? stopLineText(platformError) : undefined;
   if (stopLine) {
-    if (platformError?.code === "concurrency-limit") {
-      if (isLastMessage && isAgentRunning) {
-        return <WaitingForCapacityLine />;
-      }
-    }
     return <BillingStopLine text={stopLine} />;
   }
   // The same for a turn the person's ChatGPT, Claude or Grok plan stopped: the note
@@ -901,27 +895,6 @@ function OnlineRetryNotice({
         </ChatBoxActions>
       )}
     </ChatBox>
-  );
-}
-
-/**
- * The turn waiting its place behind the person's other tasks on our models,
- * drawn as work in flight: it starts on its own when one of them finishes.
- */
-function WaitingForCapacityLine() {
-  return (
-    <div
-      className="flex min-h-7 items-center gap-2 text-sm"
-      data-billing-waiting-line
-    >
-      <ChatLineIcon>
-        <Spinner className="size-3.5" delay={0} />
-      </ChatLineIcon>
-      <span className="brand-shiny-text">
-        Waiting for one of your other tasks to finish
-        <ShimmerSweep text="Waiting for one of your other tasks to finish" />
-      </span>
-    </div>
   );
 }
 

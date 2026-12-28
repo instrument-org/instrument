@@ -247,12 +247,12 @@ export const memoryForget = defineCapability({
   input: z.object({ name: memoryName("forget") }),
   name: "memory.forget",
   output: Said,
-  async run({ name }) {
-    const memory = await forgetMemory(memoryDir(), name).catch(
-      (error: unknown) => {
-        throw notForgotten(error);
-      },
-    );
+  async run({ name }, ctx) {
+    const memory = await forgetMemory(memoryDir(), name, {
+      trash: ctx.services.trash,
+    }).catch((error: unknown) => {
+      throw notForgotten(error);
+    });
     if (!memory) {
       throw noMemory(name);
     }

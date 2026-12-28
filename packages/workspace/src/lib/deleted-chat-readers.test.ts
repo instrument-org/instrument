@@ -87,6 +87,7 @@ import { closeWorkspaceDb } from "./workspace-db";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 const apps = createMemoryAppsConfig();
 
@@ -493,7 +494,7 @@ describe("a deleted chat", () => {
       "chat-info",
       () => getChatInfos({ direction: "desc", sortBy: "updatedAt" }),
     ],
-    ["working-files", () => listWorkingFiles(workspaceRef)],
+    ["working-files", () => listWorkingFiles(workspaceRef, STUB_TRASH)],
     [
       "capabilities/chats",
       () => capabilityRunner("chats", "list")(["--all"], scopeOf(kept)),

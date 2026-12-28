@@ -1,5 +1,4 @@
 import fs from "node:fs/promises";
-import { omit } from "radashi";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -28,13 +27,15 @@ import { publisher } from "../rpc/publisher";
 import { listChildTasks } from "./chat/children";
 import { updateSessionTitle } from "./update-session-title";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceTrash } from "./workspace-trash";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { installReporter } from "./reporter";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { usePlaces } from "../test/helpers/use-places";
 
 let rootDir: string;
+let trash: WorkspaceTrash;
 let trashed: string[];
 
 /**
@@ -64,16 +65,10 @@ const browser = createStubBrowserConfig();
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "trash-chat-"));
   trashed = [];
-  setWorkspaceConfig({
-    // A test that puts a chat back sets its own Trash.
-    ...omit(getWorkspaceConfig(), ["putBackFromTrash", "trashItemUndoably"]),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(rootDir, "tasks")),
-    trashItem: async (item: string) => {
-      trashed.push(path.relative(rootDir, item));
-      await fs.rm(item, { force: true, recursive: true });
-    },
     workFoldersDir: AbsolutePathSchema.parse(
       path.join(rootDir, "machine", "work"),
     ),
@@ -81,6 +76,13 @@ beforeEach(async () => {
       path.join(rootDir, "machine"),
     ),
   });
+  // A test that puts a chat back has a Trash of its own.
+  trash = {
+    trashItem: async (item) => {
+      trashed.push(path.relative(rootDir, item));
+      await fs.rm(item, { force: true, recursive: true });
+    },
+  };
   await fs.mkdir(path.join(rootDir, "template"));
   forgetChatFolders();
 });
@@ -100,7 +102,7 @@ describe("trashChat", () => {
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
     // The title its first message was being named with, arriving late.
@@ -129,7 +131,7 @@ describe("trashChat", () => {
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 
@@ -158,7 +160,7 @@ describe("trashChat", () => {
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 
@@ -180,9 +182,8 @@ describe("trashChat", () => {
     );
     await fs.mkdir(workDir(otherChat), { recursive: true });
     const trashedWithPackages: boolean[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: async (item: string) => {
+    trash = {
+      trashItem: async (item) => {
         trashedWithPackages.push(
           await fs.access(path.join(item, "node_modules")).then(
             () => true,
@@ -192,13 +193,13 @@ describe("trashChat", () => {
         trashed.push(path.relative(rootDir, item));
         await fs.rm(item, { force: true, recursive: true });
       },
-    });
+    };
 
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 
@@ -224,7 +225,7 @@ describe("trashChat", () => {
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 
@@ -245,23 +246,22 @@ describe("trashChat", () => {
         reported.push(error);
       }),
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: async (item: string) => {
+    trash = {
+      trashItem: async (item) => {
         if (item === work) {
           throw new Error("A file in it is open");
         }
         trashed.push(path.relative(rootDir, item));
         await fs.rm(item, { force: true, recursive: true });
       },
-    });
+    };
 
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const pending = trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
     let settled = false;
@@ -284,17 +284,16 @@ describe("trashChat", () => {
   it("lets the chat start sessions again when trashing it fails", async () => {
     const chat = await chatFor();
     const sent: string[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    trash = {
       trashItem: () => Promise.reject(new Error("The Trash is full")),
-    });
+    };
 
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const pending = trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef: fakeWorkspaceRef({ sent }),
     });
     let settled = false;
@@ -320,7 +319,7 @@ describe("trashChat", () => {
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }),
     });
 
@@ -336,19 +335,18 @@ describe("trashChat", () => {
       running = false;
     }, 200);
     const runningWhenTrashed: boolean[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: async (item: string) => {
+    trash = {
+      trashItem: async (item) => {
         runningWhenTrashed.push(running);
         await fs.rm(item, { force: true, recursive: true });
       },
-    });
+    };
 
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef: fakeWorkspaceRef({
         running: () => running,
       }),
@@ -362,9 +360,8 @@ describe("trashChat", () => {
     const chat = await chatFor();
     const records = chatDir(chat);
     const lateWrites: string[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: async (item: string) => {
+    trash = {
+      trashItem: async (item) => {
         await fs.rm(item, { force: true, recursive: true });
         if (item === records) {
           // A stopped turn writing how it ended, after its folder went.
@@ -373,13 +370,13 @@ describe("trashChat", () => {
           });
         }
       },
-    });
+    };
 
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 
@@ -391,9 +388,8 @@ describe("trashChat", () => {
   it("tries the trash again while something lets go of the folder", async () => {
     const chat = await chatFor();
     let tries = 0;
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: async (item: string) => {
+    trash = {
+      trashItem: async (item) => {
         tries += 1;
         if (tries === 1) {
           throw new Error("A file in it is open");
@@ -401,13 +397,13 @@ describe("trashChat", () => {
         trashed.push(path.relative(rootDir, item));
         await fs.rm(item, { force: true, recursive: true });
       },
-    });
+    };
 
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 
@@ -424,8 +420,8 @@ describe("trashChat", () => {
     const bin = path.join(rootDir, "bin");
     await fs.mkdir(bin);
     const inBin = new Map<string, string>();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    trash = {
+      ...trash,
       putBackFromTrash: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
@@ -435,13 +431,13 @@ describe("trashChat", () => {
         await fs.rename(item, path.join(bin, id));
         return id;
       },
-    });
+    };
 
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
     const putBack = result.isOk() ? result.value.putBack : null;
@@ -455,7 +451,7 @@ describe("trashChat", () => {
     await putBackChat({
       id: chat,
       putBack: putBack ?? [],
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
     });
     stop();
 
@@ -480,8 +476,8 @@ describe("trashChat", () => {
     const bin = path.join(rootDir, "bin");
     await fs.mkdir(bin);
     const inBin = new Map<string, string>();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    trash = {
+      ...trash,
       // As the app's Trash does, refusing a name that is taken.
       putBackFromTrash: async (id) => {
         const to = inBin.get(id) ?? "";
@@ -498,12 +494,12 @@ describe("trashChat", () => {
         await fs.rename(item, path.join(bin, id));
         return id;
       },
-    });
+    };
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
     const putBack = result.isOk() ? result.value.putBack : null;
@@ -518,7 +514,7 @@ describe("trashChat", () => {
     await putBackChat({
       id: chat,
       putBack: putBack ?? [],
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
     });
 
     expect((await fs.readdir(here)).toSorted()).toEqual(
@@ -549,8 +545,8 @@ describe("trashChat", () => {
     const bin = path.join(rootDir, "bin");
     await fs.mkdir(bin);
     const inBin = new Map<string, string>();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    trash = {
+      ...trash,
       putBackFromTrash: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
@@ -560,12 +556,12 @@ describe("trashChat", () => {
         await fs.rename(item, path.join(bin, id));
         return id;
       },
-    });
+    };
     const result = await trashChat({
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
     const putBack = result.isOk() ? result.value.putBack : null;
@@ -578,7 +574,7 @@ describe("trashChat", () => {
     await putBackChat({
       id: chat,
       putBack: putBack ?? [],
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
     });
 
     const here = path.join(rootDir, "chats", chat);
@@ -595,7 +591,7 @@ describe("trashChat", () => {
       browser,
       tabHost: {},
       id: chat,
-      workspaceConfig: getWorkspaceConfig(),
+      trash,
       workspaceRef,
     });
 

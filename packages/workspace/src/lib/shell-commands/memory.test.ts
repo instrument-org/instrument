@@ -19,10 +19,10 @@ import {
 import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { ChatWrites } from "../chat-writes";
 import { listMemories, memoryDir } from "../memory/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createMemoryCommand } from "./memory";
 import { usePlaces } from "../../test/helpers/use-places";
 import { type WorkspaceServices } from "../workspace-services";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const id = ChatIdSchema.parse("memory-command-test");
 const sessionId = StoreId.newSessionId();
@@ -225,15 +225,16 @@ describe("memory", () => {
 
   it("keeps a memory the Trash refuses and tells the agent to stop rather than move it", async () => {
     await run(["save", "answers"], "You want the short answer first.");
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      trashItem: () =>
-        Promise.reject(
-          new Error(
-            "“answers.md” couldn’t be moved to the trash because you don’t have permission to access it.",
+    services = createMockServices({
+      ...services,
+      trash: {
+        trashItem: () =>
+          Promise.reject(
+            new Error(
+              "“answers.md” couldn’t be moved to the trash because you don’t have permission to access it.",
+            ),
           ),
-        ),
-      trashItemUndoably: undefined,
+      },
     });
 
     const forgotten = await run(["forget", "answers"]);

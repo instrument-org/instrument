@@ -4,7 +4,6 @@ import path from "node:path";
 
 import { AbsolutePathSchema } from "../schemas/paths";
 import { ChatIdSchema } from "../schemas/chat-id";
-import { type WorkspaceConfig } from "../types";
 import { TypedError } from "./errors";
 import { chatReadProblem } from "./chat/chats";
 import { pathExists } from "./path-exists";
@@ -16,6 +15,7 @@ import {
 } from "./record-folders";
 import { workspacePlaces } from "./workspace-places";
 import { type Workspace } from "./workspace";
+import { type WorkspaceTrash } from "./workspace-trash";
 
 interface InvalidChatFolder {
   /** The folder's name under `chats/`. */
@@ -74,7 +74,7 @@ export async function listInvalidChatFolders(
 export async function trashInvalidChatFolder(
   workspace: Workspace,
   name: string,
-  workspaceConfig: WorkspaceConfig,
+  trash: Pick<WorkspaceTrash, "trashItem">,
 ): Promise<Result<void, TypedError.FileSystem | TypedError.Parse>> {
   const invalid = await listInvalidChatFolders(workspace);
   if (!invalid.some((folder) => folder.name === name)) {
@@ -89,9 +89,9 @@ export async function trashInvalidChatFolder(
         path.join(workspacePlaces().workFoldersDir, name),
       );
       if (await pathExists(work)) {
-        await workspaceConfig.trashItem(work);
+        await trash.trashItem(work);
       }
-      await workspaceConfig.trashItem(
+      await trash.trashItem(
         AbsolutePathSchema.parse(path.join(chatsDir(), name)),
       );
       if (recordId.success) {

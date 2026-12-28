@@ -61,7 +61,7 @@ const trashInvalidFolder = base
     const result = await trashInvalidChatFolder(
       context.services.workspace,
       name,
-      context.workspaceConfig,
+      context.services.trash,
     );
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
@@ -100,7 +100,7 @@ const WorkingFilesSchema = z.object({
 const listWorkingFilesRoute = base
   .output(WorkingFilesSchema.array())
   .handler(({ context }) =>
-    listWorkingFiles(context.services.workspace, context.workspaceConfig),
+    listWorkingFiles(context.services.workspace, context.services.trash),
   );
 
 /**
@@ -113,7 +113,7 @@ const trashWorkingFilesRoute = base
   .handler(async ({ context, errors, input }) => {
     const result = await trashWorkingFiles({
       chatId: input.chatId,
-      workspaceConfig: context.workspaceConfig,
+      trash: context.services.trash,
       workspaceRef: context.workspaceRef,
     });
     if (result.isErr()) {
@@ -129,7 +129,7 @@ const putBackWorkingFilesRoute = base
     putBackWorkingFiles({
       chatId: input.chatId,
       putBack: input.putBack,
-      workspaceConfig: context.workspaceConfig,
+      trash: context.services.trash,
       workspaceRef: context.workspaceRef,
     }),
   );

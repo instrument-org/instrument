@@ -5,7 +5,6 @@ import fs from "node:fs/promises";
 import { type Workspace } from "./workspace";
 import { type ChatId } from "../schemas/chat-id";
 import { type AbsolutePath } from "../schemas/paths";
-import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
 import { keepAnswersOf } from "./actions/read";
 import { killChatBackgroundProcesses } from "./background-processes";
@@ -27,6 +26,7 @@ import { forgetSessions } from "./tab-activity";
 import { STOP_FAILSAFE_MS } from "./chat/stop-failsafe";
 import { report } from "./reporter";
 import { workspacePlaces } from "./workspace-places";
+import { type WorkspaceTrash } from "./workspace-trash";
 
 /**
  * How long the trash waits for the chat's sessions to end once told to
@@ -65,11 +65,11 @@ export async function trashChat({
   browser,
   id,
   tabHost,
-  workspaceConfig,
+  trash,
   workspaceRef,
 }: Omit<ChatTabsOptions, "chatId"> & {
   id: ChatId;
-  workspaceConfig: WorkspaceConfig;
+  trash: WorkspaceTrash;
   workspaceRef: Workspace;
 }) {
   if (workspaceRef.chatsBeingTrashed.includes(id)) {
@@ -171,7 +171,7 @@ export async function trashChat({
         const recordsBack = await trashRecords(
           chatId,
           installedRecordsCopier(),
-          () => toTrash(workspaceConfig, records),
+          () => toTrash(trash, records),
         );
         // What it was allowed and refused goes with it: its grants would
         // only pile up in the file, and a chat put back asks again.
@@ -182,12 +182,10 @@ export async function trashChat({
         // A chat whose agent never ran a command has no work folder.
         let workBack: null | string | undefined;
         if (ownWork) {
-          workBack = await toTrash(workspaceConfig, work).catch(
-            (error: unknown) => {
-              report(error);
-              return null;
-            },
-          );
+          workBack = await toTrash(trash, work).catch((error: unknown) => {
+            report(error);
+            return null;
+          });
         }
 
         const putBack =
@@ -220,14 +218,14 @@ export async function trashChat({
 export async function putBackChat({
   id,
   putBack,
-  workspaceConfig,
+  trash,
 }: {
   id: ChatId;
   putBack: readonly string[];
-  workspaceConfig: WorkspaceConfig;
+  trash: Pick<WorkspaceTrash, "putBackFromTrash">;
 }): Promise<void> {
   const [records, ...rest] = putBack;
-  const { putBackFromTrash } = workspaceConfig;
+  const { putBackFromTrash } = trash;
   if (records === undefined || !putBackFromTrash) {
     throw new Error("That chat can’t be restored.");
   }
@@ -273,10 +271,10 @@ async function sessionsEnded(workspaceRef: Workspace, id: ChatId) {
  * back from there.
  */
 export async function toTrash(
-  workspaceConfig: WorkspaceConfig,
+  trash: WorkspaceTrash,
   item: AbsolutePath,
 ): Promise<null | string> {
-  const { trashItem, trashItemUndoably } = workspaceConfig;
+  const { trashItem, trashItemUndoably } = trash;
   let back: null | string = null;
   await whileLetGo(item, async () => {
     if (trashItemUndoably) {

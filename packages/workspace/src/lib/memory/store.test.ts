@@ -21,7 +21,6 @@ import {
   readMemory,
   saveMemory,
 } from "./store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { installFileChecks } from "../workspace-files";
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
@@ -31,6 +30,8 @@ import {
   readMemoryRecords,
   writeMemoryCleanUpSince,
 } from "./memory-records";
+import { type WorkspaceTrash } from "../workspace-trash";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 /** The workspace, whose `.instrument/devices/` holds the memory store. */
 let root: string;
@@ -207,12 +208,14 @@ describe("forgetMemory", () => {
   it("deletes the file and its record, and hands back what it held", async () => {
     await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
 
-    const forgotten = await forgetMemory(dir, "roofer");
+    const forgotten = await forgetMemory(dir, "roofer", { trash: STUB_TRASH });
 
     expect(forgotten?.text).toBe("Your roofer is Dave.");
     expect(await listMemories(dir)).toEqual([]);
     expect((await readMemoryRecords(dir)).has("roofer.md")).toBe(false);
-    expect(await forgetMemory(dir, "roofer")).toBeUndefined();
+    expect(
+      await forgetMemory(dir, "roofer", { trash: STUB_TRASH }),
+    ).toBeUndefined();
   });
 });
 
@@ -222,7 +225,9 @@ describe("forgetMemories", () => {
     await saveMemory(dir, { name: "two", text: "Two." });
     await saveMemory(dir, { name: "three", text: "Three." });
 
-    const forgotten = await forgetMemories(dir, ["one", "three", "missing"]);
+    const forgotten = await forgetMemories(dir, ["one", "three", "missing"], {
+      trash: STUB_TRASH,
+    });
 
     expect(forgotten.map((memory) => memory.name)).toEqual(["one", "three"]);
     const left = await listMemories(dir);
@@ -232,7 +237,9 @@ describe("forgetMemories", () => {
   it("does nothing for names it does not hold", async () => {
     await saveMemory(dir, { name: "one", text: "One." });
 
-    expect(await forgetMemories(dir, ["nope"])).toEqual([]);
+    expect(await forgetMemories(dir, ["nope"], { trash: STUB_TRASH })).toEqual(
+      [],
+    );
     const left = await listMemories(dir);
     expect(left).toHaveLength(1);
   });
@@ -242,7 +249,9 @@ describe("forgetMemories", () => {
     await fs.writeFile(path.join(dir, `${name}.md`), "Mornings are best.\n");
 
     expect((await readMemory(dir, name))?.text).toBe("Mornings are best.");
-    expect(await forgetMemories(dir, [name])).toMatchObject([{ name }]);
+    expect(
+      await forgetMemories(dir, [name], { trash: STUB_TRASH }),
+    ).toMatchObject([{ name }]);
     expect(await listMemories(dir)).toEqual([]);
   });
 
@@ -255,8 +264,12 @@ describe("forgetMemories", () => {
     try {
       const escaped = `../outside-${path.basename(dir)}`;
       expect(await readMemory(dir, escaped)).toBeUndefined();
-      expect(await forgetMemories(dir, [escaped])).toEqual([]);
-      expect(await forgetMemory(dir, escaped)).toBeUndefined();
+      expect(
+        await forgetMemories(dir, [escaped], { trash: STUB_TRASH }),
+      ).toEqual([]);
+      expect(
+        await forgetMemory(dir, escaped, { trash: STUB_TRASH }),
+      ).toBeUndefined();
       expect(await fs.readFile(outside, "utf8")).toBe("Not a memory.\n");
     } finally {
       await fs.rm(outside, { force: true });
@@ -268,9 +281,7 @@ describe("forgetting or putting back some of several", () => {
   it("tells of each one that went, then throws for the one that did not", async () => {
     await saveMemory(dir, { name: "one", text: "One." });
     await saveMemory(dir, { name: "two", text: "Two." });
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    const trash: WorkspaceTrash = {
       putBackFromTrash: async (id) => {
         if (id === "two") {
           throw new Error("No longer in the Trash");
@@ -282,35 +293,31 @@ describe("forgetting or putting back some of several", () => {
         }
         await fs.rm(item);
       },
-      trashItemUndoably: undefined,
-    });
-    try {
-      const forgotten: string[] = [];
-      await expect(
-        forgetMemories(dir, ["one", "two"], {
-          onForgotten: (name) => forgotten.push(name),
-        }),
-      ).rejects.toThrow("The Trash is full");
-      expect(forgotten).toEqual(["one"]);
-      expect((await listMemories(dir)).map((memory) => memory.name)).toEqual([
-        "two",
-      ]);
+    };
+    const forgotten: string[] = [];
+    await expect(
+      forgetMemories(dir, ["one", "two"], {
+        onForgotten: (name) => forgotten.push(name),
+        trash,
+      }),
+    ).rejects.toThrow("The Trash is full");
+    expect(forgotten).toEqual(["one"]);
+    expect((await listMemories(dir)).map((memory) => memory.name)).toEqual([
+      "two",
+    ]);
 
-      const back: string[] = [];
-      await expect(
-        putBackMemories(
-          dir,
-          [
-            { at: 0, name: "one", putBack: "one" },
-            { at: 0, name: "two", putBack: "two" },
-          ],
-          { onPutBack: (name) => back.push(name) },
-        ),
-      ).rejects.toThrow("No longer in the Trash");
-      expect(back).toEqual(["one"]);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    const back: string[] = [];
+    await expect(
+      putBackMemories(
+        dir,
+        [
+          { at: 0, name: "one", putBack: "one" },
+          { at: 0, name: "two", putBack: "two" },
+        ],
+        { onPutBack: (name) => back.push(name), trash },
+      ),
+    ).rejects.toThrow("No longer in the Trash");
+    expect(back).toEqual(["one"]);
   });
 });
 
@@ -326,9 +333,8 @@ describe("putBackMemories", () => {
     const bin = path.join(root, "bin");
     await fs.mkdir(bin);
     const inBin = new Map<string, string>();
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    const trash: WorkspaceTrash = {
+      ...STUB_TRASH,
       putBackFromTrash: async (id) => {
         await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
       },
@@ -337,26 +343,23 @@ describe("putBackMemories", () => {
         await fs.rename(item, path.join(bin, "roofer"));
         return "roofer";
       },
-    });
-    try {
-      const forgotten = await forgetMemories(dir, ["roofer"]);
-      expect(forgotten.map((memory) => memory.putBack)).toEqual(["roofer"]);
-      expect(await listMemories(dir)).toEqual([]);
+    };
+    const forgotten = await forgetMemories(dir, ["roofer"], { trash });
+    expect(forgotten.map((memory) => memory.putBack)).toEqual(["roofer"]);
+    expect(await listMemories(dir)).toEqual([]);
 
-      await putBackMemories(
-        dir,
-        forgotten.map(({ at, chat: from, name, putBack }) => ({
-          at,
-          ...(from ? { chat: from } : {}),
-          name,
-          putBack: putBack ?? "",
-        })),
-      );
+    await putBackMemories(
+      dir,
+      forgotten.map(({ at, chat: from, name, putBack }) => ({
+        at,
+        ...(from ? { chat: from } : {}),
+        name,
+        putBack: putBack ?? "",
+      })),
+      { trash },
+    );
 
-      expect(await listMemories(dir)).toEqual([before]);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(await listMemories(dir)).toEqual([before]);
   });
 });
 
@@ -374,7 +377,7 @@ describe("memoryDigests", () => {
     expect(second.one).not.toBe(first.one);
     expect(second.two).toBe(first.two);
 
-    await forgetMemory(dir, "one");
+    await forgetMemory(dir, "one", { trash: STUB_TRASH });
     expect(memoryDigests(await listMemories(dir))).toEqual({ two: first.two });
   });
 });

@@ -1,0 +1,8 @@
+import fs from "node:fs/promises";
+
+import { type WorkspaceTrash } from "../../lib/workspace-trash";
+
+/** A Trash that takes a thing from where it was, as the system's does, with no way back. */
+export const STUB_TRASH: WorkspaceTrash = {
+  trashItem: (target) => fs.rm(target, { force: true, recursive: true }),
+};

@@ -54,6 +54,7 @@ import { SUMMARIZING_LINE } from "./summarizing";
 import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 import { type WorkspaceServices } from "./workspace-services";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 // Half of an emoji: the code unit left behind when text is cut mid-character.
 // A provider handed one rejects the whole request, so nothing may carry it out.
@@ -2144,8 +2145,8 @@ describe("prepareModelMessages", () => {
           ).toBe(true);
         } finally {
           // Memory is the workspace's, which every other test here shares.
-          await forgetMemory(memoryDir(), "units");
-          await forgetMemory(memoryDir(), "city");
+          await forgetMemory(memoryDir(), "units", { trash: STUB_TRASH });
+          await forgetMemory(memoryDir(), "city", { trash: STUB_TRASH });
         }
       });
 
@@ -2200,7 +2201,7 @@ describe("prepareModelMessages", () => {
         } finally {
           rollover.mockRestore();
           // Memory is the workspace's, which every other test here shares.
-          await forgetMemory(memoryDir(), "units");
+          await forgetMemory(memoryDir(), "units", { trash: STUB_TRASH });
         }
       });
 

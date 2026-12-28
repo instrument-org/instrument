@@ -7,7 +7,6 @@ import { parallel } from "radashi";
 import { type Workspace } from "./workspace";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
-import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
 import { listChatBackgroundProcesses } from "./background-processes";
 import { listedChats } from "./chat/chats";
@@ -16,8 +15,8 @@ import { pathExists } from "./path-exists";
 import { resolveChat } from "./record-folders";
 import { rmrf, toTrash } from "./trash-chat";
 import { ownWorkFolder, workDir, workFoldersRoot } from "./work-dir";
-import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
+import { type WorkspaceTrash } from "./workspace-trash";
 import { report } from "./reporter";
 
 /** Work folders sized at once. */
@@ -55,9 +54,9 @@ export interface WorkingFiles {
  */
 export async function listWorkingFiles(
   workspace: Workspace,
-  workspaceConfig: WorkspaceConfig = getWorkspaceConfig(),
+  trash: WorkspaceTrash,
 ): Promise<WorkingFiles[]> {
-  await trashLeftovers(workspaceConfig);
+  await trashLeftovers(trash);
   let names: string[];
   try {
     names = await fs.readdir(workspacePlaces().workFoldersDir);
@@ -110,11 +109,11 @@ export async function listWorkingFiles(
  */
 export function trashWorkingFiles({
   chatId,
-  workspaceConfig,
+  trash,
   workspaceRef,
 }: {
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
+  trash: WorkspaceTrash;
   workspaceRef: Workspace;
 }): ResultAsync<{ putBack: null | string }, TypedError.Type> {
   if (resolveChat(chatId) === undefined) {
@@ -154,7 +153,7 @@ export function trashWorkingFiles({
         });
       }
       try {
-        const putBack = await toTrash(workspaceConfig, aside);
+        const putBack = await toTrash(trash, aside);
         removeHolder(aside);
         return { putBack };
       } catch (error) {
@@ -186,15 +185,15 @@ export function trashWorkingFiles({
 export async function putBackWorkingFiles({
   chatId,
   putBack,
-  workspaceConfig,
+  trash,
   workspaceRef,
 }: {
   chatId: ChatId;
   putBack: string;
-  workspaceConfig: WorkspaceConfig;
+  trash: WorkspaceTrash;
   workspaceRef: Workspace;
 }): Promise<void> {
-  const { putBackFromTrash } = workspaceConfig;
+  const { putBackFromTrash } = trash;
   if (!putBackFromTrash || resolveChat(chatId) === undefined) {
     throw new Error("Those files can’t be restored.");
   }
@@ -218,7 +217,7 @@ export async function putBackWorkingFiles({
     try {
       renameSync(aside, work);
     } catch (error) {
-      await toTrash(workspaceConfig, aside).catch(() => null);
+      await toTrash(trash, aside).catch(() => null);
       throw new Error("This chat has made new files since.", { cause: error });
     }
   } finally {
@@ -242,7 +241,7 @@ function chatAtWork(chatId: ChatId, workspaceRef: Workspace): boolean {
 }
 
 /** Moves to the Trash what a move left on its way when the app ended. */
-async function trashLeftovers(workspaceConfig: WorkspaceConfig) {
+async function trashLeftovers(trash: WorkspaceTrash) {
   const holders = absolutePathJoin(
     AbsolutePathSchema.parse(workFoldersRoot()),
     TRASHING_DIR,
@@ -261,7 +260,7 @@ async function trashLeftovers(workspaceConfig: WorkspaceConfig) {
     try {
       ownWorkFolder(dir);
       for (const name of await fs.readdir(dir)) {
-        await toTrash(workspaceConfig, absolutePathJoin(dir, name));
+        await toTrash(trash, absolutePathJoin(dir, name));
       }
       rmdirSync(dir);
     } catch (error) {

@@ -21,8 +21,8 @@ import { utcStamp } from "../utc-stamp";
 import { chatIdNamedBy, splitFrontMatter } from "@instrument-org/shared";
 
 import { isRecord } from "../is-record";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
+import { type WorkspaceTrash } from "../workspace-trash";
 import {
   type MemoryRecord,
   readMemoryRecords,
@@ -114,14 +114,17 @@ export type ForgottenMemory = Memory & { putBack: null | string };
 export async function forgetMemories(
   dir: AbsolutePath,
   names: readonly string[],
-  { onForgotten }: { onForgotten?: (name: string) => void } = {},
+  {
+    onForgotten,
+    trash,
+  }: { onForgotten?: (name: string) => void; trash: WorkspaceTrash },
 ): Promise<ForgottenMemory[]> {
   const found = await Promise.all(names.map((name) => readMemory(dir, name)));
   const memories = found.flatMap((memory) => (memory ? [memory] : []));
   if (memories.length === 0) {
     return [];
   }
-  const { trashItem, trashItemUndoably } = getWorkspaceConfig();
+  const { trashItem, trashItemUndoably } = trash;
   const outcomes = await Promise.allSettled(
     memories.map(async (memory) => {
       const at = AbsolutePathSchema.parse(memory.path);
@@ -165,9 +168,15 @@ export async function putBackMemories(
     name: string;
     putBack: string;
   }[],
-  { onPutBack }: { onPutBack?: (name: string) => void } = {},
+  {
+    onPutBack,
+    trash,
+  }: {
+    onPutBack?: (name: string) => void;
+    trash: Pick<WorkspaceTrash, "putBackFromTrash">;
+  },
 ): Promise<void> {
-  const { putBackFromTrash } = getWorkspaceConfig();
+  const { putBackFromTrash } = trash;
   if (!putBackFromTrash) {
     throw new Error("Those memories can’t be restored.");
   }
@@ -201,8 +210,9 @@ export async function putBackMemories(
 export async function forgetMemory(
   dir: AbsolutePath,
   name: string,
+  { trash }: { trash: WorkspaceTrash },
 ): Promise<Memory | undefined> {
-  const [memory] = await forgetMemories(dir, [name]);
+  const [memory] = await forgetMemories(dir, [name], { trash });
   return memory;
 }
 

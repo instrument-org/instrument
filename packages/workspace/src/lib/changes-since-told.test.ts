@@ -10,9 +10,10 @@ import { saveNote, type WakePart } from "./chat/wake-queue";
 import { ensureChatSession } from "./create-session";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { workspacePlaces } from "./workspace-places";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 afterEach(async () => {
-  await forgetMemory(memoryDir(), "home-town");
+  await forgetMemory(memoryDir(), "home-town", { trash: STUB_TRASH });
 });
 
 const RUN: WakePart = {

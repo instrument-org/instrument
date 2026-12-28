@@ -24,6 +24,7 @@ import { viewContextModelNote } from "../model-text/notes/view-context-model-tex
 import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 const browser = createStubBrowserConfig();
 
@@ -212,7 +213,7 @@ it("tells memory on a chat's message and never on a task's", async () => {
       "data-memory",
     );
   } finally {
-    await forgetMemory(memoryDir(), "units");
+    await forgetMemory(memoryDir(), "units", { trash: STUB_TRASH });
   }
 });
 

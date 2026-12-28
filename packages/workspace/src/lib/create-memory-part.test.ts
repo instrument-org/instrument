@@ -17,6 +17,7 @@ import { writeMessage } from "../test/helpers/told-history";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { workspaceLayout } from "./workspace-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { STUB_TRASH } from "../test/helpers/stub-trash";
 
 const sessionId = StoreId.newSessionId();
 
@@ -156,7 +157,7 @@ describe("createMemoryPart", () => {
 
     await saveMemory(memoryDir(), { name: "roofer", text: "Dale at Summit." });
     await saveMemory(memoryDir(), { name: "pacific-time", text: "Pacific." });
-    await forgetMemory(memoryDir(), "stevia");
+    await forgetMemory(memoryDir(), "stevia", { trash: STUB_TRASH });
 
     // Two rows and no more: the address the chat already knows stays out.
     expect(await build()).toMatchObject({
@@ -177,7 +178,7 @@ describe("createMemoryPart", () => {
     await saveMemory(memoryDir(), { name: "one", text: "One." });
     await build();
 
-    await forgetMemory(memoryDir(), "one");
+    await forgetMemory(memoryDir(), "one", { trash: STUB_TRASH });
 
     expect(await build()).toMatchObject({
       data: { memories: [], tells: "whole" },
@@ -260,7 +261,7 @@ describe("createMemoryPart", () => {
     await saveMemory(memoryDir(), { name: "two", text: "Two." });
     await build();
 
-    await forgetMemory(memoryDir(), "one");
+    await forgetMemory(memoryDir(), "one", { trash: STUB_TRASH });
     await ownTurn("one");
 
     expect(await build()).toBeUndefined();

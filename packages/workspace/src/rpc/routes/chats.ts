@@ -1005,7 +1005,7 @@ const trashChatRoute = base
       browser: context.services.browser,
       id,
       tabHost: context.services.tabHost,
-      workspaceConfig: context.workspaceConfig,
+      trash: context.services.trash,
       workspaceRef: context.workspaceRef,
     });
     if (result.isErr()) {
@@ -1027,7 +1027,7 @@ const putBackChatRoute = base
     await putBackChat({
       id: input.id,
       putBack: input.putBack,
-      workspaceConfig: context.workspaceConfig,
+      trash: context.services.trash,
     });
     recordChatChange(input.id, await chatTitle(input.id), { did: "put back" });
     return await refreshChatRow(input.id);

@@ -20,6 +20,7 @@ import { withTurnContext } from "../turn-context";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 // No session has a live agent here.
 const workspace = recordingWorkspace({
@@ -62,7 +63,7 @@ async function turn(...commands: string[]) {
   const bash = await createLocalBashEnv({
     ...own,
     role: "chat",
-    services: createMockServices({ ...NO_APP, workspace }),
+    services: createMockServices({ ...NO_APP, trash: STUB_TRASH, workspace }),
   });
   for (const command of commands) {
     const result = await withTurnContext(key, () => bash.exec(command));
@@ -118,6 +119,7 @@ describe("a turn's memory changes", () => {
     await saveMemory(memoryDir(), { name: "team-size", text: "12 agents." });
     expect(
       await undoMemoryChanges(
+        STUB_TRASH,
         changes.flatMap((change) =>
           change.memory ? [{ memory: change.memory, name: change.name }] : [],
         ),
@@ -144,7 +146,7 @@ describe("a turn's memory changes", () => {
     expect(await said(name)).toBeUndefined();
 
     for (const [change] of [forgotten, corrected]) {
-      await undoMemoryChanges([
+      await undoMemoryChanges(STUB_TRASH, [
         { memory: change!.memory!, name: change!.name },
       ]);
     }
@@ -155,7 +157,7 @@ describe("a turn's memory changes", () => {
     const bash = await createLocalBashEnv({
       ...own,
       role: "chat",
-      services: createMockServices({ ...NO_APP, workspace }),
+      services: createMockServices({ ...NO_APP, trash: STUB_TRASH, workspace }),
     });
     const { stderr } = await withTurnContext(
       { id: own.chatId, sessionId: own.sessionId },

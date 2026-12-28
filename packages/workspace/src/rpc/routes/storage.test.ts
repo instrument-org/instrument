@@ -11,10 +11,7 @@ import {
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -25,6 +22,7 @@ import { storage } from "./storage";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 // The chat list asks the machine what is running; none runs in a test.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
@@ -40,14 +38,9 @@ let root: string;
 beforeEach(() => {
   createMockChatConfig(ChatIdSchema.parse(`storage-${Date.now()}`));
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storage-route-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
-    trashItem: (target) => {
-      fs.rmSync(target, { force: true, recursive: true });
-      return Promise.resolve();
-    },
     workFoldersDir: AbsolutePathSchema.parse(
       path.join(root, "machine", "work"),
     ),
@@ -63,7 +56,7 @@ afterEach(async () => {
 function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services: createMockServices({ trash: STUB_TRASH, workspace }),
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: workspace,
   };

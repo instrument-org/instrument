@@ -1026,6 +1026,23 @@ describe("feedback", () => {
       expect(JSON.stringify(diagnostics.events)).toContain("[memory-1 text]");
     });
 
+    it("leaves it out of an error report, and out of its title", async () => {
+      const lead = stored.events[0];
+      const { details, events } = await reports.describeProblem({
+        lead,
+        surface: "error",
+      });
+      const sent = [
+        details,
+        JSON.stringify(events),
+        await reports.reportTitleAsSent(`Couldn’t save ${text}`),
+      ];
+      for (const part of sent) {
+        expect(part).not.toContain(text);
+        expect(part).toContain("[memory-1 text]");
+      }
+    });
+
     it("describes it without the chat where the workspace is up and never answers", async () => {
       chats.stuck = true;
       vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {

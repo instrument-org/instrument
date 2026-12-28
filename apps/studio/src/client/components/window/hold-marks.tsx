@@ -38,9 +38,6 @@ interface Hold {
   target: OpenTarget;
 }
 
-/** How many marks the row carries before the rest fold into a count. */
-const MARKS_SHOWN = 5;
-
 /** Holds drawn as one mark, with how many there are beside it. */
 interface MarkRun {
   /** The first of them, whose mark and opener the run wears. */
@@ -68,6 +65,7 @@ export function HoldMarks({
   chatId,
   className,
   holds,
+  most = 5,
   namedFiles = false,
   wrap = true,
 }: {
@@ -76,6 +74,8 @@ export function HoldMarks({
   chatId: ChatId;
   className?: string;
   holds: { apps: string[]; files: string[]; sites: string[] };
+  /** How many marks there are before the rest fold into a count. */
+  most?: number;
   /** Whether the files are chips with their names rather than bare marks. */
   namedFiles?: boolean;
   /** Whether the marks may take a second line, or are clipped at the edge of the first with a fade. */
@@ -160,7 +160,7 @@ export function HoldMarks({
     }
     return all;
   }, []);
-  const marked = runs.slice(0, MARKS_SHOWN);
+  const marked = runs.slice(0, most);
   const folded =
     items.length - marked.reduce((sum, run) => sum + run.names.length, 0);
   const openOf = (item: Hold) => {

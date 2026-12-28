@@ -984,6 +984,33 @@ describe("ChatRow", () => {
     );
   });
 
+  it("shows the newest kinds of file whole at two lines in the narrowest panel, then a count of the rest", async () => {
+    const kinds = ["csv", "html", "png", "txt", "md"];
+    const files = kinds.flatMap((kind) =>
+      Array.from(
+        { length: 12 },
+        (_, index) => `/Users/sam/out/${index}.${kind}`,
+      ),
+    );
+    const { rows } = await renderRows(
+      [chat({ holds: { apps: [], files, sites: [] } })],
+      { density: "two", panelWidth: 240 },
+    );
+    const marks = rows[0] ? marksOf(rows[0]) : [];
+    const line = marks[0]?.parentElement?.getBoundingClientRect();
+    expect(marks.map((mark) => mark.textContent)).toEqual([
+      "12",
+      "12",
+      "12",
+      "+24",
+    ]);
+    for (const mark of marks) {
+      const { left, right } = mark.getBoundingClientRect();
+      expect(left).toBeGreaterThanOrEqual(line?.left ?? Infinity);
+      expect(right).toBeLessThanOrEqual((line?.right ?? 0) + 0.5);
+    }
+  });
+
   it("draws a site of an app the chat holds as the app alone", async () => {
     const { row } = await renderRow(
       chat({

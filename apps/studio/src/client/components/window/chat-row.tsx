@@ -431,8 +431,10 @@ export function ChatRow({
                     <HoldMarks
                       appsBySlug={appsBySlug}
                       chatId={chat.id}
-                      className="max-w-[45%] shrink-0 justify-end gap-1 overflow-hidden"
+                      className="shrink-0 justify-end gap-1"
                       holds={chat.holds}
+                      // Few enough to leave the words their room in the narrowest panel.
+                      most={3}
                     />
                   </HoldsInChat>
                 )}

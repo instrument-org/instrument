@@ -12,8 +12,24 @@ export const MESSAGE_CAP = 30;
 
 const MESSAGE_CAP_WINDOW_MS = ms("5 minutes");
 
+/** How many chats the app's agents start within {@link MESSAGE_CAP_WINDOW_MS}, all of them together, so chats that start chats stop. */
+export const NEW_CHAT_CAP = 30;
+
 /** When each session was last sent a message, newest last, within the window. */
 const sentAt = new Map<StoreId.Session, number[]>();
+
+/** When an agent last started a chat, newest last, within the window. */
+let startedAt: number[] = [];
+
+/** Counts one chat an agent starts, and says whether it fits under {@link NEW_CHAT_CAP}. */
+export function takeNewChatSlot(now = Date.now()): boolean {
+  startedAt = startedAt.filter((at) => at > now - MESSAGE_CAP_WINDOW_MS);
+  if (startedAt.length >= NEW_CHAT_CAP) {
+    return false;
+  }
+  startedAt.push(now);
+  return true;
+}
 
 /**
  * Counts one message to `sessionId` at `now`, and says whether it fits under

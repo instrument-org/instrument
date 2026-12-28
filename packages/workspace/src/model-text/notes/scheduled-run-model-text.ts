@@ -25,6 +25,7 @@ function when(ms: number, timeZone: string): string {
 export function scheduledRunModelNote({
   by,
   due,
+  instructions,
   name,
   nudge,
   skipped = [],
@@ -41,5 +42,5 @@ export function scheduledRunModelNote({
     skipped.length === 0
       ? ""
       : ` The run${skipped.length === 1 ? "" : "s"} due ${skipped.map((ms) => when(ms, timeZone)).join(", ")} ${skipped.length === 1 ? "was" : "were"} skipped because the run before was still going.`;
-  return systemNote`${which}${passed} Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.`;
+  return systemNote`${which}${passed} Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.${instructions === undefined ? "" : `\n\nWhat each run does, as the schedule has it:\n${instructions}`}`;
 }

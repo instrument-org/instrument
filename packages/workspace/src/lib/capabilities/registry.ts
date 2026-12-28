@@ -41,9 +41,12 @@ import {
   chatsMarkUnread,
   chatsProject,
   chatsRename,
+  chatsStar,
   chatsStop,
   chatsUnarchive,
+  chatsUnstar,
 } from "./chats";
+import { chatsNew } from "./chats-new";
 import { chatsSchedule } from "./chats-schedule";
 import { computersList } from "./computers";
 import { type Capability } from "./define";
@@ -133,9 +136,12 @@ export const CAPABILITIES: readonly Capability[] = [
   browserRun,
   chatsList,
   chatsHistory,
+  chatsNew,
   chatsRename,
   chatsArchive,
   chatsUnarchive,
+  chatsStar,
+  chatsUnstar,
   chatsProject,
   chatsMarkRead,
   chatsMarkUnread,

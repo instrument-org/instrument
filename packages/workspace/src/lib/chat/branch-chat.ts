@@ -170,7 +170,7 @@ export async function branchChat({
     // A branch that stopped partway is a chat the person never saw whole,
     // so none of it stays, and what stopped it is what the caller hears
     // whether or not the removal went through.
-    await removeBranch(branch).catch((unremoved: unknown) => {
+    await removeUnfinishedChat(branch).catch((unremoved: unknown) => {
       getWorkspaceConfig().captureException(unremoved);
     });
     throw error;
@@ -179,20 +179,20 @@ export async function branchChat({
 }
 
 /**
- * Removes a branch that was never finished: its records are deleted
+ * Removes a chat that was never finished being made: its records are deleted
  * outright rather than put in the trash, where the person would find part of
- * a conversation, and this computer forgets what the branch was allowed. It
- * has no work folder yet, since no command has run in it.
+ * a conversation, and this computer forgets what it was allowed. It has no
+ * work folder yet, since no command has run in it.
  */
-async function removeBranch(branch: ChatId): Promise<void> {
-  const records = chatDir(branch);
+export async function removeUnfinishedChat(chatId: ChatId): Promise<void> {
+  const records = chatDir(chatId);
   // Nothing more is written to it until the index has forgotten it: an
   // append landing after its folder went would make the folder again.
-  const release = await writingChatRecords()?.refuse(branch);
+  const release = await writingChatRecords()?.refuse(chatId);
   try {
     await fs.rm(records, { force: true, recursive: true });
-    await forgetChatPermissions(branch);
-    await chatGone(branch);
+    await forgetChatPermissions(chatId);
+    await chatGone(chatId);
   } finally {
     release?.();
   }

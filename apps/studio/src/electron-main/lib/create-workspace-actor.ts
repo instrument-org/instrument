@@ -91,7 +91,10 @@ import {
   finishBeforeLeaving,
 } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
-import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
+import {
+  runScheduledChatNow,
+  scheduledChatsQuitStops,
+} from "@/electron-main/schedules/start-schedules";
 import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
@@ -367,6 +370,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
       mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
+      runScheduledChat: runScheduledChatNow,
       readBrowserSites: browserSites,
       browserHasSiteData,
       readPersonHistory: personHistory,

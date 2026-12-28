@@ -24,6 +24,7 @@ import {
   markChatUnread,
   renameChat,
   setChatProject,
+  setChatStarred,
   unarchiveChat,
 } from "../chat/chats";
 import { type ChatLiveness, chatLiveness } from "../chat/chat-liveness";
@@ -56,6 +57,9 @@ import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
+import { nextRunTimes } from "../schedule/run-times";
+import { runTimeWords } from "../schedule/run-time-words";
+import { type Schedule } from "../../schemas/schedule";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
@@ -66,6 +70,15 @@ const NAME = CHATS_COMMAND.name;
 const CHATS = { roleRefusal: CHATS_ARE_THE_CHATS, roles: ["chat"] } as const;
 
 const ListedChat = ChatStateSchema.extend({
+  /** When it runs by itself: the schedule's name, its next run, and the computer that runs it where that is another. */
+  schedule: z
+    .object({
+      computer: z.string().optional(),
+      name: z.string(),
+      next_run: z.string().optional(),
+      paused: z.boolean(),
+    })
+    .optional(),
   /** The day it began, YYYY-MM-DD. */
   began: z.string(),
   id: z.string(),
@@ -309,6 +322,36 @@ function placeWords(
   return chat.open ? ["open in a tab group", ...seen] : seen;
 }
 
+/** A chat's schedule as a list gives it. */
+function scheduleOf(
+  { name, paused, rule, runsOn }: Schedule,
+  computers: Awaited<ReturnType<typeof listComputers>>,
+): z.output<typeof ListedChat>["schedule"] {
+  const [next] = nextRunTimes(rule, Date.now(), 1);
+  const computer = computers.find((each) => each.device === runsOn);
+  return {
+    ...(runsOn !== getWorkspaceConfig().deviceId && {
+      computer: computer?.name ?? "another computer",
+    }),
+    name,
+    ...(next !== undefined && { next_run: runTimeWords(next, rule.timeZone) }),
+    paused,
+  };
+}
+
+/** A chat's schedule in the words its line of a list ends with. */
+function scheduleText({ schedule }: z.output<typeof ListedChat>): string {
+  if (!schedule) {
+    return "";
+  }
+  const when = schedule.paused
+    ? "paused"
+    : schedule.next_run === undefined
+      ? "no run left"
+      : `next ${schedule.next_run}`;
+  return `  schedule: ${schedule.name}, ${when}${schedule.computer === undefined ? "" : `, on ${schedule.computer}`}`;
+}
+
 /** Where a chat stands and its latest line, after its title. */
 function standingText(chat: z.output<typeof ListedChat>): string {
   const words = [...chatStandingWords(chat), ...livenessWords(chat)];
@@ -326,6 +369,12 @@ export const chatsList = defineCapability({
       .string()
       .optional()
       .describe(`only the chats under this project, or "${NO_PROJECT}"`),
+    scheduled: z
+      .boolean()
+      .default(false)
+      .describe(
+        "only the chats on a schedule, all of them, each with its next run",
+      ),
     unnamed: z
       .boolean()
       .default(false)
@@ -354,7 +403,7 @@ export const chatsList = defineCapability({
     omitted: z.number(),
   }),
   async run(
-    { all, archived, project, unnamed, unread, waiting, working },
+    { all, archived, project, scheduled, unnamed, unread, waiting, working },
     ctx,
   ) {
     const projects = await listProjects();
@@ -371,6 +420,7 @@ export const chatsList = defineCapability({
     } else if (project === NO_PROJECT) {
       under = null;
     }
+    const schedules = getWorkspaceConfig().mayScheduleChats?.() === true;
     const asked = (chat: Chat) =>
       !(unread || waiting || working) ||
       (unread && chat.unread) ||
@@ -384,6 +434,7 @@ export const chatsList = defineCapability({
       (chat) =>
         chat.archived === archived &&
         (!unnamed || !chat.titled) &&
+        (!scheduled || (schedules && chat.schedule !== undefined)) &&
         asked(chat) &&
         (under === undefined || (chat.project ?? null) === under),
     );
@@ -402,7 +453,11 @@ export const chatsList = defineCapability({
         };
       })
       .toSorted((a, b) => a.rank[0] - b.rank[0] || b.rank[1] - a.rank[1]);
-    const shown = all ? matched : matched.slice(0, CHATS_LIST_WINDOW);
+    const computers = matched.some(({ chat }) => chat.schedule !== undefined)
+      ? await listComputers()
+      : [];
+    const shown =
+      all || scheduled ? matched : matched.slice(0, CHATS_LIST_WINDOW);
     return {
       chats: shown.map(({ chat, elsewhere, liveness }) => {
         const name = chat.project && names.get(chat.project);
@@ -423,6 +478,9 @@ export const chatsList = defineCapability({
           ...(liveness.seenAt === undefined
             ? {}
             : { seen_at: new Date(liveness.seenAt) }),
+          ...(schedules && chat.schedule
+            ? { schedule: scheduleOf(chat.schedule, computers) }
+            : {}),
           ...(chat.id === ctx.chatId ? { this_chat: true as const } : {}),
           title: chat.title,
         };
@@ -453,7 +511,7 @@ ago reads as when it was last heard from: that computer may have quit or slept.`
       : `${omitted > 0 ? `${chats.length} of ${chats.length + omitted} chats` : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}`}, liveliest first (id, began, last active, title, where it stands, latest line):\n${chats
           .map(
             (chat) =>
-              `  ${chat.id}  ${chat.began}  ${chat.last_activity}  ${chat.project ? `[${chat.project}]  ` : ""}${chat.title}${chat.named ? "" : "  (unnamed)"}${chat.this_chat ? "  (this chat)" : standingText(chat)}`,
+              `  ${chat.id}  ${chat.began}  ${chat.last_activity}  ${chat.project ? `[${chat.project}]  ` : ""}${chat.title}${chat.named ? "" : "  (unnamed)"}${chat.this_chat ? "  (this chat)" : standingText(chat)}${scheduleText(chat)}`,
           )
           .join(
             "\n",
@@ -815,6 +873,26 @@ export const chatsUnarchive = markCapability({
   summary: "Bring chats back into the inbox.",
   to: false,
   word: "unarchive",
+});
+
+export const chatsStar = markCapability({
+  already: "already starred",
+  did: "Starred",
+  field: "starred",
+  mark: (chatId) => setChatStarred(chatId, true),
+  summary: "Star chats, the user's own mark, for ones they asked to star.",
+  to: true,
+  word: "star",
+});
+
+export const chatsUnstar = markCapability({
+  already: "not starred",
+  did: "Unstarred",
+  field: "starred",
+  mark: (chatId) => setChatStarred(chatId, false),
+  summary: "Take the star off chats.",
+  to: false,
+  word: "unstar",
 });
 
 export const chatsMarkRead = markCapability({

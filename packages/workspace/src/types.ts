@@ -549,6 +549,11 @@ export interface WorkspaceConfig {
    */
   mayScheduleChats?: () => boolean;
   /**
+   * Starts a run of a scheduled chat now, as the person's Run Now does, and
+   * says whether one started. Absent where nothing runs schedules.
+   */
+  runScheduledChat?: (chatId: ChatId) => Promise<boolean>;
+  /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and
    * `instrument activity`. Absent means it may.

@@ -134,6 +134,8 @@ export type ScheduleRule = z.output<typeof ScheduleRuleSchema>;
  * that runs it.
  */
 export const ScheduleSchema = z.object({
+  /** What each run is to do, as the agent that set the schedule wrote it; without it a run goes by what the chat says. */
+  instructions: z.string().min(1).optional(),
   /** What the schedule is called wherever it shows: "Every weekday at 8:00 AM". */
   name: z.string().min(1),
   /** Run times that pass while paused are skipped, never caught up. */

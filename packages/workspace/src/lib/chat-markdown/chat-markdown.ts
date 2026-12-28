@@ -351,6 +351,8 @@ const DATA_BLOCKS: {
       .join("\n"),
   branchedFrom: (part) =>
     `Branched from [${part.data.title}](${chatAddressOf(part.data.chat)})`,
+  startedFromChat: (part) =>
+    `Started from [${part.data.title}](${chatAddressOf(part.data.chat)})`,
   chatChanges: (part) => chatChangesBlock(part.data.changes),
   fileChanges: (part) => {
     // As the chat draws it: what a task left in `output/`, deleted files
@@ -550,7 +552,8 @@ function chatChangesBlock(
     chatChangesHeading(changes),
     ...chatChangesByChat(changes).map(({ changes: ofChat, chat }) => {
       const renamed = ofChat.findLast((change) => change.field === "title");
-      const title = renamed?.after ?? "A chat";
+      const made = ofChat.find((change) => change.field === "created");
+      const title = renamed?.after ?? made?.title ?? "A chat";
       return `- [${title}](${chatAddressOf(chat)}): ${ofChat.map(chatChangeWords).join(", ")}`;
     }),
   ].join("\n");
@@ -575,6 +578,11 @@ function chatChangeWords(change: SessionMessageDataPart.ChatChange): string {
       return change.after === null
         ? "removed from its project"
         : "moved to a project";
+    }
+    case "created": {
+      return change.schedule === undefined
+        ? "started"
+        : `scheduled “${change.schedule}”`;
     }
     case "schedule": {
       if (change.after === null) {

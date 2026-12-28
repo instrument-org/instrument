@@ -126,6 +126,28 @@ describe("the scheduler", () => {
     expect(awake.held).toBe(0);
   });
 
+  it("gives each run, a Run Now's included, what the schedule says a run does", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { runs, scheduler } = harness({
+      chats: [
+        {
+          chatId: NEWS,
+          schedule: { ...HOURLY, instructions: "Read the front page." },
+          setAt: at("00:00:00"),
+        },
+      ],
+      lastRunDue: at("07:00:00"),
+    });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await scheduler.settled(NEWS);
+    await scheduler.runNow(NEWS);
+    expect(runs().map((run) => run.instructions)).toEqual([
+      "Read the front page.",
+      "Read the front page.",
+    ]);
+  });
+
   it("names a run by its date's own title, and others by the schedule's name", async () => {
     vi.setSystemTime(at("07:59:30"));
     const { runs, scheduler } = harness({

@@ -217,6 +217,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-branchedFrom": {
       return `<data-branchedFrom chat="${part.data.chat}">${part.data.title}</data-branchedFrom>`;
     }
+    case "data-startedFromChat": {
+      return `<data-startedFromChat chat="${part.data.chat}">${part.data.title}</data-startedFromChat>`;
+    }
     case "data-fromChat": {
       return `<data-fromChat kind="${part.data.kind}">${part.data.text}</data-fromChat>`;
     }

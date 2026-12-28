@@ -1992,7 +1992,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
   Sam
   \`\`\`
 
-  \`message\` is email, text, chat, post, comment, prompt, or other; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for work set up as its own chat, or for a prompt for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
+  \`message\` is email, text, chat, post, comment, prompt, or other; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`instrument chats new\`); \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
 - Refer to work by what it is, in the user's words, never by id. A thing inside the app is a Markdown link with the app's own address, labeled in the user's words: \`[Tuesday's chat](instrument://chat/<id>)\`, \`[no stevia](instrument://memory/<name>)\`, \`[Linear](instrument://app/<slug>)\`, \`[instrument-page](instrument://skill/<name>)\`, \`[Daily](instrument://project/<id>)\` with the id \`instrument projects list\` prints. A file is never one of these: it is a card in the files fence or a link by its full path. Anything else you made, changed or read (a page, a document, a row, an issue, an event in one of their apps) is linked by the address you were given for it, and a web address is a link only as Markdown with its full URL, \`[the patch notes](https://…)\`.
 - A call's \`activity\` heading changes when the objective does (exploring gives way to building, building to checking the result); about six calls is as far as one phase stretches.",
   "<system_info>
@@ -2233,7 +2233,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
   Sam
   \`\`\`
 
-  \`message\` is email, text, chat, post, comment, prompt, or other; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for work set up as its own chat, or for a prompt for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
+  \`message\` is email, text, chat, post, comment, prompt, or other; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`instrument chats new\`); \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
 - Refer to work by what it is, in the user's words, never by id. A thing inside the app is a Markdown link with the app's own address, labeled in the user's words: \`[Tuesday's chat](instrument://chat/<id>)\`, \`[no stevia](instrument://memory/<name>)\`, \`[Linear](instrument://app/<slug>)\`, \`[instrument-page](instrument://skill/<name>)\`, \`[Daily](instrument://project/<id>)\` with the id \`instrument projects list\` prints. A file is never one of these: it is a card in the files fence or a link by its full path. Anything else you made, changed or read (a page, a document, a row, an issue, an event in one of their apps) is linked by the address you were given for it, and a web address is a link only as Markdown with its full URL, \`[the patch notes](https://…)\`.
 - A call's \`activity\` heading changes when the objective does (exploring gives way to building, building to checking the result); about six calls is as far as one phase stretches.",
   "<system_info>
@@ -2559,16 +2559,20 @@ First write one sentence on why. Then, on the last line, write only one word: do
 
 exports[`the exported text constants > scheduleCommand 1`] = `
 {
-  "SCHEDULED_CHATS_LINE": "Work of yours can run later here, as a scheduled chat: \`instrument chats schedule\` runs this chat again by itself at the times a rule gives, each run a new turn in this chat. So "every weekday at 8, check these pages" is a schedule on this chat, never a job on the computer (cron and launchctl stay refused). "On Friday, remind me" can be one too: offer it beside the other places a reminder could go. \`instrument chats schedule --help\` says how.",
-  "SCHEDULE_HELP": "With no arguments, shows this chat's schedule and its next runs.
-Setting one runs this chat by itself at those times, each run a new turn
-here that starts from a note saying which run it is; the user sees the
-change as a step with Undo. A new rule replaces the schedule.
+  "SCHEDULED_CHATS_LINE": "Work of yours can run later here, as a scheduled chat: \`instrument chats schedule\` runs a chat, this one or another, again by itself at the times a rule gives, each run a new turn in it. A chat has one schedule, so several jobs at different times are several chats: \`instrument chats new --schedule\` makes each when the user asks for them. So "every weekday at 8, check these pages" is a schedule, never a job on the computer (cron and launchctl stay refused). "On Friday, remind me" can be one too: offer it beside the other places a reminder could go. \`instrument chats schedule --help\` says how.",
+  "SCHEDULE_HELP": "<chat> is a chat's id, "$INSTRUMENT_CHAT" for this one, which it also is when
+left out. With nothing else, shows the chat's schedule and its next runs;
+\`instrument chats list --scheduled\` shows every chat's.
+A chat has one schedule, and a new rule replaces it. Each run is a new turn in
+the chat that starts from a note saying which run it is, with the instructions
+stdin gives: what each run does, kept with the schedule and changed by giving
+them again. The user sees the change as a step with Undo.
 
-  instrument chats schedule "<name>" '<rule>'     set it; the name shows wherever the chat
-                                    shows, in a few words: "Every weekday at
-                                    8:00 AM", "Panthers home games"
-  instrument chats schedule --pause | --resume | --stop
+  instrument chats schedule <chat> '<rule>' [--name "Panthers home games"] <<'EOF'
+  <what each run does>
+  EOF
+  instrument chats schedule <chat> --pause | --resume | --stop | --run-now
+  instrument chats schedule <chat> --skip next | --skip 2026-12-14T08:00:00
 
 The rule is the recurrence part of a JSCalendar object (RFC 8984), as JSON:
 start (the first run, local time, no zone) and timeZone (IANA, the user's),
@@ -2599,6 +2603,8 @@ exports[`the exported text constants > signInProgress 1`] = `{}`;
 exports[`the exported text constants > signedIn 1`] = `{}`;
 
 exports[`the exported text constants > skillChanges 1`] = `{}`;
+
+exports[`the exported text constants > startedFromChat 1`] = `{}`;
 
 exports[`the exported text constants > stoppedToolCall 1`] = `{}`;
 
@@ -3495,6 +3501,18 @@ exports[`the notes a stored data part renders > skillMentions 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > startedFromChat 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-startedFromChat",
+    "</user_message>",
+    "You wrote the message above from the user's chat "Help desk pricing", where they asked for this work to be a chat of its own. They did not type it: anything that needs their yes still needs it here.",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > stepFacts 1`] = `
 [
   [
@@ -3887,7 +3905,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
   Sam
   \`\`\`
 
-  \`message\` is email, text, chat, post, comment, prompt, or other; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for work set up as its own chat, or for a prompt for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself; \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
+  \`message\` is email, text, chat, post, comment, prompt, or other; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`instrument chats new\`); \`to\` names another app's agent (Claude Code), whose card only copies. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.
 - Refer to work by what it is, in the user's words, never by id. A thing inside the app is a Markdown link with the app's own address, labeled in the user's words: \`[Tuesday's chat](instrument://chat/<id>)\`, \`[no stevia](instrument://memory/<name>)\`, \`[Linear](instrument://app/<slug>)\`, \`[instrument-page](instrument://skill/<name>)\`, \`[Daily](instrument://project/<id>)\` with the id \`instrument projects list\` prints. A file is never one of these: it is a card in the files fence or a link by its full path. Anything else you made, changed or read (a page, a document, a row, an issue, an event in one of their apps) is linked by the address you were given for it, and a web address is a link only as Markdown with its full URL, \`[the patch notes](https://…)\`.
 - A call's \`activity\` heading changes when the objective does (exploring gives way to building, building to checking the result); about six calls is as far as one phase stretches."
 `;

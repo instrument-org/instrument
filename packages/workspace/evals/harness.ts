@@ -618,6 +618,12 @@ export interface EvalCase {
    */
   features?: Parameters<NonNullable<WorkspaceConfig["isFeatureOn"]>>[0][];
   /**
+   * Lets the agent schedule chats, as the app does behind its flag. Nothing
+   * runs a schedule in an eval. Like `apps`, one set serves every case in a
+   * run.
+   */
+  schedulesChats?: true;
+  /**
    * This case's own token cap, over the run's (`--max-run-tokens`), for a
    * long conversation whose legitimate total is past the default. It
    * applies whether or not the run's cost can be read.
@@ -1262,6 +1268,8 @@ export async function runEvals(
           : {}),
         ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
         modelCache,
+        mayScheduleChats: () =>
+          evals.some((evalCase) => evalCase.schedulesChats),
         isFeatureOn: (feature) =>
           evals.some((evalCase) => evalCase.features?.includes(feature)),
         ...(evals.some((evalCase) => evalCase.approximateLocation) && {

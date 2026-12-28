@@ -62,6 +62,11 @@ export function FeedbackQuestionCard() {
     rpcClient.feedbackQuestion.live.isUp.experimental_liveOptions(),
   );
   const isReduced = useReducedMotion() === true;
+  // Mounted with its answer, so what was up before it is drawn as it stands
+  // and only a later change moves.
+  if (step === null && isUp === undefined) {
+    return null;
+  }
   return (
     <AnimatePresence initial={false}>
       {(step ?? isUp) && (

@@ -107,7 +107,15 @@ export function BookmarksBar({
   isAlwaysShown = false,
   ...props
 }: BarProps & { isAlwaysShown?: boolean }) {
-  const isShown = useShowsBookmarksBar() || isAlwaysShown;
+  const isKept = useShowsBookmarksBar();
+  // Mounted once the preference is read, so a launch draws a bar that was
+  // already shown as it stands and only a later change moves it.
+  return isKept === undefined && !isAlwaysShown ? null : (
+    <FoldingBar isShown={isKept === true || isAlwaysShown} {...props} />
+  );
+}
+
+function FoldingBar({ isShown, ...props }: BarProps & { isShown: boolean }) {
   const isReduced = useReducedMotion() === true;
   const { barRef, onFoldLanded } = usePageHeldThroughFold(isShown);
   return (

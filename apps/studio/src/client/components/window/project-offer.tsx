@@ -60,9 +60,10 @@ export function offeredProject({
 
 /** The project the chat is offered now (`offeredProject`), and what turning it down writes. */
 export function useProjectOffer(chatId: ChatId) {
-  const projects =
-    useQuery(rpcClient.workspace.projects.list.queryOptions()).data ??
-    NO_PROJECTS;
+  const listed = useQuery(
+    rpcClient.workspace.projects.list.queryOptions(),
+  ).data;
+  const projects = listed ?? NO_PROJECTS;
   const group = useGroupTab()?.group;
   const { groupOwn } = useWindowTabs();
   const chat = (useQuery(chatListOptions()).data ?? []).find(
@@ -80,7 +81,14 @@ export function useProjectOffer(chatId: ChatId) {
             group === undefined ? undefined : groupOwn[group]?.project,
           projects,
         });
-  return { chat, declinedKey, dismiss, project };
+  return {
+    chat,
+    declinedKey,
+    dismiss,
+    isAnswered:
+      chat !== undefined && dismissals !== undefined && listed !== undefined,
+    project,
+  };
 }
 
 /**
@@ -92,7 +100,8 @@ export function useProjectOffer(chatId: ChatId) {
  * where it was and turns the offer down, so it does not come straight back.
  */
 export function ProjectOffer({ chatId }: { chatId: ChatId }) {
-  const { chat, declinedKey, dismiss, project } = useProjectOffer(chatId);
+  const { chat, declinedKey, dismiss, isAnswered, project } =
+    useProjectOffer(chatId);
   const setChatProject = useSetChatProject();
   const isReduced = useReducedMotion() === true;
   const decline = () => {
@@ -140,6 +149,11 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
       },
     });
   };
+  // Mounted with its answer, so what was up before it is drawn as it stands
+  // and only a later change moves.
+  if (!isAnswered) {
+    return null;
+  }
   return (
     <AnimatePresence initial={false}>
       {project !== undefined && chat !== undefined && (

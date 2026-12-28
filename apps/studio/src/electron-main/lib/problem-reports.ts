@@ -679,12 +679,12 @@ export async function describeProblem({
 /**
  * What a report takes out: the accounts signed in (those known without
  * waiting, unless the caller asked), the home folder and the login, every
- * chat's id, and whatever the caller adds.
+ * chat's id, the workspace's memories, and whatever the caller adds.
  */
 async function reportKnownValues({
   people = knownSignedInPeople(),
   ...extra
-}: Pick<ReportKnownValues, "accounts" | "memories" | "people">): Promise<
+}: Pick<ReportKnownValues, "accounts" | "people">): Promise<
   Omit<ReportKnownValues, "chatId">
 > {
   let login: string | undefined;
@@ -693,19 +693,23 @@ async function reportKnownValues({
   } catch {
     // No user record for this process's uid, as in some containers.
   }
-  const chats = await askForReport(async ({ internal }, signal) => {
-    const [listed, deleted] = await Promise.all([
-      internal.activity.chatIds(undefined, { signal }),
-      internal.activity.deletedChats(undefined, { signal }),
-    ]);
-    return [...listed, ...deleted];
-  }).catch(() => undefined);
+  const [chats, memories] = await Promise.all([
+    askForReport(async ({ internal }, signal) => {
+      const [listed, deleted] = await Promise.all([
+        internal.activity.chatIds(undefined, { signal }),
+        internal.activity.deletedChats(undefined, { signal }),
+      ]);
+      return [...listed, ...deleted];
+    }).catch(() => undefined),
+    workspaceMemories(),
+  ]);
   return {
     ...extra,
     ...(chats ? { chatIds: chats } : { chatIdsUnread: true }),
     computers: [os.hostname(), ...workspaceComputerNames()],
     home: os.homedir(),
     login,
+    memories,
     people,
   };
 }
@@ -972,9 +976,8 @@ export async function describeFeedback(
   chatId: ChatId | undefined,
   onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
-  const [{ accounts, people }, memories, actions] = await Promise.all([
+  const [{ accounts, people }, actions] = await Promise.all([
     reportAccounts(),
-    memoriesOfFeedback(),
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();
@@ -1005,11 +1008,7 @@ export async function describeFeedback(
       .toSorted((a, b) => b.lastAt - a.lastAt)
       .slice(0, MAX_REPORT_EVENTS)
       .map(withProblemBreadcrumbs),
-    known: await reportKnownValues({
-      accounts,
-      memories,
-      people,
-    }),
+    known: await reportKnownValues({ accounts, people }),
     logLines: logLinesSince(
       readLogLines(FEEDBACK_LOG_BYTES),
       Date.now() - FEEDBACK_LOG_MAX_AGE_MS,
@@ -1025,7 +1024,7 @@ export async function describeFeedback(
  * None before setup places a workspace, or where the folder can't be read in
  * time.
  */
-async function memoriesOfFeedback(): Promise<{ name: string; text: string }[]> {
+async function workspaceMemories(): Promise<{ name: string; text: string }[]> {
   try {
     const memories = await Promise.race([
       memoryTextsIn(getWorkspaceFolder()),

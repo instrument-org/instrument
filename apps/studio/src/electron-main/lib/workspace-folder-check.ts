@@ -6,7 +6,7 @@ import {
 } from "@instrument-org/workspace/cloud-service";
 import {
   pathKey,
-  placePaths,
+  systemPlacePaths,
   readRegistry,
   readWorkspaceIdentity,
   samePath,
@@ -346,7 +346,7 @@ export function folderConcernHere({
     otherWorkspaces: otherWorkspaces.map(pathKey),
     platform: platformHere(),
     signInDirs: [
-      ...placePaths(home).flatMap((place) =>
+      ...systemPlacePaths(home).flatMap((place) =>
         place.id === "passwords"
           ? [...place.paths, ...(place.closedUnlessAllowed ?? [])]
           : [],

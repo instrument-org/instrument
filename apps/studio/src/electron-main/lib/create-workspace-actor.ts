@@ -552,8 +552,9 @@ function handleWorkspaceQuit(
  */
 function startHostProcess({ startValues }: { startValues: () => StartValues }) {
   prepareMainForHostProcess({
-    fileChecks: { ...CLOUD_FILE_CHECKS, isRefusedFile, requestDownload },
-    outputDir: startValues().outputDir,
+    ...CLOUD_FILE_CHECKS,
+    isRefusedFile,
+    requestDownload,
   });
   expectHostRuns();
   followPrivateChats();

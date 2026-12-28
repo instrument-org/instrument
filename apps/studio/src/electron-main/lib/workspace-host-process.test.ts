@@ -10,7 +10,7 @@ import {
 import { type Client } from "@orpc/client";
 import { os, type } from "@orpc/server";
 import fs from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,9 @@ vi.mock("@instrument-org/workspace/apps", async (original) => ({
 }));
 vi.mock("@instrument-org/workspace/launch", async (original) => ({
   ...(await original<typeof import("@instrument-org/workspace/launch")>()),
+}));
+vi.mock("@instrument-org/workspace/permissions", async (original) => ({
+  ...(await original<typeof import("@instrument-org/workspace/permissions")>()),
 }));
 vi.mock("@instrument-org/workspace/workspace-host-main", async (original) => ({
   ...(await original<
@@ -90,14 +93,16 @@ async function settle(): Promise<void> {
 async function freshMain(
   input: Parameters<
     typeof import("./workspace-host-process").prepareMainForHostProcess
-  >[0] = { fileChecks: {} },
+  >[0] = {},
 ) {
   vi.resetModules();
   const served = await import("./workspace-host-process");
   const client = await import("./workspace-host-client");
   const { isHostRunStarted } = await import("./tell-host");
   const { listApps } = await import("@instrument-org/workspace/apps");
-  const { placePaths } = await import("@instrument-org/workspace/launch");
+  const { isInPasswordsPlace } =
+    await import("@instrument-org/workspace/permissions");
+  const { systemPlacePaths } = await import("@instrument-org/workspace/launch");
   const { chatRecords } =
     await import("@instrument-org/workspace/workspace-host-main");
   const files = await import("@instrument-org/workspace/workspace-files");
@@ -107,7 +112,7 @@ async function freshMain(
     ...client,
     files,
     isHostRunStarted,
-    workspace: { chatRecords, listApps, placePaths },
+    workspace: { chatRecords, listApps, isInPasswordsPlace, systemPlacePaths },
   };
 }
 
@@ -498,25 +503,24 @@ describe("main's side of each run of the host process", () => {
     );
   });
 
-  it("reads the output folder and the person's files in main with what main hands the workspace", async () => {
+  it("answers of the computer's places in main, and of the person's files with the checks main installs", async () => {
     const folder = fs.mkdtempSync(path.join(tmpdir(), "main-files-"));
     folders.push(folder);
-    const outputDir = path.join(folder, "Instrument");
     const draft = path.join(folder, "DRAFT.md");
     fs.writeFileSync(draft, "Plan the trip");
     const requestDownload = vi.fn(() => Promise.resolve());
     const main = await freshMain({
-      fileChecks: {
-        cloudServiceOf: () => "icloud-drive",
-        isDataless: (file) => file === draft,
-        requestDownload,
-      },
-      outputDir,
+      cloudServiceOf: () => "icloud-drive",
+      isDataless: (file) => file === draft,
+      requestDownload,
     });
 
+    const keys = path.join(homedir(), ".ssh");
     expect(
-      main.workspace.placePaths().find(({ id }) => id === "output")?.paths,
-    ).toEqual([outputDir]);
+      main.workspace.systemPlacePaths().find(({ id }) => id === "passwords")
+        ?.paths,
+    ).toContain(keys);
+    expect(main.workspace.isInPasswordsPlace(keys)).toBe(true);
     await expect(main.files.readTextPromptly(draft, 1000)).rejects.toThrow(
       main.files.FileNotAtHand,
     );

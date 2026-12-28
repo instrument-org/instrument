@@ -357,7 +357,9 @@ export interface PlacePaths {
  * asks about first, or one of the places holding every sign-in at once.
  */
 export function isInPasswordsPlace(target: string, home = os.homedir()) {
-  const passwords = placePaths(home).find((place) => place.id === "passwords");
+  const passwords = systemPlacePaths(home).find(
+    (place) => place.id === "passwords",
+  );
   return [
     ...(passwords?.paths ?? []),
     ...(passwords?.closedUnlessAllowed ?? []),
@@ -378,20 +380,37 @@ export function endsAsSignInPlace(target: string): boolean {
   return SIGN_IN_PLACES.some((place) => spelled.endsWith(`/${place}`));
 }
 
-/** Every built-in place this platform has, as paths in `home`. */
+/** Every built-in place this platform has, the workspace's output folder first, as paths in `home`. */
 export function placePaths(
+  home = os.homedir(),
+  platform: NodeJS.Platform = process.platform,
+): PlacePaths[] {
+  return [
+    { id: "output", paths: [inHomeAt(home, outputFolderPath())] },
+    ...systemPlacePaths(home, platform),
+  ];
+}
+
+/**
+ * `placePath`, which is spelled from this account's home, carried over to
+ * `home`, so a check against another home folder lines up.
+ */
+function inHomeAt(home: string, placePath: string): string {
+  return path.join(home, path.relative(os.homedir(), placePath));
+}
+
+/**
+ * The built-in places the computer itself has, which a process that runs no
+ * workspace can ask for too: all of {@link placePaths} but the output folder.
+ */
+export function systemPlacePaths(
   home = os.homedir(),
   platform: NodeJS.Platform = process.platform,
 ): PlacePaths[] {
   const inHome = (...names: string[]) =>
     names.map((name) => path.join(home, name));
   const mac = platform === "darwin";
-  // The fixed places are spelled from this account's home; carried over to
-  // `home` so a check against another home folder lines up.
-  const inOwnHome = (placePath: string) =>
-    path.join(home, path.relative(os.homedir(), placePath));
   const places: PlacePaths[] = [
-    { id: "output", paths: [inOwnHome(outputFolderPath())] },
     { id: "desktop", paths: inHome("Desktop") },
     { id: "documents", paths: inHome("Documents") },
     { id: "downloads", paths: inHome("Downloads") },
@@ -403,7 +422,7 @@ export function placePaths(
   ];
   if (mac) {
     places.push(
-      { id: "icloud", paths: [inOwnHome(iCloudDrivePath())] },
+      { id: "icloud", paths: [inHomeAt(home, iCloudDrivePath())] },
       {
         id: "cloudStorage",
         paths: inHome("Library/CloudStorage", "Dropbox", "Box"),

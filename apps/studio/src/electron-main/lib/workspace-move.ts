@@ -9,7 +9,7 @@ import {
   isDirectorySync,
   mergeEntrySync,
   placeEntrySync,
-  placePaths,
+  systemPlacePaths,
   rewriteStoredPaths,
   removeEntrySync,
   removeIfEmptySync,
@@ -406,7 +406,7 @@ export function checkPlace({
   }
   const warning =
     concern?.reason ??
-    (placePaths(os.homedir()).some(
+    (systemPlacePaths(os.homedir()).some(
       (place) =>
         (place.id === "photos" || place.id === "mediaLibraries") &&
         place.paths.some((placePath) => samePath(target, placePath)),

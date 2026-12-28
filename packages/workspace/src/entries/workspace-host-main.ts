@@ -10,7 +10,6 @@ export {
   type ShellPortGrant,
   type ToWorker,
 } from "../lib/bash-worker/protocol";
-export { setOutputFolderHere } from "../lib/chat/output-folder";
 export {
   chatRecords,
   refuseChatRecordsHere,

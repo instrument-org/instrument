@@ -2,8 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { hasWorkspaceConfig } from "./workspace-config";
-import { workspacePlaces } from "./workspace-places";
+import { hasPlaces, workspacePlaces } from "./workspace-places";
 import { hasReporter, report } from "./reporter";
 
 /**
@@ -72,11 +71,11 @@ export function openWorkspaceDb(
  * The served workspace's database, opened on first use, or none where there
  * is nowhere to keep one (tests and scripts with no `workspaceDbFile`) or
  * opening it failed, which is reported once and leaves it closed for the
- * rest of the process. A launch step that runs before the workspace's config
- * is published names its `file`.
+ * rest of the process. A launch step that runs before the workspace's places
+ * are installed names its `file`.
  */
 function workspaceDb(
-  file: string | undefined = hasWorkspaceConfig()
+  file: string | undefined = hasPlaces()
     ? workspacePlaces().workspaceDbFile
     : undefined,
 ): DatabaseSync | undefined {

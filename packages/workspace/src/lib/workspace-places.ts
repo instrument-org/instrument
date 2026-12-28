@@ -199,6 +199,15 @@ export function installPlaces(places: WorkspacePlaces): void {
   installed = places;
 }
 
+/**
+ * Whether the places are installed, for what answers without them until the
+ * workspace is set up.
+ */
+export function hasPlaces(): boolean {
+  refuseInHost();
+  return installed !== undefined;
+}
+
 /** This process's places; throws `WorkspaceNotStartedError` before `installPlaces`. */
 export function workspacePlaces(): WorkspacePlaces {
   refuseInHost();

@@ -25,8 +25,7 @@ import { pathIsWithin } from "./path-is-within";
 import { isCompleteImage } from "./probe-media";
 import { inWorkspaceFolderChats } from "./record-folders";
 import { exceedsDecodeBudget, measureImage } from "./render-image";
-import { hasWorkspaceConfig } from "./workspace-config";
-import { workspacePlaces } from "./workspace-places";
+import { hasPlaces, workspacePlaces } from "./workspace-places";
 import { inWorkspacePath } from "./workspace-relative-path";
 import { sanitizeFilename } from "./sanitize-filename";
 import { shellPath } from "./shell-path";
@@ -412,7 +411,7 @@ function prepareUploadedFiles({
 function attachedInPlaceStoredPath(
   given: AbsolutePath,
 ): AbsolutePath | InWorkspacePath {
-  if (!hasWorkspaceConfig()) {
+  if (!hasPlaces()) {
     return given;
   }
   return (
@@ -429,7 +428,7 @@ function attachedInPlaceStoredPath(
  * point at where it lies.
  */
 function pastedIntoADraft(given: string): boolean {
-  if (!hasWorkspaceConfig()) {
+  if (!hasPlaces()) {
     return false;
   }
   return pathIsWithin(given, draftsFolderDir(workspacePlaces().rootDir));

@@ -10,8 +10,7 @@ import path from "node:path";
 
 import { FILES_FOLDER_NAME } from "../../constants";
 import { homeFolder, testCopy } from "../test-copy";
-import { hasWorkspaceConfig } from "../workspace-config";
-import { workspacePlaces } from "../workspace-places";
+import { hasPlaces, workspacePlaces } from "../workspace-places";
 
 /** Creates the output folder if it is not there yet, answering whether it made it now. */
 export async function ensureOutputFolder(): Promise<boolean> {
@@ -56,30 +55,18 @@ export function instrumentFolderInDocuments(
     : undefined;
 }
 
-/** The output folder this process names without the workspace's places ({@link setOutputFolderHere}). */
-let outputDirHere: string | undefined;
-
-/**
- * Says where the output folder is in a process with no places to read it
- * from: main, where the workspace runs in its host process.
- */
-export function setOutputFolderHere(dir: string): void {
-  outputDirHere = dir;
-}
-
 /**
  * Where everything Instrument makes lands when nobody said where, created on
  * first use and reached by every chat (see folder-reach.ts), so a task can be
  * handed it like any other folder and the user can find it in the Finder
  * like any other folder: the workspace's own folder once the person picked
  * one, or the folder the app names for a workspace in its own data (the
- * places' `outputDir` in both cases, or {@link setOutputFolderHere}'s), and
- * otherwise {@link instrumentFolderUnchosen}.
+ * places' `outputDir` in both cases), and otherwise
+ * {@link instrumentFolderUnchosen}.
  */
 export function outputFolderPath(): string {
   return (
-    outputDirHere ??
-    (hasWorkspaceConfig() ? workspacePlaces().outputDir : undefined) ??
+    (hasPlaces() ? workspacePlaces().outputDir : undefined) ??
     instrumentFolderUnchosen()
   );
 }

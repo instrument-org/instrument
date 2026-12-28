@@ -1,8 +1,7 @@
 import path from "node:path";
 
 import { type DeviceId } from "../records/device-id";
-import { hasWorkspaceConfig } from "../workspace-config";
-import { workspacePlaces } from "../workspace-places";
+import { hasPlaces, workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { type RecordsCopier } from "./copier-client";
 import { DEVICES_KINDS } from "./device-files";
@@ -84,12 +83,12 @@ export function recordsCopyOf({
     return installed;
   }
   // The host runs no workspace but the one main's copier copies, and until
-  // its start installs that copier it has no config either, so a place read
+  // its start installs that copier it has no places either, so a place read
   // where it is would write the workspace folder beside the copier.
   if (copiesRefused && !installed) {
     throw new Error(REFUSED);
   }
-  if (!hasWorkspaceConfig()) {
+  if (!hasPlaces()) {
     return undefined;
   }
   const places = workspacePlaces();

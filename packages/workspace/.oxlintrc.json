@@ -19,7 +19,7 @@
         "evals/lib/sign-in-ends.ts": 1,
         "evals/lib/stand-in-window.test.ts": 3,
         "evals/lib/stand-in-window.ts": 1,
-        "evals/report.ts": 2,
+        "evals/report.ts": 1,
         "scripts/chat-handoff-report.ts": 1,
         "scripts/clt-shim-audit.ts": 1,
         "scripts/dump-chat-request.ts": 1,
@@ -119,7 +119,6 @@
         "src/lib/chat/open-elsewhere.test.ts": 2,
         "src/lib/chat/open-tabless-page.test.ts": 2,
         "src/lib/chat/open-tabless-page.ts": 3,
-        "src/lib/chat/output-folder.ts": 1,
         "src/lib/chat/person-used-tabs.test.ts": 2,
         "src/lib/chat/person-used-tabs.ts": 1,
         "src/lib/chat/projects.test.ts": 2,
@@ -159,7 +158,6 @@
         "src/lib/follow-agent.test.ts": 2,
         "src/lib/generate-title-from-user-message.test.ts": 4,
         "src/lib/invalid-chat-folders.test.ts": 3,
-        "src/lib/local-records/held-copies.ts": 1,
         "src/lib/memory/move.test.ts": 3,
         "src/lib/memory/store.test.ts": 6,
         "src/lib/memory/store.ts": 2,
@@ -227,7 +225,6 @@
         "src/lib/window-picture.ts": 1,
         "src/lib/working-files.test.ts": 1,
         "src/lib/working-files.ts": 1,
-        "src/lib/workspace-db.ts": 1,
         "src/lib/workspace-fs-layout.test.ts": 6,
         "src/lib/workspace-host/copier-from-main.test.ts": 1,
         "src/lib/workspace-host/host-router.test.ts": 1,
@@ -260,7 +257,6 @@
         "src/lib/workspace-host/start-workspace.ts": 1,
         "src/lib/workspace-places.test.ts": 2,
         "src/lib/write-uploaded-attachments.test.ts": 2,
-        "src/lib/write-uploaded-attachments.ts": 2,
         "src/logic/llm-request-wire.test.ts": 1,
         "src/logic/llm-request.ts": 2,
         "src/logic/server/routes/cdp-task-bridge.test.ts": 1,
@@ -536,9 +532,6 @@
             },
             "src/lib/chat/grants.ts": {
               "setMadeFolderForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
-            },
-            "src/lib/chat/output-folder.ts": {
-              "setOutputFolderHere": "Main, which has no workspace config, names the folder it hands the host."
             },
             "src/lib/chat/turn-originals.ts": {
               "setOriginalForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."

@@ -23,10 +23,8 @@ import {
 import { workDir } from "../src/lib/work-dir";
 import { chatModelURI } from "../src/lib/chat-settings";
 import { getUsageSummary } from "../src/lib/usage-summary";
-import {
-  hasWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../src/lib/workspace-config";
+import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { hasPlaces } from "../src/lib/workspace-places";
 import {
   type AssertionResult,
   type CompletedRun,
@@ -273,7 +271,7 @@ export async function generateReport({
   // as the `run` flow does when the workspace starts. Reporting on a past
   // workspace dir never starts one, so seed it here -- but only when it is absent,
   // so a report generated at the end of a run keeps the workspace's own config.
-  if (!hasWorkspaceConfig()) {
+  if (!hasPlaces()) {
     setWorkspaceConfig(workspaceConfig);
     installReporter(workspaceConfig.captureException);
     installProcessWide({

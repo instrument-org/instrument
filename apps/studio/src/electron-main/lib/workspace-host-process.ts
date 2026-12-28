@@ -1,5 +1,4 @@
 import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
-import { instrumentFolderUnchosen } from "@instrument-org/workspace/launch";
 import {
   fromWireError,
   refuseChatRecordsHere,
@@ -8,7 +7,6 @@ import {
   refuseWorkspacePlacesHere,
   rethrowWireErrors,
   serveMain,
-  setOutputFolderHere,
   stampInboxSeq,
   throwWireErrors,
 } from "@instrument-org/workspace/workspace-host-main";
@@ -44,22 +42,14 @@ import { type HostRun } from "./workspace-host-runs";
  * Readies main for the workspace's host process, before the host is forked:
  * main refuses the chats' records, the workspace's synced stores, its
  * config and its places, which are the host's alone. What main reads itself of the
- * person's files and the output folder, for its drafts and its checks of
- * places, comes from the values it hands the workspace for them.
+ * person's files, for its drafts, it tells of by `fileChecks`.
  */
-export function prepareMainForHostProcess({
-  fileChecks,
-  outputDir,
-}: {
-  fileChecks: FileChecks;
-  outputDir?: string;
-}): void {
+export function prepareMainForHostProcess(fileChecks: FileChecks): void {
   refuseChatRecordsHere();
   refuseHeldStoresHere();
   refuseWorkspaceConfigHere();
   refuseWorkspacePlacesHere();
   installFileChecks(fileChecks);
-  setOutputFolderHere(outputDir ?? instrumentFolderUnchosen());
 }
 
 /**

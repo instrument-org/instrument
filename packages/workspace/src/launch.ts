@@ -95,7 +95,7 @@ export {
   removePartialCopiesSync,
   setAsideSync,
 } from "./lib/move-entry";
-export { placePaths, startupPaths } from "./lib/permissions/places";
+export { startupPaths, systemPlacePaths } from "./lib/permissions/places";
 export {
   movedTo,
   type PathMove,

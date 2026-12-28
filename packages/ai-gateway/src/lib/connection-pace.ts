@@ -8,13 +8,19 @@ import {
   type ServicePace,
 } from "@instrument-org/shared/service-pace";
 
-import { platformRefusalCode } from "./read-platform-refusal";
+import {
+  isAccountRateLimit,
+  platformRefusalCode,
+} from "./read-platform-refusal";
 
 /**
  * Our platform's refusals that end by waiting, by `error.code`, and how long
- * to wait where one names no time. Its other refusals (a spent usage window,
- * which is a 429 too, no plan, a meter out of reach) are for the person or
- * the agent to hear.
+ * to wait where one names no time. `rate-limit-exceeded` is one only when it
+ * says the account's own limit refused the request (`isAccountRateLimit`): a
+ * model throttled by the company behind it can stay so for hours, and says
+ * nothing of any other request. That one and the rest (a spent usage window,
+ * which is a 429 too, no plan, a meter out of reach) are for the caller to
+ * hear.
  */
 const WAITED_OUT = new Map<
   string,
@@ -60,8 +66,8 @@ type WaitingRequest = Pick<PaceRequest, "ahead" | "key" | "signal" | "urgent">;
 /**
  * Sends a request to our own platform, at the pace every such request of this
  * process shares: it waits while the platform admits no more, and is sent
- * again when refused for too many at once or in a minute, so its caller hears
- * neither. Any other answer is the caller's, and `leave` is called once its
+ * again when refused for too many of the account's at once or in a minute, so
+ * its caller hears neither. Any other answer is the caller's, and `leave` is called once its
  * body has ended, since the platform counts a request until then.
  *
  * `send` runs once per try and must send the whole request each time. Rejects
@@ -113,7 +119,10 @@ export async function sendAtPlatformPace({
 
 function platformBusy(headers: Headers, body: string): PaceRefusal | undefined {
   const waited = WAITED_OUT.get(platformRefusalCode(body) ?? "");
-  if (!waited) {
+  if (
+    !waited ||
+    (waited.why === "too-many-lately" && !isAccountRateLimit(body))
+  ) {
     return undefined;
   }
   const waitMs = Math.max(

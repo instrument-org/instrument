@@ -36,15 +36,18 @@ describe("platformWebSearch", () => {
     vi.useRealTimers();
   });
 
-  it.each([["concurrency-limit"], ["rate-limit-exceeded"]])(
-    "waits as long as the platform asks and searches again after %s",
-    async (code) => {
+  it.each([
+    { code: "concurrency-limit" },
+    { code: "rate-limit-exceeded", limitedBy: "account" },
+  ])(
+    "waits as long as the platform asks and searches again after $code",
+    async (error) => {
       vi.useFakeTimers();
       const fetchSpy = vi
         .spyOn(globalThis, "fetch")
         .mockResolvedValueOnce(
           Response.json(
-            { error: { code, message: "Too many" } },
+            { error: { ...error, message: "Too many" } },
             { headers: { "retry-after": "5" }, status: 429 },
           ),
         )
@@ -64,6 +67,28 @@ describe("platformWebSearch", () => {
       expect(noteRefusal).not.toHaveBeenCalled();
     },
   );
+
+  it("fails at once when the search itself is throttled, with no word of the plan", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        Response.json(
+          { error: { code: "rate-limit-exceeded", limitedBy: "model" } },
+          { headers: { "retry-after": "60" }, status: 429 },
+        ),
+      );
+
+    const result = await searchWeb({
+      input: { query: "weather" },
+      sessionId: "ses_1",
+      signal: new AbortController().signal,
+    });
+
+    expect(result).toMatchObject({ errorType: "request-failed", ok: false });
+    expect(result).not.toHaveProperty("refusal");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(noteRefusal).not.toHaveBeenCalled();
+  });
 
   it("tells the app of a search refused for the account's plan", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(

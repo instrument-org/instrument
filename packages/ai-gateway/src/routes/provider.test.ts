@@ -484,6 +484,13 @@ describe("our platform's refusals", () => {
       { headers: { "retry-after": retryAfter }, status },
     );
 
+  /** A `rate-limit-exceeded`, as the platform says whose limit it was. */
+  const throttled = (limitedBy?: "account" | "model") =>
+    Response.json(
+      { error: { code: "rate-limit-exceeded", limitedBy, message: "Not now" } },
+      { headers: { "retry-after": "60" }, status: 429 },
+    );
+
   /** Answers each request in turn, noting the whole of what each one sent. */
   function platform(...answers: (() => Response)[]) {
     const sent: { body: string; path: string }[] = [];
@@ -523,7 +530,7 @@ describe("our platform's refusals", () => {
   it.each([
     ["/responses", "concurrency-limit"],
     ["/chat/completions", "concurrency-limit"],
-    ["/decision", "rate-limit-exceeded"],
+    ["/decision", "concurrency-limit"],
   ])(
     "sends %s again, whole, once %s has been waited out",
     async (path, code) => {
@@ -561,6 +568,52 @@ describe("our platform's refusals", () => {
       expect(sent).toHaveLength(2);
       expect(report).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ code, retryAfterSeconds: 3600, status }),
+      );
+    },
+  );
+
+  it.each(["/responses", "/decision"])(
+    "waits out the account's own limit for a %s, holding the others too",
+    async (path) => {
+      const sent = platform(() => throttled("account"));
+      const report = vi.fn<ReportPlatformRefusal>();
+
+      const answers = [send({ reportPlatformRefusal: report }, { path })];
+      await vi.advanceTimersByTimeAsync(0);
+      answers.push(send({}, { path }));
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(sent).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      for (const answer of await Promise.all(answers)) {
+        expect(answer.status).toBe(200);
+      }
+      expect(sent).toHaveLength(3);
+      expect(report).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["/responses", "model"],
+    ["/decision", "model"],
+    ["/responses", undefined],
+  ] as const)(
+    "passes on at once a %s throttled by %s, holding nobody else",
+    async (path, limitedBy) => {
+      const sent = platform(() => throttled(limitedBy));
+      const report = vi.fn<ReportPlatformRefusal>();
+
+      const response = await send({ reportPlatformRefusal: report }, { path });
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get("retry-after")).toBe("60");
+      expect(await response.json()).toMatchObject({
+        error: { code: "rate-limit-exceeded" },
+      });
+      expect((await send({}, { path })).status).toBe(200);
+      expect(sent).toHaveLength(2);
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: "rate-limit-exceeded" }),
       );
     },
   );

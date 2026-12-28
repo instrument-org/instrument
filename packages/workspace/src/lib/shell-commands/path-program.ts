@@ -5,7 +5,7 @@ import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { ranWithoutSignIn } from "../../model-text/commands/command-sign-in-model-text";
-import { appCommandGate } from "../apps/command-gate";
+import { type AskAppCommandGate } from "../apps/command-gate";
 import {
   type CommandSignIn,
   commandSignIn,
@@ -87,6 +87,14 @@ function programPath(chatId: ChatId, cwd: string) {
   return uvSubprocessEnv({ chatId, cwd: hostPathOf(cwd) }).PATH;
 }
 
+/** The shell a program runs in, and what is asked before it may. */
+interface ProgramShell {
+  askAppCommandGate: AskAppCommandGate;
+  /** The session a program's refusal for one of the person's apps tells what to ask for. */
+  asker?: Asker | undefined;
+  chatId: ChatId;
+}
+
 /**
  * Finds a program on the computer's PATH for a name the shell has no command
  * for, and a program a path names (`./build`, `/usr/bin/sips`), and runs it
@@ -94,16 +102,15 @@ function programPath(chatId: ChatId, cwd: string) {
  * commands have passed on the name, so those keep it.
  */
 export function createPathProgramResolver(
-  chatId: ChatId,
-  /** The session a program's refusal for one of the person's apps tells what to ask for. */
-  asker?: Asker,
+  shell: ProgramShell,
 ): ExternalCommandResolver {
+  const { chatId } = shell;
   return async (name, { cwd }) => {
     if (name.includes("/")) {
       const hostPath = hostPathOf(nodePath.posix.resolve(cwd, name));
       return (await runsNatively(hostPath))
         ? {
-            command: createPathProgramCommand(chatId, name, hostPath, asker),
+            command: createPathProgramCommand(shell, name, hostPath),
             path: shellPath(hostPath),
           }
         : undefined;
@@ -118,7 +125,7 @@ export function createPathProgramResolver(
     const programShellPath = shellPath(hostPath);
     noteFoundProgram(programShellPath);
     return {
-      command: createPathProgramCommand(chatId, name, hostPath, asker),
+      command: createPathProgramCommand(shell, name, hostPath),
       path: programShellPath,
     };
   };
@@ -206,6 +213,7 @@ type SignInRun =
  * program, a copy that gets no sign-in, and a run given one of its own.
  */
 async function signInRun(
+  askAppCommandGate: AskAppCommandGate,
   hostPath: string,
   env: Record<string, string | undefined>,
 ): Promise<SignInRun | undefined> {
@@ -214,7 +222,7 @@ async function signInRun(
     return undefined;
   }
   const program = await programTakingSignIn(signIn, hostPath);
-  const gate = program && (await appCommandGate(signIn.command));
+  const gate = program && (await askAppCommandGate(signIn.command));
   if (!gate) {
     return undefined;
   }
@@ -257,19 +265,18 @@ async function signInRun(
  * as the commands made for an app do.
  */
 function createPathProgramCommand(
-  chatId: ChatId,
+  { askAppCommandGate, asker, chatId }: ProgramShell,
   name: string,
   hostPath: string,
-  asker: Asker | undefined,
 ): Command {
   return defineNativeCommand({ name }, async (args, ctx, run) => {
     // By the program's file name, since a path names it as well as a bare name does.
     const programName = nodePath.posix.basename(name);
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
-    const signedIn = await signInRun(hostPath, env);
+    const signedIn = await signInRun(askAppCommandGate, hostPath, env);
     const gate =
       commandSignIn(programName) === undefined
-        ? await appCommandGate(programName)
+        ? await askAppCommandGate(programName)
         : undefined;
     const waits =
       signedIn?.kind === "refused"

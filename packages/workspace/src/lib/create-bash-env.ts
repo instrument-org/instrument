@@ -21,6 +21,7 @@ import { CHAT_VARIABLE, FOLDER_VARIABLES } from "../constants";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { type StoreId } from "../schemas/store-id";
 import { TOOL_NAMES } from "../tools/name";
+import { appCommandGate, type AskAppCommandGate } from "./apps/command-gate";
 import { bashWorkerEnabled, createRemoteBash } from "./bash-worker/client";
 import { shellPathReady } from "./login-shell-path";
 import { recordSetupTouch } from "./setup-changes";
@@ -477,11 +478,13 @@ const DESCRIBED_COMMANDS: Record<string, string> = {
 
 /**
  * What a custom command is built from: the task, the layout of the shell
- * it runs in, which says what each folder it reaches is, and what answers a
- * script's `instrument` calls.
+ * it runs in, which says what each folder it reaches is, what answers a
+ * script's `instrument` calls, and what says whether an app's command line
+ * may run.
  */
 interface CustomCommandContext {
   answerScript: ChannelAnswer;
+  askAppCommandGate: AskAppCommandGate;
   layout: WorkspaceFsLayout;
   chatId: ChatId;
 }
@@ -1021,6 +1024,7 @@ export async function createBashEnv(
 interface HostShell {
   /** Answers what a script's `instrument` asks, where not the services' own. */
   answerScript?: ChannelAnswer;
+  askAppCommandGate?: undefined;
   /** Read already, for a shell built from another's options. */
   projects?: ShellProjects;
   services: WorkspaceServices;
@@ -1031,6 +1035,8 @@ interface HostShell {
 interface WorkerShell {
   /** Answers what a script's `instrument` asks on the main thread, where credentials are. */
   answerScript: ChannelAnswer;
+  /** Asks the host, whose apps say whether a command line of one may run. */
+  askAppCommandGate: AskAppCommandGate;
   /** The projects as main read them: the worker has no projects store. */
   projects: ShellProjects;
   services?: undefined;
@@ -1051,6 +1057,7 @@ export async function createLocalBashEnv({
   chatId,
   model,
   answerScript,
+  askAppCommandGate: askHost,
   projects: given,
   services,
 }: Omit<BashEnvOptions, "services"> & (HostShell | WorkerShell)) {
@@ -1133,12 +1140,17 @@ export async function createLocalBashEnv({
     services: hostServices,
     sessionId,
   });
+  const askAppCommandGate: AskAppCommandGate =
+    services === undefined
+      ? askHost
+      : (name) => appCommandGate(services.apps, name);
   const nativeCommands = customCommandDefs().map((cmd) =>
     cmd.factory({
       answerScript:
         services === undefined
           ? answerScript
           : (answerScript ?? answerChannel(scopeOf(services))),
+      askAppCommandGate,
       chatId,
       layout,
     }),
@@ -1194,10 +1206,11 @@ export async function createLocalBashEnv({
     }
     return BUNDLED_PROGRAM_COMMANDS.has(name) ? "bundled" : "instrument";
   };
-  const resolvePathProgram = createPathProgramResolver(
+  const resolvePathProgram = createPathProgramResolver({
+    askAppCommandGate,
+    asker: layout.rules.asker,
     chatId,
-    layout.rules.asker,
-  );
+  });
   const bash = new Bash({
     commands: allowedCommands,
     customCommands: [

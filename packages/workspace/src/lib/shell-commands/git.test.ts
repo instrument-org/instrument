@@ -70,11 +70,14 @@ const ctxIn = (cwd: string) =>
     stdin: EMPTY_BYTES,
   });
 
+/** No program here is an app's own command line. */
+const askAppCommandGate = () => Promise.resolve(undefined);
+
 describe("createGitCommand arg policy", () => {
   const chatDir = path.join(MOCK_WORKSPACE_DIRS.chats, "git-policy");
   const { chatId } = createMockChatConfigForDir(chatDir);
   const layout = chatLayout(chatId);
-  const command = createGitCommand({ layout, chatId });
+  const command = createGitCommand({ askAppCommandGate, layout, chatId });
   const mockCtx = ctxIn(layout.chat.shellRoot);
   // The later blocks point the workspace elsewhere as they are collected.
   beforeAll(() => {
@@ -192,6 +195,7 @@ describe("createGitCommand arg policy", () => {
       mkdirSync(path.join(home, "proj"));
       writeFileSync(path.join(home, "notes.txt"), "");
       const homeCommand = createGitCommand({
+        askAppCommandGate,
         chatId,
         layout: {
           ...layout,
@@ -228,6 +232,7 @@ describe("createGitCommand", () => {
   const { chatId: smokeChatId } = createMockChatConfigForDir(dir);
   const smokeLayout = chatLayout(smokeChatId);
   const command = createGitCommand({
+    askAppCommandGate,
     layout: smokeLayout,
     chatId: smokeChatId,
   });
@@ -454,7 +459,11 @@ describe("createGitCommand over folder mounts", () => {
         path: ChatDirSchema.parse(workDir),
       },
     });
-    command = createGitCommand({ layout, chatId: mountedChatId });
+    command = createGitCommand({
+      askAppCommandGate,
+      layout,
+      chatId: mountedChatId,
+    });
     inChat = ctxIn(layout.chat.shellRoot);
     // Seeded with the real binary directly.
     for (const dir of [repoDir, workDir]) {

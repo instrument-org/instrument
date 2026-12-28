@@ -9,7 +9,7 @@ import { type BashEnvOptions, type BashRunner } from "../create-bash-env";
 import { shellProjects } from "../chat/folder-reach";
 import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
-import { appCommandGateHere } from "../apps/command-gate";
+import { appCommandGate, type AskAppCommandGate } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
 import { grantMadeFolder } from "../chat/grants";
 import { keepOriginal } from "../chat/turn-originals";
@@ -87,6 +87,8 @@ interface PendingExec {
   inContext: <R>(callback: () => R) => R;
   /** Answers what a script's `instrument` asks, for the bash call the exec is. */
   answerScript: ChannelAnswer;
+  /** Whether a program the exec starts may run yet. */
+  askAppCommandGate: AskAppCommandGate;
   /** The main-thread shell proxied commands run in, built on first use. */
   mainBash?: Promise<BashRunner>;
   mainBashFactory: () => Promise<BashRunner>;
@@ -231,6 +233,8 @@ export function createRemoteBash(
               options,
               () => (entry.mainBash ??= entry.mainBashFactory()),
             ),
+          askAppCommandGate: (name) =>
+            appCommandGate(options.services.apps, name),
           calls: new Map(),
           commandRuns: currentCommandRuns(),
           inContext: AsyncLocalStorage.snapshot(),
@@ -551,9 +555,10 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "app-command": {
-      const gate = await appCommandGateHere(message.name).catch(
-        () => undefined,
-      );
+      const gate = await instance.pending
+        .get(message.id)
+        ?.askAppCommandGate(message.name)
+        .catch(() => undefined);
       instance.post({
         ...(gate !== undefined && { gate }),
         requestId: message.requestId,

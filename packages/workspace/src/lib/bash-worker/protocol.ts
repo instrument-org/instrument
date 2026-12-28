@@ -138,7 +138,7 @@ export type FromWorker =
     }
   | { chatId: ChatId; requestId: number; type: "venv"; venv: AbsolutePath }
   /** Whether a program is the command line of an app not yet connected, which the host's apps say. */
-  | { name: string; requestId: number; type: "app-command" }
+  | { id: number; name: string; requestId: number; type: "app-command" }
   /** A skill's Python environment, built on the host, which builds each one once. */
   | {
       chatId: ChatId;

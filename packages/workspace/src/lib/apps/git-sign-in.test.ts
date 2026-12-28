@@ -18,10 +18,10 @@ import { createBashEnv } from "../create-bash-env";
 import { gitBinaryPath, gitSubprocessEnv } from "../git";
 import { bwrapAvailable, seatbeltAvailable } from "../native-sandbox";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { appCommandGate } from "./command-gate";
 import { commandSignIn } from "./command-sign-ins";
 import { type AppConnection } from "./connection";
 import { gitSignIn } from "./git-sign-in";
-import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -64,7 +64,7 @@ async function run(command: string) {
 async function connection(status: AppConnection["status"]) {
   await setUpCommand(gh);
   const { manifestHash, slug } = (await loadApp(gh.slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.change(slug, () => ({
+  await services.apps.connections.change(slug, () => ({
     manifestHash,
     status,
     updatedAt: Date.now(),
@@ -101,7 +101,6 @@ beforeEach(async () => {
   ));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
     nativeSandbox: true,
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
@@ -185,7 +184,9 @@ describe("the config git is given", () => {
   async function git(args: string[], input?: string) {
     usePlaces({ nativeSandbox: false });
     await connection("connected");
-    const { config, env } = await gitSignIn();
+    const { config, env } = await gitSignIn((name) =>
+      appCommandGate(services.apps, name),
+    );
     const child = promisify(execFile)(
       gitBinaryPath(),
       [

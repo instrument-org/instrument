@@ -18,7 +18,6 @@ import { updatePermissionSettings } from "../permissions/rules";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { commandSignIn, commandStanding } from "./command-sign-ins";
 import { type AppConnection } from "./connection";
-import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
@@ -66,7 +65,7 @@ async function connection(
 ) {
   await setUpCommand(signIn);
   const { manifestHash, slug } = (await loadApp(signIn.slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.change(slug, () => ({
+  await services.apps.connections.change(slug, () => ({
     manifestHash,
     status,
     updatedAt: Date.now(),
@@ -100,7 +99,6 @@ beforeEach(async () => {
   ));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
     nativeSandbox: true,
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
@@ -274,7 +272,7 @@ describe.skipIf(process.platform === "win32")(
   "connecting a command line",
   () => {
     const status = async () =>
-      (await getWorkspaceConfig().apps.connections.get(gh.slug))?.status;
+      (await services.apps.connections.get(gh.slug))?.status;
 
     it("says who is signed in", async () => {
       expect(await commandStanding(gh)).toEqual({
@@ -299,7 +297,7 @@ describe.skipIf(process.platform === "win32")(
       ).toBe(false);
       expect(await status()).toBe("needs-approval");
 
-      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+      await services.apps.connections.change(slug, () => ({
         approvedManifestHash: manifestHash,
         status: "needs-approval",
         updatedAt: Date.now(),

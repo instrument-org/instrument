@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { type AskAppCommandGate } from "../apps/command-gate";
 import { gitSignIn } from "../apps/git-sign-in";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
@@ -206,9 +207,11 @@ const CONFIG_READ_FLAGS = new Set([
 ]);
 
 export function createGitCommand({
+  askAppCommandGate,
   layout,
   chatId,
 }: {
+  askAppCommandGate: AskAppCommandGate;
   layout: WorkspaceFsLayout;
   chatId: ChatId;
 }) {
@@ -281,7 +284,9 @@ export function createGitCommand({
       );
     }
 
-    const signIn = talksToRemote(args) ? await gitSignIn() : undefined;
+    const signIn = talksToRemote(args)
+      ? await gitSignIn(askAppCommandGate)
+      : undefined;
 
     const ran = await run(
       gitBinaryPath(),

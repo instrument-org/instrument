@@ -24,7 +24,7 @@ import {
 } from "../capabilities/channel";
 import { type ScriptShell } from "../capabilities/context";
 import { createLocalBashEnv } from "../create-bash-env";
-import { type AppCommandGate, setAppCommandGate } from "../apps/command-gate";
+import { type AppCommandGate } from "../apps/command-gate";
 import { setVenvCreator, type VenvError } from "../venv";
 import { setMadeFolderForwarder } from "../chat/grants";
 import { setOriginalForwarder } from "../chat/turn-originals";
@@ -228,14 +228,6 @@ setSubprocessTreeObserver({
     });
   },
 });
-setAppCommandGate(
-  (name) =>
-    new Promise((resolve) => {
-      const requestId = nextAppCommandRequestId++;
-      appCommandRequests.set(requestId, resolve);
-      post({ name, requestId, type: "app-command" });
-    }),
-);
 setVenvCreator(
   (venv, chatId) =>
     new Promise((resolve) => {
@@ -538,6 +530,7 @@ async function runExec({
       projects,
       answerScript: (request, signal, from) =>
         answerOnMain({ from, id, request, signal }),
+      askAppCommandGate: (name) => askAppCommandGateOnMain(id, name),
       standIn: (name) => standIn(id, name),
     });
     const run = () =>
@@ -604,6 +597,15 @@ function answerOnMain({
       request,
       type: "capability",
     });
+  });
+}
+
+/** Whether a program may run yet (`appCommandGate`), which the apps of the exec's services say. */
+function askAppCommandGateOnMain(id: number, name: string) {
+  return new Promise<AppCommandGate | undefined>((resolve) => {
+    const requestId = nextAppCommandRequestId++;
+    appCommandRequests.set(requestId, resolve);
+    post({ id, name, requestId, type: "app-command" });
   });
 }
 

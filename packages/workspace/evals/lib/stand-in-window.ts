@@ -97,6 +97,8 @@ export function createStandInWindow(
     services,
     chrome && { closePage: chrome.remove, makePage: chrome.ensure },
   );
+  /** The websites the case's group shows as it was laid out. */
+  let drawn: ReadonlySet<string> = new Set();
   /** The tab in front: the last one opened, shown or moved in. */
   let front: string | undefined;
   /** The case's tab group, where a page the chat opens lands as the app places it (`placed`). */
@@ -907,10 +909,11 @@ export function createStandInWindow(
      * land in as the app places them. A case with no group and no tabs of
      * its own starts as a new chat does, alone in its group. Given a shared
      * Chrome, each website in the group is a live page there once this
-     * resolves, as a page the person left open beside the chat is.
-     * Returns the websites the group shows, each the tab up on its side.
+     * resolves, as a page the person left open beside the chat is. The
+     * websites the group shows, each the tab up on its side, are drawn from
+     * then (`isDrawn`).
      */
-    async lay(read: LayoutRead | undefined): Promise<string[]> {
+    async lay(read: LayoutRead | undefined): Promise<void> {
       const start = read?.layout ?? (tabs.size === 0 ? CHAT_ALONE : undefined);
       layout = start === undefined ? undefined : structuredClone(start);
       previous = undefined;
@@ -928,13 +931,17 @@ export function createStandInWindow(
         }
       }
       await Promise.all(opening);
-      return (layout?.sides ?? []).flatMap(({ tabs: sideTabs }) => {
-        const up =
-          sideTabs.find((tab) => tab.isUp) ??
-          (sideTabs.length === 1 ? sideTabs[0] : undefined);
-        return up?.kind === "website" && !up.isThisChat ? [up.id] : [];
-      });
+      drawn = new Set(
+        (layout?.sides ?? []).flatMap(({ tabs: sideTabs }) => {
+          const up =
+            sideTabs.find((tab) => tab.isUp) ??
+            (sideTabs.length === 1 ? sideTabs[0] : undefined);
+          return up?.kind === "website" && !up.isThisChat ? [up.id] : [];
+        }),
+      );
     },
+    /** Whether a page is on screen, for what an agent is told only of one that is. */
+    isDrawn: (targetId: string) => drawn.has(targetId),
     /** Lists the other tab groups a case says the window has, none when it names none. */
     listBesides(groups: readonly ListedGroup[] | undefined) {
       besides = structuredClone([...(groups ?? [])]);

@@ -1,13 +1,10 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { joinTabGroups } from "@/shared/window/tab-members";
-import { lastAgentWork } from "@/electron-main/browser-view/agent-work";
 import { noteRestored } from "@/electron-main/browser-view/history-intents";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { browserSessionDir } from "@/electron-main/lib/main-place";
-import { onHostStarted } from "@/electron-main/lib/workspace-host-runs";
-import { isHostRunStarted, postToHost } from "@/electron-main/lib/tell-host";
 import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import { CdpCommandTimeoutError } from "@instrument-org/workspace/browser";
 import {
@@ -200,37 +197,6 @@ export function followTabsWithGuests() {
   })();
 }
 
-/**
- * Tells each run of the workspace's host process, as it starts, every guest
- * main's browser has up but its spares (`listTargets`), to register as it
- * registers one that attaches while it runs (`openTabGuest`): a run hears of
- * no guest that attached before it started otherwise, so those pages would
- * never sleep, be discarded or be closed for memory. With them goes when an
- * agent last worked in each (`lastAgentWork`), so a page one left a moment
- * before the run before ended is kept as long as it would have been.
- */
-export function registerGuestsWithEachRun() {
-  onHostStarted(() => {
-    void getBrowserViewManager()
-      .browser.listTargets()
-      .then((targets) => {
-        const targetIds = targets.flatMap((target) => {
-          const id = parseBrowserTargetId(target.id);
-          return id === null ? [] : [id];
-        });
-        const agentAt = new Map(
-          targetIds.flatMap((id) => {
-            const at = lastAgentWork(id);
-            return at === undefined ? [] : [[id, at] as const];
-          }),
-        );
-        if (targetIds.length > 0 && isHostRunStarted()) {
-          postToHost({ agentAt, targetIds, type: "registerTabGuests" });
-        }
-      });
-  });
-}
-
 /** How a window tab's guest opens: where it goes, and the window that mounts it. */
 interface GuestOpening {
   /** Whether the page may play sound; every guest starts muted. */
@@ -280,11 +246,6 @@ function pageOnItsWay(targetId: BrowserTargetId): () => void {
  * only came up blank.
  *
  * All of it is main's own, whatever the workspace's host process is doing.
- * The host is told of the guest once it has attached (`registerTabGuests`),
- * never of one that failed to, and before main answers anything that waited
- * on the attach, such as an agent's `restore` of the same tab. While no
- * run has started it is told nothing: each run hears of every guest up as it
- * starts (`registerGuestsWithEachRun`).
  */
 export async function openTabGuest(opening: GuestOpening): Promise<void> {
   const { allowSound, host, restoreUrl, targetId, url } = opening;
@@ -300,7 +261,6 @@ export async function openTabGuest(opening: GuestOpening): Promise<void> {
       host,
       url === undefined ? restoreUrl : undefined,
     );
-    postToHost({ targetIds: [targetId], type: "registerTabGuests" });
     if (allowSound === true) {
       manager.allowSound(targetId);
     }

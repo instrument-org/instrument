@@ -25,7 +25,7 @@ import {
  */
 export function createTablessPagesHost(
   /** Read as a page opens or is kept, so the workspace may start after this is made. */
-  services: () => Pick<WorkspaceServices, "browser" | "tabHost" | "workspace">,
+  services: () => Pick<WorkspaceServices, "browser" | "tabHost">,
   {
     closePage = () => Promise.resolve(),
     makePage = () => Promise.resolve(),
@@ -94,8 +94,8 @@ export function createTablessPagesHost(
           onFirstAddress(browser, targetId, () => {
             blank.delete(tabId);
             keep({ chatId: by.chatId, tabId });
-            const { tabHost, workspace } = services();
-            notePageKept({ browser, by, tabHost, tabId, workspace });
+            const { tabHost } = services();
+            notePageKept({ browser, by, tabHost, tabId });
           }),
         );
         return { address: "about:blank" };

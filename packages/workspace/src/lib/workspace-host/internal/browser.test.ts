@@ -14,13 +14,10 @@ import { forgetTab, noteTabCommand } from "../../tab-activity";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 import { createMockServices } from "../../../test/helpers/mock-services";
-import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 
-const workspace = recordingWorkspace();
 const services = {
   browser: createStubBrowserConfig(),
   tabHost: {},
-  workspace,
 };
 
 const noted = vi.hoisted(() => ({
@@ -82,7 +79,6 @@ describe("what main tells the host of the in-app browser", () => {
         {
           by,
           from: page,
-          noTab: true,
           tabId: "tab-b",
           type: "notePageOpenedTab",
           url: "u",
@@ -116,7 +112,6 @@ describe("what main tells the host of the in-app browser", () => {
         ...services,
         by,
         from: page,
-        noTab: true,
         tabId: "tab-b",
         url: "u",
       }),

@@ -44,11 +44,8 @@ import { createAgentBrowserCommand } from "./agent-browser";
 import { installReporter } from "../reporter";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
-import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const apps = createMemoryAppsConfig();
-
-const workspace = recordingWorkspace();
 
 vi.mock("execa");
 // The pages the chat's records count each command as having been on.
@@ -241,7 +238,6 @@ describe("a tab on an HTML file", () => {
       tabHost,
       tabId: popup,
       url: "https://help.example/",
-      workspace,
     });
 
     const result = await run(["click", "@e4"]);
@@ -354,7 +350,6 @@ describe("a task's tab", () => {
       browser,
       from: shop,
       tabHost,
-      workspace,
       tabId: popup,
       url: "https://help.example/",
     });
@@ -386,7 +381,6 @@ describe("a task's tab", () => {
       browser,
       from: shop,
       tabHost,
-      workspace,
       tabId: opened,
       url: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/win.html",
     });

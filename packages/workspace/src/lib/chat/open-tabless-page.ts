@@ -17,12 +17,11 @@ import { actOnTabs } from "./act-on-tabs";
 import { noteOpenedTab } from "./chat-tabs";
 import { chatDownloadsFolder } from "./page-downloads";
 import { closeTabsOverCap } from "./tab-cap";
-import { type Workspace } from "../workspace";
 
 /** What keeps a page as the chat's reads of the in-app browser. */
 type KeepingBrowser = Pick<
   BrowserConfig,
-  "getTargetAddress" | "listTargets" | "personInputAt"
+  "getTargetAddress" | "listTargets" | "pageSight" | "personInputAt"
 >;
 
 /** A page as the agent and the app name it. */
@@ -44,14 +43,12 @@ export async function openTablessPage({
   signal,
   tabHost,
   url,
-  workspace,
   ...by
 }: AgentSession & {
   browser: KeepingBrowser;
   signal?: AbortSignal | undefined;
   tabHost: TabHost;
   url: string;
-  workspace: Workspace;
 }): Promise<OpenedPage | Refused | { download: true }> {
   const tabId = StoreId.newTabId();
   const targetId = browserTargetOf(tabId);
@@ -63,7 +60,7 @@ export async function openTablessPage({
     forgetTab(tabId);
     return opened;
   }
-  await keepAsOpenedBy({ browser, by, tabHost, tabId, workspace });
+  await keepAsOpenedBy({ browser, by, tabHost, tabId });
   return { tabId, targetId };
 }
 
@@ -137,43 +134,27 @@ async function askForPage(
 
 /**
  * Keeps in the workspace what goes with a page the app keeps as the chat's:
- * its clock, that its session is at work in it, and that the session opened
- * it, which closes what puts the chat past the tabs it may keep out of
- * sight.
+ * that its session is at work in it, and that the session opened it, which
+ * closes what puts the chat past the tabs it may keep out of sight.
  */
 async function keepAsOpenedBy({
   browser,
   by,
   tabHost,
   tabId,
-  workspace,
 }: {
   browser: KeepingBrowser;
   by: AgentSession;
   tabHost: Pick<TabHost, "tablessPages" | "tabs">;
   tabId: StoreId.Tab;
-  workspace: Workspace;
 }): Promise<void> {
   const targetId = browserTargetOf(tabId);
-  startPageClock(workspace, targetId);
   // Sending it to a page is this session's work in it.
   noteTabCommand(browser, { tabId, targetId }, by);
   noteBrowserAgentActivity(targetId);
   await noteOpenedTab(by.chatId, targetId, by.sessionId);
   // One more tab out of sight may put the chat past what it may keep.
   void closeTabsOverCap({ browser, chatId: by.chatId, tabHost }).catch(report);
-}
-
-/**
- * Starts the clock of a page with no tab, which lives by the rules a tab's
- * does (`page-lifetime.ts`): it sleeps out of sight, and unloads, which
- * closes a page with no tab, once left alone long enough.
- */
-export function startPageClock(
-  workspace: Workspace,
-  targetId: BrowserTargetId,
-): void {
-  workspace.registerBrowserTarget(targetId);
 }
 
 /** What waits for each blank page to become the chat's (`whenPageKept`). */

@@ -4,12 +4,9 @@ import { type Workspace } from "../../lib/workspace";
 import { type ChatId } from "../../schemas/chat-id";
 
 type Asked =
-  | "acquireBrowserPresence"
   | "addMessage"
   | "createSession"
   | "prepareToTrashChat"
-  | "registerBrowserTarget"
-  | "releaseBrowserPresence"
   | "removeChatBeingTrashed"
   | "runTurn"
   | "stopSessions";
@@ -43,15 +40,12 @@ export function recordingWorkspace({
       onCall({ type, value } as WorkspaceCall);
     };
   const stand = {
-    acquireBrowserPresence: asked("acquireBrowserPresence"),
     addMessage: asked("addMessage"),
     get chatsBeingTrashed() {
       return state.chatsBeingTrashed ?? [];
     },
     createSession: asked("createSession"),
     prepareToTrashChat: asked("prepareToTrashChat"),
-    registerBrowserTarget: asked("registerBrowserTarget"),
-    releaseBrowserPresence: asked("releaseBrowserPresence"),
     removeChatBeingTrashed: asked("removeChatBeingTrashed"),
     runTurn: asked("runTurn"),
     get sessionRefsByChatId() {

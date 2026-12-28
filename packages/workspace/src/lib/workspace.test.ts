@@ -61,14 +61,7 @@ vi.mock(import("../machines/session"), async (importOriginal) => {
   };
 });
 
-// The browser's lifetime and the server, which a test has no use for.
-vi.mock(import("../machines/window-browser"), async (importOriginal) => {
-  const { fromCallback } = await import("xstate");
-  return {
-    ...(await importOriginal()),
-    windowBrowserLogic: fromCallback(() => undefined) as never,
-  };
-});
+// The server, which a test has no use for.
 vi.mock(import("../logic/server"), async (importOriginal) => {
   const { fromCallback } = await import("xstate");
   return {

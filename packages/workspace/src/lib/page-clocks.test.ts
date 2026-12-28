@@ -220,15 +220,8 @@ describe("createPageClocks", () => {
   });
 
   it("keeps a page a person entered something into, asleep, until it loads another document", async () => {
-    const {
-      acquireVisible,
-      closed,
-      edited,
-      lifetime,
-      register,
-      releaseVisible,
-      slept,
-    } = start();
+    const { acquireVisible, closed, edited, register, releaseVisible, slept } =
+      start();
     const page = tab();
     acquireVisible(page);
     register(page);
@@ -238,7 +231,6 @@ describe("createPageClocks", () => {
     await pass(SEEN_TAB_DISCARD_MS * 3);
     expect(closed).toEqual([]);
     expect(slept).toContain(page);
-    expect(lifetime(page)?.unloadsInMs).toBeNull();
 
     edited.delete(page);
     await pass(DISCARD_CHECK_MS);
@@ -250,14 +242,13 @@ describe("createPageClocks", () => {
     const { browser, closed, popups } = guests;
     let level: MemoryLevel = "normal";
     browser.memoryLevel = () => Promise.resolve(level);
-    const { asleep, command, lifetime, register } = start(guests);
+    const { asleep, command, register } = start(guests);
     const page = tab();
     popups.add(page);
     register(page);
     await pass(SEEN_TAB_DISCARD_MS);
     level = "critical";
     await pass(DISCARD_CHECK_MS);
-    expect(lifetime(page)?.unloadsInMs).toBeNull();
 
     // Main wakes it for the command.
     asleep.delete(page);
@@ -451,42 +442,26 @@ describe("createPageClocks", () => {
     });
   });
 
-  describe("lifetime", () => {
-    it("says how long a hidden page has before it is unloaded", async () => {
-      const { lifetime, register } = start();
-      const page = tab();
-      register(page);
-      await pass(ms("5 minutes"));
+  it("says a page is left alone since it left the screen or an agent last worked in it, and drawn while it is", async () => {
+    const { acquireVisible, command, register, releaseVisible, sight } =
+      start();
+    const page = tab();
+    expect(sight(page)).toBeUndefined();
+    register(page);
+    acquireVisible(page);
+    command(page);
+    await pass(ms("5 minutes"));
+    expect(sight(page)).toEqual({ drawn: true });
 
-      expect(lifetime(page)).toEqual({
-        drawn: false,
-        hiddenForMs: ms("5 minutes"),
-        unloadsInMs: UNSEEN_TAB_DISCARD_MS - ms("5 minutes"),
-      });
-    });
+    releaseVisible(page);
+    const hiddenAt = Date.now();
+    await pass(ms("5 minutes"));
+    expect(sight(page)).toEqual({ drawn: false, leftAloneAt: hiddenAt });
 
-    it("counts an agent's recent command as protection", async () => {
-      const { command, lifetime, register } = start();
-      const page = tab();
-      register(page);
-      await pass(UNSEEN_TAB_DISCARD_MS - ms("1 minute"));
-      command(page);
-
-      expect(lifetime(page)?.unloadsInMs).toBe(AGENT_PROTECTION_MS);
-    });
-
-    it("says a drawn page is drawn", () => {
-      const { acquireVisible, lifetime, register } = start();
-      const page = tab();
-      acquireVisible(page);
-      register(page);
-
-      expect(lifetime(page)).toEqual({
-        drawn: true,
-        hiddenForMs: null,
-        unloadsInMs: null,
-      });
-    });
+    command(page);
+    const workedAt = Date.now();
+    await pass(ms("5 minutes"));
+    expect(sight(page)).toEqual({ drawn: false, leftAloneAt: workedAt });
   });
 });
 
@@ -573,7 +548,7 @@ describe("memory pressure", () => {
         "memory pressure low -> critical",
         "page discarded page=oldest reason=memory-critical level=critical state=asleep seen=true hiddenFor=1580s pageTabs=7 guests=4 asleep=2",
         "page discarded page=older reason=memory-critical level=critical state=asleep seen=true hiddenFor=985s pageTabs=7 guests=3 asleep=1",
-        "page restored page=oldest reason=memory-critical discardedFor=20s shown=true pageTabs=7 guests=3 asleep=1",
+        "page restored page=oldest reason=memory-critical discardedFor=20s shown=true pageTabs=7 guests=4 asleep=2",
         "page discarded page=awake reason=memory-critical level=critical state=hidden seen=true hiddenFor=640s pageTabs=7 guests=3 asleep=2",
         "memory pressure critical -> normal",
       ]
@@ -618,9 +593,10 @@ describe("memory pressure", () => {
     await pass(DISCARD_CHECK_MS + 1);
     expect(closedNames()).toEqual(["seen", "unseen"]);
 
-    // Shown again, a page comes back with a fresh guest.
-    acquireVisible(seen);
+    // Shown again, a page comes back with a fresh guest, which the window
+    // draws only once it is up.
     register(seen);
+    acquireVisible(seen);
     releaseVisible(seen);
     level = "normal";
     await pass(LOW_MEMORY_SEEN_TAB_DISCARD_MS + DISCARD_CHECK_MS);
@@ -645,9 +621,9 @@ describe("memory pressure", () => {
         "memory pressure normal -> low",
         "page discarded page=seen reason=memory-low level=low state=asleep seen=true hiddenFor=3720s pageTabs=5 guests=2 asleep=2",
         "page discarded page=unseen reason=memory-low level=low state=asleep seen=false hiddenFor=3720s pageTabs=5 guests=1 asleep=1",
-        "page restored page=seen reason=memory-low discardedFor=0s shown=true pageTabs=5 guests=1 asleep=1",
+        "page restored page=seen reason=memory-low discardedFor=0s shown=true pageTabs=5 guests=2 asleep=2",
         "memory pressure low -> normal",
-        "page restored page=unseen reason=memory-low discardedFor=3660s shown=false pageTabs=5 guests=2 asleep=2",
+        "page restored page=unseen reason=memory-low discardedFor=3660s shown=false pageTabs=5 guests=3 asleep=3",
         "page discarded page=unseen reason=clock-unseen level=normal state=asleep seen=false hiddenFor=14400s pageTabs=5 guests=2 asleep=2",
       ]
     `);

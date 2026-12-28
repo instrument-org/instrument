@@ -15,21 +15,10 @@ import { workingIn } from "./chat-tabs";
 import { type Workspace } from "../workspace";
 
 /**
- * Whether an agent with a turn running right now has driven the tab a page
- * draws: any session of any chat, since every session of a chat drives
- * every tab of it. Only tabs an agent sent commands are read, so it costs
- * nothing while none has.
- */
-export function isDrivenByWorkingAgent(
-  workspace: Workspace,
-  targetId: BrowserTargetId,
-): boolean {
-  return workingIn(workspace, tabOfPage(targetId)).length > 0;
-}
-
-/**
- * The pages drawing a tab an agent with a turn running right now has driven
- * (`isDrivenByWorkingAgent`), in the order of their ids.
+ * The pages drawing a tab an agent with a turn running right now has driven,
+ * in the order of their ids: any session of any chat, since every session of
+ * a chat drives every tab of it. Only tabs an agent sent commands are read,
+ * so it costs nothing while none has.
  */
 export function pagesWorkedIn(workspace: Workspace): BrowserTargetId[] {
   // A session may have acted in many tabs, and the answer is worked out at

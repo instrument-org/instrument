@@ -442,8 +442,6 @@ async function targetsOf({ id, session }: Made): Promise<unknown> {
     clientWs: socket,
     sessionId: session,
     tabHost,
-    workspace,
-    workspaceRef: { send: () => undefined },
   });
   const ask = JSON.stringify({ id: 1, method: "Target.getTargets" });
   for (const listener of heard) {

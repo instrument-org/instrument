@@ -1,4 +1,3 @@
-import { tabLifetime } from "../../machines/window-browser";
 import { lastBrowserAgentActivity } from "../browser-agent-activity";
 import { type ChatId } from "../../schemas/chat-id";
 import {
@@ -10,7 +9,11 @@ import { getChatState, updateChatState } from "../chat-record";
 import { chatDir, resolveChat, sessionOfChat } from "../record-folders";
 import { actsIn, forgetTab, pageOfTab } from "../tab-activity";
 import { type TabHost } from "../tab-host";
-import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
+import {
+  type BrowserConfig,
+  type BrowserTargetId,
+  parseBrowserTargetId,
+} from "../../types";
 import {
   type ChatPageTab,
   type ChatTabs,
@@ -21,6 +24,11 @@ import {
 } from "./chat-tabs";
 import { liveTabTitles, tabPage } from "./tab-page";
 import { actOnTabs } from "./act-on-tabs";
+
+/** A chat's tabs and the pages they show, with whether each is on screen. */
+export type SeenTabsOptions = ChatTabsOptions & {
+  browser: Pick<BrowserConfig, "pageSight">;
+};
 
 /**
  * Closes the tabs a chat's agents opened that are out of sight past
@@ -41,7 +49,7 @@ export async function closeTabsOverCap({
   browser,
   chatId,
   tabHost,
-}: ChatTabsOptions): Promise<void> {
+}: SeenTabsOptions): Promise<void> {
   await inTurn(chatId, async () => {
     const { openedTabs: kept } = await getChatState(chatDir(chatId));
     if (kept.length <= CHAT_HIDDEN_TAB_CAP) {
@@ -52,9 +60,12 @@ export async function closeTabsOverCap({
     const openedTabs = await nameOpenedTabs(chatId, kept, listed);
     const hidden = openedTabs
       .filter((tab) => isListed(listed, tab))
-      .filter((tab) => isUnused(tab, window))
-      .map((tab) => ({ aloneForMs: aloneForMs(pageOf(listed, tab.id)), tab }))
-      .toSorted((a, b) => b.aloneForMs - a.aloneForMs);
+      .filter((tab) => isUnused(browser, tab, window))
+      .map((tab) => ({
+        leftAloneAt: leftAloneAt(browser, pageOf(listed, tab.id)),
+        tab,
+      }))
+      .toSorted((a, b) => a.leftAloneAt - b.leftAloneAt);
     const over = hidden
       .slice(0, Math.max(0, hidden.length - CHAT_HIDDEN_TAB_CAP))
       .map(({ tab }) => tab);
@@ -118,7 +129,7 @@ export function closeChatTabs({
   chatId,
   tabHost,
   trashed,
-}: ChatTabsOptions & { trashed: boolean }): {
+}: SeenTabsOptions & { trashed: boolean }): {
   closed: Promise<number>;
   done: Promise<void>;
 } {
@@ -138,7 +149,7 @@ export function closeChatTabs({
     const gone = openedTabs.filter((tab) => isGone(window, tab));
     const closing = openedTabs
       .filter((tab) => !isGone(window, tab))
-      .filter((tab) => trashed || isUnused(tab, window));
+      .filter((tab) => trashed || isUnused(browser, tab, window));
     if (closing.length === 0 && gone.length === 0) {
       count(0);
       return;
@@ -169,24 +180,34 @@ export function closeChatTabs({
 }
 
 /**
- * How long a tab has been out of sight with no agent's command, by the page
- * drawing it, or forever for one whose page is unloaded.
+ * Since when a tab has been out of sight with no agent's command, by the page
+ * drawing it, or since ever for one whose page is unloaded. The commands of
+ * this run are its own to know, as main's word of one may be on its way.
  */
-function aloneForMs(id: BrowserTargetId): number {
-  const hiddenForMs = tabLifetime(id)?.hiddenForMs ?? Number.POSITIVE_INFINITY;
-  const agentAt = lastBrowserAgentActivity(id);
-  return agentAt === undefined
-    ? hiddenForMs
-    : Math.min(hiddenForMs, Date.now() - agentAt);
+function leftAloneAt(
+  browser: Pick<BrowserConfig, "pageSight">,
+  id: BrowserTargetId,
+): number {
+  const sight = browser.pageSight(id);
+  return Math.max(
+    sight === undefined || sight.drawn
+      ? Number.NEGATIVE_INFINITY
+      : sight.leftAloneAt,
+    lastBrowserAgentActivity(id) ?? Number.NEGATIVE_INFINITY,
+  );
 }
 
 /**
  * Whether a tab is one the person never used, and not on screen: by its
  * page, or for a tab on a file no page draws, by the window's layout.
  */
-function isUnused(tab: OpenedTab, window: ChatTabs | undefined): boolean {
+function isUnused(
+  browser: Pick<BrowserConfig, "pageSight">,
+  tab: OpenedTab,
+  window: ChatTabs | undefined,
+): boolean {
   const drawn =
-    tabLifetime(pageOf(window?.pages, tab.id))?.drawn ??
+    browser.pageSight(pageOf(window?.pages, tab.id))?.drawn ??
     window?.onScreen.has(openedTabId(window.pages, tab.id));
   return tab.usedByPerson !== true && drawn !== true;
 }

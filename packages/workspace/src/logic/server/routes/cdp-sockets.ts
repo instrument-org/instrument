@@ -7,10 +7,8 @@ import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { type BrowserConfig } from "../../../types";
 import { parseCdpBridgePath } from "../cdp-bridge-path";
-import { type WorkspaceServerParentRef } from "../types";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
 import { type TabHost } from "../../../lib/tab-host";
-import { type Workspace } from "../../../lib/workspace";
 
 /**
  * Routes an agent's CDP connection by its path to the browser of the session
@@ -24,14 +22,10 @@ export function setupCdpWebSocketBridge({
   browser,
   server,
   tabHost,
-  workspace,
-  workspaceRef,
 }: {
   browser: BrowserConfig;
   server: ServerType;
   tabHost: TabHost;
-  workspace: Workspace;
-  workspaceRef: WorkspaceServerParentRef;
 }) {
   const wss = new WebSocketServer({ noServer: true });
 
@@ -58,8 +52,6 @@ export function setupCdpWebSocketBridge({
         clientWs,
         sessionId: sessionId.data,
         tabHost,
-        workspace,
-        workspaceRef,
       });
     });
   });

@@ -4,7 +4,6 @@ import {
 } from "@instrument-org/shared";
 
 import { narrowPageZoomedModelNote } from "../../model-text/notes/browser-status-model-text";
-import { tabLifetime } from "../../machines/window-browser";
 import { type StoreId } from "../../schemas/store-id";
 import { type BrowserConfig, type PageLayout } from "../../types";
 import { pageOfTab, tabsActedInBy } from "../tab-activity";
@@ -23,16 +22,17 @@ export async function zoomOutNarrowPage({
   browser,
   sessionId,
 }: {
-  browser: Pick<BrowserConfig, "pageLayout" | "zoomOutForAgent">;
+  browser: Pick<BrowserConfig, "pageLayout" | "pageSight" | "zoomOutForAgent">;
   sessionId: StoreId.Session;
 }): Promise<string | undefined> {
   const [tab] = tabsActedInBy(sessionId);
   const targetId = tab === undefined ? undefined : pageOfTab(tab);
-  const lifetime = targetId === undefined ? undefined : tabLifetime(targetId);
+  const sight =
+    targetId === undefined ? undefined : browser.pageSight(targetId);
   if (
     tab === undefined ||
     targetId === undefined ||
-    lifetime === undefined ||
+    sight === undefined ||
     browser.pageLayout === undefined ||
     browser.zoomOutForAgent === undefined
   ) {
@@ -41,7 +41,7 @@ export async function zoomOutNarrowPage({
   const layout = await browser.pageLayout(targetId).catch(() => undefined);
   if (
     layout === undefined ||
-    !(lifetime.drawn ? zoomsOutReadably(layout) : narrowAtFullSize(layout))
+    !(sight.drawn ? zoomsOutReadably(layout) : narrowAtFullSize(layout))
   ) {
     return undefined;
   }
@@ -51,7 +51,7 @@ export async function zoomOutNarrowPage({
   return zoomed === undefined
     ? undefined
     : narrowPageZoomedModelNote({
-        onScreen: lifetime.drawn,
+        onScreen: sight.drawn,
         tab,
         width,
         zoom: zoomed,

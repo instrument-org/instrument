@@ -16,7 +16,6 @@ import {
 import { liveTabTitles, tabPage } from "./chat/tab-page";
 import { getChatState } from "./chat-record";
 import { chatDir } from "./record-folders";
-import { tabLifetime } from "../machines/window-browser";
 import { report } from "./reporter";
 import { listChildTasks } from "./chat/children";
 import { isWorking } from "./chat/activity";
@@ -201,15 +200,15 @@ async function chatTabsStatus({
  * unloads is left out, since it changes with every minute that passes.
  */
 function tabStanding(
-  browser: Pick<BrowserConfig, "guestCost" | "isGuestAsleep">,
+  browser: Pick<BrowserConfig, "guestCost" | "isGuestAsleep" | "pageSight">,
   targetId: BrowserTargetId,
   listed: ChatPageTab[] | undefined,
 ) {
-  const life = tabLifetime(targetId);
+  const sight = browser.pageSight(targetId);
   const cost = browser.guestCost(targetId);
   const cpu = cost ? Math.round(cost.cpuPercent / 10) * 10 : 0;
   return {
-    ...(life ? { onScreen: life.drawn } : {}),
+    ...(sight ? { onScreen: sight.drawn } : {}),
     ...(browser.isGuestAsleep(targetId) ? { asleep: true } : {}),
     ...(cost
       ? { memoryMb: Math.max(100, Math.round(cost.memoryBytes / 1e8) * 100) }

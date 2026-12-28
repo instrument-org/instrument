@@ -33,7 +33,7 @@ export const CRITICAL_AVAILABLE_BYTES = 400 * 1024 * 1024;
  * memory, since a share low enough to matter on 8 GB is several gigabytes
  * free on 64.
  *
- * A reading that fails rejects, and the window browser keeps the last level.
+ * A reading that fails rejects, and the page clocks keep the last level.
  *
  * In a development build, `INSTRUMENT_MEMORY_LEVEL_FILE` names a file whose
  * text (`normal`, `low` or `critical`) is read in place of the system's, so a

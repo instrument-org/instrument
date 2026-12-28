@@ -29,19 +29,19 @@ export const browserInbox = {
     { by, tabId }: { by: AgentSession; tabId: StoreId.Tab },
     { services }: WorkspaceRPCContext,
   ) => {
-    const { browser, tabHost, workspace } = services;
-    notePageKept({ browser, by, tabHost, tabId, workspace });
+    const { browser, tabHost } = services;
+    notePageKept({ browser, by, tabHost, tabId });
   },
   /** A page asked for a window of its own, opened as the tab `tabId` (`notePageOpenedTab`). */
   notePageOpenedTab: (
     opened: Pick<
       Parameters<typeof notePageOpenedTab>[0],
-      "by" | "from" | "noTab" | "tabId" | "url"
+      "by" | "from" | "tabId" | "url"
     >,
     { services }: WorkspaceRPCContext,
   ) => {
-    const { browser, tabHost, workspace } = services;
-    notePageOpenedTab({ ...opened, browser, tabHost, workspace });
+    const { browser, tabHost } = services;
+    notePageOpenedTab({ ...opened, browser, tabHost });
   },
   /** A picker the page was refused while an agent drove it (`notePageRefusedPicker`). */
   notePageRefusedPicker: ({

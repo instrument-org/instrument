@@ -33,6 +33,7 @@ import {
   type LeftOnPage,
   noteLeftOnPage,
   noteSetting,
+  type PageReads,
   undoLeftOnPage,
   USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/browser";
@@ -358,9 +359,18 @@ export type PopupPlace = (popup: {
   url: string;
 }) => void;
 
-/** Making a page's guest, and ending it. */
+/** Making a page's guest, putting it to sleep, and ending it. */
 interface GuestsMade {
   closeTarget: (targetId: BrowserTargetId) => Promise<void>;
+  /** Closes a tab's guest while its tab stays, to come back as it is next shown. A page a window shows is kept. */
+  discardTarget: (targetId: BrowserTargetId) => Promise<void>;
+  /**
+   * Stops a guest drawing while no slot shows it: no frames, no animation
+   * frames, throttled timers, its page kept as it is. The next command sent to
+   * it, or the window showing it, wakes it. Ignored for a guest the window
+   * shows, in HTML full screen, or busy (`isGuestBusy`).
+   */
+  sleepGuest: (targetId: BrowserTargetId) => void;
   createTarget: (
     targetId: BrowserTargetId,
     partitionDir: AbsolutePath,
@@ -377,6 +387,9 @@ interface GuestsMade {
     restoreUrl?: string,
   ) => Promise<void>;
 }
+
+/** What an agent reaches of the browser. Which pages a window draws is the page clocks' to say (`page-clocks.ts`). */
+type AgentsBrowser = Omit<BrowserConfig, "pageSight">;
 
 export interface BrowserViewManager {
   // Register the `<webview>` attach lifecycle on a window's webContents.
@@ -414,8 +427,9 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   // What an agent reaches of the browser, and what only main does with it:
-  // it makes each page's guest and ends it.
-  browser: GuestsMade & BrowserConfig;
+  // it makes each page's guest, reads what keeps it, puts it to sleep and
+  // ends it.
+  browser: AgentsBrowser & GuestsMade & PageReads;
   // Sends a guest to an address on the app's own behalf: a page the person
   // opened, or one brought back to where its tab was. Unlike
   // `browser.sendCommand`, it does not count as an agent working in the
@@ -428,7 +442,7 @@ export interface BrowserViewManager {
   // events stop, the pages it confined to an agent's folders are let go of,
   // and each page it sent commands to is put back as the CDP bridge puts one
   // back when its agent leaves.
-  browserOverLink: (closed: AbortSignal) => BrowserConfig;
+  browserOverLink: (closed: AbortSignal) => AgentsBrowser;
   // Every target a guest is kept for, a spare's included: each one
   // `browser.getTargetMeta` answers for.
   targetIds: () => BrowserTargetId[];
@@ -2908,7 +2922,7 @@ function createBrowserViewManager(): BrowserViewManager {
     saveHistoriesLater();
     const entry = entries.get(targetId);
     // Beside the sleep and wake lines, so a tab unloaded while hidden
-    // (`window-browser.ts`) is told apart in the log from one asleep.
+    // (`page-clocks.ts`) is told apart in the log from one asleep.
     log.info(
       `guest closed targetId=${targetId} asleep=${String(entry?.asleep ?? false)}`,
     );
@@ -3211,7 +3225,7 @@ function createBrowserViewManager(): BrowserViewManager {
     },
   };
 
-  function browserOverLink(closed: AbortSignal): BrowserConfig {
+  function browserOverLink(closed: AbortSignal): AgentsBrowser {
     // What the link started on each page that outlives its calls.
     const confined = new Set<BrowserTargetId>();
     // The holds the link took on each page for a capture in pieces.
@@ -3304,7 +3318,6 @@ function createBrowserViewManager(): BrowserViewManager {
       },
       contentBlocking: (targets, blocking) =>
         answered(browser.contentBlocking(targets, blocking)),
-      discardTarget: (targetId) => answered(browser.discardTarget(targetId)),
       events: (targetId, signal, options) =>
         browser.events(targetId, AbortSignal.any([signal, closed]), options),
       sendCommand: ((

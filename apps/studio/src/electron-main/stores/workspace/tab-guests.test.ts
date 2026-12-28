@@ -135,22 +135,7 @@ const captured = vi.hoisted(() => vi.fn());
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: captured,
 }));
-/** The host process as main reaches it. */
-const host = vi.hoisted(() => ({ postToHost: vi.fn(), started: false }));
-const runs = vi.hoisted(() => ({ started: new Set<() => void>() }));
-vi.mock("@/electron-main/lib/workspace-host-runs", () => ({
-  onHostStarted: (listener: () => void) => {
-    runs.started.add(listener);
-    return () => runs.started.delete(listener);
-  },
-}));
-vi.mock("@/electron-main/lib/tell-host", () => ({
-  isHostRunStarted: () => host.started,
-  postToHost: host.postToHost,
-}));
 
-const { lastAgentWork, noteAgentWork } =
-  await import("@/electron-main/browser-view/agent-work");
 const {
   guestArrived,
   guestsToEnd,
@@ -158,7 +143,6 @@ const {
   makeTabGuest,
   NO_TAB_GUESTS,
   openTabGuest,
-  registerGuestsWithEachRun,
 } = await import("./tab-guests");
 
 const open = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF");
@@ -292,7 +276,6 @@ const settled = () => new Promise(setImmediate);
 const loads = () => manager.loadPage.mock.calls.map(([, url]) => url);
 
 beforeEach(() => {
-  host.started = true;
   manager.guests.clear();
   manager.kept.clear();
   manager.popups.clear();
@@ -366,12 +349,11 @@ describe("openTabGuest", () => {
     expect(loads()).toEqual([]);
   });
 
-  it("tells the host nothing of a guest that failed to attach, and fails", async () => {
+  it("fails where the guest never attached, loading nothing", async () => {
     const opened = openTabGuest({ targetId, url: PAGE.asked });
     manager.guests.get(targetId)?.failed(new Error("attach timed out"));
 
     await expect(opened).rejects.toThrow("attach timed out");
-    expect(host.postToHost).not.toHaveBeenCalled();
     expect(loads()).toEqual([]);
   });
 
@@ -404,13 +386,15 @@ describe("openTabGuest", () => {
 });
 
 describe("makeTabGuest", () => {
-  it("makes one page for a let-go tab an agent asks for at the same moment, with its window and history, and has told the host of it by the agent's answer", async () => {
+  it("makes one page for a let-go tab an agent asks for at the same moment, with its window and history", async () => {
     manager.kept.add(targetId);
     makeTabGuest({ id: open, restoreUrl: PAGE.kept }, 7);
     // The agent's own ask for the page, right after its restore is answered.
-    const toldByAnswer = manager.browser
-      .createTarget(targetId, "/machine/browser/session", undefined)
-      .then(() => host.postToHost.mock.calls.length);
+    const asked = manager.browser.createTarget(
+      targetId,
+      "/machine/browser/session",
+      undefined,
+    );
 
     expect(manager.browser.createTarget.mock.calls[0]).toEqual([
       targetId,
@@ -419,22 +403,15 @@ describe("makeTabGuest", () => {
       PAGE.kept,
     ]);
     expect(manager.guests.size).toBe(1);
-    await settled();
-    expect(host.postToHost).not.toHaveBeenCalled();
 
     manager.attach(targetId);
-    expect(await toldByAnswer).toBe(1);
-    expect(host.postToHost).toHaveBeenCalledWith({
-      targetIds: [targetId],
-      type: "registerTabGuests",
-    });
+    await asked;
     await settled();
     expect(manager.guests.get(targetId)?.address).toBe(PAGE.kept);
     expect(loads()).toEqual([]);
   });
 
-  it("opens the page with no run of the host started", async () => {
-    host.started = false;
+  it("opens the page at its address, with its sound allowed", async () => {
     makeTabGuest({ allowSound: true, id: open, url: PAGE.asked }, 7);
     manager.attach(targetId);
     await settled();
@@ -466,29 +443,5 @@ describe("makeTabGuest", () => {
     manager.arrive(targetId, PAGE.asked);
     await arrived;
     expect(isArrived).toBe(true);
-  });
-});
-
-describe("registerGuestsWithEachRun", () => {
-  it("tells each run that starts every guest up but the spares, one that attached while none ran included, and when an agent last worked in it", async () => {
-    registerGuestsWithEachRun();
-    noteAgentWork(targetId);
-    const workedAt = lastAgentWork(targetId);
-    host.started = false;
-    makeTabGuest({ id: open, url: PAGE.asked }, 7);
-    manager.attach(targetId);
-    await settled();
-    host.postToHost.mockClear();
-
-    host.started = true;
-    for (const started of runs.started) {
-      started();
-    }
-    await settled();
-    expect(host.postToHost).toHaveBeenCalledExactlyOnceWith({
-      agentAt: new Map([[targetId, workedAt]]),
-      targetIds: [targetId],
-      type: "registerTabGuests",
-    });
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -17,14 +17,6 @@ const CHAT = ChatIdSchema.parse("2026-12-02-narrow");
 
 /** The pages on screen. */
 let drawn = new Set<BrowserTargetId>();
-
-vi.mock("../../machines/window-browser", () => ({
-  tabLifetime: (targetId: BrowserTargetId) => ({
-    drawn: drawn.has(targetId),
-    hiddenForMs: null,
-    unloadsInMs: null,
-  }),
-}));
 
 afterEach(() => {
   drawn = new Set();
@@ -51,6 +43,10 @@ function driven({ onScreen = true } = {}) {
       await zoomOutNarrowPage({
         browser: {
           pageLayout: () => Promise.resolve(page.layout),
+          pageSight: (targetId) =>
+            drawn.has(targetId)
+              ? { drawn: true }
+              : { drawn: false, leftAloneAt: 0 },
           zoomOutForAgent: () => {
             page.zoomedTo.push(0.8);
             return Promise.resolve(0.8);

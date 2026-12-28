@@ -30,8 +30,8 @@ ref`.
 So refs had an effective 30s TTL tied to the daemon idle timeout. Nothing
 documents this: both our skill and the upstream README say refs only go stale
 "after navigation or a DOM change," so a slow agent re-snapshots and re-fails
-without understanding why. The **view** survives (the workspace discards
-a guest on clocks of an hour or more, `window-browser.ts`), which is why re-snapshot keeps
+without understanding why. The **view** survives (the app discards
+a guest on clocks of an hour or more, `page-lifetime.ts`), which is why re-snapshot keeps
 re-finding the element while the click keeps failing.
 
 ## Why it surfaced now

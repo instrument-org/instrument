@@ -147,7 +147,6 @@ const ONE_OF_EACH = {
   },
   notePersonUsedTab: { targetId: page, type: "notePersonUsedTab" },
   programSearchPath: { path: "/runtime/bin", type: "programSearchPath" },
-  registerTabGuests: { targetIds: [page], type: "registerTabGuests" },
   scheduledChatsResume: { type: "scheduledChatsResume" },
   setWorkspaceInFront: { front: true, type: "setWorkspaceInFront" },
   videoProviderConnected: { type: "videoProviderConnected" },

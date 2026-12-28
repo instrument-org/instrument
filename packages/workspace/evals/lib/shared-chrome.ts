@@ -514,7 +514,6 @@ export async function launchSharedChrome(
     },
     browser: (base) => ({
       ...base,
-      discardTarget: (targetId) => remove(targetId),
       getTargetAddress: (targetId) => pages.get(targetId)?.url,
       getTargetMeta: (targetId) =>
         pages.has(targetId) ? { partitionDir } : null,

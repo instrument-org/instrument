@@ -1,9 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { type TabLifetime } from "../page-clocks";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { CHAT_HIDDEN_TAB_CAP, type OpenedTab } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";
@@ -12,14 +11,14 @@ import {
   createMockChatConfigForDir,
   createStubBrowserConfig,
 } from "../../test/helpers/mock-chat-config";
-import { type BrowserTargetId, browserTargetOf } from "../../types";
+import { browserTargetOf, type PageSight } from "../../types";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { getChatState, setChatState } from "../chat-record";
 import { chatDir } from "../record-folders";
 import { type TabHost } from "../tab-host";
 import { closeChatTabs, closeTabsOverCap } from "./tab-cap";
 
-const lifetimes = vi.hoisted(() => new Map<string, TabLifetime>());
+const sights = new Map<string, PageSight>();
 const closes: string[] = [];
 /** The tabs the window lists for the chat; undefined for no window to ask. */
 const listed = {
@@ -36,10 +35,6 @@ const listed = {
   elsewhere: [] as string[],
 };
 
-vi.mock(import("../../machines/window-browser"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  tabLifetime: (targetId: BrowserTargetId) => lifetimes.get(targetId),
-}));
 const tabHost: TabHost = {
   tabs: tabsAnswering(({ action }) => {
     if (action.kind === "close") {
@@ -115,13 +110,16 @@ const tabHost: TabHost = {
     return { refused: "the window did not answer." };
   }),
 };
-const browser = createStubBrowserConfig();
+const browser = {
+  ...createStubBrowserConfig(),
+  pageSight: (targetId: string) => sights.get(targetId),
+};
 
 let chatId: ChatId;
 let root: string;
 
 beforeEach(async () => {
-  lifetimes.clear();
+  sights.clear();
   closes.length = 0;
   listed.ids = undefined;
   listed.inNoGroup = false;
@@ -144,14 +142,15 @@ const overCap = () => closeTabsOverCap({ browser, chatId, tabHost });
 const closeAll = (options: { trashed: boolean }) =>
   closeChatTabs({ browser, chatId, tabHost, ...options });
 
+const hiddenFor = (minutes: number): PageSight => ({
+  drawn: false,
+  leftAloneAt: Date.now() - minutes * 60_000,
+});
+
 /** A tab an agent opened, out of sight for `minutes`, or on screen with none. */
 function openedTab(minutes: null | number, used = false): OpenedTab {
   const id = browserTargetOf(StoreId.newTabId());
-  lifetimes.set(id, {
-    drawn: minutes === null,
-    hiddenForMs: minutes === null ? null : minutes * 60_000,
-    unloadsInMs: minutes === null ? null : 0,
-  });
+  sights.set(id, minutes === null ? { drawn: true } : hiddenFor(minutes));
   return used ? { id, usedByPerson: true } : { id };
 }
 
@@ -180,7 +179,7 @@ const closePaths = [
     closesUsed: false,
     path: "hidden-tab cap",
     run: async (tab: OpenedTab) => {
-      lifetimes.set(tab.id, { drawn: false, hiddenForMs: 9e9, unloadsInMs: 0 });
+      sights.set(tab.id, hiddenFor(150_000));
       await setChatState(chatDir(chatId), {
         openedTabs: [
           ...Array.from({ length: CHAT_HIDDEN_TAB_CAP }, (_, i) =>
@@ -403,8 +402,8 @@ describe("a tab on an HTML file whose page changed", () => {
   function walked(minutes: number) {
     const tab = openedTab(minutes);
     const next = browserTargetOf(StoreId.newTabId());
-    lifetimes.set(next, lifetimes.get(tab.id)!);
-    lifetimes.delete(tab.id);
+    sights.set(next, sights.get(tab.id)!);
+    sights.delete(tab.id);
     listed.drawnFor.set(next, tab.id);
     return { next, tab };
   }
@@ -427,7 +426,7 @@ describe("a tab on an HTML file whose page changed", () => {
 
   it("is kept while it shows a file no page draws", async () => {
     const tab = openedTab(500);
-    lifetimes.delete(tab.id);
+    sights.delete(tab.id);
     const others = Array.from({ length: CHAT_HIDDEN_TAB_CAP }, (_, i) =>
       openedTab(i + 1000),
     );
@@ -451,11 +450,7 @@ describe("a tab on an HTML file whose page changed", () => {
     "is closed as the chat is archived or trashed by its new page being on screen or not: %o",
     async ({ closed, onScreen, trashed }) => {
       const { next, tab } = walked(5);
-      lifetimes.set(next, {
-        drawn: onScreen,
-        hiddenForMs: onScreen ? null : 5 * 60_000,
-        unloadsInMs: null,
-      });
+      sights.set(next, onScreen ? { drawn: true } : hiddenFor(5));
       listed.ids = [next];
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
@@ -467,7 +462,7 @@ describe("a tab on an HTML file whose page changed", () => {
 
   it("is left open as the chat is archived while it is on screen showing a file no page draws", async () => {
     const tab = openedTab(5);
-    lifetimes.delete(tab.id);
+    sights.delete(tab.id);
     listed.ids = [];
     listed.pageless = [tab.id];
     listed.up.add(tab.id);

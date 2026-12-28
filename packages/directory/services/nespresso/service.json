@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nespresso.com/us/en/",
-  "signIn": "https://www.nespresso.com/us/en/myaccount",
+  "signIn": "https://www.nespresso.com/us/en/secure/login",
   "category": "shopping",
   "tier": "listed",
   "examples": [

@@ -93,7 +93,7 @@
   {
     "id": 6,
     "question": "How do I make just this one website bigger without making the whole app bigger?",
-    "answer": "The page's ⋮ (More actions) menu at the right end of its toolbar, Zoom − / +. (Keyboard ⌘+ / ⌘- with the page in focus also acceptable.) Settings › General › Zoom is the whole app and is the wrong answer.",
+    "answer": "The page's ⋮ (More actions) menu at the right end of its toolbar, Zoom − / +. (Keyboard ⌘+ / ⌘- with the page in focus also acceptable.) Settings › General › Text size is the whole app and is the wrong answer.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/browser-page-menu.tsx",
@@ -604,7 +604,7 @@
   {
     "id": 39,
     "question": "Can I make one website bigger and have it stay that size next time I visit?",
-    "answer": "Yes: zoom the page with the ⋮ (More actions) menu's Zoom out / Zoom in, or ⌘+ / ⌘- with the page in focus (Ctrl and the scroll wheel also work on Windows and Linux). Each site keeps its own zoom, shared by its pages and remembered for later visits. Settings › General › Zoom is the whole app and is wrong.",
+    "answer": "Yes: zoom the page with the ⋮ (More actions) menu's Zoom out / Zoom in, or ⌘+ / ⌘- with the page in focus (Ctrl and the scroll wheel also work on Windows and Linux). Each site keeps its own zoom, shared by its pages and remembered for later visits. Settings › General › Text size is the whole app and is wrong.",
     "readOff": [
       {
         "file": "apps/studio/src/electron-main/browser-view/site-zoom.ts",

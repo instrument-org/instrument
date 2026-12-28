@@ -38,8 +38,9 @@ const log = createScopedLogger("FileThumbnails");
  * is kept, and the smaller sizes are scaled from it.
  *
  * Where the system draws nothing (Linux, or a picture it would not read), a
- * PNG or JPEG is scaled down here instead, which still spares the renderer
- * decoding a camera's full-size photo for a tile an inch across.
+ * picture is scaled down by the bundled ffmpeg instead (`pictureAsPng`), which
+ * still spares the renderer decoding a camera's full-size photo for a tile an
+ * inch across.
  *
  * A folder on a Mac is drawn as the Finder's icon for it, which is how an app
  * or another package the browser lists as one item shows as itself.
@@ -68,7 +69,10 @@ const PAGE_SHAPED = /\.(?:csv|htm|html|json|markdown|md|rtf|txt)$/i;
 /** A page's width over its height, as the renderer draws a page. */
 const PAGE_ASPECT = 0.78;
 /** Part of the key, so pictures drawn before a change to how they are drawn are drawn again. */
-const DRAWING = "17";
+const DRAWING = "18";
+
+/** The pictures scaled here where the system draws none. */
+const SCALED_HERE = /\.(?:avif|bmp|gif|hei[cf]|ico|jpe?g|png|tiff?|webp)$/i;
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;
@@ -365,27 +369,21 @@ async function draw(
         return { complete: true, image: drawn };
       }
     } catch {
-      // No system picture of it; a PNG or JPEG can still be scaled here.
+      // No system picture of it; one ffmpeg reads can still be scaled here.
     }
   }
-  if (!/\.(?:jpe?g|png)$/i.test(hostPath)) {
+  if (!SCALED_HERE.test(hostPath)) {
     return null;
   }
-  // oxlint-disable-next-line studio/no-sync-content-read -- a picture fileThumbnail found here, contents and all (`isDatalessAsync`)
-  const image = nativeImage.createFromPath(hostPath);
-  if (image.isEmpty()) {
-    return null;
+  const { pictureAsPng } = await import("@instrument-org/workspace/pictures");
+  const picture = await pictureAsPng(hostPath, { longest: size });
+  if (picture.state === "unavailable") {
+    // Says nothing of the picture, so it is not remembered as having none.
+    throw new Error("The picture could not be read now");
   }
-  const { height, width } = image.getSize();
-  const scale = Math.min(1, size / Math.max(width, height));
-  return {
-    complete: true,
-    image: image.resize({
-      height: Math.max(1, Math.round(height * scale)),
-      quality: "good",
-      width: Math.max(1, Math.round(width * scale)),
-    }),
-  };
+  return picture.state === "read"
+    ? { complete: true, image: nativeImage.createFromBuffer(picture.png) }
+    : null;
 }
 
 /** How long ffmpeg has to take a video's frame. */

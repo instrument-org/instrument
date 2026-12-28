@@ -26,6 +26,7 @@
     "./files": "./src/entries/files.ts",
     "./local-records": "./src/entries/local-records.ts",
     "./permissions": "./src/entries/permissions.ts",
+    "./pictures": "./src/entries/pictures.ts",
     "./programs": "./src/entries/programs.ts",
     "./rpc": "./src/entries/rpc.ts",
     "./schemas": "./src/entries/schemas.ts",

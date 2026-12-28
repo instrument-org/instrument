@@ -303,9 +303,31 @@ async function runFfmpeg({
     "pipe:1",
   ];
 
+  return pictureFromFfmpeg(args, { signal });
+}
+
+/**
+ * The picture ffmpeg writes to stdout for `args`: nothing where it read the
+ * image and got no picture from it, and `unavailable` where it never ran, or
+ * was stopped, which says nothing about the image.
+ */
+export async function pictureFromFfmpeg(
+  args: string[],
+  {
+    maxBuffer,
+    signal,
+    timeoutMs,
+  }: {
+    maxBuffer?: number;
+    signal?: AbortSignal | undefined;
+    timeoutMs?: number;
+  } = {},
+): Promise<"unavailable" | Buffer | undefined> {
   const result = await execa(FFMPEG_PATH, args, {
     cancelSignal: signal,
     encoding: "buffer",
+    ...(maxBuffer === undefined ? {} : { maxBuffer }),
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
     // Nothing arrives on stdin now that the input is a file, and ffmpeg reads
     // whatever is there as interactive keystrokes -- a `q` among them aborts
     // the encode midway.
@@ -347,7 +369,7 @@ const HEIF_FORMATS = new Set(["avif", "heic", "heif"]);
  * a file the header names as one of these is probed, and a probe that fails
  * leaves `[0:v]`.
  */
-async function pictureInput(file: string, format: string | undefined) {
+export async function pictureInput(file: string, format: string | undefined) {
   if (format === "ico") {
     return largestIcon(file);
   }

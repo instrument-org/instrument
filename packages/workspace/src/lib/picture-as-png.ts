@@ -1,0 +1,180 @@
+import fs from "node:fs/promises";
+import { crc32, deflateSync } from "node:zlib";
+
+import { type ImageSize } from "./image-view-size";
+import {
+  exceedsDecodeBudget,
+  MAX_DECODED_PIXELS,
+  measureImage,
+  pictureFromFfmpeg,
+  pictureInput,
+} from "./render-image";
+
+/**
+ * What came of reading a picture. `unreadable` is about the picture.
+ * `unavailable` is not: ffmpeg could not run or was stopped, so the same
+ * file may read another time.
+ */
+export type PictureAsPng =
+  | { png: Buffer; state: "read" }
+  | { state: "unavailable" }
+  | { state: "unreadable" };
+
+/** How much of a file is read for its size and format, which come first in it. */
+const HEAD_BYTES = 512 * 1024;
+/** Room for a 48-megapixel photo whose pixels barely compress. */
+const MAX_PNG_BYTES = 256 * 1024 * 1024;
+const TIMEOUT_MS = 30_000;
+
+/** The brands a HEIF file opens with, some of which image-size does not know. */
+const HEIF_BRANDS = /^(?:avif|avis|hei[cmsx]|hev[cx]|mif1|msf1)$/;
+
+/**
+ * A person's picture as a PNG, in any format the bundled ffmpeg reads (PNG,
+ * JPEG, GIF, WebP, HEIC, AVIF, TIFF, BMP, ICO), turned the way its own data
+ * says to show it. The first frame of an animated one, the largest size of an
+ * icon. Read from its path, off the calling process.
+ */
+export async function pictureAsPng(
+  file: string,
+  {
+    longest,
+    maxPixels = MAX_DECODED_PIXELS,
+    signal,
+  }: {
+    /** Scales a larger picture down until neither side is past this. */
+    longest?: number;
+    /** A picture with more pixels than this is not decoded. */
+    maxPixels?: number;
+    signal?: AbortSignal;
+  } = {},
+): Promise<PictureAsPng> {
+  const head = await readHead(file);
+  if (head === undefined) {
+    return { state: "unavailable" };
+  }
+  const isHeif =
+    head.toString("latin1", 4, 8) === "ftyp" &&
+    HEIF_BRANDS.test(head.toString("latin1", 8, 12));
+  const size = measureImage(head);
+  if (
+    size &&
+    (exceedsDecodeBudget(size) || size.width * size.height > maxPixels)
+  ) {
+    return { state: "unreadable" };
+  }
+  const input = await pictureInput(file, isHeif ? "heif" : size?.format);
+  const scale = longest === undefined ? "" : `${scaleWithin(longest)},`;
+  const png = await pictureFromFfmpeg(
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      // Holds for a file whose size its head does not give, a TIFF among them.
+      "-max_pixels",
+      String(maxPixels),
+      "-i",
+      file,
+      "-filter_complex",
+      `${input}${scale}format=rgb24|rgba`,
+      "-frames:v",
+      "1",
+      "-f",
+      "image2",
+      "-c:v",
+      "png",
+      // Half the time of the default on a photo, for a tenth more bytes.
+      "-compression_level",
+      "1",
+      "pipe:1",
+    ],
+    { maxBuffer: MAX_PNG_BYTES, signal, timeoutMs: TIMEOUT_MS },
+  );
+  if (png === "unavailable") {
+    return { state: "unavailable" };
+  }
+  if (
+    png === undefined ||
+    (isHeif && input === "[0:v]" && !isWhole(png, size, longest))
+  ) {
+    return { state: "unreadable" };
+  }
+  const profile = isHeif ? colorProfileOf(head) : undefined;
+  return { png: profile ? withColorProfile(png, profile) : png, state: "read" };
+}
+
+function scaleWithin(longest: number) {
+  const side = (name: "ih" | "iw") =>
+    `'max(1,round(${name}*min(1,${longest}/max(iw,ih))))'`;
+  return `scale=${side("iw")}:${side("ih")}:flags=lanczos`;
+}
+
+/**
+ * The color profile in a HEIF file's head. A phone's photo is in wider colors
+ * than an untagged picture is taken to be in, and ffmpeg drops the profile
+ * that says so, which would leave the photo dull.
+ */
+function colorProfileOf(head: Buffer): Buffer | undefined {
+  const at = head.indexOf("colrprof", 0, "latin1");
+  if (at < 4) {
+    return undefined;
+  }
+  const profile = head.subarray(at + 8, at - 4 + head.readUInt32BE(at - 4));
+  // A profile names the color space of the pixels it is for, here always RGB.
+  return profile.toString("latin1", 16, 20) === "RGB " ? profile : undefined;
+}
+
+/** Where a PNG's first chunk, its size, ends. */
+const AFTER_PNG_HEADER = 33;
+
+function withColorProfile(png: Buffer, profile: Buffer): Buffer {
+  const chunk = Buffer.concat([
+    // Its type, the profile's name, and how it is compressed, deflate.
+    Buffer.from("iCCPICC Profile\0\0", "latin1"),
+    deflateSync(profile),
+  ]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(chunk.length - 4);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(chunk));
+  return Buffer.concat([
+    png.subarray(0, AFTER_PNG_HEADER),
+    length,
+    chunk,
+    checksum,
+    png.subarray(AFTER_PNG_HEADER),
+  ]);
+}
+
+/**
+ * Whether a HEIF file's first stream, read because the file names no tile
+ * grid, is the picture rather than one tile of it.
+ */
+function isWhole(png: Buffer, size: ImageSize | undefined, longest = Infinity) {
+  const read = measureImage(png);
+  return (
+    read !== undefined &&
+    size !== undefined &&
+    Math.max(read.height, read.width) >=
+      Math.min(longest, size.height, size.width)
+  );
+}
+
+async function readHead(file: string): Promise<Buffer | undefined> {
+  try {
+    const handle = await fs.open(file, "r");
+    try {
+      const { buffer, bytesRead } = await handle.read(
+        Buffer.alloc(HEAD_BYTES),
+        0,
+        HEAD_BYTES,
+        0,
+      );
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return undefined;
+  }
+}

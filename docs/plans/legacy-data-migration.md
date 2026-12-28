@@ -1,6 +1,6 @@
 # Plan: bringing 1.x tasks and projects into chats
 
-Status: open. Migration built (`packages/workspace/src/lib/migrate-legacy-tasks.ts`, first in `3d7504b0f`) and shipped in the 2.0 betas, then reshaped so the 1.x task's folder becomes the chat itself ([1x-task-becomes-the-chat.md](1x-task-becomes-the-chat.md)); the `visitedHosts` site backfill and the eval are not done. Phase 2 of two; it builds on [chat-folders.md](chat-folders.md).
+Status: superseded. Built and shipped from the 2.0 betas through 3.1.17, with the 1.x task's folder becoming the chat itself ([1x-task-becomes-the-chat.md](1x-task-becomes-the-chat.md)), then removed: a build after 3.1.17 leaves a 1.x workspace as it is ([system-overview.md](../architecture/system-overview.md#a-folder-from-before-20)). The `visitedHosts` site backfill and the eval were never done. Phase 2 of two; it builds on [chat-folders.md](chat-folders.md).
 
 ## Goal
 

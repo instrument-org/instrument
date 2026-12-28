@@ -102,7 +102,6 @@ beforeEach(() => {
   // the one the test before left.
   const launched = resolveLaunchWorkspace({
     log,
-    packaged: false,
     pin: undefined,
     userDataDir: mocks.userDataDir,
   });
@@ -314,7 +313,9 @@ describe("workspaces.remove", () => {
       userDataDir: mocks.userDataDir,
     });
     mocks.tokens = {
-      [keysDirOf(mocks.userDataDir, made)]: { "https://api.example": "token" },
+      [String(keysDirOf(mocks.userDataDir, made))]: {
+        "https://api.example": "token",
+      },
     };
     const { shell } = await import("electron");
     // oxlint-disable-next-line no-restricted-properties -- the stand-in for it

@@ -6,17 +6,13 @@ import {
 } from "@instrument-org/workspace/local-records";
 import { closeHeldStores } from "@instrument-org/workspace/synced-stores";
 import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
-import {
-  upgradeWorkspace,
-  upgradeWorkspaceStores,
-} from "@instrument-org/workspace/upgrade";
+import { upgradeWorkspace } from "@instrument-org/workspace/upgrade";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
-import { layoutMarksService } from "@/electron-main/lib/main-services/layout-marks";
 import {
-  launchStoreUpgrades,
   launchUpgrades,
+  moveDraftsIn,
 } from "@/electron-main/lib/upgrade-workspace";
 import {
   bindHostRun,
@@ -28,28 +24,20 @@ import {
 let runs = 0;
 
 /**
- * A launch's upgrades as `createWorkspaceActor` runs them, against a run of
- * the workspace's host served in this process (`hostRunInThisProcess`) that
- * main links to and that reaches main's layout marks: those over the
- * workspace folder, then the copier (in this process), then those over the
- * synced stores on the run once it has looked and the run has started, and what they wrote sent on to the
- * workspace folder. The copier and the run are stopped after.
+ * What a launch brings into this build's shape, as `createWorkspaceActor`
+ * runs it: a top-level `Drafts/`, then the upgrades, on the copier (in this
+ * process) and a started run of the workspace's host served in this process
+ * (`hostRunInThisProcess`), and what they wrote sent on to the workspace
+ * folder. The copier and the run are stopped after.
  */
 export async function runLaunchUpgrades({
   deviceId,
-  inAppData,
   rootDir,
 }: {
   deviceId: DeviceId;
-  inAppData: boolean;
   rootDir: string;
 }): Promise<void> {
-  const host = hostRunInThisProcess(
-    { layoutMarks: layoutMarksService() },
-    (error) => {
-      throw error;
-    },
-  );
+  const host = hostRunInThisProcess();
   const run = (runs += 1);
   expectHostRuns();
   await bindHostRun({
@@ -60,10 +48,7 @@ export async function runLaunchUpgrades({
     state: {} as never,
   });
   try {
-    await upgradeWorkspace({
-      ...launchUpgrades(deviceId, rootDir, () => undefined),
-      inAppData,
-    });
+    moveDraftsIn(rootDir);
     const machineDir = workspaceMachineDir();
     const folderDataDir = workspaceLayout(rootDir).dataDir;
     const copier = new CopierClient({
@@ -81,10 +66,7 @@ export async function runLaunchUpgrades({
     // The run's start, which installs the copier in the host.
     noteHostStarted(run);
     try {
-      await upgradeWorkspaceStores({
-        ...launchStoreUpgrades(deviceId, rootDir),
-        records: copier,
-      });
+      await upgradeWorkspace(launchUpgrades(deviceId, rootDir, copier));
       await copier.settled();
     } finally {
       // The stores were held on this copier, which goes with them.

@@ -683,7 +683,6 @@ const place = base
         placeWorkspace({
           dir: input.path,
           log: logger,
-          packaged: app.isPackaged,
           unplaced: run,
           userDataDir: getUserDataDir(),
         }),

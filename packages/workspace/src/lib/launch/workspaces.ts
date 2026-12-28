@@ -17,7 +17,6 @@ import {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
 } from "../chat/output-folder";
-import { type LayoutMarkStore } from "../layout-marks";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { isDirectorySync } from "../move-entry";
 import { rewriteStoredPaths } from "../rewrite-stored-paths";
@@ -95,13 +94,6 @@ const WorkspaceCreatorSchema = z.discriminatedUnion("kind", [
 ]);
 
 /**
- * The format a workspace folder is in once what is this computer's own has
- * moved out of it, which `machine-data-migration.ts` brings it to and which
- * is all a move of the folder waits for.
- */
-export const MACHINE_DATA_FORMAT_VERSION = 1;
-
-/**
  * The format this build keeps a workspace folder in
  * (`WorkspaceIdentity.formatVersion`). 1: what is this computer's own lives in
  * the workspace's machine folder. 2: every chat's conversation is in its
@@ -139,14 +131,37 @@ export const WorkspaceIdentitySchema = z.looseObject({
    * names that computer's folder for the workspace by.
    */
   id: WorkspaceIdSchema.optional().catch(undefined),
-  /** The layout version the last finished sweep of `migrateWorkspaceLayout` left. */
+  /** How far a build that converted 2.0 beta and 1.x workspaces brought this one's folders. */
   layoutVersion: z.number().int().nonnegative().optional().catch(undefined),
-  /** Set once that sweep has taken in a 1.x `projects/` folder. */
+  /** Set once such a build took in a 1.x `projects/` folder. */
   legacyProjectsMigrated: z.boolean().optional().catch(undefined),
   name: z.string().min(1).catch("Workspace"),
-  /** How far `settings-migration.ts` has brought this workspace. */
+  /** How far such a build brought this workspace's settings. */
   settingsVersion: z.number().int().nonnegative().catch(0),
 });
+
+/**
+ * What a new workspace says of its shape: every mark the builds that convert
+ * 1.x and 2.0 beta workspaces (3.1.17 and before) set once they have, so one
+ * that opens it finds nothing to convert. A workspace that was here before is
+ * never given them ({@link isOldShape}).
+ */
+export const NEW_WORKSPACE_MARKS = {
+  chatRecordsConverted: true,
+  chatSettingsConverted: true,
+  formatVersion: WORKSPACE_FORMAT_VERSION,
+  layoutVersion: 10,
+  legacyProjectsMigrated: true,
+  settingsVersion: 2,
+} as const;
+
+/**
+ * The layout every workspace was in by the format that puts chats on their
+ * records ({@link WORKSPACE_FORMAT_VERSION}). One at this layout and below
+ * that format is one a 2.0 build or later brought here, all but the chats it
+ * could not read.
+ */
+const CURRENT_FOLDERS_LAYOUT_VERSION = 9;
 
 /** What is left of a move in its old folder. */
 const MoveLeftFields = {
@@ -302,7 +317,7 @@ export function unchosenOutputFolder(
  * task is made by a person rather than by starting up, so a workspace with
  * one has been used, and the folder in Documents, if there is one, is where
  * that use put its finished work. A 1.x task counts because the first launch
- * after 1.x asks before the layout migration has made its tasks into chats.
+ * on a workspace 1.x left finds its tasks and no chat.
  */
 function usedBefore(userDataDir: string): boolean {
   const workspacePath = defaultWorkspacePath(userDataDir);
@@ -312,7 +327,7 @@ function usedBefore(userDataDir: string): boolean {
   );
 }
 
-/** A task 1.x left at the workspace's top level that no migration has moved yet. */
+/** A task 1.x left at the workspace's top level. */
 export function hasLegacyTask(tasksDir: string): boolean {
   let tasks: string[];
   try {
@@ -402,7 +417,7 @@ export function readWorkspaceIdentity(
  * it, a folder macOS refuses) throws, so what is written back is never a new
  * workspace's identity over the real one.
  */
-export function readWorkspaceIdentityToChange(
+function readWorkspaceIdentityToChange(
   workspacePath: string,
 ): WorkspaceIdentity {
   let text: string;
@@ -423,6 +438,129 @@ export function readWorkspaceIdentityToChange(
     copyUnreadable(identityPath(workspacePath));
   }
   return identityFrom(raw);
+}
+
+/**
+ * Whether the workspace is as 1.x or a 2.0 beta left it, as its
+ * `workspace.json` says. This build converts none: it opens one without
+ * touching what is in it, and leaves it unmarked, so a build that converts
+ * them (3.1.17 and before) still does.
+ */
+export function isOldShape(workspacePath: string): boolean {
+  const { formatVersion, layoutVersion = 0 } =
+    readWorkspaceIdentity(workspacePath);
+  return (
+    formatVersion < WORKSPACE_FORMAT_VERSION &&
+    layoutVersion < CURRENT_FOLDERS_LAYOUT_VERSION
+  );
+}
+
+/**
+ * Makes a folder that says nothing of its shape a workspace in this one: a
+ * folder no build made a workspace of, or one whose `workspace.json` is
+ * damaged. Not one that holds what 1.x or a 2.0 beta left
+ * ({@link holdsOldShape}). Answers whether it did, and throws where the
+ * folder cannot be read well enough to tell.
+ */
+export function markNewWorkspace({
+  userDataDir,
+  workspace,
+}: {
+  userDataDir: string;
+  workspace: ResolvedWorkspace;
+}): boolean {
+  const hadIdentity = hasWorkspaceIdentity(workspace.path);
+  const identity = readWorkspaceIdentityToChange(workspace.path);
+  if (identity.formatVersion > 0 || holdsOldShape({ userDataDir, workspace })) {
+    return false;
+  }
+  writeWorkspaceIdentity(workspace.path, {
+    ...identity,
+    ...NEW_WORKSPACE_MARKS,
+    name:
+      workspace.isDefault && pathWithin(workspace.path, userDataDir)
+        ? "Default"
+        : hadIdentity
+          ? identity.name
+          : path.basename(workspace.path),
+  });
+  return true;
+}
+
+/** Where 1.x and the 2.0 betas kept what this build keeps elsewhere, in a workspace's `.instrument/`. */
+const OLD_DATA_ENTRIES: ReadonlySet<string> = new Set([
+  ".layout-version",
+  "1x-projects",
+  "settings",
+]);
+
+/**
+ * The folders they kept at the workspace's top level, under these exact
+ * names: `Projects/` is the person's own, and a disk that reads names without
+ * case answers to both.
+ */
+const OLD_TOP_LEVEL_FOLDERS: ReadonlySet<string> = new Set([
+  "chats",
+  "projects",
+  "tasks",
+]);
+
+/** The database a chat's conversation was in, under each name it had. */
+const OLD_CHAT_DATABASES: ReadonlySet<string> = new Set([
+  "chat.db",
+  "sessions.db",
+  "task.db",
+]);
+
+/**
+ * Whether a workspace that says nothing of its shape holds what 1.x or a 2.0
+ * beta left. The top level counts only in the app's own data, where those
+ * builds kept every workspace: in a folder the person picked it is theirs.
+ */
+function holdsOldShape({
+  userDataDir,
+  workspace,
+}: {
+  userDataDir: string;
+  workspace: ResolvedWorkspace;
+}): boolean {
+  const { chatsDir, dataDir } = workspaceLayout(workspace.path);
+  const inAppData = pathWithin(workspace.path, userDataDir);
+  return (
+    (inAppData &&
+      (namesIn(workspace.path).some((name) =>
+        OLD_TOP_LEVEL_FOLDERS.has(name),
+      ) ||
+        (workspace.isDefault &&
+          fs.existsSync(rootSettingsPath(userDataDir))))) ||
+    namesIn(dataDir).some((name) => OLD_DATA_ENTRIES.has(name)) ||
+    namesIn(chatsDir).some((chat) =>
+      namesIn(path.join(chatsDir, chat)).some((name) =>
+        OLD_CHAT_DATABASES.has(name),
+      ),
+    )
+  );
+}
+
+/** What is in a folder; none where there is no such folder. */
+function namesIn(dir: string): string[] {
+  try {
+    return fs.readdirSync(dir);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR")
+    ) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/** The settings 1.x kept at the root of userData. */
+function rootSettingsPath(userDataDir: string): string {
+  return path.join(userDataDir, "preferences.json");
 }
 
 /**
@@ -738,27 +876,6 @@ export function settleWorkspace({
     }
     return machineDir;
   });
-}
-
-/**
- * Where `migrateWorkspaceLayout` keeps how far it has brought the workspace:
- * two fields of its `workspace.json`, so the record travels with the folders
- * it describes.
- */
-export function workspaceLayoutMarks(workspacePath: string): LayoutMarkStore {
-  return {
-    read: () => {
-      const { layoutVersion, legacyProjectsMigrated } =
-        readWorkspaceIdentity(workspacePath);
-      return { layoutVersion, legacyProjectsMigrated };
-    },
-    write: (change) => {
-      writeWorkspaceIdentity(workspacePath, {
-        ...readWorkspaceIdentityToChange(workspacePath),
-        ...change,
-      });
-    },
-  };
 }
 
 /**
@@ -1120,7 +1237,7 @@ export function isFirstLaunch(userDataDir: string): boolean {
   return ![
     registryPath(userDataDir),
     defaultWorkspacePath(userDataDir),
-    path.join(userDataDir, "preferences.json"),
+    rootSettingsPath(userDataDir),
   ].some((entry) => fs.existsSync(entry));
 }
 

@@ -68,11 +68,9 @@ let processSetUp: Promise<void> | undefined;
  * name it was granted under: `main`, the host's calls to main, through
  * which the host's logs and process trees go to main from then on, the
  * agent's shell runs in processes main starts, and the process begins
- * setting itself up, so the boot migrations main asks for
- * before the start run with its error handlers in place; `host`, main's
- * calls to the workspace, served at once, so the boot migrations
- * answer before the start and a call that needs the running workspace
- * answers `WorkspaceNotStartedError` until then; a shell's; or a window's.
+ * setting itself up; `host`, main's calls to the workspace, served at once,
+ * where a call that needs the running workspace answers
+ * `WorkspaceNotStartedError` until it has started; a shell's; or a window's.
  */
 export function acceptGrant(
   grant: Exclude<HostPortGrant, { name: "control" }>,

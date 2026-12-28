@@ -8,32 +8,13 @@ import { readJsonRecordSync, updateJsonRecordSync } from "./json-record-file";
  * folder and so below its chat's work folder once the chat is made: the
  * path its messages name each file by starts with it.
  */
-export const LEGACY_OUTPUT_DIR_NAME = "output";
-
-/**
- * Writes down where the layout sweep moved each entry of a chat's `output/`
- * (`moveLegacyOutputsToFiles`), by the path its messages name it by
- * (`output/<name>`), beside what an earlier sweep wrote for the chat.
- */
-export function recordMovedOutputs({
-  chatId,
-  machineDir,
-  moved,
-}: {
-  chatId: string;
-  machineDir: string;
-  moved: Record<string, string>;
-}): void {
-  // oxlint-disable-next-line studio/no-sync-content-read -- the machine folder is on local disk, and the layout sweep is synchronous
-  updateJsonRecordSync(movedOutputsFile(machineDir), (held) => ({
-    [chatId]: { ...(isRecord(held[chatId]) ? held[chatId] : {}), ...moved },
-  }));
-}
+const LEGACY_OUTPUT_DIR_NAME = "output";
 
 /**
  * Where a path a chat's messages name a 1.x task's handed-over file by
  * (`output/<name>`, or something inside a folder there) went in the Files
- * folder, or nothing when the chat had no such file moved.
+ * folder, or nothing when the chat had no such file moved. The builds up to
+ * 3.1.17 moved them, and wrote each chat's down here by that path.
  */
 export function movedOutputOf({
   chatId,

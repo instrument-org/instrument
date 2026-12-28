@@ -67,7 +67,7 @@ const { createSavedHistories } =
   await import("@/electron-main/browser-view/saved-histories");
 const { createNewTabDrafts } =
   await import("@/electron-main/drafts/new-tab-drafts");
-const { resolveWorkspace, workspaceLayoutMarks } =
+const { resolveWorkspace, settleWorkspace } =
   await import("@instrument-org/workspace/launch");
 
 const made: string[] = [];
@@ -227,11 +227,16 @@ const keptFiles: KeptFile[] = [
   {
     file: path.join(".instrument", "workspace.json"),
     launch: () => {
-      const marks = workspaceLayoutMarks(dir.path);
-      marks.read();
-      return async () => {
+      const workspace = {
+        id: "default",
+        isDefault: true,
+        path: dir.path,
+        pinned: false,
+      };
+      const open = () => settleWorkspace({ userDataDir: dir.path, workspace });
+      return () => {
         try {
-          await marks.write({});
+          open();
         } catch {
           // Refused: a launch says the folder can't be opened.
         }

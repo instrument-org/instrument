@@ -1,6 +1,6 @@
 # Plan: a 1.x task becomes the chat
 
-Status: done. Built. The task folder is the chat; the chat's conversation is a text-only rewrite of the task's session rather than the session itself (see "As built").
+Status: done. Built. The task folder is the chat; the chat's conversation is a text-only rewrite of the task's session rather than the session itself (see "As built"). The conversion itself is removed: a build after 3.1.17 leaves such a workspace as it is ([system-overview.md](../architecture/system-overview.md#a-folder-from-before-20)).
 
 A 1.x task was one agent talking with the user in its own folder, which is what a chat is now. The migration still treats it the way the delegating chat needed: a new chat that holds a text-only copy of the conversation, with the real task, its tools and its files, filed under it as a briefed task. This plan makes the 1.x task's session and folder become the chat itself.
 

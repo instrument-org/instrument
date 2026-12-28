@@ -97,7 +97,7 @@ Delete with a real recursive removal, **not** `shell.trashItem`. The current pat
 
 At launch, delete every folder under `tasks/` matching either `*--temporary-*` (crashed before the rename) or `.reaping-*` (crashed mid-reap). Both patterns are matched against a glob that already happens, so the sweep costs nothing beyond the removal itself.
 
-The sweep must run **before** the first task list is built and **before** [`migrateWorkspaceLayout`](../../packages/workspace/src/lib/migrate-workspace-layout.ts) walks the folders. Otherwise a crashed temporary task briefly appears in the sidebar, or gets normalized on its way to being deleted.
+The sweep must run **before** the first task list is built and **before** `migrateWorkspaceLayout` walks the folders. Otherwise a crashed temporary task briefly appears in the sidebar, or gets normalized on its way to being deleted.
 
 No registry, no marker file, and no state that has to have survived the crash.
 

@@ -153,7 +153,6 @@
             // answering the default for ENOENT alone, or mark a best-effort
             // one with a disable comment and its reason, then lower the
             // file's count.
-            "src/electron-main/bookmarks/bookmark-store.ts": 1,
             "src/electron-main/browser-import/chromium.ts": 1,
             "src/electron-main/browser-import/discover.ts": 1,
             "src/electron-main/browser-view/browser-sites.ts": 1,
@@ -180,15 +179,12 @@
             "src/electron-main/lib/folder-size.ts": 2,
             "src/electron-main/lib/folder-walk.ts": 1,
             "src/electron-main/lib/launch-overrides.ts": 1,
-            "src/electron-main/lib/machine-cleanups.ts": 2,
-            "src/electron-main/lib/machine-data-migration.ts": 2,
             "src/electron-main/lib/main-thread-freezes.ts": 1,
             "src/electron-main/lib/model-settings.ts": 1,
             "src/electron-main/lib/problem-reports.ts": 2,
             "src/electron-main/lib/register-crash-diagnostics.ts": 1,
             "src/electron-main/lib/rendered-pictures.ts": 1,
             "src/electron-main/lib/runtime-dir.ts": 1,
-            "src/electron-main/lib/settings-migration.ts": 2,
             "src/electron-main/lib/setup-bin-directory.ts": 1,
             "src/electron-main/lib/site-icons.ts": 2,
             "src/electron-main/lib/system-sidebar.ts": 1,
@@ -404,7 +400,6 @@
             "src/electron-main/drafts/draft-store.ts": 1,
             "src/electron-main/drafts/new-tab-drafts.ts": 2,
             "src/electron-main/lib/dev-file-logger.ts": 1,
-            "src/electron-main/lib/machine-cleanups.ts": 2,
             "src/electron-main/lib/workspace-management.ts": 3,
             "src/electron-main/rpc/routes/workspaces.ts": 1
           }
@@ -423,8 +418,6 @@
             // Launch only, before a window opens: migrations, the move of a
             // workspace's records, and the update's own Update.exe put back,
             // each read back by synchronous code.
-            "src/electron-main/lib/machine-data-migration.ts": 2,
-            "src/electron-main/lib/settings-migration.ts": 5,
             "src/electron-main/lib/update-velopack.ts": 5,
             "src/electron-main/lib/workspace-move.ts": 3,
             // The crash markers: at launch, as the system ends the session,
@@ -533,8 +526,6 @@
         // Tests, which never run in the app.
         "**/*.test.*",
         // Launch only: migrations and checks that run before any store opens.
-        "src/electron-main/lib/machine-data-migration.ts",
-        "src/electron-main/lib/settings-migration.ts",
         "src/electron-main/lib/workspace-move.ts",
         // Reads workspace.json only after isDataless says it is downloaded.
         "src/electron-main/lib/workspace-refusal.ts",

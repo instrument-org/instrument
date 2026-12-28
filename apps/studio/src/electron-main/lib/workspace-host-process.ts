@@ -21,11 +21,7 @@ import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
 import { postedInboxSeq, postToHost } from "./tell-host";
-import {
-  bindHostRun,
-  noteHostStarted,
-  withheldChats,
-} from "./workspace-host-client";
+import { bindHostRun, noteHostStarted } from "./workspace-host-client";
 import { type AwakeTimeout, awakeTimeout } from "./awake-timeout";
 import { trackRPCForStalls } from "./main-thread-stalls";
 import { type HostRun } from "./workspace-host-runs";
@@ -70,9 +66,8 @@ function startFailure(run: number, error: unknown): Error {
  * grants it that port and the one main's calls to the workspace go over;
  * links it with all of main's state (`bindHostRun`),
  * and from the first run on pushes each change to that state; then starts
- * it, the first run once the launch's upgrades are done (`startRuns`), a
- * later one at once, told first the chats main keeps out of the list, and
- * notes it started (`noteHostStarted`). What a run's link held, the
+ * it, the first run once main is ready for it (`startRuns`), a later one at
+ * once, and notes it started (`noteHostStarted`). What a run's link held, the
  * services' `closed`, ends with the run or either port.
  *
  * Where no run links within `HOST_LINK_WAIT_MS` of the fork or of a run's
@@ -108,7 +103,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
 }) {
   /** What each run's link held, by run, until the run ends. */
   const links = new Map<number, AbortController>();
-  /** Runs waiting for the launch's upgrades before their start. */
+  /** Runs waiting for `startRuns` before their start. */
   const waitingToStart = new Set<() => void>();
   let mayStart = false;
   let pushing = false;
@@ -132,11 +127,11 @@ export function serveHostRuns<P extends SupportedMessagePort>({
   };
   watchForLink();
 
-  /** Serves run `run` and links it (`bindHostRun`); answers the link's client, or none where it failed. */
+  /** Serves run `run` and links it (`bindHostRun`); answers whether it could. */
   const link = async (
     run: ServedRun<P>,
     closing: AbortController,
-  ): Promise<HostClient | undefined> => {
+  ): Promise<boolean> => {
     try {
       const toMain = makeChannel();
       const served = serveOnPort(
@@ -189,42 +184,21 @@ export function serveHostRuns<P extends SupportedMessagePort>({
         run: run.run,
         state: state.full(),
       });
-      return client;
+      return true;
     } catch (error) {
       capture(error);
       giveUp("link-failed", `could not be linked: ${String(error)}`);
-      return undefined;
+      return false;
     }
   };
 
   /** Starts run `run` once it may, then notes it started. */
-  const start = async (
-    run: ServedRun<P>,
-    closing: AbortController,
-    client: HostClient,
-  ) => {
+  const start = async (run: ServedRun<P>, closing: AbortController) => {
     const closed = () => closing.signal.aborted;
-    try {
-      if (!mayStart) {
-        await new Promise<void>((resolve) => {
-          waitingToStart.add(resolve);
-        });
-      }
-      // A run holds them in its memory alone, so each is told them before
-      // its start: one that followed the run the launch's upgrades told
-      // never heard them.
-      const folders = withheldChats();
-      if (folders.length > 0 && !closed()) {
-        await client.internal.control.bootMigrations.withholdChats({
-          folders,
-        });
-      }
-    } catch (error) {
-      if (!closed()) {
-        capture(error);
-        giveUp("start-failed", `could not be started: ${String(error)}`);
-      }
-      return;
+    if (!mayStart) {
+      await new Promise<void>((resolve) => {
+        waitingToStart.add(resolve);
+      });
     }
     if (closed()) {
       return;
@@ -253,13 +227,12 @@ export function serveHostRuns<P extends SupportedMessagePort>({
       linkWatch?.clear();
       const closing = new AbortController();
       links.set(run.run, closing);
-      const client = await link(run, closing);
-      if (client) {
-        await start(run, closing, client);
+      if (await link(run, closing)) {
+        await start(run, closing);
       }
     },
     /**
-     * Lets the first run start, once the launch's upgrades are done.
+     * Lets the first run start, once what it reaches through main is there.
      * Settles with true once a run has started, or with false once the host
      * stopped for good before one did (since `expectRuns`, where called).
      */
@@ -279,7 +252,7 @@ export function serveHostRuns<P extends SupportedMessagePort>({
     /**
      * The host is started afresh after it stopped for good: its next run
      * is waited for again and starts as a launch's first does, once
-     * `startRuns` lets it after the upgrades are made in it.
+     * `startRuns` lets it.
      */
     expectRuns(): void {
       mayStart = false;

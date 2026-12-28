@@ -11,12 +11,11 @@
 // (`apps/studio/scripts/check-startup-bundle.ts`) fails a build whose code
 // before the window grows past its budget or takes in `ai`, just-bash or the
 // MCP SDK.
-export { CHAT_FOLDER_NAMES, TASKS_DIR_NAME } from "./constants";
+export { TASKS_DIR_NAME } from "./constants";
 export {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
 } from "./lib/chat/output-folder";
-export { WORKSPACE_LAYOUT_VERSION } from "./lib/layout-marks";
 export {
   chooseLaunchDeviceId,
   type HeldDevice,
@@ -35,18 +34,19 @@ export {
   hasWorkspaceIdentity,
   holdsWorkspaceOf,
   isFirstLaunch,
+  isOldShape,
   liveHolderOf,
   LOCAL_ID_LENGTH,
-  MACHINE_DATA_FORMAT_VERSION,
   machineDirOwnedBy,
+  markNewWorkspace,
   markWorkspaceOpen,
   movesLeft,
+  NEW_WORKSPACE_MARKS,
   openElsewhereBy,
   type OpenWorkspace,
   readOwner,
   readRegistry,
   readWorkspaceIdentity,
-  readWorkspaceIdentityToChange,
   registerWorkspaceFolder,
   releaseOpenMark,
   type ResolvedWorkspace,
@@ -60,7 +60,6 @@ export {
   workspaceDbFileOf,
   type WorkspaceIdentity,
   WorkspaceIdentitySchema,
-  workspaceLayoutMarks,
   workspaceMachineDirOf,
   type WorkspaceRegistry,
   writeJsonAtomic,
@@ -92,7 +91,6 @@ export {
   entryExists,
   isDirectorySync,
   mergeEntrySync,
-  moveEntrySync,
   placeEntrySync,
   removeEntrySync,
   removeIfEmptySync,
@@ -106,7 +104,6 @@ export {
   noteMovesAhead,
   type PathMove,
   registerStoredPaths,
-  rewriteStores,
   rewriteStoredPaths,
   type StoredPathRewrite,
 } from "./lib/rewrite-stored-paths";

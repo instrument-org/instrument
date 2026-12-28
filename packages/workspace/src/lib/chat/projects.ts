@@ -35,7 +35,7 @@ import {
   writeProjectRecords,
 } from "./project-records";
 
-/** How every project's id starts, a 1.x project's included, which the migration keeps. */
+/** How every project's id starts, that of one made from a 1.x project included. */
 const PROJECT_ID_PREFIX = "prj_";
 
 /** Crockford's base 32, which a ULID is written in. */

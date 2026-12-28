@@ -1,6 +1,6 @@
 # Plan: rename topics to projects
 
-Status: done. Landed in one change. The code and the app say project wherever they said topic; what real workspaces, older logs and earlier builds hold under the old word is migrated at launch or read under both names, as listed below.
+Status: done. Landed in one change. The code and the app say project wherever they said topic; what real workspaces, older logs and earlier builds hold under the old word is migrated at launch or read under both names, as listed below. The launch steps that moved an earlier build's folders are removed; what reads the old words is not.
 
 ## Why
 

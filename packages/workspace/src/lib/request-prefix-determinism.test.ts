@@ -321,15 +321,13 @@ function imageRead(id: StoreId.Message, toolCallId: string, png: Buffer) {
 
 /** The files the agent reads live, which a request must not depend on. */
 async function writeLiveFiles(root: string, version: string) {
-  const layout = workspaceLayout(root);
   const files: [file: string, text: string][] = [
     [
       handoffNotesPath(chatDir(chatId), sessionId, workspacePlaces().deviceId),
       "# Notes",
     ],
-    [path.join(layout.topicsDir, "Work", "TOPIC.md"), "---\nid: work\n---\n"],
     [path.join(root, "Skills", "demo", "SKILL.md"), "---\nname: demo\n---\n"],
-    [path.join(layout.memoryDir, "note.md"), "Likes tea."],
+    [path.join(root, "Memory", "note.md"), "Likes tea."],
   ];
   for (const [file, text] of files) {
     await fs.mkdir(path.dirname(file), { recursive: true });

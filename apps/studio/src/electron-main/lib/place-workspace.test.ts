@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDataless } from "./dataless";
 import { resolveLaunchWorkspace } from "./open-workspace";
 import { choosePlacement, placeWorkspace } from "./place-workspace";
-import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import { checkMoveTarget } from "./workspace-move";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   defaultWorkspacePath,
+  NEW_WORKSPACE_MARKS,
   readRegistry,
   readWorkspaceIdentity,
   registerWorkspaceFolder,
@@ -52,7 +52,6 @@ afterEach(() => {
 function launch({ recordWaitMs = 50 }: { recordWaitMs?: number } = {}) {
   return resolveLaunchWorkspace({
     log,
-    packaged: false,
     pin: undefined,
     recordWaitMs,
     userDataDir,
@@ -75,7 +74,9 @@ function workspaceAt(dir: string, id: string, formatVersion = 2) {
     id,
     name: path.basename(dir),
     settingsVersion:
-      formatVersion >= WORKSPACE_FORMAT_VERSION ? CURRENT_SETTINGS_VERSION : 0,
+      formatVersion >= WORKSPACE_FORMAT_VERSION
+        ? NEW_WORKSPACE_MARKS.settingsVersion
+        : 0,
   });
 }
 
@@ -202,7 +203,6 @@ describe("the launch decision", () => {
     expect(
       resolveLaunchWorkspace({
         log,
-        packaged: false,
         pin: pinned,
         userDataDir,
       }),
@@ -216,7 +216,6 @@ describe("the launch decision", () => {
     expect(
       resolveLaunchWorkspace({
         log,
-        packaged: false,
         pin: path.join(root, "pinned"),
         userDataDir,
       }).kind,
@@ -238,7 +237,6 @@ describe("placeWorkspace", () => {
       dir,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
@@ -252,9 +250,8 @@ describe("placeWorkspace", () => {
     });
     const identity = readWorkspaceIdentity(dir);
     expect(identity).toMatchObject({
-      formatVersion: WORKSPACE_FORMAT_VERSION,
+      ...NEW_WORKSPACE_MARKS,
       name: "Instrument",
-      settingsVersion: CURRENT_SETTINGS_VERSION,
     });
     expect(readRegistry(userDataDir)).toMatchObject({
       active: "default",
@@ -281,7 +278,6 @@ describe("placeWorkspace", () => {
       dir: now,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
@@ -319,7 +315,6 @@ describe("placeWorkspace", () => {
       dir: now,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
@@ -354,7 +349,6 @@ describe("placeWorkspace", () => {
       dir,
       home,
       log,
-      packaged: false,
       unplaced: local,
       userDataDir,
     });
@@ -409,18 +403,14 @@ describe("choosePlacement", () => {
     ).toMatchObject({ path: moved, workspaceId: "01LAB" });
   });
 
-  it("restarts into a workspace an earlier build left in an older format, under this local id", () => {
+  it("opens a workspace a build before 2.0 left where it is, under this local id", () => {
     const local = unplaced();
     const older = path.join(home, "Older");
     workspaceAt(older, "01OLDER", 0);
 
     expect(
       choosePlacement({ dir: older, unplaced: local, userDataDir }),
-    ).toEqual({ id: "default", kind: "restart" });
-    expect(readRegistry(userDataDir)).toMatchObject({
-      active: "default",
-      workspaces: [{ id: "default", path: older }],
-    });
+    ).toEqual({ kind: "here" });
   });
 });
 

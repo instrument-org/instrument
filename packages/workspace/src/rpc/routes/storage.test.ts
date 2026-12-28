@@ -11,6 +11,8 @@ import {
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
+import { logFileName } from "../../lib/records/file-names";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -105,12 +107,15 @@ async function seedBrokenChats() {
   // A folder whose records name no conversation of its own.
   fs.mkdirSync(path.join(root, "chats", "2026-10-01-no-session"));
   fs.writeFileSync(recordFile("2026-10-01-no-session", "settings.json"), "{");
-  // A chat whose settings name a session no record of its folder holds.
+  // A chat whose log opens as its own and says nothing else of the session.
   const lost = ChatIdSchema.parse("2026-10-01-no-record");
   fs.mkdirSync(path.join(root, "chats", lost), { recursive: true });
   fs.writeFileSync(
-    recordFile(lost, "settings.json"),
-    JSON.stringify({ chatSessionId: StoreId.newSessionId() }),
+    recordFile(
+      lost,
+      logFileName(StoreId.newSessionId(), DeviceIdSchema.parse("dev_0123ABCD")),
+    ),
+    `${JSON.stringify({ t: "session" })}\n`,
   );
   fs.mkdirSync(path.join(root, "chats", "Not A Chat"));
   fs.mkdirSync(

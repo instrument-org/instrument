@@ -149,7 +149,6 @@ describe("the host in a worker thread", () => {
               values,
             }),
         },
-        layoutMarks: notServedYetGroup("services.layoutMarks"),
         logs: { write: () => undefined },
         processes: {
           treeSettled: () => undefined,

@@ -28,7 +28,7 @@ A project's folder is renamed with the project while the workspace runs. The wor
 
 A step that fails is tried again at the next launch, and given up after three launches it failed in. A move whose records have arrived while the disk with the old folder is away waits for that disk, however many launches that takes, and then moves the rest. Records still whole on that disk after such a wait stay there, since the disk may have been used on another computer meanwhile. A folder picked during the wait is moved to first, and the files on the disk follow there (`earlier` in the registry entry). Where the person moved the workspace's folder by hand during the wait and picked it again, the files on the disk follow to that folder too (`entryPlacedAt`), and the records left on the disk are never deleted, whole or set aside, since the folder picked may be an older copy.
 
-A workspace in the app's own data is where the 1.x and beta layout sweeps run. One in a picked folder never runs them, and its top level is the person's and the output folder (`outputDir`).
+The top level of a workspace in a picked folder is the person's and the output folder (`outputDir`). A workspace in the app's own data that 1.x or a 2.0 beta left stays there: a move of it is refused, and one picked in an earlier build waits, since the builds that convert it do so only there (`staysInAppData`).
 
 ## What a launch does with a folder it can't open
 

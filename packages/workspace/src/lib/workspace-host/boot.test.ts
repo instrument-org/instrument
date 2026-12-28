@@ -230,7 +230,6 @@ function makeMain() {
         });
       },
     },
-    layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),

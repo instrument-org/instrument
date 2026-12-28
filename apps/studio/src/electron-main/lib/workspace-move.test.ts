@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startLiveProcess } from "../../tests/live-process";
 import { createHistoryStore } from "../browser-view/history-store";
 import { registerAppStoredPaths } from "./app-stored-paths";
-import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
   checkFolderPick,
   checkMoveTarget,
@@ -26,8 +25,7 @@ import {
   updateRegistry,
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
-  WORKSPACE_FORMAT_VERSION,
-  WORKSPACE_LAYOUT_VERSION,
+  NEW_WORKSPACE_MARKS,
 } from "@instrument-org/workspace/launch";
 
 const WORKSPACE_ID = "01K0000000000000000000MOVE";
@@ -45,12 +43,9 @@ function settled(id = WORKSPACE_ID) {
   return {
     color: "gray" as const,
     createdBy: { kind: "person" as const },
-    formatVersion: WORKSPACE_FORMAT_VERSION,
+    ...NEW_WORKSPACE_MARKS,
     id,
-    layoutVersion: WORKSPACE_LAYOUT_VERSION,
-    legacyProjectsMigrated: true,
     name: "Default",
-    settingsVersion: CURRENT_SETTINGS_VERSION,
   };
 }
 
@@ -307,10 +302,11 @@ describe("checkMoveTarget", () => {
     });
   });
 
-  it("refuses to move a workspace whose upgrades have not finished, or one pinned", () => {
+  it("refuses to move a workspace a 2.0 beta left in the app's own data, or one pinned", () => {
     writeWorkspaceIdentity(workspace.path, {
       ...settled(),
-      layoutVersion: WORKSPACE_LAYOUT_VERSION - 1,
+      formatVersion: 1,
+      layoutVersion: 8,
     });
     expect(check(picked)).toEqual({ kind: "refused", reason: "unfinished" });
     expect(check(picked, { ...workspace, pinned: true })).toEqual({
@@ -435,16 +431,16 @@ describe("finishPendingMove", () => {
     });
   }
 
-  // A folder picked before the 1.x and beta upgrades finished, which the
-  // onboarding step can record while they are still running. They run only
-  // while the workspace is in the app's own data, so the move waits for them
-  // rather than taking the workspace out of their reach.
-  it("waits for a launch to finish the upgrades before it moves", () => {
+  // A folder picked in an earlier build, which converts the workspace only
+  // while it is in the app's own data, so the move waits for one that has
+  // rather than taking the workspace out of its reach.
+  it("leaves a workspace a 2.0 beta left where it is until a build has converted it", () => {
     const from = workspace.path;
     requestWorkspaceMove({ target: picked, userDataDir, workspace });
     writeWorkspaceIdentity(from, {
       ...settled(),
-      layoutVersion: WORKSPACE_LAYOUT_VERSION - 1,
+      formatVersion: 1,
+      layoutVersion: 8,
     });
 
     const { done, workspace: stayed } = finish();
@@ -453,7 +449,7 @@ describe("finishPendingMove", () => {
     expect(fs.existsSync(workspaceLayout(from).dataDir)).toBe(true);
     expect(fs.existsSync(workspaceLayout(picked).dataDir)).toBe(false);
     expect(done).toEqual([
-      expect.stringContaining("until a launch has finished bringing"),
+      expect.stringContaining("as a build before 2.0 left it"),
     ]);
     // The pick is still recorded, so the launch after the upgrades makes it.
     expect(readRegistry(userDataDir).workspaces[0]?.pendingMove).toMatchObject({

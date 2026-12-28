@@ -1,10 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { validateFolderName } from "../project-folder-name";
-import { runningPlace, type WorkspacePlace } from "../synced-store/held-stores";
+import { type WorkspacePlace } from "../synced-store/held-stores";
 import { type SyncedStore } from "../synced-store/synced-store";
-import { rewriteFileSync } from "../rewrite-file";
 import { isSystemClutter } from "../system-clutter";
 import { utcStamp } from "../utc-stamp";
 import { readText } from "../workspace-files";
@@ -14,7 +12,6 @@ import {
   PROJECT_FILE_NAME,
   PROJECT_ID_FILE_NAME,
   PROJECTS_FOLDER_NAME,
-  renderInstructionsFile,
   toTheSecond,
 } from "./project-file";
 import {
@@ -23,24 +20,17 @@ import {
   projectsStore,
   writeProjectRecords,
 } from "./project-records";
-import {
-  type Project,
-  PROJECT_NAME_MAX,
-  projectName,
-  unusedFolderId,
-} from "./projects";
+import { type Project, unusedFolderId } from "./projects";
 
 /**
- * Projects as builds before 3.0 kept them, for the launch's migrations and
+ * Projects as builds before 3.0 kept them, for `adoptProjectFolders` and
  * nothing else: every folder in the workspace's `Projects/` was a project,
  * named for its folder, and found its record in the projects store by the id
  * its hidden `.instrument-project` named.
  *
- * The migrations that bring an older workspace into that shape (`Topics/`,
- * the hidden project folders, front matter, 1.x projects) read and write
- * projects through this module, and `adoptProjectFolders` then turns each
- * one into a record with its name and its folder, once per computer. Kept as
- * those builds had it, so a workspace any of them left still converges.
+ * `adoptProjectFolders` turns each one into a record with its name and its
+ * folder, once per computer. Read here as those builds read it, so a
+ * workspace any of them left still converges.
  */
 
 /** What a read of one project folder found. */
@@ -59,23 +49,14 @@ interface FolderRead {
 }
 
 /**
- * Every project folder of a workspace, in list order: the running one's, or
- * that of `place`, for a launch step before the workspace is up. A read
- * writes down what it settles: a record for a folder that has none, and the
+ * Every project folder of a workspace, in list order. A read writes down what
+ * it settles: a record for a folder that has none, and the
  * `.instrument-project` of a folder that names no id, or one an older folder
  * already has (a copy made in a file manager). A read with something to
  * write down reads again alone, since a change under way can look like that.
- */
-export async function readProjects(
-  place: WorkspacePlace = runningPlace(),
-): Promise<Project[]> {
-  return (await readLegacyProjects(place)).projects;
-}
-
-/**
- * `readProjects`, saying too whether a project folder, or `Projects/`
- * itself, is there but could not be read, which leaves its project out.
- * With `markedOnly`, only the folders that still have an
+ *
+ * `unreadable` says whether a project folder, or `Projects/` itself, is there
+ * but could not be read, which leaves its project out. With `markedOnly`, only the folders that still have an
  * `.instrument-project` are read: what a computer that adopted the projects
  * already looks at again, where every other folder in `Projects/` is the
  * person's or a project's that has a record over it.
@@ -281,21 +262,15 @@ function projectOfRecord(
   };
 }
 
-/**
- * The record a project is written down as: everything but its name and
- * words, with the name, folder and hints a 3.0 record already has kept.
- */
-function recordOf(project: Project, stored?: ProjectRecord): ProjectRecord {
+/** The record a project is written down as: everything but its name and words. */
+function recordOf(project: Project): ProjectRecord {
   return {
     ...(project.about ? { about: project.about } : {}),
     ...(project.color ? { color: project.color } : {}),
     created: utcStamp(project.created),
     ...(project.emoji ? { emoji: project.emoji } : {}),
-    ...(stored?.hints ? { hints: stored.hints } : {}),
-    ...(stored?.home ? { home: stored.home } : {}),
     ...(project.icon ? { icon: project.icon } : {}),
     ...(project.legacyId ? { legacyId: project.legacyId } : {}),
-    ...(stored?.name ? { name: stored.name } : {}),
     ...(project.retired ? { retired: true } : {}),
   };
 }
@@ -330,60 +305,6 @@ function inListOrder(projects: Project[]): Project[] {
   ];
 }
 
-/**
- * The name a new project from elsewhere can take: its own, made safe for a
- * folder, or with a number after it when another project has that name.
- */
-export function unusedProjectName(
-  raw: string,
-  taken: readonly string[],
-): string {
-  const base = projectFolderName(raw);
-  const keys = new Set(taken.map(nameKey));
-  if (!keys.has(nameKey(base))) {
-    return base;
-  }
-  for (let n = 2; ; n += 1) {
-    const suffix = ` ${n}`;
-    const name = `${base.slice(0, PROJECT_NAME_MAX - suffix.length).trimEnd()}${suffix}`;
-    if (!keys.has(nameKey(name))) {
-      return name;
-    }
-  }
-}
-
-/**
- * Writes a project: its record, and its folder with its
- * `.instrument-project`, made the first time. Its `AGENTS.md` is left as it
- * is with `keepWords`; otherwise it is written only where the instructions
- * differ from what it says, and instructions left empty take the file away,
- * with nothing of anyone else's in it. The name is the caller's to have made
- * unique and safe, and nothing else may be changing the projects, as in a
- * launch step.
- */
-export async function writeProject(
-  project: Project,
-  {
-    keepWords = false,
-    place = runningPlace(),
-  }: { keepWords?: boolean; place?: WorkspacePlace } = {},
-): Promise<Project> {
-  const folder = path.join(projectsDirOf(place.rootDir), project.name);
-  await fs.promises.mkdir(folder, { recursive: true });
-  await writeIdFile(folder, project.id);
-  const store = await projectsStore(place);
-  await writeProjectRecords(store, [
-    {
-      id: project.id,
-      record: recordOf(project, projectRecords(store).get(project.id)),
-    },
-  ]);
-  if (!keepWords) {
-    await writeInstructionsFile(folder, project.instructions);
-  }
-  return project;
-}
-
 /** What reading a folder's `.instrument-project` found. */
 type IdFileRead = { text: string } | "none" | "unreadable";
 
@@ -393,10 +314,6 @@ async function readIdFile(file: string): Promise<IdFileRead> {
   } catch (error) {
     return isMissing(error) ? "none" : "unreadable";
   }
-}
-
-function nameKey(name: string): string {
-  return projectName(name).toLowerCase();
 }
 
 /**
@@ -467,61 +384,4 @@ function isMissing(error: unknown): boolean {
 /** Where every project's folder was, under a workspace root. */
 function projectsDirOf(rootDir: string): string {
   return path.join(rootDir, PROJECTS_FOLDER_NAME);
-}
-
-/**
- * A name as a folder can hold it, for names that come from somewhere other
- * than the person typing one (an older project, a 1.x project): the characters
- * a folder name cannot have become a dash, and a name left with nothing
- * becomes "Project".
- */
-function projectFolderName(raw: string): string {
-  const name = projectName(
-    raw
-      // eslint-disable-next-line no-control-regex -- control characters are what the pattern replaces
-      .replaceAll(/[<>:"/\\|?*\u0000-\u001F]/g, "-")
-      .replace(/^\.+/, "")
-      .replace(/[. ]+$/, ""),
-  ).replace(/[. ]+$/, "");
-  return validateFolderName(name, "Project").isOk() ? name : "Project";
-}
-
-/**
- * Puts the instructions in a project folder's `AGENTS.md` as builds before
- * 3.0 wrote them, keeping front matter of anyone else's as it is on disk at
- * the moment of writing. Leaves the file alone where it already says them,
- * and takes it away when the instructions are empty and nothing of anyone
- * else's is in it. For the migrations alone.
- */
-async function writeInstructionsFile(
-  folder: string,
-  instructions: string | undefined,
-): Promise<void> {
-  const file = path.join(folder, PROJECT_FILE_NAME);
-  const wanted = instructions?.trim() ?? "";
-  // Read off the main thread, which downloads a file a cloud service keeps by
-  // name only, so the write below does not wait on it.
-  const held = await readText(file).catch(() => undefined);
-  const onDisk =
-    held === undefined ? undefined : parseProjectFile(held, { at: new Date() });
-  if ((onDisk?.instructions ?? "") === wanted) {
-    return;
-  }
-  const next = renderInstructionsFile({
-    instructions: wanted,
-    others: onDisk?.others,
-  });
-  if (next === "") {
-    await fs.promises.rm(file, { force: true });
-    return;
-  }
-  rewriteFileSync(file, (current) =>
-    renderInstructionsFile({
-      instructions: wanted,
-      others:
-        current === undefined
-          ? undefined
-          : parseProjectFile(current, { at: new Date() }).others,
-    }),
-  );
 }

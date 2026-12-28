@@ -25,7 +25,6 @@ function mainWithALog() {
   const services: Partial<MainServices> = {
     copier: notServedYetGroup("copier"),
     hostSetup: notServedYetGroup("hostSetup"),
-    layoutMarks: notServedYetGroup("layoutMarks"),
     logs: {
       write: (lines) => {
         logged.push(...lines);

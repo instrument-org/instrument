@@ -140,9 +140,8 @@ export function startBrowserSession(): Promise<void> {
 
 /**
  * Starts the workspace the process placed, once: the device it writes as,
- * its host process and the launch's upgrades in it, the bookmarks and
- * drafts kept in it, and the notifications its chats send. Settles once
- * main's side is up, without waiting for the host's workspace to start
+ * its host process, the bookmarks and drafts kept in it, and the
+ * notifications its chats send. Settles once main's side is up, without waiting for the host's workspace to start
  * (`whenWorkspaceActorStarted`). At launch for a workspace that has a
  * folder, while the windows come up, and from setup's folder step once it
  * has placed one. A start that fails can be asked for again, which keeps
@@ -319,16 +318,14 @@ export function startWorkspace(): Promise<void> {
 /**
  * The end of a launch: its windows put up while the workspace starts
  * (`started`), then main's routes served (`serveRoutes`) once that start is
- * done, the launch's upgrades among it, so nothing a window asks of main
- * reads the workspace before them. A start that fails fails the launch,
- * which ends it (`handleBootFailure`), with main's routes never served.
+ * done, so nothing a window asks of main reads the workspace before the
+ * drafts are moved in and the records copier is up. A start that fails
+ * fails the launch, which ends it (`handleBootFailure`), with main's routes never served.
  *
  * A quit asked while the windows are up and the workspace's own quit is not
  * set up yet waits, and is asked again once it is (`quits.handled`), which
- * the start does as it forks the workspace's host, before the launch's
- * upgrades: the quit then goes through its question, Keep running and
- * teardown, the question naming an upgrade with work still running, and an
- * unattended one tears down without asking. Where the start
+ * the start does as it forks the workspace's host: the quit then goes
+ * through its question, Keep running and teardown, and an unattended one tears down without asking. Where the start
  * ends without setting it up, the quit is asked again once main's routes
  * are served.
  */

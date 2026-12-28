@@ -1,6 +1,6 @@
 # Plan: one identity for a chat
 
-Status: done. Completed. Steps 1 to 4 and 6 landed as written; step 5 landed for the workspace and `window.json` only (see Outcome), and the addendum below carries it to the window and the agent.
+Status: done. Completed. Steps 1 to 4 and 6 landed as written; step 5 landed for the workspace and `window.json` only (see Outcome), and the addendum below carries it to the window and the agent. The migrations and the store's storage keys it names are removed since.
 
 ## Problem
 

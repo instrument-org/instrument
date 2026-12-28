@@ -4,28 +4,21 @@ import {
 } from "@instrument-org/workspace/fixture-workspaces";
 import { newDeviceId } from "@instrument-org/workspace/device";
 import { localRecordsLayout } from "@instrument-org/workspace/launch";
-import {
-  legacyProjectsDir,
-  workspaceLayout,
-} from "@instrument-org/workspace/layout";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, expect, it, vi } from "vitest";
 
-import {
-  workspaceInAppData,
-  workspaceMachineDir,
-} from "./get-workspace-folder";
+import { workspaceMachineDir } from "./get-workspace-folder";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
 import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 
 import { beginWorkspaceRun } from "./workspace-run";
 
 /**
- * A launch as the app's: the upgrades that write records into the
- * workspace folder, then the copier, then the steps over the synced stores
- * once it has looked. The main process opens every store on the local copy,
+ * A launch as the app's: the copier, then the upgrades over the synced
+ * stores once it has looked. The main process opens every store on the local copy,
  * never on the workspace folder's `.instrument/devices/`.
  */
 
@@ -70,7 +63,7 @@ vi.mock("./capture-server-exception", () => ({
   },
 }));
 vi.mock("@/electron-main/lib/notices", () => ({
-  noteChatsLeftBehind: vi.fn(),
+  noteStartedOver: vi.fn(),
 }));
 
 const base = fs.realpathSync(
@@ -94,13 +87,12 @@ it("opens no synced store on the workspace folder, and the steps over them land 
   vi.stubEnv("INSTRUMENT_TEST_COPY", userDataDir);
   const log = { info: () => undefined, warn: () => undefined };
   await seedWorkspace({
-    fixture: await loadWorkspaceFixture("legacy-tasks"),
+    fixture: await loadWorkspaceFixture("documents"),
     home,
     userDataDir,
   });
   const launch = resolveLaunchWorkspace({
     log,
-    packaged: false,
     pin: undefined,
     userDataDir,
   });
@@ -117,32 +109,13 @@ it("opens no synced store on the workspace folder, and the steps over them land 
   const rootDir = workspace.path;
   const device = newDeviceId();
 
-  // What earlier builds left for each step that writes a synced store: a
-  // 1.x project and a project of a build before 3.0.
-  write(
-    path.join(
-      legacyProjectsDir(rootDir),
-      "Garden",
-      ".instrument",
-      "settings.json",
-    ),
-    JSON.stringify({
-      createdAt: "2026-06-26T11:23:50.372Z",
-      folders: [],
-      id: "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
-    }),
-  );
-  write(path.join(legacyProjectsDir(rootDir), "Garden", "AGENTS.md"), "");
+  // What a build before 3.0 left for the step that writes a synced store.
   write(
     path.join(rootDir, "Projects", "Kitchen", ".instrument-project"),
     "prj_KITCHEN\n",
   );
 
-  await runLaunchUpgrades({
-    deviceId: device,
-    inAppData: workspaceInAppData(),
-    rootDir,
-  });
+  await runLaunchUpgrades({ deviceId: device, rootDir });
 
   expect(failures).toEqual([]);
   const folderDevices = workspaceLayout(rootDir).devicesDir;
@@ -155,19 +128,15 @@ it("opens no synced store on the workspace folder, and the steps over them land 
       )
       .map(({ domain }) => domain),
   ).toEqual([]);
-  // Each step wrote this device's file in the local copy, which the copier
+  // The step wrote this device's file in the local copy, which the copier
   // sent on to the workspace folder.
-  const local = path.join(
+  const written = '"home":"Projects/Kitchen"';
+  for (const devicesDir of [
     localRecordsLayout(workspaceMachineDir()).devicesDir,
-    device,
-  );
-  for (const [file, holds] of [
-    ["projects.jsonl", '"home":"Projects/Kitchen"'],
-    ["projects.jsonl", '"name":"Garden"'],
-  ] as const) {
-    expect(fs.readFileSync(path.join(local, file), "utf8")).toContain(holds);
+    folderDevices,
+  ]) {
     expect(
-      fs.readFileSync(path.join(folderDevices, device, file), "utf8"),
-    ).toContain(holds);
+      fs.readFileSync(path.join(devicesDir, device, "projects.jsonl"), "utf8"),
+    ).toContain(written);
   }
 });

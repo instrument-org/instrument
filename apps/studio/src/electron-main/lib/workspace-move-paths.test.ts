@@ -21,15 +21,13 @@ import { createHistoryStore } from "../browser-view/history-store";
 import { SAVED_HISTORIES_FILE } from "../browser-view/saved-histories";
 import { MACHINE_PREFERENCES_NAME } from "../stores/machine/names";
 import { registerAppStoredPaths } from "./app-stored-paths";
-import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import { finishPendingMove, requestWorkspaceMove } from "./workspace-move";
 import {
   resolveWorkspace,
   updateRegistry,
-  WORKSPACE_FORMAT_VERSION,
+  NEW_WORKSPACE_MARKS,
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
-  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
 
 const main = vi.hoisted(() => ({ folder: "", machineDir: "" }));
@@ -83,12 +81,9 @@ beforeEach(() => {
   writeWorkspaceIdentity(old, {
     color: "gray",
     createdBy: { kind: "person" },
-    formatVersion: WORKSPACE_FORMAT_VERSION,
+    ...NEW_WORKSPACE_MARKS,
     id: ID,
-    layoutVersion: WORKSPACE_LAYOUT_VERSION,
-    legacyProjectsMigrated: true,
     name: "Default",
-    settingsVersion: CURRENT_SETTINGS_VERSION,
   });
   updateRegistry(userDataDir, (registry) => ({
     ...registry,
@@ -161,7 +156,6 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
   feedbackOffers: "times",
   imageModel: "a model",
   keys: "sign-ins and keys",
-  legacyProjects: "names, taken in by the launch after the 1.x upgrade",
   localApps: "apps, by their own addresses",
   moveLock: "the launch making the move",
   movedOutputs: (file) => {
@@ -192,7 +186,7 @@ const ON_THIS_COMPUTER: Record<keyof typeof WORKSPACE_MACHINE_ENTRIES, Kept> = {
     "skills folders outside the Instrument folder, which are asked about again where one moved",
   storedPathMoves: "the move itself, until each store has followed it",
   state: "what was typed and picked, and pages of the app",
-  upgradeLeftovers: "what the 1.x upgrade set aside",
+  upgradeLeftovers: "what a 1.x upgrade set aside",
   videoJobs:
     "videos being made, one saved in the chat's work folder where its place is gone",
   videoModel: "a model",

@@ -115,11 +115,15 @@ function parseSessionState(raw: unknown): SessionState {
 /**
  * The bearer tokens, by server origin, that the session store in another
  * workspace's keys folder holds, read without opening it as a store. Empty
- * when it holds none or the file cannot be read.
+ * when it has no such folder (`keysDirOf`), the folder holds none, or the
+ * file cannot be read.
  */
 export async function readBearerTokensIn(
-  keysDir: string,
+  keysDir: string | undefined,
 ): Promise<Record<string, string>> {
+  if (keysDir === undefined) {
+    return {};
+  }
   let value: string;
   try {
     value = await fs.promises.readFile(

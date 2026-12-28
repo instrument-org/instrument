@@ -1,7 +1,6 @@
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type LayoutMarks } from "../../layout-marks";
 import { overPort, serveOnPort } from "../link";
 import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
@@ -23,20 +22,17 @@ afterEach(() => {
 
 /** Main's services, noting what reached them, each other row not served. */
 function makeServices() {
-  const marks: { change: LayoutMarks; rootDir: string }[] = [];
+  const asked: string[] = [];
   const trees: number[] = [];
   const services: Partial<MainServices> = {
     copier: notServedYetGroup("copier"),
     hostSetup: {
       installedApps: notServedYet("hostSetup.installedApps"),
-      proxyRoute: notServedYet("hostSetup.proxyRoute"),
-      startValues: notServedYet("hostSetup.startValues"),
-    },
-    layoutMarks: {
-      write: (rootDir, change) => {
-        marks.push({ change, rootDir });
-        return Promise.resolve();
+      proxyRoute: (origin) => {
+        asked.push(origin);
+        return Promise.resolve({ kind: "direct" });
       },
+      startValues: notServedYet("hostSetup.startValues"),
     },
     logs: { write: notServedYet("logs.write") },
     processes: {
@@ -53,7 +49,7 @@ function makeServices() {
       start: notServedYet("shell.start"),
     },
   };
-  return { marks, services, trees };
+  return { asked, services, trees };
 }
 
 /** What main serves the host over a node MessageChannel, noting what it captures, and the host's link to it. */
@@ -84,18 +80,18 @@ function linked(services: Partial<MainServices>) {
 
 describe("main's contract with the host", () => {
   it("reaches main's services over a port, and captures a notice main fails to apply", async () => {
-    const { marks, services, trees } = makeServices();
+    const { asked, services, trees } = makeServices();
     const { captured, link } = linked(services);
     const main = mainClientOver(link);
 
-    await main.layoutMarks.write("/workspace", { layoutVersion: 9 });
+    expect(await main.hostSetup.proxyRoute("https://api.example")).toEqual({
+      kind: "direct",
+    });
     void main.processes.treeStarted({ pid: 7, run: 1 });
     void main.processes.treeStarted({ pid: -1, run: 1 });
     void main.processes.treeStarted({ pid: 8, run: 1 });
 
-    expect(marks).toEqual([
-      { change: { layoutVersion: 9 }, rootDir: "/workspace" },
-    ]);
+    expect(asked).toEqual(["https://api.example"]);
     await expect.poll(() => trees).toEqual([7, 8]);
     expect(captured).toEqual([
       {

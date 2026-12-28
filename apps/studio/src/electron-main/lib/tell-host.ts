@@ -29,11 +29,9 @@ export interface LinkedRun {
 let linkedRun: LinkedRun | undefined;
 let startedRun: LinkedRun | undefined;
 
-/** The run main has linked, or the one that has started, where there is one now. */
-export function currentRun(
-  reached: "linked" | "started",
-): LinkedRun | undefined {
-  return reached === "linked" ? linkedRun : startedRun;
+/** The run that has started, where there is one now. */
+export function currentRun(): LinkedRun | undefined {
+  return startedRun;
 }
 
 /**

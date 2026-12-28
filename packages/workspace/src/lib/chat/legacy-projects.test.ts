@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { workspacePlaces } from "../workspace-places";
-import { readProjects, writeProject } from "./legacy-projects";
+import { runningPlace } from "../synced-store/held-stores";
+import { readLegacyProjects } from "./legacy-projects";
 import {
   PROJECT_FILE_NAME,
   PROJECT_ID_FILE_NAME,
@@ -19,6 +20,7 @@ import {
   writeProjectRecords,
 } from "./project-records";
 import { folderProjectId, projectsDir } from "./projects";
+import { projectBefore3 } from "../../test/helpers/project-before-3";
 import { usePlaces } from "../../test/helpers/use-places";
 
 // The folders are at the workspace root, so each test gets a root of its
@@ -44,12 +46,15 @@ afterEach(async () => {
   );
 });
 
-/** A project as a launch step writes one: its folder, id file and record. */
 function made(name: string, id = folderProjectId(name)) {
-  return writeProject({ created: toTheSecond(new Date()), id, name });
+  return projectBefore3({ created: toTheSecond(new Date()), id, name });
 }
 
-describe("readProjects", () => {
+async function readProjects() {
+  return (await readLegacyProjects(runningPlace())).projects;
+}
+
+describe("readLegacyProjects", () => {
   it("names each project for its folder, and follows a folder renamed by hand", async () => {
     const trips = await made("Trips", "prj_TRIPS");
     await fs.rename(
@@ -161,34 +166,6 @@ describe("readProjects", () => {
 
     expect(whileNew).toBeUndefined();
     expect(idFileOf("Garden")).toBe(folderProjectId("Garden"));
-  });
-});
-
-describe("writeProject", () => {
-  it("keeps the name, home and hints a 3.0 record has", async () => {
-    const trips = await made("Trips");
-    const store = await projectsStore();
-    await writeProjectRecords(store, [
-      {
-        id: trips.id,
-        record: {
-          ...projectRecords(store).get(trips.id),
-          created: "2026-01-01T00:00:00Z",
-          hints: { folderName: "Trips" },
-          home: "Projects/Trips",
-          name: "Trips",
-        },
-      },
-    ]);
-
-    await writeProject({ ...trips, color: "amber" }, { keepWords: true });
-
-    expect(await storeOf(trips.id)).toMatchObject({
-      color: "amber",
-      hints: { folderName: "Trips" },
-      home: "Projects/Trips",
-      name: "Trips",
-    });
   });
 });
 

@@ -17,7 +17,6 @@ import type { notePageDownload } from "../chat/page-downloads";
 import type { MediaSession } from "../chat/sign-in-wake";
 import type { SignInPages } from "../apps/sign-in-pages";
 import type { ReportUnseenError } from "../reporter";
-import type { LayoutMarks } from "../layout-marks";
 import type { CopyStatus } from "../local-records/copier-protocol";
 import type { TakenIn } from "../local-records/records-copy";
 import type { ViewRule } from "../refused-files";
@@ -96,7 +95,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 39;
+export const HOST_PROTOCOL_VERSION = 40;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -746,19 +745,6 @@ export interface HostSetupService {
   }>;
 }
 
-/**
- * The workspace's layout marks, which main keeps in `workspace.json`,
- * written as each step of the layout migration finishes.
- */
-export interface LayoutMarksService {
-  /**
-   * Keeps the marks `change` names in the `workspace.json` of the workspace
-   * at `rootDir`, the one the migration was given, answering once they are
-   * kept.
-   */
-  write(rootDir: string, change: LayoutMarks): Promise<void>;
-}
-
 /** One line the host logged, at its level. */
 export interface HostLogLine {
   level: "debug" | "error" | "info" | "warn";
@@ -816,7 +802,6 @@ export interface MainServices {
   files: FilesService;
   hosted: HostedService;
   hostSetup: HostSetupService;
-  layoutMarks: LayoutMarksService;
   logs: LogsService;
   models: ModelsService;
   personData: PersonDataService;
@@ -860,7 +845,6 @@ export const MAIN_ROWS = {
       proxyRoute: "call",
       startValues: "call",
     },
-    layoutMarks: { write: "call" },
     logs: { write: "notice" },
     models: modelsRows,
     personData: personDataRows,
@@ -895,8 +879,7 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   behalf.
  * - `main-store`: it reads or writes a store main writes and its windows
  *   read: the preferences, the drafts, the bookmarks, the history, the workspace's state
- *   (the model routes the host keeps there among it), the workspace's
- *   layout marks, main's log.
+ *   (the model routes the host keeps there among it), main's log.
  * - `shared-limit`: it is one thing the whole app keeps across runs of the
  *   host: the hosted limiter's leases, the records copier, which is this
  *   device's one sender, and the process trees main ends when a run does.
@@ -963,7 +946,6 @@ export const WHY_IN_MAIN = {
   "services.hostSetup.startValues": "electron",
   "services.hosted.hostedLimiter.acquire": "shared-limit",
   "services.hosted.hostedLimiter.release": "shared-limit",
-  "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
   "services.models.accountState.read": "secret",
   "services.models.claudeAccount.status": "studio-code",

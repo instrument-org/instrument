@@ -15,10 +15,10 @@ import {
   removeIfEmptySync,
   removePartialCopiesSync,
   setAsideSync,
-  WORKSPACE_LAYOUT_VERSION,
   pathWithin,
   samePath,
   hasWorkspaceIdentity,
+  isOldShape,
   entryPlacedAt,
   liveHolderOf,
   markWorkspaceOpen,
@@ -30,7 +30,6 @@ import {
   updateRegistry,
   workspaceMachineDirOf,
   type WorkspaceRegistry,
-  MACHINE_DATA_FORMAT_VERSION,
   WORKSPACE_FORMAT_VERSION,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
@@ -45,7 +44,6 @@ import {
   type FolderWarning,
   FolderWarningSchema,
 } from "../../shared/workspace-folder-refusal";
-import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
   folderConcernHere,
   isDiskTopHere,
@@ -85,7 +83,7 @@ const MoveRefusalSchema = z.enum([
   "pinned",
   /** Holds a `.instrument` folder that is not a workspace's. */
   "taken",
-  /** The workspace's layout upgrades have not finished in the app's data. */
+  /** The workspace, in the app's data, is as 1.x or a 2.0 beta left it (`isOldShape`). */
   "unfinished",
   /**
    * What is in it didn't read in time: still downloading from a cloud
@@ -273,7 +271,7 @@ function checkNewFolderTarget({
   if (!canWrite(path.dirname(target))) {
     return { kind: "refused", reason: "unwritable", ...warned };
   }
-  if (isUnsettled(workspace, userDataDir)) {
+  if (staysInAppData(workspace.path, userDataDir)) {
     return { kind: "refused", reason: "unfinished", ...warned };
   }
   return { kind: "movable", ...warned };
@@ -339,21 +337,27 @@ export function checkMoveTarget({
   if (!canWrite(target)) {
     return refused("unwritable");
   }
-  if (isUnsettled(workspace, userDataDir)) {
+  if (staysInAppData(workspace.path, userDataDir)) {
     return refused("unfinished");
   }
   return { kind: "movable", ...warned };
 }
 
-/** Whether a workspace in the app's own data has layout upgrades still to finish there. */
-function isUnsettled(
-  workspace: TargetFacts["workspace"],
+/**
+ * Whether a workspace is in the app's own data as 1.x or a 2.0 beta left it.
+ * It stays there: the builds that convert one (3.1.17 and before) do it only
+ * in the app's own data, since the top level of a folder the person picked
+ * is theirs.
+ */
+function staysInAppData(
+  workspacePath: string | undefined,
   userDataDir: string,
 ): boolean {
   return (
-    workspace.path !== undefined &&
-    pathWithin(workspace.path, userDataDir) &&
-    !isSettled(workspace.path)
+    workspacePath !== undefined &&
+    pathWithin(workspacePath, userDataDir) &&
+    hasWorkspaceIdentity(workspacePath) &&
+    isOldShape(workspacePath)
   );
 }
 
@@ -676,15 +680,11 @@ function makeMove({
             `found the whole copy at ${toData} a launch cut short made`,
           );
         } else {
-          // The upgrades that bring what 1.x and the betas left into this
-          // build's shape run only while the workspace is in the app's own
-          // data (`create-workspace-actor.ts`). Moving it out first would
-          // leave them skipped for good, so a move picked before they
-          // finished waits for the launch that does, and happens on the one
-          // after. Nothing is lost by waiting: the pick stays recorded.
-          if (pathWithin(from, userDataDir) && !isSettled(from)) {
+          // Picked in an earlier build. It waits, still recorded, for a
+          // build that converts the workspace.
+          if (staysInAppData(from, userDataDir)) {
             done.push(
-              `left the move to ${to} until a launch has finished bringing ${from} up to date`,
+              `left the move to ${to}: ${from} is as a build before 2.0 left it`,
             );
             return { done, workspace };
           }
@@ -1108,23 +1108,6 @@ function isDenied(error: unknown) {
     error instanceof Error &&
     "code" in error &&
     (error.code === "EACCES" || error.code === "EPERM")
-  );
-}
-
-/**
- * Whether the workspace's migrations and layout upgrades have all finished,
- * which only a workspace in the app's own data runs: one that moved with
- * something left would leave it for good, since none of them runs on a
- * folder the person picked.
- */
-function isSettled(workspacePath: string) {
-  const identity = readWorkspaceIdentity(workspacePath);
-  return (
-    !hasWorkspaceIdentity(workspacePath) ||
-    (identity.formatVersion >= MACHINE_DATA_FORMAT_VERSION &&
-      identity.settingsVersion >= CURRENT_SETTINGS_VERSION &&
-      identity.layoutVersion === WORKSPACE_LAYOUT_VERSION &&
-      identity.legacyProjectsMigrated === true)
   );
 }
 

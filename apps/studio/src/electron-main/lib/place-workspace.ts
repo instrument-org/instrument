@@ -1,10 +1,6 @@
 import path from "node:path";
 
-import { settleMachineFolders } from "./open-workspace";
-import {
-  CURRENT_SETTINGS_VERSION,
-  migrateWorkspaceSettings,
-} from "./settings-migration";
+import { settleMachineFolders, settleShape } from "./open-workspace";
 import { populateWorkspace } from "./workspace-management";
 import { type WorkspaceRun } from "./workspace-run";
 import {
@@ -12,7 +8,6 @@ import {
   entryPlacedAt,
   hasWorkspaceIdentity,
   holdsWorkspaceOf,
-  MACHINE_DATA_FORMAT_VERSION,
   type OpenWorkspace,
   readOwner,
   readRegistry,
@@ -37,10 +32,7 @@ type Unplaced = Extract<WorkspaceRun, { kind: "unplaced" }>;
  *   `workspace.json`), whose own folder no longer holds it, re-points that
  *   entry, so its machine folder and sign-ins carry on;
  * - a different workspace, while this local id's machine folder is another
- *   workspace's (one whose folder went missing), gets a local id of its own;
- * - one an earlier build left in an older format is opened by a launch, whose
- *   migrations move its machine data with nothing open, under this local id
- *   when it can take it.
+ *   workspace's (one whose folder went missing), gets a local id of its own.
  */
 export function choosePlacement({
   dir,
@@ -66,24 +58,15 @@ export function choosePlacement({
     !elsewhere &&
     (owner === undefined ||
       (identity.id !== undefined && identity.id === owner));
-  const current =
-    identity.formatVersion >= MACHINE_DATA_FORMAT_VERSION &&
-    identity.settingsVersion >= CURRENT_SETTINGS_VERSION;
-  if (ours && current) {
+  if (ours) {
     return { kind: "here" };
   }
-  let id: string;
-  if (ours) {
-    id = unplaced.id;
-    giveFolder({ folder: path.resolve(dir), unplaced, userDataDir });
-  } else {
-    const registered = registerWorkspaceFolder({ dir, userDataDir });
-    if (registered === undefined) {
-      return { kind: "here" };
-    }
-    ({ id } = registered);
-    updateRegistry(userDataDir, (now) => ({ ...now, active: id }));
+  const registered = registerWorkspaceFolder({ dir, userDataDir });
+  if (registered === undefined) {
+    return { kind: "here" };
   }
+  const { id } = registered;
+  updateRegistry(userDataDir, (now) => ({ ...now, active: id }));
   return { id, kind: "restart" };
 }
 
@@ -141,7 +124,7 @@ function giveFolder({
  * the machine folder the window's session lives in stays its own (with the
  * sign-ins of a workspace whose folder went missing), and made the one to
  * open next. Then the rest of a launch's opening runs, as for any workspace
- * (the settings brought up to this build, the machine data settled).
+ * (`settleShape`, `settleMachineFolders`).
  * Answers the workspace as opened, for the caller to run (`placeRun`).
  */
 export function placeWorkspace({
@@ -149,7 +132,6 @@ export function placeWorkspace({
   home,
   log,
   now = Date.now(),
-  packaged,
   unplaced,
   userDataDir,
 }: {
@@ -158,8 +140,6 @@ export function placeWorkspace({
   home?: string;
   log: { info: (message: string) => void; warn: (message: string) => void };
   now?: number;
-  /** Whether this is a packaged build (`migrateWorkspaceSettings`). */
-  packaged: boolean;
   unplaced: Unplaced;
   userDataDir: string;
 }): OpenWorkspace {
@@ -192,12 +172,6 @@ export function placeWorkspace({
     path: folder,
     pinned: false,
   };
-  for (const step of migrateWorkspaceSettings({
-    packaged,
-    userDataDir,
-    workspace,
-  })) {
-    log.info(`Settings migration: ${step}`);
-  }
+  settleShape({ log, userDataDir, workspace });
   return settleMachineFolders({ home, log, userDataDir, workspace });
 }

@@ -13,13 +13,11 @@ import { workspaceHasOtherDevice } from "../records/device-file";
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
 import { parseRecordFileName } from "../records/file-names";
 import {
-  moveUpgradeLeftovers,
   removeOldTaskRecords,
   upgradeLeftoversDir,
 } from "../upgrade-leftovers";
 import { isPurgedFile } from "../purged-chats";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
-import { WORKSPACE_DATA_ENTRIES } from "../workspace-layout";
 import { chatKinds, chatsLayout, finishPutBackAsides } from "./chat-files";
 import {
   type CopierCall,
@@ -72,10 +70,8 @@ import {
  * the copier looks for it every 15 seconds, and what waits goes out once it
  * is back.
  *
- * Once its first look is done, it removes the task records splitting a
- * chat's records set aside once they are four weeks old, there and in the
- * machine folder, and moves the rest of what an earlier build set aside in
- * the workspace's `.instrument/.pre-chats/` into the machine folder
+ * Once its first look is done, it removes the task records a 1.x upgrade set
+ * aside in the machine folder, once they are four weeks old
  * (`upgrade-leftovers.ts`).
  */
 
@@ -131,8 +127,6 @@ const TRASHED_KEPT_MS = ms("30 days");
 const TRASHING_MS = ms("1 hour");
 /** How many times in a row taking a trashed chat out of the folder fails before Storage lists it. */
 const REMOVALS_FAILED = 3;
-/** How long one operation of moving the 1.x upgrade's leftovers may take on the workspace folder. */
-const LEFTOVERS_FOLDER_MS = ms("5 seconds");
 
 export interface Copier {
   readonly chats: RecordsCopy;
@@ -715,41 +709,7 @@ export function runCopier(
       await lookForOtherDevice();
       lookedOnce = true;
       await sayStatus();
-      const setAside = path.join(
-        start.folderDataDir,
-        WORKSPACE_DATA_ENTRIES.setAside,
-      );
-      const leftovers = upgradeLeftoversDir(start.machineDir);
-      const inFolder = <T>(file: string, operation: () => Promise<T>) =>
-        gate.run(file, operation, LEFTOVERS_FOLDER_MS);
-      await removeOldTaskRecords({
-        dir: leftovers,
-        inFolder: (_file, operation) => operation(),
-      }).catch(onError);
-      // Held up: the next launch carries on, and nothing is moved meanwhile,
-      // which would copy what is being removed into the machine folder.
-      const removed = await removeOldTaskRecords({ dir: setAside, inFolder })
-        .then(() => true)
-        .catch((error: unknown) => {
-          if (error instanceof FolderHeldUpError) {
-            return false;
-          }
-          onError(error);
-          return true;
-        });
-      if (!removed) {
-        return;
-      }
-      await moveUpgradeLeftovers({
-        from: setAside,
-        inFolder,
-        isKeptByNameOnly: isKept,
-        to: leftovers,
-      }).catch((error: unknown) => {
-        if (!(error instanceof FolderHeldUpError)) {
-          throw error;
-        }
-      });
+      await removeOldTaskRecords(upgradeLeftoversDir(start.machineDir));
     })
     .catch(onError);
 

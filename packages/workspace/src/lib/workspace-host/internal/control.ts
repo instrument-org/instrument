@@ -15,43 +15,18 @@ import { stopAgentsForQuit } from "../../chat/stop-for-quit";
 import { projectFoldersAdopted } from "../../chat/project-folders-file";
 import { restoreProjectNames } from "../../chat/restore-project-names";
 import { writeDataDirReadme } from "../../data-dir-readme";
-import { settleKeyFolderCase } from "../../key-folder-case";
-import { type LayoutMarks } from "../../layout-marks";
-import { moveMemoriesToFolder } from "../../memory/move";
-import { makeHeldLegacyProjects } from "../../migrate-legacy-tasks";
-import {
-  migrateWorkspaceLayout,
-  renameChatDatabases,
-  type WorkspaceLayoutMigration,
-} from "../../migrate-workspace-layout";
 import { linkOfficeIfInstalled } from "../../office/run";
-import {
-  markedWhereNoSettings,
-  moveProjectFolders,
-} from "../../permissions/move-project-folders";
 import { prepareBundledSkills } from "../../prepare-bundled-skills";
-import {
-  convertProjectsToProjectFiles,
-  moveProjectsToFolder,
-} from "../../projects-move";
 import { ensurePythonBase } from "../../python-base";
 import { removeUnusedSkillEnvironments } from "../../skill-environments";
-import { type PathMove, registerStoredPaths } from "../../rewrite-stored-paths";
-import { withholdChats } from "../../record-folders";
-import { convertChatSettingsFiles } from "../../records/convert/convert-chat-settings";
 import { chatRecords } from "../../records/chat-records";
-import { convertWorkspaceChats } from "../../records/convert/convert-chat";
-import { type DeviceId } from "../../records/device-id";
 import {
   startRecordArrivals,
   stopRecordArrivals,
 } from "../../records/take-arrivals";
-import { settleWorkspaceDb } from "../../settle-workspace-db";
-import { moveSkillsToFolder } from "../../skills-move";
 import { type WorkspacePlace } from "../../synced-store/held-stores";
 import { stepFactsWritten } from "../../transcript/step-facts";
 import { writesSettled } from "../../writes-under-way";
-import { mainClient } from "../main-client";
 import { workspacePlaces } from "../../workspace-places";
 
 /**
@@ -70,118 +45,20 @@ const STEP_FACTS_AT_QUIT_MS = ms("500 ms");
 const WRITES_AT_QUIT_MS = ms("1 second");
 
 /**
- * The launch's upgrades of the workspace folder, each the workspace's own
- * step of that name. Those over the folder answer before the workspace
- * starts; main asks for those over the synced stores once the records
- * copier has looked and the run has started, which installs it here.
+ * The launch's upgrades of the workspace, each the workspace's own step of
+ * that name, which main asks for in order (`upgradeWorkspace`) once the
+ * records copier has looked and the run has started, which installs it here.
  */
 const bootMigrations = {
   adoptProjectFolders: base
     .input(type<{ machineDir: string; place: WorkspacePlace }>())
     .handler(({ input }) => adoptProjectFolders(input)),
-  convertChatSettingsFiles: base
-    .input(type<{ chatsDir: string; deviceId: DeviceId; machineDir: string }>())
-    .handler(({ input }) => convertChatSettingsFiles(input)),
-  convertProjectsToProjectFiles: base
-    .input(type<WorkspacePlace>())
-    .handler(({ input }) => convertProjectsToProjectFiles(input)),
-  convertWorkspaceChats: base
-    .input(type<{ app: string; chatsDir: string; deviceId: DeviceId }>())
-    .handler(({ input: { app, chatsDir, deviceId } }) =>
-      convertWorkspaceChats(chatsDir, { app, deviceId }),
-    ),
-  makeHeldLegacyProjects: base
-    .input(type<{ machineDir: string; place: WorkspacePlace }>())
-    .handler(({ input }) => makeHeldLegacyProjects(input)),
-  markedWhereNoSettings: base
-    .input(type<{ machineDir: string }>())
-    .handler(({ input }) => markedWhereNoSettings(input.machineDir)),
-  /**
-   * `migrateWorkspaceLayout` over the marks main keeps of how far it has
-   * brought the workspace (`marks`), read before it runs, each mark kept
-   * through main's `layoutMarks.write` in the workspace at `rootDir` as its
-   * step finishes. Answers whether it finished or `failed`, the error as it
-   * crosses (`toWireError`), and either way the moves its steps wrote the
-   * stored paths of (`moved`), for main to write into the stores it keeps,
-   * which are registered with `registerStoredPaths` in main's process and
-   * not this one.
-   */
-  migrateWorkspaceLayout: base
-    .input(
-      type<{
-        filesDir: string;
-        machineDir: string;
-        marks: LayoutMarks;
-        rootDir: string;
-        workFoldersDir: string;
-      }>(),
-    )
-    .handler(
-      async ({
-        input: { marks: read, ...input },
-      }): Promise<
-        ({ failed: WireError } | { migration: WorkspaceLayoutMigration }) & {
-          moved: PathMove[];
-        }
-      > => {
-        const written: LayoutMarks = {};
-        const moved: PathMove[] = [];
-        const stopNoting = registerStoredPaths("main's stores", ({ moves }) => {
-          moved.push(...moves);
-          return [];
-        });
-        try {
-          const migration = await migrateWorkspaceLayout({
-            ...input,
-            marks: {
-              read: () => ({ ...read, ...written }),
-              write: async (change) => {
-                await mainClient().layoutMarks.write(input.rootDir, change);
-                Object.assign(written, change);
-              },
-            },
-          });
-          return { migration, moved };
-        } catch (error) {
-          return { failed: toWireError(error), moved };
-        } finally {
-          stopNoting();
-        }
-      },
-    ),
-  moveMemoriesToFolder: base
-    .input(type<{ rootDir: string }>())
-    .handler(({ input }) => moveMemoriesToFolder(input.rootDir)),
-  moveProjectFolders: base
-    .input(type<{ machineDir: string; place: WorkspacePlace }>())
-    .handler(({ input }) => moveProjectFolders(input)),
-  moveProjectsToFolder: base
-    .input(type<{ rootDir: string }>())
-    .handler(({ input }) => moveProjectsToFolder(input.rootDir)),
-  moveSkillsToFolder: base
-    .input(type<{ rootDir: string }>())
-    .handler(({ input }) => moveSkillsToFolder(input.rootDir)),
   projectFoldersAdopted: base
     .input(type<{ machineDir: string }>())
     .handler(({ input }) => projectFoldersAdopted(input.machineDir)),
-  renameChatDatabases: base
-    .input(type<{ rootDir: string }>())
-    .handler(({ input }) => renameChatDatabases(input.rootDir)),
   restoreProjectNames: base
     .input(type<WorkspacePlace>())
     .handler(({ input }) => restoreProjectNames(input)),
-  settleKeyFolderCase: base
-    .input(type<{ rootDir: string }>())
-    .handler(({ input }) => settleKeyFolderCase(input.rootDir)),
-  settleWorkspaceDb: base
-    .input(type<{ machineDir: string; rootDir: string }>())
-    .handler(({ input }) => settleWorkspaceDb(input)),
-  /** Keeps the chat folders named out of the chat list (`withholdChats`). */
-  withholdChats: base
-    .input(type<{ folders: string[] }>())
-    .handler(({ input }) => {
-      withholdChats(input.folders);
-    }),
   writeDataDirReadme: base
     .input(type<{ rootDir: string }>())
     .handler(({ input }) => writeDataDirReadme(input.rootDir)),

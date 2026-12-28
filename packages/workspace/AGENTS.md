@@ -47,13 +47,12 @@ A commit that adds, drops, or reverses a rule for how an agent behaves (its prom
 description in `fixtures/workspaces/` at the **repo root** (this package's own
 `fixtures/` is something else), for a test copy's folder
 (`INSTRUMENT_TEST_COPY`).
-`scripts/record-fixture-session.ts` captures a real chat (with every task in it, each a session in its records) or a lone 1.x task folder into one.
+`scripts/record-fixture-session.ts` captures a real chat (with every task in it, each a session in its records) into one.
 
 ```bash
 pnpm workspace:seed --list                                # from the repo root
 pnpm workspace:seed --out <dir> --fixture documents [--fresh]
 pnpm --filter @instrument-org/workspace script:record-fixture-session <chat-dir> --fixture <name> --chat <key> [--task-key <handle>=<key>]...
-pnpm --filter @instrument-org/workspace script:record-fixture-session <task-dir> --fixture <name> --task <key>
 ```
 
 The seeder writes a chat through `placeChat` and `ChatWrites`, and settles

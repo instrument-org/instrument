@@ -1,4 +1,3 @@
-import { SETTINGS_FILE_NAME } from "@instrument-org/shared";
 import fs from "node:fs";
 import path from "node:path";
 import { parallel } from "radashi";
@@ -27,7 +26,7 @@ import { recordChanged } from "./record-changes";
 import { shellPath } from "./shell-path";
 import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
-import { keptByNameOnly, readHead, readText } from "./workspace-files";
+import { keptByNameOnly, readHead } from "./workspace-files";
 
 /** What a read that passes over a file kept by name only answers for one. */
 const NOT_HERE_YET: unique symbol = Symbol("not here yet");
@@ -40,8 +39,8 @@ type NotHereYet = typeof NOT_HERE_YET;
  * `loadChatIndex`, before anything asks it, so every answer here is from
  * memory; it is kept current by whatever makes or trashes a chat. An id it
  * does not know is looked for on disk where a chat would be before it is
- * called not found, so a folder made behind its back is found; one moved
- * behind its back (the layout migration) calls `forgetChatFolders`. A folder
+ * called not found, so a folder made behind its back is found; what
+ * moves one behind its back calls `forgetChatFolders`. A folder
  * whose logs a sync service keeps by name only is read in the background,
  * waiting for them to download, and its chat added and said changed once
  * they have (`readWhenHere`). A chat's tasks are sessions
@@ -95,25 +94,6 @@ export interface KeptDeletions {
 }
 
 /**
- * The record folders, by name, of chats whose conversation is still in the
- * database an earlier build kept, which a launch could not convert. Such a
- * folder reads as a chat with nothing in it, and anything written there is a
- * history the database does not hold, so the conversion could never run
- * under it. They are no chat to the index until a launch converts them, and
- * are listed in Settings > Storage meanwhile, like any folder that names no
- * session.
- */
-let withheld: ReadonlySet<string> = new Set();
-
-/**
- * Names the chats left on their database at this launch, replacing the last.
- * Called before `loadChatIndex` reads the index.
- */
-export function withholdChats(folders: readonly string[]): void {
-  withheld = new Set(folders);
-}
-
-/**
  * The chats this process was handed and the folder each is in, in a process
  * that is told its chat rather than reading the index (the bash worker,
  * handed the one its command runs in). Set, it is the whole answer: an id
@@ -145,8 +125,8 @@ export function chatDir(id: ChatId): ChatDir {
 /**
  * Whether any chat already has this id: ids are unique across the whole
  * workspace, so a name picked for a chat has to check every chat, and the
- * `tasks/` folder 1.x left, whose tasks keep their ids when they move into a
- * chat. A deleted chat keeps its id, and so does one a computer purged, whose
+ * `tasks/` folder 1.x left, whose tasks a build that converts them makes chats
+ * of under their own ids. A deleted chat keeps its id, and so does one a computer purged, whose
  * entry would take a new chat of the id for a copy of it. The window's id is
  * never free, since its scope goes by it.
  */
@@ -278,7 +258,7 @@ export async function loadChatIndex(
   const known = emptyIndex(root, await readPurges(devicesBeside(root)));
   const skipped: string[] = [];
   const later: string[] = [];
-  const names = (await dirsIn(root)).filter((name) => !withheld.has(name));
+  const names = await dirsIn(root);
   const sessions = await Promise.all(
     names.map((name) =>
       ChatIdSchema.safeParse(name).success
@@ -492,10 +472,9 @@ export function sessionOfChat(id: ChatId): StoreId.Session | undefined {
  * sync before the chat's own, and the chat is found once that one does
  * rather than opened as the task.
  *
- * A folder with no logs yet is a chat still on its `chat.db`, which the
- * database converter retries at each launch; its `settings.json`, which
- * named the session before records did, is read for it, and nothing else
- * reads that file.
+ * Nor has a folder with no logs, such as one a 2.0 beta left with its
+ * conversation in a `chat.db`: no chat reads as empty there, and nothing
+ * writes beside the database.
  */
 export async function chatSessionIn(
   chatFolder: string,
@@ -513,13 +492,6 @@ async function sessionIn(
   evicted: "pass" | "wait",
 ): Promise<NotHereYet | StoreId.Session | undefined> {
   const logs = logsBySession(await filesIn(chatFolder));
-  if (logs.length === 0) {
-    const text = await readOrNone(
-      path.join(chatFolder, SETTINGS_FILE_NAME),
-      evicted,
-    );
-    return text === NOT_HERE_YET ? text : sessionNamedIn(text);
-  }
   for (const [session, names] of logs) {
     let missing = false;
     for (const name of names) {
@@ -551,10 +523,6 @@ function sessionInNow(
   chatFolder: string,
 ): NotHereYet | StoreId.Session | undefined {
   const logs = logsBySession(listFiles(chatFolder));
-  if (logs.length === 0) {
-    const text = readNow(path.join(chatFolder, SETTINGS_FILE_NAME));
-    return text === NOT_HERE_YET ? text : sessionNamedIn(text);
-  }
   for (const [session, names] of logs) {
     let missing = false;
     for (const name of names) {
@@ -613,21 +581,18 @@ function firstLine(text: string | undefined): string | undefined {
 }
 
 /**
- * Up to `bytes` of a file, or the whole of it, as text; none for one that
- * cannot be read.
+ * Up to `bytes` of a file as text; none for one that cannot be read.
  */
 async function readOrNone(
   file: string,
   evicted: "pass" | "wait",
-  bytes?: number,
+  bytes: number,
 ): Promise<NotHereYet | string | undefined> {
   try {
     if (evicted === "pass" && keptByNameOnly(await fs.promises.stat(file))) {
       return NOT_HERE_YET;
     }
-    return bytes === undefined
-      ? await readText(file)
-      : await readHead(file, bytes);
+    return await readHead(file, bytes);
   } catch {
     return undefined;
   }
@@ -635,17 +600,11 @@ async function readOrNone(
 
 /* oxlint-disable studio/no-sync-content-read -- synchronous on purpose: discover runs under resolveChat, which is synchronous, and passes over a log kept by name only. */
 /** `readOrNone` passing over a file kept by name only, synchronously. */
-function readNow(
-  file: string,
-  bytes?: number,
-): NotHereYet | string | undefined {
+function readNow(file: string, bytes: number): NotHereYet | string | undefined {
   let handle: number | undefined;
   try {
     if (keptByNameOnly(fs.statSync(file))) {
       return NOT_HERE_YET;
-    }
-    if (bytes === undefined) {
-      return fs.readFileSync(file, "utf8");
     }
     handle = fs.openSync(file, "r");
     const buffer = Buffer.alloc(bytes);
@@ -660,25 +619,6 @@ function readNow(
   }
 }
 /* oxlint-enable studio/no-sync-content-read */
-
-/** The session a chat's `settings.json` names, from builds before its records did. */
-function sessionNamedIn(text: string | undefined): StoreId.Session | undefined {
-  if (text === undefined) {
-    return undefined;
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  const session = StoreId.SessionSchema.safeParse(
-    typeof parsed === "object" && parsed !== null && "chatSessionId" in parsed
-      ? parsed.chatSessionId
-      : undefined,
-  );
-  return session.success ? session.data : undefined;
-}
 
 function add(known: Index, id: ChatId, sessionId: StoreId.Session): void {
   known.chats.set(id, sessionId);
@@ -738,7 +678,7 @@ function readWhenHere(known: Index, folder: string): void {
  */
 function discover(known: Index, id: ChatId): ChatId | undefined {
   const folder = path.join(known.root, id);
-  if (known.deleted.has(id) || withheld.has(id) || !isDir(folder)) {
+  if (known.deleted.has(id) || !isDir(folder)) {
     return undefined;
   }
   const sessionId = sessionInNow(folder);

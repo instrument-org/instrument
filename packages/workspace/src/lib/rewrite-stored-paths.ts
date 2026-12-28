@@ -21,7 +21,7 @@ import {
 import { rewriteMovedOutputsSync } from "./moved-outputs";
 
 /**
- * One move a migration made on this computer: what was under `from` and is
+ * One move of a folder made on this computer: what was under `from` and is
  * not there now is under `to`, at the same place below it. A folder whose
  * entries went to several places is one move per place.
  */
@@ -51,7 +51,7 @@ const registered = new Map<string, StoredPathRewrite>();
 
 /**
  * Adds a store whose paths every `rewriteStoredPaths` writes where they went,
- * whichever migration or move calls it. The app registers its stores once,
+ * whichever move calls it. The app registers its stores once,
  * before anything that moves a folder runs, so no caller has to remember
  * them. Outside the app (this package's own tests, a script) none is
  * registered, and only the stores this package opens are rewritten. Answers
@@ -78,7 +78,7 @@ const MAX_MOVES_FOLLOWED = 4;
 
 /**
  * Where a folder the app stored the path of has gone, written into the
- * files holding those paths, once, by the migration that moved it. Called
+ * files holding those paths, once, by what moved it. Called
  * after the move rather than before, so only a move that happened is
  * written, and a path whose entry was left behind keeps the place it has.
  *
@@ -255,13 +255,8 @@ function rewriteAll({
   done.push(...rewriteStores(registered, { machineDir, moves }));
 }
 
-/**
- * Each of `stores` written where `moves` took its paths, as
- * `rewriteStoredPaths` writes the registered ones: for a process whose
- * stores a migration in another process moved the paths of, handed the
- * moves that migration answered.
- */
-export function rewriteStores(
+/** Each of `stores` written where `moves` took its paths, saying what it did. */
+function rewriteStores(
   stores: ReadonlyMap<string, StoredPathRewrite>,
   { machineDir, moves }: { machineDir: string; moves: readonly PathMove[] },
 ): string[] {

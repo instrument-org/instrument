@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { ChatIdSchema } from "../../../schemas/chat-id";
@@ -12,8 +12,6 @@ import {
   promoteBackgroundProcess,
   startBackgroundRun,
 } from "../../background-processes";
-import { type LayoutMarks } from "../../layout-marks";
-import { migrateLegacyTasks } from "../../migrate-legacy-tasks";
 import { ChatRecords } from "../../records/chat-records";
 import { stopRecordArrivals } from "../../records/take-arrivals";
 import {
@@ -25,16 +23,9 @@ import {
 } from "../../records/test-records";
 import { openStepFacts, settleStepFacts } from "../../transcript/step-facts";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
-import { setMainServicesOverPort } from "../../../test/helpers/main-services-over-port";
 import { usePlaces } from "../../../test/helpers/use-places";
 import { withRecordsInPlace } from "../../../test/helpers/with-test-records";
 import { createMockServices } from "../../../test/helpers/mock-services";
-
-// The 1.x tasks' adoption into chats is the sweep's step a test makes fail.
-vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  migrateLegacyTasks: vi.fn(),
-}));
 
 function control() {
   const context: WorkspaceRPCContext = {
@@ -61,83 +52,6 @@ afterEach(() => {
     }
     fs.rmSync(dir, { force: true, recursive: true });
   }
-});
-
-describe("the layout upgrade", () => {
-  it("keeps the first pass's mark in main before the sweep starts, so a sweep that dies leaves it", async () => {
-    const base = tempDir();
-    const kept: { change: LayoutMarks; rootDir: string }[] = [];
-    let keptWhenSweeping: typeof kept = [];
-    const closeMain = setMainServicesOverPort(
-      {
-        layoutMarks: {
-          write: (rootDir, change) => {
-            kept.push({ change, rootDir });
-            return Promise.resolve();
-          },
-        },
-      },
-      (error) => {
-        throw error;
-      },
-    );
-    vi.mocked(migrateLegacyTasks).mockImplementation(() => {
-      keptWhenSweeping = [...kept];
-      return Promise.reject(new Error("The sweep stopped"));
-    });
-
-    const answer = await control().bootMigrations.migrateWorkspaceLayout({
-      filesDir: path.join(base, "Files"),
-      machineDir: base,
-      marks: {},
-      rootDir: path.join(base, "root"),
-      workFoldersDir: path.join(base, "work"),
-    });
-
-    expect(keptWhenSweeping).toEqual([
-      {
-        change: { legacyProjectsMigrated: true },
-        rootDir: path.join(base, "root"),
-      },
-    ]);
-    expect(answer).toEqual({
-      failed: expect.objectContaining({ value: "The sweep stopped" }),
-      moved: [],
-    });
-    closeMain();
-  });
-
-  it("answers the moves it made, for the stores only main registers", async () => {
-    const base = tempDir();
-    const rootDir = path.join(base, "root");
-    // The chats folder where a build before kept it, at the top level.
-    fs.mkdirSync(path.join(rootDir, "chats", "c1"), { recursive: true });
-    const closeMain = setMainServicesOverPort(
-      { layoutMarks: { write: () => Promise.resolve() } },
-      (error) => {
-        throw error;
-      },
-    );
-    vi.mocked(migrateLegacyTasks).mockRejectedValue(
-      new Error("The sweep stopped"),
-    );
-
-    const answer = await control().bootMigrations.migrateWorkspaceLayout({
-      filesDir: path.join(base, "Files"),
-      machineDir: base,
-      marks: {},
-      rootDir,
-      workFoldersDir: path.join(base, "work"),
-    });
-
-    expect(answer.moved).toEqual([
-      {
-        from: path.join(rootDir, "chats"),
-        to: path.join(rootDir, ".instrument", "chats"),
-      },
-    ]);
-    closeMain();
-  });
 });
 
 it("tells main of each error noticing another device's chat records meets", async () => {

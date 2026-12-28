@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-87 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+86 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -60,7 +60,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.hostSetup.installedApps` | call | studio-code |
 | `services.hostSetup.proxyRoute` | call | electron |
 | `services.hostSetup.startValues` | call | electron |
-| `services.layoutMarks.write` | call | main-store |
 | `services.logs.write` | notice | main-store |
 | `services.models.accountState.read` | call | secret |
 | `services.models.claudeAccount.status` | call | studio-code |
@@ -180,7 +179,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-83 procedures only main may call, and the 237 of the window port below.
+69 procedures only main may call, and the 237 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -222,22 +221,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.chats.openAsks` | call |
 | `internal.chats.workDir` | call |
 | `internal.control.bootMigrations.adoptProjectFolders` | call |
-| `internal.control.bootMigrations.convertChatSettingsFiles` | call |
-| `internal.control.bootMigrations.convertProjectsToProjectFiles` | call |
-| `internal.control.bootMigrations.convertWorkspaceChats` | call |
-| `internal.control.bootMigrations.makeHeldLegacyProjects` | call |
-| `internal.control.bootMigrations.markedWhereNoSettings` | call |
-| `internal.control.bootMigrations.migrateWorkspaceLayout` | call |
-| `internal.control.bootMigrations.moveMemoriesToFolder` | call |
-| `internal.control.bootMigrations.moveProjectFolders` | call |
-| `internal.control.bootMigrations.moveProjectsToFolder` | call |
-| `internal.control.bootMigrations.moveSkillsToFolder` | call |
 | `internal.control.bootMigrations.projectFoldersAdopted` | call |
-| `internal.control.bootMigrations.renameChatDatabases` | call |
 | `internal.control.bootMigrations.restoreProjectNames` | call |
-| `internal.control.bootMigrations.settleKeyFolderCase` | call |
-| `internal.control.bootMigrations.settleWorkspaceDb` | call |
-| `internal.control.bootMigrations.withholdChats` | call |
 | `internal.control.bootMigrations.writeDataDirReadme` | call |
 | `internal.control.quit.closeBrowserSessions` | call |
 | `internal.control.quit.disposeRecords` | call |

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  listedFolderPaths,
-  parseProjectFile,
-  renderInstructionsFile,
-  toTheSecond,
-  withoutFrontMatterKeys,
-} from "./project-file";
+import { parseProjectFile, toTheSecond } from "./project-file";
 
 /** When the file was last written, for a project whose front matter says no. */
 const AT = new Date("2026-10-16T18:04:11.231Z");
@@ -24,66 +18,6 @@ sortsAfter: Trips
 
 The standing instructions every chat under this project is read with.
 `;
-
-describe("renderInstructionsFile", () => {
-  it("writes the instructions alone", () => {
-    expect(renderInstructionsFile({ instructions: "  Aisle seats.\n\n" }))
-      .toMatchInlineSnapshot(`
-      "Aisle seats.
-      "
-    `);
-  });
-
-  it("writes nothing for a project with no instructions", () => {
-    expect(renderInstructionsFile({})).toBe("");
-  });
-
-  it("keeps someone else's front matter over them, long lines unfolded", () => {
-    const note = "a kitchen ".repeat(20).trim();
-
-    expect(
-      renderInstructionsFile({
-        instructions: "Aisle seats.",
-        others: { note, sortsAfter: "Trips" },
-      }),
-    ).toMatchInlineSnapshot(`
-      "---
-      note: a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen a kitchen
-      sortsAfter: Trips
-      ---
-
-      Aisle seats.
-      "
-    `);
-  });
-});
-
-describe("withoutFrontMatterKeys", () => {
-  it("takes out what an earlier build wrote, keeping the rest", () => {
-    expect(withoutFrontMatterKeys(EARLIER)).toMatchInlineSnapshot(`
-      "---
-      sortsAfter: Trips
-      ---
-
-      The standing instructions every chat under this project is read with.
-      "
-    `);
-  });
-
-  it("leaves nothing of a file that held only the app's keys", () => {
-    expect(
-      withoutFrontMatterKeys("---\nid: top_1\ncreated: 2026-09-02\n---\n"),
-    ).toBe("");
-  });
-
-  it.each([
-    ["no front matter", "# Garden\n\nWater on Sundays.\n"],
-    ["only someone else's keys", "---\nsortsAfter: Trips\n---\nWords.\n"],
-    ["front matter YAML cannot read", "---\nid: 'top_1\n---\nWords.\n"],
-  ])("has nothing to do for a file with %s", (_case, text) => {
-    expect(withoutFrontMatterKeys(text)).toBeUndefined();
-  });
-});
 
 describe("parseProjectFile", () => {
   it("reads every key an earlier build wrote", () => {
@@ -176,16 +110,5 @@ describe("parseProjectFile", () => {
     expect(parsed?.others).toEqual({
       folders: [{ path: "/Users/someone/Deals" }],
     });
-  });
-});
-
-describe("listedFolderPaths", () => {
-  it.each([
-    [[{ path: "/Users/someone/Deals" }], ["/Users/someone/Deals"]],
-    [["/Users/someone/Deals"], ["/Users/someone/Deals"]],
-    [[{ path: "" }, 7], []],
-    ["/Users/someone/Deals", []],
-  ])("reads %j as %j", (value, expected) => {
-    expect(listedFolderPaths(value)).toEqual(expected);
   });
 });

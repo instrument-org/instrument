@@ -159,12 +159,34 @@ export async function appRefusal(
     return (await appDenied(chatId, app.name)) ||
       (await appDenied(chatId, app.bundleId))
       ? `the person said not now to ${app.name} in this chat. Don't look for another way to use it; say what you skipped without it.`
-      : `${app.name} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions, so ${APP_NAME} won't use it. Tell the person what you skipped.`;
+      : closedInSettings(app);
   }
   if (!asker) {
     return `using ${app.name} needs the person's yes first.`;
   }
   return askFirstNote(`using ${app.name}`, app.name);
+}
+
+function closedInSettings(app: MacApp): string {
+  return `${app.name} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions, so ${APP_NAME} won't use it. Tell the person what you skipped.`;
+}
+
+/**
+ * Why a connected app's tools may not act on `app`: Settings › Permissions
+ * marks it Not allowed. Connecting the app is the yes to everything else, so
+ * nothing here asks.
+ */
+export async function appClosedInSettings(
+  app: MacApp,
+): Promise<string | undefined> {
+  const { apps } = await readPermissionSettings();
+  return apps.some(
+    (rule) =>
+      rule.level === "never" &&
+      (isFor(rule, app.name) || isFor(rule, app.bundleId)),
+  )
+    ? closedInSettings(app)
+    : undefined;
 }
 
 async function chatAppGrants(chatId: ChatId): Promise<ChatAppGrant[]> {

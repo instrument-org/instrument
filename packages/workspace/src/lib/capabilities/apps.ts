@@ -20,6 +20,7 @@ import {
 } from "../apps/mac-app";
 import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
+import { appClosedInSettings } from "../permissions/apps";
 import { macosAppCard } from "../permissions/macos";
 import {
   keyAddress,
@@ -588,6 +589,10 @@ async function callGate(
     return xGuideGate(app, ctx);
   }
   const macApp = bundledMacApp(app.manifest);
+  const closed = macApp && (await appClosedInSettings(macApp));
+  if (closed !== undefined) {
+    return { kind: "refused", message: closed };
+  }
   const card =
     macApp && toolReachesApp(macApp, tool)
       ? ((toolOnlyControlsApp(macApp, tool)

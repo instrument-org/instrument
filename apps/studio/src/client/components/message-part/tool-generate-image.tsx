@@ -392,6 +392,7 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
       />
       <ConfirmedIconButton
         className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
+        disabled={!hostPath}
         icon={CopyIcon}
         onClick={handleCopy}
         successTooltip="Copied"

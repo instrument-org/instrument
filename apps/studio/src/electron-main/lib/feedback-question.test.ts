@@ -18,6 +18,7 @@ const { machine, onApp, sendReport } = vi.hoisted(() => ({
   machine: {
     dir: "",
     installedDay: "2026-03-01",
+    isPackaged: true,
     offerFeedback: true,
     updateClosed: false,
   },
@@ -25,7 +26,13 @@ const { machine, onApp, sendReport } = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({
-  app: { getPath: () => machine.dir, on: onApp },
+  app: {
+    getPath: () => machine.dir,
+    get isPackaged() {
+      return machine.isPackaged;
+    },
+    on: onApp,
+  },
   BrowserWindow: { getFocusedWindow: () => null },
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
@@ -77,6 +84,7 @@ beforeAll(async () => {
 beforeEach(() => {
   machine.dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedback-question-"));
   machine.installedDay = "2026-03-01";
+  machine.isPackaged = true;
   machine.offerFeedback = true;
   machine.updateClosed = false;
   sendReport.mockReset();
@@ -84,6 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   fs.rmSync(machine.dir, { force: true, recursive: true });
 });
 
@@ -98,6 +107,16 @@ describe("the feedback question", () => {
   it("is due at once in a copy installed long before its days were counted", async () => {
     machine.installedDay = "2025-12-01";
     expect((await openOn(1)).isUp).toBe(true);
+  });
+
+  it("never comes up outside an installed release, even where it was up before", async () => {
+    machine.installedDay = "2025-12-01";
+    expect((await openOn(1)).isUp).toBe(true);
+    machine.isPackaged = false;
+    expect((await openOn(2)).isUp).toBe(false);
+    machine.isPackaged = true;
+    vi.stubEnv("INSTRUMENT_TEST_COPY", "1");
+    expect((await openOn(2)).isUp).toBe(false);
   });
 
   it("counts the day and asks as a window first comes to the front", async () => {

@@ -17,7 +17,7 @@ import {
 } from "vitest";
 
 const { env, gpu, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
-  env: { version: "2.0.0-beta.58" },
+  env: { isPackaged: true, version: "2.0.0-beta.58" },
   workspace: { defaultModelURI: undefined as string | undefined },
   gpu: { fallbackAt: undefined as string | undefined },
   sandbox: { browser: false, off: undefined as string | undefined },
@@ -33,6 +33,9 @@ vi.mock("electron", () => ({
   app: {
     getPath: () => userData.dir,
     getVersion: () => env.version,
+    get isPackaged() {
+      return env.isPackaged;
+    },
     on: vi.fn(),
   },
 }));
@@ -111,6 +114,7 @@ describe("notices", () => {
 
   beforeEach(() => {
     userData.dir = fs.mkdtempSync(path.join(os.tmpdir(), "notices-"));
+    env.isPackaged = true;
     env.version = "2.0.0-beta.58";
     prefs.releaseChannel = undefined;
     prefs.countActiveUsers = true;
@@ -202,6 +206,15 @@ describe("notices", () => {
         expect(notices.listNotices()).toHaveLength(1);
       },
     );
+
+    it("labels a production build run from a checkout without usage flags", async () => {
+      env.isPackaged = false;
+      const notices = await load();
+      answer([]);
+      await notices.fetchNotices();
+
+      expect(usage(0)).toEqual({ test_source: "dev" });
+    });
 
     it.each([
       ["the next day, same week", "2026-12-02", "2026-12-03", {}],

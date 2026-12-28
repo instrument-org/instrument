@@ -3,12 +3,11 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import {
-  type KeyFileName,
-  type WorkspaceAppsConfig,
-  type WorkspaceConfig,
-} from "../../../types";
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
+import { type KeyFileName, type WorkspaceAppsConfig } from "../../../types";
 import { type AppConnection } from "../../apps/connection";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { memoryOAuth } from "../../../test/helpers/memory-sign-in-pages";
@@ -18,13 +17,13 @@ import { storedConnections } from "../../apps/stored-connections";
 import { loadAppKeys } from "../../apps/stored-keys";
 import { loadAppSignIns } from "../../apps/stored-sign-ins";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { type MainState } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { createMockServices } from "../../../test/helpers/mock-services";
+import { NO_MODELS } from "../../../test/helpers/no-models";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
@@ -55,9 +54,9 @@ const signedIn = {
  * reads and writes the key files in `files`, as the host's launch reads them.
  */
 async function launch({
+  apps = createMemoryAppsConfig(),
   canSave = () => true,
   files,
-  main = createMemoryAppsConfig(),
   mayWrite = Promise.resolve(),
   read = (name) => {
     const json = files[name];
@@ -66,35 +65,35 @@ async function launch({
 }: {
   canSave?: () => boolean;
   files: Partial<Record<KeyFileName, string>>;
-  main?: WorkspaceAppsConfig;
+  /** The apps as main has them. */
+  apps?: WorkspaceAppsConfig;
   /** What main waits for before each write. */
   mayWrite?: Promise<void>;
   read?: (
     name: KeyFileName,
   ) => { json: string; kind: "read" } | { kind: "none" };
 }): Promise<WorkspaceAppsConfig> {
-  // Only what main's state is read from, `apps`, `keyFiles` and
-  // `captureException` are reached.
-  const config = {
-    apps: main,
-    browser: getWorkspaceConfig().browser,
-    captureException: () => undefined,
-    keyFiles: {
-      canSave: () => Promise.resolve(canSave()),
-      read: async (name) => read(name),
-      write: async (name, json) => {
-        await mayWrite;
-        if (canSave()) {
-          files[name] = json;
-        }
-        return { saved: canSave() };
+  const main = standInMain({
+    apps,
+    models: {
+      ...NO_MODELS,
+      keyFiles: {
+        canSave: () => Promise.resolve(canSave()),
+        read: async (name) => read(name),
+        write: async (name, json) => {
+          await mayWrite;
+          if (canSave()) {
+            files[name] = json;
+          }
+          return { saved: canSave() };
+        },
       },
     },
-  } satisfies Partial<WorkspaceConfig> as unknown as WorkspaceConfig;
+  });
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config)),
+    serveMain(mainServicesOf(main)),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },
@@ -103,7 +102,7 @@ async function launch({
     interceptors: [rethrowWireErrors],
   });
   const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(config));
+  state.set(mainStateOf(main));
   const host = servicesFromMain({
     main: mainClientOver(mainLinkOver(client, () => undefined)),
     modelCaches: NOOP_MODEL_CACHES,
@@ -112,7 +111,7 @@ async function launch({
       hasCamera: false,
       hasPersonHistory: false,
       hasWindow: false,
-      ...(main.oauth && { signInRelay: "https://api.example" }),
+      ...(apps.oauth && { signInRelay: "https://api.example" }),
     },
     state,
   });
@@ -172,7 +171,7 @@ it("keeps a key and a sign-in it can't read until their app is disconnected", as
   };
   const apps = await launch({
     files,
-    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   expect(await apps.getCredentials("notes")).toEqual([]);
   expect((await apps.storedFor()).toSorted()).toEqual([
@@ -208,10 +207,10 @@ it("has every app signed in at the launch after one that couldn't read the file"
     }),
   };
   const before = files["app-oauth"];
-  const main = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
+  const mainApps = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
   const busy = await launch({
+    apps: mainApps,
     files,
-    main,
     read: () => {
       throw new Error("EBUSY");
     },
@@ -227,7 +226,7 @@ it("has every app signed in at the launch after one that couldn't read the file"
   await expect(busy.storedFor()).rejects.toThrow("Couldn’t read");
   expect(files["app-oauth"]).toBe(before);
 
-  const next = await launch({ files, main });
+  const next = await launch({ apps: mainApps, files });
   expect(await next.oauth?.store.getTokens("notes")).toEqual(signedIn.tokens);
   expect(await next.oauth?.store.getTokens("tasks")).toEqual(signedIn.tokens);
 });
@@ -240,9 +239,13 @@ it("leaves an app connected, and says so, where disconnecting it can't be saved"
       credentials: { notes: { origin: ORIGIN, value: "k" } },
     }),
   };
-  const main = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
+  const mainApps = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
   await storedConnections.change("notes", () => CONNECTED);
-  const apps = await launch({ canSave: () => hasKeyring, files, main });
+  const apps = await launch({
+    canSave: () => hasKeyring,
+    apps: mainApps,
+    files,
+  });
   hasKeyring = false;
 
   await expect(apps.forget("notes")).rejects.toThrow("keyring");
@@ -266,7 +269,7 @@ it("keeps a refresh's tokens only over the ones it spent", async () => {
   };
   const apps = await launch({
     files,
-    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   const store = apps.oauth?.store;
   const spent = signedIn.tokens.value;
@@ -318,12 +321,12 @@ it.each<{
     const files = {
       "app-oauth": JSON.stringify({ flows: { notes: signedIn } }),
     };
-    const main = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
+    const mainApps = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
     let letWrite = () => {};
     const mayWrite = new Promise<void>((resolve) => {
       letWrite = resolve;
     });
-    const apps = await launch({ files, main, mayWrite });
+    const apps = await launch({ apps: mainApps, files, mayWrite });
     const tokens = {
       origin: ORIGIN,
       value: {
@@ -345,7 +348,7 @@ it.each<{
     await quitting;
 
     // Only what is on disk as the process goes is there for the next.
-    const next = await launch({ files: { ...files }, main });
+    const next = await launch({ files: { ...files }, apps: mainApps });
     expect(await next.oauth?.store.getTokens("notes")).toEqual(tokens);
   },
 );
@@ -360,7 +363,7 @@ it("keeps nothing of a sign-in that ended as it was about to be saved", async ()
       return true;
     },
     files,
-    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
 
   await apps.oauth?.store.saveTokens("notes", signedIn.tokens, () => isStill);
@@ -378,7 +381,7 @@ it("uses a refresh's tokens where they couldn't be saved", async () => {
   const apps = await launch({
     canSave: () => hasKeyring,
     files,
-    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   hasKeyring = false;
   const refreshed = {
@@ -406,7 +409,7 @@ it("reads a sign-in an earlier build had under way, and drops what it kept for i
   };
   const apps = await launch({
     files,
-    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   const store = apps.oauth?.store;
   expect(await store?.getTokens("notes")).toEqual(signedIn.tokens);
@@ -425,7 +428,7 @@ it("reads a sign-in an earlier build had under way, and drops what it kept for i
 it("sends a sign-in through the relay main names, and has none where main names none", async () => {
   const { oauth } = await launch({
     files: {},
-    main: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+    apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
   });
   expect(oauth?.relayRedirectUrl("outlook")).toBe(
     "https://api.example/oauth/outlook/callback",

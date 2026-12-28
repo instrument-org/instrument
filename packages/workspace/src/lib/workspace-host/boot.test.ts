@@ -1,4 +1,3 @@
-import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
 import {
   type CaptureContext,
   WORKSPACE_MACHINE_ENTRIES,
@@ -9,7 +8,6 @@ import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createMemoryAppsConfig } from "../apps/memory-config";
 import { type Copier, runCopier } from "../local-records/copier";
 import {
   type CopierConnection,
@@ -21,15 +19,10 @@ import { newDeviceId } from "../records/device-id";
 import { noteMovesAhead } from "../rewrite-stored-paths";
 import { workspaceLayout } from "../workspace-layout";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
-import {
-  type MainAsConfig,
-  servicesOfConfig,
-} from "../../test/helpers/services-of-config";
+import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
+import { NO_MODELS } from "../../test/helpers/no-models";
 import { withTempDir } from "../../test/helpers/temp-dir";
-import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { StoreId } from "../../schemas/store-id";
-import { unavailableWebSearchClient } from "../../schemas/web-search";
-import { type WorkspaceConfig } from "../../types";
 import { type HostClient } from "./host-router";
 import { stampInboxSeq } from "./inbox-barrier";
 import { overPort, serveOnPort } from "./link";
@@ -37,6 +30,7 @@ import { serveMain } from "./main-contract";
 import { mainStateOf } from "./main-state";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import {
+  type HostServices,
   type HostStart,
   type MainServices,
   type StartValues,
@@ -54,7 +48,7 @@ import { noop } from "radashi";
  * the test's main as the host's do.
  */
 const standIn = vi.hoisted(() => ({
-  config: undefined as unknown,
+  main: undefined as HostServices | undefined,
   /** Installs main's copier client in this run's host (`bootHost`). */
   installCopier: (() => undefined) as () => void,
   /** What happened, in order, of what the start waits for. */
@@ -94,21 +88,17 @@ vi.mock(import("../apps/app-sign-in-check"), () => ({
   },
 }));
 vi.mock(import("./main-contract"), async (importOriginal) => {
-  const { areasOfConfig } = await import("../../test/helpers/areas-of-config");
   const original = await importOriginal();
   return {
     ...original,
-    // The services of the config this test made, as `standIn` holds it;
-    // before it makes one, the suite's own setup reaches its config through
-    // the original.
-    servicesFromMain: (given) =>
-      standIn.config === undefined
-        ? original.servicesFromMain(given)
-        : areasOfConfig({
-            ...(standIn.config as MainAsConfig),
-            ...given.modelCaches,
-            webSearch: unavailableWebSearchClient,
-          }),
+    // The services of the main this test made, as `standIn` holds it.
+    servicesFromMain: ({ modelCaches }) => {
+      if (!standIn.main) {
+        throw new Error("The test made no main");
+      }
+      const { telemetry: _telemetry, ...services } = standIn.main;
+      return { ...services, models: { ...services.models, ...modelCaches } };
+    },
   };
 });
 
@@ -197,28 +187,26 @@ function makeMain() {
     workFoldersDir: path.join(machineDir, "work"),
     workspaceMachineDir: machineDir,
   } satisfies StartValues;
-  const fromMain: MainAsConfig = {
-    apps: createMemoryAppsConfig(),
-    browser: createStubBrowserConfig(),
-    captureException: (error, context) => {
-      captured.push({ context, error });
+  const main = standInMain({
+    models: {
+      ...NO_MODELS,
+      keyFiles: {
+        canSave: () => Promise.resolve(true),
+        read: () => Promise.resolve({ kind: "none" }),
+        write: () => Promise.resolve({ saved: true }),
+      },
+      storedModelRoutes: {
+        read: () => Promise.resolve({}),
+        remember: noop,
+      },
     },
-    getAIProviderConfigs: () => [],
-    keyFiles: {
-      canSave: () => Promise.resolve(true),
-      read: () => Promise.resolve({ kind: "none" }),
-      write: () => Promise.resolve({ saved: true }),
+    telemetry: {
+      captureException: (error, context) => {
+        captured.push({ context, error });
+      },
     },
-    modelCache: noopModelCache,
-    storedModelRoutes: {
-      read: () => Promise.resolve({}),
-      remember: noop,
-    },
-    trashItem: () => Promise.resolve(),
-  };
-  standIn.config = fromMain;
-  // Main's own config holds its paths parsed; none of these rows reads them.
-  const config = { ...fromMain, ...values } as unknown as WorkspaceConfig;
+  });
+  standIn.main = main;
 
   // Only the start values are reached; every other service answers as
   // not served.
@@ -242,7 +230,7 @@ function makeMain() {
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),
   };
-  return { captured, config, copier, machineDir, rootDir, services };
+  return { ...main, captured, copier, machineDir, rootDir, services };
 }
 
 type Main = ReturnType<typeof makeMain>;
@@ -286,7 +274,7 @@ async function bootHost(
 
   const toMain = new MessageChannel();
   serveOnPort(
-    serveMain(servicesOfConfig(main.config, main.services)),
+    serveMain(mainServicesOf(main, main.services)),
     toMain.port2,
     {},
     {
@@ -341,7 +329,7 @@ async function bootHost(
   const sendMainState = () => {
     standIn.happened.push("main state sent");
     return host.internal.inbox.post({
-      messages: [{ state: mainStateOf(main.config), type: "mainState" }],
+      messages: [{ state: mainStateOf(main), type: "mainState" }],
       seq: 1,
     });
   };
@@ -452,7 +440,7 @@ describe("the host's boot", () => {
     const keyring = new Promise<void>((resolve) => {
       openKeyring = resolve;
     });
-    main.config.keyFiles = {
+    main.models.keyFiles = {
       canSave: () => Promise.resolve(true),
       read: async (name) => {
         await keyring;
@@ -488,7 +476,7 @@ describe("the host's boot", () => {
     // Main's first batch, then one of messages that wait for no start, as
     // main tells a run it has linked before asking it to start.
     void host.internal.inbox.post({
-      messages: [{ state: mainStateOf(main.config), type: "mainState" }],
+      messages: [{ state: mainStateOf(main), type: "mainState" }],
       seq: 1,
     });
     void host.internal.inbox.post({

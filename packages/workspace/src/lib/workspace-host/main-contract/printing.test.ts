@@ -1,21 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { configOverPort } from "../../../test/helpers/config-over-port";
-import { type WorkspaceConfig } from "../../../types";
-
-type Printing = NonNullable<WorkspaceConfig["printing"]>;
+import { servicesOverPort } from "../../../test/helpers/services-over-port";
+import { type WorkspacePrinting } from "../../printing/workspace-printing";
 
 describe("printing as the host reaches it through main", () => {
   it("carries a PDF's bytes across a port unchanged", async () => {
     const pdf = new Uint8Array(Buffer.from("%PDF-1.7 a page\n%%EOF"));
-    const printing: Printing = {
+    const printing: WorkspacePrinting = {
       pdfOfPage: () => Promise.resolve({ leftOut: ["/key.png"], pdf }),
       printSilently: () => Promise.resolve({ leftOut: [] }),
     };
-    const served = configOverPort({
-      captureException: () => undefined,
-      printing,
-    }).printing;
+    const served = servicesOverPort({ printing }).printing;
 
     const made = await served?.pdfOfPage("/page.html", {
       mayNotRead: [],
@@ -36,8 +31,7 @@ describe("printing as the host reaches it through main", () => {
       printer: "Office",
       sides: "long" as const,
     };
-    const served = configOverPort({
-      captureException: () => undefined,
+    const served = servicesOverPort({
       printing: {
         pdfOfPage: () =>
           Promise.resolve({ leftOut: [], pdf: new Uint8Array() }),

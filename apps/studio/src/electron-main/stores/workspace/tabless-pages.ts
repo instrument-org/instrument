@@ -9,8 +9,8 @@ import {
   StoreId,
 } from "@instrument-org/workspace/schemas";
 import {
+  type TabHost,
   type TablessPage,
-  type WorkspaceConfig,
 } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { keptTabsOf } from "./kept-state";
@@ -70,5 +70,5 @@ function list(): TablessPage[] {
 }
 
 export const tablessPages = { list } satisfies NonNullable<
-  WorkspaceConfig["tablessPages"]
+  TabHost["tablessPages"]
 >;

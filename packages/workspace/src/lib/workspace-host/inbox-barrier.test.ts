@@ -4,7 +4,6 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
-import { getWorkspaceConfig } from "../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "./inbox-barrier";
 import { inbox } from "./internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "./link";
@@ -12,6 +11,7 @@ import { mainState, mainStateOf } from "./main-state";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type InboxBatch } from "./protocol";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { standInMain } from "../../test/helpers/stand-in-main";
 
 const channels: MessageChannel[] = [];
 
@@ -27,7 +27,7 @@ function channel(): MessageChannel {
   return made;
 }
 
-/** The host's context, whose config and workspace nothing here reads. */
+/** The host's context, whose services nothing here reads. */
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   services: createMockServices(),
@@ -139,7 +139,7 @@ describe("the barrier between main's inbox and its answers", () => {
     });
     numbered([
       {
-        state: mainStateOf(getWorkspaceConfig()),
+        state: mainStateOf(standInMain()),
         type: "mainState",
       },
     ])();

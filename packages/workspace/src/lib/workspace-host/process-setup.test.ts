@@ -12,7 +12,6 @@ import { promisify } from "node:util";
 import { MessageChannel } from "node:worker_threads";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceConfig } from "../../types";
 import { installedAppsHereAmong } from "../apps/step-probes";
 import { loginShellAnswered, shellPathReady } from "../login-shell-path";
 import { programEnv } from "../program-search-path";
@@ -20,7 +19,7 @@ import { withoutExpired } from "../system-certificates";
 import { type ProxyRoute } from "../system-proxy";
 import { hostSetupInbox } from "./internal/inbox/host-setup";
 import { overPort, serveOnPort } from "./link";
-import { servicesOfConfig } from "../../test/helpers/services-of-config";
+import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain } from "./main-contract";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { reportProcessErrors, setUpHostProcess } from "./process-setup";
@@ -119,8 +118,7 @@ beforeAll(async () => {
   proxyUri = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
 
   serveOnPort(
-    // Only the services beyond the config are reached here.
-    serveMain(servicesOfConfig({} as WorkspaceConfig, hostSetupMain())),
+    serveMain(mainServicesOf(standInMain(), hostSetupMain())),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },

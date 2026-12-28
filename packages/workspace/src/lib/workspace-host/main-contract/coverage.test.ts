@@ -6,131 +6,22 @@ import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type WorkspaceConfig } from "../../../types";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
-import { CROSSINGS, type MainState, type StartValues } from "../protocol";
+import { CROSSINGS, type HostServices, type MainState } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
-import { servicesAsConfig } from "../../config-of-services";
 import { telemetryFromMain } from "./telemetry";
 
-type AnyFunction = (...args: never[]) => unknown;
-
-/** A value no function is in: a path's branded string among them. */
-type Primitive = bigint | boolean | number | string | symbol;
-
-/** Whether `T` has a function anywhere in it, as deep as the config nests. */
-type HasFunction<T, Depth extends unknown[] = []> = Depth["length"] extends 4
-  ? false
-  : T extends AnyFunction
-    ? true
-    : T extends Primitive | readonly unknown[]
-      ? false
-      : T extends object
-        ? true extends {
-            [K in keyof T]-?: HasFunction<
-              NonNullable<T[K]>,
-              [...Depth, unknown]
-            >;
-          }[keyof T]
-          ? true
-          : false
-        : false;
-
-/**
- * Each member of `T` by its dotted path, where `Leaf` says it is a function
- * (`true`) or a plain value (`false`): each member of a group that has a
- * function in it is named on its own.
- */
-type MemberPath<
-  T,
-  Leaf extends boolean,
-  Prefix extends string = "",
-  Depth extends unknown[] = [],
-> = Depth["length"] extends 4
-  ? never
-  : {
-      [K in keyof T & string]-?: NonNullable<T[K]> extends AnyFunction
-        ? Leaf extends true
-          ? `${Prefix}${K}`
-          : never
-        : HasFunction<NonNullable<T[K]>> extends true
-          ? MemberPath<
-              NonNullable<T[K]>,
-              Leaf,
-              `${Prefix}${K}.`,
-              [...Depth, unknown]
-            >
-          : Leaf extends true
-            ? never
-            : `${Prefix}${K}`;
-    }[keyof T & string];
-
-/**
- * How the host has each plain value of the workspace config:
- *
- * - `start`: main hands it the host as it starts it (`StartValues`), or,
- *   for `browser.hasNoWindow`, it follows from the host's start flags.
- * - `host`: made in the host from its start values.
- */
-const VALUES = {
-  appVersion: "start",
-  "browser.hasNoWindow": "start",
-  chatsDir: "host",
-  deviceId: "start",
-  directoryIconsDir: "start",
-  documentReader: "start",
-  knownFolders: "start",
-  legacyTasksDir: "host",
-  macAppsServer: "start",
-  macHelperBinPath: "start",
-  mxcExecPath: "start",
-  nativeSandbox: "start",
-  nodeExecEnv: "start",
-  outputDir: "start",
-  pnpmBinPath: "start",
-  reasoningEffort: "start",
-  registryDir: "start",
-  rootDir: "start",
-  runtimeDir: "start",
-  seatbeltHelperPath: "start",
-  systemSkillsDir: "start",
-  tempFolders: "start",
-  userDataDir: "start",
-  uutilsDir: "start",
-  uutilsOutsideSandbox: "start",
-  uvBinPath: "start",
-  workFoldersDir: "start",
-  workspaceDbFile: "start",
-  workspaceMachineDir: "start",
-} as const satisfies Record<
-  MemberPath<WorkspaceConfig, false>,
-  "host" | "start"
->;
-
-type StartPath = {
-  [P in keyof typeof VALUES]: (typeof VALUES)[P] extends "start" ? P : never;
-}[keyof typeof VALUES];
-/** The start values the config has: `legacyTasks` is only the workspace's input, which the config keeps as `legacyTasksDir`. */
-type StartValueName = Exclude<keyof StartValues, "legacyTasks">;
-// Every value sorted as `start` is a start value, and every start value is
-// sorted as one: else this fails to type-check.
-const startValuesSorted: [Exclude<StartPath, "browser.hasNoWindow">] extends [
-  StartValueName,
-]
-  ? [StartValueName] extends [Exclude<StartPath, "browser.hasNoWindow">]
-    ? true
-    : false
-  : false = true;
-
-/** The member at `at` of `config`, a dotted path. */
-function memberAt(config: object, at: string): unknown {
-  let member: unknown = config;
+/** The member at `at` of `services`, a dotted path. */
+function memberAt(services: object, at: string): unknown {
+  let member: unknown = services;
   for (const name of at.split(".")) {
     member =
       typeof member === "object" && member !== null
@@ -141,16 +32,16 @@ function memberAt(config: object, at: string): unknown {
 }
 
 /**
- * `config` with a function at each of `paths` it has none at, made by
- * `make` from the path: each group on the way copied, so `config` itself is
- * left as it is.
+ * `services` with a function at each of `paths` it has none at, made by
+ * `make` from the path: each group on the way copied, so `services` itself
+ * is left as it is.
  */
 function withFunctionsAt(
-  config: object,
+  services: object,
   paths: readonly string[],
   make: (at: string) => () => void,
 ): object {
-  const copy: Record<string, unknown> = { ...config };
+  const copy: Record<string, unknown> = { ...services };
   const copied = new WeakSet<object>([copy]);
   for (const at of paths) {
     const names = at.split(".");
@@ -182,28 +73,27 @@ afterEach(() => {
 });
 
 /**
- * The workspace config as the host has it from main over a node
- * MessageChannel, main serving a config whose every function notes in
- * `reached` that it was called. Main's state is read from the test setup's
- * config with every function a config can have, so every member a
- * capability leaves out is there.
+ * What the host has of main over a node MessageChannel, main serving
+ * services whose every function notes in `reached` that it was called. Main's
+ * state is read from a stand-in main with every function it can have, so
+ * every member a capability leaves out is there.
  */
-function hostConfigOverPort(reached: Set<string>) {
+function hostServicesOverPort(reached: Set<string>) {
   // Only functions are served, each answering nothing: the host reads no
   // value through a row.
   const served = withFunctionsAt({}, Object.keys(CROSSINGS), (at) => () => {
     reached.add(at);
-  }) as WorkspaceConfig;
-  // Built from the setup's config, which has every required member.
-  const mainConfig = withFunctionsAt(
-    getWorkspaceConfig(),
+  }) as HostServices;
+  // Built from the stand-in, which has every required member.
+  const main = withFunctionsAt(
+    standInMain(),
     Object.keys(CROSSINGS),
     () => () => undefined,
-  ) as WorkspaceConfig;
+  ) as HostServices;
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(served)),
+    serveMain(mainServicesOf(served)),
     channel.port2,
     {},
     {
@@ -214,7 +104,7 @@ function hostConfigOverPort(reached: Set<string>) {
     interceptors: [rethrowWireErrors],
   });
   const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(mainConfig));
+  state.set(mainStateOf(main));
   const failures: unknown[] = [];
   const parts = {
     main: mainClientOver(mainLinkOver(client, (error) => failures.push(error))),
@@ -228,10 +118,10 @@ function hostConfigOverPort(reached: Set<string>) {
     },
     state,
   };
-  const host = servicesAsConfig({
+  const host: HostServices = {
+    ...servicesFromMain({ ...parts, modelCaches: NOOP_MODEL_CACHES }),
     telemetry: telemetryFromMain({ client: parts.main }),
-    services: servicesFromMain({ ...parts, modelCaches: NOOP_MODEL_CACHES }),
-  });
+  };
   return { failures, host };
 }
 
@@ -241,16 +131,9 @@ function hostConfigOverPort(reached: Set<string>) {
  * acquire, which names its lease in the request.
  */
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
-  "hostedLimiter.acquire": [{ key: "" }],
-  reportUnseenError: ["error", {}],
+  "hosted.hostedLimiter.acquire": [{ key: "" }],
+  "telemetry.reportUnseenError": ["error", {}],
 };
-
-/** Whether `at` is a model cache's, which the host reads from its own files beside this config (`loadModelCaches`). */
-function isModelCacheMember(at: string): boolean {
-  return ["imageModelCache.", "modelCache.", "videoModelCache."].some((cache) =>
-    at.startsWith(cache),
-  );
-}
 
 /** Calls `member` with `args`, answering how it failed, if it did. */
 async function failureOf(
@@ -258,7 +141,7 @@ async function failureOf(
   args: unknown[] = [],
 ): Promise<unknown> {
   try {
-    // Every other function of the config takes calls with its arguments
+    // Every other function takes calls with its arguments
     // left out.
     await (member as (...args: unknown[]) => unknown)(...args);
     return undefined;
@@ -267,29 +150,13 @@ async function failureOf(
   }
 }
 
-describe("the workspace config as the host has it from main", () => {
-  it("has each value from where it is sorted", () => {
-    expect(startValuesSorted).toBe(true);
-    const { host } = hostConfigOverPort(new Set());
-
-    const misplaced = Object.keys(VALUES).flatMap((at) => {
-      const value = memberAt(host, at);
-      // The host's start flags say whether main's browser has a window.
-      if (at === "browser.hasNoWindow") {
-        return value === false ? [] : [`${at} does not follow hasWindow`];
-      }
-      return value === undefined ? [] : [`${at} comes from main's config`];
-    });
-    expect(misplaced).toEqual([]);
-  });
-
-  it("has every function a config can have, each reaching main only where it crosses", async () => {
+describe("what the host has of main", () => {
+  it("has every function main can have, each reaching main only where it crosses", async () => {
     const reached = new Set<string>();
-    const { failures, host } = hostConfigOverPort(reached);
+    const { failures, host } = hostServicesOverPort(reached);
 
     const missing = Object.keys(CROSSINGS).filter(
-      (at) =>
-        typeof memberAt(host, at) !== "function" && !isModelCacheMember(at),
+      (at) => typeof memberAt(host, at) !== "function",
     );
     expect(missing).toEqual([]);
     const calls = Object.keys(CROSSINGS).map((at) =>

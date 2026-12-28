@@ -1,18 +1,18 @@
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type WorkspaceConfig } from "../../../types";
 import { type AppSetting } from "../../app-settings";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { preferencesStateOf } from "../main-state/preferences";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
-import { type MainState } from "../protocol";
+import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
@@ -24,14 +24,14 @@ afterEach(() => {
 });
 
 /**
- * The services the host builds from main's `config`, served over a
- * node MessageChannel, with the host's copy of main's state.
+ * The services the host builds from `main`'s, served over a node
+ * MessageChannel, with the host's copy of main's state.
  */
-function hostServicesOf(config: WorkspaceConfig) {
+function hostServicesOf(main: HostServices) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config)),
+    serveMain(mainServicesOf(main)),
     channel.port2,
     {},
     {
@@ -42,7 +42,7 @@ function hostServicesOf(config: WorkspaceConfig) {
     interceptors: [rethrowWireErrors],
   });
   const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(config));
+  state.set(mainStateOf(main));
   const parts = {
     main: mainClientOver(mainLinkOver(client, () => undefined)),
     start: {
@@ -59,27 +59,17 @@ function hostServicesOf(config: WorkspaceConfig) {
   };
 }
 
-/** Main's config, as much of it as these tests reach. */
-function mainConfig(preferences: Partial<WorkspaceConfig>) {
-  // Only what main's state is read from, the settings and
-  // `captureException` are reached.
-  return {
-    apps: createMemoryAppsConfig(),
-    browser: getWorkspaceConfig().browser,
-    captureException: () => undefined,
-    ...preferences,
-  } satisfies Partial<WorkspaceConfig> as WorkspaceConfig;
-}
-
 describe("the person's settings and flags the host reaches through main", () => {
   it("answers the flags and may reads from main's state, following each change main pushes", () => {
     const flags = new Set<string>(["guides"]);
     let keepsHistory = false;
     let withoutSandbox = false;
-    const main = mainConfig({
-      isFeatureOn: (feature) => flags.has(feature),
-      mayKeepHistory: () => keepsHistory,
-      programsWithoutSandbox: () => withoutSandbox,
+    const main = standInMain({
+      preferences: {
+        isFeatureOn: (feature) => flags.has(feature),
+        mayKeepHistory: () => keepsHistory,
+        programsWithoutSandbox: () => withoutSandbox,
+      },
     });
     const { host, state } = hostServicesOf(main);
 
@@ -91,15 +81,15 @@ describe("the person's settings and flags the host reaches through main", () => 
     flags.add("other_computers");
     keepsHistory = true;
     withoutSandbox = true;
-    state.update(preferencesStateOf(main));
+    state.update(preferencesStateOf(main.preferences));
 
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(true);
     expect(host.preferences.mayKeepHistory?.()).toBe(true);
     expect(host.preferences.programsWithoutSandbox?.()).toBe(true);
   });
 
-  it("answers a choice main's config leaves out as not read", () => {
-    const { host } = hostServicesOf(mainConfig({}));
+  it("answers a choice main leaves out as not read", () => {
+    const { host } = hostServicesOf(standInMain());
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(false);
     expect(host.preferences.mayOfferFeedback?.()).toBe("not read");
@@ -119,15 +109,17 @@ describe("the person's settings and flags the host reaches through main", () => 
     };
     const set: [string, string][] = [];
     const { host } = hostServicesOf(
-      mainConfig({
-        appSettings: {
-          list: () => Promise.resolve([zoom]),
-          set: (id, value) => {
-            if (id !== "zoom") {
-              return Promise.reject(new Error(`There is no setting ${id}.`));
-            }
-            set.push([id, value]);
-            return Promise.resolve();
+      standInMain({
+        preferences: {
+          appSettings: {
+            list: () => Promise.resolve([zoom]),
+            set: (id, value) => {
+              if (id !== "zoom") {
+                return Promise.reject(new Error(`There is no setting ${id}.`));
+              }
+              set.push([id, value]);
+              return Promise.resolve();
+            },
           },
         },
       }),

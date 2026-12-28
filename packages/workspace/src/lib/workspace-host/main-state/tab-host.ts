@@ -1,4 +1,5 @@
-import { type TablessPage, type WorkspaceConfig } from "../../../types";
+import { type TablessPage } from "../../../types";
+import { type TabHost } from "../../tab-host";
 
 /** The tabless pages, as main reads them (`TabHost.tablessPages.list`), for the host to read synchronously. */
 export interface TabHostState {
@@ -8,16 +9,16 @@ export interface TabHostState {
   };
 }
 
-/** `TabHostState` read from a config's own functions, as a test has it. */
+/** `TabHostState` read from the `tabHost` service's own functions, as a test has them. */
 export function tabHostStateOf(
-  config: Pick<WorkspaceConfig, "tablessPages">,
+  tabHost: Pick<TabHost, "tablessPages">,
 ): TabHostState {
-  return { tabs: { tabless: [...(config.tablessPages?.list() ?? [])] } };
+  return { tabs: { tabless: [...(tabHost.tablessPages?.list() ?? [])] } };
 }
 
 /** The tab host's synchronous reads, answered from `state`. */
 export function tabHostReads(state: { current(): TabHostState }): {
-  tablessPages: NonNullable<WorkspaceConfig["tablessPages"]>;
+  tablessPages: NonNullable<TabHost["tablessPages"]>;
 } {
   return { tablessPages: { list: () => state.current().tabs.tabless } };
 }

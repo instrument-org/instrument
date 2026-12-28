@@ -9,16 +9,14 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { startModelStub } from "../../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
-import { createMemoryAppsConfig } from "../apps/memory-config";
 import { CopierClient } from "../local-records/copier-client";
 import { copierInThisProcess } from "../local-records/copier-process";
 import { newDeviceId } from "../records/device-id";
 import { workspaceLayout } from "../workspace-layout";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
-import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { startHostWorker } from "../../test/helpers/host-worker-from-source";
-import { type MainAsConfig } from "../../test/helpers/services-of-config";
+import { standInMain } from "../../test/helpers/stand-in-main";
 import { StoreId } from "../../schemas/store-id";
 import { copierServiceOf } from "./main-contract/copier";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
@@ -87,30 +85,35 @@ describe("the host in a worker thread", () => {
       workspaceMachineDir: machineDir,
     } satisfies StartValues;
     const errors: unknown[] = [];
-    const config = {
-      accountState: {
-        lastRead: () => undefined,
-        read: () => Promise.resolve("signed-out"),
+    // What the host reaches of main in a turn, answered as main does for a
+    // person signed out, with no default, image or video model set.
+    const main = standInMain({
+      models: {
+        accountState: {
+          lastRead: () => undefined,
+          read: () => Promise.resolve("signed-out"),
+        },
+        getAIProviderConfigs: () => [provider],
+        getUser: () => Promise.resolve(undefined),
+        modelCache: noopModelCache,
       },
-      apps: createMemoryAppsConfig(),
-      browser: createStubBrowserConfig(),
-      captureException: (error: unknown) => {
-        errors.push(error);
+      personData: {
+        approximateLocation: () => Promise.resolve(undefined),
+        browserHasSiteData: () => Promise.resolve(false),
+        readBrowserSites: () => Promise.resolve([]),
       },
-      getAIProviderConfigs: () => [provider],
-      // What the host reaches of main in a turn, answered as main does for
-      // a person signed out, with no default, image or video model set.
-      appSettings: {
-        list: () => Promise.resolve([]),
-        set: () => Promise.resolve(),
+      preferences: {
+        appSettings: {
+          list: () => Promise.resolve([]),
+          set: () => Promise.resolve(),
+        },
       },
-      approximateLocation: () => Promise.resolve(undefined),
-      browserHasSiteData: () => Promise.resolve(false),
-      getUser: () => Promise.resolve(undefined),
-      modelCache: noopModelCache,
-      readBrowserSites: () => Promise.resolve([]),
-      trashItem: () => Promise.resolve(),
-    } satisfies MainAsConfig;
+      telemetry: {
+        captureException: (error) => {
+          errors.push(error);
+        },
+      },
+    });
     const start = {
       build: "0.0.0-test",
       canAnswerTabAsks: false,
@@ -130,7 +133,7 @@ describe("the host in a worker thread", () => {
       start: startHost,
       stop,
     } = await startHostWorker({
-      config,
+      main,
       services: {
         copier: copierServiceOf(() => copier),
         hostSetup: {

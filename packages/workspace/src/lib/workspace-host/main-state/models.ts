@@ -1,10 +1,10 @@
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
 
-import { type WorkspaceConfig } from "../../../types";
+import { type ModelAccess } from "../../model-access/model-access";
 
 /**
  * The connections main signs in to and the accounts signed out without the
- * person asking, as main reads them (`WorkspaceConfig.getAIProviderConfigs`
+ * person asking, as main reads them (`ModelAccess.getAIProviderConfigs`
  * and `modelRoutes.unavailable`), and whether it has read Claude Code's
  * (`claudeAccount.isRead`), for the host to read synchronously. The
  * saved keys, the ChatGPT and Grok accounts, the connections turned off,
@@ -19,22 +19,16 @@ export interface ModelsState {
   unavailableProviders: string[];
 }
 
-/** `ModelsState` read from a config's own functions, as main or a test has it; a test's config may leave either out. */
+/** `ModelsState` read from the `models` service's own functions, as main or a test has them; either may be left out. */
 export function modelsStateOf(
-  config: Partial<Pick<WorkspaceConfig, "getAIProviderConfigs">> & {
-    claudeAccount?: Pick<
-      NonNullable<WorkspaceConfig["claudeAccount"]>,
-      "isRead"
-    >;
-    modelRoutes?: Pick<
-      NonNullable<WorkspaceConfig["modelRoutes"]>,
-      "unavailable"
-    >;
+  models: Partial<Pick<ModelAccess, "getAIProviderConfigs">> & {
+    claudeAccount?: Pick<NonNullable<ModelAccess["claudeAccount"]>, "isRead">;
+    modelRoutes?: Pick<NonNullable<ModelAccess["modelRoutes"]>, "unavailable">;
   },
 ): ModelsState {
   return {
-    claudeAccountsRead: config.claudeAccount?.isRead() ?? true,
-    providerConfigs: config.getAIProviderConfigs?.() ?? [],
-    unavailableProviders: [...(config.modelRoutes?.unavailable() ?? [])],
+    claudeAccountsRead: models.claudeAccount?.isRead() ?? true,
+    providerConfigs: models.getAIProviderConfigs?.() ?? [],
+    unavailableProviders: [...(models.modelRoutes?.unavailable() ?? [])],
   };
 }

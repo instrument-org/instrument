@@ -5,15 +5,17 @@ import {
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type HostedLeases, type WorkspaceConfig } from "../../../types";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
+import { type HostedLeases } from "../../../types";
+import { unavailableWebSearchClient } from "../../../schemas/web-search";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
-import { type MainState } from "../protocol";
+import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
@@ -28,7 +30,7 @@ afterEach(() => {
  * Main's hosted limiter, admitting one request at a time, with its leases;
  * `granted` runs as main grants each one, before its answer is sent.
  */
-function makeConfig({ granted }: { granted?: () => void } = {}) {
+function makeMain({ granted }: { granted?: () => void } = {}) {
   const limiter = createHostedLimiter({
     limits: { maxInFlight: 1, perMinute: 100 },
   });
@@ -53,26 +55,25 @@ function makeConfig({ granted }: { granted?: () => void } = {}) {
       releases.delete(ended.lease);
     },
   };
-  const config: Partial<WorkspaceConfig> = {
-    apps: createMemoryAppsConfig(),
-    browser: getWorkspaceConfig().browser,
-    captureException: () => undefined,
-    hostedLimiter,
-    isHostedFeatureAvailable: () => false,
-    isPlatformSearchForEveryModel: () => true,
-  };
-  // Only the members above are reached.
-  return { config: config as WorkspaceConfig, limiter, released };
+  const main = standInMain({
+    hosted: {
+      hostedLimiter,
+      isHostedFeatureAvailable: () => false,
+      isPlatformSearchForEveryModel: () => true,
+      webSearch: unavailableWebSearchClient,
+    },
+  });
+  return { main, limiter, released };
 }
 
 /** The host's services from main over a node MessageChannel, with its copy of main's state. */
-function linked(config: WorkspaceConfig) {
+function linked(main: HostServices) {
   const channel = new MessageChannel();
   channels.push(channel);
-  serveOnPort(serveMain(servicesOfConfig(config)), channel.port2, {});
+  serveOnPort(serveMain(mainServicesOf(main)), channel.port2, {});
   const { client } = overPort(channel.port1);
   const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(config));
+  state.set(mainStateOf(main));
   return {
     channel,
     host: servicesFromMain({
@@ -92,8 +93,8 @@ function linked(config: WorkspaceConfig) {
 
 describe("the hosted limiter over a port", () => {
   it("leases a slot of main's limiter, and frees it through the notice lane with the refusal", async () => {
-    const { config, limiter, released } = makeConfig();
-    const { host } = linked(config);
+    const { main, limiter, released } = makeMain();
+    const { host } = linked(main);
 
     const { lease } = await host.hosted.hostedLimiter!.acquire({
       key: "session-1",
@@ -109,8 +110,8 @@ describe("the hosted limiter over a port", () => {
   });
 
   it("grants a chat's own request before its task's that came first", async () => {
-    const { config, limiter } = makeConfig();
-    const { host } = linked(config);
+    const { main, limiter } = makeMain();
+    const { host } = linked(main);
     const { lease } = await host.hosted.hostedLimiter!.acquire({
       key: "session-2",
     });
@@ -141,8 +142,8 @@ describe("the hosted limiter over a port", () => {
   });
 
   it("takes a request out of main's queue once its signal aborts", async () => {
-    const { config, limiter } = makeConfig();
-    const { host } = linked(config);
+    const { main, limiter } = makeMain();
+    const { host } = linked(main);
     await host.hosted.hostedLimiter!.acquire({ key: "session-1" });
 
     const controller = new AbortController();
@@ -163,12 +164,12 @@ describe("the hosted limiter over a port", () => {
 
   it("frees a slot main granted to a request whose signal aborted before the host read the grant", async () => {
     const controller = new AbortController();
-    const { config, limiter, released } = makeConfig({
+    const { main, limiter, released } = makeMain({
       granted: () => {
         controller.abort(new Error("stopped"));
       },
     });
-    const { host } = linked(config);
+    const { host } = linked(main);
 
     await expect(
       host.hosted.hostedLimiter!.acquire(
@@ -184,8 +185,8 @@ describe("the hosted limiter over a port", () => {
   });
 
   it("takes a request out of main's queue once the link closes", async () => {
-    const { config, limiter } = makeConfig();
-    const { channel, host } = linked(config);
+    const { main, limiter } = makeMain();
+    const { channel, host } = linked(main);
     await host.hosted.hostedLimiter!.acquire({ key: "session-1" });
 
     // As the model proxy acquires, with its request's signal, which the
@@ -208,8 +209,8 @@ describe("the hosted limiter over a port", () => {
 
 describe("the hosted features", () => {
   it("are read from the host's copy of main's state", () => {
-    const { config } = makeConfig();
-    const { host, state } = linked(config);
+    const { main } = makeMain();
+    const { host, state } = linked(main);
 
     expect(host.hosted.isHostedFeatureAvailable?.("decisions")).toBe(false);
     expect(host.hosted.isPlatformSearchForEveryModel?.()).toBe(true);

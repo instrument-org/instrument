@@ -50,7 +50,7 @@ export type BrowserReadName =
 /**
  * `BrowserState` read from a browser's own functions, as main has it: each
  * of `targets` its views, those `getTargetMeta` has no view for left out.
- * A test's config, whose targets no read lists, has none.
+ * A test's browser, whose targets no read lists, has none.
  */
 export function browserStateOf(
   { browser }: { browser: BrowserConfig },

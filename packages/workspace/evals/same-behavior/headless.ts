@@ -4,8 +4,8 @@
 // reaches the workspace with.
 //
 // Every link the workspace's host has crosses a node MessageChannel, still in
-// this process: the harness's config is served as main serves its own and
-// read back as the host reads it (`configThroughMain`), the records copier is
+// this process: the harness's services are served as main serves its own and
+// read back as the host reads them (`servicesThroughMain`), the records copier is
 // reached through main's client of it, and the workspace router is called
 // over a port.
 
@@ -47,9 +47,8 @@ import {
   throwWireErrors,
 } from "../../src/lib/workspace-host/wire-error";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
-import { servicesAsConfig } from "../../src/lib/config-of-services";
 import { type WorkspaceRPCContext } from "../../src/rpc/base";
-import { configThroughMain } from "../../src/test/helpers/config-through-main";
+import { servicesThroughMain } from "../../src/test/helpers/services-through-main";
 import {
   buildEvalWorkspace,
   type EvalServices,
@@ -176,7 +175,11 @@ function servicesWithCopier(
   closing: (() => Promise<void> | void)[],
   noticeFailures: unknown[],
 ) {
-  return async ({ start, ...given }: EvalServices): Promise<EvalServices> => {
+  return async ({
+    services,
+    start,
+    telemetry,
+  }: EvalServices): Promise<EvalServices> => {
     const device = start.deviceId;
     const folderDataDir = workspaceLayout(start.rootDir).dataDir;
     const machineDir = start.workspaceMachineDir;
@@ -188,7 +191,8 @@ function servicesWithCopier(
     });
     copier.start();
     const stopCopier = () => copier.flushThenStop(COPIER_FLUSH_MS);
-    const fromMain = configThroughMain(servicesAsConfig(given), {
+    const main = { ...services, telemetry };
+    const { client, close, host } = servicesThroughMain(main, {
       failed: (error) => {
         // A notice said as a stop closes the link has nowhere to go.
         if (error instanceof LinkClosedError) {
@@ -208,21 +212,18 @@ function servicesWithCopier(
         shell: notServedYetGroup("services.shell"),
       },
     });
-    installCopierFromMain(fromMain.main, {
+    installCopierFromMain(client, {
       deviceId: device,
       rootDir: start.rootDir,
       workspaceMachineDir: machineDir,
     });
     closing.push(async () => {
       await stopCopier();
-      fromMain.close();
+      close();
     });
     await loadChatIndex(localRecordsLayout(machineDir).chatsDir);
-    return {
-      services: fromMain.services,
-      start,
-      telemetry: fromMain.telemetry,
-    };
+    const { telemetry: hostTelemetry, ...hostServices } = host;
+    return { services: hostServices, start, telemetry: hostTelemetry };
   };
 }
 

@@ -1,7 +1,7 @@
 import { type CaptureContext } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
-import { configOverPort } from "../../../test/helpers/config-over-port";
+import { servicesOverPort } from "../../../test/helpers/services-over-port";
 import { DocumentChangedError } from "../../document-changed-error";
 
 /** An error of a class no registry knows, with a field of its own. */
@@ -17,9 +17,11 @@ class QuotaError extends Error {
 describe("what the host tells main about errors", () => {
   it("captures an error from the host in main with its class, own fields and cause chain", async () => {
     const captured: { context?: CaptureContext; error: unknown }[] = [];
-    const served = configOverPort({
-      captureException: (error, context) => {
-        captured.push({ context, error });
+    const { telemetry } = servicesOverPort({
+      telemetry: {
+        captureException: (error, context) => {
+          captured.push({ context, error });
+        },
       },
     });
     const thrown = new DocumentChangedError("https://tasky.example/b");
@@ -27,7 +29,7 @@ describe("what the host tells main about errors", () => {
       cause: new TypeError("fetch failed"),
     });
 
-    served.captureException(thrown, {
+    telemetry.captureException(thrown, {
       area: "chat",
       chatId: "chat-1",
       data: { reply: () => "a function no message carries", tries: 2 },
@@ -61,15 +63,17 @@ describe("what the host tells main about errors", () => {
 
   it("reports an error no one sees in main as it was thrown, with where it happened", async () => {
     const reported: unknown[][] = [];
-    const served = configOverPort({
-      captureException: () => undefined,
-      reportUnseenError: (...args) => {
-        reported.push(args);
+    const { telemetry } = servicesOverPort({
+      telemetry: {
+        captureException: () => undefined,
+        reportUnseenError: (...args) => {
+          reported.push(args);
+        },
       },
     });
 
     const shown = { body: "Check that reply.", title: "Claude missed part" };
-    served.reportUnseenError?.(
+    telemetry.reportUnseenError?.(
       new Error("History left out", { cause: new QuotaError("cut short") }),
       { context: { area: "ai-gateway", data: { given: 9, read: 7 } }, shown },
     );
@@ -89,19 +93,21 @@ describe("what the host tells main about errors", () => {
 
   it("tells main of errors in the order the host said them", async () => {
     const told: string[] = [];
-    const served = configOverPort({
-      captureException: (error) => {
-        told.push(`captured ${(error as Error).message}`);
-      },
-      reportUnseenError: (error) => {
-        told.push(`reported ${(error as Error).message}`);
+    const { telemetry } = servicesOverPort({
+      telemetry: {
+        captureException: (error) => {
+          told.push(`captured ${(error as Error).message}`);
+        },
+        reportUnseenError: (error) => {
+          told.push(`reported ${(error as Error).message}`);
+        },
       },
     });
 
-    served.captureException(new Error("lost the turn"));
+    telemetry.captureException(new Error("lost the turn"));
     await Promise.resolve();
-    served.reportUnseenError?.(new Error("left some out"), {});
-    served.captureException(new Error("lost it again"));
+    telemetry.reportUnseenError?.(new Error("left some out"), {});
+    telemetry.captureException(new Error("lost it again"));
 
     await expect
       .poll(() => told)

@@ -12,13 +12,13 @@ import {
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
 import { type MainServices } from "../../lib/workspace-host/protocol";
-import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
+import { mainServicesOf, standInMain } from "./stand-in-main";
 
 /**
  * Has the workspace in this process reach `services` as the host reaches
  * main's (`setMainClient`): served with `serveMain` over a node
  * MessageChannel, each service not given answering that main does not serve
- * it (`servicesOfConfig`). A notice that fails, or a batch of them that
+ * it (`mainServicesOf`). A notice that fails, or a batch of them that
  * fails to post, goes to `failed`. Answers `close`, which closes the
  * channel.
  */
@@ -32,10 +32,8 @@ export function setMainServicesOverPort(
   channel.port2.unref();
   serveOnPort(
     serveMain(
-      servicesOfConfig(
-        // `as`: only `captureException` is read of a config none of whose
-        // functions is called.
-        { captureException: failed } as MainAsConfig,
+      mainServicesOf(
+        standInMain({ telemetry: { captureException: failed } }),
         services,
       ),
     ),

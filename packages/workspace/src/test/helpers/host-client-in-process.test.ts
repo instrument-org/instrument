@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { tellApp } from "../../lib/agent-news";
 import { loadModelPicks } from "../../lib/settings/model-picks";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { workspacePlaces } from "../../lib/workspace-places";
 import { mainState, mainStateOf } from "../../lib/workspace-host/main-state";
 import { type WorkspaceRPCContext } from "../../rpc/base";
 import { assertCrossesPort, crossPort } from "./crosses-port";
@@ -10,6 +10,7 @@ import { hostClientInProcess } from "./host-client-in-process";
 import { nextInboxBatch } from "./inbox-batch";
 import { createMockServices } from "./mock-services";
 import { recordingWorkspace } from "./recording-workspace";
+import { standInMain } from "./stand-in-main";
 
 const workspace = recordingWorkspace();
 
@@ -76,7 +77,7 @@ describe("crossPort", () => {
 
 describe("the in-process client", () => {
   it("hands a procedure a copy of its input, as a port would", async () => {
-    const state = mainStateOf(getWorkspaceConfig());
+    const state = mainStateOf(standInMain());
     await hostClientInProcess(context()).internal.inbox.post(
       nextInboxBatch([{ state, type: "mainState" }]),
     );
@@ -85,7 +86,7 @@ describe("the in-process client", () => {
   });
 
   it("refuses an item of a stream that could not cross a port", async () => {
-    await loadModelPicks(getWorkspaceConfig());
+    await loadModelPicks(workspacePlaces());
     const { internal } = hostClientInProcess(context());
     const words = await internal.events.agent();
     const facts = await words.next();

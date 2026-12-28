@@ -2,16 +2,17 @@ import { realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { type WorkspaceConfig } from "../../../types";
 import {
   type CloudFacts,
   cloudServiceOf,
   oneDriveDirsHere,
 } from "../../cloud-service";
+import { type HostFiles } from "../../host-files";
 import { canonicalizeThroughMissing } from "../../host-path";
+import { type WorkspaceTrash } from "../../workspace-trash";
 
 /**
- * The config's file and Trash functions main may leave out (off macOS, off
+ * The file and Trash functions main may leave out (off macOS, off
  * Windows, in a build without the Mac module), which the host then leaves
  * out as well.
  */
@@ -42,7 +43,7 @@ export interface FilesState {
       /** Whether iCloud syncs the Mac's Desktop and Documents folders. */
       syncsToICloud: Record<"Desktop" | "Documents", boolean>;
     };
-    /** Whether main's config has each of the functions it may leave out. */
+    /** Whether main has each of the functions it may leave out. */
     has: Record<FileFunctionName, boolean>;
   };
 }
@@ -64,20 +65,24 @@ function platformHere(): CloudFacts["platform"] {
 }
 
 /**
- * `FilesState` read from a config's own functions, as main or a test has
- * it: the cloud folders are this computer's, which a config's
- * `cloudServiceOf` answers for, and whether iCloud syncs Desktop and
- * Documents is that function's answer for each.
+ * `FilesState` read from the services' own functions, as main or a test has
+ * them: the cloud folders are this computer's, which `cloudServiceOf`
+ * answers for, and whether iCloud syncs Desktop and Documents is that
+ * function's answer for each.
  */
-export function filesStateOf(
-  config: Pick<WorkspaceConfig, "cloudServiceOf" | FileFunctionName>,
-): FilesState {
+export function filesStateOf({
+  files,
+  trash,
+}: {
+  files: HostFiles;
+  trash: Partial<WorkspaceTrash>;
+}): FilesState {
   const home = os.homedir();
   const syncedToICloud = (folder: "Desktop" | "Documents") =>
-    config.cloudServiceOf?.(path.join(home, folder)) === "icloud-drive";
+    files.cloudServiceOf?.(path.join(home, folder)) === "icloud-drive";
   return {
     files: {
-      ...(config.cloudServiceOf && {
+      ...(files.cloudServiceOf && {
         cloud: {
           home: resolved(home),
           oneDriveDirs: oneDriveDirsHere().map(resolved),
@@ -89,16 +94,16 @@ export function filesStateOf(
         },
       }),
       has: {
-        driveNames: config.driveNames !== undefined,
-        ensureOutputFolderIcon: config.ensureOutputFolderIcon !== undefined,
-        finderEntries: config.finderEntries !== undefined,
-        isDataless: config.isDataless !== undefined,
-        macAppAccess: config.macAppAccess !== undefined,
-        macosPromptOnScreen: config.macosPromptOnScreen !== undefined,
-        putBackFromTrash: config.putBackFromTrash !== undefined,
-        requestDownload: config.requestDownload !== undefined,
-        resolveAlias: config.resolveAlias !== undefined,
-        trashItemUndoably: config.trashItemUndoably !== undefined,
+        driveNames: files.driveNames !== undefined,
+        ensureOutputFolderIcon: files.ensureOutputFolderIcon !== undefined,
+        finderEntries: files.finderEntries !== undefined,
+        isDataless: files.isDataless !== undefined,
+        macAppAccess: files.macAppAccess !== undefined,
+        macosPromptOnScreen: files.macosPromptOnScreen !== undefined,
+        putBackFromTrash: trash.putBackFromTrash !== undefined,
+        requestDownload: files.requestDownload !== undefined,
+        resolveAlias: files.resolveAlias !== undefined,
+        trashItemUndoably: trash.trashItemUndoably !== undefined,
       },
     },
   };
@@ -111,7 +116,7 @@ export function filesStateOf(
  */
 export function cloudServiceFrom(state: {
   current(): FilesState;
-}): NonNullable<WorkspaceConfig["cloudServiceOf"]> {
+}): NonNullable<HostFiles["cloudServiceOf"]> {
   return (file) => {
     const { cloud } = state.current().files;
     if (!cloud) {

@@ -1,13 +1,14 @@
-import { type WorkspaceConfig } from "../../../types";
+import { type HostedFeatures } from "../../hosted-features";
+import { type ModelAccess } from "../../model-access/model-access";
 
 /** A hosted feature the workspace asks about (`isHostedFeatureAvailable`). */
 type HostedFeature = Parameters<
-  NonNullable<WorkspaceConfig["isHostedFeatureAvailable"]>
+  NonNullable<HostedFeatures["isHostedFeatureAvailable"]>
 >[0];
 
 /** An Instrument account's state and plan, as a billing status gives them (`accountState.lastRead`). */
 type Account = NonNullable<
-  ReturnType<NonNullable<WorkspaceConfig["accountState"]>["lastRead"]>
+  ReturnType<NonNullable<ModelAccess["accountState"]>["lastRead"]>
 >;
 
 /** A sign-in to Instrument, or a sign-out, the person's or the platform's, and when, in ms. */
@@ -19,8 +20,8 @@ interface SignInChange {
 /**
  * Which of the platform's hosted features the account's plan would run now,
  * and the account, as main reads them
- * (`WorkspaceConfig.isHostedFeatureAvailable`,
- * `isPlatformSearchForEveryModel` and `accountState.lastRead`), for the host
+ * (`HostedFeatures.isHostedFeatureAvailable`,
+ * `isPlatformSearchForEveryModel` and `ModelAccess.accountState`), for the host
  * to read synchronously.
  */
 export interface HostedState {
@@ -36,24 +37,25 @@ export interface HostedState {
   };
 }
 
-/** `HostedState` read from a config's own functions, as main or a test has it. */
-export function hostedStateOf(
-  config: Pick<
-    WorkspaceConfig,
-    | "accountState"
-    | "isHostedFeatureAvailable"
-    | "isPlatformSearchForEveryModel"
-  > & { signInChange?: () => SignInChange | undefined },
-): HostedState {
-  const decisions = config.isHostedFeatureAvailable?.("decisions");
-  const account = config.accountState?.lastRead();
-  const signInChange = config.signInChange?.();
+/** `HostedState` read from the services' own functions, as main or a test has them. */
+export function hostedStateOf({
+  hosted,
+  models,
+  signInChange,
+}: {
+  hosted: Omit<HostedFeatures, "webSearch">;
+  models: Pick<ModelAccess, "accountState">;
+  signInChange?: () => SignInChange | undefined;
+}): HostedState {
+  const decisions = hosted.isHostedFeatureAvailable?.("decisions");
+  const account = models.accountState?.lastRead();
+  const lastChange = signInChange?.();
   return {
     hosted: {
       ...(account && { account }),
       available: decisions === undefined ? {} : { decisions },
-      searchForEveryModel: config.isPlatformSearchForEveryModel?.() ?? false,
-      ...(signInChange && { signInChange }),
+      searchForEveryModel: hosted.isPlatformSearchForEveryModel?.() ?? false,
+      ...(lastChange && { signInChange: lastChange }),
     },
   };
 }

@@ -5,7 +5,7 @@ import {
   type HostedLimits,
   type HostedRelease,
 } from "@instrument-org/ai-gateway/electron";
-import { type WorkspaceConfig } from "@instrument-org/workspace/workspace-host-protocol";
+import { type HostedFeatures } from "@instrument-org/workspace/workspace-host-protocol";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -34,7 +34,7 @@ export function recordHostedLimits(limits: HostedLimits | undefined) {
 export function hostedLeases(
   limiter: HostedLimiter,
   { closed }: { closed?: AbortSignal } = {},
-): NonNullable<WorkspaceConfig["hostedLimiter"]> {
+): NonNullable<HostedFeatures["hostedLimiter"]> {
   const releases = new Map<string, HostedRelease>();
   /** Each acquire still waiting, by its lease, aborted by that lease's release. */
   const waiting = new Map<string, AbortController>();

@@ -109,21 +109,20 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.trash.trashItem` | call | electron |
 | `services.trash.trashItemUndoably` | call | electron |
 
-## Functions of the workspace config the host answers itself
+## Functions the host answers itself
 
 `mirror` reads the host's copy of main's state (`MainState`); `host` answers from what the host holds or reads of the system itself.
 
 | Function | Answered by |
 | --- | --- |
-| `accountState.lastRead` | mirror |
-| `allAIProviderConfigs` | mirror |
-| `appUse` | mirror |
+| `apps.appUse` | mirror |
 | `apps.connections.change` | host |
 | `apps.connections.get` | host |
 | `apps.connections.list` | host |
 | `apps.connections.remove` | host |
 | `apps.forget` | host |
 | `apps.getCredentials` | host |
+| `apps.macIconStyle` | mirror |
 | `apps.oauth.relayRedirectUrl` | host |
 | `apps.oauth.relayTokenUrl` | host |
 | `apps.oauth.store.clearClientInformation` | host |
@@ -146,40 +145,41 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `browser.pageTabCount` | mirror |
 | `browser.personInputAt` | mirror |
 | `browser.tabsWithSoundNews` | mirror |
-| `claudeAccount.isRead` | mirror |
-| `cloudServiceOf` | host |
-| `defaultModelURI` | host |
-| `disabledProviderConfigIds` | host |
-| `finderEntries` | host |
-| `getAIProviderConfigs` | mirror |
-| `imageModelCache.read` | host |
-| `imageModelCache.write` | host |
-| `imageModelURI` | host |
-| `isDataless` | host |
-| `isFeatureOn` | mirror |
-| `isHostedFeatureAvailable` | mirror |
-| `isPlatformSearchForEveryModel` | mirror |
-| `isRefusedFile` | host |
-| `macIconStyle` | mirror |
-| `macosPromptOnScreen` | host |
-| `mayKeepHistory` | mirror |
-| `mayOfferFeedback` | mirror |
-| `mayShareActions` | mirror |
-| `modelCache.read` | host |
-| `modelCache.write` | host |
-| `modelRoutes.read` | host |
-| `modelRoutes.remember` | host |
-| `modelRoutes.unavailable` | mirror |
-| `programsWithoutSandbox` | mirror |
-| `refreshExpiredCredentials` | host |
-| `replaceRefusedCredential` | host |
-| `requestDownload` | host |
-| `resolveAlias` | host |
-| `tablessPages.list` | mirror |
-| `videoModelCache.read` | host |
-| `videoModelCache.write` | host |
-| `videoModelURI` | host |
-| `webSearch` | host |
+| `files.cloudServiceOf` | host |
+| `files.finderEntries` | host |
+| `files.isDataless` | host |
+| `files.isRefusedFile` | host |
+| `files.macosPromptOnScreen` | host |
+| `files.requestDownload` | host |
+| `files.resolveAlias` | host |
+| `hosted.isHostedFeatureAvailable` | mirror |
+| `hosted.isPlatformSearchForEveryModel` | mirror |
+| `hosted.webSearch` | host |
+| `models.accountState.lastRead` | mirror |
+| `models.allAIProviderConfigs` | mirror |
+| `models.claudeAccount.isRead` | mirror |
+| `models.defaultModelURI` | host |
+| `models.disabledProviderConfigIds` | host |
+| `models.getAIProviderConfigs` | mirror |
+| `models.imageModelCache.read` | host |
+| `models.imageModelCache.write` | host |
+| `models.imageModelURI` | host |
+| `models.modelCache.read` | host |
+| `models.modelCache.write` | host |
+| `models.modelRoutes.read` | host |
+| `models.modelRoutes.remember` | host |
+| `models.modelRoutes.unavailable` | mirror |
+| `models.refreshExpiredCredentials` | host |
+| `models.replaceRefusedCredential` | host |
+| `models.videoModelCache.read` | host |
+| `models.videoModelCache.write` | host |
+| `models.videoModelURI` | host |
+| `preferences.isFeatureOn` | mirror |
+| `preferences.mayKeepHistory` | mirror |
+| `preferences.mayOfferFeedback` | mirror |
+| `preferences.mayShareActions` | mirror |
+| `preferences.programsWithoutSandbox` | mirror |
+| `tabHost.tablessPages.list` | mirror |
 
 ## Host port: main calls the workspace
 

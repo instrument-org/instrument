@@ -107,7 +107,7 @@ The quit's question reads main's one list of what quitting now would cost ([`qui
 
 ## What crosses, and why it lives where it does
 
-Every function of the workspace config is sorted once in `CROSSINGS`, and `protocol.test-d.ts` fails until a new one is:
+Every function the host's services are built of is sorted once in `CROSSINGS`, and `protocol.test-d.ts` fails until a new one is:
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ What runs without the app, in plain Node, and shows what a process has to provid
 
 - [`host-worker.test.ts`](../../packages/workspace/src/lib/workspace-host/host-worker.test.ts) starts `host-worker.ts` from source in a worker thread, serves main's services on its `main` port, says `hello` and `start` on its control port, and runs a turn against a scripted model on loopback ([`host-worker-from-source.ts`](../../packages/workspace/src/test/helpers/host-worker-from-source.ts)).
 - [`headless.ts`](../../packages/workspace/evals/same-behavior/headless.ts), the headless side of the same-behavior check, runs the real workspace with a scripted model and the real records copier, every link over a node `MessageChannel`.
-- The workspace package's tests run the host's routers over ports ([`host-run-in-this-process.ts`](../../packages/workspace/src/test/helpers/host-run-in-this-process.ts), [`config-through-main.ts`](../../packages/workspace/src/test/helpers/config-through-main.ts)).
+- The workspace package's tests run the host's routers over ports ([`host-run-in-this-process.ts`](../../packages/workspace/src/test/helpers/host-run-in-this-process.ts), [`services-through-main.ts`](../../packages/workspace/src/test/helpers/services-through-main.ts)).
 
 What such a process provides:
 

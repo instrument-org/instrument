@@ -18,9 +18,10 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
 function hostedNow(): HostedState {
   return hostedStateOf({
-    accountState: { lastRead: lastReadAccount, read: readAccountState },
-    isHostedFeatureAvailable,
-    isPlatformSearchForEveryModel,
+    hosted: { isHostedFeatureAvailable, isPlatformSearchForEveryModel },
+    models: {
+      accountState: { lastRead: lastReadAccount, read: readAccountState },
+    },
     signInChange: lastSignInChange,
   });
 }

@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { purgeChat } from "../../test/helpers/chat-marks";
-import { servicesOfConfig } from "../../test/helpers/services-of-config";
+import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type Copier, runCopier } from "../local-records/copier";
 import {
@@ -25,7 +25,6 @@ import { DEVICE_B, header, sessionId } from "../records/test-records";
 import { storeFolders } from "../synced-store/held-stores";
 import { openSyncedStore } from "../synced-store/synced-store";
 import { syncedLine } from "../synced-store/synced-record";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { installCopierFromMain } from "./copier-from-main";
@@ -115,7 +114,7 @@ function hostCopierOverMain() {
   };
   const channel = new MessageChannel();
   serveOnPort(
-    serveMain(servicesOfConfig(getWorkspaceConfig(), services)),
+    serveMain(mainServicesOf(standInMain(), services)),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },

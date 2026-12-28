@@ -16,20 +16,21 @@ import {
   type BrowserEvent,
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  type WorkspaceConfig,
 } from "../../../types";
 import { type AbsolutePath } from "../../../schemas/paths";
 import { DocumentChangedError } from "../../document-changed-error";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { buildWorkspaceFsLayout } from "../../workspace-fs-layout";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { browserStateOf } from "../main-state/browser";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
-import { type MainState } from "../protocol";
+import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
@@ -51,7 +52,7 @@ const TASK = path.resolve("/Users/me/Tasks/t1");
 const own = pathToFileURL(path.join(TASK, "output", "page.html")).href;
 
 /** Main's browser, with one guest, noting what reached it. */
-function makeConfig() {
+function makeMain() {
   const told: unknown[] = [];
   const guest = { url: own };
   const listeners = {
@@ -139,22 +140,23 @@ function makeConfig() {
     }),
     zoomOutForAgent: () => Promise.resolve(0.8),
   };
-  const config: WorkspaceConfig = {
-    ...getWorkspaceConfig(),
+  const main = standInMain({
     browser,
-    captureException: (error: unknown) => {
-      told.push({ captured: error });
+    telemetry: {
+      captureException: (error) => {
+        told.push({ captured: error });
+      },
     },
-  };
-  return { browser, config, guest, listeners, send, told };
+  });
+  return { browser, main, guest, listeners, send, told };
 }
 
 /** The host's browser, reaching main's over a node MessageChannel, with its copy of main's state. */
-function linked(config: WorkspaceConfig, { hasWindow = true } = {}) {
+function linked(main: HostServices, { hasWindow = true } = {}) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config)),
+    serveMain(mainServicesOf(main)),
     channel.port2,
     {},
     {
@@ -166,8 +168,8 @@ function linked(config: WorkspaceConfig, { hasWindow = true } = {}) {
   });
   const state = createSnapshot<MainState>("Main's state");
   state.set({
-    ...mainStateOf(config),
-    ...browserStateOf(config, [targetId, otherTarget]),
+    ...mainStateOf(main),
+    ...browserStateOf(main, [targetId, otherTarget]),
   });
   const host = servicesFromMain({
     main: mainClientOver(mainLinkOver(client, () => undefined)),
@@ -194,8 +196,8 @@ async function heard(events: AsyncIterable<BrowserEvent>) {
 
 describe("the in-app browser across a port", () => {
   it("answers each call as main does", async () => {
-    const { browser, config, guest, told } = makeConfig();
-    const { host } = linked(config);
+    const { browser, main, guest, told } = makeMain();
+    const { host } = linked(main);
 
     for (const [asked, inProcess] of [
       [
@@ -243,8 +245,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("tells main each notice, in the order the host said them", async () => {
-    const { config, told } = makeConfig();
-    const { host } = linked(config);
+    const { main, told } = makeMain();
+    const { host } = linked(main);
 
     host.sleepGuest(targetId);
     host.sleepGuest(otherTarget);
@@ -255,8 +257,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("streams a guest's events, each with its document, until the debugger lets go", async () => {
-    const { config, guest, listeners } = makeConfig();
-    const { host } = linked(config);
+    const { main, guest, listeners } = makeMain();
+    const { host } = linked(main);
 
     const events = await host.events(targetId, new AbortController().signal, {
       documents: true,
@@ -286,8 +288,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("ends a guest's events when their signal aborts, and main stops hearing them", async () => {
-    const { config, listeners } = makeConfig();
-    const { host } = linked(config);
+    const { main, listeners } = makeMain();
+    const { host } = linked(main);
     const stop = new AbortController();
 
     const events = (await host.events(targetId, stop.signal))[
@@ -313,8 +315,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("settles once main's guest is destroyed, and never once its signal aborts first", async () => {
-    const { config, listeners } = makeConfig();
-    const { host } = linked(config);
+    const { main, listeners } = makeMain();
+    const { host } = linked(main);
 
     const destroyed = host.whenTargetDestroyed(
       targetId,
@@ -348,8 +350,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("refuses a command judged against another document as main does", async () => {
-    const { config, guest } = makeConfig();
-    const { host } = linked(config);
+    const { main, guest } = makeMain();
+    const { host } = linked(main);
     guest.url = "https://example.com/next";
 
     const refused = host
@@ -362,8 +364,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("has the bridge judge a command again once, where main has moved on to another page the agent can read", async () => {
-    const { config, guest, send, told } = makeConfig();
-    const { host } = linked(config);
+    const { main, guest, send, told } = makeMain();
+    const { host } = linked(main);
     const sent: unknown[] = [];
     const session = openTargetSession({
       onDetach: vi.fn(),
@@ -401,8 +403,8 @@ describe("the in-app browser across a port", () => {
   });
 
   it("leaves out what main's browser has only with a window", () => {
-    const { config } = makeConfig();
-    const { host } = linked(config, { hasWindow: false });
+    const { main } = makeMain();
+    const { host } = linked(main, { hasWindow: false });
 
     expect(host.hasNoWindow).toBe(true);
     for (const member of [

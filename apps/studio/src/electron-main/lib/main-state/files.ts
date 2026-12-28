@@ -25,12 +25,14 @@ export const filesState: MainStateSource<FilesState> = {
   changes: () => () => undefined,
   full: () =>
     filesStateOf({
-      ...filesService(),
-      ...trashService(),
-      finderEntries,
-      resolveAlias,
-      ...(process.platform === "darwin" ? { macosPromptOnScreen } : {}),
-      requestDownload,
-      ...CLOUD_FILE_CHECKS,
+      files: {
+        ...filesService(),
+        finderEntries,
+        resolveAlias,
+        ...(process.platform === "darwin" ? { macosPromptOnScreen } : {}),
+        requestDownload,
+        ...CLOUD_FILE_CHECKS,
+      },
+      trash: trashService(),
     }),
 };

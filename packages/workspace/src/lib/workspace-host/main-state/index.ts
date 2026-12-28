@@ -1,5 +1,6 @@
 import { publisher } from "../../../rpc/publisher";
 import { createSnapshot, type Snapshot } from "../../snapshot";
+import { type WorkspaceAreas } from "../../workspace-services";
 import { type MainState } from "../protocol";
 import { appListsStateOf } from "./app-lists";
 import { browserStateOf } from "./browser";
@@ -46,28 +47,28 @@ export function applyMainStateChange(
   }
 }
 
-/** The members of a config `MainState` is read from. */
-type MainStateConfig = Parameters<typeof appListsStateOf>[0] &
-  Parameters<typeof browserStateOf>[0] &
-  Parameters<typeof filesStateOf>[0] &
-  Parameters<typeof hostedStateOf>[0] &
-  Parameters<typeof modelsStateOf>[0] &
-  Parameters<typeof preferencesStateOf>[0] &
-  Parameters<typeof tabHostStateOf>[0];
-
 /**
- * `MainState` read from a config's own functions, or from the input main
- * builds its config from: what main would send for it.
+ * `MainState` read from the services' own functions, as a test has them:
+ * what main would send for them.
  */
-export function mainStateOf(config: MainStateConfig): MainState {
+export function mainStateOf(
+  services: Pick<
+    WorkspaceAreas,
+    "apps" | "browser" | "preferences" | "tabHost"
+  > &
+    Parameters<typeof filesStateOf>[0] &
+    Parameters<typeof hostedStateOf>[0] & {
+      models: Parameters<typeof modelsStateOf>[0];
+    },
+): MainState {
   return {
-    ...appListsStateOf(config),
-    ...browserStateOf(config),
-    ...filesStateOf(config),
-    ...hostedStateOf(config),
-    ...modelsStateOf(config),
-    ...preferencesStateOf(config),
-    ...tabHostStateOf(config),
+    ...appListsStateOf(services.apps),
+    ...browserStateOf(services),
+    ...filesStateOf(services),
+    ...hostedStateOf(services),
+    ...modelsStateOf(services.models),
+    ...preferencesStateOf(services.preferences),
+    ...tabHostStateOf(services.tabHost),
     ...timeZoneStateOf(),
   };
 }

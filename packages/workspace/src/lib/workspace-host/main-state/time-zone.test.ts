@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 
-import { getWorkspaceConfig } from "../../workspace-config";
+import { standInMain } from "../../../test/helpers/stand-in-main";
 import { mainStateInbox } from "../internal/inbox/main-state";
 import { mainStateOf } from ".";
 
@@ -23,7 +23,7 @@ it.skipIf(process.env.TZ !== undefined).each(["whole", "changed"] as const)(
   "takes the zone main reads where the host still reads the one before, sent %s",
   (sent) => {
     const system = zoneHere();
-    const ofMain = mainStateOf(getWorkspaceConfig());
+    const ofMain = mainStateOf(standInMain());
     // The zone the host read as it started, before the system's changed.
     for (const zone of ["Asia/Tokyo", "Europe/Paris"]) {
       process.env.TZ = zone;

@@ -24,7 +24,7 @@ import {
 } from "../../test/helpers/agent-browser-runs";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
-import { configOverPort } from "../../test/helpers/config-over-port";
+import { servicesOverPort } from "../../test/helpers/services-over-port";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import {
@@ -757,7 +757,7 @@ describe("the sites a command's tabs were on", () => {
       );
     }
     const captured: unknown[] = [];
-    const fromMain = configOverPort({
+    const fromMain = servicesOverPort({
       browser: {
         ...browser,
         getLoadedDocumentUrl: (targetId) =>
@@ -765,7 +765,7 @@ describe("the sites a command's tabs were on", () => {
             ? Promise.reject(new Error("The page went away"))
             : Promise.resolve("https://example.org/"),
       },
-      captureException: (error) => captured.push(error),
+      telemetry: { captureException: (error) => captured.push(error) },
     });
     browser.getLoadedDocumentUrl = fromMain.browser.getLoadedDocumentUrl;
     onTestFinished(installReporter((error) => captured.push(error)));

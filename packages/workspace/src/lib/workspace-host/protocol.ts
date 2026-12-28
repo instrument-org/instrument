@@ -1,11 +1,6 @@
 import type { CaptureExceptionFunction } from "@instrument-org/shared";
 import type { StoreId } from "../../schemas/store-id";
-import type {
-  AgentSession,
-  BrowserConfig,
-  BrowserTargetId,
-  WorkspaceConfig,
-} from "../../types";
+import type { AgentSession, BrowserConfig, BrowserTargetId } from "../../types";
 import type { AbsolutePath } from "../../schemas/paths";
 import type { HostFiles } from "../host-files";
 import type { HostedFeatures } from "../hosted-features";
@@ -15,6 +10,7 @@ import type { WorkspacePrinting } from "../printing/workspace-printing";
 import type { PreferenceReads } from "../settings/preference-reads";
 import type { TabHost } from "../tab-host";
 import type { WorkspacePlaces } from "../workspace-places";
+import type { WorkspaceAreas } from "../workspace-services";
 import type { WorkspaceTrash } from "../workspace-trash";
 import type { PagePicker } from "../chat/page-pickers";
 import type { notePageDownload } from "../chat/page-downloads";
@@ -41,8 +37,8 @@ import { z } from "zod";
  * the processes that talk to it, in one place: how a connection opens, what
  * main keeps that the host reads, every service main serves the host and
  * why each of its functions lives in main, how the host has each function
- * of the workspace config, what main tells the host one way, and the errors
- * that cross.
+ * of its workspace's services, what main tells the host one way, and the
+ * errors that cross.
  * `crossing.ts` holds how they cross, and
  * `docs/architecture/workspace-host-wire.md` lists every procedure on every
  * port, generated from this file and the routers.
@@ -81,8 +77,9 @@ export type {
   TabSound,
   TabSoundNews,
   WindowCamera,
-  WorkspaceConfig,
 } from "../../types";
+export type { HostedFeatures } from "../hosted-features";
+export type { TabHost } from "../tab-host";
 export type { MapChanges } from "./map-changes";
 export type { HostClient } from "./host-router";
 export type { MainStateSource } from "./main-state";
@@ -475,9 +472,9 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
     : never;
 
 /*
- * Main's services: what the host asks of main, each with its rows. The
- * eleven the workspace config is built of take the config's own names for
- * their functions.
+ * Main's services: what the host asks of main, each with its rows. One
+ * named as an area of the workspace's services has that area's own names
+ * for its functions.
  */
 
 /**
@@ -1015,32 +1012,37 @@ export const WHY_IN_MAIN = {
 } as const satisfies Record<MainRowPath, WhyInMain>;
 
 /*
- * Every function of the workspace config the host builds of main's
- * services (`servicesFromMain`), sorted once: the rows main serves (`call`,
- * `stream`, `notice`), and the functions the host answers itself, from its
- * copy of main's state (`mirror`) or from what it holds (`host`).
+ * Every function of the services the host's workspace runs on
+ * (`servicesFromMain`), and of its telemetry, sorted once: the rows main
+ * serves (`call`, `stream`, `notice`), and the functions the host answers
+ * itself, from its copy of main's state (`mirror`) or from what it holds
+ * (`host`).
  */
 
+/** What the host has of main: the areas of its workspace's services, and where its errors go. */
+export type HostServices = WorkspaceAreas & { telemetry: TelemetryService };
+
 /**
- * Where the rows of the eleven services the workspace config is built of
- * sit in that config, by the config's own names.
+ * Where main's rows sit in what the host has of main. Only the pages of an
+ * app's sign-in are a service of their own to main and part of an area,
+ * `apps`, to the workspace.
  */
-export const ROWS_IN_CONFIG = {
-  ...filesRows,
-  ...hostedRows,
-  ...modelsRows,
-  ...personDataRows,
-  ...preferencesRows,
-  ...tabHostRows,
-  ...telemetryRows,
-  ...trashRows,
+export const ROWS_IN_SERVICES = {
   apps: { oauth: { pages: signInPagesRows } },
   browser: browserRows,
+  files: filesRows,
+  hosted: hostedRows,
+  models: modelsRows,
+  personData: personDataRows,
+  preferences: preferencesRows,
   printing: printingRows,
-} as const satisfies RowTable<WorkspaceConfig>;
+  tabHost: tabHostRows,
+  telemetry: telemetryRows,
+  trash: trashRows,
+} as const satisfies RowTable<HostServices>;
 
 /**
- * The functions of the workspace config main serves no row for:
+ * The functions of `HostServices` main serves no row for:
  *
  * - `mirror`: answered from the host's copy of main's state (`MainState`).
  * - `host`: answered in the host: from its start, by its own reads of the
@@ -1048,15 +1050,14 @@ export const ROWS_IN_CONFIG = {
  *   it what the request is sent with (`platformWebSearch`).
  */
 export const ANSWERED_IN_HOST = {
-  "accountState.lastRead": "mirror",
-  allAIProviderConfigs: "mirror",
-  appUse: "mirror",
+  "apps.appUse": "mirror",
   "apps.connections.change": "host",
   "apps.connections.get": "host",
   "apps.connections.list": "host",
   "apps.connections.remove": "host",
   "apps.forget": "host",
   "apps.getCredentials": "host",
+  "apps.macIconStyle": "mirror",
   "apps.oauth.relayRedirectUrl": "host",
   "apps.oauth.relayTokenUrl": "host",
   "apps.oauth.store.clearClientInformation": "host",
@@ -1079,49 +1080,50 @@ export const ANSWERED_IN_HOST = {
   "browser.pageTabCount": "mirror",
   "browser.personInputAt": "mirror",
   "browser.tabsWithSoundNews": "mirror",
-  "claudeAccount.isRead": "mirror",
-  cloudServiceOf: "host",
-  defaultModelURI: "host",
-  disabledProviderConfigIds: "host",
-  finderEntries: "host",
-  getAIProviderConfigs: "mirror",
-  "imageModelCache.read": "host",
-  "imageModelCache.write": "host",
-  imageModelURI: "host",
-  isDataless: "host",
-  isFeatureOn: "mirror",
-  isHostedFeatureAvailable: "mirror",
-  isPlatformSearchForEveryModel: "mirror",
-  isRefusedFile: "host",
-  macIconStyle: "mirror",
-  macosPromptOnScreen: "host",
-  mayKeepHistory: "mirror",
-  mayOfferFeedback: "mirror",
-  mayShareActions: "mirror",
-  "modelCache.read": "host",
-  "modelCache.write": "host",
-  "modelRoutes.read": "host",
-  "modelRoutes.remember": "host",
-  "modelRoutes.unavailable": "mirror",
-  programsWithoutSandbox: "mirror",
-  refreshExpiredCredentials: "host",
-  replaceRefusedCredential: "host",
-  requestDownload: "host",
-  resolveAlias: "host",
-  "tablessPages.list": "mirror",
-  "videoModelCache.read": "host",
-  "videoModelCache.write": "host",
-  videoModelURI: "host",
-  webSearch: "host",
+  "files.cloudServiceOf": "host",
+  "files.finderEntries": "host",
+  "files.isDataless": "host",
+  "files.isRefusedFile": "host",
+  "files.macosPromptOnScreen": "host",
+  "files.requestDownload": "host",
+  "files.resolveAlias": "host",
+  "hosted.isHostedFeatureAvailable": "mirror",
+  "hosted.isPlatformSearchForEveryModel": "mirror",
+  "hosted.webSearch": "host",
+  "models.accountState.lastRead": "mirror",
+  "models.allAIProviderConfigs": "mirror",
+  "models.claudeAccount.isRead": "mirror",
+  "models.defaultModelURI": "host",
+  "models.disabledProviderConfigIds": "host",
+  "models.getAIProviderConfigs": "mirror",
+  "models.imageModelCache.read": "host",
+  "models.imageModelCache.write": "host",
+  "models.imageModelURI": "host",
+  "models.modelCache.read": "host",
+  "models.modelCache.write": "host",
+  "models.modelRoutes.read": "host",
+  "models.modelRoutes.remember": "host",
+  "models.modelRoutes.unavailable": "mirror",
+  "models.refreshExpiredCredentials": "host",
+  "models.replaceRefusedCredential": "host",
+  "models.videoModelCache.read": "host",
+  "models.videoModelCache.write": "host",
+  "models.videoModelURI": "host",
+  "preferences.isFeatureOn": "mirror",
+  "preferences.mayKeepHistory": "mirror",
+  "preferences.mayOfferFeedback": "mirror",
+  "preferences.mayShareActions": "mirror",
+  "preferences.programsWithoutSandbox": "mirror",
+  "tabHost.tablessPages.list": "mirror",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 
-/** How one function of the workspace config reaches the host. */
+/** How one function of `HostServices` reaches the host. */
 export type Crossing = RowKind | "host" | "mirror";
 
-/** The rows main serves, by their dotted path in the config, each with its kind. */
-type ConfigRows = {
-  readonly [P in RowPath<typeof ROWS_IN_CONFIG>]: RowAt<
-    typeof ROWS_IN_CONFIG,
+/** The rows main serves, by their dotted path in `HostServices`, each with its kind. */
+type ServiceRows = {
+  readonly [P in RowPath<typeof ROWS_IN_SERVICES>]: RowAt<
+    typeof ROWS_IN_SERVICES,
     P
   >;
 };
@@ -1141,13 +1143,13 @@ export function rowsByPath(
 }
 
 /**
- * Every function of the workspace config by its dotted path, with how it
- * reaches the host: its row's kind, read from `ROWS_IN_CONFIG`, or how the
+ * Every function of `HostServices` by its dotted path, with how it
+ * reaches the host: its row's kind, read from `ROWS_IN_SERVICES`, or how the
  * host answers it (`ANSWERED_IN_HOST`).
  */
 export const CROSSINGS = {
-  // Each row's kind as `ROWS_IN_CONFIG` has it, which `ConfigRows` reads.
-  ...(rowsByPath(ROWS_IN_CONFIG) as ConfigRows),
+  // Each row's kind as `ROWS_IN_SERVICES` has it, which `ServiceRows` reads.
+  ...(rowsByPath(ROWS_IN_SERVICES) as ServiceRows),
   ...ANSWERED_IN_HOST,
 } satisfies Record<string, Crossing>;
 
@@ -1284,7 +1286,7 @@ export interface InboxRule {
  * | `notePageKept`              | drop         | Main opens no page for an agent before the start                    |
  * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
  * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePersonUsedTab`         | drop         | Threw, reading the workspace config, and noted nothing              |
+ * | `notePersonUsedTab`         | drop         | No agent works in a page before the start, so it noted nothing      |
  * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
  * | `registerTabGuests`         | drop         | Main tells each run every guest up once it has started              |
  * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |

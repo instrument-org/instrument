@@ -65,32 +65,18 @@
         "src/lib/shell-commands/python.test.ts": 3,
         "src/lib/skills-move.test.ts": 3,
         "src/lib/workspace-fs-layout.test.ts": 6,
-        "src/lib/workspace-host/copier-from-main.test.ts": 1,
-        "src/lib/workspace-host/inbox-barrier.test.ts": 1,
         "src/lib/workspace-host/internal/events.test.ts": 1,
         "src/lib/workspace-host/internal/schedules.test.ts": 1,
-        "src/lib/workspace-host/main-contract/app-credentials.test.ts": 1,
-        "src/lib/workspace-host/main-contract/browser.test.ts": 1,
-        "src/lib/workspace-host/main-contract/coverage.test.ts": 1,
-        "src/lib/workspace-host/main-contract/files.test.ts": 1,
-        "src/lib/workspace-host/main-contract/hosted.test.ts": 1,
-        "src/lib/workspace-host/main-contract/index.test.ts": 1,
-        "src/lib/workspace-host/main-contract/models.test.ts": 1,
-        "src/lib/workspace-host/main-contract/preferences.test.ts": 1,
-        "src/lib/workspace-host/main-contract/tab-host.test.ts": 1,
-        "src/lib/workspace-host/main-state/browser.test.ts": 1,
-        "src/lib/workspace-host/main-state/time-zone.test.ts": 1,
         "src/lib/workspace-host/refuse-here.test.ts": 4,
         "src/lib/workspace-places.test.ts": 2,
         "src/lib/write-uploaded-attachments.test.ts": 2,
         "src/model-text/model-text-bytes.test.ts": 2,
         "src/rpc/routes/settings.test.ts": 3,
         "src/test/helpers/config-over-port.ts": 1,
-        "src/test/helpers/host-client-in-process.test.ts": 2,
         "src/test/helpers/mock-chat-config.ts": 3,
         "src/test/helpers/system-temp.ts": 2,
         "src/test/helpers/use-places.ts": 4,
-        "src/test/setup.ts": 3
+        "src/test/setup.ts": 1
       }
     ]
   },
@@ -243,9 +229,9 @@
         "studio/native-command-helper": "error",
         // The files that take WorkspaceServices whole: what starts work (the
         // calls' context, tools, capabilities, shells, machines, the listeners
-        // behind the chats), what builds the services, and the few functions
-        // whose work reaches every part of the workspace. Everything else
-        // takes the areas it uses.
+        // behind the chats), what builds the services and lists how they cross
+        // from main, and the few functions whose work reaches every part of the
+        // workspace. Everything else takes the areas it uses.
         "studio/no-services-below-entries": [
           "error",
           [
@@ -272,7 +258,6 @@
             "src/lib/chat/wake-queue.ts",
             "src/lib/chat/wake.ts",
             "src/lib/chat/work-summary.ts",
-            "src/lib/config-of-services.ts",
             "src/lib/context-breakdown.ts",
             "src/lib/create-bash-env.ts",
             "src/lib/new-message.ts",
@@ -284,6 +269,8 @@
             "src/lib/stream-tool.ts",
             "src/lib/tell-app-of-chats.ts",
             "src/lib/workspace-host/main-contract/index.ts",
+            "src/lib/workspace-host/main-state/index.ts",
+            "src/lib/workspace-host/protocol.ts",
             "src/lib/workspace.ts",
             "src/logic/llm-request.ts",
             "src/logic/server/index.ts",

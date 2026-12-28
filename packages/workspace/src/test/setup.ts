@@ -23,10 +23,7 @@ import { PERSON_ALLOWS } from "./helpers/person-allows";
 import { MOCK_WORKSPACE_ROOT } from "./helpers/mock-workspace-root";
 import { refuseRealBrowsers } from "./helpers/refuse-real-browsers";
 import { refuseOverOpenDatabasesLikeWindows } from "./helpers/windows-file-locks";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { setWorkspaceConfig } from "../lib/workspace-config";
 import { writeWorkspaceRecord } from "./helpers/workspace-record";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -70,7 +67,6 @@ const noop = () => {
 // Each test points the config at chats folders of its own, which no launch
 // has read the chat index of.
 readChatIndexOnFirstUse();
-// Reports go nowhere until the hook below reports to main over a port.
 installReporter(noop);
 const setupConfig: WorkspaceConfig = {
   apps: createMemoryAppsConfig(),
@@ -142,29 +138,7 @@ installProcessWide({ files: setupConfig, preferences: setupConfig });
 // before a test file's `vi.mock(import("ulid"))` is registered, which would
 // leave every snapshot of an id unmocked.
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
-
-// Every test reaches the config's functions as the workspace's host does:
-// served by a main over a port and read back (`config-through-main.ts`), and
-// reports through main's `captureException` there, as the host's reporter
-// does. Set in a hook, as the records are, since what it imports reaches
-// `store-id`.
-// The link is never closed: a call a test leaves waiting stays waiting,
-// where closing the link would fail it. A member a test sets itself
-// (`setWorkspaceConfig`) is reached in process.
-
 beforeAll(async () => {
-  const { configThroughMain } = await import("./helpers/config-through-main");
-  const config = getWorkspaceConfig();
-  const fromMain = configThroughMain(config, {
-    // A batch of notices that fails to post fails the test file.
-    failed: (error) => {
-      throw error;
-    },
-  });
-  const throughMain = { ...config, ...fromMain.config };
-  setWorkspaceConfig(throughMain);
-  installProcessWide({ files: throughMain, preferences: throughMain });
-  installReporter(fromMain.config.captureException);
   const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
     import("../lib/records/chat-records"),
     import("../lib/record-folders"),

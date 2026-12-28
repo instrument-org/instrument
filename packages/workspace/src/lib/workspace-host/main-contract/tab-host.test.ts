@@ -4,16 +4,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { NO_WINDOW_OPEN } from "../../../schemas/window-tab";
-import { browserTargetOf, type WorkspaceConfig } from "../../../types";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
+import { browserTargetOf } from "../../../types";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
+import { type TabHost } from "../../tab-host";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
-import { type MainState } from "../protocol";
+import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
@@ -29,14 +31,10 @@ const otherChat = ChatIdSchema.parse("garden-notes");
 const keptTab = StoreId.newTabId();
 
 /** Main's windows and tabs, noting what reached them. */
-function makeConfig() {
+function makeMain() {
   const told: unknown[] = [];
   const frame = new Uint8Array([10, 20, 30, 255]);
-  const config: Partial<WorkspaceConfig> = {
-    apps: createMemoryAppsConfig(),
-    captureException: (error: unknown) => {
-      told.push({ captured: error });
-    },
+  const tabHost: TabHost = {
     guideStepOf: ({ draftId }) =>
       Promise.resolve(
         draftId === "draft-1"
@@ -104,10 +102,15 @@ function makeConfig() {
         }),
     },
   };
-  // The members above over the tests' own config, whose every member a
-  // `Partial` spread leaves typed as optional.
   return {
-    config: { ...getWorkspaceConfig(), ...config } as WorkspaceConfig,
+    main: standInMain({
+      tabHost,
+      telemetry: {
+        captureException: (error) => {
+          told.push({ captured: error });
+        },
+      },
+    }),
     frame,
     told,
   };
@@ -115,7 +118,7 @@ function makeConfig() {
 
 /** The host's services from main over a node MessageChannel, with its copy of main's state. */
 function linked(
-  config: WorkspaceConfig,
+  main: HostServices,
   start = {
     canAnswerTabAsks: true,
     hasCamera: true,
@@ -126,7 +129,7 @@ function linked(
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config)),
+    serveMain(mainServicesOf(main)),
     channel.port2,
     {},
     {
@@ -137,7 +140,7 @@ function linked(
     interceptors: [rethrowWireErrors],
   });
   const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(config));
+  state.set(mainStateOf(main));
   return {
     host: servicesFromMain({
       main: mainClientOver(mainLinkOver(client, () => undefined)),
@@ -151,8 +154,8 @@ function linked(
 
 describe("the tab host across a port", () => {
   it("answers each call as main does", async () => {
-    const { config, frame } = makeConfig();
-    const { host } = linked(config);
+    const { main, frame } = makeMain();
+    const { host } = linked(main);
 
     await expect(
       host.tabHost.tabs?.act({
@@ -176,7 +179,10 @@ describe("the tab host across a port", () => {
     await expect(
       host.tabHost.guideStepOf?.({ draftId: "draft-1", prompt: "Set up" }),
     ).resolves.toEqual(
-      await config.guideStepOf?.({ draftId: "draft-1", prompt: "Set up" }),
+      await main.tabHost.guideStepOf?.({
+        draftId: "draft-1",
+        prompt: "Set up",
+      }),
     );
     await expect(host.tabHost.windowCamera?.capture(3)).resolves.toEqual({
       frameId: "f1",
@@ -186,7 +192,7 @@ describe("the tab host across a port", () => {
       host.tabHost.windowCamera?.capture(9),
     ).resolves.toBeUndefined();
     await expect(host.tabHost.windowCamera?.pageShows("t")).resolves.toEqual(
-      await config.windowCamera?.pageShows("t"),
+      await main.tabHost.windowCamera?.pageShows("t"),
     );
 
     const pixels = await host.tabHost.windowCamera?.frame("f1");
@@ -199,8 +205,8 @@ describe("the tab host across a port", () => {
   });
 
   it("takes an ask back in main once the call that made it stops", async () => {
-    const { config, told } = makeConfig();
-    const { host } = linked(config);
+    const { main, told } = makeMain();
+    const { host } = linked(main);
     const stop = new AbortController();
 
     const closing = host.tabHost.tabs?.act(
@@ -221,8 +227,8 @@ describe("the tab host across a port", () => {
   });
 
   it("answers an open of a page as main does, and closes the page a call taken back was for", async () => {
-    const { config, told } = makeConfig();
-    const { host } = linked(config);
+    const { main, told } = makeMain();
+    const { host } = linked(main);
     const page = {
       address: "https://example.com/",
       by: { chatId: chat, sessionId: StoreId.newSessionId() },
@@ -246,10 +252,10 @@ describe("the tab host across a port", () => {
   });
 
   it("lists the pages with no tab from the host's copy of main's state", () => {
-    const { config } = makeConfig();
-    const { host, state } = linked(config);
+    const { main } = makeMain();
+    const { host, state } = linked(main);
     expect(host.tabHost.tablessPages?.list()).toEqual(
-      config.tablessPages?.list(),
+      main.tabHost.tablessPages?.list(),
     );
 
     state.update({ tabs: { tabless: [] } });
@@ -258,8 +264,8 @@ describe("the tab host across a port", () => {
   });
 
   it("leaves out what main has no windows, camera or tab asks for", () => {
-    const { config } = makeConfig();
-    const { host } = linked(config, {
+    const { main } = makeMain();
+    const { host } = linked(main, {
       canAnswerTabAsks: false,
       hasCamera: false,
       hasPersonHistory: false,

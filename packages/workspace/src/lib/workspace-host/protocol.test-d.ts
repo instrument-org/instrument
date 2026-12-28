@@ -1,20 +1,22 @@
 import { describe, expectTypeOf, it } from "vitest";
 
-import { type WorkspaceConfig } from "../../types";
+import { type WorkspacePlaces } from "../workspace-places";
 import { type HostClient } from "./host-router";
 import {
   type ANSWERED_IN_HOST,
   type CROSSINGS,
   type HOST_STREAMS,
+  type HostServices,
   type MainRowPath,
-  type ROWS_IN_CONFIG,
+  type ROWS_IN_SERVICES,
   type RowPath,
+  type StartValues,
   type WHY_IN_MAIN,
 } from "./protocol";
 
 type AnyFunction = (...args: never[]) => unknown;
 
-/** Each function in `T` by its dotted path, as deep as the config nests. */
+/** Each function in `T` by its dotted path, as deep as the services nest. */
 type FunctionPath<
   T,
   Prefix extends string = "",
@@ -72,16 +74,23 @@ type UnderLiveOrEvents =
   | `${string}.live`
   | `${string}.live.${string}`;
 
-type ConfigRowPath = RowPath<typeof ROWS_IN_CONFIG>;
+type ServiceRowPath = RowPath<typeof ROWS_IN_SERVICES>;
 
 describe("what crosses between main and the host", () => {
-  it("sorts every function of the workspace config once", () => {
+  it("sorts every function the host has of main once", () => {
     expectTypeOf<keyof typeof CROSSINGS>().toEqualTypeOf<
-      FunctionPath<WorkspaceConfig>
+      FunctionPath<HostServices>
     >();
     expectTypeOf<
-      Extract<ConfigRowPath, keyof typeof ANSWERED_IN_HOST>
+      Extract<ServiceRowPath, keyof typeof ANSWERED_IN_HOST>
     >().toEqualTypeOf<never>();
+  });
+
+  it("starts the host with each of its places but the folders it derives", () => {
+    // `legacyTasks` says whether there is a `legacyTasksDir`.
+    expectTypeOf<Exclude<keyof StartValues, "legacyTasks">>().toEqualTypeOf<
+      Exclude<keyof WorkspacePlaces, "chatsDir" | "legacyTasksDir">
+    >();
   });
 
   it("says why each row main serves lives in main", () => {

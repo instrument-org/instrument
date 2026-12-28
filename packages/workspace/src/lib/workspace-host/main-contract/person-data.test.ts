@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { configOverPort } from "../../../test/helpers/config-over-port";
+import { servicesOverPort } from "../../../test/helpers/services-over-port";
 import { type HistoryAction } from "../../actions/schema";
 
 const PAGES: HistoryAction[] = [
@@ -21,53 +21,51 @@ const PAGES: HistoryAction[] = [
 describe("what the person did, as the host reaches it through main", () => {
   it("reads the person's history, sites, site data and location across a port", async () => {
     const ranges: unknown[] = [];
-    const served = configOverPort({
-      approximateLocation: () =>
-        Promise.resolve({ city: "Lisbon", country: "PT" }),
-      browserHasSiteData: (addresses) =>
-        Promise.resolve(addresses.includes("https://tasky.example/")),
-      captureException: () => undefined,
-      readBrowserSites: () =>
-        Promise.resolve([
-          {
-            cookies: 3,
-            hosts: ["tasky.example"],
-            site: "tasky.example",
-            siteData: ["Local Storage"],
-            visits: { agent: 0, user: 2 },
-          },
-        ]),
-      readPersonHistory: (range) => {
-        ranges.push(range);
-        return Promise.resolve(PAGES.slice(0, range.limit));
+    const { personData } = servicesOverPort({
+      personData: {
+        approximateLocation: () =>
+          Promise.resolve({ city: "Lisbon", country: "PT" }),
+        browserHasSiteData: (addresses) =>
+          Promise.resolve(addresses.includes("https://tasky.example/")),
+        readBrowserSites: () =>
+          Promise.resolve([
+            {
+              cookies: 3,
+              hosts: ["tasky.example"],
+              site: "tasky.example",
+              siteData: ["Local Storage"],
+              visits: { agent: 0, user: 2 },
+            },
+          ]),
+        readPersonHistory: (range) => {
+          ranges.push(range);
+          return Promise.resolve(PAGES.slice(0, range.limit));
+        },
       },
     });
 
     expect(
-      await served.readPersonHistory?.({ limit: 1, since: 0, until: 10 }),
+      await personData.readPersonHistory?.({ limit: 1, since: 0, until: 10 }),
     ).toEqual(PAGES.slice(0, 1));
     expect(ranges).toEqual([{ limit: 1, since: 0, until: 10 }]);
-    expect(await served.approximateLocation?.()).toEqual({
+    expect(await personData.approximateLocation?.()).toEqual({
       city: "Lisbon",
       country: "PT",
     });
-    expect(await served.browserHasSiteData?.(["https://tasky.example/"])).toBe(
-      true,
-    );
     expect(
-      (await served.readBrowserSites?.())?.map(({ site }) => site),
+      await personData.browserHasSiteData?.(["https://tasky.example/"]),
+    ).toBe(true);
+    expect(
+      (await personData.readBrowserSites?.())?.map(({ site }) => site),
     ).toEqual(["tasky.example"]);
   });
 
   it("leaves the history out where main has none to read", () => {
-    const served = configOverPort(
-      {
-        captureException: () => undefined,
-        readPersonHistory: () => Promise.resolve(PAGES),
-      },
+    const { personData } = servicesOverPort(
+      { personData: { readPersonHistory: () => Promise.resolve(PAGES) } },
       { hasPersonHistory: false },
     );
 
-    expect(served.readPersonHistory).toBeUndefined();
+    expect(personData.readPersonHistory).toBeUndefined();
   });
 });

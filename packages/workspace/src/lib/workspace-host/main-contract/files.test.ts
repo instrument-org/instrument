@@ -5,19 +5,19 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { type AbsolutePath } from "../../../schemas/paths";
-import { type WorkspaceConfig } from "../../../types";
 import { type CloudService } from "../../cloud-service";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { datalessCheck } from "./files";
 import { type FromMain } from "./from-main";
-import { type MainState } from "../protocol";
+import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
@@ -34,17 +34,17 @@ afterEach(() => {
 });
 
 /**
- * The services the host builds from main's `config`, served over a
- * node MessageChannel, with the host's copy of main's state.
+ * The services the host builds from `main`'s, served over a node
+ * MessageChannel, with the host's copy of main's state.
  */
 function hostServicesOf(
-  config: WorkspaceConfig,
+  main: HostServices,
   start: Partial<FromMain["start"]> = {},
 ) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config)),
+    serveMain(mainServicesOf(main)),
     channel.port2,
     {},
     {
@@ -55,7 +55,7 @@ function hostServicesOf(
     interceptors: [rethrowWireErrors],
   });
   const state = createSnapshot<MainState>("Main's state");
-  state.set(mainStateOf(config));
+  state.set(mainStateOf(main));
   const host = servicesFromMain({
     main: mainClientOver(mainLinkOver(client, () => undefined)),
     modelCaches: NOOP_MODEL_CACHES,
@@ -69,19 +69,6 @@ function hostServicesOf(
     state,
   });
   return { host, state };
-}
-
-/** Main's config, as much of it as these tests reach. */
-function mainConfig(files: Partial<WorkspaceConfig>) {
-  // Only what main's state is read from, the file functions and
-  // `captureException` are reached.
-  return {
-    apps: createMemoryAppsConfig(),
-    browser: getWorkspaceConfig().browser,
-    captureException: () => undefined,
-    trashItem: () => Promise.resolve(),
-    ...files,
-  } satisfies Partial<WorkspaceConfig> as WorkspaceConfig;
 }
 
 function made(...parts: string[]): string {
@@ -137,7 +124,7 @@ describe("the cloud checks the host answers itself", () => {
       // A junction on Windows, which needs no privilege; a link elsewhere.
       fs.symlinkSync(iCloud, link, "junction");
       const { host, state } = hostServicesOf(
-        mainConfig({ cloudServiceOf: () => undefined }),
+        standInMain({ files: { cloudServiceOf: () => undefined } }),
       );
       // Main sends its folders with their links resolved, and the file's own
       // spelling (a temporary folder's link on macOS, a short name on
@@ -164,7 +151,7 @@ describe("the cloud checks the host answers itself", () => {
   );
 
   it("leaves out the cloud checks main has none of", () => {
-    const { host } = hostServicesOf(mainConfig({}));
+    const { host } = hostServicesOf(standInMain());
 
     expect(host.files.cloudServiceOf).toBeUndefined();
     expect(host.files.isDataless).toBeUndefined();
@@ -217,10 +204,12 @@ describe("whether a file is refused, in the host", () => {
     const shown = made(dir, "app data", "workspaces", "Home");
     const asked: string[] = [];
     const { host } = hostServicesOf(
-      mainConfig({
-        isRefusedFile: (hostPath) => {
-          asked.push(hostPath);
-          return Promise.resolve(false);
+      standInMain({
+        files: {
+          isRefusedFile: (hostPath) => {
+            asked.push(hostPath);
+            return Promise.resolve(false);
+          },
         },
       }),
       {
@@ -244,7 +233,7 @@ describe("whether a file is refused, in the host", () => {
 
   it("refuses nothing where main started it with no rule", () => {
     const { host } = hostServicesOf(
-      mainConfig({ isRefusedFile: () => Promise.resolve(true) }),
+      standInMain({ files: { isRefusedFile: () => Promise.resolve(true) } }),
     );
 
     expect(host.files.isRefusedFile).toBeUndefined();
@@ -252,24 +241,26 @@ describe("whether a file is refused, in the host", () => {
 });
 
 describe("the Finder's answers and download requests, in the host", () => {
-  /** Main's config with each of the Finder's functions and the download request, none of which the host should call. */
+  /** Main with each of the Finder's functions and the download request, none of which the host should call. */
   function mainAsked(asked: string[]) {
-    return mainConfig({
-      finderEntries: (folder) => {
-        asked.push(folder);
-        return Promise.resolve([]);
-      },
-      macosPromptOnScreen: () => {
-        asked.push("prompt on screen");
-        return Promise.resolve(false);
-      },
-      requestDownload: (file) => {
-        asked.push(file);
-        return Promise.resolve();
-      },
-      resolveAlias: (at) => {
-        asked.push(at);
-        return Promise.resolve(undefined);
+    return standInMain({
+      files: {
+        finderEntries: (folder) => {
+          asked.push(folder);
+          return Promise.resolve([]);
+        },
+        macosPromptOnScreen: () => {
+          asked.push("prompt on screen");
+          return Promise.resolve(false);
+        },
+        requestDownload: (file) => {
+          asked.push(file);
+          return Promise.resolve();
+        },
+        resolveAlias: (at) => {
+          asked.push(at);
+          return Promise.resolve(undefined);
+        },
       },
     });
   }
@@ -349,18 +340,21 @@ describe("the file and Trash calls the host makes through main", () => {
     const file = path.join(made(dir, "notes"), "list.md");
     fs.writeFileSync(file, "milk");
     const { host } = hostServicesOf(
-      mainConfig({
-        putBackFromTrash: async (id) => {
-          const [from, to] = id.split("\n");
-          if (!from || !to || !fs.existsSync(from)) {
-            throw new Error("That was already put back.");
-          }
-          await fs.promises.rename(from, to);
-        },
-        trashItemUndoably: async (at) => {
-          const into = path.join(trash, path.basename(at));
-          await fs.promises.rename(at, into);
-          return `${into}\n${at}`;
+      standInMain({
+        trash: {
+          putBackFromTrash: async (id) => {
+            const [from, to] = id.split("\n");
+            if (!from || !to || !fs.existsSync(from)) {
+              throw new Error("That was already put back.");
+            }
+            await fs.promises.rename(from, to);
+          },
+          trashItemUndoably: async (at) => {
+            const into = path.join(trash, path.basename(at));
+            await fs.promises.rename(at, into);
+            return `${into}\n${at}`;
+          },
+          trashItem: () => Promise.resolve(),
         },
       }),
     );
@@ -378,10 +372,12 @@ describe("the file and Trash calls the host makes through main", () => {
   it("reaches each file function main has, and leaves out those it has not", async () => {
     const iconed: string[] = [];
     const { host } = hostServicesOf(
-      mainConfig({
-        ensureOutputFolderIcon: (folder) => {
-          iconed.push(folder);
-          return Promise.resolve();
+      standInMain({
+        files: {
+          ensureOutputFolderIcon: (folder) => {
+            iconed.push(folder);
+            return Promise.resolve();
+          },
         },
       }),
     );

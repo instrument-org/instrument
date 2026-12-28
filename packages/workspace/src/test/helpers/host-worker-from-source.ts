@@ -8,6 +8,7 @@ import { mainStateOf } from "../../lib/workspace-host/main-state";
 import {
   HOST_PROTOCOL_VERSION,
   type HostPortGrant,
+  type HostServices,
   type HostStart,
   HostResponseSchema,
   type MainServices,
@@ -16,7 +17,7 @@ import {
   rethrowWireErrors,
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
-import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
+import { mainServicesOf } from "./stand-in-main";
 import { createTsxWorker } from "./tsx-bash-worker";
 
 const HOST_WORKER = new URL(
@@ -61,19 +62,19 @@ function controlClientOf(port: MessagePort) {
 /**
  * The workspace's host started from source as a worker thread of this
  * process (`host-worker.ts`), with no Electron, and this process as its
- * main: `config`'s functions and `services` served on the `main` port as
- * main serves its services (`servicesOfConfig`, `serveMain`), `hello` said on the control port,
- * and main's state read from `config` and posted whole as the first inbox
- * batch, as main posts it before the start. Answers main's client of the
+ * main: `main`'s functions and `services` served on the `main` port as main
+ * serves its services (`mainServicesOf`, `serveMain`), `hello` said on the
+ * control port, and main's state read from `main` and posted whole as the
+ * first inbox batch, as main posts it before the start. Answers main's client of the
  * host port; `start`, which asks for the start; and `stop`, which asks the
  * host to shut down, waits for its thread to end and closes the ports.
  */
 export async function startHostWorker({
-  config,
+  main,
   services,
   start,
 }: {
-  config: MainAsConfig;
+  main: HostServices;
   services: Partial<MainServices>;
   start: HostStart;
 }) {
@@ -103,7 +104,7 @@ export async function startHostWorker({
   const control = controlClientOf(channels.control.port1);
 
   serveOnPort(
-    serveMain(servicesOfConfig(config, services)),
+    serveMain(mainServicesOf(main, services)),
     channels.main.port1,
     {},
     {
@@ -136,7 +137,7 @@ export async function startHostWorker({
       endedEarly,
     ]);
     await host.internal.inbox.post({
-      messages: [{ state: mainStateOf(config), type: "mainState" }],
+      messages: [{ state: mainStateOf(main), type: "mainState" }],
       seq: 1,
     });
   } catch (error) {

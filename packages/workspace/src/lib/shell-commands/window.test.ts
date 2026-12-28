@@ -36,7 +36,7 @@ import { type HistoryAction } from "../actions/schema";
 import { type PersonData } from "../person-data";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
-import { configOverPort } from "../../test/helpers/config-over-port";
+import { servicesOverPort } from "../../test/helpers/services-over-port";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
@@ -1336,13 +1336,12 @@ describe("window close, show and read on a tab", () => {
   });
 
   it("refuses to read a tab whose page main could not read across the link", async () => {
-    const fromMain = configOverPort({
+    const fromMain = servicesOverPort({
       browser: {
         ...browser,
         getLoadedDocumentUrl: () =>
           Promise.reject(new Error("The page went away")),
       },
-      captureException: () => undefined,
     });
     browser.getLoadedDocumentUrl = fromMain.browser.getLoadedDocumentUrl;
 

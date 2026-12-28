@@ -9,17 +9,18 @@ import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   browserTargetOf,
-  type WorkspaceConfig,
 } from "../../../types";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { type AbsolutePath } from "../../../schemas/paths";
 import { StoreId } from "../../../schemas/store-id";
 import { createSnapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
 import { inbox } from "../internal/inbox";
 import { overPort, serveOnPort } from "../link";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import {
   mainClientOver,
   mainLinkOver,
@@ -125,7 +126,7 @@ describe("the host's copy of main's browser views", () => {
   it("has a guest main made in the host's copy once main's answer to opening its page resolves", async () => {
     // Main's state and the guests main keeps, which `pages.open` adds to.
     const kept = new Set<BrowserTargetId>();
-    const main = {
+    const browser = {
       ...createStubBrowserConfig(),
       getTargetMeta: (targetId: BrowserTargetId) =>
         kept.has(targetId) ? { partitionDir } : null,
@@ -145,33 +146,36 @@ describe("the host's copy of main's browser views", () => {
       posted.push(hostInbox.inbox.post({ messages, seq }));
     };
 
-    const config: WorkspaceConfig = {
-      ...getWorkspaceConfig(),
-      browser: main,
-      pages: {
-        close: () => Promise.resolve(),
-        open: ({ tabId }) => {
-          kept.add(browserTargetOf(tabId));
-          // Pushed as the guest is made, before the answer.
-          post([
-            {
-              changed: browserStateOf({ browser: main }, [...kept]),
-              type: "mainStateChanged",
-            },
-          ]);
-          return Promise.resolve({ address: "about:blank" });
+    const main = standInMain({
+      browser,
+      tabHost: {
+        pages: {
+          close: () => Promise.resolve(),
+          open: ({ tabId }) => {
+            kept.add(browserTargetOf(tabId));
+            // Pushed as the guest is made, before the answer.
+            post([
+              {
+                changed: browserStateOf({ browser }, [...kept]),
+                type: "mainStateChanged",
+              },
+            ]);
+            return Promise.resolve({ address: "about:blank" });
+          },
         },
       },
-      captureException: (error: unknown) => {
-        throw error;
+      telemetry: {
+        captureException: (error) => {
+          throw error;
+        },
       },
-    };
-    post([{ state: mainStateOf(config), type: "mainState" }]);
+    });
+    post([{ state: mainStateOf(main), type: "mainState" }]);
     await Promise.all(posted);
 
     const toMain = channel();
     serveOnPort(
-      serveMain(servicesOfConfig(config)),
+      serveMain(mainServicesOf(main)),
       toMain.port1,
       {},
       {

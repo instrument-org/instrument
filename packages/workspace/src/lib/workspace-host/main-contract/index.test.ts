@@ -1,13 +1,14 @@
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type WorkspaceConfig } from "../../../types";
 import { type LayoutMarks } from "../../layout-marks";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { notServedYet, notServedYetGroup } from "../not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain } from ".";
 import { type MainServices } from "../protocol";
 
@@ -54,24 +55,20 @@ function makeServices() {
   return { marks, services, trees };
 }
 
-/** Main's config: the tests' own, noting what it captures. */
-function makeConfig() {
+/** What main serves the host over a node MessageChannel, noting what it captures, and the host's link to it. */
+function linked(services: Partial<MainServices>) {
   const captured: unknown[] = [];
-  const config: WorkspaceConfig = {
-    ...getWorkspaceConfig(),
-    captureException: (error: unknown, context?: unknown) => {
-      captured.push({ context, error });
+  const main = standInMain({
+    telemetry: {
+      captureException: (error, context) => {
+        captured.push({ context, error });
+      },
     },
-  };
-  return { captured, config };
-}
-
-/** What main serves the host over a node MessageChannel, and the host's link to it. */
-function linked(config: WorkspaceConfig, services: Partial<MainServices>) {
+  });
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config, services)),
+    serveMain(mainServicesOf(main, services)),
     channel.port2,
     {},
     {
@@ -81,14 +78,14 @@ function linked(config: WorkspaceConfig, services: Partial<MainServices>) {
   const { client } = overPort(channel.port1, {
     interceptors: [rethrowWireErrors],
   });
-  return mainLinkOver(client, () => undefined);
+  return { captured, link: mainLinkOver(client, () => undefined) };
 }
 
 describe("main's contract with the host", () => {
   it("reaches main's services over a port, and captures a notice main fails to apply", async () => {
-    const { captured, config } = makeConfig();
     const { marks, services, trees } = makeServices();
-    const main = mainClientOver(linked(config, services));
+    const { captured, link } = linked(services);
+    const main = mainClientOver(link);
 
     await main.layoutMarks.write("/workspace", { layoutVersion: 9 });
     void main.processes.treeStarted({ pid: 7, run: 1 });

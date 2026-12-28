@@ -1,10 +1,9 @@
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
-import { type WorkspaceConfig } from "../../types";
 import { forwardHostLogs } from "./host-logs";
 import { overPort, serveOnPort } from "./link";
-import { servicesOfConfig } from "../../test/helpers/services-of-config";
+import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain } from "./main-contract";
 import { notServedYetGroup } from "./not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
@@ -34,16 +33,17 @@ function mainWithALog() {
     processes: notServedYetGroup("processes"),
     shell: notServedYetGroup("shell"),
   };
-  // Only `captureException` is reached, for a notice main fails to apply.
-  const config = {
-    captureException: (error: unknown) => {
-      captured.push(error);
+  const standIn = standInMain({
+    telemetry: {
+      captureException: (error) => {
+        captured.push(error);
+      },
     },
-  } as WorkspaceConfig;
+  });
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
-    serveMain(servicesOfConfig(config, services)),
+    serveMain(mainServicesOf(standIn, services)),
     channel.port2,
     {},
     { interceptors: [throwWireErrors] },

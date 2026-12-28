@@ -13,11 +13,9 @@ import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../../schemas/paths";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
-import { type WorkspaceConfig } from "../../../types";
-import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { loadChatGPTAccounts } from "../../model-access/chatgpt-account";
+import { type ModelAccess } from "../../model-access/model-access";
 import { loadModelRoutes } from "../../model-access/model-routes";
 import { loadProviderConnections } from "../../model-access/provider-connections";
 import { loadModelPicks, modelPicks } from "../../settings/model-picks";
@@ -25,9 +23,13 @@ import { closeHeldStores } from "../../synced-store/held-stores";
 import { workspacePlaces } from "../../workspace-places";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
-import { servicesOfConfig } from "../../../test/helpers/services-of-config";
+import {
+  mainServicesOf,
+  standInMain,
+} from "../../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
-import { type MainState } from "../protocol";
+import { type HostServices, type MainState } from "../protocol";
+import { NO_MODELS } from "../../../test/helpers/no-models";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 import { createMockServices } from "../../../test/helpers/mock-services";
 import { withTempDir } from "../../../test/helpers/temp-dir";
@@ -57,24 +59,16 @@ function providerConfig(apiKey: string) {
 }
 
 /** Main's model connections and the routes it keeps, noting what reached them. */
-function makeConfig() {
+function makeMain() {
   const told: unknown[] = [];
-  const config: Partial<WorkspaceConfig> = {
+  const models: ModelAccess = {
+    ...NO_MODELS,
     accountState: {
       lastRead: () => ({ state: "trial-ended", tier: "free" }),
       read: () => Promise.resolve("active"),
     },
-    apps: createMemoryAppsConfig(),
-    browser: getWorkspaceConfig().browser,
-    captureException: (error: unknown) => {
-      told.push({ captured: error });
-    },
     getAIProviderConfigs: () => [providerConfig("expired-key")],
     getUser: () => Promise.resolve({ email: "sam@example.com", name: "Sam" }),
-    hostedLimiter: {
-      acquire: () => Promise.resolve({ lease: "lease-1" }),
-      release: () => undefined,
-    },
     modelRoutes: {
       read: () => ({}),
       remember: () => undefined,
@@ -94,13 +88,26 @@ function makeConfig() {
         url: "https://api.example.com/search",
       });
     },
-    webSearch: () => {
-      told.push({ searchedInMain: true });
-      return Promise.resolve(WEB_SEARCH_CANCELED);
-    },
   };
-  // Only the members above are reached.
-  return { config: config as WorkspaceConfig, told };
+  const main = standInMain({
+    hosted: {
+      hostedLimiter: {
+        acquire: () => Promise.resolve({ lease: "lease-1" }),
+        release: () => undefined,
+      },
+      webSearch: () => {
+        told.push({ searchedInMain: true });
+        return Promise.resolve(WEB_SEARCH_CANCELED);
+      },
+    },
+    models,
+    telemetry: {
+      captureException: (error) => {
+        told.push({ captured: error });
+      },
+    },
+  });
+  return { main, told };
 }
 
 /**
@@ -108,7 +115,7 @@ function makeConfig() {
  * (a copy of its own where not given).
  */
 function linked(
-  config: WorkspaceConfig,
+  main: HostServices,
   {
     state = createSnapshot<MainState>("Main's state"),
   }: {
@@ -116,9 +123,9 @@ function linked(
   } = {},
 ) {
   const toMain = channel();
-  serveOnPort(serveMain(servicesOfConfig(config)), toMain.port2, {});
+  serveOnPort(serveMain(mainServicesOf(main)), toMain.port2, {});
   const { client } = overPort(toMain.port1);
-  state.set(mainStateOf(config));
+  state.set(mainStateOf(main));
   return {
     host: servicesFromMain({
       main: mainClientOver(mainLinkOver(client, () => undefined)),
@@ -137,8 +144,8 @@ function linked(
 
 describe("the models service over a port", () => {
   it("reaches main's calls, and reads the connections from the host's copy of main's state", async () => {
-    const { config } = makeConfig();
-    const { host } = linked(config);
+    const { main } = makeMain();
+    const { host } = linked(main);
 
     expect(host.models.getAIProviderConfigs()).toEqual([
       providerConfig("expired-key"),
@@ -171,26 +178,29 @@ describe("the models service over a port", () => {
         ...session,
       },
     });
-    const { config } = makeConfig();
+    const { main } = makeMain();
     const { host } = linked({
-      ...config,
-      getUser: () => Promise.resolve(undefined),
-      keyFiles: {
-        canSave: () => Promise.resolve(true),
-        read: () =>
-          Promise.resolve({
-            json: JSON.stringify({
-              registrations: {
-                ...account("ended", {}),
-                ...account("home", {
-                  accessToken: "access",
-                  refreshToken: "refresh",
-                }),
-              },
+      ...main,
+      models: {
+        ...main.models,
+        getUser: () => Promise.resolve(undefined),
+        keyFiles: {
+          canSave: () => Promise.resolve(true),
+          read: () =>
+            Promise.resolve({
+              json: JSON.stringify({
+                registrations: {
+                  ...account("ended", {}),
+                  ...account("home", {
+                    accessToken: "access",
+                    refreshToken: "refresh",
+                  }),
+                },
+              }),
+              kind: "read",
             }),
-            kind: "read",
-          }),
-        write: () => Promise.resolve({ saved: true }),
+          write: () => Promise.resolve({ saved: true }),
+        },
       },
     });
     await loadChatGPTAccounts(host.models);
@@ -207,8 +217,8 @@ describe("the models service over a port", () => {
   });
 
   it("searches the web from the host, asking main only what the request is sent with", async () => {
-    const { config, told } = makeConfig();
-    const { host } = linked(config);
+    const { main, told } = makeMain();
+    const { host } = linked(main);
     const fetched = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ results: [] }));
@@ -233,8 +243,8 @@ describe("the models service over a port", () => {
   });
 
   it("reads the routes from main once a run, and remembers one in the host at once, telling main to keep it", async () => {
-    const { config, told } = makeConfig();
-    const { host } = linked(config);
+    const { main, told } = makeMain();
+    const { host } = linked(main);
     await loadModelRoutes(host.models.storedModelRoutes, console);
     try {
       expect(host.models.modelRoutes?.read()).toEqual({
@@ -294,7 +304,7 @@ describe("the models used where no one names one", () => {
     for (const kind of ["chat-model", "image-model", "video-model"] as const) {
       await modelPicks().pick(kind, { by: "person", model: picked[kind] });
     }
-    const { models } = linked(makeConfig().config).host;
+    const { models } = linked(makeMain().main).host;
 
     expect({
       "chat-model": await models.defaultModelURI?.(),
@@ -306,21 +316,24 @@ describe("the models used where no one names one", () => {
 
 describe("a key saved in Settings", () => {
   it("is what the host's next model call reaches once main has sealed it, and not before", async () => {
-    const { config } = makeConfig();
+    const { main } = makeMain();
     let sealed: (() => void) | undefined;
     const written = vi.fn();
     const { host } = linked({
-      ...config,
-      keyFiles: {
-        canSave: () => Promise.resolve(true),
-        read: () => Promise.resolve({ kind: "none" }),
-        write: (_name, json) => {
-          written(json);
-          return new Promise((resolve) => {
-            sealed = () => {
-              resolve({ saved: true });
-            };
-          });
+      ...main,
+      models: {
+        ...main.models,
+        keyFiles: {
+          canSave: () => Promise.resolve(true),
+          read: () => Promise.resolve({ kind: "none" }),
+          write: (_name, json) => {
+            written(json);
+            return new Promise((resolve) => {
+              sealed = () => {
+                resolve({ saved: true });
+              };
+            });
+          },
         },
       },
     });
@@ -382,9 +395,9 @@ describe("a ChatGPT token the API refuses", () => {
         );
       }),
     );
-    const { config, told } = makeConfig();
+    const { main, told } = makeMain();
     const sealed: string[] = [];
-    const keyFiles: WorkspaceConfig["keyFiles"] = {
+    const keyFiles: ModelAccess["keyFiles"] = {
       canSave: () => Promise.resolve(true),
       read: (name) =>
         Promise.resolve(
@@ -417,7 +430,7 @@ describe("a ChatGPT token the API refuses", () => {
         return Promise.resolve({ saved: true });
       },
     };
-    const { host } = linked({ ...config, keyFiles });
+    const { host } = linked({ ...main, models: { ...main.models, keyFiles } });
     await loadChatGPTAccounts(host.models);
     try {
       const gatewayFetch = aiGatewayFetchOf({

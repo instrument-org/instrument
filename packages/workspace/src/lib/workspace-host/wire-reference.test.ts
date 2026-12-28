@@ -87,7 +87,7 @@ async function wireReference(): Promise<string> {
         .map(([at, kind]) => [code(at), kind, whyInMain[at] ?? ""]),
     ),
     "",
-    "## Functions of the workspace config the host answers itself",
+    "## Functions the host answers itself",
     "",
     "`mirror` reads the host's copy of main's state (`MainState`); `host` answers from what the host holds or reads of the system itself.",
     "",

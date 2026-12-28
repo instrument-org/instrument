@@ -599,6 +599,28 @@ it("keeps a closed project's page on the closed list as its page, for Shift+Comm
   );
 });
 
+it("shows the start of the instructions formatted, fading where they go on", async () => {
+  await withProjects({
+    travel: {
+      instructions: `## Booking\n\n- **Always** refundable\n${"- Ask first\n".repeat(30)}`,
+    },
+  });
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  const long = page
+    .getByRole("region", { name: "Instructions" })
+    .getByRole("img")
+    .element() as HTMLElement;
+  expect(long.querySelector("h2")?.textContent).toBe("Booking");
+  expect(long.querySelector("strong")?.textContent).toBe("Always");
+  expect(long.offsetHeight).toBe(160);
+  await vi.waitFor(() => {
+    expect(getComputedStyle(long).maskImage).not.toBe("none");
+  });
+});
+
 it("opens Edit Instructions beside the page, keeping the page in its tab", async () => {
   await withProjects();
   await userEvent.click(

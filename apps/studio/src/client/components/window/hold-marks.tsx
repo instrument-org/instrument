@@ -16,8 +16,8 @@ import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { iconHostOf, useIconlessHosts } from "@/client/lib/favicon-url";
 import { type OpenTarget } from "@/shared/open-target";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
+import { fork } from "radashi";
 import { type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
@@ -44,30 +44,32 @@ interface MarkRun {
   names: string[];
 }
 
+/** How many marks a line shows; the list they open has the rest. */
+const MARKS_SHOWN = 5;
+
+/** How many of them are apps and sites, whatever files the chat has: they tell it from others that made the same kinds. */
+const APPS_AND_SITES_SHOWN = 2;
+
 /**
- * What a chat has made and used, as marks on a line of it: the apps as
- * their icons, the files as their type's, the sites as their favicons, a
- * handful and then a count that opens every hold by name. Holds that
- * wear the same mark (five Markdown files) are one mark and their count. A
- * mark names itself on hover and opens nothing. Behind the count, a file
- * opens where the surface says, and answers a middle click, a modified click,
- * and a right click the way every openable thing does. None of it reaches the
- * row underneath, and nothing here moves when the row is hovered.
+ * What a chat has made and used, as marks on a line of it: the files as their
+ * type's icons, the apps as theirs, the sites as their favicons, a handful of
+ * them. Holds that wear the same mark (five Markdown files) are one mark and
+ * their count, and each mark names what it stands for on hover. Pressed, the
+ * marks are one button that lists every hold by name, those with no mark here
+ * among them. In the list a file opens where the surface says, and answers a
+ * middle click, a modified click, and a right click the way every openable
+ * thing does. None of it reaches the row underneath, and nothing here moves
+ * when the row is hovered.
  */
 export function HoldMarks({
   appsBySlug,
   chatId,
-  className,
   holds,
-  most = 5,
 }: {
   appsBySlug: AppsBySlug;
   /** The chat whose holds these are, which its files' paths are read against. */
   chatId: ChatId;
-  className?: string;
   holds: { apps: string[]; files: string[]; sites: string[] };
-  /** How many marks there are before the rest fold into a count. */
-  most?: number;
 }) {
   // Read live rather than kept per row: a site whose first lookup failed and
   // that is given an icon a moment later, as when the chat opens it in a
@@ -75,8 +77,7 @@ export function HoldMarks({
   const iconless = useIconlessHosts();
   const ownApps = useOwnApps();
   const items: Hold[] = [
-    // The newest first, so what the chat made last is what shows before
-    // the count folds the rest away.
+    // The newest first, so what the chat made last is what has a mark.
     ...holds.files.toReversed().map((path) => ({
       icon: path.endsWith("/") ? (
         <SystemFolderIcon className="size-4" />
@@ -146,9 +147,18 @@ export function HoldMarks({
     }
     return all;
   }, []);
-  const marked = runs.slice(0, most);
-  const folded =
-    items.length - marked.reduce((sum, run) => sum + run.names.length, 0);
+  const [files, appsAndSites] = fork(
+    runs,
+    (run) => run.item.target.kind === "path",
+  );
+  const appsAndSitesShown = Math.min(
+    appsAndSites.length,
+    Math.max(APPS_AND_SITES_SHOWN, MARKS_SHOWN - files.length),
+  );
+  const marked = [
+    ...files.slice(0, MARKS_SHOWN - appsAndSitesShown),
+    ...appsAndSites.slice(0, appsAndSitesShown),
+  ];
   const openOf = (item: Hold) => {
     const gestures = gesturesFor(item.target);
     const clicks = gestures.opening(() => {
@@ -162,90 +172,80 @@ export function HoldMarks({
   };
   return (
     <span
-      className={cn("flex shrink-0 items-center gap-0.5", className)}
+      className="flex shrink-0"
       data-slot="holds"
       // A right click is left to reach the row, whose menu answers over a mark.
       onAuxClick={stopHere}
       onClick={stopHere}
       onKeyDown={stopHere}
     >
-      {marked.map(({ item, names }) => (
-        // A mark says what the chat used; it is the chat's face rather than a
-        // door, so it names itself on hover and opens nothing, and it is out
-        // of the tab order.
-        <Tooltip key={item.key}>
-          <TooltipTrigger asChild>
-            <button
-              className="flex h-4 shrink-0 cursor-default items-center gap-0.5"
-              data-inert=""
-              tabIndex={-1}
-              type="button"
-            >
-              <CountedMark count={names.length}>
-                <span className="grid size-4 place-items-center">
-                  {item.icon}
-                </span>
-              </CountedMark>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{names.join(", ")}</TooltipContent>
-        </Tooltip>
-      ))}
-      {folded > 0 && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              className="h-5 shrink-0 rounded-sm px-1 text-[10px] font-medium text-muted-foreground hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
-              type="button"
-            >
-              +{folded}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="w-64 p-1"
-            maxHeight="20rem"
-            // The list itself, with no ring on its first file. Left on nothing,
-            // the keyboard would go to the page or composer behind.
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              if (event.currentTarget instanceof HTMLElement) {
-                event.currentTarget.focus({ preventScroll: true });
-              }
-            }}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            aria-label="Files, apps and sites"
+            className="-mx-1 flex h-5 items-center gap-1 rounded-md px-1 hover:bg-foreground/8 data-[state=open]:bg-foreground/8"
+            type="button"
           >
-            <div className="flex max-h-full flex-col overflow-y-auto scroll-fade-y">
-              {items.map((item) =>
-                item.target.kind === "path" ? (
-                  <button
-                    className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs hover:bg-accent"
-                    data-slot="hold"
-                    key={item.key}
-                    type="button"
-                    {...openOf(item)}
-                  >
-                    <span className="flex size-4 shrink-0 items-center justify-center">
-                      {item.icon}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                  </button>
-                ) : (
-                  <span
-                    className="flex h-7 w-full items-center gap-2 px-2 text-xs text-muted-foreground"
-                    data-slot="hold"
-                    key={item.key}
-                  >
-                    <span className="flex size-4 shrink-0 items-center justify-center">
-                      {item.icon}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
+            {marked.map(({ item, key, names }) => (
+              <Tooltip key={key}>
+                <TooltipTrigger asChild>
+                  <span className="flex h-4 shrink-0 items-center">
+                    <CountedMark count={names.length}>
+                      <span className="grid size-4 place-items-center">
+                        {item.icon}
+                      </span>
+                    </CountedMark>
                   </span>
-                ),
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
-      )}
+                </TooltipTrigger>
+                <TooltipContent>{names.join(", ")}</TooltipContent>
+              </Tooltip>
+            ))}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="w-64 p-1"
+          maxHeight="20rem"
+          // The list itself, with no ring on its first file. Left on nothing,
+          // the keyboard would go to the page or composer behind.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
+          }}
+        >
+          <div className="flex max-h-full flex-col overflow-y-auto scroll-fade-y">
+            {items.map((item) =>
+              item.target.kind === "path" ? (
+                <button
+                  className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs hover:bg-accent"
+                  data-slot="hold"
+                  key={item.key}
+                  type="button"
+                  {...openOf(item)}
+                >
+                  <span className="flex size-4 shrink-0 items-center justify-center">
+                    {item.icon}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                </button>
+              ) : (
+                <span
+                  className="flex h-7 w-full items-center gap-2 px-2 text-xs text-muted-foreground"
+                  data-slot="hold"
+                  key={item.key}
+                >
+                  <span className="flex size-4 shrink-0 items-center justify-center">
+                    {item.icon}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                </span>
+              ),
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
     </span>
   );
 }

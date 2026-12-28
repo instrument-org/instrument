@@ -117,7 +117,7 @@ it.each([
     ),
   },
   {
-    name: "a chat's files past the ones that fit",
+    name: "the list a chat's marks open",
     open: () => document.querySelector('[data-slot="popover-content"]'),
     overlay: (
       <HoldMarks
@@ -125,15 +125,7 @@ it.each([
         chatId={ChatIdSchema.parse("garden-plan")}
         holds={{
           apps: [],
-          files: [
-            "a.md",
-            "b.csv",
-            "c.pdf",
-            "d.png",
-            "e.html",
-            "f.txt",
-            "g.docx",
-          ],
+          files: ["a.md", "b.csv"],
           sites: [],
         }}
       />
@@ -143,9 +135,11 @@ it.each([
   await renderInBrowser(<Screen>{overlay}</Screen>);
   document.querySelector<HTMLElement>('[role="option"]')?.focus();
   const trigger =
-    document.querySelector<HTMLElement>('[aria-label="Open"]') ??
-    [...document.querySelectorAll<HTMLElement>("button")].find((button) =>
-      /^(Open|\+\d+)$/.test(button.textContent),
+    document.querySelector<HTMLElement>(
+      '[aria-label="Open"], [data-slot="holds"] button',
+    ) ??
+    [...document.querySelectorAll<HTMLElement>("button")].find(
+      (button) => button.textContent === "Open",
     );
   if (!trigger) {
     throw new Error("fixture missing");

@@ -2353,9 +2353,7 @@ function ChatEnding({
         <HoldMarks
           appsBySlug={appsBySlug}
           chatId={chat.id}
-          className="justify-end gap-1"
           holds={chat.holds}
-          most={4}
         />
       </span>
       <ChatMessageCount chat={chat} />

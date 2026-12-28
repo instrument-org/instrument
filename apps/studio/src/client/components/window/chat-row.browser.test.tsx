@@ -246,17 +246,17 @@ function isHTMLElement(element: Element): element is HTMLElement {
   return element instanceof HTMLElement;
 }
 
-/** The marks on the row's line of holds: the file chips, the bare marks, and the count. */
+/** The marks of what the chat holds, in the button they make. */
 function marksOf(row: HTMLElement) {
-  const line = row.querySelector<HTMLElement>('[data-slot="holds"]');
+  const line = row.querySelector<HTMLElement>('[data-slot="holds"] button');
   return line ? [...line.children].filter(isHTMLElement) : [];
 }
 
 /** Every hold by name, in the list the row's marks open. */
 async function listOf(row: HTMLElement) {
-  const opener = marksOf(row).at(-1);
+  const opener = marksOf(row).at(0);
   if (!opener) {
-    throw new Error("no count");
+    throw new Error("no marks");
   }
   await userEvent.click(opener);
   const list = page.getByRole("dialog");
@@ -893,32 +893,47 @@ describe("ChatRow", () => {
     await userEvent.unhover(titleOf(row));
   });
 
-  it("shows what it holds as marks, the newest files first, behind a count past a few", async () => {
-    const { row } = await renderRow(
-      chat({
-        holds: {
-          apps: ["github"],
-          files: [
-            "/Users/sam/chat/out/report.md",
-            "/Users/sam/chat/out/data.csv",
-          ],
-          sites: ["wakatime.com", "example.com", "example.org"],
-        },
-      }),
-    );
-    const marks = marksOf(row);
-    // Three marks, then a count of the three that did not get one.
-    expect(marks.map((mark) => mark.textContent)).toEqual(["", "", "", "+3"]);
-    // Nothing to press but the count: the chat's face, not its openers.
-    expect(marks.map((mark) => Object.hasOwn(mark.dataset, "inert"))).toEqual([
-      true,
-      true,
-      true,
-      false,
-    ]);
-    expect(row.textContent).not.toContain("/Users/sam/chat");
-    expect(row.textContent).not.toContain("wakatime.com");
-  });
+  // A file's kind reads as how many of it there are, the app's mark as its
+  // initial, and a site's as nothing.
+  it.each([
+    {
+      expected: ["6", "5", "4", "3", "P"],
+      kinds: ["csv", "html", "png", "txt", "md"],
+      sites: [],
+      when: "an app keeps its mark",
+    },
+    {
+      expected: ["6", "5", "4", "P", ""],
+      kinds: ["csv", "html", "png", "txt", "md"],
+      sites: ["example.com", "example.org"],
+      when: "two of the apps and sites keep theirs",
+    },
+    {
+      expected: ["2", "P", "", "", ""],
+      kinds: ["csv"],
+      sites: ["example.com", "example.org", "example.net", "wakatime.com"],
+      when: "apps and sites take the room the files leave",
+    },
+  ])(
+    "shows five marks and no count of the rest, the newest files first: $when",
+    async ({ expected, kinds, sites }) => {
+      const { row } = await renderRow(
+        chat({
+          holds: {
+            apps: ["paper"],
+            files: kinds.flatMap((kind, nth) =>
+              Array.from(
+                { length: nth + 2 },
+                (_, index) => `/Users/sam/chat/out/${index}.${kind}`,
+              ),
+            ),
+            sites,
+          },
+        }),
+      );
+      expect(marksOf(row).map((mark) => mark.textContent)).toEqual(expected);
+    },
+  );
 
   it("at two lines, draws files of one type as one mark and their count", async () => {
     const { row } = await renderRow(
@@ -963,30 +978,35 @@ describe("ChatRow", () => {
       .toBeVisible();
   });
 
-  it("shows the newest kinds of file whole at two lines in the narrowest panel, then a count of the rest", async () => {
-    const kinds = ["csv", "html", "png", "txt", "md"];
-    const files = kinds.flatMap((kind) =>
+  it("shows every mark whole in the narrowest panel, whatever the words beside them", async () => {
+    const files = ["csv", "html", "png", "txt", "md"].flatMap((kind) =>
       Array.from(
         { length: 12 },
         (_, index) => `/Users/sam/out/${index}.${kind}`,
       ),
     );
     const { rows } = await renderRows(
-      [chat({ holds: { apps: [], files, sites: [] } })],
-      { density: "two", panelWidth: 240 },
+      [
+        chat({
+          holds: { apps: [], files, sites: [] },
+          latest: { at: MOVED_AT.getTime(), kind: "reply", text: LONG_REPLY },
+        }),
+      ],
+      { panelWidth: 240 },
     );
-    const marks = rows[0] ? marksOf(rows[0]) : [];
-    const line = marks[0]?.parentElement?.getBoundingClientRect();
-    expect(marks.map((mark) => mark.textContent)).toEqual([
-      "12",
-      "12",
-      "12",
-      "+24",
-    ]);
+    const [row] = rows;
+    if (!row) {
+      throw new Error("no row");
+    }
+    const marks = marksOf(row);
+    expect(marks.map((mark) => mark.textContent)).toEqual(
+      Array.from({ length: 5 }, () => "12"),
+    );
+    const words = peekOf(row)?.closest(".flex-1")?.getBoundingClientRect();
     for (const mark of marks) {
       const { left, right } = mark.getBoundingClientRect();
-      expect(left).toBeGreaterThanOrEqual(line?.left ?? Infinity);
-      expect(right).toBeLessThanOrEqual((line?.right ?? 0) + 0.5);
+      expect(left).toBeGreaterThanOrEqual(words?.right ?? Infinity);
+      expect(right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
     }
   });
 
@@ -1087,8 +1107,8 @@ describe("ChatRow", () => {
     expect(row.querySelector(`img[alt="Favicon for ${site}"]`)).not.toBeNull();
   });
 
-  it("lists every hold by name behind the count, never a slug or a path", async () => {
-    const files = ["csv", "html", "png", "md"].map(
+  it("lists every hold by name, those with no mark included, never a slug or a path", async () => {
+    const files = ["csv", "html", "png", "txt", "pdf", "md"].map(
       (kind) => `/Users/sam/chat/out/report.${kind}`,
     );
     const { row } = await renderRow(
@@ -1109,9 +1129,7 @@ describe("ChatRow", () => {
   });
 
   it("opens a file from the list inside its chat, as a tab of the chat's group, shown, without opening the row", async () => {
-    const files = ["csv", "html", "png", "md"].map(
-      (kind) => `/Users/sam/chat/out/report.${kind}`,
-    );
+    const files = ["/Users/sam/chat/out/report.md"];
     const { onOpen, row, window } = await renderRow(
       chat({ holds: { apps: [], files, sites: [] } }),
     );

@@ -391,9 +391,8 @@ export function ChatRow({
               // A chat at work, waiting or stopped says so here, since there
               // is no other line for it; otherwise the project, or the last
               // reply for a chat filed under none. The marks of what it
-              // holds stand at the row's right edge, under the time, without
-              // the files' names, the count of the rest keeping them from
-              // needing a fade; then how long the chat is.
+              // holds stand whole at the row's right edge, under the time,
+              // the words fading out before them; then how long the chat is.
               <div className="flex h-5 min-w-0 items-center gap-2">
                 <span className="flex min-w-0 flex-1">
                   {isBusy(chat) || !projectWords ? (
@@ -407,10 +406,7 @@ export function ChatRow({
                     <HoldMarks
                       appsBySlug={appsBySlug}
                       chatId={chat.id}
-                      className="shrink-0 justify-end gap-1"
                       holds={chat.holds}
-                      // Few enough to leave the words their room in the narrowest panel.
-                      most={3}
                     />
                   </HoldsInChat>
                 )}

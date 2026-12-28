@@ -1,8 +1,5 @@
-import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
-import {
-  CancelButton,
-  DefaultButton,
-} from "@/client/components/ui/answer-buttons";
+import { CancelButton } from "@/client/components/ui/answer-buttons";
+import { Button } from "@/client/components/ui/button";
 import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -24,7 +21,8 @@ export function useGuestScreenShare(
 /**
  * What a page asking to share a screen or window puts over its tab, the way
  * a browser's own picker does: the screens, then the windows, each with a
- * picture. Cancel shares nothing.
+ * picture. Cancel shares nothing. The page can ask while the person is
+ * typing, so Return presses Share only with the keyboard on it.
  */
 export function ScreenShareSheet({ share }: { share: GuestScreenShare }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -57,7 +55,6 @@ export function ScreenShareSheet({ share }: { share: GuestScreenShare }) {
               event.preventDefault();
               cancel();
             }
-            pressDefaultOnReturn(event);
           }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -113,14 +110,9 @@ export function ScreenShareSheet({ share }: { share: GuestScreenShare }) {
             <CancelButton disabled={isPending} onClick={cancel} size="sm">
               Cancel
             </CancelButton>
-            <DefaultButton
-              variant="default"
-              disabled={isPending || !picked}
-              size="sm"
-              type="submit"
-            >
+            <Button disabled={isPending || !picked} size="sm" type="submit">
               Share
-            </DefaultButton>
+            </Button>
           </div>
         </form>
       </div>

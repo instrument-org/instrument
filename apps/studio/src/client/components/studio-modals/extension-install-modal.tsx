@@ -1,7 +1,5 @@
-import {
-  CancelButton,
-  DefaultButton,
-} from "@/client/components/ui/answer-buttons";
+import { CancelButton } from "@/client/components/ui/answer-buttons";
+import { Button } from "@/client/components/ui/button";
 import { toast } from "@/client/lib/toast";
 import { extensionInstallModalAtom } from "@/client/atoms/extension-install-modal";
 import {
@@ -27,7 +25,9 @@ import { useEffect } from "react";
  * words, a line when its main job is known not to work here, and Add,
  * Remove or Allow beside
  * Cancel. Main asks every window; this one opens
- * on the ask, answers it, and closes when any window has.
+ * on the ask, answers it, and closes when any window has. An extension can ask
+ * at any moment, so Return presses the filled button only with the
+ * keyboard on it.
  */
 export function ExtensionInstallModal() {
   const [state, setState] = useAtom(extensionInstallModalAtom);
@@ -137,7 +137,7 @@ export function ExtensionInstallModal() {
             >
               Cancel
             </CancelButton>
-            <DefaultButton
+            <Button
               onClick={() => {
                 answer(true);
               }}
@@ -148,7 +148,7 @@ export function ExtensionInstallModal() {
                 : content.kind === "remove"
                   ? "Remove"
                   : "Allow"}
-            </DefaultButton>
+            </Button>
           </DialogFooter>
         </DialogContent>
       )}

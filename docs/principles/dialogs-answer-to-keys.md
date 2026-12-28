@@ -19,7 +19,10 @@ A `DialogContent` does the same once its filled button is a `DefaultButton` (`ap
 
 - A reason for Return to submit a form whose fields still need typing: in a text field Return stays the field's.
 - A license for a single-key shortcut anywhere else in the app.
+- A prompt a site or an extension brings up to get something of the person's: more access, a certificate, their screen. It can appear while they are typing, so a stray Return would say yes. Its filled button is a plain `Button`, which Return presses only with the keyboard on it, and Esc still cancels.
+- A key for its own sake: a button gets one where someone would want the keyboard for it.
 
 **Sources:**
 
 - Ruled 2026-11-30 after a second ⌘W canceled the stop-before-closing dialog while it closed a pinned tab group: shortcuts shown, not browser focus, is what makes the app feel native.
+- Ruled 2026-12-28: a key belongs where a person is likely to benefit from it, and Return does not grant an extension access.

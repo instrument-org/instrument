@@ -32,6 +32,21 @@ const waking = new WeakMap<BrowserEntry, Promise<void>>();
  */
 export function mayGuestSleep(
   entry: BrowserEntry,
+  doing: { busy: boolean; fullScreen: boolean },
+): boolean {
+  return !entry.shown && mayStopDrawing(entry, doing);
+}
+
+/** Whether a guest a slot shows may rest while its window is covered: by the same rules, but for being shown. */
+export function mayGuestRest(
+  entry: BrowserEntry,
+  doing: { busy: boolean; fullScreen: boolean },
+): boolean {
+  return entry.shown && mayStopDrawing(entry, doing);
+}
+
+function mayStopDrawing(
+  entry: BrowserEntry,
   { busy, fullScreen }: { busy: boolean; fullScreen: boolean },
 ): boolean {
   const guest = entry.webContents;
@@ -39,7 +54,6 @@ export function mayGuestSleep(
     hasGuest(entry) &&
     guest !== null &&
     !guest.isDestroyed() &&
-    !entry.shown &&
     // A popup's page is kept awake: the page that opened it may be waiting
     // on it, as a sign-in's is.
     entry.popupView === null &&
@@ -56,8 +70,27 @@ export function sleepGuest(entry: BrowserEntry, guest: WebContents) {
   log.info(`guest asleep targetId=${entry.targetId}`);
 }
 
+/** Lets a shown guest stop drawing with its window (`covered-pages.ts`); the caller has checked `mayGuestRest`. */
+export function restGuest(entry: BrowserEntry) {
+  entry.resting = true;
+  entry.webContents?.setBackgroundThrottling(true);
+  log.info(`guest resting targetId=${entry.targetId}`);
+}
+
+/** Ends a guest's rest as its window comes back into view, which draws it with nothing to wait for. */
+export function unrestGuest(entry: BrowserEntry) {
+  if (!entry.resting) {
+    return;
+  }
+  entry.resting = false;
+  const guest = entry.webContents;
+  if (guest && !guest.isDestroyed()) {
+    guest.setBackgroundThrottling(false);
+  }
+}
+
 /**
- * Wakes a sleeping guest, the caller telling the pool to show its element
+ * Wakes a sleeping or resting guest, the caller telling the pool to show its element
  * again: settles once the guest has rendered a frame, or after
  * WAKE_FRAME_TIMEOUT_MS, so the command behind it never hangs on the wake.
  */
@@ -70,7 +103,9 @@ export function wakeGuest(
     return pending;
   }
   const guest = entry.webContents;
-  if (!entry.asleep || !guest || guest.isDestroyed()) {
+  const stopped = entry.asleep || entry.resting;
+  entry.resting = false;
+  if (!stopped || !guest || guest.isDestroyed()) {
     entry.asleep = false;
     return Promise.resolve();
   }

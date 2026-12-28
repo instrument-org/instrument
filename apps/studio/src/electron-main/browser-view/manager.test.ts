@@ -988,6 +988,38 @@ describe("getBrowserViewManager", () => {
       expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
     });
 
+    it("wakes a page resting in a covered window for an agent's command", async () => {
+      const host = hostWith(623);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 623 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 6203);
+      guests.track(guest as unknown as WebContents, "webview");
+      const throttle = vi.fn();
+      Object.assign(guest, {
+        isAudioMuted: () => true,
+        isCurrentlyAudible: () => false,
+        getOSProcessId: () => 1,
+        getURL: () => "https://example.com/",
+        isDevToolsOpened: () => false,
+        setBackgroundThrottling: throttle,
+      });
+      manager.setGuestShown(targetId, true);
+      manager.setWindowInView(623, false);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(throttle.mock.calls).toEqual([[true]]);
+
+      void manager.browser
+        .sendCommand(targetId, "Runtime.evaluate", { expression: "1" })
+        .catch(() => undefined);
+      expect(throttle.mock.calls).toEqual([[true], [false]]);
+      // The command only read the page, and still keeps it awake.
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(throttle.mock.calls).toEqual([[true], [false]]);
+    });
+
     it("lets a closing tab's page run its leave handlers before its guest goes", async () => {
       const host = hostWith(631);
       const manager = getBrowserViewManager();

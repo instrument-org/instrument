@@ -139,6 +139,9 @@ export interface BrowserEntry {
   // When an agent's command last reached the guest, which keeps another window
   // from taking the page out from under it.
   lastAgentCommandAt: number;
+  // When an agent last sent the page anything, one that only reads it
+  // included, which keeps the page drawing in a covered window.
+  lastSentByAgentAt: number;
   // The window whose renderer mounts this guest, by its web contents; none
   // until there is a window to ask.
   hostId: null | number;
@@ -161,6 +164,10 @@ export interface BrowserEntry {
   // or forward from what the tab shows (`tab-guests.ts`). Such a page is
   // closed once it makes sound (`put-away-sound.ts`).
   putAway: boolean;
+  // Whether the guest is throttled where it is shown, its window covered or
+  // minimized, until the window is back or a command wakes it
+  // (`covered-pages.ts`).
+  resting: boolean;
   screencastInterval: null | ReturnType<typeof setInterval>;
   screencastSessionId: number;
   // Whether a slot in the window shows this guest rather than parking it, as
@@ -235,6 +242,7 @@ export function createEntry({
     hostId,
     hasAgentInput: false,
     lastAgentCommandAt: 0,
+    lastSentByAgentAt: 0,
     navigated: false,
     partitionDir,
     parkedAt: 0,
@@ -244,6 +252,7 @@ export function createEntry({
     popupView: null,
     putAway: false,
     returnTo,
+    resting: false,
     screencastInterval: null,
     screencastSessionId: 0,
     shown: false,

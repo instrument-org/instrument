@@ -28,6 +28,7 @@ import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
 
 import {
   agentPages,
+  closePagesNoWindowShows,
   closeTabsOfDownloads,
   placeAgentPopups,
 } from "./agent-pages";
@@ -47,6 +48,8 @@ const main = vi.hoisted(() => ({
   groups: {} as Record<string, unknown>,
   /** What is told as the groups are kept. */
   groupsKept: new Set<() => void>(),
+  /** The pages out of sight, the rest being in the app window. */
+  hidden: new Set<string>(),
   /** The pages with a guest up, each with what hears it. */
   guests: new Map<string, EventEmitter>(),
   isQuitting: false,
@@ -195,6 +198,8 @@ vi.mock("@/electron-main/browser-view/manager", () => {
           ? (main.navigates.get(url!) as Navigated)()
           : Promise.resolve({}),
     },
+    isHostOf: (webContentsId: number, target: string) =>
+      webContentsId === (main.hidden.has(target) ? HIDDEN : WINDOW),
     onTargetDestroyed,
     whenAgentPageOpens: (placeOf: unknown) => {
       main.placeOf = placeOf;
@@ -236,6 +241,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   main.groups = {};
   main.guests.clear();
+  main.hidden.clear();
   main.isQuitting = false;
   main.isWindowOpen = true;
   main.madeForTabs = [];
@@ -599,6 +605,44 @@ describe("what an agent's page opens", () => {
 
   it("is its window's to place from a page with no tab that is no chat's", () => {
     expect(placeOf(browserTargetOf(StoreId.newTabId()))).toBeUndefined();
+  });
+});
+
+describe("a page an extension closes", () => {
+  beforeAll(() => {
+    closePagesNoWindowShows();
+  });
+
+  it.each([
+    [
+      "is its window's to close from a tab",
+      { inTab: true, isHidden: false },
+      true,
+    ],
+    ["is closed with no tab", { inTab: false, isHidden: false }, false],
+    ["is closed out of sight", { inTab: true, isHidden: true }, false],
+  ])("%s", (_label, { inTab, isHidden }, isUp) => {
+    const page = StoreId.newTabId();
+    main.guests.set(browserTargetOf(page), new Emitter());
+    if (isHidden) {
+      main.hidden.add(browserTargetOf(page));
+    }
+    if (inTab) {
+      main.groups = {
+        "tab-groups.v4/group:a": {
+          focused: 0,
+          sides: [
+            { tabs: [{ id: page, kind: "page", url: URL_AT }], up: page },
+          ],
+        },
+      };
+    }
+
+    publisher.publish("browser.close-page", {
+      targetId: browserTargetOf(page),
+    });
+
+    expect(pagesUp()).toEqual(isUp ? [page] : []);
   });
 });
 

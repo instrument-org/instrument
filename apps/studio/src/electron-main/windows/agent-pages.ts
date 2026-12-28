@@ -317,6 +317,25 @@ function openBehindTab(
   );
 }
 
+/**
+ * Closes the page an extension closed (`browser.close-page`) where no app
+ * window has it in a tab to close: an agent's page with no tab, or one still
+ * out of sight (`page-host.ts`). A popup's tab goes with its page, as when it
+ * closes itself (`placeAgentPopups`); any other tab stays, and loads its
+ * page again once a window shows it.
+ */
+export function closePagesNoWindowShows(): void {
+  publisher.subscribe("browser.close-page", ({ targetId }) => {
+    const { isHostOf } = getBrowserViewManager();
+    const isInWindow = getAppWindows().some(({ webContents }) =>
+      isHostOf(webContents.id, targetId),
+    );
+    if (!isInWindow || !isPageInTab(targetId)) {
+      void closePage(targetId);
+    }
+  });
+}
+
 /** How long a page that was a file waits for its window to give it the tab that closes. */
 const TAB_COMES_MS = 10_000;
 

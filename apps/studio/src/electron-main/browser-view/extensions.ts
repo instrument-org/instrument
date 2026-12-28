@@ -1629,9 +1629,10 @@ async function openWindowAsked(
 
 /**
  * Closes a tab for an extension: a window's tab through the window's own
- * close, and a page's popup in a window of its own
- * (`registerExtensionWindow`), which no window tab shows, by closing its
- * page, as Chrome's `contents->Close()` does.
+ * close, or main's where no window has it in a tab
+ * (`closePagesNoWindowShows`), and a page's popup in a window of its own
+ * (`registerExtensionWindow`) by closing its page, as Chrome's
+ * `contents->Close()` does.
  */
 function closeTabAsked(tab: WebContents): void {
   if (tab.isDestroyed()) {

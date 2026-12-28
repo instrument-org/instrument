@@ -1,3 +1,5 @@
+import { TREE_STOP_MS } from "./subprocess-tree";
+import ms from "ms";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -1259,6 +1261,10 @@ export async function createLocalBashEnv({
       maxArrayElements: SANDBOX_MAX_RECORDS,
       maxAwkIterations: SANDBOX_MAX_RECORDS,
       maxCommandCount: SANDBOX_MAX_COMMANDS,
+      // How long a command that `timeout` or a stop ends has to finish. One
+      // that runs past it takes the whole script with it, what it printed
+      // included, so it covers a program that has to be killed.
+      maxExtensionCleanupTimeMs: TREE_STOP_MS + ms("1 second"),
       maxLoopIterations: SANDBOX_MAX_COMMANDS,
       maxOutputSize: SANDBOX_MAX_BYTES,
       maxQueryElements: SANDBOX_MAX_RECORDS,

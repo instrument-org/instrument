@@ -8,6 +8,7 @@ import {
 } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
+  dialogInFront,
   isPageOnSideWithoutKeyboard,
   PAGE_ON_SCREEN,
 } from "@/client/lib/keyboard-place";
@@ -803,6 +804,9 @@ type PageEdge = "down" | "escape" | "up";
  */
 const edgeHandlers = new Map<BrowserTargetId, (edge: PageEdge) => void>();
 
+/** Who is offered an Escape any page had no use for, the latest first; see `onUnusedEscape`. */
+const unusedEscapeHandlers: (() => boolean)[] = [];
+
 /** Pages with something of their own open over them that Escape closes (see `PAGE_LAYER_CHANNEL`). */
 const layeredPages = new Set<BrowserTargetId>();
 
@@ -831,6 +835,22 @@ export function onPageEdge(
   return () => {
     if (edgeHandlers.get(targetId) === handler) {
       edgeHandlers.delete(targetId);
+    }
+  };
+}
+
+/**
+ * Offers an Escape a local page had no use for to `handler`, until the
+ * returned function is called: for a card floating over the window that
+ * leaves the keyboard in the page. True takes it, ahead of the page's own
+ * `onPageEdge`. A card behind an open dialog is not offered it.
+ */
+export function onUnusedEscape(handler: () => boolean): () => void {
+  unusedEscapeHandlers.unshift(handler);
+  return () => {
+    const at = unusedEscapeHandlers.indexOf(handler);
+    if (at !== -1) {
+      unusedEscapeHandlers.splice(at, 1);
     }
   };
 }
@@ -1354,6 +1374,13 @@ function ensureWebview(
       return;
     }
     const [edge] = args ?? [];
+    if (
+      edge === "escape" &&
+      dialogInFront() === null &&
+      unusedEscapeHandlers.some((handler) => handler())
+    ) {
+      return;
+    }
     if (edge === "up" || edge === "down" || edge === "escape") {
       edgeHandlers.get(targetId)?.(edge);
     }

@@ -47,6 +47,7 @@ declare namespace NodeJS {
       ELECTRON_RENDERER_URL: string | undefined;
       FAKE_MICROPHONE: string | undefined;
       FORCE_DEV_AUTO_UPDATE: string | undefined;
+      FORCE_FEEDBACK_QUESTION: string | undefined;
       GITHUB_ACTIONS: string | undefined;
       GITHUB_STEP_SUMMARY: string | undefined;
       GITHUB_WORKSPACE: string | undefined;

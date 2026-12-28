@@ -1,4 +1,7 @@
-import { PAGE_DRAWN_CHANNEL } from "@/shared/browser-guest-channels";
+import {
+  PAGE_DRAWN_CHANNEL,
+  PAGE_EDGE_CHANNEL,
+} from "@/shared/browser-guest-channels";
 import { type GuestStateMessage } from "@/shared/guest-state";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import {
@@ -20,6 +23,8 @@ import {
   getGuest,
   initBrowserPool,
   isShownPageBlank,
+  onPageEdge,
+  onUnusedEscape,
   setPagePanes,
   setPaintHost,
   settlePress,
@@ -954,6 +959,40 @@ describe("the keyboard between the window and a page", () => {
       expect(document.activeElement).toBe(name);
     } finally {
       dialog.remove();
+    }
+  });
+
+  it("offers a page's unused Escape to a card up first, unless a dialog is in front of it", () => {
+    const heard: string[] = [];
+    const letGo = [
+      onPageEdge(target, (edge) => heard.push(`page ${edge}`)),
+      onUnusedEscape(() => {
+        heard.push("card");
+        return true;
+      }),
+    ];
+    const send = (edge: string) => {
+      guest().dispatchEvent(
+        Object.assign(new Event("ipc-message"), {
+          args: [edge],
+          channel: PAGE_EDGE_CHANNEL,
+        }),
+      );
+    };
+    const dialog = document.createElement("div");
+    dialog.dataset.slot = "dialog-content";
+    dialog.dataset.state = "open";
+    try {
+      send("escape");
+      send("down");
+      document.body.append(dialog);
+      send("escape");
+      expect(heard).toEqual(["card", "page down", "page escape"]);
+    } finally {
+      dialog.remove();
+      for (const release of letGo) {
+        release();
+      }
     }
   });
 

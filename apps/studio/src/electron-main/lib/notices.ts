@@ -23,7 +23,6 @@ import {
 } from "@/shared/sandbox-off";
 import {
   shownName,
-  APP_FLAVOR,
   APP_NAME,
   BROWSER_SANDBOX_OFF_URL,
 } from "@instrument-org/shared";
@@ -47,9 +46,9 @@ import {
   getWorkspaceFolder,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { testSource } from "./test-source";
 import { getWorkspaceRun } from "./workspace-run";
 import { workspaceProcessStoppedAt } from "./workspace-host";
-import { testCopy } from "@instrument-org/workspace/test-copy";
 
 const log = createScopedLogger("Notices");
 
@@ -150,20 +149,6 @@ function usageParams(
   };
 }
 
-function noticesTestSource() {
-  if (testCopy()) {
-    return "test";
-  }
-  switch (APP_FLAVOR.kind) {
-    case "development":
-      return "dev";
-    case "preview":
-      return "preview";
-    case "release":
-      return undefined;
-  }
-}
-
 /**
  * Asks the reports service for this build's notices and keeps the answer.
  * A 304 keeps what's there; a failure is logged and the last answer stays,
@@ -178,13 +163,12 @@ export function fetchNotices(): Promise<void> {
     url.searchParams.set("arch", process.arch);
     url.searchParams.set("channel", currentChannel());
     const today = new Date().toISOString().slice(0, 10);
-    const testSource = noticesTestSource();
+    const source = testSource();
     // Switched off in Settings › About, the check still runs for its
     // notices but adds no flags and leaves the counted day where it was.
-    const counting =
-      !testSource && getMachinePreferences().get("countActiveUsers");
-    const params = testSource
-      ? { test_source: testSource }
+    const counting = !source && getMachinePreferences().get("countActiveUsers");
+    const params = source
+      ? { test_source: source }
       : counting
         ? usageParams(store.store, today)
         : {};

@@ -1,6 +1,6 @@
 import { execa } from "execa";
 import ms from "ms";
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { readdirSync, readFileSync } from "node:fs";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 import { noop } from "radashi";
@@ -12,6 +12,9 @@ import { windowsSystemProgram } from "./windows-system-program";
 const GRACEFUL_EXIT_MS = ms("1 second");
 const FORCE_EXIT_MS = ms("4 seconds");
 const POLL_MS = 50;
+
+/** The longest `terminateSubprocessTree` waits for a tree to stop. */
+export const TREE_STOP_MS = GRACEFUL_EXIT_MS + FORCE_EXIT_MS;
 
 /**
  * Told when a watched tree starts and when its leader settles. The bash worker
@@ -122,7 +125,9 @@ export function watchSubprocessTree({
     listener?.started(pid);
   }
   let termination: Promise<void> | undefined;
-  const terminate = () => {
+  // Bound to the context the command started it in. The shell's `timeout`
+  // aborts from the script's own, where just-bash refuses `process.kill`.
+  const terminate = AsyncResource.bind(() => {
     if (pid === undefined || termination) {
       return;
     }
@@ -137,7 +142,7 @@ export function watchSubprocessTree({
     // off the process-wide unhandled-rejection path, where it would surface as
     // an app error; awaiting the same promise below still re-raises it.
     termination.catch(noop);
-  };
+  });
 
   signal?.addEventListener("abort", terminate, { once: true });
   if (signal?.aborted) {

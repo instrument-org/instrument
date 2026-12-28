@@ -24,6 +24,7 @@ import { createScopedLogger } from "./electron-logger";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { installedDay, updateCardClosedSinceLaunch } from "./notices";
 import { sendReport } from "./problem-reports";
+import { testSource } from "./test-source";
 
 const log = createScopedLogger("FeedbackQuestion");
 
@@ -140,9 +141,12 @@ export async function askWhenDue(now = Date.now()): Promise<void> {
 /**
  * Whether the question is up. The What's new card goes first in its place,
  * and once that is closed the question waits for the app to open again.
+ * Only an installed release asks; FORCE_FEEDBACK_QUESTION=true lets any other
+ * run ask on the same schedule, to work on the card.
  */
 export function isFeedbackQuestionUp(): boolean {
   if (
+    (testSource() && process.env.FORCE_FEEDBACK_QUESTION !== "true") ||
     !getMachinePreferences().get("offerFeedback") ||
     updateCardClosedSinceLaunch()
   ) {

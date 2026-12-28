@@ -165,7 +165,7 @@ const { prepareMainForHostProcess, serveHostRuns } =
 
 /** The steps each journey's host ends at, which name what a reply is scripted and held by. */
 const SENDS = ["written", "asked", "partway", "queued", "waiting"] as const;
-const RUNS = ["due", "begins", "asked", "checked", "over"] as const;
+const RUNS = ["due", "begins", "asked", "checked", "lost", "over"] as const;
 const SIGN_INS = [
   "pressed",
   "waiting",
@@ -195,7 +195,7 @@ const SCRIPTS: Record<string, StubReply[]> = {
       [
         {
           ...(step === "asked" && { hold: "run-asked" }),
-          text: `Watered. [sb:${step === "checked" ? "held" : "done"}]`,
+          text: `Watered. [sb:${step === "checked" ? "held" : step === "lost" ? "lost" : "done"}]`,
         },
       ],
     ]),
@@ -220,6 +220,7 @@ const SCRIPTS: Record<string, StubReply[]> = {
 const SIDE_SCRIPTS: Record<string, StubReply[]> = {
   done: ["It watered.\ndone"],
   held: [{ hold: "run-checked", text: "It watered.\ndone" }],
+  lost: [{ hold: "run-lost", text: "Hard to say." }],
 };
 
 const device = newDeviceId();
@@ -910,6 +911,11 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
       at: "as its reply is checked",
       step: "checked",
       until: () => stub.reached("run-checked"),
+    },
+    {
+      at: "as its reply is checked, with an answer that can’t be read",
+      step: "lost",
+      until: () => stub.reached("run-lost"),
     },
     {
       at: "once it is over",

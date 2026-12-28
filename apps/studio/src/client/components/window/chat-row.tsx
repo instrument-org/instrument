@@ -80,13 +80,11 @@ const PICKER_LEAVE_MS = 250;
  * the project it is filed under as a pill in the row's corner, the agent's
  * latest line (the step it is on, the question it is waiting on, or its last
  * reply's first words), and the marks of what it holds. The title has the
- * first line with the project at its end, the latest line gets one, and what it holds sits on a
- * third line that never wraps: the files it made as chips with their names,
- * the apps and sites as marks beside them, fading out at the row's edge,
- * with the time in the row's bottom corner. A chat kept as a bookmark wears
- * a filled star past its project. Where the chat
- * stands is said by its mark, and in words by the latest line, shimmering
- * while it works. No avatar,
+ * first line with the time at its end; at two lines (`RowDensity`) the
+ * project, or the latest line, has the second, with the marks at its end.
+ * A chat kept as a bookmark wears a filled star past its time. Where the
+ * chat stands is said by its mark, and in words by the latest line,
+ * shimmering while it works. No avatar,
  * no name: every row here is the user's. The marks, the tag
  * control that stands in front of the title while the pointer is on the
  * row, and the actions that stand over the corner then (putting the chat
@@ -99,7 +97,7 @@ export function ChatRow({
   actions,
   appsBySlug,
   chat,
-  density = "three",
+  density,
   isArriving = false,
   isOpen,
   isPlain = false,
@@ -119,7 +117,7 @@ export function ChatRow({
   appsBySlug: AppsBySlug;
   chat: Chat;
   /** How much of the chat the row shows: see `RowDensity`. */
-  density?: RowDensity;
+  density: RowDensity;
   /** Whether the chat just started from a draft: its row arrives with a wash that settles. */
   isArriving?: boolean;
   /** Whether this chat is the one open beside the list. */
@@ -380,37 +378,6 @@ export function ChatRow({
                 />
               )}
             </div>
-            {density === "three" && (
-              <>
-                {/* A line's room whatever the latest line takes, and when
-                    there is none, so the row keeps one height as its chat
-                    starts work. */}
-                <div className="h-5 min-w-0">
-                  <Peek chat={chat} search={search} />
-                </div>
-                {/* The project and what the chat holds, the files by name,
-                    then how long it is, on a line every row has whether or
-                    not it holds anything, so the list keeps one row height. */}
-                <div className="mt-1 flex h-5 min-w-0 items-center gap-2">
-                  {projectWords}
-                  {hasHolds && (
-                    <HoldsInChat chatId={chat.id}>
-                      <HoldMarks
-                        appsBySlug={appsBySlug}
-                        chatId={chat.id}
-                        className="min-w-0 flex-1 gap-1"
-                        holds={chat.holds}
-                        namedFiles
-                        wrap={false}
-                      />
-                    </HoldsInChat>
-                  )}
-                  <span className="ml-auto flex shrink-0">
-                    <ChatMessageCount chat={chat} />
-                  </span>
-                </div>
-              </>
-            )}
             {density === "two" && (
               // A chat at work, waiting or stopped says so here, since there
               // is no other line for it; otherwise the project, or the last

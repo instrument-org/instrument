@@ -595,6 +595,7 @@ function Row() {
       actions={actionsFor(CHAT)}
       appsBySlug={new Map()}
       chat={CHAT}
+      density="two"
       isOpen={false}
       now={new Date(0)}
       onDelete={none}

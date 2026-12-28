@@ -1,29 +1,34 @@
 import { keptAtom } from "@/client/lib/kept-state";
 
 /**
- * How much of each chat its row in the list shows: three lines (the title,
- * the agent's latest line, then the project and the files it made), two (the
- * title, then the project, or the latest line for a chat under none), or the
- * title alone.
+ * How much of each chat its row in the list shows: two lines (the title, then
+ * the project, or the latest line for a chat under none), or the title alone.
  */
-export type RowDensity = "one" | "three" | "two";
+export type RowDensity = "one" | "two";
 
-const DENSITIES: readonly RowDensity[] = ["one", "three", "two"];
+/** A kept density as this build reads it: the three lines earlier builds kept are two. */
+function readDensity(value: unknown, initial: RowDensity): RowDensity {
+  return value === "three"
+    ? "two"
+    : value === "one" || value === "two"
+      ? value
+      : initial;
+}
 
 /** How the side panel's All chats shows its rows, apart from the list's: the title alone until changed. */
 export const sidePanelRowDensityAtom = keptAtom<RowDensity>(
   "view",
   "side-panel-chat-row-density.v1",
   "one",
-  (value, initial) => DENSITIES.find((density) => density === value) ?? initial,
+  readDensity,
 );
 
 /** How the person likes the list's rows, the same in every window. */
 export const rowDensityAtom = keptAtom<RowDensity>(
   "view",
   "chat-row-density.v1",
-  "three",
-  (value, initial) => DENSITIES.find((density) => density === value) ?? initial,
+  "two",
+  readDensity,
 );
 
 /** Whether the list puts a heading over each day's chats. */

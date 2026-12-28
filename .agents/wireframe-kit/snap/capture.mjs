@@ -303,7 +303,7 @@ export const STATES = {
     },
   },
   "chat-view-options": {
-    about: "tg-panel-all-chats with the chat list's View options open: Three lines, Two lines and One line, each with its line on what a row shows, One line checked.",
+    about: "tg-panel-all-chats with the chat list's View options open: Two lines and One line, each with its line on what a row shows, One line checked.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);

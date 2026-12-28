@@ -136,7 +136,6 @@ it.each([
           ],
           sites: [],
         }}
-        namedFiles
       />
     ),
   },

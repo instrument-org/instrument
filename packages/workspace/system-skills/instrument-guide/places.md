@@ -63,7 +63,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## Chats in the side panel
 
 - Top of the list: Search chats, View options, Drafts, Archived
-- View options, at the search's right: Three lines (Title, preview, project and files), Two lines (Title, then project or last reply), One line (Just the titles)
+- View options, at the search's right: Two lines (Title, then project or last reply), One line (Just the titles)
 - On a chat, pointing at it: Project, Archive, Mark as Unread, Add to Bookmarks
 - Right-click a chat: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 

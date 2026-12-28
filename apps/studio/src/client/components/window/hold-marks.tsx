@@ -33,8 +33,6 @@ interface Hold {
   markKey: string;
   /** What the hold is called: the app's name, the file's name, the site's host. Never a path. */
   name: string;
-  /** Whether the name is drawn beside the mark, as a chip, rather than kept for the tooltip. */
-  named?: boolean;
   target: OpenTarget;
 }
 
@@ -49,16 +47,12 @@ interface MarkRun {
 /**
  * What a chat has made and used, as marks on a line of it: the apps as
  * their icons, the files as their type's, the sites as their favicons, a
- * handful and then a count that opens every hold by name. Bare holds that
- * wear the same mark (five Markdown files) are one mark and their count. The marks are bare
- * unless the files are asked for by name, when each file is a chip with its
- * name the way mail lists attachments, and the apps and sites stay bare
- * beside them. Each mark opens its thing where the surface says, and answers
- * a middle click, a modified click, and a right click the way every openable
- * thing does. None of it reaches the row underneath, and nothing here moves
- * when the row is hovered. Told not to wrap, the line keeps its height
- * whatever it holds: the files come first, and what runs past the edge fades
- * out there, the count with it.
+ * handful and then a count that opens every hold by name. Holds that
+ * wear the same mark (five Markdown files) are one mark and their count. A
+ * mark names itself on hover and opens nothing. Behind the count, a file
+ * opens where the surface says, and answers a middle click, a modified click,
+ * and a right click the way every openable thing does. None of it reaches the
+ * row underneath, and nothing here moves when the row is hovered.
  */
 export function HoldMarks({
   appsBySlug,
@@ -66,8 +60,6 @@ export function HoldMarks({
   className,
   holds,
   most = 5,
-  namedFiles = false,
-  wrap = true,
 }: {
   appsBySlug: AppsBySlug;
   /** The chat whose holds these are, which its files' paths are read against. */
@@ -76,10 +68,6 @@ export function HoldMarks({
   holds: { apps: string[]; files: string[]; sites: string[] };
   /** How many marks there are before the rest fold into a count. */
   most?: number;
-  /** Whether the files are chips with their names rather than bare marks. */
-  namedFiles?: boolean;
-  /** Whether the marks may take a second line, or are clipped at the edge of the first with a fade. */
-  wrap?: boolean;
 }) {
   // Read live rather than kept per row: a site whose first lookup failed and
   // that is given an icon a moment later, as when the chat opens it in a
@@ -100,7 +88,6 @@ export function HoldMarks({
         ? "folder"
         : `file:${extensionOf(shownName(path))}`,
       name: shownName(path),
-      named: namedFiles,
       target: { chatId, kind: "path" as const, path },
     })),
     ...holds.apps.map((slug): Hold => {
@@ -151,12 +138,11 @@ export function HoldMarks({
     return null;
   }
   const runs = items.reduce<MarkRun[]>((all, item) => {
-    const key = item.named ? item.key : item.markKey;
-    const run = all.find((each) => each.key === key);
+    const run = all.find((each) => each.key === item.markKey);
     if (run) {
       run.names.push(item.name);
     } else {
-      all.push({ item, key, names: [item.name] });
+      all.push({ item, key: item.markKey, names: [item.name] });
     }
     return all;
   }, []);
@@ -176,61 +162,35 @@ export function HoldMarks({
   };
   return (
     <span
-      className={cn(
-        "flex shrink-0 items-center gap-0.5",
-        // The fade is a fixed width past a padding of the same width, so a
-        // line that fits ends before the fade and only what runs past the
-        // edge is faded.
-        !wrap &&
-          "min-w-0 flex-nowrap overflow-hidden mask-r-from-[calc(100%-1.5rem)] pr-6",
-        className,
-      )}
+      className={cn("flex shrink-0 items-center gap-0.5", className)}
       data-slot="holds"
-      // A right click is left to reach the row: a mark that opens something
-      // raises its own menu and refuses the event, so the row's menu answers
-      // only over a bare mark and the empty line past the marks.
+      // A right click is left to reach the row, whose menu answers over a mark.
       onAuxClick={stopHere}
       onClick={stopHere}
       onKeyDown={stopHere}
     >
-      {marked.map(({ item, names }) =>
-        item.named ? (
-          <button
-            className="inline-flex h-5 max-w-36 shrink-0 items-center gap-1 rounded-md bg-foreground/4 pr-1.5 pl-1 text-[11px] text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
-            key={item.key}
-            type="button"
-            {...openOf(item)}
-          >
-            <span className="flex size-3.5 shrink-0 items-center justify-center [&>*]:size-3.5">
-              {item.icon}
-            </span>
-            <span className="truncate">{item.name}</span>
-          </button>
-        ) : (
-          // A bare mark says what the chat used; it is the chat's face
-          // rather than a door, so it names itself on hover and opens
-          // nothing, and it is out of the tab order. A file is the thing the
-          // chat made, and does open.
-          <Tooltip key={item.key}>
-            <TooltipTrigger asChild>
-              <button
-                // The mark's own height, so marks stand as far apart as chips.
-                className="flex h-4 shrink-0 cursor-default items-center gap-0.5"
-                data-inert=""
-                tabIndex={-1}
-                type="button"
-              >
-                <CountedMark count={names.length}>
-                  <span className="grid size-4 place-items-center">
-                    {item.icon}
-                  </span>
-                </CountedMark>
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{names.join(", ")}</TooltipContent>
-          </Tooltip>
-        ),
-      )}
+      {marked.map(({ item, names }) => (
+        // A mark says what the chat used; it is the chat's face rather than a
+        // door, so it names itself on hover and opens nothing, and it is out
+        // of the tab order.
+        <Tooltip key={item.key}>
+          <TooltipTrigger asChild>
+            <button
+              className="flex h-4 shrink-0 cursor-default items-center gap-0.5"
+              data-inert=""
+              tabIndex={-1}
+              type="button"
+            >
+              <CountedMark count={names.length}>
+                <span className="grid size-4 place-items-center">
+                  {item.icon}
+                </span>
+              </CountedMark>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{names.join(", ")}</TooltipContent>
+        </Tooltip>
+      ))}
       {folded > 0 && (
         <Popover>
           <PopoverTrigger asChild>

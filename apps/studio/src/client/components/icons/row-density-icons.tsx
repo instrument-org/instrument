@@ -27,15 +27,6 @@ function RowDensityIcon({
   );
 }
 
-export function ThreeLinesIcon({ className }: { className?: string }) {
-  return (
-    <RowDensityIcon className={className}>
-      <rect height="176" rx="28" width="192" x="32" y="40" />
-      <path d="M72 88H184M72 128H160M72 168H128" />
-    </RowDensityIcon>
-  );
-}
-
 export function TwoLinesIcon({ className }: { className?: string }) {
   return (
     <RowDensityIcon className={className}>

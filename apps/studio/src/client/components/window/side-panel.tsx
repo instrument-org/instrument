@@ -1447,7 +1447,6 @@ type ChatLine =
 /** A row's height in layout px at each density, until it is measured. */
 const ROW_HEIGHT_GUESS = {
   one: 28,
-  three: 64,
   two: 46,
 } satisfies Record<RowDensity, number>;
 

@@ -23,7 +23,6 @@ import "dotenv/config";
 
 import "./lib/define-globals-apply";
 
-import { noopModelCache } from "@instrument-org/ai-gateway";
 import { execa } from "execa";
 import { createRequire } from "node:module";
 import { makeToolBinIn } from "./lib/tool-bin-dir";
@@ -34,7 +33,6 @@ import readline from "node:readline";
 import { ulid } from "ulid";
 
 import { CHAT_FOLDER_NAMES } from "../src/constants";
-import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
 import { createBashEnv } from "../src/lib/create-bash-env";
 import {
@@ -55,8 +53,12 @@ import {
   getSkillSources,
   resolveSkillName,
 } from "../src/lib/skills";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
-import { workspacePlaces } from "../src/lib/workspace-places";
+import { installForScript } from "./lib/install-for-script";
+import { createStubServices } from "./lib/stub-services";
+import {
+  type WorkspacePlaces,
+  workspacePlaces,
+} from "../src/lib/workspace-places";
 import { setUpSkill } from "../src/tools/load-skill";
 import { claimWorkFolders } from "../src/lib/work-folders";
 import { workspaceLayout } from "../src/lib/workspace-layout";
@@ -64,17 +66,9 @@ import { MountedFolder } from "../src/schemas/mounted-folder";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../src/schemas/paths";
 import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
-import { unavailableWebSearchClient } from "../src/schemas/web-search";
-import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
-import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
-import { areasOfConfig } from "../src/test/helpers/areas-of-config";
-import { createMockServices } from "../src/test/helpers/mock-services";
-import { type WorkspaceConfig } from "../src/types";
 
 function parseArgs(argv: string[]) {
   const attach: {
@@ -183,18 +177,10 @@ const uvBinPath = AbsolutePathSchema.parse(
   ),
 );
 
-const config: WorkspaceConfig = {
-  apps: createMemoryAppsConfig(),
+const places: WorkspacePlaces = {
   appVersion: "0.0.0-repl",
-  browser: createStubBrowserConfig(),
-  captureException: () => {
-    return;
-  },
   deviceId: newDeviceId(),
-  getAIProviderConfigs: () => [],
-  modelCache: noopModelCache,
   nodeExecEnv: {},
-  ...PERSON_ALLOWS,
   nativeSandbox: true,
   // The pnpm the app ships, as its JS entry, which the workspace runs with
   // node: a shell shim from PATH is neither JS nor readable in the sandbox.
@@ -221,7 +207,6 @@ const config: WorkspaceConfig = {
   ),
   chatsDir: AbsolutePathSchema.parse(chatsDir),
   legacyTasksDir: AbsolutePathSchema.parse(path.join(rootDir, "tasks")),
-  trashItem: () => Promise.resolve(),
   uvBinPath,
   // The Seatbelt launcher `pnpm --filter @instrument-org/studio
   // build:mac-helper` builds, so native commands start the way the app's
@@ -248,14 +233,11 @@ const config: WorkspaceConfig = {
     path.resolve(import.meta.dirname, "../../../apps/studio/resources/uutils"),
   ),
   uutilsOutsideSandbox: true,
-  webSearch: unavailableWebSearchClient,
   workFoldersDir: AbsolutePathSchema.parse(workFoldersDir),
   userDataDir: AbsolutePathSchema.parse(machineDir),
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
 };
-setWorkspaceConfig(config);
-installReporter(() => undefined);
-installProcessWide({ files: config, preferences: config });
+installForScript(places);
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
 // it opens, which `instrument chats` reads other chats by.
@@ -314,7 +296,7 @@ if (args.pythonBase) {
 const bash = await createBashEnv({
   folders,
   loadedSkillDir: args.skill ? await loadSkill(args.skill) : undefined,
-  services: createMockServices(areasOfConfig(config)),
+  services: createStubServices(),
   sessionId,
   chatId,
 });

@@ -7,22 +7,15 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import * as z from "zod";
 
-import { buildReportWorkspaceConfig } from "../evals/utils";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { reportPlaces } from "../evals/utils";
+import { installForScript } from "./lib/install-for-script";
+import { createStubServices } from "./lib/stub-services";
 import { instrumentAgent } from "../src/agents/instrument";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
-import { areasOfConfig } from "../src/test/helpers/areas-of-config";
-import { createMockServices } from "../src/test/helpers/mock-services";
 
 // The bash tool builds its description from the running workspace (mount paths,
-// which commands exist), so a config has to be in place before it is read.
-const config = buildReportWorkspaceConfig(
-  path.join(os.tmpdir(), "chat-request-dump"),
-);
-setWorkspaceConfig(config);
-installReporter(() => undefined);
-installProcessWide({ files: config, preferences: config });
+// which commands exist), so the places have to be installed before it is read.
+const places = reportPlaces(path.join(os.tmpdir(), "chat-request-dump"));
+installForScript(places);
 
 /**
  * The tool half of what the chat's first turn actually sends.
@@ -49,7 +42,7 @@ const tools = await Promise.all(
                 model: undefined as never,
                 chatId: undefined as never,
               },
-              createMockServices(areasOfConfig(config)),
+              createStubServices(),
             )
           : agentTool.description,
       name: agentTool.name,

@@ -43,7 +43,7 @@ import {
   sessionOfChat,
 } from "../src/lib/record-folders";
 import { ChatReads } from "../src/lib/chat-reads";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { installForScript } from "./lib/install-for-script";
 import {
   AbsolutePathSchema,
   type ChatDir,
@@ -53,14 +53,12 @@ import { type Session } from "../src/schemas/session";
 import { type SessionMessagePart } from "../src/schemas/session/message-part";
 import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { createStubPlaces } from "./lib/stub-places";
 import { workspaceOfRecord } from "./lib/workspace-of-record";
 import {
   fixtureChatSessionPath,
   fixtureSessionPath,
 } from "./lib/workspace-fixture";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -108,13 +106,11 @@ async function recordTask({
   chatDir: ChatDir;
   taskKey: string;
 }) {
-  const workspaceConfig = {
-    ...createStubWorkspaceConfig({ tasksDir: path.dirname(chatDir) }),
+  const places = {
+    ...createStubPlaces({ tasksDir: path.dirname(chatDir) }),
     chatsDir: AbsolutePathSchema.parse(path.dirname(chatDir)),
   };
-  setWorkspaceConfig(workspaceConfig);
-  installReporter(() => undefined);
-  installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
+  installForScript(places);
   await loadChatIndex();
   const id = ChatIdSchema.parse(path.basename(chatDir));
   if (resolveChat(id) === undefined) {
@@ -250,13 +246,11 @@ async function recordChat({
   fixture: string;
 }) {
   const rootDir = workspaceOfRecord(chatDir);
-  const workspaceConfig = createStubWorkspaceConfig({
+  const places = createStubPlaces({
     rootDir: AbsolutePathSchema.parse(rootDir),
     tasksDir: AbsolutePathSchema.parse(path.join(rootDir, TASKS_DIR_NAME)),
   });
-  setWorkspaceConfig(workspaceConfig);
-  installReporter(() => undefined);
-  installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
+  installForScript(places);
   // Brings a log still only in the cloud down, which the index passes over.
   await chatSessionIn(chatDir);
   await loadChatIndex();

@@ -1244,7 +1244,7 @@ export async function buildEvalWorkspace(
       rootDir: personFolder,
       runtimeDir,
       // Inside the run's own folder, so a saved run keeps the chats' work
-      // folders beside their records (`buildReportWorkspaceConfig`).
+      // folders beside their records (`reportPlaces`).
       userDataDir: path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME),
       workspaceMachineDir: path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME),
       workFoldersDir: path.join(

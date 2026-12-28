@@ -23,8 +23,9 @@ import {
 import { workDir } from "../src/lib/work-dir";
 import { chatModelURI } from "../src/lib/chat-settings";
 import { getUsageSummary } from "../src/lib/usage-summary";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
-import { hasPlaces } from "../src/lib/workspace-places";
+import { installForScript } from "../scripts/lib/install-for-script";
+import { NO_MODELS } from "../src/test/helpers/no-models";
+import { hasPlaces, workspacePlaces } from "../src/lib/workspace-places";
 import {
   type AssertionResult,
   type CompletedRun,
@@ -43,7 +44,7 @@ import {
   systemPromptDigest,
 } from "./provenance";
 import {
-  buildReportWorkspaceConfig,
+  reportPlaces,
   c,
   fetchOpenRouterCatalog,
   type OpenRouterCatalog,
@@ -62,8 +63,6 @@ import {
 import { renderUserView } from "./lib/user-view";
 import { StoreId } from "../src/schemas/store-id";
 import { type ChatId } from "../src/schemas/chat-id";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
 
 export interface RollupSummary {
   /**
@@ -266,18 +265,12 @@ export async function generateReport({
   // nothing, which reads exactly like having no assertions to begin with.
   const runsByChatId = new Map(runs.map((run) => [run.chatId, run] as const));
   const absoluteWorkspaceDir = path.resolve(workspaceRootDir);
-  const workspaceConfig = buildReportWorkspaceConfig(absoluteWorkspaceDir);
-  // `chatDir()` and friends read the places, which publishing a config installs,
-  // as the `run` flow does when the workspace starts. Reporting on a past
-  // workspace dir never starts one, so seed it here -- but only when it is absent,
-  // so a report generated at the end of a run keeps the workspace's own config.
+  // `chatDir()` and friends read the places, which the `run` flow installs as
+  // the workspace starts. Reporting on a past workspace dir never starts one, so
+  // they are installed here -- but only when there are none, so a report
+  // generated at the end of a run keeps the workspace's own.
   if (!hasPlaces()) {
-    setWorkspaceConfig(workspaceConfig);
-    installReporter(workspaceConfig.captureException);
-    installProcessWide({
-      files: workspaceConfig,
-      preferences: workspaceConfig,
-    });
+    installForScript(reportPlaces(absoluteWorkspaceDir));
     await loadChatIndex();
   }
   // Every read of a chat goes through the records a workspace puts in place
@@ -286,14 +279,14 @@ export async function generateReport({
   if (!writingChatRecords()) {
     installChatRecords(
       new ChatRecords({
-        app: workspaceConfig.appVersion,
-        device: workspaceConfig.deviceId,
+        app: workspacePlaces().appVersion,
+        device: workspacePlaces().deviceId,
         dirOf: chatDir,
       }),
     );
   }
 
-  const listed = await getChatInfos(workspaceConfig, {
+  const listed = await getChatInfos(NO_MODELS, {
     direction: "asc",
     sortBy: "createdAt",
   });
@@ -302,7 +295,7 @@ export async function generateReport({
   const tasks = (
     await Promise.all(
       listed.map(async (task) =>
-        resolveChat(task.id) && !(await chatModelURI(workspaceConfig, task.id))
+        resolveChat(task.id) && !(await chatModelURI(NO_MODELS, task.id))
           ? []
           : [task],
       ),
@@ -348,7 +341,7 @@ export async function generateReport({
     const run = runsByChatId.get(chatId);
 
     const taskModelURI =
-      run?.modelURI ?? (await chatModelURI(workspaceConfig, chatId));
+      run?.modelURI ?? (await chatModelURI(NO_MODELS, chatId));
     if (taskModelURI) {
       rollupModelURIs.add(taskModelURI);
     }

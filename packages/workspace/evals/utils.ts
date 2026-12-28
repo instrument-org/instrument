@@ -20,14 +20,10 @@ import { z } from "zod";
 
 import { env } from "../scripts/lib/env";
 import { TASKS_DIR_NAME } from "../src/constants";
-import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { type UsageSummary } from "../src/lib/usage-summary-compute";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../src/schemas/paths";
-import { unavailableWebSearchClient } from "../src/schemas/web-search";
-import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
-import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
-import { type WorkspaceConfig } from "../src/types";
+import { type WorkspacePlaces } from "../src/lib/workspace-places";
 import { EVAL_MACHINE_DIR_NAME } from "./lib/run-record";
 import { freshRuntimeDir, sharedRuntimeDir } from "./lib/workspace-cleanup";
 import { newDeviceId } from "../src/lib/records/device-id";
@@ -55,22 +51,13 @@ export const c = {
 
 let humanStream: NodeJS.WritableStream = process.stdout;
 
-export function buildReportWorkspaceConfig(
-  absoluteWorkspaceDir: string,
-): WorkspaceConfig {
+/** The places a report of the workspace kept in `absoluteWorkspaceDir` reads it with. */
+export function reportPlaces(absoluteWorkspaceDir: string): WorkspacePlaces {
   const layout = workspaceLayout(absoluteWorkspaceDir);
   return {
-    apps: createMemoryAppsConfig(),
     appVersion: "0.0.0-test",
-    browser: createStubBrowserConfig(),
-    captureException: () => {
-      return;
-    },
     deviceId: newDeviceId(),
-    getAIProviderConfigs: () => [],
-    modelCache: noopModelCache,
     nodeExecEnv: {},
-    ...PERSON_ALLOWS,
     // A workspace the person picked, which is what makes its top level
     // theirs: its Files folder is then where finished work goes, as it is
     // for anyone who picked where their Instrument folder is kept. Without this a run measures the fallback,
@@ -92,9 +79,7 @@ export function buildReportWorkspaceConfig(
     legacyTasksDir: WorkspaceDirSchema.parse(
       path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
     ),
-    trashItem: () => Promise.resolve(),
     uvBinPath: AbsolutePathSchema.parse("/usr/bin/uv"),
-    webSearch: unavailableWebSearchClient,
     workFoldersDir: AbsolutePathSchema.parse(
       path.join(absoluteWorkspaceDir, EVAL_MACHINE_DIR_NAME, "work"),
     ),

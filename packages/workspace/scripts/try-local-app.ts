@@ -28,11 +28,10 @@ import { callMcpTool, listMcpTools } from "../src/lib/apps/mcp/client";
 import { withAppMcpClient } from "../src/lib/apps/mcp/run";
 import { loadApp, writeApp } from "../src/lib/apps/store";
 import { formatAppTestReport, runAppTest } from "../src/lib/apps/test-app";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
+import { installForScript } from "./lib/install-for-script";
 import { AbsolutePathSchema } from "../src/schemas/paths";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
+import { createStubPlaces } from "./lib/stub-places";
 
 const argv = process.argv.slice(2);
 
@@ -71,7 +70,7 @@ async function main(): Promise<number> {
   const rootDir = path.join(os.tmpdir(), "instrument-local-app");
   await fs.mkdir(path.join(rootDir, "tasks"), { recursive: true });
 
-  const config = createStubWorkspaceConfig({
+  const places = createStubPlaces({
     overrides: {
       // The app hands the workspace pnpm's own script for node to run
       // (`pnpm.mjs`), never a shell shim, so this finds the same shape: the
@@ -88,9 +87,8 @@ async function main(): Promise<number> {
     rootDir,
     tasksDir: path.join(rootDir, "tasks"),
   });
-  setWorkspaceConfig(config);
-  installReporter(config.captureException);
-  installProcessWide({ files: config, preferences: config });
+  installForScript(places);
+  const apps = createMemoryAppsConfig();
 
   await writeApp({
     guide: "A local MCP server, for checking that it runs.\n",
@@ -116,14 +114,14 @@ async function main(): Promise<number> {
   }
 
   // What the user's click on the card records.
-  await recordConnection(config.apps, slug, {
+  await recordConnection(apps, slug, {
     approvedManifestHash: manifestHash,
     status: "needs-approval",
   });
 
   console.error(`Installing and starting ${packageSpec}…`);
   const report = await runAppTest({
-    apps: config.apps,
+    apps,
     personData: {},
     signal: AbortSignal.timeout(300_000),
     slug,
@@ -134,7 +132,7 @@ async function main(): Promise<number> {
   }
 
   const tools = await withAppMcpClient({
-    apps: config.apps,
+    apps,
     keys: [],
     manifest,
     manifestHash,
@@ -150,7 +148,7 @@ async function main(): Promise<number> {
 
   if (callTool) {
     const result = await withAppMcpClient({
-      apps: config.apps,
+      apps,
       keys: [],
       manifest,
       manifestHash,

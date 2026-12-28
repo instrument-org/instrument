@@ -18,13 +18,11 @@ import {
 import { chatDir, loadChatIndex } from "../../src/lib/record-folders";
 import { resolveWorkspaceFilePaths } from "../../src/lib/resolve-workspace-file-path";
 import { workDir } from "../../src/lib/work-dir";
-import { setWorkspaceConfig } from "../../src/lib/workspace-config";
+import { installForScript } from "./install-for-script";
 import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type Workspace } from "../../src/lib/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
-import { createStubWorkspaceConfig } from "./stub-workspace-config";
-import { installProcessWide } from "../../src/lib/process-wide";
-import { installReporter } from "../../src/lib/reporter";
+import { createStubPlaces } from "./stub-places";
 
 export { seedWorkspace } from "./seed-workspace";
 export { listFixtureNames, loadWorkspaceFixture } from "./workspace-fixture";
@@ -79,7 +77,7 @@ export async function readWorkspace({
   userDataDir: string;
   workFoldersDir: string;
 }): Promise<ReadChat[]> {
-  const config = createStubWorkspaceConfig({
+  const places = createStubPlaces({
     overrides: {
       userDataDir: AbsolutePathSchema.parse(userDataDir),
       workFoldersDir: AbsolutePathSchema.parse(workFoldersDir),
@@ -88,9 +86,7 @@ export async function readWorkspace({
     rootDir,
     tasksDir: path.join(rootDir, TASKS_DIR_NAME),
   });
-  setWorkspaceConfig(config);
-  installReporter(config.captureException);
-  installProcessWide({ files: config, preferences: config });
+  installForScript(places);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();
   const records = new ChatRecords({

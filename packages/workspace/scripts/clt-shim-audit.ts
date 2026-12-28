@@ -57,16 +57,13 @@ import { getSkillRuntime } from "../src/lib/skill-runtime";
 import { loadChatIndex, placeChat } from "../src/lib/record-folders";
 import { venvPython } from "../src/lib/uv";
 import { workDir } from "../src/lib/work-dir";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { installForScript } from "./lib/install-for-script";
+import { createStubServices } from "./lib/stub-services";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { CLT_SHIM_NAMES, SAFE_SHIM_INVOCATIONS } from "./lib/clt-shims";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
-import { areasOfConfig } from "../src/test/helpers/areas-of-config";
-import { createMockServices } from "../src/test/helpers/mock-services";
+import { createStubPlaces } from "./lib/stub-places";
 import { type WorkspaceServices } from "../src/lib/workspace-services";
 
 const MODES = ["shadow", "sandboxed"] as const;
@@ -499,14 +496,12 @@ for (const mode of args.modes) {
   });
   process.env.PATH = `${binDir}${path.delimiter}${originalPath}`;
 
-  const config = {
-    ...createStubWorkspaceConfig({ tasksDir: path.join(root, "tasks") }),
+  const places = {
+    ...createStubPlaces({ tasksDir: path.join(root, "tasks") }),
     pnpmBinPath,
     uvBinPath,
   };
-  setWorkspaceConfig(config);
-  installReporter(() => undefined);
-  installProcessWide({ files: config, preferences: config });
+  installForScript(places);
   await fs.mkdir(path.join(root, "tasks"), { recursive: true });
   await loadChatIndex();
 
@@ -571,7 +566,7 @@ for (const mode of args.modes) {
     // purpose are not counted against EXPECTED_SHIMS.
     failures += await probeBoundary({
       installerReachable: outside.reachable,
-      services: createMockServices(areasOfConfig(config)),
+      services: createStubServices(),
     });
 
     const reached = (await readShimLog(logPath)).filter(

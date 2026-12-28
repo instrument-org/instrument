@@ -45,7 +45,7 @@ import { WORKSPACE_LAYOUT_VERSION } from "../../src/lib/layout-marks";
 import { StorageKey } from "../../src/lib/storage-key";
 import { writeStoreRowsSync } from "../../src/lib/store-table";
 import { claimWorkFolders } from "../../src/lib/work-folders";
-import { setWorkspaceConfig } from "../../src/lib/workspace-config";
+import { installForScript } from "./install-for-script";
 import { workspacePlaces } from "../../src/lib/workspace-places";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
 import {
@@ -58,15 +58,13 @@ import { type SessionMessage } from "../../src/schemas/session/message";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../src/schemas/chat-id";
-import { createStubWorkspaceConfig } from "./stub-workspace-config";
+import { createStubPlaces } from "./stub-places";
 import {
   type FixtureChat,
   type FixtureChatTask,
   type FixtureTask,
   type WorkspaceFixture,
 } from "./workspace-fixture";
-import { installProcessWide } from "../../src/lib/process-wide";
-import { installReporter } from "../../src/lib/reporter";
 
 /**
  * The local id the app gives the first workspace on a computer, which names
@@ -138,7 +136,7 @@ export async function seedWorkspace({
     workspaceId: () => undefined,
   });
 
-  const workspaceConfig = createStubWorkspaceConfig({
+  const places = createStubPlaces({
     overrides: {
       // The machine folder's paths, which the seeder writes into rather than
       // merely names: the chats' folder grants are in it.
@@ -149,11 +147,9 @@ export async function seedWorkspace({
     rootDir,
     tasksDir,
   });
-  // `chatDir()` and everything that writes a chat read the places, which
-  // setting the config installs, rather than taking them as an argument.
-  setWorkspaceConfig(workspaceConfig);
-  installReporter(workspaceConfig.captureException);
-  installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
+  // `chatDir()` and everything that writes a chat read the installed places,
+  // rather than taking them as an argument.
+  installForScript(places);
   await loadChatIndex();
 
   const seeded: SeededTask[] = [];

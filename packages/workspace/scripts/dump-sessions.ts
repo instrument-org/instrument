@@ -6,10 +6,9 @@ import { TASKS_DIR_NAME } from "../src/constants";
 import { getChatInfos } from "../src/lib/chat-info";
 import { ChatReads } from "../src/lib/chat-reads";
 import { loadChatIndex } from "../src/lib/record-folders";
-import { setWorkspaceConfig } from "../src/lib/workspace-config";
-import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
-import { installProcessWide } from "../src/lib/process-wide";
-import { installReporter } from "../src/lib/reporter";
+import { installForScript } from "./lib/install-for-script";
+import { NO_MODELS } from "../src/test/helpers/no-models";
+import { createStubPlaces } from "./lib/stub-places";
 
 const workspaceDir = process.argv[2];
 
@@ -19,16 +18,14 @@ if (!workspaceDir) {
 
 const absoluteWorkspaceDir = path.resolve(workspaceDir);
 
-const workspaceConfig = createStubWorkspaceConfig({
+const places = createStubPlaces({
   rootDir: absoluteWorkspaceDir,
   tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
 });
-setWorkspaceConfig(workspaceConfig);
-installReporter(() => undefined);
-installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
+installForScript(places);
 await loadChatIndex();
 
-const tasks = await getChatInfos(workspaceConfig, {
+const tasks = await getChatInfos(NO_MODELS, {
   direction: "desc",
   sortBy: "updatedAt",
 });

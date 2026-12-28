@@ -14,17 +14,6 @@
     "studio/no-workspace-config-read": [
       "error",
       {
-        "evals/report.ts": 1,
-        "scripts/chat-handoff-report.ts": 1,
-        "scripts/clt-shim-audit.ts": 1,
-        "scripts/dump-chat-request.ts": 1,
-        "scripts/dump-session-transcript.ts": 1,
-        "scripts/dump-sessions.ts": 1,
-        "scripts/lib/fixture-workspaces.ts": 1,
-        "scripts/lib/seed-workspace.ts": 1,
-        "scripts/record-fixture-session.ts": 2,
-        "scripts/run-bash.ts": 1,
-        "scripts/try-local-app.ts": 1,
         "src/lib/actions/read.test.ts": 4,
         "src/lib/activity/activity.test.ts": 3,
         "src/lib/app-data-rules.test.ts": 3,

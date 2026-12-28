@@ -30,6 +30,7 @@ import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-wi
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { asStudio } from "../test/helpers/other-computer";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { noteTick, resetAwakeClock } from "./awake-clock";
 import { appendAnswer } from "./chat/asks";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
@@ -305,8 +306,12 @@ describe("prepareModelMessages", () => {
    * Stores the reply to `request` with the notes it added, as a turn's
    * request does (`llm-request.ts`).
    */
-  async function answer(request: ModelMessage[], text: string, tokens = 0) {
-    const reply = assistantMessageWithUsage(text, tokens);
+  async function answer(
+    request: ModelMessage[],
+    text: string,
+    tokens = 0,
+    reply = assistantMessageWithUsage(text, tokens),
+  ) {
     await save({
       ...reply,
       parts: [
@@ -336,6 +341,7 @@ describe("prepareModelMessages", () => {
     chatId = createMockChatConfig(ChatIdSchema.parse("mock"), {
       model: anthropicModel,
     });
+    await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
     contextMessages = [contextMessage(new Date(), "You are a helpful agent.")];
     getMessages = vi.fn<AnyAgent["getMessages"]>(() =>
       Promise.resolve(contextMessages),
@@ -1497,6 +1503,127 @@ describe("prepareModelMessages", () => {
       expect(await toldAt(at(18, 45))).toEqual([
         "It is 6:45 PM on Sunday, December 22. This scheduled run started 45 minutes ago.",
       ]);
+    });
+
+    describe("of a scheduled run whose request waited", () => {
+      const TOMORROW = new Date(2126, 11, 23, 7);
+
+      /** A run due at 6 PM, its note written at `startedAt`. */
+      function run(startedAt: Date, nudge?: number) {
+        vi.setSystemTime(startedAt);
+        return wake({
+          data: {
+            by: "schedule",
+            due: at(18).getTime(),
+            name: "Heater",
+            ...(nudge && { nudge }),
+            timeZone: "UTC",
+          },
+          type: "data-scheduledRun",
+        });
+      }
+
+      const starts = (startedAt = at(18), nudge?: number) =>
+        save(run(startedAt, nudge));
+
+      /** The request at `now`, and what it adds of the run being late. */
+      async function requestAt(now: Date) {
+        vi.setSystemTime(now);
+        const request = await prepare();
+        return {
+          late: requestNotesIn(request).filter(
+            ({ kind }) => kind === "late-run",
+          ),
+          request,
+        };
+      }
+
+      it("tells it how late it is, once, in the same place on every later request", async () => {
+        await starts();
+        const first = await requestAt(TOMORROW);
+        expect(first.late.map(({ text }) => text)).toEqual([
+          expect.stringContaining("so this run is 13 hours late"),
+        ]);
+        await answer(first.request, "Working on it.");
+
+        const second = await requestAt(new Date(2126, 11, 23, 7, 10));
+        expect(second.late).toEqual([]);
+        expect(
+          withoutProviderOptions(second.request.slice(0, first.request.length)),
+        ).toEqual(withoutProviderOptions(first.request));
+      });
+
+      it("tells it through a nudge where the reply it told failed, again only once it is far later", async () => {
+        await starts();
+        await save(failedMessage());
+        await starts(at(18, 6), 1);
+        const first = await requestAt(at(18, 6));
+        expect(first.late.map(({ text }) => text)).toEqual([
+          expect.stringContaining("so this run is 6 minutes late"),
+        ]);
+        await answer(first.request, "", 0, failedMessage());
+        await starts(at(18, 7), 2);
+
+        expect((await requestAt(at(18, 7))).late).toEqual([]);
+        expect(
+          (await requestAt(TOMORROW)).late.map(({ text }) => text),
+        ).toEqual([expect.stringContaining("so this run is 13 hours late")]);
+      });
+
+      it("tells it where only another computer has replied since, which finished a turn of its own", async () => {
+        await starts();
+        await asStudio(chatId, (records) =>
+          records.appendMessageWithParts(
+            chatId,
+            assistantMessage("The shelves are ordered."),
+          ),
+        );
+        expect((await requestAt(TOMORROW)).late).toHaveLength(1);
+      });
+
+      it.each([
+        ["one within five minutes of its time", () => starts(), at(18, 5)],
+        [
+          "one another computer ran",
+          async () => {
+            await asStudio(chatId, async (records) => {
+              for (const message of [
+                run(at(18)),
+                assistantMessage("The heater is on."),
+              ]) {
+                await records.appendMessageWithParts(chatId, message);
+              }
+            });
+          },
+          TOMORROW,
+        ],
+        [
+          "one whose own note says so",
+          () => starts(TOMORROW),
+          new Date(2126, 11, 23, 7, 1),
+        ],
+        [
+          "one that has replied since",
+          async () => {
+            await starts();
+            await save(assistantMessage("The heater is on."));
+          },
+          TOMORROW,
+        ],
+        [
+          "one the person wrote after",
+          async () => {
+            await starts();
+            await save(failedMessage());
+            vi.setSystemTime(TOMORROW);
+            await save(userMessage("Turn it on anyway."));
+          },
+          TOMORROW,
+        ],
+      ])("says nothing to %s", async (_, started, now) => {
+        await started();
+        expect((await requestAt(now)).late).toEqual([]);
+      });
     });
   });
 

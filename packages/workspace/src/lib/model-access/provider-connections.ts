@@ -5,8 +5,11 @@ import { z } from "zod";
 import { publisher } from "../../rpc/publisher";
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
 import { underWayUntilSettled } from "../writes-under-way";
-import { chatGPTAccountProviderConfigs } from "./chatgpt-account";
-import { grokAccountProviderConfigs } from "./grok-account";
+import {
+  chatGPTAccountProviderConfigs,
+  chatGPTAccountsRead,
+} from "./chatgpt-account";
+import { grokAccountProviderConfigs, grokAccountsRead } from "./grok-account";
 import { KEYS_NOT_READ, KEYS_NOT_WRITTEN } from "./key-store";
 
 type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
@@ -191,6 +194,17 @@ export function setConnectionEnabled(
     const rest = disabled.filter((entry) => entry !== id);
     return { disabled: enabled ? rest : [...rest, id], keys };
   });
+}
+
+/**
+ * Whether the saved keys and the ChatGPT and Grok accounts were all read.
+ * Until they are, a connection may be saved here that nothing lists; each
+ * file is read again at its next use.
+ */
+export function savedConnectionsRead(): boolean {
+  return (
+    readFailed === undefined && chatGPTAccountsRead() && grokAccountsRead()
+  );
 }
 
 /** The ChatGPT and Grok accounts with a session, each a connection, whether turned off or not. */

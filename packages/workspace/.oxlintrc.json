@@ -214,7 +214,7 @@
             // answering the default for ENOENT alone, or mark a best-effort
             // one with a disable comment and its reason, then lower the
             // file's count.
-            "src/lib/actions/log.ts": 3,
+            "src/lib/actions/log.ts": 2,
             "src/lib/activity/log-file.ts": 1,
             "src/lib/agent-browser-cleanup.ts": 2,
             "src/lib/apps/directory-icon.ts": 1,

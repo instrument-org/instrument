@@ -11,10 +11,15 @@ const COPIES_MOST = 5;
 /** What a copy of a file that would not read is named by, before the time it was made. */
 const UNREADABLE = ".unreadable-";
 
+/** Whether a copy of `file` as it would not read is beside it. Throws where the folder can't be listed. */
+export function hasUnreadableCopy(file: string): boolean {
+  return copyTimesOf(file, UNREADABLE).length > 0;
+}
+
 /** When each copy of `file` was made, in ms since the epoch, the first one first. */
 function copyTimesOf(file: string, mark: string): number[] {
   const start = `${path.basename(file)}${mark}`;
-  // oxlint-disable-next-line studio/no-sync-content-read -- a folder in this computer's machine folder or the workspace's identity folder, listed only when a file in it would not read or is cleared
+  // oxlint-disable-next-line studio/no-sync-content-read -- a folder in this computer's machine folder or the workspace's identity folder, listed only when a file in it would not read, is missing or is cleared
   const names = fs.readdirSync(path.dirname(file));
   return names
     .filter(

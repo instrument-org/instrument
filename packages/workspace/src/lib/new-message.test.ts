@@ -10,6 +10,7 @@ import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { closeAsksOf, recordAsk } from "./chat/asks";
 import { chatGrants } from "./chat/grants";
@@ -17,6 +18,7 @@ import { ChatWrites } from "./chat-writes";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { computerNotesMessage, newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
+import { getWorkspaceConfig } from "./workspace-config";
 import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
 
 const modelURI = AIGatewayModelURI.Schema.parse(
@@ -142,6 +144,7 @@ it("sends files chosen on a card as copies, grants nothing, and says which card"
 // for a task never decides a memory note.
 it("tells memory on a chat's message and never on a task's", async () => {
   createMockChatConfig(ChatIdSchema.parse("new-message-memory"));
+  await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   await saveMemory(memoryDir(), {
@@ -197,6 +200,7 @@ it("tells memory on a chat's message and never on a task's", async () => {
 // send from this computer writes.
 it("writes a local send's parts in the same order with the same data", async () => {
   createMockChatConfig(ChatIdSchema.parse("new-message-whole"));
+  await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), "whole-"));
@@ -380,6 +384,7 @@ it("writes a local send's parts in the same order with the same data", async () 
 
 it("writes only what the person chose for another computer, which adds its own notes after", async () => {
   createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere"));
+  await writeWorkspaceRecord(getWorkspaceConfig().rootDir);
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), "elsewhere-"));

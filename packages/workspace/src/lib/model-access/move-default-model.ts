@@ -107,14 +107,15 @@ export function startMovingDefaultModel({
     return true;
   };
 
-  const fillAtStart = async () => {
+  /** Fills it as the start calls for, answering whether nothing is left to try again. */
+  const fillAtStart = async (): Promise<boolean> => {
     const isClaudeSignedIn = getWorkspaceConfig()
       .getAIProviderConfigs()
       .some(({ type }) => type === "claude-account");
     if (isClaudeSignedIn && !(await isDefaultModelChosen("launch"))) {
       await setAccountDefaultModel({ isFound: true, provider: "claude" });
     }
-    await setDefaultModel({
+    return setDefaultModel({
       atLaunch: true,
       leavesUnset: setupAsks,
       replacing: "nothing",
@@ -140,12 +141,12 @@ export function startMovingDefaultModel({
         replacing: "unset",
       }));
     if (isClaudeKnown && !isStartFilled) {
-      await fillAtStart();
-      isStartFilled = true;
+      isStartFilled = await fillAtStart();
     }
     // Kept as soon as it can be followed, before something it needs is gone.
     await ownOrFollowedModel("chat-model");
-    return isFollowed && isFilled;
+    // Knowing Claude Code's accounts moves again.
+    return isFollowed && isFilled && (isStartFilled || !isClaudeKnown);
   };
 
   const moveWhileDue = async () => {

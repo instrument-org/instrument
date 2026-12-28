@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
+import { lateRunNote } from "./scheduled-run-model-text";
 
 const DUE = Date.parse("2026-12-05T21:00:00Z");
 const HOUR = 60 * 60 * 1000;
@@ -54,4 +55,19 @@ it("tells a late run the time, how late it is, and to leave out a job whose time
 it("says nothing of the time to a run within five minutes of it", () => {
   expect(read(DUE + 5 * 60 * 1000)).not.toContain("late");
   expect(read(DUE + 5 * 60 * 1000 + 1)).toContain("5 minutes late");
+});
+
+it("tells a run whose first request went out late the same, after its note", () => {
+  expect(
+    lateRunNote({
+      due: DUE,
+      now: new Date(DUE + 17 * HOUR),
+      timeZone: "America/Chicago",
+    }),
+  ).toMatchInlineSnapshot(`
+    "
+    <instrument-system-note>
+    This scheduled run waited before it could begin. It is now Sun, Dec 6, 8:00 AM CST, so this run is 17 hours late, most likely because the computer was offline or asleep. If the job only made sense at its own time, don't do it: say in one line that you left it undone and why. Otherwise go on with it.
+    </instrument-system-note>"
+  `);
 });

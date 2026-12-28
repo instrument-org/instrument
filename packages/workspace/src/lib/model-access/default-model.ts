@@ -18,6 +18,7 @@ import { type FollowedModel, modelPicks } from "../settings/model-picks";
 import { getWorkspaceConfig } from "../workspace-config";
 import { followedModel, ownOrFollowedModel } from "./followed-model";
 import { fetchModels } from "./model-list";
+import { savedConnectionsRead } from "./provider-connections";
 
 /** The kinds of connection an account signs in to, whose sign-in brings them back. */
 const SIGN_IN_ACCOUNT_TYPES = new Set([
@@ -348,8 +349,9 @@ type DefaultReplacing = "anything" | "nothing" | "ours" | "unset";
  * `accountState` is that account's state where the caller knows it, and the
  * platform is asked for it otherwise. `atLaunch` leaves more app-set defaults where they are, and
  * `leavesUnset` a workspace with none stored. Answers false where it found
- * none and another try may, as what is stored or a connection's models
- * couldn't be read, and fails where the one it picks is not saved.
+ * none and another try may, as what is stored, a connection's models, or
+ * whether there is a connection (Claude Code's accounts, a key file) couldn't
+ * be read, and fails where the one it picks is not saved.
  */
 export async function setDefaultModel({
   accountState,
@@ -395,6 +397,9 @@ export async function setDefaultModel({
     stateNow !== undefined &&
     stateNow !== "signed-out" &&
     !holdsBackModels({ state: stateNow });
+  // Asked before the list, which leaves out what is read while it is made.
+  const areConnectionsKnown =
+    (config.claudeAccount?.isRead() ?? true) && savedConnectionsRead();
   const { hasFailed, models } = await fetchModels(config);
   const selectedModel = pickDefaultModel(
     canRunOurs
@@ -404,7 +409,7 @@ export async function setDefaultModel({
   );
 
   if (!selectedModel) {
-    return !hasFailed;
+    return areConnectionsKnown && !hasFailed;
   }
   await setDefaultModelAsApp(selectedModel.uri, { instead: existingDefault });
   return true;

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MEMORY_FOLDER_NAME } from "../../constants";
 import { WorkspaceDirSchema } from "../../schemas/paths";
+import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -20,6 +21,7 @@ const previous = getWorkspaceConfig();
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-move-test-"));
+  await writeWorkspaceRecord(root);
   setWorkspaceConfig({
     ...previous,
     rootDir: WorkspaceDirSchema.parse(root),

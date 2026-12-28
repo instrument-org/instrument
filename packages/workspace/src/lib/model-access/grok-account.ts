@@ -191,6 +191,11 @@ export function grokAccountProviderConfigs(): AIGatewayProviderConfig.Type[] {
   });
 }
 
+/** Whether the Grok accounts kept here could be read: until they are, one signed in may be missing from what lists them. */
+export function grokAccountsRead(): boolean {
+  return getStore().isRead();
+}
+
 /** Everyone a Grok account kept here names, signed in or not. */
 export function grokAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>

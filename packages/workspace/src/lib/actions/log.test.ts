@@ -347,4 +347,11 @@ describe("newestActionIn", () => {
       undefined,
     );
   });
+
+  it("fails where the folder can't be listed, and finds none where it isn't there", async () => {
+    expect(await newestActionIn(dir, () => true)).toBe(undefined);
+    // A file in the folder's place, which can't be listed on any platform.
+    fs.writeFileSync(actionsDir(dir), "");
+    await expect(newestActionIn(dir, () => true)).rejects.toThrow("ENOTDIR");
+  });
 });

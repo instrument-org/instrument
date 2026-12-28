@@ -13,7 +13,7 @@ const MAX_DROPS = 100;
 
 const drops: ConnectionDrop[] = [];
 
-const connectedListeners = new Set<() => void>();
+const connectedListeners = new Set<(drop: ConnectionDrop) => void>();
 
 /** Records the app's network status as it changes. */
 export function noteConnection(connected: boolean, at = Date.now()): void {
@@ -27,7 +27,7 @@ export function noteConnection(connected: boolean, at = Date.now()): void {
   } else if (connected && open) {
     last.end = at;
     for (const listener of connectedListeners) {
-      listener();
+      listener(last);
     }
   }
 }
@@ -38,8 +38,10 @@ export function isOffline(): boolean {
   return last !== undefined && last.end === undefined;
 }
 
-/** Calls `listener` each time a drop ends; answers the unsubscribe. */
-export function onConnected(listener: () => void): () => void {
+/** Calls `listener` with each drop as it ends; answers the unsubscribe. */
+export function onConnected(
+  listener: (drop: ConnectionDrop) => void,
+): () => void {
   connectedListeners.add(listener);
   return () => {
     connectedListeners.delete(listener);

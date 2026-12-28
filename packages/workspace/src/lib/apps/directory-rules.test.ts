@@ -536,19 +536,41 @@ describe("every directory entry", () => {
   });
 
   it("is the same service at an address whatever the computer's country", () => {
+    const abroad = seed.entries
+      .map((raw) => AppCatalogEntrySchema.parse(raw))
+      .filter((entry) => entry.countries !== undefined);
     const countries = unique(
-      seed.entries.flatMap((raw) =>
-        Object.keys(AppCatalogEntrySchema.parse(raw).countries ?? {}),
-      ),
+      abroad.flatMap((entry) => Object.keys(entry.countries ?? {})),
+    );
+    // A country moves only the services that list it, so only an address on a
+    // site one of them is on can come out as another service.
+    const site = (url: URL) => url.hostname.split(".").slice(-2).join(".");
+    const urlsOf = ({
+      addresses: known = [],
+      domain,
+      home,
+      signIn,
+    }: AppCatalogEntry) =>
+      [`https://${domain}`, home, signIn, ...known].flatMap(
+        (address) => URL.parse(address?.replace("*", "example") ?? "") ?? [],
+      );
+    const sites = new Set(
+      abroad
+        .flatMap((entry) => [
+          ...urlsOf(entry),
+          ...Object.values(entry.countries ?? {}).map(
+            ({ home }) => new URL(home),
+          ),
+        ])
+        .map(site),
     );
     const addresses = unique(
-      entries.flatMap(({ addresses: known = [], domain, home, signIn }) =>
-        [`https://${domain}`, home, signIn, ...known].flatMap((address) => {
-          const url = URL.parse(address?.replace("*", "example") ?? "");
-          return url === null ? [] : [url.href, `${url.origin}/orders`];
-        }),
-      ),
+      entries
+        .flatMap(urlsOf)
+        .filter((url) => sites.has(site(url)))
+        .flatMap((url) => [url.href, `${url.origin}/orders`]),
     );
+    expect(addresses).toContain("https://www.amazon.com/orders");
     const servicesAt = () => {
       const entryAt = catalogEntryFinder(getAppCatalog());
       return addresses.map(

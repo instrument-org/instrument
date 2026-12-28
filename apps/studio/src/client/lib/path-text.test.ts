@@ -175,6 +175,32 @@ describe("findPaths", () => {
     `);
   });
 
+  it("reads a line of words that starts with a slash or a path as words", () => {
+    expect(
+      pathsIn(
+        [
+          "/plugin marketplace add someone/thing",
+          "/fix the header to match mock.png",
+          "/tmp/one.png and then fix src/app.ts",
+          "/tmp/one and /tmp/two",
+        ],
+        "darwin",
+      ),
+    ).toMatchInlineSnapshot(`
+      {
+        "/fix the header to match mock.png": [],
+        "/plugin marketplace add someone/thing": [],
+        "/tmp/one and /tmp/two": [
+          "/tmp/one",
+          "/tmp/two",
+        ],
+        "/tmp/one.png and then fix src/app.ts": [
+          "/tmp/one.png",
+        ],
+      }
+    `);
+  });
+
   it("finds Windows paths on Windows", () => {
     expect(
       pathsIn(

@@ -26,19 +26,26 @@ export const MessageEditSourcesContext = createContext<
  * The messages whose cards a card in a later turn replaces, by
  * `revisedMessageKey`: a later message of the same kind, sent the same way to
  * the same recipient, whatever its words; or, for a message with no
- * recipient, one made from it (`findMessageEdit`). Empty outside a transcript.
+ * recipient, one made from it (`findMessageEdit`). A later message may say the
+ * very same words, so the key says which reply wrote it. Empty outside a
+ * transcript.
  */
 export const RevisedMessagesContext = createContext<ReadonlySet<string>>(
   new Set(),
 );
 
 /** What names a message among those a later card replaces. */
-export function revisedMessageKey({
-  body,
-  kind,
-  to,
-}: Pick<MessageDraft, "body" | "kind" | "to">): string {
-  return [kind, to ?? "", body.trim()].join("\n");
+export function revisedMessageKey(
+  partId: StoreId.Part,
+  { body, kind, to }: Pick<MessageDraft, "body" | "kind" | "to">,
+): string {
+  return [partId, kind, to ?? "", body.trim()].join("\n");
+}
+
+/** A message and the part of the reply that wrote it. */
+interface WrittenMessage {
+  message: MessageDraft;
+  partId: StoreId.Part;
 }
 
 /** What a turn adds to the sources of the turns after it. */
@@ -46,7 +53,7 @@ interface TurnSources {
   /** The messages its replies wrote, oldest first. */
   drafts: EditSource[];
   /** Those messages whole, in the same order as `drafts`. */
-  messages: MessageDraft[];
+  messages: WrittenMessage[];
   person?: EditSource;
 }
 
@@ -62,11 +69,16 @@ function turnSources(turn: Turn): TurnSources {
   const said = turn.opener?.text?.text.trim();
   const messages = turn.replies.flatMap((reply) =>
     reply.parts.flatMap((part) =>
-      part.type === "text" ? messagesIn(part.text) : [],
+      part.type === "text"
+        ? messagesIn(part.text).map((message) => ({
+            message,
+            partId: part.metadata.id,
+          }))
+        : [],
     ),
   );
   const found: TurnSources = {
-    drafts: messages.map(({ body, subject }) => ({
+    drafts: messages.map(({ message: { body, subject } }) => ({
       from: "draft",
       text: body,
       ...(subject && { subject }),
@@ -110,7 +122,7 @@ export function keptRevisedMessages(
   sources: ReadonlyMap<StoreId.Message, readonly EditSource[]>,
 ): ReadonlySet<string> {
   const keys = new Set<string>();
-  const earlier: MessageDraft[] = [];
+  const earlier: WrittenMessage[] = [];
   for (const turn of turns) {
     const { messages } = turnSources(turn);
     const theirs = sources.get(turn.id);
@@ -119,21 +131,21 @@ export function keptRevisedMessages(
       const found =
         known?.sources === theirs
           ? known.keys
-          : messages.flatMap((message) => {
+          : messages.flatMap(({ message }) => {
               const original =
                 message.to === undefined
                   ? findMessageEdit(message.body, theirs)?.original
                   : undefined;
               return earlier
                 .filter(
-                  (each) =>
+                  ({ message: each }) =>
                     each.kind === message.kind &&
                     each.to === message.to &&
                     each.via === message.via &&
                     (message.to !== undefined ||
                       each.body.trim() === original?.body),
                 )
-                .map(revisedMessageKey);
+                .map((each) => revisedMessageKey(each.partId, each.message));
             });
       revisedByTurn.set(turn, { keys: found, sources: theirs });
       for (const key of found) {

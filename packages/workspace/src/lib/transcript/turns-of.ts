@@ -449,7 +449,15 @@ export function placesReached(
   for (const step of steps) {
     addStep(row, step, facts.get(step.metadata.id), fileOf);
   }
-  return { apps: row.apps, files: row.files, sites: row.sites };
+  return { apps: row.apps, files: row.files, sites: sitesWorkedOn([row]) };
+}
+
+/** The sites the work's browser was on, or those its searches read when it opened none. */
+function sitesWorkedOn(rows: readonly ActivityRow[]): string[] {
+  const opened = unique(
+    rows.flatMap((row) => row.steps.flatMap((step) => step.facts?.hosts ?? [])),
+  );
+  return opened.length > 0 ? opened : unique(rows.flatMap((row) => row.sites));
 }
 
 /** The person's files the messages' calls named or changed. */
@@ -993,7 +1001,7 @@ function buildTurn(
     ...(ratingCard && { ratingCard }),
     replies,
     rows,
-    sites: unique(activities.flatMap((row) => row.sites)),
+    sites: sitesWorkedOn(activities),
     sources,
     startedAt,
     ...(summary !== undefined && { summary }),

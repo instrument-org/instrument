@@ -2844,6 +2844,57 @@ describe("the work card", () => {
   });
 });
 
+describe("the sites a turn shows", () => {
+  it.each([
+    ["those its browser was on", ["shop.example"], ["shop.example"]],
+    ["those its searches read, with none opened", [], ["a.example"]],
+  ])("are %s", (_name, hosts, shown) => {
+    const step = StoreId.newPartId();
+    const [turn] = turnsOf(
+      [
+        typed("Find a planter"),
+        message("assistant", (id) => {
+          const browse = call(
+            id,
+            "bash",
+            { activity: "Looking at planters", command: "agent-browser open" },
+            { exitCode: 0 },
+          );
+          return [
+            call(
+              id,
+              "web_search",
+              { query: "planter" },
+              {
+                results: { sources: [{ url: "https://a.example/1" }] },
+                state: "success",
+              },
+            ),
+            {
+              ...browse,
+              metadata: { ...browse.metadata, id: step },
+            } as SessionMessagePart.Type,
+            {
+              data: {
+                apps: [],
+                counts: [],
+                files: [],
+                hosts,
+                settled: true,
+                step,
+              },
+              metadata: meta(id),
+              type: "data-stepFacts",
+            } as SessionMessagePart.Type,
+          ];
+        }),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.sites).toEqual(shown);
+  });
+});
+
 describe("what a step carries", () => {
   const stepOf = (
     input: Record<string, unknown>,

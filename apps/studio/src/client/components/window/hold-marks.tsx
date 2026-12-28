@@ -16,8 +16,9 @@ import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { iconHostOf, useIconlessHosts } from "@/client/lib/favicon-url";
 import { type OpenTarget } from "@/shared/open-target";
 import { type ChatId } from "@instrument-org/workspace/client";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { extensionOf } from "@/shared/rendered-kinds";
-import { fork } from "radashi";
+import { fork, unique } from "radashi";
 import { type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
@@ -28,8 +29,10 @@ import { shownName, withoutWww } from "@instrument-org/shared";
 /** One thing a chat made or used, with the mark it is drawn as and where it opens. */
 interface Hold {
   icon: ReactNode;
+  /** Whether it is a site, whose hosts are one mark with no count: how many of them a chat was on says nothing. */
+  isSite?: boolean;
   key: string;
-  /** What its mark is, the same for holds drawn alike (every Markdown file). */
+  /** What its mark is, the same for holds one mark stands for (every Markdown file, every host of a site). */
   markKey: string;
   /** What the hold is called: the app's name, the file's name, the site's host. Never a path. */
   name: string;
@@ -54,7 +57,8 @@ const APPS_AND_SITES_SHOWN = 2;
  * What a chat has made and used, as marks on a line of it: the files as their
  * type's icons, the apps as theirs, the sites as their favicons, a handful of
  * them. Holds that wear the same mark (five Markdown files) are one mark and
- * their count, and each mark names what it stands for on hover. Pressed, the
+ * their count, a site's hosts one mark with none, and each mark names what it
+ * stands for on hover. Pressed, the
  * marks are one button that lists every hold by name, those with no mark here
  * among them. In the list a file opens where the surface says, and answers a
  * middle click, a modified click, and a right click the way every openable
@@ -117,22 +121,25 @@ export function HoldMarks({
     // A site with no icon anywhere is left out rather than drawn as a globe:
     // a row of globes says nothing about which sites the chat reached. So is
     // a site of an app the chat holds, which the app's mark already stands for.
-    ...holds.sites
-      .toReversed()
-      .filter((site) => !iconless.has(iconHostOf(addressOf(site))))
-      .filter(
-        (site) =>
-          !holds.apps.some((slug) =>
-            isSiteOf(hostOf(site), appsBySlug.get(slug)),
-          ),
-      )
-      .map((site) => ({
-        icon: <Favicon className="size-4" url={addressOf(site)} />,
-        key: `site:${site}`,
-        markKey: `site:${site}`,
-        name: withoutWww(hostOf(site)),
-        target: { kind: "page" as const, url: addressOf(site) },
-      })),
+    ...unique(
+      holds.sites
+        .toReversed()
+        .filter((site) => !iconless.has(iconHostOf(addressOf(site))))
+        .filter(
+          (site) =>
+            !holds.apps.some((slug) =>
+              isSiteOf(hostOf(site), appsBySlug.get(slug)),
+            ),
+        ),
+      (site) => withoutWww(hostOf(site)),
+    ).map((site) => ({
+      icon: <Favicon className="size-4" url={addressOf(site)} />,
+      isSite: true,
+      key: `site:${site}`,
+      markKey: `site:${registrableDomainOf(iconHostOf(addressOf(site)))}`,
+      name: withoutWww(hostOf(site)),
+      target: { kind: "page" as const, url: addressOf(site) },
+    })),
   ];
   const gesturesFor = useGesturesFor();
   if (items.length === 0) {
@@ -190,7 +197,7 @@ export function HoldMarks({
               <Tooltip key={key}>
                 <TooltipTrigger asChild>
                   <span className="flex h-4 shrink-0 items-center">
-                    <CountedMark count={names.length}>
+                    <CountedMark count={item.isSite ? 1 : names.length}>
                       <span className="grid size-4 place-items-center">
                         {item.icon}
                       </span>

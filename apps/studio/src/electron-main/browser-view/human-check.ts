@@ -5,7 +5,7 @@ import {
 } from "electron";
 import { noop } from "radashi";
 
-import { registrableDomainOf } from "./group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { guests } from "./guest-registry";
 import { HUMAN_CHECK_SOURCE, PAGE_SHOWS } from "./human-check-page-script";
 import { loadSettled } from "./load-settled";

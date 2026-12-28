@@ -2,7 +2,7 @@ import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { getExternalAppLinksStore } from "@/electron-main/stores/workspace/external-app-links";
 import { type Cookie, type Session } from "electron";
 
-import { registrableDomainOf } from "./group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { configureGuestSession } from "./guest-session";
 import {
   clearPictures,

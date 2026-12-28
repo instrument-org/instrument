@@ -5,7 +5,7 @@ import {
   deleteSiteData,
   siteDataOf,
 } from "@/electron-main/browser-view/browsing-data";
-import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
   againOnNextRun,

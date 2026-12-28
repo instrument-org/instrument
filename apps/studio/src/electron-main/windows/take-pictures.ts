@@ -4,7 +4,7 @@ import {
   guests,
   isTabGuest,
 } from "@/electron-main/browser-view/guest-registry";
-import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { type Rectangle, webContents, type WebContents } from "electron";
 

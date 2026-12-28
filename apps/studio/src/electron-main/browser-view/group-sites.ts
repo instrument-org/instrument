@@ -1,5 +1,5 @@
 import { type BrowserSiteRead } from "@instrument-org/workspace/browser";
-import { getDomain } from "tldts";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 
 /** Where a site keeps data in the browser profile besides its cookies. */
 type SiteDataKind = BrowserSiteRead["siteData"][number];
@@ -17,17 +17,6 @@ export interface SiteReads {
     count: number;
     url: string;
   }[];
-}
-
-/**
- * The site a host or a cookie's domain is part of, by its registrable domain
- * (`accounts.google.com` and `.google.com` are both `google.com`,
- * `someone.github.io` is itself), or the host itself where it has none
- * (`localhost`, an IP address).
- */
-export function registrableDomainOf(host: string): string {
-  const bare = host.replace(/^\./, "");
-  return getDomain(bare, { allowPrivateDomains: true }) ?? bare;
 }
 
 /**

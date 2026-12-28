@@ -3,7 +3,7 @@ import { type Cookie } from "electron";
 import { createHmac, randomBytes } from "node:crypto";
 
 import { browserSession } from "./browsing-data";
-import { registrableDomainOf } from "./group-sites";
+import { registrableDomainOf } from "@/shared/registrable-domain";
 import { log } from "./log";
 
 /**

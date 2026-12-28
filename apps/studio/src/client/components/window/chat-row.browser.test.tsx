@@ -1042,6 +1042,42 @@ describe("ChatRow", () => {
     await userEvent.keyboard("{Escape}");
   });
 
+  it("shows one mark for a site, whichever of its hosts the chat was on, and lists them all", async () => {
+    const { row } = await renderRow(
+      chat({
+        holds: {
+          apps: [],
+          files: [],
+          sites: [
+            "example.com",
+            "someone.github.io",
+            "www.example.com",
+            "shop.example.com",
+            "another.github.io",
+          ],
+        },
+      }),
+    );
+    // Its newest host's icon. Pages under a host anyone can have one at are
+    // sites of their own.
+    const icons = marksOf(row).map((mark) =>
+      mark.querySelector("[alt]")?.getAttribute("alt"),
+    );
+    expect(icons).toEqual([
+      "Favicon for another.github.io",
+      "Favicon for shop.example.com",
+      "Favicon for someone.github.io",
+    ]);
+    expect(marksOf(row).map((mark) => mark.textContent)).toEqual(["", "", ""]);
+    expect((await listOf(row)).map((entry) => entry.textContent)).toEqual([
+      "another.github.io",
+      "shop.example.com",
+      "example.com",
+      "someone.github.io",
+    ]);
+    await userEvent.keyboard("{Escape}");
+  });
+
   it("names a bare mark in its tooltip", async () => {
     // An app the workspace does not know draws its initial, which needs no
     // icon to arrive before the mark holds still under the pointer.

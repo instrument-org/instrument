@@ -16,6 +16,7 @@ import { programEnv } from "../program-search-path";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 
 import {
+  holdPlacesFor,
   launchNative,
   type NativeReach,
   NativeSandboxUnavailableError,
@@ -272,6 +273,7 @@ export async function execShim(
     reject: false,
     stripFinalNewline: false,
   });
+  holdPlacesFor(spawned, subprocess);
   if (cancelSignal) {
     scriptChannel?.attach(cancelSignal);
   }

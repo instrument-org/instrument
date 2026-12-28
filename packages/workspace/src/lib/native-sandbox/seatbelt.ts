@@ -244,11 +244,11 @@ export function seatbeltProfile(
       text: `(allow file-read-metadata (literal ${sbplString(folder)}))`,
     })),
   );
-  // A closed folder stays closed only where it is: renaming a folder above
-  // it would carry it out from under its rule, so the folders above every
-  // closed one are kept from being moved or removed. Creating and changing
+  // A closed or read-only folder is held only where it is: renaming a folder
+  // above it would carry it out from under its rule, so the folders above
+  // every one are kept from being moved or removed. Creating and changing
   // what is in them is a different path and stays as the rules say.
-  const closedAbove = new Set<string>();
+  const heldAbove = new Set<string>();
   for (const rule of rules) {
     const level = levelAllowingEveryFolder(
       rule.level,
@@ -257,11 +257,9 @@ export function seatbeltProfile(
     );
     if (
       level === "allow" ||
-      level === "readOnly" ||
       rule.dotEntries ||
       // The folders above it are those above the last one beside it.
-      (rule.deletedChat !== undefined &&
-        closedAbove.has(path.dirname(rule.path)))
+      (rule.deletedChat !== undefined && heldAbove.has(path.dirname(rule.path)))
     ) {
       continue;
     }
@@ -271,13 +269,13 @@ export function seatbeltProfile(
         folder !== path.dirname(folder);
         folder = path.dirname(folder)
       ) {
-        closedAbove.add(folder);
+        heldAbove.add(folder);
       }
     }
   }
   const texts = [
     ...ordered.map((e) => e.text),
-    ...[...closedAbove]
+    ...[...heldAbove]
       .toSorted()
       .map((folder) => `(deny file-write* (literal ${sbplString(folder)}))`),
   ];

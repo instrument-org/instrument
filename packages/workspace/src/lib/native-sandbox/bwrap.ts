@@ -126,8 +126,8 @@ type Entry = {
 };
 
 /**
- * The folders between a closed place and the writable folder it is in, each
- * bound writable where it is. A closed place stays closed only where its
+ * The folders between a closed or read-only place and the writable folder it
+ * is in, each bound writable where it is. The place is held only where its
  * rule names it, and renaming a folder above it would carry it out from
  * under the rule for every later command. The kernel refuses to rename or
  * remove a folder something is mounted on, but not one with a mount further
@@ -137,12 +137,12 @@ type Entry = {
 function heldInPlace(entries: readonly Entry[]): Entry[] {
   const bound = new Map(entries.map((entry) => [entry.real, entry]));
   const held = new Map<string, Entry>();
-  for (const closed of entries) {
-    if (closed.access !== "none") {
+  for (const place of entries) {
+    if (place.access === "write") {
       continue;
     }
     const between: string[] = [];
-    let folder = path.dirname(closed.real);
+    let folder = path.dirname(place.real);
     while (
       !bound.has(folder) &&
       !held.has(folder) &&
@@ -157,7 +157,7 @@ function heldInPlace(entries: readonly Entry[]): Entry[] {
           access: "write",
           depth: depthOf(real),
           path: real,
-          rank: closed.rank,
+          rank: place.rank,
           real,
         });
       }

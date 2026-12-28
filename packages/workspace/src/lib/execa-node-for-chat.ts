@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { execa, type Options } from "execa";
+import { execa, type Options, type ResultPromise } from "execa";
 
 import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
@@ -13,6 +13,7 @@ import {
 } from "./native-env";
 import { programEnv } from "./program-search-path";
 import {
+  holdPlacesFor,
   launchNative,
   type NativeReach,
   wrapNativeCommand,
@@ -59,7 +60,7 @@ export function execaNodeForChat<
     }),
   );
   const launch = launchNative(spawned, { cwd: workingDir, env });
-  return execa(launch.file, launch.args, {
+  const subprocess = execa(launch.file, launch.args, {
     ...options,
     cwd: workingDir,
     extendEnv: false,
@@ -70,4 +71,7 @@ export function execaNodeForChat<
     cwd: string;
     env: Record<string, string>;
   });
+  // Always a child process, which execa's type for options not known here hides.
+  holdPlacesFor(spawned, subprocess as unknown as ResultPromise);
+  return subprocess;
 }

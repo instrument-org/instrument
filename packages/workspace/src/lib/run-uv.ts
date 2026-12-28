@@ -14,6 +14,7 @@ import { programEnv } from "./program-search-path";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { chatNativeReach } from "./chat-native-reach";
 import {
+  holdPlacesFor,
   launchNative,
   NativeSandboxUnavailableError,
   withInstallerClosed,
@@ -100,7 +101,7 @@ export async function runUvCommand({
     }),
   );
   const launch = launchNative(spawned, { cwd, env });
-  const result = await execa(launch.file, launch.args, {
+  const running = execa(launch.file, launch.args, {
     all: true,
     cancelSignal: signal,
     cwd,
@@ -109,6 +110,8 @@ export async function runUvCommand({
     reject: false,
     ...(stdin === undefined ? { stdin: "ignore" } : { input: stdin }),
   });
+  holdPlacesFor(spawned, running);
+  const result = await running;
 
   return {
     combined: withPythonVersionNote(

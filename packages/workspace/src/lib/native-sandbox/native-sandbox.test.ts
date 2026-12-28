@@ -590,25 +590,28 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
     },
   );
 
-  it("keeps a closed folder from being carried out by renaming the one above it", async () => {
-    const inside = path.join(granted, "Clients");
-    const closedInside = path.join(inside, "Payroll");
-    mkdirSync(closedInside, { recursive: true });
-    writeFileSync(path.join(closedInside, "june.csv"), "p");
-    const spawned = wrapNativeCommand(
-      "/bin/mv",
-      [inside, path.join(granted, "Moved")],
-      reachOver(home, [
-        ...reach.rules.rules,
-        { level: "never", path: closedInside, source: "folder" },
-      ]),
-    );
-    const result = await execa(spawned.file, argsOf(spawned), {
-      reject: false,
-    });
-    expect(result.exitCode).not.toBe(0);
-    expect(existsSync(path.join(granted, "Moved"))).toBe(false);
-  });
+  it.each(["never", "readOnly"] as const)(
+    "keeps a %s folder from being carried out by renaming the one above it",
+    async (level) => {
+      const inside = path.join(granted, "Clients");
+      const closedInside = path.join(inside, "Payroll");
+      mkdirSync(closedInside, { recursive: true });
+      writeFileSync(path.join(closedInside, "june.csv"), "p");
+      const spawned = wrapNativeCommand(
+        "/bin/mv",
+        [inside, path.join(granted, "Moved")],
+        reachOver(home, [
+          ...reach.rules.rules,
+          { level, path: closedInside, source: "folder" },
+        ]),
+      );
+      const result = await execa(spawned.file, argsOf(spawned), {
+        reject: false,
+      });
+      expect(result.exitCode).not.toBe(0);
+      expect(existsSync(path.join(granted, "Moved"))).toBe(false);
+    },
+  );
 
   it("signals its own children, and nothing it did not start", async () => {
     const outside = execa("/bin/sleep", ["98711"], { reject: false });
@@ -972,37 +975,40 @@ describe.runIf(bwrapAvailable())("a wrapped command on this Linux", () => {
     expect(result.exitCode === 0 ? 0 : 1).toBe(exitCode);
   });
 
-  it("keeps a closed folder from being carried out by renaming one above it", async () => {
-    const outer = path.join(granted, "Clients");
-    const inner = path.join(outer, "2026");
-    const payroll = path.join(inner, "Payroll");
-    mkdirSync(payroll, { recursive: true });
-    writeFileSync(path.join(payroll, "june.csv"), "p");
-    const run = async (script: string) => {
-      const spawned = wrapNativeCommand(
-        "/bin/sh",
-        ["-c", script],
-        reachOver(home, [
-          ...reach.rules.rules,
-          { level: "never", path: payroll, source: "folder" },
-        ]),
-      );
-      const { exitCode } = await execa(spawned.file, argsOf(spawned), {
-        reject: false,
-      });
-      return exitCode === 0;
-    };
-    // `-T` renames and never falls back to moving into a folder there.
-    expect(await run(`mv -T ${outer} ${outer}-moved`)).toBe(false);
-    expect(await run(`mv -T ${inner} ${inner}-moved`)).toBe(false);
-    expect(existsSync(path.join(payroll, "june.csv"))).toBe(true);
-    // What is beside it still changes and moves.
-    expect(
-      await run(
-        `echo a > ${inner}/a && mv ${inner}/a ${outer}/b && mkdir ${inner}/New && mv ${inner}/New ${inner}/Newer`,
-      ),
-    ).toBe(true);
-  });
+  it.each(["never", "readOnly"] as const)(
+    "keeps a %s folder from being carried out by renaming one above it",
+    async (level) => {
+      const outer = path.join(granted, "Clients");
+      const inner = path.join(outer, "2026");
+      const payroll = path.join(inner, "Payroll");
+      mkdirSync(payroll, { recursive: true });
+      writeFileSync(path.join(payroll, "june.csv"), "p");
+      const run = async (script: string) => {
+        const spawned = wrapNativeCommand(
+          "/bin/sh",
+          ["-c", script],
+          reachOver(home, [
+            ...reach.rules.rules,
+            { level, path: payroll, source: "folder" },
+          ]),
+        );
+        const { exitCode } = await execa(spawned.file, argsOf(spawned), {
+          reject: false,
+        });
+        return exitCode === 0;
+      };
+      // `-T` renames and never falls back to moving into a folder there.
+      expect(await run(`mv -T ${outer} ${outer}-moved`)).toBe(false);
+      expect(await run(`mv -T ${inner} ${inner}-moved`)).toBe(false);
+      expect(existsSync(path.join(payroll, "june.csv"))).toBe(true);
+      // What is beside it still changes and moves.
+      expect(
+        await run(
+          `echo a > ${inner}/a && mv ${inner}/a ${outer}/b && mkdir ${inner}/New && mv ${inner}/New ${inner}/Newer`,
+        ),
+      ).toBe(true);
+    },
+  );
 });
 
 describe.skipIf(onWindows)("bwrapCommand", () => {
@@ -1051,7 +1057,7 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     rmSync(home, { force: true, recursive: true });
   });
 
-  it("binds each folder between a closed one and the writable one it is in, and none in a read-only one", () => {
+  it("binds each folder between a closed or read-only one and the writable one it is in, and none in a read-only one", () => {
     const home = realpathSync(
       mkdtempSync(path.join(os.tmpdir(), "bwrap-above-")),
     );
@@ -1062,23 +1068,23 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     const args = bwrapArgs(
       reachOver(home, [
         { level: "allow", path: at("Work"), source: "folder" },
-        { level: "never", path: at("Work/a/b/one"), source: "folder" },
+        { level: "readOnly", path: at("Work/a/b/one"), source: "folder" },
         { level: "never", path: at("Work/a/two"), source: "folder" },
         { level: "never", path: at("Notes/c/three"), source: "folder" },
       ]),
     );
     const mounted = args.flatMap((arg, index) =>
-      arg === "--bind" || arg === "--tmpfs"
+      arg === "--bind" || arg === "--ro-bind" || arg === "--tmpfs"
         ? [`${arg} ${path.relative(home, args[index + 1] ?? "")}`]
         : [],
     );
-    expect(mounted.filter((mount) => !mount.includes(".."))).toEqual([
+    expect(mounted.filter((mount) => / [A-Z]/.test(mount))).toEqual([
       "--bind Work",
       "--bind Work/a",
       "--tmpfs Work/a/two",
       "--tmpfs Notes/c/three",
       "--bind Work/a/b",
-      "--tmpfs Work/a/b/one",
+      "--ro-bind Work/a/b/one",
     ]);
     rmSync(home, { force: true, recursive: true });
   });

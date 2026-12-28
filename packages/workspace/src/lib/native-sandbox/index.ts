@@ -9,6 +9,7 @@ import {
   bwrapInstalled,
   bwrapState,
 } from "./bwrap";
+import { holdInPlace, movablePlaces } from "./held-folders";
 import { type MxcCommand, mxcLaunch, mxcPolicyFor, mxcState } from "./mxc";
 import { recordProgramStart } from "../shell-commands/command-runs";
 import { PERMISSIONS_UNREAD } from "../permissions/permissions-file";
@@ -262,4 +263,23 @@ export function launchNative(
   return spawned.kind === "mxc"
     ? mxcLaunch(spawned, context)
     : { args: spawned.args, file: spawned.file };
+}
+
+/**
+ * Holds the places a program just started under MXC may not open, or not
+ * change, where they are until it ends (`holdInPlace`). Seatbelt and bubblewrap refuse the rename
+ * themselves. Called in the turn of the spawn, before the launcher can have
+ * started the program.
+ */
+export function holdPlacesFor(
+  spawned: WrappedCommand,
+  child: {
+    once: (event: "close", listener: () => void) => unknown;
+    pid?: number | undefined;
+  },
+): void {
+  // A program that did not start may never say it closed.
+  if (spawned.kind === "mxc" && child.pid !== undefined) {
+    child.once("close", holdInPlace(movablePlaces(spawned.filesystem)));
+  }
 }

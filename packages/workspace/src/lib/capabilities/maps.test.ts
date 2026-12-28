@@ -33,12 +33,12 @@ const asked = () =>
     ? fs.readFileSync(path.join(folder, "asked"), "utf8").trim().split("\n")
     : undefined;
 
-const place = (name: string, id: string | null) => ({
+const place = (name: string, id: string | null, latitude: number) => ({
   address: `${name}, Springfield`,
   asked: name,
   category: null,
   id,
-  latitude: 1.5,
+  latitude,
   link: "https://maps.apple.com/place",
   longitude: 2.5,
   name,
@@ -69,8 +69,8 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
       "Home>Bank": 6,
     };
     helperAnswers({
-      places: names.map((name) =>
-        place(name, name === "Bank" ? null : `I${name}`),
+      places: names.map((name, index) =>
+        place(name, name === "Bank" ? null : `I${name}`, index),
       ),
       times: Object.entries(minutes).map(([trip, each]) => ({
         from: trip.split(">")[0],
@@ -91,11 +91,11 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
     );
     expect(mapsOrder.text(found)).toMatchInlineSnapshot(`
       "driving, leaving 2027-01-09T10:00: 16 min, 16.0 km (9.9 mi) in all, stops not included
-      1. Home, Home, Springfield
-      2. Baker, Baker, Springfield · 7 min, 7.0 km (4.3 mi)
-      3. Bank, Bank, Springfield · 4 min, 4.0 km (2.5 mi)
-      4. Home, Home, Springfield · 5 min, 5.0 km (3.1 mi)
-      https://maps.apple.com/directions?source=Home&source-place-id=IHome&waypoint=Baker&waypoint-place-id=IBaker&waypoint=1.5%2C2.5&destination=Home&destination-place-id=IHome&mode=driving"
+      Start: Home, Home, Springfield
+      1. Baker, Baker, Springfield · 7 min, 7.0 km (4.3 mi)
+      2. Bank, Bank, Springfield · 4 min, 4.0 km (2.5 mi)
+      Back to Home, Home, Springfield · 5 min, 5.0 km (3.1 mi)
+      https://maps.apple.com/directions?source=Home&source-place-id=IHome&waypoint=Baker&waypoint-place-id=IBaker&waypoint=1%2C2.5&destination=Home&destination-place-id=IHome&mode=driving"
     `);
     expect(asked()).toMatchInlineSnapshot(`
       [

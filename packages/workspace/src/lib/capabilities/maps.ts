@@ -528,14 +528,34 @@ export const mapsOrder = defineCapability({
   text: ({ legs, link, meters, minutes, mode, places, timed }) =>
     [
       `${mode}, ${timed}: ${minutes} min, ${far(meters)} in all, stops not included`,
-      ...places.map((place, index) => {
+      ...wayLines(places, (index) => {
         const leg = legs[index - 1];
-        return `${index + 1}. ${named(place)}${leg ? ` · ${leg.minutes} min, ${far(leg.meters)}` : ""}`;
+        return leg ? ` · ${leg.minutes} min, ${far(leg.meters)}` : "";
       }),
       link,
     ].join("\n"),
   where: WHERE,
 });
+
+const isSamePlace = (one: Place, other: Place) =>
+  one.latitude === other.latitude && one.longitude === other.longitude;
+
+/** The places of a way, numbered as the pins of its picture are: the start has none, and neither does a return to it. */
+function wayLines(
+  places: Place[],
+  after: (index: number) => string = () => "",
+): string[] {
+  const [start] = places;
+  return places.map((place, index) => {
+    const label =
+      index === 0
+        ? "Start: "
+        : start !== undefined && isSamePlace(place, start)
+          ? "Back to "
+          : `${index}. `;
+    return `${label}${named(place)}${after(index)}`;
+  });
+}
 
 /**
  * A link that opens a route through the places, in order, in Maps. Each is its
@@ -575,7 +595,8 @@ export const mapsPicture = defineCapability({
   input: z.object({
     folder: FolderField,
     mode: z.enum(["driving", "walking", "cycling"]).optional().meta({
-      description: "Draws the route through the places, traveled this way.",
+      description:
+        "Draws one route from the first place through the rest, traveled this way. Leave it out for places to choose between.",
     }),
     places: z.array(z.string().min(1)).min(1).max(20),
     satellite: z.boolean().optional().meta({
@@ -584,9 +605,13 @@ export const mapsPicture = defineCapability({
     traffic: z.boolean().optional().meta({ description: "Traffic now." }),
   }),
   name: "maps.picture",
-  output: z.object({ file: z.string(), places: z.array(PlaceSchema) }),
-  run: async ({ folder, mode, places, satellite, traffic }, ctx) =>
-    askMaps(
+  output: z.object({
+    file: z.string(),
+    mode: z.string().optional(),
+    places: z.array(PlaceSchema),
+  }),
+  run: async ({ folder, mode, places, satellite, traffic }, ctx) => ({
+    ...(await askMaps(
       [
         "map",
         ...mapsFlags({
@@ -599,17 +624,22 @@ export const mapsPicture = defineCapability({
       ],
       z.object({ file: z.string(), places: z.array(PlaceSchema) }),
       ctx.signal,
-    ),
+    )),
+    mode,
+  }),
   summary:
     "Saves a picture of a map with a numbered pin on each place, in the order given.",
   surfaces: {
     cli: { help: "", positional: ["places"], words: ["maps", "picture"] },
     script: { positional: ["places"] },
   },
-  text: ({ file, places }) =>
+  text: ({ file, mode, places }) =>
     [
-      `Saved ${file}`,
-      ...places.map((place, index) => `${index + 1}. ${named(place)}`),
+      `Saved ${file}, with these pins:`,
+      ...(mode === undefined
+        ? places.map((place, index) => `${index + 1}. ${named(place)}`)
+        : wayLines(places)),
+      "The user sees it only where your reply lists the file in a files fence. Number the places in the reply as the pins are.",
     ].join("\n"),
   where: WHERE,
 });

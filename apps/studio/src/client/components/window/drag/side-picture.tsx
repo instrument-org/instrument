@@ -43,10 +43,9 @@ function Picture({ lifted, picture }: { lifted: LiftedSide; picture: string }) {
       return;
     }
     const now = performance.now();
-    liftedAt.current ??= now;
-    const done = isStill()
-      ? 1
-      : Math.min((now - liftedAt.current) / SHRINK_MS, 1);
+    const since = liftedAt.current ?? now;
+    liftedAt.current = since;
+    const done = isStill() ? 1 : Math.min((now - since) / SHRINK_MS, 1);
     const small = Math.min(
       PICTURE_PX.width / card.width,
       PICTURE_PX.height / card.height,

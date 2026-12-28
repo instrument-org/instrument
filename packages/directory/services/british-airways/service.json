@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.britishairways.com",
-  "signIn": "https://www.britishairways.com/travel/loginr/public/en_us",
+  "signIn": "https://www.britishairways.com/travel/loginr/public",
   "category": "travel",
   "aliases": ["ba", "executive club"],
   "tier": "listed",

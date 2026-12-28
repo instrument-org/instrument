@@ -7,8 +7,8 @@
   "domain": "gowish.com",
   "authMethods": [],
   "interfaces": [],
-  "home": "https://gowish.com/en",
-  "signIn": "https://gowish.com/en/login",
+  "home": "https://gowish.com/",
+  "signIn": "https://gowish.com/login",
   "category": "shopping",
   "tier": "listed",
   "examples": [

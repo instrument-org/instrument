@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.remitly.com",
-  "signIn": "https://www.remitly.com/us/en/landing/login",
+  "signIn": "https://www.remitly.com/landing/login",
   "category": "money",
   "tier": "listed",
   "rank": 48,

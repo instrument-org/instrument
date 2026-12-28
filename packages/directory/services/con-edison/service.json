@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.coned.com",
-  "signIn": "https://www.coned.com/en/login",
+  "signIn": "https://www.coned.com/login",
   "category": "home",
   "aliases": ["coned", "con ed"],
   "tier": "listed",

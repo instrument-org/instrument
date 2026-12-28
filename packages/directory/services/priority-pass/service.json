@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.prioritypass.com",
-  "signIn": "https://www.prioritypass.com/en-GB/login",
+  "signIn": "https://www.prioritypass.com/login",
   "category": "travel",
   "tier": "listed",
   "examples": ["When does my Priority Pass expire?", "Do I owe any guest fees?"]

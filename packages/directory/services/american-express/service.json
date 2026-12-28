@@ -8,7 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.americanexpress.com",
-  "signIn": "https://www.americanexpress.com/en-us/account/login",
+  "signIn": "https://www.americanexpress.com/account/login",
   "category": "money",
   "aliases": ["amex"],
   "tier": "listed",

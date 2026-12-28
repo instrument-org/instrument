@@ -5,9 +5,9 @@
  *
  * Its own package entry, `@instrument-org/workspace/drafts`, because the
  * app's main process owns the drafts the windows keep and reads and writes
- * them before the workspace is up. What a launch does with them (`boot.ts`,
+ * them before the workspace is up. What a launch does with them (`move-in.ts`,
  * and `settleSentDrafts`, which reads the chats' records) is handed over
- * through the `upgrade` entry with the rest of the launch's sweeps.
+ * through the `upgrade` entry.
  */
 
 export { DRAFT_FILE_NAME } from "../../constants";

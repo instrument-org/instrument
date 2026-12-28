@@ -9,9 +9,9 @@ import { removeExtraCopies } from "./unreadable-copies";
 import { underWayUntilSettled } from "./writes-under-way";
 
 /**
- * The one way the workspace writes a JSON file it keeps: a task's or a chat's
- * settings, the window's state, a project's settings, and what the migrations
- * rewrite of them.
+ * The one way the workspace writes a JSON file it keeps: the
+ * permission settings, a project's folders on this computer, the agent's
+ * state, and what a move of a folder rewrites of them.
  *
  * - **Atomic.** Written to a temporary file and renamed into place, so a
  *   reader sees the old file or the new one and a crash mid-write leaves the
@@ -20,7 +20,7 @@ import { underWayUntilSettled } from "./writes-under-way";
  * - **Ordered.** Updates to one path from this process queue behind each
  *   other, so a read-modify-write never builds on a file another write is
  *   about to replace. The synchronous update has no queue to join and is for
- *   code that runs before anything else writes (the boot migrations).
+ *   code that runs before anything else writes, or alone.
  * - **Carried forward.** An update returns the fields it changes and every
  *   other field stays as the file had it, so a field this build cannot read,
  *   written by a newer one, survives the next write.

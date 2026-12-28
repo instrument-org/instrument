@@ -10,7 +10,6 @@ import { devOnly } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { simulateChromiumSandboxOff } from "@/electron-main/lib/chromium-sandbox";
 import {
-  noteChatsLeftBehind,
   noteInstallFailed,
   noteStartedOver,
   noteUpdate,
@@ -226,7 +225,6 @@ const trigger = {
       to: app.getVersion(),
     });
     noteInstallFailed({ from: app.getVersion(), to: "99.0.0" });
-    noteChatsLeftBehind(3);
     noteStartedOver(getWorkspaceFolder());
     await hostClient().internal.settings.simulateSandboxOff({
       off: "no-seatbelt",

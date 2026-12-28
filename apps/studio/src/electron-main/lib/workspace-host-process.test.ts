@@ -100,8 +100,7 @@ type MainOverPort = {
 
 /**
  * Run `run` of the host process over node ports: what it is told, in
- * order, is kept in `told` (each inbox batch, each list of chats to keep
- * out of its list, its start), it reaches main over the port main grants
+ * order, is kept in `told` (each inbox batch, each call, its start), it reaches main over the port main grants
  * it, and its start settles as `answerStart` says.
  */
 function hostRun(run: number) {
@@ -124,14 +123,10 @@ function hostRun(run: number) {
               told.push("action");
             }),
           },
-          control: {
-            bootMigrations: {
-              withholdChats: os
-                .input(type<{ folders: string[] }>())
-                .handler(({ input }) => {
-                  told.push({ withhold: input.folders });
-                }),
-            },
+          chats: {
+            listProjects: os.handler(() => {
+              told.push("projects");
+            }),
           },
           inbox: {
             post: os.input(type<InboxBatch>()).handler(({ input }) => {
@@ -270,12 +265,11 @@ describe("main's side of each run of the host process", () => {
     expect(main.isHostRunStarted()).toBe(true);
   });
 
-  it("starts a later run at once, told first the chats kept out of the list", async () => {
+  it("starts a later run at once", async () => {
     const main = await freshMain();
     const { runs } = serveRuns(main);
     const first = hostRun(1);
     void runs.linked(first.served);
-    await main.withholdChats(["chat-left-on-its-database"]);
     void runs.startRuns();
     await settle();
     first.answerStart();
@@ -285,11 +279,7 @@ describe("main's side of each run of the host process", () => {
     const second = hostRun(2);
     void runs.linked(second.served);
     await settle();
-    expect(second.told).toEqual([
-      firstBatch,
-      { withhold: ["chat-left-on-its-database"] },
-      "start",
-    ]);
+    expect(second.told).toEqual([firstBatch, "start"]);
   });
 
   it("stamps each answer to a run with the batch that carries what the call changed", async () => {
@@ -455,7 +445,7 @@ describe("main's side of each run of the host process", () => {
 
 describe("main asking the host while it answers it", () => {
   const LOOP =
-    "Main asked the host for internal.control.bootMigrations.withholdChats while answering its services.hostSetup.startValues";
+    "Main asked the host for internal.chats.listProjects while answering its services.hostSetup.startValues";
 
   /** A run linked to main, whose one call here is answered by `startValues`. */
   async function asked(
@@ -475,8 +465,10 @@ describe("main asking the host while it answers it", () => {
     };
   }
 
-  const ask = (main: Awaited<ReturnType<typeof freshMain>>) =>
-    main.hostControl().bootMigrations.withholdChats({ folders: [] });
+  const ask = (main: Awaited<ReturnType<typeof freshMain>>) => {
+    main.noteHostStarted(1);
+    return main.hostClientNow().internal.chats.listProjects();
+  };
 
   it("throws where main waits on it, and is seen where a caller catches that", async () => {
     const waits = await asked(ask);
@@ -507,7 +499,7 @@ describe("main asking the host while it answers it", () => {
     await answer();
     answered();
     await settle();
-    expect(told).toEqual([firstBatch, { withhold: [] }]);
+    expect(told).toEqual([firstBatch, "projects"]);
   });
 
   it("is let through for what an exception asks", async () => {
@@ -529,7 +521,7 @@ describe("main asking the host while it answers it", () => {
     });
     await answer();
     await answer();
-    expect(told).toEqual([firstBatch, { withhold: [] }, { withhold: [] }]);
+    expect(told).toEqual([firstBatch, "projects", "projects"]);
     expect(vi.mocked(captureServerException).mock.calls).toEqual([
       [expect.objectContaining({ message: LOOP })],
     ]);

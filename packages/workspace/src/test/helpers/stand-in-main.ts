@@ -48,7 +48,6 @@ export function mainServicesOf(
     ...areas,
     copier: notServedYetGroup("services.copier"),
     hostSetup: notServedYetGroup("services.hostSetup"),
-    layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
     printing: printing ?? notServedYetGroup("services.printing"),
     processes: notServedYetGroup("services.processes"),

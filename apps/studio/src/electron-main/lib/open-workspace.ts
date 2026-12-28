@@ -2,12 +2,7 @@ import { type LostFolder } from "@/shared/setup";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import path from "node:path";
 
-import { cleanUpMachineData } from "./machine-cleanups";
-import { moveMachineData } from "./machine-data-migration";
-import {
-  migrateMachineSettings,
-  migrateWorkspaceSettings,
-} from "./settings-migration";
+import { removeStaleInstallScripts } from "./stale-install-scripts";
 import { settleWorkFolders } from "./work-folders";
 import { waitForDownload } from "./wait-for-download";
 import { finishPendingMove } from "./workspace-move";
@@ -20,10 +15,15 @@ import {
   claimUnplacedMachineDir,
   DEFAULT_WORKSPACE_ID,
   isFirstLaunch,
+  isOldShape,
+  markNewWorkspace,
   type OpenWorkspace,
+  readWorkspaceIdentity,
   type ResolvedWorkspace,
   resolveWorkspace,
+  settleWorkspace,
   workspaceMachineDirOf,
+  writeJsonAtomic,
 } from "@instrument-org/workspace/launch";
 
 /**
@@ -33,6 +33,14 @@ import {
  */
 const RECORD_DOWNLOAD_WAIT_MS = 2000;
 
+/**
+ * In a machine folder, what tells the builds that take this computer's own
+ * data out of a 1.x or 2.0 beta workspace (3.1.17 and before) that the move
+ * is yet to finish: they then put what they move over what is in the machine
+ * folder, which is only the defaults this build's stores wrote.
+ */
+const MOVE_UNFINISHED_MARKER = ".move-unfinished";
+
 /** Where the launch steps say what they did. */
 interface LaunchLog {
   info: (message: string) => void;
@@ -41,8 +49,8 @@ interface LaunchLog {
 
 /**
  * The first half of opening a workspace at launch, before any store opens:
- * settles which workspace this process runs, makes a move to a folder the
- * person picked, and brings the settings up to this build.
+ * settles which workspace this process runs, and makes a move to a folder
+ * the person picked.
  *
  * The app runs only from a workspace the person chose, so a launch with no
  * folder to open opens none: a first launch (`isFirstLaunch`), and one whose
@@ -57,14 +65,11 @@ interface LaunchLog {
  */
 export function resolveLaunchWorkspace({
   log,
-  packaged,
   pin,
   recordWaitMs = RECORD_DOWNLOAD_WAIT_MS,
   userDataDir,
 }: {
   log: LaunchLog;
-  /** Whether this is a packaged build (`migrateWorkspaceSettings`). */
-  packaged: boolean;
   /** `INSTRUMENT_WORKSPACE` (a registered id or an absolute path), or a test copy's own workspace when it skips setup. */
   pin: string | undefined;
   /** How long a record in the cloud is waited for. */
@@ -76,9 +81,6 @@ export function resolveLaunchWorkspace({
   | { kind: "refused"; refusal: WorkspaceRefusal }
   | Extract<WorkspaceRun, { kind: "unplaced" }> {
   if (pin === undefined && isFirstLaunch(userDataDir)) {
-    for (const step of migrateMachineSettings(userDataDir)) {
-      log.info(`Settings migration: ${step}`);
-    }
     log.info("No workspace yet: setup's first step places it");
     return {
       id: DEFAULT_WORKSPACE_ID,
@@ -125,9 +127,6 @@ export function resolveLaunchWorkspace({
     };
   }
   if (inspected?.kind === "lost") {
-    for (const step of migrateMachineSettings(userDataDir)) {
-      log.info(`Settings migration: ${step}`);
-    }
     log.warn(
       `Not opening ${workspace.path}: ${inspected.reason}${inspected.code ? ` (${inspected.code})` : ""}; setup asks for it`,
     );
@@ -148,24 +147,43 @@ export function resolveLaunchWorkspace({
     );
     noteOpenedWithoutRecords(workspace.path);
   }
-  for (const step of [
-    ...migrateMachineSettings(userDataDir),
-    ...migrateWorkspaceSettings({
-      packaged,
-      userDataDir,
-      workspace,
-    }),
-  ]) {
-    log.info(`Settings migration: ${step}`);
-  }
+  settleShape({ log, userDataDir, workspace });
   return { kind: "open", workspace };
 }
 
 /**
- * The second half, after the settings migration: moves what is this
- * computer's own into the workspace's machine folder, cleans that folder
- * up, and settles its work folders, under `home` when one is given
- * (`claimWorkFolders`). Answers the workspace as the process opens it.
+ * Settles what the workspace's record says of its shape before anything
+ * opens it: a folder with nothing of the app's in it becomes a workspace in
+ * this one (`markNewWorkspace`), and one that 1.x or a 2.0 beta left is
+ * opened as it is, unmarked, which the log says.
+ */
+export function settleShape({
+  log,
+  userDataDir,
+  workspace,
+}: {
+  log: LaunchLog;
+  userDataDir: string;
+  workspace: ResolvedWorkspace;
+}): void {
+  try {
+    if (markNewWorkspace({ userDataDir, workspace })) {
+      log.info(`Made ${workspace.path} a workspace`);
+    }
+  } catch (error) {
+    log.warn(`Could not read ${workspace.path} to mark it: ${String(error)}`);
+  }
+  if (isOldShape(workspace.path)) {
+    log.warn(
+      `${workspace.path} is as a build before 2.0 left it: leaving what is in it alone`,
+    );
+  }
+}
+
+/**
+ * The second half: settles the workspace's machine folder and its work
+ * folders, under `home` when one is given (`claimWorkFolders`). Answers the
+ * workspace as the process opens it.
  */
 export function settleMachineFolders({
   home,
@@ -178,24 +196,31 @@ export function settleMachineFolders({
   userDataDir: string;
   workspace: ResolvedWorkspace;
 }): OpenWorkspace {
-  // After the settings migration, which brings what predates workspaces into
-  // the folder this takes it from.
-  const moved = moveMachineData({ userDataDir, workspace });
-  for (const step of moved.done) {
-    log.info(`Machine data: ${step}`);
+  let machineDir = workspaceMachineDirOf(userDataDir, workspace.id);
+  try {
+    machineDir = settleWorkspace({ userDataDir, workspace });
+    if (
+      isOldShape(workspace.path) &&
+      readWorkspaceIdentity(workspace.path).formatVersion === 0
+    ) {
+      // oxlint-disable-next-line studio/no-sync-write -- once per launch, in the machine folder on local disk, before any window
+      writeJsonAtomic(path.join(machineDir, MOVE_UNFINISHED_MARKER), {
+        pid: process.pid,
+      });
+    }
+  } catch (error) {
+    // The folder is named by the local id either way; what failed is
+    // recording whose it is, which the next launch does.
+    log.warn(`Could not settle the workspace's id: ${String(error)}`);
   }
-  for (const step of cleanUpMachineData({
-    machineDir: moved.machineDir,
-    userDataDir,
-    workspace,
-  })) {
-    log.info(`Machine cleanup: ${step}`);
+  for (const script of removeStaleInstallScripts(userDataDir)) {
+    log.info(`Removed ${script}, left by an update that never finished`);
   }
-  // After the cleanups, and before any store opens: the paths it moves are
-  // written into the window's and the browser's stores (`registerAppStoredPaths`).
+  // Before any store opens: the paths it moves are written into the window's
+  // and the browser's stores (`registerAppStoredPaths`).
   const work = settleWorkFolders({
     home,
-    machineDir: moved.machineDir,
+    machineDir,
     userDataDir,
     workspace,
   });
@@ -204,7 +229,7 @@ export function settleMachineFolders({
   }
   return {
     ...workspace,
-    machineDir: moved.machineDir,
+    machineDir,
     workFoldersDir: work.workFoldersDir,
   };
 }

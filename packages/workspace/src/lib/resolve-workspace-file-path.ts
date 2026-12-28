@@ -410,13 +410,13 @@ function onDiskOrNull(
  * read the same way, under this computer's, once nothing here answers it as
  * written.
  *
- * A path kept before a migration moved what held it is read where it went:
+ * A path kept before a build moved what held it is read where it went:
  * a chat's files and its records were once one folder, so a relative path
  * under `attachments/` the work folder does not hold is the file the person
  * sent, in the record folder, and an earlier build's `/tasks/<task>/...` is
  * in the work folder's `tasks/`, where those folders went. What a 1.x task
- * handed over in its `output/` is in the Files folder, where the layout sweep
- * moved it (`movedOutputOf`). A path in `Chats/`, absolute or by its place
+ * handed over in its `output/` is in the Files folder, where the builds that
+ * converted it moved it (`movedOutputOf`). A path in `Chats/`, absolute or by its place
  * in the workspace, is read in the folder of `Files/` it went to, and one
  * under the chat's own `attachments/` there in its records. A relative path
  * nothing else answers is read in the one folder of finished work that has

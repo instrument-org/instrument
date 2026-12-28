@@ -85,7 +85,6 @@ function hostSetupMain(): Partial<MainServices> {
           values: {} as never,
         }),
     },
-    layoutMarks: { write: notServedYet("layoutMarks.write") },
     logs: { write: notServedYet("logs.write") },
     processes: {
       treeSettled: notServedYet("processes.treeSettled"),

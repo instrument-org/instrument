@@ -308,12 +308,6 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   /** The Chromium profiles of the app and its browser, history, page pictures, downloads. */
   browser: "browser",
   /**
-   * The 1.x projects the 1.x upgrade filed its chats under, held until the
-   * launch's steps over the synced stores make each a project, which only
-   * they open.
-   */
-  legacyProjects: "1.x-projects.json",
-  /**
    * The config folder our copy of Claude Code runs with, holding the Claude
    * subscription it is signed in to. Beside `keys` because it is one, and
    * per workspace for the same reason every other sign-in is.
@@ -352,11 +346,9 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   records: "records",
   /**
-   * What the 1.x upgrade set aside rather than delete (1.x projects and
-   * empty tasks, the records of the tasks it made into chats, the empty
-   * databases chats held): this computer's alone, since only the upgrade
-   * that set it aside reads it. Earlier builds kept it in the workspace's
-   * `.instrument/.pre-chats/`, which the copier moves here.
+   * What a 1.x upgrade set aside rather than delete (1.x projects and empty
+   * tasks, the records of the tasks it made into chats, the empty databases
+   * chats held), made by the builds up to 3.1.17.
    */
   upgradeLeftovers: "1.x-upgrade-leftovers",
   /**

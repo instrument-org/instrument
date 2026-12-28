@@ -26,15 +26,6 @@ const NoticeMarksSchema = z.object({
  */
 const NoticesStoreSchema = z.object({
   /**
-   * How many chats of the workspace open now are still on a database the
-   * conversion would not replace, so they read as empty. One slot: a
-   * different count is a different notice.
-   */
-  chatsLeftBehind: z
-    .object({ at: z.number(), count: z.number().min(1) })
-    .optional()
-    .catch(undefined),
-  /**
    * A disk the app writes to that is low on space, as last measured, and
    * since when. One slot: the lowest such disk, cleared once it has room
    * again, so the next time it runs low is a new notice. `full` is since

@@ -46,12 +46,6 @@ import {
   write,
 } from "./utils";
 
-// Suppress unstorage db0 experimental warning
-// https://github.com/unjs/unstorage/blob/main/src/drivers/db0.ts
-(
-  globalThis as unknown as Record<string, boolean>
-).__unstorage_db0_experimental_warning__ = true;
-
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {

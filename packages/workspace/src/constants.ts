@@ -64,13 +64,12 @@ export const CHAT_DB_FILE_NAME = "chat.db";
 // session per device (handoffNotesPath).
 export const HANDOFF_NOTES_FOLDER_NAME = "notes";
 // Where a chat's notes were, one file for every session in it, before each
-// session kept its own: read by the migrations and for the chat's own
-// session until it writes its own (legacyHandoffNotesPath).
+// session kept its own: read for the chat's own session until it writes its
+// own (legacyHandoffNotesPath).
 export const HANDOFF_NOTES_FILE_NAME = "handoff-notes.md";
-// What the store was named in a 1.x task and in a chat before the layout
-// sweep renamed it: read by the migrations alone.
+// What a 1.x task's store was named, which tells a folder of 1.x tasks from
+// any other `tasks/`.
 export const LEGACY_TASK_DB_FILE_NAME = "task.db";
-export const TASK_STATE_FILE_NAME = "state.json";
 
 /**
  * A draft in its folder (`.instrument/drafts/<date>/`): its front matter says

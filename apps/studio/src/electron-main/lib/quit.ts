@@ -267,8 +267,7 @@ export function setQuitGuardForcedInDev(forced: boolean) {
 
 /**
  * Start the quit with this app's prompt and teardown steps. Called once, as
- * the workspace starts and before the launch's upgrades of its folder, so
- * every close and quit path from then on reaches it.
+ * the workspace starts, so every close and quit path from then on reaches it.
  */
 export function startQuit(
   machine: typeof quitMachine,

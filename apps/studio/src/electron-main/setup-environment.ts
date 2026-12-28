@@ -138,15 +138,14 @@ function disableFeature(feature: string) {
 
 /**
  * Settles which workspace this process runs, makes a move to a folder the
- * person picked, brings its settings up to this build, and moves what is
- * this computer's own into its machine folder, before any store opens:
+ * person picked, and settles its machine folder, before any store opens:
  * every workspace store reads its folder from the resolved workspace when it
  * is first asked for. A first launch settles only the machine folder, and
  * setup's first step places the workspace.
  */
 function openWorkspace() {
-  // First, before a move, a launch migration or a folder found moved by hand
-  // writes a stored path where it went: each of those writes every store
+  // First, before a move or a folder found moved by hand writes a stored path
+  // where it went: each of those writes every store
   // registered here.
   noteStage("register-stored-paths");
   registerAppStoredPaths();
@@ -170,7 +169,6 @@ function openWorkspace() {
   noteStage("resolve-workspace");
   const launch = resolveLaunchWorkspace({
     log: logger,
-    packaged: app.isPackaged,
     pin,
     userDataDir,
   });
@@ -187,8 +185,7 @@ function openWorkspace() {
     logger.error(message);
     process.exit(1);
   }
-  // After the machine settings migration, which writes the store this reads,
-  // and before anything asks the platform API: the server stays the same for
+  // Before anything asks the platform API: the server stays the same for
   // the life of the process. A launch for one server names it in
   // `INSTRUMENT_PLATFORM_API` (`studio-drive.mjs boot --account`), over the
   // choice in Settings, which it leaves as it was; only a development build
@@ -229,12 +226,6 @@ function openWorkspace() {
 noteStage("open-workspace");
 openWorkspace();
 noteStage("finish-environment");
-
-// Suppress Unstorage dB0 experimental warning
-// Remove when stable https://github.com/unjs/unstorage/blob/main/src/drivers/db0.ts
-(
-  globalThis as unknown as Record<string, boolean>
-).__unstorage_db0_experimental_warning__ = true;
 
 const passwordStore = setupDBusEnvironment();
 

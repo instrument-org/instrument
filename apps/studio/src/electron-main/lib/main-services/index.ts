@@ -7,7 +7,6 @@ import { browserService } from "./browser";
 import { copierService } from "./copier";
 import { filesService } from "./files";
 import { hostSetupService } from "./host-setup";
-import { layoutMarksService } from "./layout-marks";
 import { logsService } from "./logs";
 import { modelsService } from "./models";
 import { personDataService } from "./person-data";
@@ -38,7 +37,6 @@ export function mainServices({
     copier: copierService(),
     files: filesService(),
     hostSetup: hostSetupService({ startValues }),
-    layoutMarks: layoutMarksService(),
     logs: logsService(),
     models: modelsService(),
     personData: personDataService(),

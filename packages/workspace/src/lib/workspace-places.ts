@@ -104,9 +104,9 @@ export type WorkspacePlaces = Readonly<{
   chatsDir: AbsolutePath;
   systemSkillsDir: AbsolutePath;
   /**
-   * Where 1.x kept its tasks, `tasks/` under the root: what the 1.x
-   * migration reads, and names a new chat stays clear of while a folder
-   * there waits to move. Absent for a workspace in a folder the person
+   * Where 1.x kept its tasks, `tasks/` under the root: names a new chat
+   * stays clear of, since a build that converts them (3.1.17 and before)
+   * makes a chat of each under its own. Absent for a workspace in a folder the person
    * picked, which no 1.x build kept and whose top level is theirs, and
    * wherever nothing 1.x made is opened (evals, scripts).
    */

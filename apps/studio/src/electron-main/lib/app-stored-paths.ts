@@ -1,8 +1,6 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import {
-  type PathMove,
   registerStoredPaths,
-  rewriteStores,
   type StoredPathRewrite,
   userDataDirOf,
 } from "@instrument-org/workspace/launch";
@@ -76,16 +74,4 @@ export function registerAppStoredPaths() {
   for (const [name, rewrite] of APP_STORES) {
     registerStoredPaths(name, rewrite);
   }
-}
-
-/**
- * Studio's stores written where `moves` took their paths: the moves a
- * migration in the host made, which the host's own `rewriteStoredPaths`
- * cannot write into stores registered only in main.
- */
-export function rewriteAppStoredPaths(moved: {
-  machineDir: string;
-  moves: readonly PathMove[];
-}): string[] {
-  return rewriteStores(APP_STORES, moved);
 }

@@ -34,7 +34,6 @@ import {
   mainStoreFolders,
 } from "@/electron-main/lib/main-place";
 import { movedTo, type PathMove } from "@instrument-org/workspace/launch";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { waitingBatches } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
@@ -51,7 +50,7 @@ import {
   type NotedMoves,
   noteBookmarkMoves,
 } from "./bookmark-moves";
-import { createBookmarkStore, importBookmarksFile } from "./bookmark-store";
+import { createBookmarkStore } from "./bookmark-store";
 
 /** How long until bookmarks that could not be opened, or written where a folder went, are tried again. */
 const RETRY_MS = 60_000;
@@ -193,8 +192,7 @@ export function serveBookmarks(): void {
 
 /**
  * Opens the workspace's bookmarks, once it has a folder: at launch, or once
- * setup's first step places it. A `bookmarks.json` an earlier build left is
- * taken in first.
+ * setup's first step places it.
  */
 export function openBookmarks(device: DeviceId): Promise<void> {
   // Opened once: a start of the workspace asked for again finds them open or
@@ -220,7 +218,6 @@ export function openBookmarks(device: DeviceId): Promise<void> {
 
 async function open(device: DeviceId): Promise<void> {
   const rootDir = getWorkspaceFolder();
-  const layout = workspaceLayout(rootDir);
   const synced = await openSyncedStore({
     ...mainStoreFolders("bookmarks"),
     device,
@@ -243,19 +240,6 @@ async function open(device: DeviceId): Promise<void> {
     },
     store: synced,
   });
-  try {
-    const imported = await importBookmarksFile(
-      path.join(layout.dataDir, "bookmarks.json"),
-      synced,
-    );
-    if (imported !== undefined) {
-      logger.info(
-        `Bookmarks: took in ${imported.toString()} from bookmarks.json`,
-      );
-    }
-  } catch (error) {
-    logger.error("Bookmarks: could not take in bookmarks.json", error);
-  }
   isTakingWaiting = true;
   const waiting = await readWaiting(opened).catch((error: unknown) => {
     logger.error("Bookmarks: could not read the kept changes", error);

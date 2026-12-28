@@ -11,7 +11,6 @@ import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { WINDOW_ID } from "../schemas/window-id";
 import { markChat, purgeChat } from "../test/helpers/chat-marks";
 import { TypedError } from "./errors";
-import { chatFolderName } from "./chat-folder-name";
 import { chatSessions, chatTitle, getChatInfos } from "./chat-info";
 import { ChatWrites } from "./chat-writes";
 import { initializeChat } from "./initialize-chat";
@@ -46,7 +45,6 @@ import {
   readPurgesAgain,
   resolveChat,
   sessionOfChat,
-  withholdChats,
 } from "./record-folders";
 import { workDir } from "./work-dir";
 import { workspacePlaces } from "./workspace-places";
@@ -112,29 +110,6 @@ async function makeChat(name: string, sessionId = SESSION) {
 function relative(dir: string) {
   return path.relative(rootDir, dir).replaceAll(path.sep, "/");
 }
-
-describe("chat folder names", () => {
-  it("names a migrated 1.x task's chat the way a task was named, with a shorter slug", () => {
-    const taken = new Set(["2026-09-24-transcribe-the-new-20"]);
-    expect([
-      chatFolderName({
-        date: new Date(2026, 8, 24),
-        isTaken: (name) => taken.has(name),
-        title: "Transcribe the new 20-minute Just Press Record note",
-      }),
-      chatFolderName({
-        date: new Date(2026, 8, 24),
-        isTaken: () => false,
-        title: "🎧",
-      }),
-    ]).toMatchInlineSnapshot(`
-      [
-        "2026-09-24-transcribe-the-new-20-2",
-        "2026-09-24-chat",
-      ]
-    `);
-  });
-});
 
 describe("record folders", () => {
   it("puts a chat under chats/, and knows no task folder inside one", async () => {
@@ -296,15 +271,18 @@ describe("a chat's own session", () => {
     opened.push(ChatIdSchema.parse("2026-09-25-settings"));
   });
 
-  it("is what a chat still on its chat.db named in settings.json, until it has records", async () => {
+  it("is none for a chat a 2.0 beta left on its chat.db, whose id stays taken", async () => {
     const dir = path.join(rootDir, "chats", "2026-09-25-on-its-database");
     await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "chat.db"), "");
     await fs.writeFile(
       path.join(dir, "settings.json"),
       JSON.stringify({ chatSessionId: OWN }),
     );
 
-    expect(await chatSessionIn(dir)).toBe(OWN);
+    expect(await chatSessionIn(dir)).toBeUndefined();
+    expect(resolveChat("2026-09-25-on-its-database")).toBeUndefined();
+    expect(chatIdTaken("2026-09-25-on-its-database")).toBe(true);
   });
 
   it("is none for a folder holding only a task's log, until the chat's own arrives", async () => {
@@ -417,24 +395,6 @@ describe("the index read before its first use", () => {
     } finally {
       stopRecordArrivals();
     }
-  });
-
-  // A chat a launch left on its database reads as one with nothing in it,
-  // and a message sent there would keep every later launch from converting
-  // it, so nothing can reach it as a chat until it is converted.
-  it("knows no chat in a folder a launch left on its database", async () => {
-    await writeChat(NAME);
-    withholdChats([NAME]);
-    try {
-      await loadChatIndex();
-
-      expect(chatIds()).toEqual([]);
-      expect(resolveChat(NAME)).toBeUndefined();
-    } finally {
-      withholdChats([]);
-    }
-    await loadChatIndex();
-    expect(chatIds()).toEqual([NAME]);
   });
 
   it.runIf(process.platform === "darwin")(

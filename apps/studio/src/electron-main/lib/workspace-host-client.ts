@@ -72,23 +72,23 @@ let hostExpected = false;
  * reaching it (`stopHost`).
  */
 let hostStoppedForGood = false;
-/** Who waits for a run to link or to start; `take` hands them none once no run follows. */
-const runWaiters = new Set<{
-  take: (run: LinkedRun | undefined) => void;
-  until: "linked" | "started";
-}>();
+/** Who waits for a run to start, each handed none once no run follows. */
+const runWaiters = new Set<(run: LinkedRun | undefined) => void>();
 
 /**
- * The run that has linked or started (`until`), once one has: at once
- * where one has, else when one does. Fails with `signal`'s reason where it
+ * The run that has started, once one has: at once where one has, else when
+ * one does. Fails with `signal`'s reason where it
  * aborts first, and with `WorkspaceNotStartedError` after `waitMs` where
  * given, or at once where no run follows (`onHostStoppedForGood`).
  */
-async function whenRun(
-  until: "linked" | "started",
-  { signal, waitMs }: { signal?: AbortSignal; waitMs?: number } = {},
-): Promise<LinkedRun> {
-  const now = currentRun(until);
+async function whenRunStarted({
+  signal,
+  waitMs,
+}: {
+  signal?: AbortSignal;
+  waitMs?: number;
+}): Promise<LinkedRun> {
+  const now = currentRun();
   if (now) {
     return now;
   }
@@ -98,12 +98,11 @@ async function whenRun(
   }
   const reached = await new Promise<LinkedRun | undefined>((resolve) => {
     const settle = (run: LinkedRun | undefined) => {
-      runWaiters.delete(waiter);
+      runWaiters.delete(settle);
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       resolve(run);
     };
-    const waiter = { take: settle, until };
     const onAbort = () => {
       settle(undefined);
     };
@@ -113,7 +112,7 @@ async function whenRun(
         : setTimeout(() => {
             settle(undefined);
           }, waitMs);
-    runWaiters.add(waiter);
+    runWaiters.add(settle);
     signal?.addEventListener("abort", onAbort, { once: true });
   });
   if (reached) {
@@ -121,15 +120,6 @@ async function whenRun(
   }
   signal?.throwIfAborted();
   throw new WorkspaceNotStartedError();
-}
-
-/** Hands `run` to everyone waiting for a run to reach `until`. */
-function wakeRunWaiters(until: "linked" | "started", run: LinkedRun): void {
-  for (const waiter of runWaiters) {
-    if (waiter.until === until) {
-      waiter.take(run);
-    }
-  }
 }
 
 /**
@@ -164,7 +154,7 @@ function clientOfRun(
  * follows.
  */
 const startedRunClient = clientOfRun((signal) =>
-  whenRun("started", {
+  whenRunStarted({
     signal,
     waitMs: hostStartedOnce ? HOST_RUN_WAIT_MS : undefined,
   }),
@@ -181,15 +171,11 @@ function clientOfOneRun(run: LinkedRun): HostClient {
   return client;
 }
 
-/** The linked run's control group, a call made before a run links waiting for one. */
-const linkedRunControl = clientOfRun((signal) => whenRun("linked", { signal }))
-  .internal.control;
-
 /** No run follows: every call waiting for one, and each one after, fails at once. */
 function stopWaitingForRuns(): void {
   hostStoppedForGood = true;
-  for (const waiter of runWaiters) {
-    waiter.take(undefined);
+  for (const take of runWaiters) {
+    take(undefined);
   }
 }
 
@@ -198,9 +184,8 @@ onHostStoppedForGood(stopWaitingForRuns);
 /**
  * Links main to run `run` of the host process over `client`, the
  * connection main's own calls and subscribers use, and posts its first
- * inbox batch (`linkRun`). From here calls through `hostControl()` reach
- * this run; `hostClient()` and `whenHostReady()` reach it once it has
- * started (`noteHostStarted`). Settles, never failing, once the run has
+ * inbox batch (`linkRun`). `hostClient()` and `whenHostReady()` reach it
+ * once it has started (`noteHostStarted`). Settles, never failing, once the run has
  * answered that first batch or posting it failed: a round trip over
  * `client`, after which the run has every port main granted it before.
  */
@@ -210,12 +195,7 @@ export function bindHostRun(link: {
   run: number;
   state: MainState;
 }): Promise<void> {
-  const firstBatch = linkRun(link);
-  const linked = currentRun("linked");
-  if (linked) {
-    wakeRunWaiters("linked", linked);
-  }
-  return firstBatch;
+  return linkRun(link);
 }
 
 /**
@@ -229,7 +209,9 @@ export function noteHostStarted(run: number): void {
     return;
   }
   hostStartedOnce = true;
-  wakeRunWaiters("started", started);
+  for (const take of runWaiters) {
+    take(started);
+  }
   wakeStartWaiters();
   emitHostStarted(run);
 }
@@ -269,7 +251,7 @@ export function hostClient(): HostClient {
  * `LinkClosedError`.
  */
 export function hostClientNow(): HostClient {
-  const started = currentRun("started");
+  const started = currentRun();
   if (!started) {
     throw new WorkspaceNotStartedError();
   }
@@ -286,21 +268,10 @@ export async function startedHost(): Promise<{ client: HostClient }> {
   if (!hostStartedOnce && !hostExpected) {
     throw new WorkspaceNotStartedError();
   }
-  const run = await whenRun("started", {
+  const run = await whenRunStarted({
     waitMs: hostStartedOnce ? HOST_RUN_WAIT_MS : undefined,
   });
   return { client: clientOfOneRun(run) };
-}
-
-/**
- * The host's control group (`internal.control`): starting the workspace and
- * its boot migrations, which answer from before the workspace has started.
- * A call that needs the running workspace before then throws
- * `WorkspaceNotStartedError`. Each call goes to the linked run, waiting for
- * one to link.
- */
-export function hostControl(): HostClient["internal"]["control"] {
-  return linkedRunControl;
 }
 
 /**
@@ -317,9 +288,9 @@ export function runEndedUnder(error: unknown): boolean {
 }
 
 /**
- * Makes `call`, idempotent and through `hostControl()` or `hostClient()`,
- * and once more where the run it reached ended under it (`runEndedUnder`),
- * which then reaches the next run to link or to start.
+ * Makes `call`, idempotent and through `hostClient()`, and once more where
+ * the run it reached ended under it (`runEndedUnder`), which then reaches
+ * the next run to start.
  */
 export async function againOnNextRun<T>(call: () => Promise<T>): Promise<T> {
   try {
@@ -330,34 +301,6 @@ export async function againOnNextRun<T>(call: () => Promise<T>): Promise<T> {
     }
     return call();
   }
-}
-
-/** The chat folders main last asked the workspace to keep out of its chat list. */
-let withheld: string[] = [];
-
-/**
- * Keeps the chat folders named out of the workspace's chat list, as the
- * launch's upgrades ask (`bootMigrations.withholdChats`). A run of the host
- * process holds them in its memory alone, so they are kept here too, for
- * each run after the first to be told before its start (`withheldChats`).
- */
-export function withholdChats(folders: string[]): Promise<void> {
-  withheld = folders;
-  return hostControl().bootMigrations.withholdChats({ folders });
-}
-
-/**
- * Keeps the chat folders named out of the chat list of the runs to come,
- * each told them before its start, without asking a run now: for when the
- * run the launch's upgrades asked ended under them.
- */
-export function withholdChatsFromNextRuns(folders: string[]): void {
-  withheld = folders;
-}
-
-/** The chat folders the workspace keeps out of its chat list, as main last asked (`withholdChats`). */
-export function withheldChats(): string[] {
-  return withheld;
 }
 
 /**
@@ -382,7 +325,7 @@ export async function whenHostReady(): Promise<{
   run: number;
 }> {
   for (;;) {
-    const started = currentRun("started");
+    const started = currentRun();
     if (started) {
       return { client: clientOfOneRun(started), run: started.run };
     }

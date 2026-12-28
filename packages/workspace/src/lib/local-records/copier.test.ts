@@ -265,29 +265,6 @@ describe("the copier, through main's client", () => {
     );
   });
 
-  it("moves what an earlier build set aside in the workspace into the machine folder", async () => {
-    write(dataDir(".pre-chats", "task-records", "chat_a", "task.db"), "a");
-    write(dataDir(".pre-chats", "empty-tasks", "t", "settings.json"), "{}");
-    const evicted = dataDir(".pre-chats", "empty-tasks", "t", "settings.json");
-    const moved = path.join(
-      machineDir(),
-      "1.x-upgrade-leftovers",
-      "task-records",
-      "chat_a",
-      "task.db",
-    );
-    copierAndClient().evicted.add(evicted);
-
-    await vi.waitFor(() => {
-      expect(fs.existsSync(moved)).toBe(true);
-    });
-    expect(read(moved)).toBe("a");
-    await vi.waitFor(() => {
-      expect(fs.existsSync(dataDir(".pre-chats", "task-records"))).toBe(false);
-    });
-    expect(fs.existsSync(evicted)).toBe(true);
-  });
-
   it("tells main of each device's log it took into a chat already here", async () => {
     const theirs = `${sessionId(1)}.${DEVICE_B}.jsonl`;
     write(path.join(local().chatsDir, CHAT, theirs), logLine(0));

@@ -108,7 +108,6 @@ function hostCopierOverMain() {
   const services: Partial<MainServices> = {
     copier: copierServiceOf(() => client),
     hostSetup: notServedYetGroup("services.hostSetup"),
-    layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),

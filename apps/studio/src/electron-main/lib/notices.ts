@@ -336,16 +336,13 @@ export async function listNotices(now = Date.now()): Promise<BellNotice[]> {
   if (chatsStoppedAt) {
     all.push(chatsStoppedNotice(chatsStoppedAt));
   }
-  const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
+  const { diskLow, startedOver } = getNoticesStore().store;
   if (diskLow) {
     all.push(
       diskLow.full === undefined
         ? diskLowNotice(diskLow)
         : diskFullNotice(diskLow.full.at),
     );
-  }
-  if (chatsLeftBehind) {
-    all.push(chatsLeftBehindNotice(chatsLeftBehind));
   }
   if (startedOver) {
     all.push(startedOverNotice(startedOver));
@@ -629,35 +626,6 @@ function browserSandboxOffNotice(): Omit<BellNotice, "seen"> {
 }
 
 /**
- * The notice for chats the conversion left on their database, which stay out
- * of the list until a later launch brings them over. The app makes it itself.
- *
- * It says how many rather than which: a chat's title comes from its records,
- * and a chat with none has only its id, which says nothing to anyone.
- * Its id carries the count and when, so a chat that is left behind after the
- * person dismissed the last notice is a notice of its own.
- */
-function chatsLeftBehindNotice({
-  at,
-  count,
-}: NonNullable<NoticesStore["chatsLeftBehind"]>): Omit<BellNotice, "seen"> {
-  return {
-    body:
-      count > 1
-        ? `${count.toString()} chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`
-        : `One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`,
-    id: `chats-left-behind-${count.toString()}-${at}`,
-    kind: "announcement",
-    publishedAt: new Date(at).toISOString(),
-    severity: "important",
-    title:
-      count > 1
-        ? "Some chats couldn’t be upgraded"
-        : "One chat couldn’t be upgraded",
-  };
-}
-
-/**
  * The notice for a workspace folder a launch found with no `.instrument/` in
  * it, which started as a new workspace there. Its id carries when, so a
  * later one is new rather than already dismissed.
@@ -776,27 +744,6 @@ export function noteDiskSpace(
 /** Records that the launch opened `dir` with no `.instrument/` in it. */
 export function noteStartedOver(dir: string): void {
   getNoticesStore().set("startedOver", { at: Date.now(), path: dir });
-}
-
-/**
- * Records how many chats the conversion left on their database, or clears the
- * record when it left none.
- *
- * Writing the same count again changes nothing, so a launch that leaves the
- * same chats behind does not remake a notice the person dismissed.
- */
-export function noteChatsLeftBehind(count: number): void {
-  const held = getNoticesStore().store.chatsLeftBehind;
-  if (count <= 0) {
-    if (held) {
-      getNoticesStore().delete("chatsLeftBehind");
-    }
-    return;
-  }
-  if (held?.count === count) {
-    return;
-  }
-  getNoticesStore().set("chatsLeftBehind", { at: Date.now(), count });
 }
 
 /**

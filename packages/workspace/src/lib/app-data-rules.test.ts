@@ -155,7 +155,7 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     `${paths.homeData}/other.json`,
     `${workspace}/.instrument/workspace.json`,
     `${workspace}/.instrument/preferences.json`,
-    `${data.skillsDir}/mine/SKILL.md`,
+    `${workspace}/.instrument/skills/mine/SKILL.md`,
     `${workspace}/Skills/mine/SKILL.md`,
     `${workspace}/.instrument/apps/linear/app.json`,
     `${workspaceMachine}/keys/x`,
@@ -423,7 +423,7 @@ function reachTable(p: Paths) {
     [
       "where an older build hid the skills",
       "write",
-      `${p.data.skillsDir}/mine/SKILL.md`,
+      `${p.workspace}/.instrument/skills/mine/SKILL.md`,
       "never",
     ],
     [

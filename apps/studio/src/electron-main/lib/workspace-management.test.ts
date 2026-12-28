@@ -5,7 +5,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { startLiveProcess } from "../../tests/live-process";
-import { workspaceSettingsDirOf } from "./settings-migration";
 import {
   createWorkspace,
   keysDirOf,
@@ -25,8 +24,7 @@ import {
   type ResolvedWorkspace,
   updateRegistry,
   writeWorkspaceIdentity,
-  WORKSPACE_FORMAT_VERSION,
-  WORKSPACE_LAYOUT_VERSION,
+  NEW_WORKSPACE_MARKS,
 } from "@instrument-org/workspace/launch";
 
 let userDataDir: string;
@@ -79,15 +77,11 @@ describe("createWorkspace", () => {
         ),
       ),
     ).toEqual({ developerMode: true });
-    // Already in the current format and layout, so no sweep ever runs on
-    // it, with an id of its own and a machine folder, named by its local
+    // With every mark of this shape, so no build that converts older ones
+    // finds anything to do on it, with an id of its own and a machine folder, named by its local
     // id, holding nothing but whose it is.
     const identity = readWorkspaceIdentity(dir);
-    expect(identity.formatVersion).toBe(WORKSPACE_FORMAT_VERSION);
-    expect(identity).toMatchObject({
-      layoutVersion: WORKSPACE_LAYOUT_VERSION,
-      legacyProjectsMigrated: true,
-    });
+    expect(identity).toMatchObject(NEW_WORKSPACE_MARKS);
     expect(identity.id).toMatch(/^[\dA-Z]{26}$/);
     expect(machineDirOf(created)).toBe(
       path.join(userDataDir, "machine", "byok-only"),
@@ -259,7 +253,7 @@ describe("listWorkspaces", () => {
 });
 
 describe("where a workspace's own data is", () => {
-  it("finds the sign-ins in the machine folder, or the settings folder of one not yet moved", () => {
+  it("finds the sign-ins in the machine folder, and none of a workspace this computer has not opened", () => {
     const moved = createWorkspace({
       color: "gray",
       copySignInsFrom: null,
@@ -270,9 +264,7 @@ describe("where a workspace's own data is", () => {
     expect(keysDirOf(userDataDir, moved)).toBe(
       path.join(machineDirOf(moved), "keys"),
     );
-    expect(keysDirOf(userDataDir, resolved)).toBe(
-      workspaceSettingsDirOf(resolved.path),
-    );
+    expect(keysDirOf(userDataDir, resolved)).toBeUndefined();
   });
 
   it("reports a workspace another process holds open by its machine folder's mark", () => {

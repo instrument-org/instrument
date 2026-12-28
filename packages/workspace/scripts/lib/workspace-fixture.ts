@@ -63,14 +63,6 @@ const FixtureFolderSchema = z.object({
     .regex(/^(?!\.{1,2}$)[^/\\]+$/, "A mount is one folder name"),
 });
 
-// A task no chat owns: what a 1.x build made, and so what boot adopts into a
-// chat of its own. Kept for exercising that migration; a task that stands for
-// what the app makes today belongs under a chat.
-const FixtureTaskSchema = FixtureChatTaskSchema.omit({ folders: true }).extend({
-  // A 1.x pin, which the migration turns into a starred chat.
-  pinned: z.boolean().default(false),
-});
-
 // A chat and the tasks it started, each with its own recorded transcript. The
 // tasks are seeded inside the chat, the way the chat's agent would have made
 // them, and the chat's transcript names them by their keys.
@@ -101,39 +93,32 @@ const FixtureSettingsSchema = z
   .record(StoreNameSchema, z.record(z.string(), z.unknown()))
   .default({});
 
-const FixtureManifestSchema = z
-  .object({
-    chats: FixtureChatSchema.array().default([]),
-    description: z.string().trim().min(1),
-    settings: FixtureSettingsSchema,
-    tasks: FixtureTaskSchema.array().default([]),
-  })
-  .refine((manifest) => manifest.chats.length + manifest.tasks.length > 0, {
-    message: "A fixture declares at least one chat or task",
-  });
+const FixtureManifestSchema = z.object({
+  chats: FixtureChatSchema.array().min(1),
+  description: z.string().trim().min(1),
+  settings: FixtureSettingsSchema,
+});
 
 export type FixtureChat = z.output<typeof FixtureChatSchema>;
 export type FixtureChatTask = z.output<typeof FixtureChatTaskSchema>;
-export type FixtureTask = z.output<typeof FixtureTaskSchema>;
 
 export interface WorkspaceFixture {
   chats: {
     chat: FixtureChat;
     folders: { files: { from: string; to: string }[]; mount: string }[];
     session: Session.WithMessagesAndParts;
-    tasks: LoadedTask<FixtureChatTask>[];
+    tasks: LoadedTask[];
   }[];
   description: string;
   dir: string;
   name: string;
   settings: Record<string, Record<string, unknown>>;
-  tasks: LoadedTask<FixtureTask>[];
 }
 
-interface LoadedTask<T> {
+interface LoadedTask {
   files: { from: string; to: string }[];
   session: Session.WithMessagesAndParts;
-  task: T;
+  task: FixtureChatTask;
 }
 
 /** Where a chat's transcript is recorded to and read from. */
@@ -149,28 +134,26 @@ export function fixtureChatSessionPath(fixtureName: string, chatKey: string) {
 
 /** Every chat and task key a fixture seeds, which are its folder names. */
 export function fixtureKeys(fixture: WorkspaceFixture): string[] {
-  return [
-    ...fixture.tasks.map(({ task }) => task.key),
-    ...fixture.chats.flatMap(({ chat, tasks }) => [
-      chat.key,
-      ...tasks.map(({ task }) => task.key),
-    ]),
-  ];
+  return fixture.chats.flatMap(({ chat, tasks }) => [
+    chat.key,
+    ...tasks.map(({ task }) => task.key),
+  ]);
 }
 
 /**
  * Where `record-fixture-session` writes a task's transcript, and
- * `loadWorkspaceFixture` reads it: under its chat when it has one.
+ * `loadWorkspaceFixture` reads it: under its chat.
  */
 export function fixtureSessionPath(
   fixtureName: string,
   taskKey: string,
-  chatKey?: string,
+  chatKey: string,
 ) {
   return path.join(
     FIXTURES_DIR,
     fixtureName,
-    ...(chatKey ? ["chats", chatKey] : []),
+    "chats",
+    chatKey,
     "tasks",
     taskKey,
     SESSION_FILE_NAME,
@@ -212,32 +195,24 @@ export async function loadWorkspaceFixture(
   // One namespace: a chat and a task are both folders the record index
   // addresses by name.
   const keys = new Set<string>();
-  for (const key of [
-    ...manifest.tasks.map((task) => task.key),
-    ...manifest.chats.flatMap((chat) => [
-      chat.key,
-      ...chat.tasks.map((task) => task.key),
-    ]),
-  ]) {
+  for (const key of manifest.chats.flatMap((chat) => [
+    chat.key,
+    ...chat.tasks.map((task) => task.key),
+  ])) {
     if (keys.has(key)) {
       throw new Error(`${manifestPath} declares "${key}" twice`);
     }
     keys.add(key);
   }
 
-  const loadTask = async <T extends FixtureChatTask | FixtureTask>(
-    task: T,
+  const loadTask = async (
+    task: FixtureChatTask,
     chatDir: string,
-  ): Promise<LoadedTask<T>> => ({
+  ): Promise<LoadedTask> => ({
     files: await resolveTaskFiles({ dir: chatDir, task }),
     session: await readFixtureSession(path.join(chatDir, SESSION_FILE_NAME)),
     task,
   });
-
-  const tasks = [];
-  for (const task of manifest.tasks) {
-    tasks.push(await loadTask(task, path.join(dir, "tasks", task.key)));
-  }
 
   const chats = [];
   for (const chat of manifest.chats) {
@@ -279,7 +254,6 @@ export async function loadWorkspaceFixture(
     dir,
     name,
     settings: manifest.settings,
-    tasks,
   };
 }
 

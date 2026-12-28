@@ -55,9 +55,8 @@ import { ownWayId, splitWay, waySlug, wayTakes } from "./app-ways";
  *
  * The slug is the app's identity, since the credential store and the
  * connection record are keyed by it. Nothing writes an app but the
- * `instrument app` command, the Apps page, the launch that takes in the
- * folders earlier builds kept, and a Grok plan sign-in, which sets up X
- * where no app is on its site (`grokPlanSignedInHere`).
+ * `instrument app` command, the Apps page and a Grok plan sign-in, which sets
+ * up X where no app is on its site (`grokPlanSignedInHere`).
  *
  * A new app starts in this computer's own store (`localAppsStore`), of the
  * same shape and never synced, and moves to the workspace's once it

@@ -9,7 +9,6 @@ import {
   rewriteStoredPaths,
 } from "../rewrite-stored-paths";
 import { removeFolderLeftEmpty } from "../system-clutter";
-import { type DraftsMigration } from "./migrate";
 import { isDraftFileName } from "./draft-file";
 import { draftsFolderDir } from "./draft-folder";
 
@@ -18,6 +17,14 @@ import { draftsFolderDir } from "./draft-folder";
  * Spelled out: it is a name from builds before, and nothing writes there now.
  */
 const TOP_LEVEL_DRAFTS_FOLDER_NAME = "Drafts";
+
+/** What moving the drafts in came to, for the launch's log. */
+interface DraftsMovedIn {
+  /** A line per thing done. */
+  done: string[];
+  /** Each draft folder left where it was, with why. */
+  left: { reason: string; where: string }[];
+}
 
 /**
  * Moves every draft folder (one holding a `DRAFT*.md`) in a top-level
@@ -42,8 +49,8 @@ export function moveTopLevelDrafts({
 }: {
   machineDir: string;
   rootDir: string;
-}): DraftsMigration {
-  const moved: DraftsMigration = { done: [], left: [] };
+}): DraftsMovedIn {
+  const moved: DraftsMovedIn = { done: [], left: [] };
   const from = path.join(rootDir, TOP_LEVEL_DRAFTS_FOLDER_NAME);
   let folders: string[];
   try {

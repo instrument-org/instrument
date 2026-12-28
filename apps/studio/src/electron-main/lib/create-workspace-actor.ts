@@ -29,10 +29,8 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { is } from "@electron-toolkit/utils";
 import { type DeviceId } from "@instrument-org/workspace/device";
 import { STOP_AGENTS_FOR_QUIT_MS } from "@instrument-org/workspace/programs";
-import {
-  upgradeWorkspace,
-  upgradeWorkspaceStores,
-} from "@instrument-org/workspace/upgrade";
+import { isOldShape } from "@instrument-org/workspace/launch";
+import { upgradeWorkspace } from "@instrument-org/workspace/upgrade";
 import { installFileChecks } from "@instrument-org/workspace/workspace-files";
 import { installReporter } from "@instrument-org/workspace/workspace-host-main";
 import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
@@ -40,7 +38,7 @@ import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
 import { fromPromise } from "xstate";
 
-import { getBrowserViewManager, moveOpenPages } from "../browser-view/manager";
+import { getBrowserViewManager } from "../browser-view/manager";
 import { CLOUD_FILE_CHECKS } from "./dataless";
 import { isRefusedFile } from "./refused-files";
 import { requestDownload } from "./mac-native";
@@ -54,9 +52,9 @@ import { isDictationInProgress } from "./dictation-in-progress";
 import { flushLog, logger } from "./electron-logger";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import {
-  launchStoreUpgrades,
   launchUpgrades,
-  leaveUpgradesToNextLaunch,
+  moveDraftsIn,
+  noteLaunchStartedOver,
 } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
@@ -99,7 +97,6 @@ import { startBackgroundWork } from "./start-background-work";
 import { postToHost } from "./tell-host";
 import {
   againOnNextRun,
-  runEndedUnder,
   expectHostRuns,
   hostClientNow,
   stopHost,
@@ -122,14 +119,7 @@ const QUIT_LOG_FLUSH_MS = ms("500 ms");
  */
 let hostProcess: ReturnType<typeof startHostProcess> | undefined;
 
-/**
- * Whether the launch's upgrades were made in the host process running now,
- * whose runs may then start (`startRuns`): not yet for a host started
- * afresh.
- */
-let upgraded = false;
-
-/** What the workspace's start set up in main once the upgrades were done, once for the app's run. */
+/** What the workspace's start set up in main, once for the app's run. */
 let opened:
   | {
       recordsCopier: ReturnType<typeof startRecordsCopier>;
@@ -138,87 +128,58 @@ let opened:
   | undefined;
 
 /**
- * Starts the workspace in its host process: forks the host, runs the
- * launch's upgrades in it, then starts main's records copier and lets the
- * host's first run start. Answers once the copier is up, with `started`,
- * which settles with whether a run of the host started, without waiting
- * for it: main serves the windows its routes once the upgrades are done,
- * and its calls to the host wait for the run (`expectHostRuns`). Asked
- * again after a start that failed, it does again only what that start
- * left undone: the upgrades where they failed, and a host started afresh,
- * its upgrades made again, where the last one stopped for good.
+ * Starts the workspace in its host process: forks the host, moves in the
+ * drafts another build left at the top level, then starts main's records
+ * copier and lets the host's first run start, in which the launch's upgrades
+ * are made in the background. Answers once the copier is up, with `started`,
+ * which settles with whether a run of the host started, without waiting for
+ * it: main serves the windows its routes meanwhile, and its calls to the
+ * host wait for the run (`expectHostRuns`). Asked again after a start that
+ * failed, it does again only what that start left undone, with a host
+ * started afresh where the last one stopped for good.
+ *
+ * A workspace as 1.x or a 2.0 beta left it (`isOldShape`) is opened with
+ * none of what changes a folder at launch: no drafts moved in, no upgrades
+ * and no Getting started, whose project would go in `Projects/`, a name a
+ * disk that ignores case also gives a 1.x `projects/`.
  */
 export async function createWorkspaceActor(deviceId: DeviceId) {
   const rootDir = getWorkspaceFolder();
 
-  // The layout upgrade runs only on a workspace in the app's own data
-  // (`upgradeWorkspace`), which is also the only one that ever held 1.x
-  // tasks.
+  // Only the app's own data ever held 1.x tasks.
   const inAppData = workspaceInAppData();
   const startValues = () => appStartValues({ deviceId, inAppData, rootDir });
-  // The workspace's own process, forked before the launch's upgrades, whose
-  // boot migrations run in it.
   const startedAfresh =
     hostProcess !== undefined && workspaceProcessStoppedAt() !== undefined;
   hostProcess ??= startHostProcess({ startValues });
   if (startedAfresh) {
     startHostProcessAfresh(hostProcess);
-    upgraded = false;
   }
   const { runs, supervisor: workspaceHost } = hostProcess;
-  // Before the upgrades, which a quit may stop, asking about one with work: a
-  // step that never answers holds nothing but the quit's own question.
+  // As soon as there is a host to stop, so a quit asked from here on goes
+  // through it.
   if (!workspaceQuitIsHandled()) {
     handleWorkspaceQuit(workspaceHost);
   }
-  if (opened && upgraded) {
+  if (opened && !startedAfresh) {
     return opened;
   }
-  try {
-    // Each step is idempotent, so a run that ends under one costs only the
-    // upgrades made again on the next run, and a quit during them only the
-    // upgrades made again on the next launch, or now where it is taken back.
-    await againOnceQuitWithdrawn((quitUnderWay) =>
-      timeBootStep("upgradeWorkspace", () =>
-        againOnNextRun(() =>
-          upgradeWorkspace({
-            ...launchUpgrades(deviceId, rootDir, moveOpenPages),
-            inAppData,
-            quitUnderWay,
-          }),
-        ),
-      ),
-    );
-  } catch (error) {
-    // The host process stopped for good before the upgrades were done: the
-    // app opens without the workspace, and Help says Instrument needs to
-    // restart. A second run ending under them leaves them to the next
-    // launch, with the chats still on their databases kept out of the list,
-    // rather than keeping the workspace from opening.
-    const secondRunEnded = runEndedUnder(error);
-    if (workspaceProcessStoppedAt() === undefined && !secondRunEnded) {
-      throw error;
-    }
-    if (secondRunEnded) {
-      captureServerException(error);
-      await leaveUpgradesToNextLaunch({ deviceId, rootDir });
-    }
-    logger.warn(
-      "The launch's upgrades stopped with the workspace process",
-      error,
-    );
-  }
-  // Nothing of the start after the upgrades is set going under a quit's
-  // teardown. One taken back (an update that could not be installed) lets
-  // the start go on.
+  // Nothing of the start from here on is set going under a quit's teardown.
+  // One taken back (an update that could not be installed) lets the start go
+  // on.
   await whenNoQuitUnderWay();
-  upgraded = true;
   if (opened) {
     // Main's side is up already, so the fresh host's first run starts at once.
     const started = timeBootStep("startHostRuns", () => runs.startRuns());
     startBackgroundWork(started);
     opened = { ...opened, started };
     return opened;
+  }
+
+  noteLaunchStartedOver();
+  const leftAlone = isOldShape(rootDir);
+  if (!leftAlone) {
+    moveDraftsIn(rootDir);
   }
 
   // Before anything opens a chat or a synced store: the workspace's records
@@ -233,25 +194,21 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // Its first run starts once main's records copier and place are set,
   // which the workspace reaches through main.
   const started = timeBootStep("startHostRuns", () => runs.startRuns());
-  // In the background, once the copier has looked: the upgrades that write
-  // the synced stores, against the local copy, which a quit asks about while
-  // one with work runs, made again on the next run where one ends under
-  // them.
-  void recordsCopier
-    .lookedOnce()
-    .then(() =>
-      againOnceQuitWithdrawn((quitUnderWay) =>
-        againOnNextRun(() =>
-          upgradeWorkspaceStores({
-            ...launchStoreUpgrades(deviceId, rootDir),
-            quitUnderWay,
-            records: recordsCopier,
-          }),
-        ),
+  if (!leftAlone) {
+    // In the background: they wait for the copier's first look, and a quit
+    // asks about one with work while it runs. Each step is idempotent, so a
+    // run that ends under one has them made again on the next, and a quit
+    // taken back has them made again now.
+    void againOnceQuitWithdrawn((quitUnderWay) =>
+      againOnNextRun(() =>
+        upgradeWorkspace({
+          ...launchUpgrades(deviceId, rootDir, recordsCopier),
+          quitUnderWay,
+        }),
       ),
-    )
-    .catch(captureServerException);
-  startGettingStarted({ device: deviceId, records: recordsCopier });
+    ).catch(captureServerException);
+    startGettingStarted({ device: deviceId, records: recordsCopier });
+  }
   recordInstalledUpdate();
   // What another device writes is looked for by the workspace whenever a
   // window comes forward and every minute while one is in front.
@@ -281,7 +238,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
 /**
  * Sets up the workspace's own quit, once for the app's run, as the start
- * forks its host and before the launch's upgrades: the quit's questions,
+ * forks its host: the quit's questions,
  * the one over main's list of reasons (`confirmQuit`) among them, with
  * this module's readers of what the workspace, the downloads and the
  * schedules would lose added to it, then Keep running and the teardown,
@@ -383,8 +340,8 @@ function handleWorkspaceQuit(
     // launch's copier sends what this one had not, so the copier gets a
     // moment to send what was just written, this device's last tab groups
     // and closed status among it, and is then ended: a write the sync
-    // service holds up never holds up the quit. Before the upgrades are
-    // done there is no copier yet, and nothing for it to send.
+    // service holds up never holds up the quit. Before the start has made
+    // a copier there is nothing for it to send.
     sendRecords: async () => {
       if (opened) {
         await sendRecordsAndStop(
@@ -591,7 +548,7 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
 /**
  * Starts the host process afresh once it stopped for good, for a start of
  * the workspace asked for again: main's calls to it and its runs' service
- * wait for the next run, which starts once the upgrades are made in it.
+ * wait for the next run.
  * The process that stopped has ended, so the new one is the only writer.
  */
 function startHostProcessAfresh(

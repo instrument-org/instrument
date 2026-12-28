@@ -118,8 +118,8 @@ export function updateProjectFoldersSync(
 }
 
 /**
- * Every project's folder paths rewritten by `where`, for a migration that
- * moved folders. Answers how many paths moved; the file is left alone when
+ * Every project's folder paths rewritten by `where`, for what moved
+ * folders. Answers how many paths moved; the file is left alone when
  * none did.
  */
 export function rewriteProjectFolderPathsSync(

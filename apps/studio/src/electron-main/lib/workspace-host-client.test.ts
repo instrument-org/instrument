@@ -66,11 +66,6 @@ function hostRun(run: number) {
     {
       internal: {
         chats: { listProjects: os.handler(() => `run ${run}`) },
-        control: {
-          bootMigrations: {
-            withholdChats: os.handler(() => `run ${run}`),
-          },
-        },
         inbox: {
           post: os.input(type<InboxBatch>()).handler(({ input }) => {
             batches.push(input);
@@ -245,13 +240,10 @@ describe("main's link to each run of the host process", () => {
     );
   });
 
-  it("reaches a run's control group once it links, and its workspace once it has started", async () => {
+  it("reaches a run once it has started, not once it links", async () => {
     const host = await freshClient();
 
     expect(() => host.hostClient()).toThrow(host.WorkspaceNotStartedError);
-    const migrating = host.hostControl().bootMigrations.withholdChats({
-      folders: [],
-    });
     let ready: HostClient | undefined;
     void host.whenHostReady().then(({ client }) => {
       ready = client;
@@ -259,10 +251,9 @@ describe("main's link to each run of the host process", () => {
 
     const first = hostRun(1);
     void host.bindHostRun(first.bind);
-    expect(await migrating).toBe("run 1");
+    await settle();
     // Linked but not started: the workspace is not there yet.
     expect(() => host.hostClient()).toThrow(host.WorkspaceNotStartedError);
-    await settle();
     expect(ready).toBe(undefined);
 
     host.noteHostStarted(1);
@@ -380,13 +371,9 @@ describe("main's link to each run of the host process", () => {
     first.end();
     await settle();
     const waiting = host.hostClient().internal.chats.listProjects();
-    const linking = host.hostControl().bootMigrations.withholdChats({
-      folders: [],
-    });
 
     host.emitHostStoppedForGood();
     await expect(waiting).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
-    await expect(linking).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
     await expect(
       host.hostClient().internal.chats.listProjects(),
     ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
@@ -429,7 +416,7 @@ describe("main's link to each run of the host process", () => {
     await settle();
     expect(failed).toBeInstanceOf(host.WorkspaceNotStartedError);
     await expect(
-      host.hostControl().bootMigrations.withholdChats({ folders: [] }),
+      host.hostClient().internal.chats.listProjects(),
     ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
   });
 

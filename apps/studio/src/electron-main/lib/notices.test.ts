@@ -752,63 +752,6 @@ describe("notices", () => {
     });
   });
 
-  describe("chats the conversion left on their database", () => {
-    it("says how many are still to come over, and that they are safe", async () => {
-      const notices = await load();
-      notices.noteChatsLeftBehind(1);
-
-      expect(await notices.listNotices()).toMatchObject([
-        {
-          body: "One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
-          severity: "important",
-          title: "One chat couldn’t be upgraded",
-        },
-      ]);
-
-      notices.noteChatsLeftBehind(3);
-
-      expect(await notices.listNotices()).toMatchObject([
-        {
-          body: "3 chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
-          title: "Some chats couldn’t be upgraded",
-        },
-      ]);
-    });
-
-    it("goes once a launch brings them over", async () => {
-      const notices = await load();
-      notices.noteChatsLeftBehind(2);
-      notices.noteChatsLeftBehind(0);
-
-      expect(await notices.listNotices()).toEqual([]);
-    });
-
-    // The conversion runs at every launch, so the same chats left behind
-    // must not raise the notice the person has already dismissed.
-    it("stays dismissed while the same chats are left behind", async () => {
-      const notices = await load();
-      notices.noteChatsLeftBehind(2);
-      notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
-
-      notices.noteChatsLeftBehind(2);
-
-      expect(await notices.listNotices()).toEqual([]);
-    });
-
-    // A chat that converts while another is left behind is news: the count
-    // is what the person reads, so a new count is a notice of its own.
-    it("comes back for a different number of them", async () => {
-      const notices = await load();
-      notices.noteChatsLeftBehind(2);
-      notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
-
-      notices.noteChatsLeftBehind(1);
-
-      expect(await notices.listNotices()).toMatchObject([
-        { title: "One chat couldn’t be upgraded" },
-      ]);
-    });
-  });
   describe("accounts signed out without the person asking", () => {
     /** The workspace says new chats run on the Claude account. */
     const newChatsRunOnClaude = async () => {

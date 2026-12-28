@@ -9,6 +9,7 @@ export {
   type ShellPortGrant,
   type ToWorker,
 } from "../lib/bash-worker/protocol";
+export { installReporter } from "../lib/reporter";
 export { rowBeingAnswered } from "../lib/workspace-host/crossing";
 export { stampInboxSeq } from "../lib/workspace-host/inbox-barrier";
 export { serveMain } from "../lib/workspace-host/main-contract/serve-main";

@@ -34,6 +34,7 @@ import {
   upgradeWorkspaceStores,
 } from "@instrument-org/workspace/upgrade";
 import { installFileChecks } from "@instrument-org/workspace/workspace-files";
+import { installReporter } from "@instrument-org/workspace/workspace-host-main";
 import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
@@ -48,7 +49,7 @@ import { followPrivateChats } from "./private-chats-from-host";
 import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
 import { timeBootStep } from "./boot-timing";
-import { captureServerException } from "./capture-server-exception";
+import { captureFor, captureServerException } from "./capture-server-exception";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { flushLog, logger } from "./electron-logger";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
@@ -547,6 +548,8 @@ function handleWorkspaceQuit(
  * windows' ports to it.
  */
 function startHostProcess({ startValues }: { startValues: () => StartValues }) {
+  // Where the errors of the workspace package's code that main runs go.
+  installReporter(captureFor("workspace"));
   // For what main reads itself of the person's files, its drafts.
   installFileChecks({
     ...CLOUD_FILE_CHECKS,

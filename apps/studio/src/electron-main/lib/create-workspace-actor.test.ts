@@ -1,17 +1,25 @@
 import { DeviceIdSchema } from "@instrument-org/workspace/device";
-import { beforeEach, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 /*
- * What a quit approved during the launch's upgrades, and then taken back,
- * leaves of the workspace's start. The quit is the start's own; the host,
+ * What the workspace's start leaves in main: where the package's own code
+ * run there reports its errors, and what a quit approved during the launch's
+ * upgrades, and then taken back, leaves of the start. The quit is the start's own; the host,
  * the upgrades and most of what the start sets up in main are stood in for.
  */
 
-const { startRuns, upgradeWorkspace } = vi.hoisted(() => ({
-  startRuns: vi.fn(() => Promise.resolve(false)),
-  upgradeWorkspace:
-    vi.fn<(launch: { quitUnderWay: () => boolean }) => Promise<void>>(),
-}));
+const { requestDownload, reported, startRuns, upgradeWorkspace } = vi.hoisted(
+  () => ({
+    reported: vi.fn(),
+    requestDownload: vi.fn<(file: string) => Promise<void>>(),
+    startRuns: vi.fn(() => Promise.resolve(false)),
+    upgradeWorkspace:
+      vi.fn<(launch: { quitUnderWay: () => boolean }) => Promise<void>>(),
+  }),
+);
 
 vi.mock("@instrument-org/workspace/upgrade", () => ({
   upgradeWorkspace,
@@ -39,6 +47,11 @@ vi.mock("./upgrade-workspace", () => ({
 vi.mock("./records-copier", () => ({
   startRecordsCopier: () => ({ lookedOnce: () => Promise.resolve() }),
 }));
+vi.mock("./capture-server-exception", () => ({
+  captureFor: () => reported,
+  captureServerException: reported,
+}));
+vi.mock("./mac-native", () => ({ requestDownload }));
 vi.mock("./electron-logger", () => {
   const log = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
   return {
@@ -116,3 +129,24 @@ it.each([
     expect(startRuns).toHaveBeenCalledOnce();
   },
 );
+
+it("reports a cloud file main asked for that could not be downloaded", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "main-files-"));
+  onTestFinished(() => {
+    fs.rmSync(folder, { recursive: true });
+  });
+  const draft = path.join(folder, "DRAFT.md");
+  fs.writeFileSync(draft, "Plan the trip");
+  const failure = new Error("The download could not start");
+  requestDownload.mockRejectedValue(failure);
+  upgradeWorkspace.mockResolvedValue(undefined);
+  const { start } = await launch();
+  await start();
+
+  const { askForDownload } =
+    await import("@instrument-org/workspace/workspace-files");
+  askForDownload(draft);
+  await settled();
+
+  expect(reported).toHaveBeenCalledWith(failure);
+});

@@ -9,9 +9,6 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { type Client } from "@orpc/client";
 import { os, type } from "@orpc/server";
-import fs from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import path from "node:path";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -28,27 +25,12 @@ const fullState = {
 
 // As themselves, but loaded once for the whole file: a mocked module is kept
 // across `vi.resetModules`, and the package adds a listener to the process
-// each time it loads. The file reads share the one the package loaded.
-vi.mock("@instrument-org/workspace/apps", async (original) => ({
-  ...(await original<typeof import("@instrument-org/workspace/apps")>()),
-}));
-vi.mock("@instrument-org/workspace/launch", async (original) => ({
-  ...(await original<typeof import("@instrument-org/workspace/launch")>()),
-}));
-vi.mock("@instrument-org/workspace/permissions", async (original) => ({
-  ...(await original<typeof import("@instrument-org/workspace/permissions")>()),
-}));
+// each time it loads.
 vi.mock("@instrument-org/workspace/workspace-host-main", async (original) => ({
   ...(await original<
     typeof import("@instrument-org/workspace/workspace-host-main")
   >()),
 }));
-vi.mock(
-  import("@instrument-org/workspace/workspace-files"),
-  async (original) => ({
-    ...(await original()),
-  }),
-);
 
 vi.mock("./capture-server-exception", () => ({
   captureServerException: vi.fn(),
@@ -70,15 +52,11 @@ vi.mock("./main-thread-stalls", () => ({
 }));
 
 const ports: MessagePort[] = [];
-const folders: string[] = [];
 
 afterEach(() => {
   vi.useRealTimers();
   for (const port of ports.splice(0)) {
     port.close();
-  }
-  for (const folder of folders.splice(0)) {
-    fs.rmSync(folder, { force: true, recursive: true });
   }
 });
 
@@ -89,31 +67,13 @@ async function settle(): Promise<void> {
   }
 }
 
-/** Main's side of the host process afresh, using it, with the host client and the workspace package it shares. */
-async function freshMain(
-  input: Parameters<
-    typeof import("./workspace-host-process").prepareMainForHostProcess
-  >[0] = {},
-) {
+/** Main's side of the host process afresh, with the host client it shares. */
+async function freshMain() {
   vi.resetModules();
   const served = await import("./workspace-host-process");
   const client = await import("./workspace-host-client");
   const { isHostRunStarted } = await import("./tell-host");
-  const { listApps } = await import("@instrument-org/workspace/apps");
-  const { isInPasswordsPlace } =
-    await import("@instrument-org/workspace/permissions");
-  const { systemPlacePaths } = await import("@instrument-org/workspace/launch");
-  const { chatRecords } =
-    await import("@instrument-org/workspace/workspace-host-main");
-  const files = await import("@instrument-org/workspace/workspace-files");
-  served.prepareMainForHostProcess(input);
-  return {
-    ...served,
-    ...client,
-    files,
-    isHostRunStarted,
-    workspace: { chatRecords, listApps, isInPasswordsPlace, systemPlacePaths },
-  };
+  return { ...served, ...client, isHostRunStarted };
 }
 
 /** What the host calls of main here, as it crosses: a row's arguments in, its answer as main stamped it out. */
@@ -490,41 +450,6 @@ describe("main's side of each run of the host process", () => {
     runs.expectRuns();
     vi.advanceTimersByTime(HOST_LINK_WAIT_MS);
     expect(gaveUp).toEqual(["link-timeout"]);
-  });
-
-  it("refuses the chats' records and the workspace's stores in main", async () => {
-    const main = await freshMain();
-
-    expect(() => main.workspace.chatRecords()).toThrow(
-      "Chat records are written and read in the workspace's host process",
-    );
-    await expect(main.workspace.listApps()).rejects.toThrow(
-      "The workspace's places are read in its host process",
-    );
-  });
-
-  it("answers of the computer's places in main, and of the person's files with the checks main installs", async () => {
-    const folder = fs.mkdtempSync(path.join(tmpdir(), "main-files-"));
-    folders.push(folder);
-    const draft = path.join(folder, "DRAFT.md");
-    fs.writeFileSync(draft, "Plan the trip");
-    const requestDownload = vi.fn(() => Promise.resolve());
-    const main = await freshMain({
-      cloudServiceOf: () => "icloud-drive",
-      isDataless: (file) => file === draft,
-      requestDownload,
-    });
-
-    const keys = path.join(homedir(), ".ssh");
-    expect(
-      main.workspace.systemPlacePaths().find(({ id }) => id === "passwords")
-        ?.paths,
-    ).toContain(keys);
-    expect(main.workspace.isInPasswordsPlace(keys)).toBe(true);
-    await expect(main.files.readTextPromptly(draft, 1000)).rejects.toThrow(
-      main.files.FileNotAtHand,
-    );
-    expect(requestDownload).toHaveBeenCalledWith(draft);
   });
 });
 

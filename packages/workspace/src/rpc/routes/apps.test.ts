@@ -26,11 +26,8 @@ import { askMacosForBundledApp } from "../../lib/apps/mac-app";
 import { AppManifestSchema, AppSlugSchema } from "../../lib/apps/manifest";
 import { describeLocalLaunch } from "../../lib/apps/mcp/local-server";
 import { stepUndoneAfterFailedCall } from "../../lib/apps/app-steps";
-import {
-  getAppCatalog,
-  resetServedAppCatalog,
-  searchAppCatalogByMeaning,
-} from "../../lib/apps/catalog";
+import { getAppCatalog, resetServedAppCatalog } from "../../lib/apps/catalog";
+import { searchAppCatalogByMeaning } from "../../lib/apps/catalog-by-meaning";
 import { inspectorTools, runInspectorRead } from "../../lib/apps/inspector";
 import { startSignIn } from "../../lib/apps/mcp/oauth-flow";
 import { type HostedFeatures } from "../../lib/hosted-features";
@@ -77,8 +74,7 @@ vi.mock(import("../../lib/apps/app-steps"), async (importOriginal) => ({
   stepUndoneAfterFailedCall: vi.fn(),
 }));
 // The directory's search over a model, whose own tests are its own.
-vi.mock(import("../../lib/apps/catalog"), async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock(import("../../lib/apps/catalog-by-meaning"), () => ({
   searchAppCatalogByMeaning: vi.fn(),
 }));
 // A sign-in goes to its service unless a test answers for it.

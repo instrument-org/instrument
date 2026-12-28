@@ -1,44 +1,12 @@
 import { spawn } from "node:child_process";
 
-import { type CopierOptions, runCopier } from "./copier";
 import { type CopierConnection, type CopierExit } from "./copier-client";
-import {
-  channelPair,
-  type CopierStart,
-  FromCopierSchema,
-} from "./copier-protocol";
+import { type CopierStart, FromCopierSchema } from "./copier-protocol";
 
 /** How much of the end of a copier's stderr comes with its exit. */
 const STDERR_TAIL_CHARS = 4096;
 /** How long after a copier exits its stderr is read before the exit is told. */
 const STDERR_DRAIN_MS = 200;
-
-/**
- * Runs the copier in this process over a channel in memory, for tests that
- * start a workspace as the app does with no copier program to spawn.
- */
-export function copierInThisProcess(
-  start: CopierStart,
-  options: CopierOptions = {},
-): CopierConnection {
-  const pair = channelPair();
-  const copier = runCopier(start, pair.copier, options);
-  const exited = new Set<() => void>();
-  return {
-    ...pair.main,
-    kill: () => {
-      copier.close();
-      pair.main.close();
-      for (const listener of exited) {
-        listener();
-      }
-      exited.clear();
-    },
-    onExit: (listener) => {
-      exited.add(listener);
-    },
-  };
-}
 
 /**
  * Starts the copier (`copier-main.ts`) as a process: `command` and the

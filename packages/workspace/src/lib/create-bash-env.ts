@@ -1418,7 +1418,11 @@ export async function createLocalBashEnv({
       const ran = (currentCommandRuns()?.rows() ?? []).flatMap((run) =>
         run.program === undefined ? [] : [run.program],
       );
-      const blocks = await awaitOurBlocks({ ran, since: startedAt });
+      const blocks = await awaitOurBlocks({
+        ran,
+        runtimeDir: workspacePlaces().runtimeDir,
+        since: startedAt,
+      });
       if (blocks.length > 0) {
         refusals.add(
           await reportBlocks(

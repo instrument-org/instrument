@@ -13,7 +13,7 @@ const chunk = (fileName: string, imports: string[], lazy: string[] = []) => ({
   isEntry: false,
 });
 
-describe("the guard that keeps the main build's programs apart", () => {
+describe("the guard that keeps a build's programs apart", () => {
   it("follows an import() to a chunk that shares an entry's own", () => {
     expect(
       entriesLoadedByAnother([

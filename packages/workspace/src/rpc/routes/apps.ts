@@ -12,10 +12,8 @@ import {
 import { isWebAppAddress } from "../../lib/apps/app-address";
 import { appSteps, stepUndoneAfterFailedCall } from "../../lib/apps/app-steps";
 import { recordAction } from "../../lib/actions/log";
-import {
-  catalogEntryForApp,
-  searchAppCatalogByMeaning,
-} from "../../lib/apps/catalog";
+import { catalogEntryForApp } from "../../lib/apps/catalog";
+import { searchAppCatalogByMeaning } from "../../lib/apps/catalog-by-meaning";
 import {
   bundledMacApp,
   macosRefusalError,

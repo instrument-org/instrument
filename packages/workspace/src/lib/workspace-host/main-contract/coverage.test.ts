@@ -15,7 +15,8 @@ import {
   mainServicesOf,
   standInMain,
 } from "../../../test/helpers/stand-in-main";
-import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
+import { mainClientOver, mainLinkOver, servicesFromMain } from ".";
+import { serveMain } from "./serve-main";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 import { telemetryFromMain } from "./telemetry";
 

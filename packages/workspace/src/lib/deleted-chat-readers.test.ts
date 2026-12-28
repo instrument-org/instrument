@@ -42,7 +42,7 @@ import { chatGone } from "./chat-gone";
 import { ChatWrites } from "./chat-writes";
 import { recordPrint, recordQuestion, recordSignIn } from "./chat/asks";
 import { branchChat } from "./chat/branch-chat";
-import { chatPlaces } from "./chat/chat-for-agent";
+import { chatPlaces } from "./chat/chat-places";
 import { nameKey, namesBeside } from "./chat/chat-name";
 import { chatPageTabs } from "./chat/chat-page-tabs";
 import { listChatIds } from "./chat/chat-records";
@@ -560,7 +560,7 @@ describe("a deleted chat", () => {
           workspace,
         }),
     ],
-    ["chat/chat-for-agent", ({ id }) => chatPlaces(id)],
+    ["chat/chat-places", ({ id }) => chatPlaces(id)],
     [
       "broken-links",
       ({ id }) =>

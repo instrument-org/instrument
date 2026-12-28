@@ -1,17 +1,16 @@
 import path from "node:path";
 
-import { kindOfDomain } from "../local-records/device-files";
 import {
   closeRecordsCopies,
   recordsCopyOf,
 } from "../local-records/held-copies";
-import { type DevicesCopy } from "../local-records/records-copy";
 import { type DeviceId } from "../records/device-id";
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { type SyncedDomain } from "./domains";
 import {
   openSyncedStore,
+  storeFoldersInCopy,
   type SyncedStore,
   type SyncedStoreOptions,
 } from "./synced-store";
@@ -24,19 +23,6 @@ export interface WorkspacePlace {
 
 /** One store per workspace, device and domain in this process, opened on first use. */
 const stores = new Map<string, Promise<SyncedStore>>();
-
-/** Whether the workspace's host process holds its stores (`refuseHeldStoresHere`). */
-let heldInHost = false;
-
-/**
- * Said by main where the workspace runs in its host process, which then
- * holds every store of the workspace: one held here as well would be a
- * second writer of this device's file. Main's own stores open through
- * `openSyncedStore` and are untouched.
- */
-export function refuseHeldStoresHere(): void {
-  heldInHost = true;
-}
 
 /**
  * The workspace this process runs. A launch step that runs before the
@@ -63,31 +49,14 @@ export function storeFolders(
     : { devicesDir: workspaceLayout(rootDir).devicesDir };
 }
 
-/** Where a store reads and writes in the local copy `records` keeps of a devices folder. */
-export function storeFoldersInCopy(
-  domain: SyncedDomain,
-  records: DevicesCopy,
-): Pick<SyncedStoreOptions, "copy" | "devicesDir"> {
-  return {
-    copy: { kind: kindOfDomain(domain), records },
-    devicesDir: records.localDir,
-  };
-}
-
 /**
  * The store of a domain, held open from its first use on, since a file has
- * one writer in the process. Throws in main where the workspace runs in its
- * host process (`refuseHeldStoresHere`).
+ * one writer in the process.
  */
 export function heldStore(
   domain: SyncedDomain,
   place?: WorkspacePlace,
 ): Promise<SyncedStore> {
-  if (heldInHost) {
-    throw new Error(
-      "The workspace's synced stores are held in its host process",
-    );
-  }
   const { device, rootDir } = place ?? runningPlace();
   const key = `${path.resolve(workspaceLayout(rootDir).devicesDir)}\0${device}\0${domain}`;
   let store = stores.get(key);

@@ -69,12 +69,12 @@ export function macHelperBinPath(): string | undefined {
 }
 
 /**
- * The Mac apps' MCP server, built beside the main process's own entry
+ * The Mac apps' MCP server, one of the workspace's programs
  * (`electron.vite.config.ts`), which the app runs as Node by its own
  * executable.
  */
 export function macAppsServerPath(): string {
-  return path.join(app.getAppPath(), "out", "main", "mac-apps-server.js");
+  return path.join(app.getAppPath(), "out", "workspace", "mac-apps-server.js");
 }
 
 /**

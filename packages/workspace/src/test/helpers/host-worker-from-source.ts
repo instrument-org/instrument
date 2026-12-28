@@ -3,7 +3,7 @@ import { MessageChannel, type MessagePort } from "node:worker_threads";
 
 import { type HostClient } from "../../lib/workspace-host/host-router";
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
-import { serveMain } from "../../lib/workspace-host/main-contract";
+import { serveMain } from "../../lib/workspace-host/main-contract/serve-main";
 import { mainStateOf } from "../../lib/workspace-host/main-state";
 import {
   HOST_PROTOCOL_VERSION,

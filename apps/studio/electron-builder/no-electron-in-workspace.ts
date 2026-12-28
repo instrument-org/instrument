@@ -1,13 +1,13 @@
-// Fails the main build when the workspace package, or anything it pulls in,
+// Fails the workspace's build when the workspace package, or anything it pulls in,
 // imports Electron. The workspace runs in a process of its own
 // (`@instrument-org/workspace/workspace-host`), where Electron's main-process
 // modules do not exist, and later in plain Node with no Electron at all
 // (docs/plans/agent-turn-off-the-main-thread.md).
 //
-// It reads the main build's module graph, so an import through another
+// It reads that build's module graph, so an import through another
 // monorepo package or a dependency the build bundles counts as much as one
 // written in the workspace's own files, and so does a dynamic import. What
-// it cannot look inside is a package main leaves external (Studio's
+// it cannot look inside is a package the build leaves external (Studio's
 // `dependencies` and `mainKeepsExternal` in electron.vite.config.ts), which
 // loads from node_modules at run time: those count by name, `electron` and
 // the `electron-*` packages, which are the ones among them that import it.
@@ -17,7 +17,7 @@ import type { Plugin } from "vite";
 /** The monorepo packages the workspace's process runs: the workspace and what it imports of ours. */
 const GUARDED = /\/packages\/(workspace|ai-gateway|shared)\//;
 /**
- * Electron, and the Electron-only packages main leaves external
+ * Electron, and the Electron-only packages the build leaves external
  * (`electron-store`, `electron-log`...), which load it at run time where the
  * build cannot look.
  */

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { startModelStub } from "../../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 import { CopierClient } from "../local-records/copier-client";
-import { copierInThisProcess } from "../local-records/copier-process";
+import { copierInThisProcess } from "../local-records/copier-in-this-process";
 import { newDeviceId } from "../records/device-id";
 import { workspaceLayout } from "../workspace-layout";
 import { withTempDir } from "../../test/helpers/temp-dir";

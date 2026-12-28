@@ -26,7 +26,7 @@ import { StoreId } from "../../schemas/store-id";
 import { type HostClient } from "./host-router";
 import { stampInboxSeq } from "./inbox-barrier";
 import { overPort, serveOnPort } from "./link";
-import { serveMain } from "./main-contract";
+import { serveMain } from "./main-contract/serve-main";
 import { mainStateOf } from "./main-state";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import {

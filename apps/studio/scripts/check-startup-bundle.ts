@@ -11,8 +11,7 @@
 // `out/` in the same checkout keeps its files.
 //
 // The banned packages are the guard: a banned package is moved behind an
-// `import()` where it is first used rather than unbanned. Main also bans
-// the modules that run the workspace, which runs in its host process alone.
+// `import()` where it is first used rather than unbanned.
 // Each budget sits about 20% above what loads today, so it catches an
 // accident (a large package pulled into startup) and ordinary growth
 // passes; the sizes print on every run.
@@ -37,47 +36,30 @@ const OUT_DIR = path.join(STUDIO_DIR, "out", "startup-check");
 const MB = 1024 * 1024;
 
 /**
- * What main's startup leaves out: packages it loads with `import()` where
- * first used, and the workspace itself, its machines, routers and host, which
- * run in the host process alone. Module patterns match paths from the repo
- * root. `startup-imports.test.ts` checks main's source against both, so a
- * break shows without a build.
+ * Packages main's startup leaves out, which it loads with `import()` where
+ * first used. `startup-imports.test.ts` checks main's source against them, so
+ * a break shows without a build.
  */
-export const MAIN_STARTUP_BANS = {
-  modules: [
-    /^packages\/workspace\/src\/machines\//,
-    /^packages\/workspace\/src\/lib\/workspace\.ts$/,
-    /^packages\/workspace\/src\/rpc\/(index\.ts|routes\/)/,
-    /^packages\/workspace\/src\/lib\/workspace-host\/(boot|copier-from-main|host(-[a-z-]+)?|shell-from-main|start-workspace)\.ts$/,
-    /^packages\/workspace\/src\/lib\/workspace-host\/internal\//,
-  ],
-  packages: [
-    "@ai-sdk/gateway",
-    "@anthropic-ai/claude-agent-sdk",
-    "@ghostery/adblocker",
-    "@milkdown/crepe",
-    "@modelcontextprotocol/sdk",
-    "@zip.js/zip.js",
-    "ai",
-    "htmlparser2",
-    "just-bash",
-    "katex",
-    "parse5",
-  ],
-};
+export const MAIN_STARTUP_BANS = [
+  "@ai-sdk/gateway",
+  "@anthropic-ai/claude-agent-sdk",
+  "@ghostery/adblocker",
+  "@milkdown/crepe",
+  "@modelcontextprotocol/sdk",
+  "@zip.js/zip.js",
+  "ai",
+  "htmlparser2",
+  "just-bash",
+  "katex",
+  "parse5",
+];
 
 const STARTUP = {
   // Everything main evaluates to start: `boot.ts`, `before-ready.ts` and
   // `index.ts`.
   main: {
-    banned: MAIN_STARTUP_BANS.packages,
-    // Importing anything from one of the package's entries keeps every module
-    // it re-exports that does something as it loads, so a re-export of one
-    // would load the workspace in main with no import of it there.
-    bannedModules: MAIN_STARTUP_BANS.modules,
-    budgetBytes: 6.6 * MB,
-    moduleHint:
-      "The workspace runs in its host process alone: keep it out of what main imports from @instrument-org/workspace, re-exports included.",
+    banned: MAIN_STARTUP_BANS,
+    budgetBytes: 5.6 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
@@ -91,7 +73,7 @@ const STARTUP = {
   },
   // Everything the workspace's host evaluates to start, from `host-main.ts`.
   // HTML is read into Markdown in a worker of its own.
-  "main workspace-host": {
+  workspace: {
     banned: ["htmlparser2"],
     budgetBytes: 8.5 * MB,
     hint: "Import it with `import()` where it is first used, or keep it in the worker that uses it.",
@@ -119,10 +101,8 @@ const STARTUP = {
     BundleName | `${BundleName} ${string}`,
     {
       banned: string[];
-      bannedModules?: RegExp[];
       budgetBytes: number;
       hint?: string;
-      moduleHint?: string;
     }
   >
 >;
@@ -133,16 +113,12 @@ export function startupProblems(
   startup: StartupBundle,
   {
     banned,
-    bannedModules = [],
     budgetBytes,
     hint = "Import it with `import()` where it is first used.",
-    moduleHint = hint,
   }: {
     banned: string[];
-    bannedModules?: RegExp[];
     budgetBytes: number;
     hint?: string;
-    moduleHint?: string;
   },
 ) {
   const problems: string[] = [];
@@ -162,11 +138,6 @@ export function startupProblems(
   for (const pkg of banned) {
     if (loaded.has(pkg)) {
       problems.push(`${name}: ${pkg} loads at startup. ${hint}`);
-    }
-  }
-  for (const module of startup.packageModules) {
-    if (bannedModules.some((pattern) => pattern.test(module))) {
-      problems.push(`${name}: ${module} loads at startup. ${moduleHint}`);
     }
   }
   return problems;
@@ -252,7 +223,7 @@ if (import.meta.main) {
     );
   }
   const rendererFiles: [string, string][] = [];
-  for (const name of ["main", "renderer"] as const) {
+  for (const name of ["main", "renderer", "workspace"] as const) {
     const dir = path.join(OUT_DIR, BUNDLES[name]);
     for (const file of readdirSync(dir, { recursive: true })
       .map(String)

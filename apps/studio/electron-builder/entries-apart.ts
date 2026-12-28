@@ -1,9 +1,8 @@
-// Fails the main build when a chunk one of its entries can load is another
-// entry. Every entry of that build is a program that runs as it loads: the
-// app (`boot.ts`), the workspace's host, the agent's shell, the records
-// copier, each worker. A program that loads another runs it in its own
-// process, and the host's ends a process that is not one of its own, so main
-// loading it quits the app.
+// Fails a build when a chunk one of its entries can load is another entry.
+// Every entry is a program that runs as it loads: the app (`boot.ts`) and its
+// workers in main's build; the workspace's host, the agent's shell, the
+// records copier and each worker of theirs in the workspace's. A program that
+// loads another runs it in its own process.
 //
 // Nothing in the source has to import an entry for that. The bundler puts a
 // module an entry shares with other code into the entry's own chunk where it
@@ -67,7 +66,7 @@ export function entriesApart(): Plugin {
         .map((chain) => `  ${chain.join("\n    -> ")}`)
         .join("\n");
       this.error(
-        `${chains.length} entry chunk(s) of the main build would run inside another program, which runs what it loads. Import what the first needs from a narrower module than one the entry shares, such as a package's whole barrel:\n${shown}`,
+        `${chains.length} entry chunk(s) of this build would run inside another program, which runs what it loads. Import what the first needs from a narrower module than one the entry shares, such as a package's whole barrel:\n${shown}`,
       );
     },
     name: "entries-apart",

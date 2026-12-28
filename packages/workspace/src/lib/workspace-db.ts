@@ -121,8 +121,10 @@ export function closeWorkspaceDb(): void {
  * database. None where there is no database, or where `setUp` threw, which
  * is reported and leaves that module's tables alone for as long as the
  * database stays open. Takes the database's file before the workspace's
- * places are installed.
+ * places are installed. Marked as doing nothing by itself, so a program that
+ * reads none of a module's tables is built without this file.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function workspaceTables<T>(
   setUp: (database: DatabaseSync) => T,
 ): (file?: string) => T | undefined {

@@ -1,6 +1,5 @@
 // Main's side of the workspace's host process: what it serves the host, the
-// state it sends, the errors that cross, and the guards that keep the
-// workspace from running in main. The messages' types are in
+// state it sends, and the errors that cross. The messages' types are in
 // `./workspace-host-protocol`.
 export { type AppSetting, type AppSettings } from "../lib/app-settings";
 export {
@@ -10,14 +9,9 @@ export {
   type ShellPortGrant,
   type ToWorker,
 } from "../lib/bash-worker/protocol";
-export {
-  chatRecords,
-  refuseChatRecordsHere,
-} from "../lib/records/chat-records";
-export { refuseHeldStoresHere } from "../lib/synced-store/held-stores";
 export { rowBeingAnswered } from "../lib/workspace-host/crossing";
 export { stampInboxSeq } from "../lib/workspace-host/inbox-barrier";
-export { serveMain } from "../lib/workspace-host/main-contract";
+export { serveMain } from "../lib/workspace-host/main-contract/serve-main";
 export { browserStateOf } from "../lib/workspace-host/main-state/browser";
 export { filesStateOf } from "../lib/workspace-host/main-state/files";
 export { hostedStateOf } from "../lib/workspace-host/main-state/hosted";
@@ -30,4 +24,3 @@ export {
   throwWireErrors,
 } from "../lib/workspace-host/wire-error";
 export { WorkspaceNotStartedError } from "../lib/workspace-not-started-error";
-export { refuseWorkspacePlacesHere } from "../lib/workspace-places";

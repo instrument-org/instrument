@@ -27,7 +27,7 @@ import { appCatalogChanges } from "../../src/lib/apps/catalog";
 import { followAgent } from "../../src/lib/follow-agent";
 import { appListChanges } from "../../src/lib/host-events";
 import { CopierClient } from "../../src/lib/local-records/copier-client";
-import { copierInThisProcess } from "../../src/lib/local-records/copier-process";
+import { copierInThisProcess } from "../../src/lib/local-records/copier-in-this-process";
 import { localRecordsLayout } from "../../src/lib/local-records/local-layout";
 import { loadChatIndex } from "../../src/lib/record-folders";
 import { installCopierFromMain } from "../../src/lib/workspace-host/copier-from-main";

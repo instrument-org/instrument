@@ -27,6 +27,7 @@ import {
   shellPath,
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
+import { workspacePlaces } from "./workspace-places";
 
 export { type FileHandle };
 
@@ -285,6 +286,7 @@ async function protectionNote(
   }
   const blocks = await awaitOurBlocks({
     path: hostPathOf(resolved),
+    runtimeDir: workspacePlaces().runtimeDir,
     since: new Date(Date.now() - BLOCK_EVENT_WAIT_MS),
   });
   return blocks.length === 0

@@ -17,6 +17,7 @@ import { localRecordsLayout } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { type ChatId, StoreId } from "@instrument-org/workspace/schemas";
 import { settleSentDrafts } from "@instrument-org/workspace/upgrade";
+import { installFileChecks } from "@instrument-org/workspace/workspace-files";
 import {
   type AgentNews,
   type HostClient,
@@ -155,8 +156,7 @@ const { applyDraftOpsInMain, openDrafts, stageIntoDraft, watchDrafts } =
 const { startSchedules } = await import("../schedules/start-schedules");
 const { emitHostEnd } = await import("./workspace-host-runs");
 const { expectHostRuns, hostClient } = await import("./workspace-host-client");
-const { prepareMainForHostProcess, serveHostRuns } =
-  await import("./workspace-host-process");
+const { serveHostRuns } = await import("./workspace-host-process");
 
 /** The steps each journey's host ends at, which name what a reply is scripted and held by. */
 const SENDS = ["written", "asked", "partway", "queued", "waiting"] as const;
@@ -414,7 +414,7 @@ function startMain() {
     workFoldersDir: path.join(place.dir, "work"),
     workspaceMachineDir: machineDir(),
   } satisfies StartValues;
-  prepareMainForHostProcess({});
+  installFileChecks({});
   expectHostRuns();
   runs = serveHostRuns<MessagePort>({
     capture: (error) => reported.push(error),

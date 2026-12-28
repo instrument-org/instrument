@@ -22,9 +22,9 @@ const SERVICE_NAME = "Instrument Shell";
 /** How long a shell told to stop (`stopShell`) has to exit before it is killed. */
 const SHELL_STOP_WAIT_MS = ms("2 seconds");
 
-/** The worker's entry, built beside the main process's own (`electron.vite.config.ts`). */
+/** The worker's entry, one of the workspace's programs (`electron.vite.config.ts`). */
 function bashWorkerPath(): string {
-  return path.join(app.getAppPath(), "out", "main", "bash-worker.js");
+  return path.join(app.getAppPath(), "out", "workspace", "bash-worker.js");
 }
 
 /** A process tree a shell reports, as it reports it. */

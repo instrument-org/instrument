@@ -3,7 +3,8 @@ import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { isToolPart } from "../is-tool-part";
 import { type ReplyError } from "../transcript/reply-errors";
-import { chatForAgentText, chatPlaces } from "./chat-for-agent";
+import { chatForAgentText } from "./chat-for-agent";
+import { chatPlaces } from "./chat-places";
 
 /** The most of one input, output or error that is copied; the records have the rest. */
 const COPIED_CHARS = 8000;

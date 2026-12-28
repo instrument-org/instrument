@@ -132,9 +132,9 @@ type ForkedHost = HostConnection & {
   grant: (grant: HostPortGrant, port: MessagePortMain) => void;
 };
 
-/** The host's entry, built beside the main process's own (`electron.vite.config.ts`). */
+/** The host's entry, one of the workspace's programs (`electron.vite.config.ts`). */
 function workspaceHostPath(): string {
-  return path.join(app.getAppPath(), "out", "main", "workspace-host.js");
+  return path.join(app.getAppPath(), "out", "workspace", "workspace-host.js");
 }
 
 /**

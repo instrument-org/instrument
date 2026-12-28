@@ -158,23 +158,6 @@ export type WorkspacePlaces = Readonly<{
 }>;
 
 let installed: undefined | WorkspacePlaces;
-/** Whether the places are the host process's alone (`refuseWorkspacePlacesHere`). */
-let keptInHost = false;
-
-/**
- * Said by main where the workspace runs in its host process, which alone
- * has its places: a read here is a path that still reaches the workspace in
- * main, which knows its folders by the values it hands the host.
- */
-export function refuseWorkspacePlacesHere(): void {
-  keptInHost = true;
-}
-
-function refuseInHost(): void {
-  if (keptInHost) {
-    throw new Error("The workspace's places are read in its host process");
-  }
-}
 
 /** Freezes `value` and all it holds, which is data. */
 function freeze(value: object): void {
@@ -194,7 +177,6 @@ function freeze(value: object): void {
  * worker as each command brings them.
  */
 export function installPlaces(places: WorkspacePlaces): void {
-  refuseInHost();
   freeze(places);
   installed = places;
 }
@@ -204,13 +186,11 @@ export function installPlaces(places: WorkspacePlaces): void {
  * workspace is set up.
  */
 export function hasPlaces(): boolean {
-  refuseInHost();
   return installed !== undefined;
 }
 
 /** This process's places; throws `WorkspaceNotStartedError` before `installPlaces`. */
 export function workspacePlaces(): WorkspacePlaces {
-  refuseInHost();
   if (!installed) {
     throw new WorkspaceNotStartedError();
   }

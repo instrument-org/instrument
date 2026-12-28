@@ -32,6 +32,7 @@ import {
   type MinidumpFacts,
   readMinidump,
 } from "./minidump";
+import { keyringAnswered } from "./key-file";
 import { createRepeatLimiter } from "./repeat-limiter";
 import {
   asWindowRenderer,
@@ -119,12 +120,11 @@ export function registerCrashDiagnostics(app: Electron.App) {
     exit.unclean && !neverOpened(exit.previousPid, launches, context);
   // Once the keyring has answered, because the report is redacted with the
   // accounts signed in, and the stores naming them read as empty until then.
-  // Imported once ready, since problem reports read the workspace, which loads
-  // after the first window.
+  // Problem reports load only then too, since they read the workspace, which
+  // loads after the first window.
   void app
     .whenReady()
     .then(async () => {
-      const { keyringAnswered } = await import("./key-file");
       await keyringAnswered;
       const { recordEndedSession } = await import("./problem-reports");
       await recordEndedSession({

@@ -3469,48 +3469,6 @@ const settledTerms = defineRule({
   },
 });
 
-const WORKSPACE_CONFIG_CALLS = new Set([
-  "getWorkspaceConfig",
-  "setWorkspaceConfig",
-]);
-
-/**
- * A call that reaches the workspace through a value set once for the whole
- * process. The function's signature then hides what it can do, and a test of
- * it sets a config for the whole process first. The calls from before the
- * rule are a ratchet, tests, evals and scripts included.
- */
-const noWorkspaceConfigRead = defineRule({
-  create(context) {
-    const calls = ratchet(context, "no-workspace-config-read");
-    return {
-      CallExpression(node) {
-        const { callee } = node;
-        const named =
-          callee.type === "MemberExpression" && !callee.computed
-            ? callee.property
-            : callee;
-        if (
-          named.type === "Identifier" &&
-          WORKSPACE_CONFIG_CALLS.has(named.name)
-        ) {
-          calls.add("read", node, { name: named.name });
-        }
-      },
-      "Program:exit": calls.report,
-    };
-  },
-  meta: {
-    messages: {
-      fewer:
-        "This file has {{count}} calls of the workspace config's functions where {{allowed}} are recorded. Lower its count under studio/no-workspace-config-read in the package's .oxlintrc.json, or drop the entry at none.",
-      read: "{{name}} reaches the workspace through a value set once for the whole process ({{count}} calls here, {{allowed}} recorded). A folder, the device, the app's version or a program's path is workspacePlaces()'s, and a test sets one with usePlaces. What acts, or can change, is handed to the function that uses it, by the route, tool or command that starts the work.",
-    },
-    schema: RATCHET_SCHEMA,
-    type: "problem",
-  },
-});
-
 /** The function at a file's top level a node is in, and what the file exports it as. */
 const exportedFunctionAround = (node: ESTree.Node, program: ESTree.Program) => {
   let fn: FunctionNode | undefined;
@@ -3704,12 +3662,15 @@ const noInstalledValue = defineRule({
   },
 });
 
-/** The module `WorkspaceServices` and `WorkspaceAreas` come from, by any relative path. */
-const SERVICES_MODULE = /(?:^|\/)workspace-services(?:\.ts)?$/;
+/**
+ * The modules the services come from whole, by any relative path: their types
+ * (`WorkspaceServices`), and the running workspace's, kept for the ports that
+ * serve it (`hostContext`).
+ */
+const SERVICES_MODULE = /(?:^|\/)(?:host-context|workspace-services)(?:\.ts)?$/;
 
 /**
- * An import of the workspace's services taken whole (`WorkspaceServices`),
- * outside the files listed in `.oxlintrc.json`: the ones that start work and
+ * An import of the workspace's services taken whole, outside the files listed in `.oxlintrc.json`: the ones that start work and
  * hand each thing below them the areas it uses. A listed file that no longer
  * imports them fails too.
  */
@@ -3854,7 +3815,6 @@ export default definePlugin({
     "no-webview-pointer-events": noWebviewPointerEvents,
     "no-whole-query-result": noWholeQueryResult,
     "no-word-matching": noWordMatching,
-    "no-workspace-config-read": noWorkspaceConfigRead,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,
     "settled-terms": settledTerms,

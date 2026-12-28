@@ -1430,7 +1430,7 @@ export async function runEvals(
      */
     maxRunTokens?: number;
     models: string[];
-    /** Asked of every model request the run makes, through the workspace config. */
+    /** Asked of every model request the run makes, through its places. */
     reasoningEffort?: ReasoningEffort;
     repeat?: number;
   },

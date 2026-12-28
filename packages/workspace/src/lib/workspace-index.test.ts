@@ -327,7 +327,7 @@ describe("keptDeletions", () => {
     stamp: "as read",
   };
 
-  it("answers at the next launch, before the workspace's config says where", async () => {
+  it("answers at the next launch, before the workspace's places say where", async () => {
     usePlaces({
       workspaceDbFile: undefined,
     });

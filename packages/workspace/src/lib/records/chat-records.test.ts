@@ -1464,7 +1464,7 @@ describe("ChatRecords", () => {
     ).toEqual([undefined]);
   });
 
-  it("is the process's records, made from the workspace's config when none stands in", () => {
+  it("is the process's records, made from the workspace's places when none stands in", () => {
     expect(chatRecords()).toBe(records.service);
     installChatRecords(undefined);
     try {

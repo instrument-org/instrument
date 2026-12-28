@@ -1284,53 +1284,6 @@ new RuleTester({
   ],
 });
 
-const configRule = plugin.rules["no-workspace-config-read"];
-if (!configRule) {
-  throw new Error("The plugin has no studio/no-workspace-config-read rule");
-}
-const configCounts = [{ "src/lib/chats.ts": 1 }];
-const countedFile = "/repo/packages/workspace/src/lib/chats.ts";
-
-new RuleTester({
-  languageOptions: { parserOptions: { lang: "ts" } },
-}).run("no-workspace-config-read", configRule, {
-  invalid: [
-    `getWorkspaceConfig().tabs;`,
-    `setWorkspaceConfig({ ...before, tabs });`,
-    // Through the module, as a test that imports it late does.
-    `const { rootDir } = module.getWorkspaceConfig();`,
-  ]
-    .map((code) => ({
-      code,
-      errors: [{ messageId: "read" }],
-      filename: "/repo/packages/workspace/src/lib/other.ts",
-      options: configCounts,
-    }))
-    .concat([
-      {
-        code: `getWorkspaceConfig().tabs; getWorkspaceConfig().apps;`,
-        errors: [{ messageId: "read" }, { messageId: "read" }],
-        filename: countedFile,
-        options: configCounts,
-      },
-      {
-        code: `workspacePlaces().rootDir;`,
-        errors: [{ messageId: "fewer" }],
-        filename: countedFile,
-        options: configCounts,
-      },
-    ]),
-  valid: [
-    `workspacePlaces().rootDir;`,
-    `import { getWorkspaceConfig } from "./workspace-config";`,
-    {
-      code: `getWorkspaceConfig().tabs;`,
-      filename: countedFile,
-      options: configCounts,
-    },
-  ],
-});
-
 const installedRule = plugin.rules["no-installed-value"];
 if (!installedRule) {
   throw new Error("The plugin has no studio/no-installed-value rule");
@@ -1412,6 +1365,9 @@ new RuleTester({
       `export * from "./workspace-services";`,
       `type Services = import("./workspace-services").WorkspaceServices;`,
       `const { servicesOf } = await import("./workspace-services");`,
+      // The running workspace's, which a function below an entry could read
+      // with nothing in its signature to say so.
+      `import { hostContext } from "./workspace-host/host-context";`,
     ].map((code) => ({
       code,
       errors: [{ messageId: "below" }],

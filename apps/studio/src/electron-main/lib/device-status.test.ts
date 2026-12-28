@@ -49,7 +49,7 @@ const OTHER_COMPUTER = "dev_BBBBBBBB";
 
 let rootDir = "";
 let copier: CopierClient;
-/** The devices folder in main's place, with no workspace config set. */
+/** The devices folder in main's place, with no workspace places installed. */
 const devicesDir = () => copier.localDir;
 
 beforeEach(async () => {

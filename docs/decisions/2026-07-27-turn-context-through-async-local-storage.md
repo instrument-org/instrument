@@ -31,4 +31,4 @@ Turn identity is now available to any boundary that needs it without a parameter
 - [Turn context](../../packages/workspace/src/lib/turn-context.ts)
 - [Tool execution boundary](../../packages/workspace/src/lib/stream-tool.ts)
 - Skill change tracking
-- [Why `WorkspaceConfig` is a module singleton instead](../../packages/workspace/src/lib/workspace-config.ts)
+- [What took `WorkspaceConfig`'s place](../plans/workspace-in-its-host-process.md#the-workspace-config-after-the-split)

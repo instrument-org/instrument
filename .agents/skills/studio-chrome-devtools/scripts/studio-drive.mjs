@@ -151,7 +151,7 @@
 // section banners labeling whatever landed under them; the cache-location
 // variables belong to a standalone CLI rather than a turbo task; and `dir` is
 // how a path is named everywhere this script reaches, from `chatDir` through
-// `workspaceConfig.chatsDir` to the `INSTRUMENT_TEST_COPY` it sets.
+// the workspace's `chatsDir` to the `INSTRUMENT_TEST_COPY` it sets.
 
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";

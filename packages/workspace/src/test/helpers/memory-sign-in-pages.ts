@@ -76,7 +76,7 @@ export function memorySignInPages(callbackAddress = CALLBACK_ADDRESS): {
   };
 }
 
-/** The config's sign-ins with OAuth over `pages`, with a relay nothing answers at. */
+/** The apps' sign-ins with OAuth over `pages`, with a relay nothing answers at. */
 export function memoryOAuth(
   pages: SignInPages = memorySignInPages().pages,
   store = createMemoryOAuthStore(),

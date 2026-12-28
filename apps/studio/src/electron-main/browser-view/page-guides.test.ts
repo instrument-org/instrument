@@ -48,7 +48,7 @@ const CHAT = "2026-12-08-pricing-comparison" as ChatId;
 const QUOTE = "Compare pricing · Step 1 · Collect the plans";
 
 let copier: CopierClient;
-/** The devices folder in main's place, with no workspace config set. */
+/** The devices folder in main's place, with no workspace places installed. */
 const devicesDir = () => copier.localDir;
 
 beforeEach(() => {

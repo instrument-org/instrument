@@ -5,7 +5,7 @@ import { type BrowserConfig, type BrowserEvent } from "../../types";
 
 /**
  * A browser with no guest ever live, for code that runs a workspace without
- * one. Apart from the other test helpers so a script's stub config reaches
+ * one. Apart from the other test helpers so a script's stub services reach
  * none of their test-only environment.
  */
 export function createStubBrowserConfig(): BrowserConfig {

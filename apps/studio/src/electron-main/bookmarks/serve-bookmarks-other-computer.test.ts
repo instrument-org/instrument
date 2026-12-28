@@ -57,7 +57,7 @@ it("serves a bookmark another computer kept to its file at the same file here, a
   main.folder = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-elsewhere-")),
   );
-  // Main's place, with no workspace config set.
+  // Main's place, with no workspace places installed.
   copier = startMainPlace({ device: HERE, rootDir: main.folder });
   const devicesDir = copier.localDir;
   const otherWorkspace = "/Users/other-mac-user/Instrument";

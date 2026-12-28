@@ -340,7 +340,7 @@ describe("sessionMachine", () => {
 
     // Provider config id defaults to the shared mock; the parallel-sessions
     // test passes distinct ids so each session resolves its own model override
-    // via the workspace singleton.
+    // (`mockProviderConfigs`).
     const model = createMockAIGatewayModel({
       features: modelFeatures,
       providerConfigId,

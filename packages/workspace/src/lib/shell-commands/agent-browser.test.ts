@@ -1030,8 +1030,8 @@ describe("agent-browser routing", () => {
   const chatFolder = path.resolve("/Users/sam/chat");
   let commandCtx = mockCtx;
 
-  // Per test, not once at collection: the config is a process singleton, so a
-  // describe that sets it in its body loses to whichever describe runs last.
+  // Per test, not once at collection: the places are one for the process, so a
+  // describe that sets them in its body loses to whichever describe runs last.
   beforeEach(async () => {
     createMockChatConfig(chatId);
     const fs = new InMemoryFs();

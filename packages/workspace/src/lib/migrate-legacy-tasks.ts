@@ -147,7 +147,7 @@ interface StoreRow {
  * started is one to adopt, and 1.x's `projects/` holding a project is one
  * to turn into a project.
  * File-level, with no chat store open, no synced store open and no
- * workspace config: it runs before the copier, so the 1.x projects are held
+ * places installed: it runs before the copier, so the 1.x projects are held
  * in the machine folder (`1.x-projects.json`) and made into projects by the
  * launch's steps over the synced stores (`makeHeldLegacyProjects`).
  *

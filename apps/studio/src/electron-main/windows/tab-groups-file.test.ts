@@ -41,7 +41,7 @@ const HERE = newDeviceId();
 const THERE = newDeviceId();
 
 let copier: CopierClient;
-/** The local copy of the devices folder, where main reads and writes, with no workspace config set. */
+/** The local copy of the devices folder, where main reads and writes, with no workspace places installed. */
 const devicesDir = () => copier.localDir;
 
 function keepGroup(id: string, member: unknown) {

@@ -140,7 +140,7 @@ function workspaceHostPath(): string {
  * Starts the host process of the workspace this run opened
  * (`@instrument-org/workspace/workspace-host`), an Electron utility process
  * of its own, and keeps it running until the quit. One per workspace rather
- * than one for the app: the workspace package reads one workspace's config
+ * than one for the app: the workspace package reads one workspace's places
  * process-wide, and a process per workspace keeps a crash to its own
  * workspace (docs/plans/agent-turn-off-the-main-thread.md). Each start is
  * a run, told to `onHostRun` once it answers `hello` and to `onHostEnd` once

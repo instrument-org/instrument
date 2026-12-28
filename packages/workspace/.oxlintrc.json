@@ -6,17 +6,7 @@
   "rules": {
     "studio/no-chmod-denial-on-windows": "error",
     "studio/shown-name": "error",
-    "studio/no-stacked-doc-comments": "error",
-    // Calls of getWorkspaceConfig and the functions beside it, tests, evals
-    // and scripts included, sorted by path. A count only falls: read a place
-    // with workspacePlaces(), hand what acts to the function that uses it,
-    // then lower the file's count.
-    "studio/no-workspace-config-read": [
-      "error",
-      {
-        "src/test/helpers/config-over-port.ts": 1
-      }
-    ]
+    "studio/no-stacked-doc-comments": "error"
   },
   "overrides": [
     {
@@ -206,9 +196,11 @@
             "src/lib/shell-commands/agent-browser.ts",
             "src/lib/stream-tool.ts",
             "src/lib/tell-app-of-chats.ts",
+            "src/lib/workspace-host/boot.ts",
             "src/lib/workspace-host/main-contract/index.ts",
             "src/lib/workspace-host/main-state/index.ts",
             "src/lib/workspace-host/protocol.ts",
+            "src/lib/workspace-host/window-ports.ts",
             "src/lib/workspace.ts",
             "src/logic/llm-request.ts",
             "src/logic/server/index.ts",
@@ -336,9 +328,6 @@
             },
             "src/lib/watcher-worker/client.ts": {
               "setWatcherWorkerFactory": "How this process starts the worker the module runs."
-            },
-            "src/lib/workspace-config.ts": {
-              "setWorkspaceConfig": "The workspace config, whose readers studio/no-workspace-config-read counts down."
             },
             "src/lib/workspace-files.ts": {
               "installFileChecks": "How this process tells of the person's files, one set of checks per process."

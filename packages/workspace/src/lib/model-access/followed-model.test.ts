@@ -196,7 +196,7 @@ const access: ModelAccess = {
     lastRead: () => ({ state: here.accountState, tier: "free" }),
     read: () => Promise.resolve(here.accountState),
   },
-  // As the config through main has them: an account signed out is in neither.
+  // As the workspace's model access has them: an account signed out is in neither.
   allAIProviderConfigs: () =>
     [
       ...here.connected,

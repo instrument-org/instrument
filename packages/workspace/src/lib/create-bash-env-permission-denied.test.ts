@@ -60,7 +60,7 @@ beforeAll(async () => {
     ChatDirSchema.parse(chatRoot),
   ));
   // Settings live in the workspace's machine folder, which the app hands the
-  // bash worker with the rest of the config, so the worker's cases fail if
+  // bash worker with the rest of its places, so the worker's cases fail if
   // it reads them anywhere else. The mock chats share their workspace across
   // test files, so this file keeps its own.
   usePlaces({

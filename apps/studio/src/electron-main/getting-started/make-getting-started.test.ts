@@ -51,7 +51,7 @@ afterEach(() => {
   fs.rmSync(rootDir, { force: true, recursive: true });
 });
 
-it("reads and records Getting started another computer made in main's place, with no workspace config set", async () => {
+it("reads and records Getting started another computer made in main's place, with no workspace places installed", async () => {
   rootDir = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "getting-started-")),
   );

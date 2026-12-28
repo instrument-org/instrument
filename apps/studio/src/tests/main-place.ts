@@ -11,7 +11,7 @@ import { setMainPlace } from "@/electron-main/lib/main-place";
 /**
  * Sets main's place (`lib/main-place.ts`) over the workspace at `rootDir`,
  * as `createWorkspaceActor` does, with the copier running in this process.
- * Sets no workspace config and installs no copier in the workspace package,
+ * Installs no places and no copier in the workspace package,
  * so main's own stores read and write through this alone. Answers the
  * copier, whose `localDir` is the devices folder they use; stop it after.
  */

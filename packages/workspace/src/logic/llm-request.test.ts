@@ -84,7 +84,7 @@ describe("llmRequestLogic", () => {
   /** Numbers each case's chat. */
   let chats = 0;
   /**
-   * A chats folder of this run's own. The mock config's is a fixed folder
+   * A chats folder of this run's own. `createMockChatConfig`'s is a fixed folder
    * under the system temp directory, where the logs of every past run are
    * still there to be folded, so a case taking its chat by number would be
    * handed whatever the run before it wrote under that name.

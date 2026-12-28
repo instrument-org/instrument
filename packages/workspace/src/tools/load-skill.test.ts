@@ -147,7 +147,7 @@ async function createSkill({
 }
 
 function createTaskConfigWithDirs() {
-  // Point the singleton's tasksDir at dir's parent so chatDir(id) ===
+  // Point the places' chatsDir at dir's parent so chatDir(id) ===
   // dir, then also override the skill sources and the runtime folder the
   // shipped skills are prepared in.
   const { chatId: id } = createMockChatConfigForDir(dir, { model });

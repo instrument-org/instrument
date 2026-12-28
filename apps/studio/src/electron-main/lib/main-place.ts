@@ -15,7 +15,7 @@ import { workspaceBrowserDir } from "./get-workspace-folder";
  * the workspace's folder, and the copier that keeps the local copy of its
  * devices folder. Main's stores (device status, tab groups, bookmarks,
  * guides, onboarding, drafts) read and write through it, which does not
- * depend on the running workspace's config.
+ * depend on the running workspace's places.
  */
 export interface MainPlace {
   copier: CopierClient;

@@ -1,15 +1,6 @@
-import type { HostFiles } from "./lib/host-files";
-import type { HostedFeatures } from "./lib/hosted-features";
-import type { ModelAccess } from "./lib/model-access/model-access";
-import type { PersonData } from "./lib/person-data";
-import type { WorkspacePrinting } from "./lib/printing/workspace-printing";
-import type { PreferenceReads } from "./lib/settings/preference-reads";
-import type { TabHost } from "./lib/tab-host";
-import type { WorkspaceTrash } from "./lib/workspace-trash";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
 import { type HostedLane } from "@instrument-org/ai-gateway";
-import { type CaptureExceptionFunction } from "@instrument-org/shared";
 
 import { type AppConnectionStore } from "./lib/apps/connection-record";
 import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
@@ -18,10 +9,8 @@ import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";
 import { type MemoryLevel } from "./lib/page-lifetime";
-import { type WorkspacePlaces } from "./lib/workspace-places";
 import { type Refused } from "./schemas/refused";
 import { type ChatId } from "./schemas/chat-id";
-import { type ReportUnseenError } from "./lib/reporter";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
@@ -499,28 +488,6 @@ export interface AccountPerson {
  */
 export type PersonChoice = "not read" | boolean;
 
-/**
- * What the workspace runs on: its places (`WorkspacePlaces`), and here what
- * acts or can change while it runs.
- */
-export interface WorkspaceConfig
-  extends
-    HostFiles,
-    HostedFeatures,
-    ModelAccess,
-    PersonData,
-    PreferenceReads,
-    TabHost,
-    WorkspacePlaces,
-    WorkspaceTrash,
-    Pick<WorkspaceAppsConfig, "appUse" | "macIconStyle"> {
-  apps: Omit<WorkspaceAppsConfig, "appUse" | "macIconStyle">;
-  browser: BrowserConfig;
-  captureException: CaptureExceptionFunction;
-  /** Absent where no app is behind the workspace. */
-  printing?: WorkspacePrinting;
-  reportUnseenError?: ReportUnseenError;
-}
 export type KnownFolder =
   | "desktop"
   | "documents"

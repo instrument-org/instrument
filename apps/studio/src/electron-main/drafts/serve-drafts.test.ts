@@ -51,7 +51,7 @@ afterEach(() => {
   fs.rmSync(workspace.dir, { force: true, recursive: true });
 });
 
-it("finds a phone using the workspace in main's place, with no workspace config set", async () => {
+it("finds a phone using the workspace in main's place, with no workspace places installed", async () => {
   workspace.dir = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
   );

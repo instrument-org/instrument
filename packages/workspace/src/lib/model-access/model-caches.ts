@@ -168,7 +168,7 @@ function mediaModelCache<Model>(
   };
 }
 
-/** The three model caches as the workspace config has them. */
+/** The three model caches, as `ModelAccess` has them. */
 export interface ModelCaches {
   imageModelCache: ImageModelCache;
   modelCache: ModelCache;

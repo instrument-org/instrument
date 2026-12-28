@@ -18,7 +18,7 @@ import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * A chat whose rules hold a folder spelled without a drive (`/tmp`), which
- * the path schema takes on every platform and a workspace config or a
+ * the path schema takes on every platform and the workspace's places or a
  * hand-edited settings file can carry. The rules resolve every path they
  * compare, and Windows resolves one that names no drive against the working
  * directory, which just-bash blocks while a command runs: with the rules

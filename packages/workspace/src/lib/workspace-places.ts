@@ -18,8 +18,8 @@ import { WorkspaceNotStartedError } from "./workspace-not-started-error";
 /**
  * Where this process's workspace is and what it runs with, fixed until the
  * process ends: folders, the device, the app's version, the programs it runs
- * and how it holds them. Data only: what acts or can change is the
- * workspace config's.
+ * and how it holds them. Data only: what acts or can change is one of
+ * the workspace's services (`WorkspaceServices`).
  */
 export type WorkspacePlaces = Readonly<{
   appVersion: string;

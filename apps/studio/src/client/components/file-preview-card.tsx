@@ -16,7 +16,7 @@ import { cn } from "@/client/lib/utils";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 
 import { usePrefetchFileOpenTarget } from "../hooks/use-file-open-target";
 import { useNearViewport } from "../hooks/use-near-viewport";
@@ -475,7 +475,6 @@ function DrawingPreviewCard({
   size?: number;
 }) {
   const isMissing = absence === "missing";
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
 
   return (
     <MediaCardShell
@@ -491,15 +490,11 @@ function DrawingPreviewCard({
         <PictureLine
           file={file}
           name={file.filename}
-          resolveOpenTarget={resolveOpenTarget}
           size={size}
           title={file.hostPath}
         />
       }
       onClick={onClick}
-      onReach={() => {
-        setResolveOpenTarget(true);
-      }}
       shape={shape}
     >
       <DrawingPicture

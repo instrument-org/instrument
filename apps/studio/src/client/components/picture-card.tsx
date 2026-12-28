@@ -2,13 +2,12 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { isShownAsPng, pngUrlOf } from "@/client/lib/computer-file-url";
-import { copyFile, downloadFile } from "@/client/lib/file-actions";
+import { copyFile } from "@/client/lib/file-actions";
+import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
-import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
@@ -28,7 +27,7 @@ import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
 import { ChatFileMenuItems } from "./chat-file-menu";
-import { OpenFileButton } from "./open-file-button";
+import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import {
   layoutPictureRows,
   PICTURE_GAP,
@@ -258,7 +257,7 @@ function usePictureShape(src: string) {
 
 /**
  * A picture a reply hands over, drawn naked at its own shape with one quiet
- * line under it: its name and size, where Copy, Save as… and Open take their
+ * line under it: its name and size, where Copy and Show in Files take their
  * place beside the name on hover, so nothing is ever drawn over the picture
  * but its version. Pressing the picture opens it.
  *
@@ -317,8 +316,6 @@ export function PictureCard({
   );
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
-  // The open target is asked for once the controls are about to be wanted.
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
 
   const ratio = shape ? shape.width / shape.height : PLACEHOLDER_RATIO;
   const outer: React.CSSProperties = slot
@@ -357,12 +354,6 @@ export function PictureCard({
     <span
       className="group/picture not-prose flex min-w-0 shrink-0 flex-col select-none"
       data-slot="picture-card"
-      onFocus={() => {
-        setResolveOpenTarget(true);
-      }}
-      onMouseEnter={() => {
-        setResolveOpenTarget(true);
-      }}
       ref={ref}
       style={outer}
       {...dragProps}
@@ -411,13 +402,7 @@ export function PictureCard({
           </span>
         )}
       </span>
-      <PictureLine
-        file={file}
-        name={filename}
-        resolveOpenTarget={resolveOpenTarget}
-        size={size}
-        title={hostPath}
-      />
+      <PictureLine file={file} name={filename} size={size} title={hostPath} />
     </span>
   );
 
@@ -433,15 +418,15 @@ export function PictureCard({
 
 /**
  * The line under a picture or a video: its name and size at rest, joined by
- * the controls while the card (a `group/picture`) is hovered or has focus. The name gives way before the size
- * does, and the size wraps onto a line that is not shown once even a short
- * name leaves it no room, so it is there whole or not at all.
+ * the controls while the card (a `group/picture`) is hovered or has focus. The
+ * name gives way before the size does, and the size wraps onto a line that is
+ * not shown once even a short name leaves it no room, so it is there whole or
+ * not at all.
  */
 export function PictureLine({
   detail,
   file,
   name,
-  resolveOpenTarget,
   size,
   title,
 }: {
@@ -449,13 +434,11 @@ export function PictureLine({
   detail?: React.ReactNode;
   file: ViewerFile;
   name: string;
-  resolveOpenTarget: boolean;
   /** In bytes, once it is known. */
   size?: number;
   title: string;
 }) {
   const fileActions = useFileActionVisibility(file);
-  const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
   const { active: copied, trigger: triggerCopied } = useTimedFlag();
 
   const handleCopy = async () => {
@@ -515,23 +498,17 @@ export function PictureLine({
             }}
           />
         )}
-        {fileActions.showDownload && (
+        {fileActions.showReveal && (
           <LineButton
-            icon={<ArrowLineDownIcon className="size-3.5 shrink-0" />}
-            label="Save as…"
+            icon={
+              <ShowInFolderIcon className="size-3.5 shrink-0" kind="file" />
+            }
+            label={showInFolderLabel()}
             onClick={() => {
-              void downloadFile(file);
+              void showInFolder(file.hostPath, { kind: "file" });
             }}
           />
         )}
-        <OpenFileButton
-          className="h-6 rounded-md px-1.5 text-foreground has-[>svg]:px-1.5"
-          control={openControl}
-          file={file}
-          iconClassName="size-3.5 shrink-0"
-          size="xs"
-          variant="ghost"
-        />
       </span>
     </span>
   );

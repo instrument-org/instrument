@@ -61,12 +61,6 @@ vi.mock("./file-actions-menu", () => ({
     ) : null,
 }));
 
-// What opens a picture card's file asks the main process, which is the card's
-// own tests' business.
-vi.mock("@/client/hooks/use-file-open-control", () => ({
-  useFileOpenControl: () => ({ open: vi.fn(), showOpen: false }),
-}));
-
 // A chip is drawn from its path, so nothing under `workspace` may be reached
 // while rendering one. `utils` stays real enough for the external-link path,
 // which is a different question and still needs the main process.

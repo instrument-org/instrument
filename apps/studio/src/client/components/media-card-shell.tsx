@@ -21,7 +21,6 @@ export function MediaCardShell({
   file,
   line,
   onClick,
-  onReach,
   shape = "square",
 }: {
   bottomBar?: React.ReactNode;
@@ -36,20 +35,13 @@ export function MediaCardShell({
   /** The line under the tile (`PictureLine`), its controls shown while the card is hovered or has focus. */
   line: React.ReactNode;
   onClick: () => void;
-  /** The pointer or the keyboard has come to the card, so its controls are about to be wanted. */
-  onReach: () => void;
   shape?: MediaCardShape;
 }) {
   const dragProps = useFileDrag(file);
   const version = useContext(CardVersionContext);
 
   const card = (
-    <div
-      className="group/picture select-none"
-      onFocus={onReach}
-      onMouseEnter={onReach}
-      {...(disabled ? {} : dragProps)}
-    >
+    <div className="group/picture select-none" {...(disabled ? {} : dragProps)}>
       <div
         className={cn(
           // isolate: the open button, the badge and the version stack against

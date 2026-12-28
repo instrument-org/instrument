@@ -171,9 +171,6 @@ test("skims to the moment under the pointer, and puts the still back when it lea
       ),
     )
     .toBeGreaterThan(0);
-  expect(
-    container.querySelector("[data-slot='picture-actions']")?.textContent,
-  ).toContain("Save as…");
 
   await userEvent.unhover(box);
   await expect.poll(time).toBe("0:08");

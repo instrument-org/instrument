@@ -2,6 +2,8 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { showInFolderLabel } from "@/client/lib/show-in-files";
+
 import { CardVersionContext } from "./card-version";
 import { PictureCard, PictureRows } from "./picture-card";
 
@@ -149,8 +151,11 @@ test("puts the controls on the line under the picture on hover, and leaves the v
   expect(actions()?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     picture?.bottom ?? Number.POSITIVE_INFINITY,
   );
-  expect(actions()?.textContent).toContain("Copy");
-  expect(actions()?.textContent).toContain("Save as…");
+  expect(
+    [...(actions()?.querySelectorAll("button") ?? [])].map((button) =>
+      button.getAttribute("aria-label"),
+    ),
+  ).toEqual(["Copy", showInFolderLabel()]);
   expect(version && getComputedStyle(version).opacity).toBe("1");
 });
 

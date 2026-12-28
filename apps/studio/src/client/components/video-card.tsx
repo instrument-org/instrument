@@ -100,7 +100,6 @@ export function VideoCard({
   const { resolvedTheme } = useTheme();
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
 
   // Read once the card is near and the file is there.
   const probe = useQuery(
@@ -200,12 +199,6 @@ export function VideoCard({
     <span
       className="group/picture not-prose flex min-w-0 shrink-0 flex-col select-none"
       data-slot="video-card"
-      onFocus={() => {
-        setResolveOpenTarget(true);
-      }}
-      onMouseEnter={() => {
-        setResolveOpenTarget(true);
-      }}
       ref={ref}
       style={outer}
       {...dragProps}
@@ -298,7 +291,6 @@ export function VideoCard({
         detail={detail}
         file={file}
         name={filename}
-        resolveOpenTarget={resolveOpenTarget}
         size={size}
         title={hostPath}
       />

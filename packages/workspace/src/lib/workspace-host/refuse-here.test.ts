@@ -50,15 +50,12 @@ it("refuses the workspace's synced stores once main says the workspace runs in i
   );
 });
 
-it("refuses the workspace's config, and the question whether there is one, once main says the workspace runs in its host process", async () => {
+it("refuses the workspace's config once main says the workspace runs in its host process", async () => {
   const main = await mainsModules();
-  expect(main.hasWorkspaceConfig()).toBe(true);
+  expect(main.getWorkspaceConfig()).toBeDefined();
 
   main.refuseWorkspaceConfigHere();
 
-  expect(() => main.hasWorkspaceConfig()).toThrow(
-    "The workspace's config is read in its host process",
-  );
   expect(() => main.getWorkspaceConfig()).toThrow(
     "The workspace's config is read in its host process",
   );

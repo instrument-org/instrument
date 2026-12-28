@@ -50,31 +50,21 @@ const PLACE_NAMES = Object.keys(PLACES) as (keyof WorkspacePlaces)[];
 
 /**
  * Said by main where the workspace runs in its host process, which alone
- * has its config: a read here, even one asking only whether a config is
- * set, is a path that still reaches the workspace in main.
+ * has its config: a read here is a path that still reaches the workspace in
+ * main.
  */
 export function refuseWorkspaceConfigHere(): void {
   keptInHost = true;
 }
 
-function refuseInHost(): void {
+export function getWorkspaceConfig(): WorkspaceConfig {
   if (keptInHost) {
     throw new Error("The workspace's config is read in its host process");
   }
-}
-
-export function getWorkspaceConfig(): WorkspaceConfig {
-  refuseInHost();
   if (!current) {
     throw new Error("WorkspaceConfig has not been initialized");
   }
   return current;
-}
-
-/** True once a config is set. For callers that can supply one if it is absent. */
-export function hasWorkspaceConfig(): boolean {
-  refuseInHost();
-  return current !== undefined;
 }
 
 /**

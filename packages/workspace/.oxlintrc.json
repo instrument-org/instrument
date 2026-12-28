@@ -243,7 +243,7 @@
         "src/lib/workspace-host/main-contract/tab-host.test.ts": 1,
         "src/lib/workspace-host/main-state/browser.test.ts": 1,
         "src/lib/workspace-host/main-state/time-zone.test.ts": 1,
-        "src/lib/workspace-host/refuse-here.test.ts": 5,
+        "src/lib/workspace-host/refuse-here.test.ts": 4,
         "src/lib/workspace-host/start-workspace.ts": 1,
         "src/lib/workspace-places.test.ts": 2,
         "src/lib/write-uploaded-attachments.test.ts": 2,

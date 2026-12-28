@@ -1296,7 +1296,6 @@ new RuleTester({
 }).run("no-workspace-config-read", configRule, {
   invalid: [
     `getWorkspaceConfig().tabs;`,
-    `if (hasWorkspaceConfig()) { save(); }`,
     `setWorkspaceConfig({ ...before, tabs });`,
     // Through the module, as a test that imports it late does.
     `const { rootDir } = module.getWorkspaceConfig();`,

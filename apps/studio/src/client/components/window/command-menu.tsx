@@ -59,6 +59,7 @@ import {
 } from "@/client/components/window/apps-by-slug";
 import { useShowChatGroup } from "@/client/components/window/chat-group";
 import { ChatMessageCount } from "@/client/components/window/chat-message-count";
+import { ChatTypeIcon } from "@/client/components/window/chat-glyph";
 import { ChatMark } from "@/client/components/window/chat-mark";
 import {
   activityLabel,
@@ -1764,7 +1765,7 @@ export function useCommandMenuRows({
       ...(file.chat && {
         ending: (
           <span className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            <ChatCircleIcon className="size-3.5 shrink-0" />
+            <ChatTypeIcon chat={file.chat} className="size-3.5 shrink-0" />
             <span className="truncate">{file.chat.title}</span>
           </span>
         ),

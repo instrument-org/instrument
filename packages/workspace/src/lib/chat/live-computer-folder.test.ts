@@ -246,6 +246,34 @@ describe("liveComputerFolder", { timeout: 20_000 }, () => {
     expect(live.state.folder).toMatchObject({ total: 600 });
   });
 
+  it("looks at a changed Finder alias again as what it leads to", async () => {
+    const original = path.join(folder, "report.txt");
+    const alias = path.join(folder, "report alias");
+    await fs.writeFile(original, "a");
+    // An alias is a bookmark file, which begins with its magic.
+    await fs.writeFile(alias, "book\0\0\0\0mark");
+    // A folder changed as it was first read is read whole once.
+    const before = new Date(Date.now() - 60_000);
+    await fs.utimes(folder, before, before);
+    const { option, watch } = standIn();
+    const live = await follow({
+      files: {
+        finderEntries: () =>
+          Promise.resolve([{ alias: true, name: "report alias" }]),
+        resolveAlias: (at) =>
+          Promise.resolve(at === alias ? original : undefined),
+      },
+      watch: option,
+    });
+    expect(entry(live.state.folder, "report alias")?.size).toBe(1);
+
+    await fs.appendFile(original, "more");
+    watch.say("report alias");
+    await live.take();
+
+    expect(entry(live.state.folder, "report alias")?.size).toBe(5);
+  });
+
   it("ends with the error a read gives once the folder is removed", async () => {
     await fs.writeFile(path.join(folder, "a.txt"), "a");
     const live = await follow();

@@ -4,7 +4,7 @@ import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 
 import { AbsolutePathSchema } from "../schemas/paths";
 
@@ -27,6 +27,11 @@ import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
 import { STUB_TRASH } from "../test/helpers/stub-trash";
 import { NO_MODELS } from "../test/helpers/no-models";
+import {
+  forgetRecordedActions,
+  RECORDED_HISTORY,
+  recordActions,
+} from "../test/helpers/recorded-actions";
 
 const browser = createStubBrowserConfig();
 
@@ -116,6 +121,41 @@ it.each([
     );
   },
 );
+
+it("notes what the person did in the app, their pages among it, unless they keep it to themselves", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-actions"));
+  onTestFinished(forgetRecordedActions);
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  recordActions([
+    [
+      Date.now() - 60_000,
+      { kind: "page", title: "Ferries", url: "https://example.com/ferries" },
+    ],
+  ]);
+  const noted = async (mayShareActions: () => boolean) => {
+    const message = (
+      await newMessage({
+        chatId,
+        modelURI,
+        prompt: "Which one is cheaper?",
+        services: createMockServices({
+          ...services,
+          personData: RECORDED_HISTORY,
+          preferences: { ...PERSON_ALLOWS, mayShareActions },
+        }),
+        sessionId,
+      })
+    )._unsafeUnwrap();
+    if (!message || !("role" in message)) throw new Error("expected a message");
+    return message.parts.find((part) => part.type === "data-actions")?.data;
+  };
+
+  expect(await noted(() => true)).toMatchObject({
+    rows: [{ count: 1, kind: "page" }],
+  });
+  expect(await noted(() => false)).toBeUndefined();
+});
 
 it("sends files chosen on a card as copies, grants nothing, and says which card", async () => {
   createMockChatConfig(ChatIdSchema.parse("new-message-picked"));

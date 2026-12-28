@@ -113,6 +113,9 @@ function followedScheduler({
         .catch(() => "normal" as const);
       return level !== undefined && level !== "normal";
     },
+    notifyNotStarted: (chatId) => {
+      tellApp({ chatId, ended: "notStarted", type: "scheduledRunEnded" });
+    },
     notifyStalled: (chatId) => {
       tellApp({ chatId, ended: "stalled", type: "scheduledRunEnded" });
     },

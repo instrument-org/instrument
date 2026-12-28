@@ -31,6 +31,12 @@ describe("withCopiedLinks", () => {
       "[Zendesk](https://zendesk.com) and [Intercom](https://intercom.com), then Zendesk again.",
     ],
     [
+      "a link whose words are part of an earlier word",
+      "There are docs here.",
+      `There are docs <a href="https://a.com">here</a>.`,
+      "There are docs [here](https://a.com).",
+    ],
+    [
       "words spread over lines in the markup",
       "Read the plans page.",
       `Read the <a href="https://a.com">plans\n   page</a>.`,

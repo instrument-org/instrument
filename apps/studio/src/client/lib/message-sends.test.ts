@@ -2,7 +2,11 @@ import { LinkClosedError } from "@/client/rpc/host-link";
 import { StoreId, ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { createMessageOptions, holdSendsUntilOpened } from "./message-sends";
+import {
+  createMessageOptions,
+  holdSendsUntilOpened,
+  sendInOrder,
+} from "./message-sends";
 
 const { call, sentFromDraft } = vi.hoisted(() => ({
   call: vi.fn(),
@@ -52,6 +56,43 @@ describe("createMessageOptions", () => {
       sessionId: StoreId.newSessionId(),
     });
     expect(call).toHaveBeenCalledOnce();
+  });
+
+  it("sends in the order pressed while an earlier send waits for its file", async () => {
+    call.mockClear();
+    call.mockResolvedValue({ sessionId: "unused" });
+    const prompts = () => call.mock.calls.map(([input]) => input.prompt);
+    const message = (prompt: string) => ({
+      id,
+      modelURI: "test/model",
+      prompt,
+      sessionId: StoreId.newSessionId(),
+    });
+    let copied = () => {};
+    const copy = new Promise<void>((resolve) => {
+      copied = resolve;
+    });
+    const first = sendInOrder(id, async (earlier) => {
+      await Promise.all([copy, earlier]);
+      await call(message("first"));
+      throw new Error("not sent");
+    });
+    // Given up on before its turn came.
+    const second = sendInOrder(id, () => Promise.reject(new Error("no file")));
+    const third = createMessageOptions().mutationFn(message("third"));
+    // Another chat waits for nothing here.
+    const elsewhere = createMessageOptions().mutationFn({
+      ...message("elsewhere"),
+      id: ChatIdSchema.parse("2026-10-01-other"),
+    });
+    await expect(second).rejects.toThrow("no file");
+    await elsewhere;
+    expect(prompts()).toEqual(["elsewhere"]);
+
+    copied();
+    await expect(first).rejects.toThrow("not sent");
+    await third;
+    expect(prompts()).toEqual(["elsewhere", "first", "third"]);
   });
 
   describe("a send the host's run ended under", () => {

@@ -9,6 +9,7 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { ChatIdSchema, lastTurnsOf } from "@instrument-org/workspace/client";
 import { createStore, getDefaultStore } from "jotai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { chatBoxesAtom } from "@/client/drafts/chat-box";
@@ -17,7 +18,7 @@ import { sharedQueryClient } from "@/client/lib/tab-router";
 import { buildFrames } from "@/client/routes/debug/-transcript/frames";
 import { prose, stop, user } from "@/client/routes/debug/-transcript/script";
 import { rpcClient } from "@/client/rpc/client";
-import { type Draft } from "@/shared/drafts";
+import { type Draft, type DraftStageRequest } from "@/shared/drafts";
 
 import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
@@ -26,16 +27,21 @@ import { type Chat } from "./chats";
 // main: what the reply holds, waits for and gives up is worked out in
 // `chat-box.ts` and `draft-staging.ts`, and only the chat's screen joins them.
 
-const { create, trash } = vi.hoisted(() => ({
+const { create, stage, trash } = vi.hoisted(() => ({
   create: vi.fn<(message: unknown) => Promise<unknown>>(),
+  stage:
+    vi.fn<
+      (request: DraftStageRequest) => Promise<{ path: string; size: number }>
+    >(),
   trash: vi.fn<() => Promise<void>>(),
 }));
 vi.mock("@/client/lib/message-sends", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  createMessageOptions: () => ({ mutationFn: create }),
+  createMessageInOrderOptions: () => ({ mutationFn: create }),
 }));
 vi.mock("@/client/drafts/store", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  stageIntoDraft: stage,
   trashFromDraft: trash,
 }));
 
@@ -87,7 +93,11 @@ const REPLY: Draft = {
   words: "Thanks",
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  const store = await vi.importActual<{ stageIntoDraft: typeof stage }>(
+    "@/client/drafts/store",
+  );
+  stage.mockImplementation(store.stageIntoDraft);
   create.mockResolvedValue({});
   trash.mockResolvedValue(undefined);
 });
@@ -171,6 +181,55 @@ function press(name: string) {
   button.click();
 }
 
+/** The box of the chat that is up. */
+const box = () =>
+  document.querySelector<HTMLElement>("[data-group-up] [contenteditable=true]");
+
+/** Pastes a file into the box, which main copies into the draft by its path; answers what ends that copy. */
+function pasteLent(name: string) {
+  let land = () => {};
+  stage.mockImplementation(
+    ({ draftId }) =>
+      new Promise((resolve) => {
+        land = () => {
+          resolve({ path: `/drafts/${draftId}/${name}`, size: 5 });
+        };
+      }),
+  );
+  vi.spyOn(window.api, "getFilePath").mockReturnValue(
+    `/Users/mac-user/Library/Messages/Attachments/ab/${name}`,
+  );
+  const pasted = new DataTransfer();
+  pasted.items.add(new File(["video"], name, { type: "video/quicktime" }));
+  box()?.dispatchEvent(
+    new ClipboardEvent("paste", { bubbles: true, clipboardData: pasted }),
+  );
+  return () => {
+    land();
+  };
+}
+
+it("sends messages in the order they were pressed, the first waiting for its file", async () => {
+  await openChat();
+  const land = pasteLent("clip.mov");
+  await settled();
+  press("Send");
+  await settled();
+  box()?.focus();
+  await userEvent.keyboard("One more thing");
+  await settled();
+  press("Send");
+  await settled();
+  land();
+  await vi.waitFor(() => {
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+  expect(create.mock.calls.map(([message]) => message)).toMatchObject([
+    { prompt: "Thanks" },
+    { prompt: "One more thing" },
+  ]);
+});
+
 it("sends a reply with its comments once a file taken off it has left its folder", async () => {
   let move = () => {};
   trash.mockReturnValue(
@@ -198,10 +257,6 @@ it("sends a reply with its comments once a file taken off it has left its folder
 
 it("writes no message for a reply another device is sending, and has back what that copy had not", async () => {
   await openChat();
-  const box = () =>
-    document.querySelector<HTMLElement>(
-      "[data-group-up] [contenteditable=true]",
-    );
   const pasted = new DataTransfer();
   pasted.items.add(new File(["picture"], "berth.png", { type: "image/png" }));
   box()?.dispatchEvent(

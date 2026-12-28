@@ -1,6 +1,6 @@
 import { rpcClient } from "@/client/rpc/client";
 import { LinkClosedError } from "@/client/rpc/host-link";
-import { StoreId } from "@instrument-org/workspace/client";
+import { type ChatId, StoreId } from "@instrument-org/workspace/client";
 import { noop } from "radashi";
 
 type CreateMessageInput = Parameters<
@@ -16,16 +16,61 @@ type CreateMessageInput = Parameters<
  */
 const openings = new Map<string, Promise<void>>();
 
+/** Settles once this window's sends into a chat so far are over, whichever way each went. */
+const sendsSoFar = new Map<ChatId, Promise<void>>();
+
 /**
- * Message options that send a chat's message only once its opening message
- * has gone through, whichever way that went. For every send into an existing
- * chat; the opening send itself uses the plain options.
+ * Sends into a chat in the order this window's sends into it were pressed.
+ * `send` is called at once, to start on what it waits for (a file being
+ * copied, a page being read), and is to hand its message over only after
+ * `earlier`, which settles once every send pressed before it is over.
+ */
+export function sendInOrder<T>(
+  chatId: ChatId,
+  send: (earlier: Promise<void>) => Promise<T>,
+): Promise<T> {
+  const earlier = sendsSoFar.get(chatId) ?? Promise.resolve();
+  const sent = send(earlier);
+  // One given up on before its turn leaves those before it still to go.
+  const over = Promise.all([earlier, sent.then(noop, noop)]).then(() => {
+    if (sendsSoFar.get(chatId) === over) {
+      sendsSoFar.delete(chatId);
+    }
+  });
+  sendsSoFar.set(chatId, over);
+  return sent;
+}
+
+/**
+ * Message options that send a chat's message in its turn among the window's
+ * other sends into it ({@link sendInOrder}), from when it is called. For
+ * every send into an existing chat with nothing to wait for first; the
+ * opening send itself uses the plain options.
+ */
+export function createMessageOptions(
+  options?: Parameters<typeof createMessageInOrderOptions>[0],
+) {
+  const { mutationFn, ...rest } = createMessageInOrderOptions(options);
+  return {
+    ...rest,
+    mutationFn: (input: CreateMessageInput) =>
+      sendInOrder(input.id, async (earlier) => {
+        await earlier;
+        return mutationFn(input);
+      }),
+  };
+}
+
+/**
+ * The same for a send that is in {@link sendInOrder} already: its message
+ * goes only once the chat's opening message has gone through, whichever way
+ * that went.
  *
  * A send from a draft that met the end of the host's run (`LinkClosedError`)
  * may have stored its message first, and then it was sent: the session, read
  * from the next run, says which.
  */
-export function createMessageOptions(
+export function createMessageInOrderOptions(
   options?: Parameters<
     typeof rpcClient.workspace.message.create.mutationOptions
   >[0],

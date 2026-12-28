@@ -71,7 +71,11 @@ import {
   useFolderItems,
 } from "@/client/components/draft-staging";
 import { reachModel } from "@/client/lib/model-status";
-import { createMessageOptions } from "@/client/lib/message-sends";
+import {
+  createMessageInOrderOptions,
+  createMessageOptions,
+  sendInOrder,
+} from "@/client/lib/message-sends";
 import { useKeptById } from "@/client/lib/kept-by-id";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { NotificationsOffer } from "@/client/components/notifications-offer";
@@ -456,10 +460,12 @@ export function ChatConversation({
   const [isFollowingSubmit, setIsFollowingSubmit] = useState(false);
   const slideToSentRef = useRef<() => void>(noop);
 
-  // Taken apart, since the result is a new object every render and `mutate`
-  // is the same function throughout.
-  const { isPending: isSending, mutate: sendMessage } = useMutation(
-    createMessageOptions({
+  // Taken apart, since the result is a new object every render and
+  // `mutateAsync` is the same function throughout. Each send goes through
+  // `sendInOrder`, and answers what became of its own message, where
+  // `mutate` answers only for the latest.
+  const { isPending: isSending, mutateAsync: sendMessage } = useMutation(
+    createMessageInOrderOptions({
       onError: (error) => {
         toast.error("Couldn’t send your message", { cause: error });
       },
@@ -897,13 +903,16 @@ export function ChatConversation({
       });
       return;
     }
-    sendMessage({
-      id,
-      modelChoice: sentChoice,
-      modelURI: selectedModelURI,
-      prompt,
-      sessionId: selectedSessionId,
-    });
+    void sendInOrder(id, async (earlier) => {
+      await earlier;
+      await sendMessage({
+        id,
+        modelChoice: sentChoice,
+        modelURI: selectedModelURI,
+        prompt,
+        sessionId: selectedSessionId,
+      });
+    }).catch(noop);
   };
 
   // The failed turn again, with nothing said on the user's behalf: the agent
@@ -1460,10 +1469,10 @@ export function ChatConversation({
       onFailed?.();
     };
     const layout = layoutContext();
-    void sendContext().then(
-      (viewing) => {
-        sendMessage(
-          {
+    void sendInOrder(id, (earlier) =>
+      Promise.all([sendContext(), earlier]).then(
+        ([viewing]) =>
+          sendMessage({
             id,
             ...(layout ? { layout } : {}),
             ...(messageSend && { messageSend }),
@@ -1473,14 +1482,12 @@ export function ChatConversation({
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
             viewing: withCardsOnScreen(viewing, messageSend),
-          },
-          { onError: failed },
-        );
-      },
-      (error: unknown) => {
-        failed();
-        toast.error("Couldn’t send your message", { cause: error });
-      },
+          }).then(noop, failed),
+        (error: unknown) => {
+          failed();
+          toast.error("Couldn’t send your message", { cause: error });
+        },
+      ),
     );
     return true;
   };
@@ -1541,29 +1548,26 @@ export function ChatConversation({
    * added. Settles once the message is written.
    */
   const sendPicked = ({ files, picked }: PickedSend) =>
-    new Promise<void>((resolve, reject) => {
+    sendInOrder(id, async (earlier) => {
       if (!selectedModelURI) {
         toast.info("No model selected", {
           action: { label: "Choose a model", onClick: chooseModel },
         });
-        reject(new Error("No model chosen"));
-        return;
+        throw new Error("No model chosen");
       }
       setIsFollowingSubmit(true);
       slideToSentRef.current();
       const layout = layoutContext();
-      sendMessage(
-        {
-          files,
-          id,
-          ...(layout ? { layout } : {}),
-          modelChoice: sentChoice,
-          modelURI: selectedModelURI,
-          picked,
-          prompt: "",
-        },
-        { onError: reject, onSuccess: () => resolve() },
-      );
+      await earlier;
+      await sendMessage({
+        files,
+        id,
+        ...(layout ? { layout } : {}),
+        modelChoice: sentChoice,
+        modelURI: selectedModelURI,
+        picked,
+        prompt: "",
+      });
     });
 
   const stop = () => {
@@ -1973,47 +1977,55 @@ export function ChatConversation({
           ? () => undefined
           : showPending(prompt, modelURI);
         const layout = layoutContext();
+        const giveBackUnsent = () => {
+          dropPending();
+          failed();
+          if (draft) {
+            promptInputRef.current?.restore(draft);
+          }
+        };
         // The message names the draft it came from, so the draft names the
         // chat on disk before the message is written: a launch after a crash
         // finds the message by the chat its draft names.
-        void Promise.all([
-          sendContext(),
-          marked,
-          outgoing?.sentElsewhere,
-          copied,
-          outgoing && staging.whenRemoved(outgoing.draftId),
-        ]).then(
-          ([viewing, asksSent, sentElsewhere, filesSent]) => {
-            if (outgoing && sentElsewhere && draftKey.scope === "chat") {
-              dropPending();
-              // The other device sent what it had of the reply: anything
-              // more the reply had here is put back.
-              const items = unsentItems(draft?.items ?? [], sentElsewhere);
-              const kept = keepUnsentReply({
-                attached: items.flatMap(attachmentOf),
-                chatId: draftKey.chatId,
-                reply: outgoing.reply,
-                sent: sentElsewhere,
-              });
-              if (kept?.inBox) {
-                promptInputRef.current?.restore({
-                  items: [],
-                  prompt: kept.draft.words,
+        void sendInOrder(id, (earlier) =>
+          Promise.all([
+            sendContext(),
+            marked,
+            outgoing?.sentElsewhere,
+            copied,
+            outgoing && staging.whenRemoved(outgoing.draftId),
+            earlier,
+          ]).then(
+            ([viewing, asksSent, sentElsewhere, filesSent]) => {
+              if (outgoing && sentElsewhere && draftKey.scope === "chat") {
+                dropPending();
+                // The other device sent what it had of the reply: anything
+                // more the reply had here is put back.
+                const items = unsentItems(draft?.items ?? [], sentElsewhere);
+                const kept = keepUnsentReply({
+                  attached: items.flatMap(attachmentOf),
+                  chatId: draftKey.chatId,
+                  reply: outgoing.reply,
+                  sent: sentElsewhere,
                 });
+                if (kept?.inBox) {
+                  promptInputRef.current?.restore({
+                    items: [],
+                    prompt: kept.draft.words,
+                  });
+                }
+                promptInputRef.current?.mergeItems({
+                  // A reply kept beside the box has its files with it.
+                  added:
+                    kept?.inBox === false
+                      ? items.filter((item) => !("path" in item))
+                      : items,
+                  gone: [],
+                });
+                toast.info("Draft sent from another device");
+                return undefined;
               }
-              promptInputRef.current?.mergeItems({
-                // A reply kept beside the box has its files with it.
-                added:
-                  kept?.inBox === false
-                    ? items.filter((item) => !("path" in item))
-                    : items,
-                gone: [],
-              });
-              toast.info("Draft sent from another device");
-              return;
-            }
-            sendMessage(
-              {
+              return sendMessage({
                 ...(asksSent ? { asks: asksSent } : {}),
                 files: filesSent,
                 folders,
@@ -2048,26 +2060,13 @@ export function ChatConversation({
                   chatTitle: (chat) => shell?.chatTitles.get(chat),
                   screen: "conversation",
                 }),
-              },
-              {
-                onError: () => {
-                  dropPending();
-                  failed();
-                  if (draft) {
-                    promptInputRef.current?.restore(draft);
-                  }
-                },
-              },
-            );
-          },
-          (error: unknown) => {
-            dropPending();
-            failed();
-            if (draft) {
-              promptInputRef.current?.restore(draft);
-            }
-            toast.error("Couldn’t send your message", { cause: error });
-          },
+              }).then(noop, giveBackUnsent);
+            },
+            (error: unknown) => {
+              giveBackUnsent();
+              toast.error("Couldn’t send your message", { cause: error });
+            },
+          ),
         );
       }}
       canSendNow={isAgentRunning}

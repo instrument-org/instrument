@@ -42,7 +42,6 @@ describe("llmRequestLogic stopped while the provider holds the request", () => {
     setAIGatewayFetch(
       aiGatewayFetchOf({
         aiGatewayApp,
-        hosted: {},
         models: {
           getAIProviderConfigs: () => [
             {

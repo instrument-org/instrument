@@ -1,17 +1,16 @@
-import { type PlatformRefusal } from "@instrument-org/ai-gateway";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type PlatformRefusal,
+  resetConnectionPaces,
+} from "@instrument-org/ai-gateway";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type PlatformSearchRequest } from "../schemas/web-search";
-import { type HostedLeases } from "../types";
 import { platformWebSearch } from "./platform-web-search";
 
-const acquire = vi.fn<HostedLeases["acquire"]>();
-const release = vi.fn<HostedLeases["release"]>();
 const noteRefusal = vi.fn<(refusal: PlatformRefusal) => void>();
 let sent: PlatformSearchRequest | undefined;
 
 const searchWeb = platformWebSearch({
-  limiter: { acquire, release },
   noteRefusal,
   request: () => Promise.resolve(sent),
 });
@@ -31,53 +30,40 @@ describe("platformWebSearch", () => {
       url: "https://api.example.com/search",
       userLocation: "US",
     };
-    acquire.mockResolvedValue({ lease: "lease-1" });
+    resetConnectionPaces();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("waits for a slot in the chat's queue, and frees it once answered", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json({ results: [] }),
-    );
-    const signal = new AbortController().signal;
+  it.each([["concurrency-limit"], ["rate-limit-exceeded"]])(
+    "waits as long as the platform asks and searches again after %s",
+    async (code) => {
+      vi.useFakeTimers();
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(
+          Response.json(
+            { error: { code, message: "Too many" } },
+            { headers: { "retry-after": "5" }, status: 429 },
+          ),
+        )
+        .mockResolvedValueOnce(Response.json({ results: [] }));
 
-    await searchWeb({
-      ahead: true,
-      input: { query: "weather" },
-      sessionId: "ses_1",
-      signal,
-    });
+      const searched = searchWeb({
+        input: { query: "weather" },
+        sessionId: "ses_1",
+        signal: new AbortController().signal,
+      });
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
 
-    expect(acquire).toHaveBeenCalledWith(
-      { ahead: true, key: "ses_1" },
-      { signal },
-    );
-    expect(release).toHaveBeenCalledExactlyOnceWith({
-      lease: "lease-1",
-      refusal: undefined,
-    });
-  });
-
-  it("tells the limiter which code the platform refused the search with", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      Response.json(
-        { error: { code: "concurrency-limit", message: "Too many" } },
-        { status: 429 },
-      ),
-    );
-
-    const result = await searchWeb({
-      input: { query: "weather" },
-      sessionId: "ses_1",
-      signal: new AbortController().signal,
-    });
-
-    expect(result.ok).toBe(false);
-    expect(release).toHaveBeenCalledExactlyOnceWith({
-      lease: "lease-1",
-      refusal: "concurrency-limit",
-    });
-    expect(noteRefusal).not.toHaveBeenCalled();
-  });
+      expect(await searched).toEqual({ data: { results: [] }, ok: true });
+      expect(fetchSpy.mock.calls[1]).toEqual(fetchSpy.mock.calls[0]);
+      expect(noteRefusal).not.toHaveBeenCalled();
+    },
+  );
 
   it("tells the app of a search refused for the account's plan", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -103,40 +89,37 @@ describe("platformWebSearch", () => {
     });
   });
 
-  it("sends nothing for a search canceled while it waited", async () => {
-    acquire.mockRejectedValue(
-      new DOMException("The request was aborted.", "AbortError"),
-    );
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("ends a search canceled while it waited", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(
+          Response.json(
+            { error: { code: "concurrency-limit" } },
+            { headers: { "retry-after": "5" }, status: 429 },
+          ),
+        ),
+      );
+    const stop = new AbortController();
 
-    const result = await searchWeb({
+    const searched = searchWeb({
       input: { query: "weather" },
       sessionId: "ses_1",
-      signal: AbortSignal.abort(),
+      signal: stop.signal,
     });
+    await vi.advanceTimersByTimeAsync(1000);
+    stop.abort();
 
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(result).toMatchInlineSnapshot(`
+    expect(await searched).toMatchInlineSnapshot(`
       {
         "errorMessage": "Web search was cancelled.",
         "errorType": "request-failed",
         "ok": false,
       }
     `);
-  });
-
-  it("fails a search whose wait for a slot failed with no cancel", async () => {
-    acquire.mockRejectedValue(new Error("The link to main closed."));
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-
-    await expect(
-      searchWeb({
-        input: { query: "weather" },
-        sessionId: "ses_1",
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toThrow("The link to main closed.");
-    expect(fetchSpy).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("requires an Instrument account before making a request", async () => {

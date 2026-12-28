@@ -76,16 +76,14 @@ export function servicesFromMain({
   state: FromMain["state"];
 }): WorkspaceAreas {
   const parts: FromMain = { client: main, start, state };
-  const hosted = hostedFromMain(parts);
   const models = modelsFromMain(parts, modelCaches);
   return {
     apps: { ...appCredentialsFromMain(parts), ...appListsReads(state) },
     browser: { ...browserFromMain(parts), ...browserReads(state) },
     files: filesFromMain(parts),
     hosted: {
-      ...hosted,
+      ...hostedFromMain(state),
       webSearch: platformWebSearch({
-        limiter: hosted.hostedLimiter,
         noteRefusal: (refusal) => {
           tellApp({ refusal, type: "requestRefused" });
         },

@@ -14,7 +14,8 @@ import {
 } from "../constants";
 import { isWorkersAiProviderConfig } from "../lib/fetch-models/parse-workers-ai-base-url";
 import { isOpenCodeProviderConfig } from "../lib/opencode";
-import { type HostedRelease, releaseWhenBodyEnds } from "../lib/hosted-limiter";
+import { sendAtPlatformPace, sendAtProviderPace } from "../lib/connection-pace";
+import { leaveWhenBodyEnds } from "../lib/leave-when-body-ends";
 import {
   bodyOfText,
   type HeldBody,
@@ -105,8 +106,17 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     headers.set("x-opencode-session", sessionId);
   }
 
-  const isResponsesRequest =
-    context.req.raw.method === "POST" && pathResult.data.endsWith("/responses");
+  // How the request waits its turn at the connection's pace. A task's turn
+  // names its chat's session beside its own, so the two are the same only for
+  // the chat's own reply. A decision is asked while someone waits on it.
+  const waiting = {
+    ahead: turnSessionId !== null && turnSessionId === sessionId,
+    key: sessionId ?? "",
+    signal: context.req.raw.signal,
+    urgent: pathResult.data.endsWith("/decision"),
+  };
+  const isSpent = context.var.isSpent ?? (() => false);
+
   const reportEndedEarly = (report: StreamEndedEarly) => {
     const data = { path: pathResult.data, provider: config.type, ...report };
     console.warn(
@@ -136,103 +146,153 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     if (sessionId) {
       headers.set("session-id", sessionId);
     }
-    const upstream = await guardResponsesStream({
-      ...(await responsesSends(targetUrl, {
-        body,
-        compressed,
-        config,
-        context,
-        headers,
-        sessionId: turnSessionId ?? sessionId,
-      })),
-      onEndedEarly: reportEndedEarly,
-      signal: context.req.raw.signal,
+    const sends = await responsesSends(targetUrl, {
+      body,
+      compressed,
+      config,
+      context,
+      headers,
+      sessionId: turnSessionId ?? sessionId,
     });
-    const answered = await withoutRetryOnSpentLimit(upstream);
+    const answered = await sendAtProviderPace({
+      ...waiting,
+      configId: config.id,
+      isSpent,
+      send: async () =>
+        withoutRetryOnSpentLimit(
+          await guardResponsesStream({
+            ...sends,
+            onEndedEarly: reportEndedEarly,
+            signal: context.req.raw.signal,
+          }),
+        ),
+    });
     return streamed ? answered : collapseResponsesStream(answered);
   }
 
-  // Our platform admits so many requests at once and a minute per account,
-  // so ours wait here for a slot; a provider the person brought is never
-  // held back. Decisions are asked while someone waits on the answer.
-  const isOurs = config.type === OUR_PROVIDER_CONFIG.type;
-  const limiter = isOurs ? context.var.hostedLimiter : undefined;
-  let release: HostedRelease | undefined;
-  if (limiter) {
-    const leaveLine = turnSessionId
-      ? context.var.joinHostedLine?.(turnSessionId)
-      : undefined;
-    try {
-      release = await limiter.acquire({
-        // A task's turn names its chat's session beside its own, so the two
-        // are the same only for the chat's own reply.
-        ahead: turnSessionId !== null && turnSessionId === sessionId,
-        key: sessionId ?? "",
-        lane: pathResult.data.endsWith("/decision") ? "priority" : "agent",
-        signal: context.req.raw.signal,
-      });
-    } catch {
-      // The client gave up while it waited, so nobody reads this.
-      return new Response(null, { status: 499 });
-    } finally {
-      leaveLine?.();
-    }
+  const send = await requestSends(targetUrl, {
+    config,
+    context,
+    headers,
+    path: pathResult.data,
+    reportEndedEarly,
+    sessionId: turnSessionId ?? sessionId,
+  });
+  if (config.type !== OUR_PROVIDER_CONFIG.type) {
+    return sendAtProviderPace({
+      ...waiting,
+      configId: config.id,
+      isSpent,
+      send,
+    });
   }
 
-  let response: Response;
+  const joinHostedLine = context.var.joinHostedLine;
+  let sent: Awaited<ReturnType<typeof sendAtPlatformPace>>;
   try {
-    // Held so it can be sent again; a Responses request is JSON.
-    response = isResponsesRequest
-      ? await guardResponsesStream({
-          ...(await responsesSends(targetUrl, {
-            body: await holdBody(context.req.raw.body),
-            compressed: false,
-            config,
-            context,
-            headers,
-            sessionId: turnSessionId ?? sessionId,
-          })),
-          onEndedEarly: reportEndedEarly,
-          signal: context.req.raw.signal,
-        })
-      : config.type === "anthropic" &&
-          context.req.raw.method === "POST" &&
-          pathResult.data.endsWith("/messages")
-        ? await sendDroppingStaleThinking(targetUrl, {
-            body: await holdBody(context.req.raw.body),
-            headers,
-            sessionId: turnSessionId ?? sessionId,
-            signal: context.req.raw.signal,
-          })
-        : await proxy(targetUrl.toString(), {
-            body: context.req.raw.body,
-            // `fetch` takes a stream body only with this.
-            ...(context.req.raw.body && { duplex: "half" }),
-            headers,
-            method: context.req.raw.method,
-            signal: context.req.raw.signal,
-          });
+    sent = await sendAtPlatformPace({
+      ...waiting,
+      joinLine:
+        joinHostedLine && turnSessionId
+          ? () => joinHostedLine(turnSessionId)
+          : undefined,
+      send,
+    });
   } catch (error) {
-    release?.();
+    if (context.req.raw.signal.aborted) {
+      // The client gave up, so nobody reads this.
+      return new Response(null, { status: 499 });
+    }
     throw error;
   }
-  if (isOurs && REFUSAL_STATUSES.has(response.status)) {
+  const { leave, response } = sent;
+  if (REFUSAL_STATUSES.has(response.status)) {
     const report = context.var.reportPlatformRefusal;
     void readPlatformRefusal(response.clone(), pathResult.data).then(
       (refusal) => {
         if (refusal) {
           report?.(refusal);
         }
-        release?.({ refusal: refusal?.code });
       },
-      () => release?.(),
+      () => undefined,
     );
-    return response;
   }
-  return release
-    ? releaseWhenBodyEnds(response, release, context.req.raw.signal)
-    : response;
+  return leaveWhenBodyEnds(response, leave, context.req.raw.signal);
 });
+
+/**
+ * What sends the request upstream, the whole of it each time it is called.
+ * A provider that may refuse a request it is then sent again gets a body held
+ * for that; for any other the body streams through, and `send` runs once.
+ */
+async function requestSends(
+  url: URL,
+  {
+    config,
+    context,
+    headers,
+    path,
+    reportEndedEarly,
+    sessionId,
+  }: {
+    config: AIGatewayProviderConfig.Type;
+    context: Context<AIGatewayEnv>;
+    headers: Headers;
+    path: string;
+    reportEndedEarly: (report: StreamEndedEarly) => void;
+    sessionId: null | string;
+  },
+): Promise<() => Promise<Response>> {
+  const { body, method, signal } = context.req.raw;
+  // A Responses request is JSON.
+  if (method === "POST" && path.endsWith("/responses")) {
+    const sends = await responsesSends(url, {
+      body: await holdBody(body),
+      compressed: false,
+      config,
+      context,
+      headers,
+      sessionId,
+    });
+    return () =>
+      guardResponsesStream({
+        ...sends,
+        onEndedEarly: reportEndedEarly,
+        signal,
+      });
+  }
+  if (
+    config.type === "anthropic" &&
+    method === "POST" &&
+    path.endsWith("/messages")
+  ) {
+    const held = await holdBody(body);
+    return () =>
+      sendDroppingStaleThinking(url, {
+        body: held,
+        headers,
+        sessionId,
+        signal,
+      });
+  }
+  if (config.type === OUR_PROVIDER_CONFIG.type && body) {
+    return sendHeldBody(url, {
+      body: await holdBody(body),
+      headers,
+      method,
+      signal,
+    });
+  }
+  return () =>
+    proxy(url.toString(), {
+      body,
+      // `fetch` takes a stream body only with this.
+      ...(body && { duplex: "half" }),
+      headers,
+      method,
+      signal,
+    });
+}
 
 /**
  * The request a ChatGPT account is sent, encoded once and compressed with
@@ -364,15 +424,21 @@ function sendHeldBody(
   {
     body,
     headers,
+    method = "POST",
     signal,
-  }: { body: HeldBody; headers: Headers; signal: AbortSignal },
+  }: {
+    body: HeldBody;
+    headers: Headers;
+    method?: string;
+    signal: AbortSignal;
+  },
 ): () => Promise<Response> {
   headers.set("content-length", String(body.length));
   return () =>
     proxy(url.toString(), {
       ...streamedBody(body),
       headers,
-      method: "POST",
+      method,
       redirect: "error",
       signal,
     });

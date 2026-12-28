@@ -3,7 +3,6 @@ import type { StoreId } from "../../schemas/store-id";
 import type { AgentSession, BrowserConfig, BrowserTargetId } from "../../types";
 import type { AbsolutePath } from "../../schemas/paths";
 import type { HostFiles } from "../host-files";
-import type { HostedFeatures } from "../hosted-features";
 import type { ModelAccess } from "../model-access/model-access";
 import type { PersonData } from "../person-data";
 import type { WorkspacePrinting } from "../printing/workspace-printing";
@@ -79,7 +78,6 @@ export type {
   TabSoundNews,
   WindowCamera,
 } from "../../types";
-export type { HostedFeatures } from "../hosted-features";
 export type { TabHost } from "../tab-host";
 export type { MapChanges } from "./map-changes";
 export type { HostClient } from "./host-router";
@@ -96,7 +94,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 39;
+export const HOST_PROTOCOL_VERSION = 40;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -532,13 +530,6 @@ const filesRows = {
   macAppAccess: "call",
 } as const satisfies RowTable<FilesService>;
 
-/** The hosted limiter. */
-export type HostedService = Pick<HostedFeatures, "hostedLimiter">;
-
-const hostedRows = {
-  hostedLimiter: { acquire: "call", release: "notice" },
-} as const satisfies RowTable<HostedService>;
-
 /**
  * The models: the routes kept in main's workspace state, the account and
  * its state, the key files main seals, what the sign-ins need of main, and
@@ -814,7 +805,6 @@ export interface MainServices {
   browser: BrowserService;
   copier: CopierService;
   files: FilesService;
-  hosted: HostedService;
   hostSetup: HostSetupService;
   layoutMarks: LayoutMarksService;
   logs: LogsService;
@@ -854,7 +844,6 @@ export const MAIN_ROWS = {
       takeInOwn: "call",
     },
     files: filesRows,
-    hosted: hostedRows,
     hostSetup: {
       installedApps: "call",
       proxyRoute: "call",
@@ -898,8 +887,8 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   (the model routes the host keeps there among it), the workspace's
  *   layout marks, main's log.
  * - `shared-limit`: it is one thing the whole app keeps across runs of the
- *   host: the hosted limiter's leases, the records copier, which is this
- *   device's one sender, and the process trees main ends when a run does.
+ *   host: the records copier, which is this device's one sender, and the
+ *   process trees main ends when a run does.
  * - `studio-code`: it runs code and files of the app's own that the
  *   workspace package does not carry: the Instrument folder's artwork,
  *   bundled with main, Windows' drive names by the PowerShell lookup main's
@@ -961,8 +950,6 @@ export const WHY_IN_MAIN = {
   "services.hostSetup.installedApps": "studio-code",
   "services.hostSetup.proxyRoute": "electron",
   "services.hostSetup.startValues": "electron",
-  "services.hosted.hostedLimiter.acquire": "shared-limit",
-  "services.hosted.hostedLimiter.release": "shared-limit",
   "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
   "services.models.accountState.read": "secret",
@@ -1031,7 +1018,6 @@ export const ROWS_IN_SERVICES = {
   apps: { oauth: { pages: signInPagesRows } },
   browser: browserRows,
   files: filesRows,
-  hosted: hostedRows,
   models: modelsRows,
   personData: personDataRows,
   preferences: preferencesRows,

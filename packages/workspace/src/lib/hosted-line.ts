@@ -1,12 +1,12 @@
 /**
- * The sessions whose model request is waiting in this app for room on the
- * person's Instrument account, and has not been sent yet.
+ * The sessions whose model request is waiting in this app for its turn to
+ * reach the person's Instrument account, and has not been sent yet or was
+ * refused for too many at once or in a minute and will be sent again.
  *
- * The line is `HostedLimiter`'s (ai-gateway), and what the account may have
- * going is the API's to decide: the plan's limits reach the app in
- * `billing.status().limits` (`billing-status.ts` hands them to the limiter).
- * No number of theirs is repeated here or in what a chat is told, so a change
- * to a plan needs none here.
+ * The line is the pace every request to our platform shares
+ * (`sendAtPlatformPace`, ai-gateway), which knows only what the API last
+ * refused. What the account may have going is the API's to decide, and no
+ * number of it is repeated in what a chat is told.
  */
 interface Place {
   since: number;

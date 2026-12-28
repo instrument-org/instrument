@@ -1,7 +1,5 @@
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
-import { type HostedLane } from "@instrument-org/ai-gateway";
-
 import { type AppConnectionStore } from "./lib/apps/connection-record";
 import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 import { type SignInPages } from "./lib/apps/sign-in-pages";
@@ -405,39 +403,6 @@ export interface WindowCamera {
     | undefined
     | { documents: string[]; fields: WindowBox[]; hasFrameField: boolean }
   >;
-}
-
-/**
- * The hosted limiter (`HostedLimiter`) as the workspace reaches it: a request
- * acquires a lease, which it releases when it ends.
- */
-export interface HostedLeases {
-  /**
-   * Resolves once the request may go out, with the lease it holds. Rejects
-   * with the signal's reason if `signal` aborts first, which takes it out of
-   * the queue, as releasing its lease does.
-   */
-  acquire(
-    request: {
-      /** Goes ahead of the requests in its queue that are not `ahead`. */
-      ahead?: boolean;
-      /** The queue it waits in: the chat's session, or "" for none. */
-      key: string;
-      /** `agent` (the default) is paced under the per-minute limit. */
-      lane?: HostedLane;
-      /**
-       * The lease it holds once granted, named by the caller so it can
-       * release a grant it never read; one is picked when this is left out.
-       */
-      lease?: string;
-    },
-    options?: { signal?: AbortSignal },
-  ): Promise<{ lease: string }>;
-  /**
-   * Frees the lease's slot; `refusal` is the code our platform refused the
-   * request with, if it did (`HostedRelease`).
-   */
-  release(ended: { lease: string; refusal?: string }): void;
 }
 
 /**

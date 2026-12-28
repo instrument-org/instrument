@@ -1,5 +1,5 @@
 // What the desktop app's main process loads from the AI gateway: model lists
-// and their settings, provider metadata, hosted limits, platform refusals and
+// and their settings, provider metadata, platform refusals and
 // Claude Code's sign-in and release. Nothing here imports the AI SDK (`ai`) or
 // the MCP SDK, which load with the proxy and what calls a model from the
 // package root. `apps/studio/scripts/startup-imports.test.ts` fails when
@@ -36,8 +36,11 @@ export {
 } from "./lib/providers/claude-account/sign-in";
 export * from "./lib/find-cached-model";
 export * from "./lib/image-models";
-export * from "./lib/hosted-limiter";
 export * from "./lib/image-capabilities";
+export {
+  resetConnectionPaces,
+  sendAtPlatformPace,
+} from "./lib/connection-pace";
 export { connectionName, MediaModelUnavailable } from "./lib/media-models";
 export { imageModelNames, videoModelNames } from "./lib/media-model-names";
 export { isRouterModel } from "./lib/is-router-model";

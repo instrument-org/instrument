@@ -3,7 +3,6 @@ import {
   recordHostedFeatures,
   setHostedFeaturesReader,
 } from "@/electron-main/lib/hosted-features";
-import { recordHostedLimits } from "@/electron-main/lib/hosted-limiter";
 import { fetchNotices } from "@/electron-main/lib/notices";
 import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { getToken } from "@/electron-main/platform-api/utils";
@@ -74,7 +73,6 @@ export function readBillingStatus(): Promise<BillingStatus> {
 async function read(token: ReturnType<typeof getToken>) {
   const status = await platformApiRpcClient.billing.status.call();
   recordHostedFeatures(status.features, status.account);
-  recordHostedLimits(status.limits);
   const { planName, state, tier } = status.account;
   const trouble =
     state === "payment-failed" || state === "trial-ended" ? state : undefined;

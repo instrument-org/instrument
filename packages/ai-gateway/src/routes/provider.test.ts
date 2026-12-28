@@ -5,14 +5,14 @@ import {
 } from "@instrument-org/shared";
 import { Hono } from "hono";
 import { zstdDecompressSync } from "node:zlib";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   CLIENT_SESSION_ID_HEADER,
   CLIENT_TURN_SESSION_ID_HEADER,
   PROVIDERS_PATH,
 } from "../constants";
-import { type HostedLimiter, type HostedRelease } from "../lib/hosted-limiter";
+import { resetConnectionPaces } from "../lib/connection-pace";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import {
   heldBytes,
@@ -32,7 +32,7 @@ function AIProviderConfigId(id: string): AIGatewayProviderConfig.Type["id"] {
 function gatewayWith(
   config: AIGatewayProviderConfig.Type,
   vars: {
-    hostedLimiter?: HostedLimiter;
+    isSpent?: AIGatewayEnv["Variables"]["isSpent"];
     joinHostedLine?: AIGatewayEnv["Variables"]["joinHostedLine"];
     reportPlatformRefusal?: ReportPlatformRefusal;
   } = {},
@@ -48,8 +48,8 @@ function gatewayWith(
         clientPlatform: "darwin",
         clientVersion: "1.0.0",
       });
-      if (vars.hostedLimiter) {
-        context.set("hostedLimiter", vars.hostedLimiter);
+      if (vars.isSpent) {
+        context.set("isSpent", vars.isSpent);
       }
       if (vars.joinHostedLine) {
         context.set("joinHostedLine", vars.joinHostedLine);
@@ -104,6 +104,7 @@ async function forwardedRequest(
 }
 
 afterEach(() => {
+  resetConnectionPaces();
   vi.unstubAllGlobals();
 });
 
@@ -427,7 +428,7 @@ describe("Responses request bodies", () => {
   // A model request carries the whole conversation, screenshots included, and
   // a reply can stream for minutes: every copy kept until it ends is kept
   // once more for each request in flight.
-  it.each(["openai", "chatgpt-account"] as const)(
+  it.each(["openai", "chatgpt-account", OUR_PROVIDER_CONFIG.type] as const)(
     "keeps no copy of a %s request's body while its reply streams",
     { timeout: 30_000 },
     async (type) => {
@@ -463,69 +464,142 @@ describe("Responses request bodies", () => {
   );
 });
 
-describe("hosted request limits", () => {
+describe("our platform's refusals", () => {
   const ours: AIGatewayProviderConfig.Type = {
     ...OUR_PROVIDER_CONFIG,
     apiKey: "account-token",
     baseURL: "https://api.example.test",
   };
 
-  /** A limiter that grants every request at once and records what it was asked. */
-  function fakeLimiter() {
-    const release = vi.fn<HostedRelease>();
-    const acquire = vi.fn<HostedLimiter["acquire"]>(() =>
-      Promise.resolve(release),
-    );
-    const limiter: HostedLimiter = {
-      acquire,
-      setLimits: vi.fn(),
-      snapshot: () => ({ ceiling: 8, inFlight: 0, queued: 0 }),
-    };
-    return { acquire, limiter, release };
-  }
-
-  // The other paths are asked for with a GET, which is all these checks need.
-  const send = (
-    config: AIGatewayProviderConfig.Type,
-    vars: Parameters<typeof gatewayWith>[1],
-    {
-      path = "/responses",
-      signal,
-    }: { path?: string; signal?: AbortSignal } = {},
-  ) =>
-    gatewayWith(config, vars).request(
-      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}${path}`,
-      {
-        headers: {
-          authorization: "Bearer internal-gateway-key",
-          [CLIENT_SESSION_ID_HEADER]: "ses_1",
-        },
-        ...(path === "/responses" && {
-          body: JSON.stringify({ input: [], model: "instrument/auto" }),
-          method: "POST",
-        }),
-        signal,
-      },
-    );
-
-  it("holds a slot in the chat's queue until the streamed answer has been read", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => Promise.resolve(new Response("data: one\n\n"))),
-    );
-    const { acquire, limiter, release } = fakeLimiter();
-
-    const response = await send(ours, { hostedLimiter: limiter });
-
-    expect(acquire).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "ses_1", lane: "agent" }),
-    );
-    expect(release).not.toHaveBeenCalled();
-    expect(await response.text()).toBe("data: one\n\n");
-    expect(release).toHaveBeenCalledTimes(1);
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("says whose turn is in line until its request goes out, and keeps that from the provider", async () => {
+  const refused = (code: string, status = 429, retryAfter = "5") =>
+    Response.json(
+      { error: { code, message: "Not now" } },
+      { headers: { "retry-after": retryAfter }, status },
+    );
+
+  /** Answers each request in turn, noting the whole of what each one sent. */
+  function platform(...answers: (() => Response)[]) {
+    const sent: { body: string; path: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const answer = answers[sent.length] ?? (() => Response.json({}));
+        const request = new Request(input, init);
+        const entry = { body: "", path: new URL(request.url).pathname };
+        sent.push(entry);
+        entry.body = await request.text();
+        return answer();
+      }),
+    );
+    return sent;
+  }
+
+  const send = async (
+    vars: Parameters<typeof gatewayWith>[1] = {},
+    {
+      body = JSON.stringify({ input: [], model: "instrument/auto" }),
+      headers,
+      path = "/responses",
+      signal,
+    }: {
+      body?: string;
+      headers?: Record<string, string>;
+      path?: string;
+      signal?: AbortSignal;
+    } = {},
+  ) =>
+    gatewayWith(ours, vars).request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${ours.id}${path}`,
+      { body, headers, method: "POST", signal },
+    );
+
+  it.each([
+    ["/responses", "concurrency-limit"],
+    ["/chat/completions", "concurrency-limit"],
+    ["/decision", "rate-limit-exceeded"],
+  ])(
+    "sends %s again, whole, once %s has been waited out",
+    async (path, code) => {
+      const sent = platform(() => refused(code));
+      const report = vi.fn<ReportPlatformRefusal>();
+
+      const answered = send({ reportPlatformRefusal: report }, { path });
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(sent).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect((await answered).status).toBe(200);
+      expect(sent).toHaveLength(2);
+      expect(sent[0]?.body).not.toBe("");
+      expect(sent[1]).toEqual(sent[0]);
+      expect(report).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["usage-limit-exceeded", 429],
+    ["subscription-required", 402],
+    ["meter-unavailable", 503],
+  ])(
+    "passes %s on at once, holding nobody else, and tells the app",
+    async (code, status) => {
+      const sent = platform(() => refused(code, status, "3600"));
+      const report = vi.fn<ReportPlatformRefusal>();
+
+      const response = await send({ reportPlatformRefusal: report });
+
+      expect(response.status).toBe(status);
+      expect(await response.json()).toMatchObject({ error: { code } });
+      expect((await send()).status).toBe(200);
+      expect(sent).toHaveLength(2);
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code, retryAfterSeconds: 3600, status }),
+      );
+    },
+  );
+
+  it("passes on an upstream provider's own 429", async () => {
+    const sent = platform(() =>
+      Response.json({ error: { message: "slow down" } }, { status: 429 }),
+    );
+
+    expect((await send()).status).toBe(429);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("never sends again once the answer has begun", async () => {
+    const sent = platform(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller) => {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  'data: {"error":{"code":"concurrency-limit"}}\n\n',
+                ),
+              );
+              controller.error(new Error("connection reset"));
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    );
+
+    const response = await send({}, { path: "/chat/completions" });
+    await expect(response.text()).rejects.toThrow("connection reset");
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(sent).toHaveLength(1);
+  });
+
+  it("says whose turn is in line until its request goes out, each time it waits", async () => {
     const steps: string[] = [];
     let forwarded = new Headers();
     vi.stubGlobal(
@@ -533,166 +607,192 @@ describe("hosted request limits", () => {
       vi.fn<typeof fetch>((_input, init) => {
         steps.push("sent");
         forwarded = new Headers(init?.headers);
-        return Promise.resolve(new Response("data: one\n\n"));
+        return Promise.resolve(
+          steps.length < 4 ? refused("concurrency-limit") : Response.json({}),
+        );
       }),
     );
-    const { acquire, limiter, release } = fakeLimiter();
-    acquire.mockImplementation(() => {
-      steps.push("waiting");
-      return Promise.resolve(release);
-    });
 
-    await gatewayWith(ours, {
-      hostedLimiter: limiter,
-      joinHostedLine: (sessionId) => {
-        steps.push(`${sessionId} joined`);
-        return () => steps.push(`${sessionId} left`);
+    const answered = send(
+      {
+        joinHostedLine: (sessionId) => {
+          steps.push(`${sessionId} joined`);
+          return () => steps.push(`${sessionId} left`);
+        },
       },
-    }).request(`${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${ours.id}/responses`, {
-      body: JSON.stringify({ input: [], model: "instrument/auto" }),
-      headers: {
-        [CLIENT_SESSION_ID_HEADER]: "ses_chat",
-        [CLIENT_TURN_SESSION_ID_HEADER]: "ses_task",
+      {
+        headers: {
+          [CLIENT_SESSION_ID_HEADER]: "ses_chat",
+          [CLIENT_TURN_SESSION_ID_HEADER]: "ses_task",
+        },
       },
-      method: "POST",
-    });
-
+    );
+    await vi.advanceTimersByTimeAsync(4999);
     expect(steps).toEqual([
       "ses_task joined",
-      "waiting",
       "ses_task left",
       "sent",
+      "ses_task joined",
     ]);
+    await vi.advanceTimersByTimeAsync(1);
+    await answered;
+
+    expect(steps.slice(4)).toEqual(["ses_task left", "sent"]);
     expect(forwarded.get(CLIENT_TURN_SESSION_ID_HEADER)).toBeNull();
   });
 
-  it.each([
-    ["the chat's own reply", "ses_chat", true],
-    ["a task's turn", "ses_task", false],
-  ])("asks for %s with ahead %s", async (_whose, turnSession, ahead) => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => Promise.resolve(new Response("data: one\n\n"))),
+  it("sends decisions first, then the chat's own reply, then its tasks'", async () => {
+    const sent = platform(() => refused("concurrency-limit"));
+    const inChat = (turn: string) => ({
+      [CLIENT_SESSION_ID_HEADER]: "ses_chat",
+      [CLIENT_TURN_SESSION_ID_HEADER]: turn,
+    });
+    const answers = [
+      send({}, { body: '"first"', headers: inChat("ses_first") }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    answers.push(
+      send({}, { body: '"task"', headers: inChat("ses_task") }),
+      send({}, { body: '"reply"', headers: inChat("ses_chat") }),
     );
-    const { acquire, limiter } = fakeLimiter();
+    await vi.advanceTimersByTimeAsync(0);
+    answers.push(send({}, { body: '"decision"', path: "/decision" }));
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.all(answers.map(async (each) => (await each).text()));
+    await vi.advanceTimersByTimeAsync(0);
 
-    await gatewayWith(ours, { hostedLimiter: limiter }).request(
-      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${ours.id}/responses`,
-      {
-        body: JSON.stringify({ input: [], model: "instrument/auto" }),
-        headers: {
-          [CLIENT_SESSION_ID_HEADER]: "ses_chat",
-          [CLIENT_TURN_SESSION_ID_HEADER]: turnSession,
-        },
-        method: "POST",
-      },
-    );
-
-    expect(acquire).toHaveBeenCalledWith(
-      expect.objectContaining({ ahead, key: "ses_chat" }),
-    );
+    expect(sent.map(({ body }) => body)).toEqual([
+      '"first"',
+      '"decision"',
+      '"reply"',
+      '"first"',
+      '"task"',
+    ]);
   });
 
-  it("asks for a decision in the priority lane", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => Promise.resolve(Response.json({}))),
-    );
-    const { acquire, limiter } = fakeLimiter();
+  it("sends refused requests again ahead of one that came after them", async () => {
+    const busy = () => refused("concurrency-limit");
+    const sent = platform(busy, busy, busy, busy);
 
-    await send(ours, { hostedLimiter: limiter }, { path: "/decision" });
+    const answers = ["1", "2", "3", "4", "5"].map((body) => send({}, { body }));
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.all(answers.map(async (each) => (await each).text()));
 
-    expect(acquire).toHaveBeenCalledWith(
-      expect.objectContaining({ lane: "priority" }),
-    );
+    expect(sent.map(({ body }) => body).join("")).toBe("123412345");
   });
 
-  it("never holds back a provider the person brought", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => Promise.resolve(Response.json({}))),
-    );
-    const { acquire, limiter } = fakeLimiter();
+  it("sends nothing more for a request whose client gave up while it waited", async () => {
+    const sent = platform(() => refused("concurrency-limit"));
+    const stop = new AbortController();
 
-    await send(
-      {
-        apiKey: "provider-key",
-        cacheIdentifier: "openai",
-        id: AIProviderConfigId("openai"),
-        type: "openai",
-      },
-      { hostedLimiter: limiter },
-    );
+    const answered = send({}, { signal: stop.signal });
+    await vi.advanceTimersByTimeAsync(1000);
+    stop.abort();
 
-    expect(acquire).not.toHaveBeenCalled();
+    expect((await answered).status).toBe(499);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe("a refusal by a provider the person brought", () => {
+  const theirs = (id: string): AIGatewayProviderConfig.Type => ({
+    apiKey: "provider-key",
+    cacheIdentifier: "openai",
+    id: AIProviderConfigId(id),
+    type: "openai",
   });
 
-  it("tells the limiter and the app which code our platform refused with", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() =>
-        Promise.resolve(
-          Response.json(
-            { error: { code: "concurrency-limit", message: "Too many" } },
-            { status: 429 },
-          ),
-        ),
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A provider that refuses the first request with `headers` and takes the rest. */
+  function provider(headers: Record<string, string>) {
+    const upstream = vi
+      .fn<typeof fetch>(() => Promise.resolve(Response.json({})))
+      .mockResolvedValueOnce(
+        new Response("slow down", { headers, status: 429 }),
+      );
+    vi.stubGlobal("fetch", upstream);
+    return upstream;
+  }
+
+  const send = async (
+    config: AIGatewayProviderConfig.Type,
+    vars: Parameters<typeof gatewayWith>[1] = {},
+  ) =>
+    gatewayWith(config, vars).request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}/chat/completions`,
+      { body: "{}", method: "POST" },
+    );
+
+  it("goes to its caller, and holds that connection's other requests for as long as it asks", async () => {
+    const upstream = provider({ "retry-after": "30" });
+
+    const refused = await send(theirs("home"));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("30");
+    expect(await refused.text()).toBe("slow down");
+
+    const held = send(theirs("home"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect((await send(theirs("work"))).status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect((await held).status).toBe(200);
+  });
+
+  it.each<[string, Record<string, string>, boolean]>([
+    ["names no wait", {}, false],
+    ["names a longer wait than a minute", { "retry-after": "61" }, false],
+    ["says the plan is spent", { "retry-after": "30" }, true],
+    [
+      "says not to try again",
+      { "retry-after": "30", "x-should-retry": "false" },
+      false,
+    ],
+  ])("holds nothing when it %s", async (_what, headers, isSpent) => {
+    const upstream = provider(headers);
+
+    await send(theirs("home"), { isSpent: () => isSpent });
+    expect((await send(theirs("home"))).status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets a request go to hear for itself after a minute of holds", async () => {
+    const upstream = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response("slow down", {
+          headers: { "retry-after": "40" },
+          status: 429,
+        }),
       ),
     );
-    const { limiter, release } = fakeLimiter();
-    const report = vi.fn<ReportPlatformRefusal>();
-
-    const response = await send(ours, {
-      hostedLimiter: limiter,
-      reportPlatformRefusal: report,
-    });
-
-    expect(response.status).toBe(429);
-    await vi.waitFor(() => {
-      expect(release).toHaveBeenCalledWith({ refusal: "concurrency-limit" });
-    });
-    expect(release).toHaveBeenCalledTimes(1);
-    expect(report).toHaveBeenCalledWith(
-      expect.objectContaining({ code: "concurrency-limit", status: 429 }),
-    );
-  });
-
-  it("frees the slot when the upstream request fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed"))),
-    );
-    const { limiter, release } = fakeLimiter();
-
-    await send(ours, { hostedLimiter: limiter });
-
-    expect(release).toHaveBeenCalledTimes(1);
-  });
-
-  it("sends nothing for a request whose client gave up while it waited", async () => {
-    const upstream = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", upstream);
-    const controller = new AbortController();
-    const limiter: HostedLimiter = {
-      acquire: ({ signal }) =>
-        new Promise((_resolve, reject) => {
-          signal?.addEventListener("abort", () => {
-            reject(new DOMException("The request was aborted.", "AbortError"));
-          });
-          controller.abort();
-        }),
-      setLimits: vi.fn(),
-      snapshot: () => ({ ceiling: 8, inFlight: 8, queued: 1 }),
-    };
+    await send(theirs("home"));
+    const waiting = [send(theirs("home")), send(theirs("home"))];
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
 
-    const response = await send(
-      ours,
-      { hostedLimiter: limiter },
-      { signal: controller.signal },
-    );
+    const answers = await Promise.all(waiting);
+    expect(answers.map(({ status }) => status)).toEqual([429, 429]);
+  });
 
-    expect(response.status).toBe(499);
-    expect(upstream).not.toHaveBeenCalled();
+  it("caps no number of requests at once", async () => {
+    const upstream = vi.fn<typeof fetch>(() => new Promise(() => undefined));
+    vi.stubGlobal("fetch", upstream);
+    for (let index = 0; index < 20; index += 1) {
+      void send(theirs("home"));
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(upstream).toHaveBeenCalledTimes(20);
   });
 });
 

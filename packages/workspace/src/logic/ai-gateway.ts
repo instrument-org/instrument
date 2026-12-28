@@ -1,7 +1,6 @@
 import {
   type AIGatewayApp,
   type AIGatewayEnv,
-  type HostedLimiter,
   inProcessFetch,
 } from "@instrument-org/ai-gateway";
 import {
@@ -11,8 +10,7 @@ import {
 import { Hono } from "hono";
 
 import { tellApp } from "../lib/agent-news";
-import { type HostedLeases } from "../types";
-import { type HostedFeatures } from "../lib/hosted-features";
+import { isSpentAllowance } from "../lib/classify-provider-error";
 import { joinHostedLine } from "../lib/hosted-line";
 import { type ModelAccess } from "../lib/model-access/model-access";
 import { report } from "../lib/reporter";
@@ -21,34 +19,15 @@ import { workspacePlaces } from "../lib/workspace-places";
 type Fetch = typeof globalThis.fetch;
 
 /**
- * The hosted limiter's acquire as the model proxy takes it, whose answer is
- * the release, over the workspace's leases.
- */
-function limiterOverLeases(
-  leases: HostedLeases,
-): Pick<HostedLimiter, "acquire"> {
-  return {
-    acquire: async ({ signal, ...request }) => {
-      const { lease } = await leases.acquire(request, { signal });
-      return (outcome) => {
-        leases.release({ lease, ...outcome });
-      };
-    },
-  };
-}
-
-/**
  * A fetch that hands each request to the model gateway in this process, run
- * over the workspace's models and the platform's limiter: where provider
- * credentials are added, and our own platform's requests are paced.
+ * over the workspace's models: where provider credentials are added, and
+ * requests wait out what a connection refused.
  */
 export function aiGatewayFetchOf({
   aiGatewayApp,
-  hosted,
   models,
 }: {
   aiGatewayApp: AIGatewayApp;
-  hosted: Pick<HostedFeatures, "hostedLimiter">;
   models: Pick<
     ModelAccess,
     | "getAIProviderConfigs"
@@ -75,10 +54,8 @@ export function aiGatewayFetchOf({
     c.set("reportPlatformRefusal", (refusal) => {
       tellApp({ refusal, type: "requestRefused" });
     });
-    if (hosted.hostedLimiter) {
-      c.set("hostedLimiter", limiterOverLeases(hosted.hostedLimiter));
-      c.set("joinHostedLine", joinHostedLine);
-    }
+    c.set("isSpent", isSpentAllowance);
+    c.set("joinHostedLine", joinHostedLine);
     c.set("clientInfo", {
       clientArch: process.arch,
       clientName: APP_CLIENT_NAME_STUDIO,

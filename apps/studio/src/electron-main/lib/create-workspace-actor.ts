@@ -542,10 +542,9 @@ function handleWorkspaceQuit(
 /**
  * Forks the workspace's host process and serves each of its runs
  * (`serveHostRuns`): main's services, made for each run's link, which let
- * go of what the run left on the browser's pages and the hosted limiter
- * once the link closes, with the workspace's `startValues`; and main's
- * state. Main follows the host's private chats through each run, and the
- * windows' ports to it.
+ * go of what the run left on the browser's pages once the link closes, with
+ * the workspace's `startValues`; and main's state. Main follows the host's
+ * private chats through each run, and the windows' ports to it.
  */
 function startHostProcess({ startValues }: { startValues: () => StartValues }) {
   // Where the errors of the workspace package's code that main runs go.

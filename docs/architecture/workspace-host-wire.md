@@ -56,8 +56,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.files.driveNames` | call | studio-code |
 | `services.files.ensureOutputFolderIcon` | call | studio-code |
 | `services.files.macAppAccess` | call | person |
-| `services.hosted.hostedLimiter.acquire` | call | shared-limit |
-| `services.hosted.hostedLimiter.release` | notice | shared-limit |
 | `services.hostSetup.installedApps` | call | studio-code |
 | `services.hostSetup.proxyRoute` | call | electron |
 | `services.hostSetup.startValues` | call | electron |

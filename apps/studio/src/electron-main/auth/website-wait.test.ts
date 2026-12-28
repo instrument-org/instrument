@@ -18,9 +18,6 @@ vi.mock("@/electron-main/lib/hosted-features", () => ({
   recordHostedFeatures: vi.fn(),
   setHostedFeaturesReader: vi.fn(),
 }));
-vi.mock("@/electron-main/lib/hosted-limiter", () => ({
-  recordHostedLimits: vi.fn(),
-}));
 vi.mock("@/electron-main/lib/notices", () => ({ fetchNotices: vi.fn() }));
 vi.mock("@/electron-main/platform-api/client", () => ({
   platformApiRpcClient: {

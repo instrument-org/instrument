@@ -1,7 +1,7 @@
 import {
   CLIENT_SESSION_ID_HEADER,
   type PlatformRefusal,
-  platformRefusalCode,
+  sendAtPlatformPace,
 } from "@instrument-org/ai-gateway/electron";
 import { PlanRefusalBodySchema } from "@instrument-org/shared";
 import { z } from "zod";
@@ -14,7 +14,6 @@ import {
   type WebSearchClient,
   WebSearchResponseSchema,
 } from "../schemas/web-search";
-import { type HostedLeases } from "../types";
 
 const ErrorResponseSchema = z.object({
   error: z.string(),
@@ -24,18 +23,16 @@ const ErrorResponseSchema = z.object({
  * Web search through the platform's own `/search`, made here: `request`
  * answers what the search is sent with each time one is made, or nothing
  * while no one is signed in to Instrument, so the account's token is held
- * only for the one request. Each search waits for a slot in the chat's own
- * queue of the hosted limiter, so a script's burst of searches is paced
- * instead of refused, and a refusal for the account's plan goes to
+ * only for the one request. Each search waits its turn in the chat's own
+ * queue at the platform's pace (`sendAtPlatformPace`), so a script's burst of
+ * searches all finish, and a refusal for the account's plan goes to
  * `noteRefusal`, so the plan's status is read again and the next search is
  * routed by it. With no `request`, search is unavailable.
  */
 export function platformWebSearch({
-  limiter,
   noteRefusal,
   request,
 }: {
-  limiter?: HostedLeases;
   noteRefusal?: (refusal: PlatformRefusal) => void;
   request?: () => Promise<undefined | PlatformSearchRequest>;
 }): WebSearchClient {
@@ -51,40 +48,12 @@ export function platformWebSearch({
         ok: false,
       };
     }
-    let lease: string | undefined;
-    try {
-      lease = (await limiter?.acquire({ ahead, key: sessionId }, { signal }))
-        ?.lease;
-    } catch (error) {
-      // The wait rejects with the signal's reason once it aborts; a failure
-      // of the call to main, such as its link closing, is not a cancel.
-      if (signal.aborted) {
-        return WEB_SEARCH_CANCELED;
-      }
-      throw error;
-    }
-    let refusal: string | undefined;
-    try {
-      const result = await sendSearch({
-        input,
-        noteRefusal,
-        sent,
-        sessionId,
-        signal,
-      });
-      refusal = result.ok
-        ? undefined
-        : platformRefusalCode(result.responseBody);
-      return result;
-    } finally {
-      if (lease !== undefined) {
-        limiter?.release({ lease, refusal });
-      }
-    }
+    return sendSearch({ ahead, input, noteRefusal, sent, sessionId, signal });
   };
 }
 
 async function sendSearch({
+  ahead,
   input,
   noteRefusal,
   sent,
@@ -95,18 +64,31 @@ async function sendSearch({
   sent: PlatformSearchRequest;
 }): ReturnType<WebSearchClient> {
   let response: Response;
+  let responseBody: string;
   try {
-    response = await fetch(sent.url, {
-      // A server that predates `userLocation` drops it.
-      body: JSON.stringify({ ...input, userLocation: sent.userLocation }),
-      headers: {
-        ...sent.headers,
-        "content-type": "application/json",
-        [CLIENT_SESSION_ID_HEADER]: sessionId,
-      },
-      method: "POST",
+    const answered = await sendAtPlatformPace({
+      ahead,
+      key: sessionId,
+      send: () =>
+        fetch(sent.url, {
+          // A server that predates `userLocation` drops it.
+          body: JSON.stringify({ ...input, userLocation: sent.userLocation }),
+          headers: {
+            ...sent.headers,
+            "content-type": "application/json",
+            [CLIENT_SESSION_ID_HEADER]: sessionId,
+          },
+          method: "POST",
+          signal,
+        }),
       signal,
     });
+    response = answered.response;
+    try {
+      responseBody = await response.text();
+    } finally {
+      answered.leave();
+    }
   } catch (error) {
     return signal.aborted
       ? WEB_SEARCH_CANCELED
@@ -117,7 +99,6 @@ async function sendSearch({
         };
   }
 
-  const responseBody = await response.text();
   if (!response.ok) {
     let errorMessage = `Web search failed with status ${response.status}.`;
     let refusal: PlatformSearchRefusal | undefined;

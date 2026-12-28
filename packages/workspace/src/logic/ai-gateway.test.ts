@@ -1,4 +1,4 @@
-import { aiGatewayApp } from "@instrument-org/ai-gateway";
+import { aiGatewayApp, resetConnectionPaces } from "@instrument-org/ai-gateway";
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
 import {
   AI_GATEWAY_API_PATH,
@@ -10,7 +10,6 @@ import { type AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { spyOnReports } from "../test/helpers/report-spy";
-import { type HostedLeases } from "../types";
 import { aiGatewayFetchOf } from "./ai-gateway";
 
 /** One request the stand-in provider was sent. */
@@ -28,9 +27,12 @@ type Answer = (
   index: number,
 ) => void;
 
+type Reader = ReadableStreamDefaultReader<Uint8Array>;
+
 const servers: http.Server[] = [];
 
 afterEach(() => {
+  resetConnectionPaces();
   for (const server of servers.splice(0)) {
     server.closeAllConnections();
     server.close();
@@ -77,29 +79,15 @@ const answerAndWait: Answer = (_received, response) => {
   sendEvents(response, "response.created", "response.output_text.delta");
 };
 
-/** Leases granted at once, each release recorded. */
-function leases() {
-  const release = vi.fn<HostedLeases["release"]>();
-  const hostedLimiter: HostedLeases = {
-    acquire: () => Promise.resolve({ lease: "lease-1" }),
-    release,
-  };
-  return { hostedLimiter, release };
-}
-
 function gatewayOver(
   configs: AIGatewayProviderConfig.Type[],
-  {
-    hostedLimiter,
-    ...models
-  }: Omit<
+  models: Omit<
     Parameters<typeof aiGatewayFetchOf>[0]["models"],
     "getAIProviderConfigs"
-  > & { hostedLimiter?: HostedLeases } = {},
+  > = {},
 ) {
   return aiGatewayFetchOf({
     aiGatewayApp,
-    hosted: { hostedLimiter },
     models: { getAIProviderConfigs: () => configs, ...models },
   });
 }
@@ -130,42 +118,85 @@ describe("our platform's streamed reply", () => {
       baseURL,
     }) satisfies AIGatewayProviderConfig.Type;
 
-  it("cancels the provider's request and frees its slot when the caller aborts", async () => {
-    const { baseURL, received } = await standIn(answerAndWait);
-    const config = ours(baseURL);
-    const { hostedLimiter, release } = leases();
-    const fetch = gatewayOver([config], { hostedLimiter });
-    const abort = new AbortController();
+  // The platform refuses the second request while the first streams, and asks
+  // it to wait five seconds, longer than this test has: it goes only because
+  // the first one's end made room.
+  it.each<[string, (abort: AbortController, reader: Reader) => unknown]>([
+    ["the caller aborts", (abort) => abort.abort()],
+    ["the reader cancels the reply", (_abort, reader) => reader.cancel()],
+  ])(
+    "cancels the provider's request and lets the next one go when %s",
+    async (_how, end) => {
+      const { baseURL, received } = await standIn((entry, response, index) => {
+        if (index === 0) {
+          answerAndWait(entry, response, index);
+        } else if (index === 1) {
+          response.writeHead(429, {
+            "content-type": "application/json",
+            "retry-after": "5",
+          });
+          response.end('{"error":{"code":"concurrency-limit"}}');
+        } else {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end("{}");
+        }
+      });
+      const config = ours(baseURL);
+      const fetch = gatewayOver([config]);
+      const abort = new AbortController();
+      const first = await fetch(
+        routeOf(config, "/responses"),
+        responsesRequest(abort.signal),
+      );
+      const reader = first.body?.getReader();
+      if (!reader) {
+        throw new Error("The reply has no body");
+      }
+      await reader.read();
+      const second = fetch(routeOf(config, "/chat/completions"), {
+        body: '{"messages":[]}',
+        method: "POST",
+      });
+      await vi.waitFor(() => {
+        expect(received).toHaveLength(2);
+      });
+      await received[1]?.closed;
 
-    const response = await fetch(
-      routeOf(config, "/responses"),
-      responsesRequest(abort.signal),
-    );
-    const reader = response.body?.getReader();
-    await reader?.read();
-    expect(release).not.toHaveBeenCalled();
-    abort.abort();
+      await end(abort, reader);
 
-    await received[0]?.closed;
-    expect(release).toHaveBeenCalledWith({ lease: "lease-1" });
-  });
+      await received[0]?.closed;
+      expect((await second).status).toBe(200);
+      expect(received[2]?.body).toBe('{"messages":[]}');
+    },
+  );
+});
 
-  it("cancels the provider's request and frees its slot when the reader cancels the reply", async () => {
-    const { baseURL, received } = await standIn(answerAndWait);
-    const config = ours(baseURL);
-    const { hostedLimiter, release } = leases();
-    const fetch = gatewayOver([config], { hostedLimiter });
+describe("a provider the person brought", () => {
+  it("holds nothing over a refusal that says the balance is spent", async () => {
+    const { baseURL, received } = await standIn((_entry, response) => {
+      response.writeHead(429, {
+        "content-type": "application/json",
+        "retry-after": "30",
+      });
+      response.end('{"error":{"code":"insufficient_quota"}}');
+    });
+    const config = {
+      apiKey: "sk-person",
+      baseURL,
+      cacheIdentifier: "openai",
+      id: AIProviderConfigIdSchema.parse("openai"),
+      type: "openai",
+    } satisfies AIGatewayProviderConfig.Type;
+    const fetch = gatewayOver([config]);
+    const ask = () =>
+      fetch(routeOf(config, "/chat/completions"), {
+        body: "{}",
+        method: "POST",
+      });
 
-    const response = await fetch(
-      routeOf(config, "/responses"),
-      responsesRequest(),
-    );
-    const reader = response.body?.getReader();
-    await reader?.read();
-    await reader?.cancel();
-
-    await received[0]?.closed;
-    expect(release).toHaveBeenCalledWith({ lease: "lease-1" });
+    expect((await ask()).status).toBe(429);
+    expect((await ask()).status).toBe(429);
+    expect(received).toHaveLength(2);
   });
 });
 

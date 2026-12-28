@@ -1,4 +1,3 @@
-import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
 import { systemProxyFor } from "@/electron-main/lib/system-proxy";
 import { type DictationStreamEvent } from "@/shared/dictation";
 import { createServer } from "node:http";
@@ -40,6 +39,14 @@ const mockPlatformApiBaseUrl = vi.mocked(platformApiBaseUrl);
  */
 async function fakeApi(
   answer: "refused" | "words" | ((socket: import("ws").WebSocket) => void),
+  {
+    busyUntil = 0,
+    retryAfter = "2",
+  }: {
+    /** How many asks are refused first, as too many requests at once. */
+    busyUntil?: number;
+    retryAfter?: string;
+  } = {},
 ) {
   const received: (number | string)[] = [];
   const asked: { headers: Record<string, unknown>; url?: string }[] = [];
@@ -47,6 +54,13 @@ async function fakeApi(
   const server = new WebSocketServer({ noServer: true });
   http.on("upgrade", (request, socket, head) => {
     asked.push({ headers: request.headers, url: request.url });
+    if (asked.length <= busyUntil) {
+      const body = '{"error":{"code":"concurrency-limit"}}';
+      socket.end(
+        `HTTP/1.1 429 Too Many Requests\r\nretry-after: ${retryAfter}\r\ncontent-length: ${body.length}\r\n\r\n${body}`,
+      );
+      return;
+    }
     if (answer === "refused") {
       // As billing refuses before upgrading: a typed error body.
       const body = JSON.stringify({
@@ -193,23 +207,36 @@ describe("listenForDictation", () => {
     `);
   });
 
-  it("holds a priority slot while the socket is open, and frees it at the end", async () => {
-    api = await fakeApi("words");
-    const acquire = vi.spyOn(hostedLimiter, "acquire");
-    const inFlight: number[] = [];
+  describe("refused for too many requests at once", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["clearTimeout", "setTimeout"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    for await (const event of listenForDictation({ surface: "composer" })) {
-      inFlight.push(hostedLimiter.snapshot().inFlight);
-      if (event.type === "open") {
-        finishDictation(event.id);
-      }
-    }
+    it("asks again after the wait, when a stream still has time to open", async () => {
+      api = await fakeApi("words", { busyUntil: 1 });
 
-    expect(acquire).toHaveBeenCalledWith(
-      expect.objectContaining({ lane: "priority" }),
-    );
-    expect(new Set(inFlight)).toEqual(new Set([1]));
-    expect(hostedLimiter.snapshot().inFlight).toBe(0);
+      const listening = listen(["take"]);
+      await vi.waitFor(() => {
+        expect(vi.getTimerCount()).toBe(1);
+      });
+      expect(api.asked).toHaveLength(1);
+      vi.advanceTimersByTime(2000);
+
+      expect((await listening).at(0)?.type).toBe("open");
+      expect(api.asked).toHaveLength(2);
+    });
+
+    it("is unavailable at once when the wait is longer than that", async () => {
+      api = await fakeApi("words", { busyUntil: 1, retryAfter: "5" });
+
+      expect(await listen([])).toEqual([
+        { failure: { kind: "rate-limited" }, type: "unavailable" },
+      ]);
+      expect(api.asked).toHaveLength(1);
+    });
   });
 
   it("passes on billing's refusal when the API refuses the socket for it", async () => {

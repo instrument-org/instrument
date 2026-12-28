@@ -339,6 +339,23 @@ export function classifyProviderError(
   return { evidence: "none", kind: "unknown" };
 }
 
+/** Whether a refusal says the account's allowance is spent, or that it has none, which waiting does not end. */
+export function isSpentAllowance({
+  body,
+  status,
+}: {
+  body: string;
+  status: number;
+}): boolean {
+  const { kind } = weighEvidence({
+    codes: structuredCodes(body),
+    isRetryable: false,
+    statusCode: status,
+    text: body,
+  });
+  return kind === "usage-limit" || kind === "auth";
+}
+
 /**
  * The machine-readable codes a provider error carries, from a response body or
  * a streamed error, for a caller that needs more than the kind: which of the

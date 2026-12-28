@@ -35,7 +35,7 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 ### E. A stop at the wrong moment leaks a hosted request slot
 
 - Status: fixed `dfae514ef`
-- Where: [hosted.ts](/packages/workspace/src/lib/workspace-host/main-contract/hosted.ts), [hosted-limiter.ts](/apps/studio/src/electron-main/lib/hosted-limiter.ts)
+- Where: [hosted.ts](/packages/workspace/src/lib/workspace-host/main-contract/hosted.ts), `hosted-limiter.ts`
 - What: a lease granted after the acquire aborted was never released until the host restarted.
 
 ### F. A quit just after launch says the folder is being updated

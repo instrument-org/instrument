@@ -92,10 +92,6 @@ function makeMain() {
   };
   const main = standInMain({
     hosted: {
-      hostedLimiter: {
-        acquire: () => Promise.resolve({ lease: "lease-1" }),
-        release: () => undefined,
-      },
       webSearch: () => {
         told.push({ searchedInMain: true });
         return Promise.resolve(WEB_SEARCH_CANCELED);
@@ -436,7 +432,6 @@ describe("a ChatGPT token the API refuses", () => {
     try {
       const gatewayFetch = aiGatewayFetchOf({
         aiGatewayApp,
-        hosted: host.hosted,
         models: host.models,
       });
 

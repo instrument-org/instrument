@@ -6,7 +6,6 @@ import {
 import { browserService } from "./browser";
 import { copierService } from "./copier";
 import { filesService } from "./files";
-import { hostedService } from "./hosted";
 import { hostSetupService } from "./host-setup";
 import { layoutMarksService } from "./layout-marks";
 import { logsService } from "./logs";
@@ -24,8 +23,7 @@ import { trashService } from "./trash";
 /**
  * What main serves the workspace's host process, one service per file, for
  * the run of the host whose link `closed` ends: what the link left on the
- * browser's pages, the pages it has opening for an agent and the hosted
- * limiter's leases it held go with it.
+ * browser's pages and the pages it has opening for an agent go with it.
  */
 export function mainServices({
   closed,
@@ -39,7 +37,6 @@ export function mainServices({
     browser: browserService(closed),
     copier: copierService(),
     files: filesService(),
-    hosted: hostedService(closed),
     hostSetup: hostSetupService({ startValues }),
     layoutMarks: layoutMarksService(),
     logs: logsService(),

@@ -1,3 +1,5 @@
+import { readRetryAfterMs } from "@instrument-org/shared/retry-after";
+
 /**
  * The longest a provider may ask a turn to wait before its next attempt. A
  * longer ask is a limit the person should hear about rather than wait through
@@ -34,10 +36,8 @@ export function readRetryHeaders(
   if (headers === undefined) {
     return {};
   }
-  const header = (name: string) =>
-    Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1];
-
-  const shouldRetryValue = header("x-should-retry");
+  const read = new Headers(headers);
+  const shouldRetryValue = read.get("x-should-retry");
   const shouldRetry =
     shouldRetryValue === "true"
       ? true
@@ -45,31 +45,11 @@ export function readRetryHeaders(
         ? false
         : undefined;
 
+  const askedMs = readRetryAfterMs(read, now);
   return {
     ...(shouldRetry !== undefined && { shouldRetry }),
-    ...retryAfter(header("retry-after-ms"), header("retry-after"), now),
+    ...(askedMs !== undefined && { retryAfterMs: askedMs }),
   };
-}
-
-function retryAfter(
-  milliseconds: string | undefined,
-  value: string | undefined,
-  now: number,
-): Pick<ProviderRetryHeaders, "retryAfterMs"> {
-  const fromMilliseconds = Number.parseFloat(milliseconds ?? "");
-  if (Number.isFinite(fromMilliseconds) && fromMilliseconds >= 0) {
-    return { retryAfterMs: fromMilliseconds };
-  }
-  if (value === undefined) {
-    return {};
-  }
-  const seconds = Number.parseFloat(value);
-  const fromValue = Number.isNaN(seconds)
-    ? Date.parse(value) - now
-    : seconds * 1000;
-  return Number.isFinite(fromValue)
-    ? { retryAfterMs: Math.max(0, fromValue) }
-    : {};
 }
 
 /**

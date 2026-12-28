@@ -128,11 +128,9 @@ function hostServicesOverPort(reached: Set<string>) {
 
 /**
  * The arguments of the functions the host reads its arguments in: a write
- * over its copy of main's state, held until main applies the notice, and an
- * acquire, which names its lease in the request.
+ * over its copy of main's state, held until main applies the notice.
  */
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
-  "hosted.hostedLimiter.acquire": [{ key: "" }],
   "telemetry.reportUnseenError": ["error", {}],
 };
 

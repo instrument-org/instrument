@@ -122,24 +122,24 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (70 rows). |
+| `call` | host to main | Answered once by main (69 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (7 rows: what a page tells an agent attached to it and one only listening, four of the copier's and the browser coming back from a sign-in to an app). |
-| `notice` | host to main | Told one way through the notice lane (9 rows). |
+| `notice` | host to main | Told one way through the notice lane (8 rows). |
 | `mirror` | main to host | Read synchronously from the host's copy of main's state (24 functions). |
 | `host` | none | Answered in the host from its start, its own reads of the system and its own files (the model caches and routes, and the apps' keys, sign-ins and connections, among them), and the web search it makes of what main hands it for each (40 functions). |
 | Inbox message | main to host | Told one way in numbered batches (`InboxMessage`). |
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 87 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 85 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
 | `electron` | 44 | Only Electron's main process has it: the in-app browser's views and sessions and the pages agents open with no tab (23 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a sign-in's callback server, page and window, for ChatGPT, Grok and the apps. |
 | `secret` | 5 | A credential main keeps encrypted: the Instrument account and its state, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
 | `main-store` | 10 | A store main writes and its windows read: the agent's settings, the model routes the host keeps in the workspace's state, the setup guides, the person's history and bookmarks, the workspace's layout marks, main's log. |
-| `shared-limit` | 18 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |
+| `shared-limit` | 16 | One thing the whole app keeps across runs: the records copier, this device's one sender (14 rows), and the process trees main ends when a run does. |
 | `person` | 3 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, and a permission macOS asks on the app's behalf. |
 | `studio-code` | 7 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names, the installed Mac apps, our API's sign-in setup, and Claude Code's sign-ins, whether main has read them yet, and their usage. Each is asked rarely, and a host without the app goes without them. |
 
@@ -175,7 +175,7 @@ What such a process provides:
 - The launch's upgrades, from `@instrument-org/workspace/upgrade`: `upgradeWorkspace` before the first `start`, and `upgradeWorkspaceStores` once the copier has looked through the workspace folder, each given its host client's `bootMigrations` and its own steps (`settleDrafts`, `withholdChats`, where notices and timings go).
 - A reporter (`installReporter`), where the workspace's errors go. The host's boot installs one that tells main; an eval or a script that starts the workspace itself installs its own first, and a report before one is installed throws.
 - Main's state (`MainState`), all of it first and then each change through the inbox.
-- Its services (`MainServices`), served through `serveMain`: the eleven the workspace's services are built of (the browser, the models and the rest), the records copier, a way to start the agent's shell (a child process in place of a utility process), the log, the layout marks and the process trees. A row it leaves out answers that main has none, and a stand-in left for later work answers that it is not served (`notServedYet`). The `electron` and `person` rows are the ones a process without windows answers differently or not at all: no in-app browser, printing, window camera or tab asks. The start says whether there are tab asks and a camera (`canAnswerTabAsks`, `hasCamera`); without them the `instrument window` commands that need them say they are not available on this computer, and what the model reads before that is unchanged ([system-overview.md](system-overview.md#an-agent-turn-end-to-end)). The `secret` rows need a store of its own, and `shared-limit` a copier and a process list.
+- Its services (`MainServices`), served through `serveMain`: the ten the workspace's services are built of (the browser, the models and the rest), the records copier, a way to start the agent's shell (a child process in place of a utility process), the log, the layout marks and the process trees. A row it leaves out answers that main has none, and a stand-in left for later work answers that it is not served (`notServedYet`). The `electron` and `person` rows are the ones a process without windows answers differently or not at all: no in-app browser, printing, window camera or tab asks. The start says whether there are tab asks and a camera (`canAnswerTabAsks`, `hasCamera`); without them the `instrument window` commands that need them say they are not available on this computer, and what the model reads before that is unchanged ([system-overview.md](system-overview.md#an-agent-turn-end-to-end)). The `secret` rows need a store of its own, and `shared-limit` a copier and a process list.
 
 Studio's main answers every row, so the host's services have every function, and code that reads an optional one (`getUser?.()`) calls it. A process that leaves a row out has it answer that main has no such row, which fails what calls it: one that runs turns answers, at least, `getUser`, `accountState.read`, `appSettings`, `approximateLocation`, `readBrowserSites` and `browserHasSiteData`, as the test does.
 

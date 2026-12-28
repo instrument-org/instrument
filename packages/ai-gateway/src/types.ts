@@ -1,6 +1,5 @@
 import { type CaptureExceptionFunction } from "@instrument-org/shared";
 
-import { type HostedLimiter } from "./lib/hosted-limiter";
 import { type AIGatewayProviderConfig } from "./schemas/provider-config";
 
 export interface AIGatewayEnv {
@@ -8,11 +7,14 @@ export interface AIGatewayEnv {
     captureException: CaptureExceptionFunction;
     clientInfo: ClientInfo;
     getAIProviderConfigs: GetProviderConfigs;
-    /** Paces requests to our own platform under what it admits; see `HostedLimiter`. */
-    hostedLimiter?: Pick<HostedLimiter, "acquire">;
     /**
-     * Told that the session's request has joined the line for `hostedLimiter`;
-     * what it returns is called once the request has left it.
+     * Whether a provider's refusal says the plan or balance is spent, which
+     * no wait ends; without it, none is taken to.
+     */
+    isSpent?: (response: { body: string; status: number }) => boolean;
+    /**
+     * Told that the session's request to our own platform is waiting its turn
+     * to be sent; what it returns is called once it is about to be.
      */
     joinHostedLine?: (sessionId: string) => () => void;
     /** Told about each request our own platform refused; see `PlatformRefusal`. */
@@ -51,9 +53,9 @@ export type GetProviderConfigs = () => AIGatewayProviderConfig.Type[];
 /**
  * A hosted request our own platform refused before running it: no plan (402
  * `subscription-required`), a spent window (429 `usage-limit-exceeded`, with
- * `Retry-After` until it resets), too many at once (429 `concurrency-limit`),
- * or the usage meter out of reach (503 `meter-unavailable`). Keyed by the
- * body's `error.code`, since two of them share a status.
+ * `Retry-After` until it resets), or the usage meter out of reach (503
+ * `meter-unavailable`). Keyed by the body's `error.code`, since a 429 can
+ * also be a refusal the request waits out (`connection-pace.ts`).
  */
 export interface PlatformRefusal {
   at: number;

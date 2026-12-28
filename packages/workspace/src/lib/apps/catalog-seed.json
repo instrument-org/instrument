@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-28T16:50:50.000Z",
-  "entriesHash": "b0125b6c81eee55b",
+  "revision": "2026-12-28T19:53:34.000Z",
+  "entriesHash": "508586ba80f321f4",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -32803,6 +32803,198 @@
         "What stories are assigned to me?",
         "What changed in my stories since yesterday?"
       ]
+    },
+    {
+      "slug": "shortcuts",
+      "name": "Shortcuts",
+      "tagline": "The shortcuts you made on this Mac.",
+      "benefit": "find and run your shortcuts",
+      "examples": [
+        "Which shortcuts do I have?",
+        "Run my Good Night shortcut",
+        "Which of my shortcuts could help with this?"
+      ],
+      "description": "The Mac's own Shortcuts app: the person's shortcuts, which can work in the Home app and in any other app that has Shortcuts actions. macOS asks once before Instrument controls Shortcuts.",
+      "domain": "apple.com",
+      "authMethods": [
+        {
+          "type": "automation",
+          "label": "Shortcuts on this Mac",
+          "note": "No sign-in: the Shortcuts app has the shortcuts, and macOS asks once whether Instrument may control it."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "app-scripts",
+          "name": "Shortcuts",
+          "bundleId": "com.apple.shortcuts.events",
+          "limits": "It lists the person's shortcuts and runs one, handing it text and answering with what it gives back, which is nothing unless it ends in a Stop and Output action. A file it gives back can't be read; one it saves to a folder can. It can't make, change or delete a shortcut, or show what one does before it runs. A shortcut does whatever it was made to do, in any app. One that asks something waits for the person at the Mac, and macOS may ask them about an app the first time a shortcut uses it. Lights, locks and scenes in the Home app are reached only by a shortcut the person made for them.",
+          "scripts": [
+            {
+              "name": "list_shortcuts",
+              "description": "The person's shortcuts, each with its id, name, folder, how many actions it has and whether it takes input.",
+              "readOnly": true,
+              "args": [
+                {
+                  "description": "Only those whose name has this text.",
+                  "name": "query",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "description": "Only those in the folder with this name.",
+                  "name": "folder",
+                  "optional": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The most to answer, 100 where left out.",
+                  "name": "limit",
+                  "optional": true,
+                  "type": "number"
+                }
+              ],
+              "script": [
+                "use framework \"Foundation\"",
+                "use scripting additions",
+                "",
+                "on run argv",
+                "  set theQuery to item 1 of argv",
+                "  set theFolder to item 2 of argv",
+                "  set theLimit to 100",
+                "  if item 3 of argv is not \"\" then set theLimit to item 3 of argv as integer",
+                "  tell application \"Shortcuts Events\"",
+                "    set theNames to name of every shortcut",
+                "    set theIds to id of every shortcut",
+                "    set theFolders to folder of every shortcut",
+                "    set theInputs to accepts input of every shortcut",
+                "    set theCounts to action count of every shortcut",
+                "  end tell",
+                "  set theRows to current application's NSMutableArray's new()",
+                "  set theTotal to 0",
+                "  repeat with n from 1 to count of theNames",
+                "    set theName to item n of theNames",
+                "    set theFolderName to my folderNameOf(item n of theFolders)",
+                "    if (theQuery is \"\" or theName contains theQuery) and (theFolder is \"\" or theFolderName is theFolder) then",
+                "      set theTotal to theTotal + 1",
+                "      if theTotal ≤ theLimit then",
+                "        set theRow to current application's NSMutableDictionary's new()",
+                "        theRow's setObject:(item n of theIds) forKey:\"id\"",
+                "        theRow's setObject:theName forKey:\"name\"",
+                "        if theFolderName is not \"\" then theRow's setObject:theFolderName forKey:\"folder\"",
+                "        theRow's setObject:(current application's NSNumber's numberWithBool:(item n of theInputs)) forKey:\"takesInput\"",
+                "        theRow's setObject:(item n of theCounts) forKey:\"actions\"",
+                "        theRows's addObject:theRow",
+                "      end if",
+                "    end if",
+                "  end repeat",
+                "  set theAnswer to current application's NSMutableDictionary's new()",
+                "  theAnswer's setObject:theRows forKey:\"shortcuts\"",
+                "  theAnswer's setObject:theTotal forKey:\"total\"",
+                "  return my printed(theAnswer)",
+                "end run",
+                "",
+                "on folderNameOf(theFolder)",
+                "  if theFolder is missing value then return \"\"",
+                "  tell application \"Shortcuts Events\" to return name of theFolder",
+                "end folderNameOf",
+                "",
+                "on printed(theAnswer)",
+                "  set theData to current application's NSJSONSerialization's dataWithJSONObject:theAnswer options:0 |error|:(missing value)",
+                "  return (current application's NSString's alloc()'s initWithData:theData encoding:4) as text",
+                "end printed"
+              ]
+            },
+            {
+              "name": "run_shortcut",
+              "description": "Run a shortcut and wait for it to finish. Only its name says what it does, so run one the person asked for or agreed to. `output` has what it gave back, empty for one that gives nothing.",
+              "readOnly": false,
+              "args": [
+                {
+                  "description": "The shortcut's id, as list_shortcuts gives it.",
+                  "name": "id",
+                  "type": "string"
+                },
+                {
+                  "description": "Text to hand it, for one that takes input.",
+                  "name": "input",
+                  "optional": true,
+                  "type": "string"
+                }
+              ],
+              "script": [
+                "use framework \"Foundation\"",
+                "use scripting additions",
+                "",
+                "on run argv",
+                "  set {theId, theInput} to argv",
+                "  tell application \"Shortcuts Events\"",
+                "    if not (exists shortcut id theId) then error \"There is no shortcut with the id \" & quote & theId & quote & \". list_shortcuts gives each one's id.\" number 1000",
+                "    set theName to name of shortcut id theId",
+                "    with timeout of 3600 seconds",
+                "      if theInput is \"\" then",
+                "        set theResult to run shortcut id theId",
+                "      else",
+                "        set theResult to run shortcut id theId with input theInput",
+                "      end if",
+                "    end timeout",
+                "  end tell",
+                "  set theAnswer to current application's NSMutableDictionary's new()",
+                "  theAnswer's setObject:theName forKey:\"ran\"",
+                "  set theRows to current application's NSMutableArray's new()",
+                "  if theResult is not missing value then",
+                "    if class of theResult is not list then set theResult to {theResult}",
+                "    repeat with theItem in theResult",
+                "      theRows's addObject:(my valueOf(contents of theItem))",
+                "    end repeat",
+                "  end if",
+                "  theAnswer's setObject:theRows forKey:\"output\"",
+                "  return my printed(theAnswer)",
+                "end run",
+                "",
+                "on valueOf(theItem)",
+                "  if class of theItem is date then return my isoOf(theItem)",
+                "  if class of theItem is in {alias, «class furl»} then",
+                "    set theName to (current application's NSString's stringWithString:(POSIX path of theItem))'s lastPathComponent() as text",
+                "    return \"(a file, \" & theName & \", which stays with Shortcuts: only a shortcut that saves it to a folder gives it to you)\"",
+                "  end if",
+                "  try",
+                "    set theRow to current application's NSArray's arrayWithObject:theItem",
+                "    if (current application's NSJSONSerialization's isValidJSONObject:theRow) as boolean then return theItem",
+                "  end try",
+                "  try",
+                "    return theItem as text",
+                "  on error",
+                "    return \"(\" & (class of theItem as text) & \", which can't be shown as text)\"",
+                "  end try",
+                "end valueOf",
+                "",
+                "on isoOf(theDate)",
+                "  set theFormatter to current application's NSISO8601DateFormatter's new()",
+                "  theFormatter's setTimeZone:(current application's NSTimeZone's localTimeZone())",
+                "  return (theFormatter's stringFromDate:theDate) as text",
+                "end isoOf",
+                "",
+                "on printed(theAnswer)",
+                "  set theData to current application's NSJSONSerialization's dataWithJSONObject:theAnswer options:0 |error|:(missing value)",
+                "  return (current application's NSString's alloc()'s initWithData:theData encoding:4) as text",
+                "end printed"
+              ]
+            }
+          ]
+        }
+      ],
+      "macBundleIds": [
+        "com.apple.shortcuts"
+      ],
+      "docsUrl": "https://support.apple.com/guide/shortcuts-mac/welcome/mac",
+      "category": "tasks",
+      "aliases": [
+        "apple shortcuts",
+        "siri shortcuts"
+      ],
+      "family": "apple",
+      "tier": "listed"
     },
     {
       "slug": "shutterfly",

@@ -190,6 +190,8 @@ export function startWorkspace(): Promise<void> {
     await timeBootStep("adoptFinderView", adoptFinderViewOnce);
     startStepOnce("openDrafts", () => {
       openDrafts(deviceId, {
+        onClaimsLeft: (only) =>
+          void settleSendsOf(deviceId, recordsCopier, { only }),
         onDiskFull: () => void checkDisks({ saveFailed: true }),
       });
     });
@@ -287,7 +289,7 @@ export function startWorkspace(): Promise<void> {
         draftsReader({
           apply: applyDraftOpsInMain,
           settle: (claimedBefore) =>
-            settleSendsOf(deviceId, recordsCopier, claimedBefore),
+            settleSendsOf(deviceId, recordsCopier, { claimedBefore }),
         }),
         ...agentReaders,
         awakeHoldReader,
@@ -396,20 +398,21 @@ type QuitsWhileStarting = {
  * has taken in what the workspace folder had. In the background: until then
  * a draft on its way is in no window's list or box. The launch's own
  * settling reads the records here, since it runs whether or not a run of
- * the host starts. Where `claimedBefore` is given, as the workspace's word
- * is heard again, the run up is asked for each chat's messages, which folds
- * the chat's records on its own thread and knows what it is sending now.
+ * the host starts. Any other, as the workspace's word is heard again
+ * (`claimedBefore`) or as a window goes (`only`, what it was sending), asks
+ * the run up for each chat's messages, which folds the chat's records on its
+ * own thread and knows what it is sending now.
  */
 async function settleSendsOf(
   deviceId: DeviceId,
   records: Pick<CopierClient, "lookedOnce">,
-  claimedBefore?: number,
+  later?: { claimedBefore: number } | { only: readonly string[] },
 ) {
   const rootDir = getWorkspaceFolder();
   try {
     const settled = await settleSends({
       apply: applyDraftOpsInMain,
-      ...(claimedBefore === undefined ? {} : { claimedBefore }),
+      ...later,
       deviceId,
       isBeingSent: isSendingAskedDraft,
       lastCopyAt: lastDraftCopyAt,
@@ -420,7 +423,7 @@ async function settleSendsOf(
           deviceId,
           drafts,
           folderChatsDir: workspaceLayout(rootDir).chatsDir,
-          ...(claimedBefore === undefined
+          ...(later === undefined
             ? {}
             : {
                 messagesIn: (chatId) =>

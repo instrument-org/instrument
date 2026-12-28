@@ -31,7 +31,8 @@ function senderOf(draft: Draft): string | undefined {
  * Runs in main, the drafts' one writer, as ops: at a launch, over every
  * draft the launch finds, and each time the workspace's word to the app is
  * heard again (`draftsReader`), when what was told of a draft meanwhile was
- * told to no one.
+ * told to no one. Also over what a window was sending (`only`) as it closes
+ * or loads again, since a message it had not sent yet went with its page.
  *
  * Waits for the drafts' first read and for the records copier's first look:
  * until then the local copy can be missing a message another computer
@@ -53,6 +54,7 @@ export async function settleSends({
   isBeingSent = () => false,
   lastCopyAt = () => undefined,
   lookedOnce,
+  only,
   settle,
   watch,
 }: {
@@ -67,6 +69,8 @@ export async function settleSends({
   lastCopyAt?: (draftId: string) => number | undefined;
   /** Answers once the records copier has looked through the workspace folder. */
   lookedOnce: () => Promise<void>;
+  /** The drafts to settle, by id: every one where it is left out. */
+  only?: readonly string[];
   /** The rule, over the chats' records. */
   settle: (drafts: DraftToSettle[]) => Promise<SentDraftsSettled>;
   /** Hears the drafts as they are and at each change; answers the stop. */
@@ -97,6 +101,7 @@ export async function settleSends({
     const found = read.filter(
       (draft) =>
         !isBeingSent(draft.id) &&
+        (only === undefined || only.includes(draft.id)) &&
         (isEarlier(draft) ||
           (isOnItsWay(draft) && (senderOf(draft) ?? deviceId) === deviceId)),
     );

@@ -12,9 +12,12 @@ const { calls, settling, startTray, workspaceActor } = vi.hoisted(() => {
       onOpening: undefined as
         | ((claimedBefore: number) => Promise<unknown>)
         | undefined,
+      /** What the drafts tell of the ones a window that is gone was sending. */
+      onClaimsLeft: undefined as ((draftIds: string[]) => void) | undefined,
       rule: [] as { messagesIn?: (chatId: string) => Promise<unknown> }[],
       sends: [] as {
         claimedBefore?: number;
+        only?: readonly string[];
         settle: (drafts: never[]) => Promise<unknown>;
       }[],
     },
@@ -103,7 +106,13 @@ vi.mock("../drafts/settle-sent-drafts", () => ({
 vi.mock("../drafts/serve-drafts", () => ({
   applyDraftOpsInMain: vi.fn(),
   lastDraftCopyAt: vi.fn(),
-  openDrafts: counted("openDrafts"),
+  openDrafts: (
+    _device: string,
+    { onClaimsLeft }: { onClaimsLeft: typeof settling.onClaimsLeft },
+  ) => {
+    calls.push("openDrafts");
+    settling.onClaimsLeft = onClaimsLeft;
+  },
   watchDrafts: vi.fn(),
 }));
 vi.mock("./app-use", () => ({ startAppUse: vi.fn() }));
@@ -351,6 +360,21 @@ describe("the workspace's start in main", () => {
     expect(draftMessagesIn).toHaveBeenCalledExactlyOnceWith({
       chatId: "2026-10-14-quiet-dishwashers",
     });
+  });
+
+  it("settles the drafts a window was sending as it closed by asking the run up for each chat's messages", async () => {
+    const draftMessagesIn = vi.fn(() => Promise.resolve(new Map()));
+    settling.host = { internal: { chats: { draftMessagesIn } } };
+    const { startWorkspace } = await load();
+    await startWorkspace();
+    settling.onClaimsLeft?.(["d1"]);
+
+    const sends = settling.sends.at(-1);
+    expect(sends?.only).toEqual(["d1"]);
+    expect(sends?.claimedBefore).toBeUndefined();
+    await sends?.settle([]);
+    await settling.rule.at(-1)?.messagesIn?.("2026-10-14-quiet-dishwashers");
+    expect(draftMessagesIn).toHaveBeenCalledOnce();
   });
 
   it("serves main's routes once the start is done, the launch's upgrades among it, with the windows up before", async () => {

@@ -156,11 +156,13 @@ describe("settling sends as the workspace's word is heard again", () => {
       beingSent,
       copied = {},
       inChat = [],
+      only,
     }: {
       beingSent?: string;
       /** When the last copy into a draft's folder was whole, by its id. */
       copied?: Partial<Record<string, number>>;
       inChat?: string[];
+      only?: string[];
     },
   ) => {
     const applied: DraftOp[] = [];
@@ -173,6 +175,7 @@ describe("settling sends as the workspace's word is heard again", () => {
       isBeingSent: (id) => id === beingSent,
       lastCopyAt: (id) => copied[id],
       lookedOnce: () => Promise.resolve(),
+      ...(only && { only }),
       settle: (toSettle) =>
         Promise.resolve({
           finished: toSettle.flatMap(({ id }) =>
@@ -234,6 +237,18 @@ describe("settling sends as the workspace's word is heard again", () => {
         { copied: { copied: CUTOFF, elsewhere: CUTOFF - 1 } },
       ),
     ).toEqual([{ id: "elsewhere", type: "release" }]);
+  });
+
+  it("settles only the drafts it is asked to", async () => {
+    expect(
+      await settled(
+        [
+          sending("closed", { at: CUTOFF - 1 }),
+          sending("open", { at: CUTOFF - 1 }),
+        ],
+        { only: ["closed"] },
+      ),
+    ).toEqual([{ id: "closed", type: "release" }]);
   });
 
   it("leaves a draft main is sending again itself", async () => {

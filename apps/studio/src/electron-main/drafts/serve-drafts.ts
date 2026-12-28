@@ -11,6 +11,7 @@ import {
   type DraftsSnapshot,
   type DraftStageRequest,
   type DraftUnstageRequest,
+  claimTook,
   draftUpdateOf,
   isOnItsWay,
 } from "@/shared/drafts";
@@ -26,7 +27,7 @@ import {
 } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { isInside } from "@/shared/window/host-path";
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, type WebContents } from "electron";
 import path from "node:path";
 
 import { logger } from "../lib/electron-logger";
@@ -90,6 +91,54 @@ const waitingApplied = new Promise<void>((resolve, reject) => {
 });
 // A launch with no batch waiting on it has no one to hear it fail.
 waitingApplied.catch(() => undefined);
+
+/** The window each draft was claimed from to be sent, as its web contents' id, by the draft's id. */
+const claimedFrom = new Map<string, number>();
+/** The windows heard as they close. */
+const followedWindows = new WeakSet<WebContents>();
+/** Told the drafts a window was sending as it went (`openDrafts`). */
+let tellClaimsLeft: ((draftIds: string[]) => void) | undefined;
+
+/** Notes the drafts a window's batch claimed, once it is applied. */
+function noteClaims(sender: WebContents, ops: readonly DraftOp[]) {
+  const { drafts } = getStore().snapshot();
+  for (const op of ops) {
+    if (
+      op.type === "claim" &&
+      claimTook(
+        drafts.find((draft) => draft.id === op.id),
+        op,
+      )
+    ) {
+      claimedFrom.set(op.id, sender.id);
+      if (!followedWindows.has(sender)) {
+        followedWindows.add(sender);
+        const { id } = sender;
+        sender.once("destroyed", () => {
+          claimsLeftBy(id);
+        });
+      }
+    }
+  }
+}
+
+/** Tells of what a window was sending, as its page goes. */
+function claimsLeftBy(windowId: number) {
+  const claimed = [...claimedFrom].flatMap(([draftId, from]) =>
+    from === windowId ? [draftId] : [],
+  );
+  for (const draftId of claimed) {
+    claimedFrom.delete(draftId);
+  }
+  const left = (STORE?.snapshot().drafts ?? []).flatMap((draft) =>
+    draft.send?.stage === "sending" && claimed.includes(draft.id)
+      ? [draft.id]
+      : [],
+  );
+  if (left.length > 0) {
+    tellClaimsLeft?.(left);
+  }
+}
 
 /** The batches main sends as a writer of its own, numbered as a window's are. */
 const MAIN_CLIENT = "main";
@@ -198,7 +247,18 @@ function opsOfLeftDraft(left: Draft, found: Draft): DraftOp[] {
  */
 export function openDrafts(
   deviceId: DeviceId,
-  { onDiskFull }: { onDiskFull: () => void },
+  {
+    onClaimsLeft,
+    onDiskFull,
+  }: {
+    /**
+     * Called with the drafts a window claimed whose messages are not written,
+     * by id, once that window has closed or its page has loaded again: what
+     * was to write them is gone.
+     */
+    onClaimsLeft?: (draftIds: string[]) => void;
+    onDiskFull: () => void;
+  },
 ) {
   if (STORE) {
     return;
@@ -215,6 +275,7 @@ export function openDrafts(
     rootDir: getWorkspaceFolder(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
+  tellClaimsLeft = onClaimsLeft;
   const store = STORE;
   const newTabDrafts = createNewTabDrafts({ windowDir: workspaceWindowDir() });
   NEW_TAB_DRAFTS = newTabDrafts;
@@ -468,13 +529,14 @@ export function unstageFromDraft(
  */
 export function serveDrafts() {
   ipcMain.on(DRAFTS_CHANNEL.load, (event) => {
+    claimsLeftBy(event.sender.id);
     event.returnValue = STORE ? shown(STORE.snapshot()) : NO_DRAFTS;
   });
   // A window opens while the workspace starts, and its changes wait until
   // the drafts are open, in the order it sent them, kept in the machine
   // folder meanwhile, since a quit during the launch's upgrades ends the app
   // with the drafts never opened.
-  ipcMain.handle(DRAFTS_CHANNEL.apply, async (_event, batch: unknown) => {
+  ipcMain.handle(DRAFTS_CHANNEL.apply, async ({ sender }, batch: unknown) => {
     if (!isOpBatch<DraftOp>(batch)) {
       throw new Error("Not a batch of draft changes");
     }
@@ -485,6 +547,7 @@ export function serveDrafts() {
     await whenOpsApply();
     const store = getStore();
     store.apply(batch);
+    noteClaims(sender, batch.ops);
     NEW_TAB_DRAFTS?.applied(batch, store.snapshot().drafts);
   });
   void TEMPORARY.clear();

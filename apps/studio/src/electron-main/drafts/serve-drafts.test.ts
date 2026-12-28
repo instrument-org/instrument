@@ -5,6 +5,7 @@ import {
 } from "@instrument-org/workspace/device";
 import { type CopierClient } from "@instrument-org/workspace/local-records";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DRAFTS_CHANNEL, type DraftOpBatch } from "@/shared/drafts";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { startMainPlace } from "@/tests/main-place";
-import { ipcMain } from "electron";
+import { ipcMain, type WebContents } from "electron";
 
 import { openDrafts } from "./serve-drafts";
 
@@ -118,6 +119,14 @@ it("applies a window's change sent while the workspace starts once its drafts ar
   expect(seen).toEqual(["Plan the trip"]);
 });
 
+/** What a window's changes come from, as far as the drafts ask of it. */
+function windowContents(id: number) {
+  return Object.assign(new EventEmitter(), {
+    id,
+    isDestroyed: () => false,
+  }) as unknown as WebContents;
+}
+
 /**
  * A launch of main's drafts in fresh modules, as far as its windows' changes:
  * served, and its start under way until `started` settles.
@@ -128,18 +137,29 @@ async function launch(started: Promise<void>) {
   const run = await import("@/electron-main/lib/workspace-run");
   const place = await import("@/tests/main-place");
   vi.mocked(ipcMain.handle).mockClear();
+  vi.mocked(ipcMain.on).mockClear();
   drafts.serveDrafts();
   const handler = vi
     .mocked(ipcMain.handle)
     .mock.calls.find(([channel]) => channel === DRAFTS_CHANNEL.apply)?.[1];
+  const loads = vi
+    .mocked(ipcMain.on)
+    .mock.calls.find(([channel]) => channel === DRAFTS_CHANNEL.load)?.[1];
+  const onClaimsLeft = vi.fn();
   run.noteStarting(started);
   return {
-    apply: (batch: DraftOpBatch) => handler?.({} as never, batch),
+    apply: (batch: DraftOpBatch, sender = windowContents(1)) =>
+      handler?.({ sender } as never, batch),
     drafts,
+    /** A window's page loads, the one it had before gone with it. */
+    loads: (sender: WebContents) => {
+      loads?.({ sender } as never);
+    },
+    onClaimsLeft,
     /** Opens the drafts, with main's place set as the start sets it. */
     open: () => {
       copier = place.startMainPlace({ device: HERE, rootDir: workspace.dir });
-      drafts.openDrafts(HERE, { onDiskFull: vi.fn() });
+      drafts.openDrafts(HERE, { onClaimsLeft, onDiskFull: vi.fn() });
     },
   };
 }
@@ -188,6 +208,57 @@ it("applies a change sent while the drafts are read after the ones held before t
   });
   expect(seen).toEqual(["Plan the trip"]);
 });
+
+it.each([
+  ["closes", (from: WebContents) => from.emit("destroyed")],
+  [
+    "loads again",
+    (from: WebContents, { loads }: Awaited<ReturnType<typeof launch>>) => {
+      loads(from);
+    },
+  ],
+])(
+  "says which drafts a window was sending as it %s, those whose message is written and another window's left out",
+  async (_, leave) => {
+    workspace.dir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+    );
+    const run = await launch(Promise.resolve());
+    run.open();
+    await wordsOnceRead(run.drafts);
+    const [closing, other] = [windowContents(1), windowContents(2)];
+    const claim = (id: string, at = 2): DraftOpBatch["ops"] => [
+      {
+        draft: { createdAt: 1, id, updatedAt: 1, words: id },
+        type: "create",
+      },
+      {
+        at,
+        chatId: ChatIdSchema.parse("2026-12-20-trip"),
+        id,
+        type: "claim",
+        words: id,
+      },
+    ];
+    await run.apply(
+      { client: "window", ops: [...claim("a"), ...claim("written")], seq: 1 },
+      closing,
+    );
+    await run.apply({ client: "other", ops: claim("b"), seq: 1 }, other);
+    run.drafts.applyDraftOpsInMain([
+      { id: "written", messageId: "m1", type: "sent" },
+    ]);
+    // Refused, as the other window has it on its way.
+    await run.apply(
+      { client: "window", ops: claim("b", 3).slice(1), seq: 2 },
+      closing,
+    );
+    expect(run.onClaimsLeft).not.toHaveBeenCalled();
+
+    leave(closing, run);
+    expect(run.onClaimsLeft.mock.calls).toEqual([[["a"]]]);
+  },
+);
 
 describe("a window's changes sent while a launch's upgrades run, and the app quits", () => {
   it("are applied by the next launch once its drafts are open", async () => {

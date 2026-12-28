@@ -177,7 +177,7 @@ const offerFeedbackCapability = defineCapability({
         const now = getCurrentDate();
         const refusal = feedbackOfferRefusal({
           last: await lastFeedbackOffer(),
-          mayOffer: services.preferences.mayOfferFeedback?.() === true,
+          mayOffer: services.preferences.mayOfferFeedback() === true,
           now,
         });
         if (refusal) {

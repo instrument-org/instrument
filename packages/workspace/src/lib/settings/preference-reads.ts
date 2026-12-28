@@ -15,22 +15,21 @@ export interface PreferenceReads {
   appSettings?: AppSettings;
   /**
    * Whether the person lets the agent offer to send the team a problem it
-   * found in the app (`offer_feedback`). Absent, it may not.
+   * found in the app (`offer_feedback`).
    */
-  mayOfferFeedback?: () => PersonChoice;
+  mayOfferFeedback: () => PersonChoice;
   /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and
-   * `instrument activity`. Absent, it was not read.
+   * `instrument activity`.
    */
-  mayShareActions?: () => PersonChoice;
+  mayShareActions: () => PersonChoice;
   /**
    * Whether the person keeps a history in the app: off, nothing they do
    * goes into the action log and no AI request into the activity log, as
-   * the app's own history stops taking their pages and files. Absent, none
-   * is kept.
+   * the app's own history stops taking their pages and files.
    */
-  mayKeepHistory?: () => PersonChoice;
+  mayKeepHistory: () => PersonChoice;
   /**
    * Whether the person chose to let native commands run with no sandbox on
    * this computer, where none can be made or none starts. Without it such a

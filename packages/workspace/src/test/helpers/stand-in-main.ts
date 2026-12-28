@@ -7,6 +7,7 @@ import {
 import { servicesOf } from "../../lib/workspace-services";
 import { unavailableWebSearchClient } from "../../schemas/web-search";
 import { NO_MODELS } from "./no-models";
+import { PERSON_NOT_READ } from "./person-allows";
 import { createStubBrowserConfig } from "./stub-browser-config";
 
 /**
@@ -24,6 +25,7 @@ export function standInMain({
       browser: createStubBrowserConfig(),
       hosted: { webSearch: unavailableWebSearchClient },
       models: NO_MODELS,
+      preferences: PERSON_NOT_READ,
       trash: { trashItem: () => Promise.resolve() },
       ...given,
     }),

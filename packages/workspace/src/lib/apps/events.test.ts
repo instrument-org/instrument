@@ -345,7 +345,7 @@ describe("a card asking for several apps", () => {
     expect(suggested()).toEqual(["kiln", "seedbank"]);
 
     woken.mockClear();
-    preferences = { mayOfferFeedback: () => false };
+    preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
     await connectAll();
     expect(suggested()).toEqual([]);
   });

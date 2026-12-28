@@ -105,6 +105,7 @@ import { type ModelAccess } from "../lib/model-access/model-access";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { createMockServices } from "../test/helpers/mock-services";
+import { PERSON_NOT_READ } from "../test/helpers/person-allows";
 
 const apps = createMemoryAppsConfig();
 
@@ -339,7 +340,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
         model,
         sessionId,
       },
-      createMockServices({ apps, models, preferences: {} }),
+      createMockServices({ apps, models, preferences: PERSON_NOT_READ }),
     );
     return messages.map((message) =>
       message.parts

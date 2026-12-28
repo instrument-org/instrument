@@ -2195,7 +2195,7 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists only what was closed while the user keeps their history from chats", async () => {
-    preferences = { mayShareActions: () => false };
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
     const refused = await run({}, "history");
     const closed = await run({}, "history", "--closed");
     const onSite = await run({}, "history", "--site", "example.com");
@@ -2556,7 +2556,7 @@ describe("sites", () => {
   });
 
   it("refuses while the user keeps their history from chats", async () => {
-    preferences = { mayShareActions: () => false };
+    preferences = { ...PERSON_ALLOWS, mayShareActions: () => false };
     const result = await run({}, "sites");
 
     expect(result.exitCode).toBe(1);

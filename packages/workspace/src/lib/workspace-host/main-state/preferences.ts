@@ -36,9 +36,9 @@ export function preferencesStateOf(
         other_computers: preferences.isFeatureOn?.("other_computers") === true,
       },
       hasAppSettings: preferences.appSettings !== undefined,
-      mayKeepHistory: preferences.mayKeepHistory?.() ?? "not read",
-      mayOfferFeedback: preferences.mayOfferFeedback?.() ?? "not read",
-      mayShareActions: preferences.mayShareActions?.() ?? "not read",
+      mayKeepHistory: preferences.mayKeepHistory(),
+      mayOfferFeedback: preferences.mayOfferFeedback(),
+      mayShareActions: preferences.mayShareActions(),
       programsWithoutSandbox:
         preferences.programsWithoutSandbox?.() ?? "not read",
     },

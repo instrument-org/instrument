@@ -12,6 +12,7 @@ import { createMockServices } from "../../test/helpers/mock-services";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { settingsGet, settingsList, settingsSet } from "./settings";
+import { PERSON_NOT_READ } from "../../test/helpers/person-allows";
 
 const key = {
   id: ChatIdSchema.parse("settings-chat"),
@@ -49,7 +50,10 @@ const settings: AppSettings = {
   },
 };
 
-const preferences: PreferenceReads = { appSettings: settings };
+const preferences: PreferenceReads = {
+  ...PERSON_NOT_READ,
+  appSettings: settings,
+};
 // Of the call's context, the settings capabilities read the services alone.
 const ctx = {
   services: createMockServices({ preferences }),

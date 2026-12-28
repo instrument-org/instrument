@@ -21,6 +21,7 @@ import { StoreId } from "../../schemas/store-id";
 import { copierServiceOf } from "./main-contract/copier";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { type HostStart, type StartValues } from "./protocol";
+import { PERSON_NOT_READ } from "../../test/helpers/person-allows";
 
 const dir = withTempDir("host-worker");
 
@@ -103,6 +104,7 @@ describe("the host in a worker thread", () => {
         readBrowserSites: () => Promise.resolve([]),
       },
       preferences: {
+        ...PERSON_NOT_READ,
         appSettings: {
           list: () => Promise.resolve([]),
           set: () => Promise.resolve(),

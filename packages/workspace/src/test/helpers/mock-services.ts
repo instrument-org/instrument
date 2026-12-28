@@ -1,5 +1,6 @@
 import { type AvailabilityServices } from "../../lib/capabilities/define";
 import { type WorkspaceServices } from "../../lib/workspace-services";
+import { PERSON_NOT_READ } from "./person-allows";
 
 const AREAS = Object.keys({
   apps: true,
@@ -55,6 +56,6 @@ export function createMockServices(
  */
 export const NO_APP: AvailabilityServices = {
   personData: {},
-  preferences: {},
+  preferences: PERSON_NOT_READ,
   printing: undefined,
 };

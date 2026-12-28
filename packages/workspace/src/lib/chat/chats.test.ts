@@ -103,6 +103,8 @@ const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
   return { value };
 });
+/** What happens as a chat's row is read, once its messages have been. */
+const whileRead = vi.hoisted((): { value?: (chatId: ChatId) => void } => ({}));
 const alive = vi.hoisted(() => ({ value: new Set<string>() }));
 const pendingWakes = vi.hoisted(() => ({ value: new Set<string>() }));
 
@@ -115,12 +117,14 @@ vi.mock(import("./wake-queue"), async (importOriginal) => ({
 // have a live agent. Neither exists in a test, so both are dials.
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  chatActivity: (chatId: ChatId) =>
-    Promise.resolve({
+  chatActivity: async (chatId: ChatId) => {
+    whileRead.value?.(chatId);
+    return Promise.resolve({
       running: running.value.filter(
         (task) => task.chat === sessionOfChat(chatId),
       ),
-    }),
+    });
+  },
 }));
 vi.mock(import("../workspace-ref"), () => ({
   getWorkspaceRef: () =>
@@ -489,6 +493,29 @@ describe("listChats", () => {
     await listChats();
 
     expect(sessions).not.toHaveBeenCalled();
+  });
+
+  it("leaves out a chat deleted while it is read, and lists the rest", async () => {
+    const chatId = await freshChat();
+    const kept = await session(chatId, "Pens");
+    await userSays(chatId, kept, "count the pens", 1);
+    const going = await session(chatId, "Pencils");
+    await userSays(chatId, going, "count the pencils", 2);
+    const goingChat = await chatFor(going);
+    whileRead.value = (id) => {
+      if (id === goingChat) {
+        fs.rmSync(chatDir(goingChat), { recursive: true });
+        forgetChat(goingChat);
+        chatDir(goingChat);
+      }
+    };
+    onTestFinished(() => {
+      delete whileRead.value;
+    });
+
+    const asks = (await listChats()).map((chat) => chat.firstAsk);
+    expect(asks).toContain("count the pens");
+    expect(asks).not.toContain("count the pencils");
   });
 
   it("keeps the user's timestamp through replies and harness notifications", async () => {

@@ -22,7 +22,7 @@ import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { pathsNamedInMessage } from "../paths-named-in-message";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
-import { sessionOfChat } from "../record-folders";
+import { resolveChat, sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
 import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
@@ -274,6 +274,7 @@ export async function listChats(): Promise<Chat[]> {
 /**
  * The rows of the chats named, as `listChats` would list them, read against
  * one load of what every row shares: a chat it would leave out has no row.
+ * So has one deleted while it is read, which fails no other chat's row.
  * What the live list reads again for the chats a change moved, handing in
  * the apps it keeps (`knownAppSlugs`) rather than reading them each time,
  * and told of each chat's row as it is read (`onRow`, undefined for a chat
@@ -285,11 +286,19 @@ export async function listedChats(
   onRow?: (chatId: ChatId, row: Chat | undefined) => void,
 ): Promise<Map<ChatId, Chat>> {
   const shared = knownApps === undefined ? await loadShared() : { knownApps };
+  const rowOf = async (chatId: ChatId) => {
+    const sessionId = sessionOfChat(chatId);
+    const digest = sessionId && (await chatDigest(chatId, sessionId));
+    return digest ? await chatFor(digest, chatId, shared) : undefined;
+  };
   const read = (among: readonly ChatId[]) =>
     parallel({ limit: READ_LIMIT }, among, async (chatId) => {
-      const sessionId = sessionOfChat(chatId);
-      const digest = sessionId && (await chatDigest(chatId, sessionId));
-      const row = digest ? await chatFor(digest, chatId, shared) : undefined;
+      const row = await rowOf(chatId).catch((error: unknown) => {
+        if (resolveChat(chatId) === undefined) {
+          return undefined;
+        }
+        throw error;
+      });
       onRow?.(chatId, row);
       return row;
     });

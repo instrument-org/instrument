@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 describe("closeOncePageFinished", () => {
-  it("looks once at each page that settles, and closes the card on the finished one", async () => {
+  it("looks at each page that settles, once more if it stays, and closes the card on the finished one", async () => {
     const watching = watch();
     await turnTo("sign in", 20_000);
     expect(pageShowsFinished).not.toHaveBeenCalled();
@@ -85,6 +85,7 @@ describe("closeOncePageFinished", () => {
     await watching;
 
     expect(vi.mocked(pageShowsFinished).mock.calls).toEqual([
+      [CHAT, { ...ASKED, handedOver: "sign in", now: "code" }],
       [CHAT, { ...ASKED, handedOver: "sign in", now: "code" }],
       [CHAT, { ...ASKED, handedOver: "sign in", now: "orders" }],
     ]);
@@ -106,6 +107,24 @@ describe("closeOncePageFinished", () => {
     expect(closePageCard).not.toHaveBeenCalled();
     cardIsUp(false);
     await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it("closes the card on the second look when the first got a finished page wrong", async () => {
+    vi.mocked(pageShowsFinished).mockResolvedValueOnce(false);
+    const watching = watch();
+    await vi.advanceTimersByTimeAsync(1000);
+    await turnTo("orders", 15_000);
+    await watching;
+    expect(closePageCard).toHaveBeenCalledOnce();
+  });
+
+  it("looks at a page it could first read only after the person had finished", async () => {
+    page = undefined;
+    const watching = watch();
+    await vi.advanceTimersByTimeAsync(3000);
+    await turnTo("orders", 5000);
+    await watching;
+    expect(closePageCard).toHaveBeenCalledOnce();
   });
 
   it("keeps most of its looks from a page that changes with nobody touching it", async () => {

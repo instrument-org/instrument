@@ -1754,6 +1754,53 @@ describe("permissions.answer", () => {
       });
     });
 
+    it("wakes the chat once for the pages one call handed over, after the last", async () => {
+      const { chatId, own } = await chatWithTask();
+      chatIdNow = chatId;
+      const stopWindow = publisher.subscribe("window.tab", (ask) => {
+        publisher.publish("window.tabDone", {
+          id: ask.id,
+          pages: [],
+          requestId: ask.requestId,
+        });
+      });
+      onTestFinished(stopWindow);
+      const raise = async (asking: StoreId.Part) => {
+        const id = await recordAsk(
+          { chatId, partId: asking, sessionId: own, signal: undefined },
+          "page",
+          StoreId.newTabId(),
+          { page: { title: "Sign in", url: "https://example.com/" } },
+        );
+        const ask = (await chatAskStates(chatId)).find(
+          (state) => state.ask.id === id,
+        )?.ask;
+        if (ask?.kind !== "permission") {
+          throw new Error("no card was raised");
+        }
+        return ask;
+      };
+      const partId = StoreId.newPartId();
+      // One left up by an earlier call, which holds nothing back.
+      await raise(StoreId.newPartId());
+      const [first, second, third] = [
+        await raise(partId),
+        await raise(partId),
+        await raise(partId),
+      ];
+      const sentBefore = sent.length;
+
+      await closePageCard(chatId, second, { pageFinished: true });
+      await driveAsks(chatId, context().workspaceRef);
+      expect(wokenSince(sentBefore)).toEqual([]);
+
+      // Two closed before either is told: the later one wakes.
+      await closePageCard(chatId, third, { pageFinished: true });
+      await closePageCard(chatId, first, { pageFinished: true });
+      await driveAsks(chatId, context().workspaceRef);
+      expect(wokenSince(sentBefore)).toHaveLength(1);
+    });
+
     it("says where a page with no tab is, never that it closed, while the chat is in no group", async () => {
       const { chatId, own } = await chatWithTask();
       const before = getWorkspaceConfig();

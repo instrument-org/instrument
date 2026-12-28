@@ -26,16 +26,24 @@ export const LOOKS_MAX = 10;
  */
 export const UNTOUCHED_LOOKS_MAX = 3;
 
+/**
+ * How long a page that did not look finished stays as it is before its one
+ * second look: a model now and then gives a finished page the wrong word, and
+ * a page finished with never changes again to be looked at.
+ */
+const SECOND_LOOK_AFTER_MS = 8000;
+
 /** Looks come further apart the more there have been: this long for each one before. */
 const GAP_PER_LOOK_MS = 2000;
 
 /**
  * Closes a card that hands the person a page (`instrument window wait`) once
  * the page shows they have done what it asks, as Done would. The chat's model
- * is asked each time the page has changed and settled, `LOOKS_MAX` times at
- * most (`UNTOUCHED_LOOKS_MAX` of a page nobody touches). Settles when the card is closed, by this or by an answer, or the looks
- * run out. Watches for as long as the app runs; a card still up after a
- * restart is answered by its buttons.
+ * is asked each time the page has changed and settled, and once more if it
+ * then stays as it is, `LOOKS_MAX` times at most (`UNTOUCHED_LOOKS_MAX` of a
+ * page nobody touches). Settles when the card is closed, by this or by an
+ * answer, or the looks run out. Watches for as long as the app runs; a card
+ * still up after a restart is answered by its buttons.
  */
 export async function closeOncePageFinished(
   { askId, chatId }: { askId: string; chatId: ChatId },
@@ -52,6 +60,7 @@ export async function closeOncePageFinished(
   let looks = 0;
   let untouchedLooks = 0;
   let lookedAt = Date.now();
+  let isSecondLookDue = false;
   let last: PageStanding | undefined;
   let changedAt = 0;
   let stillSince = 0;
@@ -65,26 +74,30 @@ export async function closeOncePageFinished(
       continue;
     }
     if (!handedOver) {
+      // First read only now, so it may be finished with: it gets its look.
       handedOver = now;
-      looked = now.mark;
       lookedDocument = now.document;
     }
-    if (now.mark === looked) {
+    const isSecondLook = now.mark === looked;
+    if (isSecondLook) {
       last = undefined;
-      continue;
-    }
-    if (last?.mark !== now.mark) {
+      if (!isSecondLookDue || Date.now() - lookedAt < SECOND_LOOK_AFTER_MS) {
+        continue;
+      }
+    } else if (last?.mark !== now.mark) {
       changedAt = last ? changedAt : Date.now();
       stillSince = Date.now();
       last = now;
     }
     const isSettled =
+      isSecondLook ||
       Date.now() - stillSince >= SETTLED_MS ||
       Date.now() - changedAt >= UNSETTLED_MAX_MS;
     if (!isSettled || Date.now() - lookedAt < looks * GAP_PER_LOOK_MS) {
       continue;
     }
     const isUntouched =
+      !isSecondLook &&
       now.document === lookedDocument &&
       (browser.personInputAt(targetId) ?? 0) <= lookedAt;
     if (isUntouched && untouchedLooks >= UNTOUCHED_LOOKS_MAX) {
@@ -96,6 +109,7 @@ export async function closeOncePageFinished(
     looked = now.mark;
     lookedDocument = now.document;
     last = undefined;
+    isSecondLookDue = !isSecondLook;
     const isFinished = await pageShowsFinished(chatId, {
       ...asked,
       handedOver: handedOver.words,

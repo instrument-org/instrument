@@ -52,28 +52,28 @@ describe("a call that works in a git repository", () => {
       ...getWorkspaceConfig(),
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
     });
-    await setLevel("allow");
+    await setFolders();
   });
-
-  async function setLevel(level: "allow" | "never") {
-    await updatePermissionSettings((settings) => ({
-      ...settings,
-      folders: [
-        {
-          addedAt: createdAt,
-          level,
-          path: AbsolutePathSchema.parse(
-            level === "allow" ? root : path.join(repo, "AGENTS.md"),
-          ),
-        },
-      ],
-    }));
-  }
 
   afterEach(async () => {
     vi.restoreAllMocks();
     await fs.rm(root, { force: true, recursive: true });
   });
+
+  /** Opens the test's folder to the chat, less `closed`. */
+  async function setFolders(closed: readonly string[] = []) {
+    await updatePermissionSettings((settings) => ({
+      ...settings,
+      folders: [
+        { level: "allow" as const, path: root },
+        ...closed.map((file) => ({ level: "never" as const, path: file })),
+      ].map((folder) => ({
+        addedAt: createdAt,
+        level: folder.level,
+        path: AbsolutePathSchema.parse(folder.path),
+      })),
+    }));
+  }
 
   async function makeRepo(name: string, instructions?: string) {
     const folder = path.join(root, name);
@@ -249,7 +249,7 @@ describe("a call that works in a git repository", () => {
     [
       "instructions the person closed to chats",
       async () => {
-        await setLevel("never");
+        await setFolders([path.join(repo, "AGENTS.md")]);
         return repo;
       },
     ],

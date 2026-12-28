@@ -47,6 +47,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
 - [Whether Electron has fixed the container recalc CHECK that kills renderers](electron-container-recalc-crash.md): open · Check after: 2027-01-05, when Electron 46 stable is due · Last checked: 2026-12-26
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-19
+- [What the everyday case costs the packaged smoke test](everyday-smoke-test-time.md): open · Check after: 2027-01-18, after about five releases with it · Last checked: never
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [What the sidebar's question tells us](feedback-question-answers.md): open · Check after: 2027-01-25, once a release with the question has been out for a few weeks · Last checked: never
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): closed 2026-12-22: agents choose from the folded line and rarely look for more · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked...

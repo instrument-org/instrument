@@ -5,10 +5,16 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { type Browser, chromium, type Page } from "playwright";
 import { noop } from "radashi";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+
+import {
+  registerStub,
+  startModelStub,
+} from "../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 
 const SCREENSHOTS_DIR = path.join(process.cwd(), "smoke-test-screenshots");
 
@@ -74,6 +80,15 @@ async function connectWhenListening(
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
+}
+
+/**
+ * Lets go of the app's DevTools endpoint. Waits a second at most for the app
+ * to close its end: on Linux it never does, and Playwright alone waits 30
+ * seconds for it. The socket goes with the app either way.
+ */
+async function disconnect(browser: Browser) {
+  await Promise.race([browser.close().catch(noop), delay(1000)]);
 }
 
 /** The archive the packaged app actually loads its dependencies from. */
@@ -171,7 +186,9 @@ describe("Studio Smoke Test", () => {
         ELECTRON_BUILDER_OUTPUT_DIR: distPath,
       },
     });
-  }, 300_000);
+    // GitHub's Mac runner takes about five minutes to build and package, and
+    // more on a slow day.
+  }, 600_000);
 
   afterAll(async () => {
     // Windows keeps a handle on the packaged executable for a moment after the
@@ -481,7 +498,7 @@ describe("Studio Smoke Test", () => {
       }),
     );
 
-    await browser.close();
+    await disconnect(browser);
     childProcess.kill();
     await exited;
 
@@ -578,15 +595,8 @@ describe("Studio Smoke Test", () => {
         );
         const keptDir = path.join(userData, "machine", "default", "window");
         // The page tab's page, served here so it loads offline on every system.
-        const pageServer = createHttpServer((_request, response) => {
-          response.writeHead(200, { "content-type": "text/html" });
-          response.end("<title>Smoke page</title><body>Smoke page</body>");
-        });
-        await new Promise<void>((resolve) => {
-          pageServer.listen(0, "127.0.0.1", resolve);
-        });
-        const address = pageServer.address();
-        const pageUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/`;
+        const pageServer = await servePage();
+        const pageUrl = pageServer.url;
         await seedRestoreState(userData, pageUrl);
         // The windows as main records them, the one in front last.
         const openWindows = async () =>
@@ -706,7 +716,210 @@ describe("Studio Smoke Test", () => {
       180_000,
     );
   }
+
+  // What a person does all day, in one run of the finished app. It is here
+  // for what only the bundle can break: which chunk a route loads when it is
+  // first used, the agent's process and the shell's as files of their own, and
+  // main starting the agent's again. What each step gets right is the unit
+  // tests' to check.
+  it("moves files, opens a page and answers a chat, through a crash of the agent's process", async () => {
+    const root = await fs.mkdtemp(
+      path.join(tmpdir(), `${APP_EXECUTABLE}-smoke-everyday-`),
+    );
+    // The app puts a test copy's home folder beside its data, so both go
+    // with `root`.
+    const userData = path.join(root, "data");
+    const files = path.join(root, "files");
+    const machine = path.join(userData, "machine", "default");
+    await fs.mkdir(machine, { recursive: true });
+    // For `__studioDebug.rpc`, as in the restore cases.
+    await fs.writeFile(
+      path.join(machine, "preferences.json"),
+      JSON.stringify({ developerMode: true }),
+    );
+    await fs.mkdir(path.join(files, "Trips"), { recursive: true });
+    await fs.writeFile(path.join(files, "draft.txt"), "Packing list");
+    await fs.writeFile(path.join(files, "map.txt"), "Map");
+
+    const pageServer = await servePage();
+    const model = await startModelStub([
+      {
+        input: { command: "sqlite3 :memory: 'select 6 * 7' > answer.txt" },
+        tool: "bash",
+      },
+      "First reply from the stand-in",
+      "Second reply from the stand-in",
+    ]);
+    const executablePath = await resolveExecutablePath(distPath);
+    // What each step took, printed as one line for
+    // docs/follow-ups/everyday-smoke-test-time.md.
+    const took: string[] = [];
+    let stepAt = performance.now();
+    const stepDone = (step: string) => {
+      const now = performance.now();
+      took.push(`${step} ${Math.round(now - stepAt)}ms`);
+      stepAt = now;
+    };
+    let app: LaunchedApp | undefined;
+    try {
+      app = await launchApp(executablePath, userData);
+      stepDone("connect");
+      const launched = app;
+      await expect
+        .poll(() => appWindows(launched).length, { timeout: 30_000 })
+        .toBe(1);
+      const [window] = appWindows(launched);
+      if (!window) {
+        throw new Error("The app window closed as it came up");
+      }
+      const composer = window.getByRole("textbox", {
+        name: "Talk to Instrument",
+      });
+      await composer.waitFor({ timeout: 30_000 });
+      // The window comes up ahead of the agent's process.
+      await expect
+        .poll(async () => (await runningProcesses(window)).host, {
+          timeout: 30_000,
+        })
+        .toBeDefined();
+      const before = await runningProcesses(window);
+      expect(before.main).toBe(launched.child.pid);
+      stepDone("window");
+
+      // The Files tab's own routes: a file and a folder renamed, then one
+      // file moved and another copied into the folder.
+      await debugRpc(window, "files.rename", {
+        name: "packing.txt",
+        path: path.join(files, "draft.txt"),
+      });
+      await debugRpc(window, "files.rename", {
+        name: "Lisbon",
+        path: path.join(files, "Trips"),
+      });
+      await debugRpc(window, "files.moveInto", {
+        folder: path.join(files, "Lisbon"),
+        paths: [path.join(files, "packing.txt")],
+      });
+      await debugRpc(window, "files.copyInto", {
+        folder: path.join(files, "Lisbon"),
+        paths: [path.join(files, "map.txt")],
+      });
+      expect((await fs.readdir(files, { recursive: true })).sort()).toEqual([
+        "Lisbon",
+        path.join("Lisbon", "map.txt"),
+        path.join("Lisbon", "packing.txt"),
+        "map.txt",
+      ]);
+      stepDone("files");
+
+      // An address typed into the new tab opens its page there.
+      await composer.fill(pageServer.url);
+      await window.getByRole("option", { name: /^Go to / }).waitFor();
+      await composer.press("Enter");
+      await expect
+        .poll(() => pageShown(window, pageServer.url), { timeout: 30_000 })
+        .toEqual({ onTop: true, opacity: "1" });
+      stepDone("page");
+
+      // The stand-in is added as a person adds a provider of their own, which
+      // on Linux takes a keyring for its key, and a new tab's box offers it
+      // before anything is sent.
+      await registerStub(
+        (route, input) => debugRpc(window, route, input),
+        model,
+        "Smoke test stand-in",
+      );
+      await window
+        .getByRole("button", { exact: true, name: "New Tab" })
+        .press("Enter");
+      await window
+        .getByRole("combobox", { name: "Model" })
+        .filter({ hasText: "Stand In" })
+        .waitFor();
+      const say = async (words: string, reply: string) => {
+        await composer.fill(words);
+        await composer.press("Enter");
+        await window
+          .getByRole("log")
+          .getByText(reply, { exact: true })
+          .waitFor({ timeout: 30_000 });
+      };
+      await say("What is six times seven?", "First reply from the stand-in");
+      // In the chat's work folder, which the app names.
+      const home = `${userData}-home`;
+      const answers = (await fs.readdir(home, { recursive: true })).filter(
+        (file) => path.basename(file) === "answer.txt",
+      );
+      expect(
+        await Promise.all(
+          answers.map(async (file) =>
+            (await fs.readFile(path.join(home, file), "utf8")).trim(),
+          ),
+        ),
+        "what the chat's command wrote",
+      ).toEqual(["42"]);
+      expect(await runningProcesses(window), "none ended").toEqual(before);
+      stepDone("chat");
+
+      // A crash of the agent's process, with the app and the chat left up.
+      if (before.host === undefined) {
+        throw new Error("No agent's process to end");
+      }
+      process.kill(before.host, "SIGKILL");
+      await expect
+        .poll(
+          async () => {
+            const { host } = await runningProcesses(window);
+            return host !== undefined && host !== before.host;
+          },
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+      const after = await runningProcesses(window);
+      await say("And again?", "Second reply from the stand-in");
+      expect(after.main).toBe(before.main);
+      expect(await runningProcesses(window), "none ended again").toEqual(after);
+      stepDone("crash");
+    } catch (error) {
+      if (app) {
+        console.error(`The end of the app's log:\n${await logEnd(app)}`);
+      }
+      throw error;
+    } finally {
+      console.log(`Everyday steps: ${took.join(", ")}`);
+      pageServer.close();
+      await model.close();
+      if (app) {
+        // Quitting is the restore cases' to check.
+        await endApp(app, "SIGKILL").catch(noop);
+      }
+      await fs
+        .rm(root, {
+          force: true,
+          maxRetries: 10,
+          recursive: true,
+          retryDelay: 200,
+        })
+        .catch(noop);
+    }
+  }, 120_000);
 });
+
+/** A page served on this computer, so it loads offline on every system. */
+async function servePage() {
+  const server = createHttpServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end("<title>Smoke page</title><body>Smoke page</body>");
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  return {
+    close: () => server.close(),
+    url: `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/`,
+  };
+}
 
 /** Tab group ids, as `newGroupKey` makes them. */
 const GROUPS = {
@@ -903,7 +1116,7 @@ async function logEnd(app: LaunchedApp) {
  * crash of its own, or when a quit had to be forced after `QUIT_LIMIT_MS`.
  */
 async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
-  await app.browser.close().catch(noop);
+  await disconnect(app.browser);
   const { child } = app;
   if (child.exitCode === null && child.signalCode === null) {
     child.kill(signal);
@@ -940,16 +1153,19 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   }
 }
 
+const appWindows = (app: LaunchedApp) =>
+  app.browser
+    .contexts()
+    .flatMap((context) => context.pages())
+    .filter((page) => isAppWindow(page.url()));
+
 /** The app windows A and B, told apart by the tab groups each was handed. */
 async function windowsByGroup(app: LaunchedApp, count: number) {
-  const appWindows = () =>
-    app.browser
-      .contexts()
-      .flatMap((context) => context.pages())
-      .filter((page) => isAppWindow(page.url()));
-  await expect.poll(() => appWindows().length, { timeout: 30_000 }).toBe(count);
+  await expect
+    .poll(() => appWindows(app).length, { timeout: 30_000 })
+    .toBe(count);
   const byGroup = new Map<string, Page>();
-  for (const page of appWindows()) {
+  for (const page of appWindows(app)) {
     const groups = await page.evaluate(
       () => window.api.keptState?.initial.window?.["tab-group-list.v3"],
     );
@@ -1015,13 +1231,34 @@ function pageShown(page: Page, url: string) {
 }
 
 /** Calls a main-process route as the window would, which Developer Mode opens to a script. */
-function debugRpc(page: Page, route: string) {
-  return page.evaluate((name) => {
-    if (!window.__studioDebug) {
-      throw new Error("No debug bridge in this window");
-    }
-    return window.__studioDebug.rpc(name);
-  }, route);
+function debugRpc(page: Page, route: string, input?: unknown) {
+  return page.evaluate(
+    ([name, value]) => {
+      if (!window.__studioDebug) {
+        throw new Error("No debug bridge in this window");
+      }
+      return window.__studioDebug.rpc(name, value);
+    },
+    [route, input] as const,
+  );
+}
+
+/** The pids of main and of the agent's process, as main lists its own; `host` is undefined while none is up. */
+async function runningProcesses(page: Page) {
+  const processes = z
+    .array(
+      z.object({
+        name: z.string().optional(),
+        pid: z.number(),
+        type: z.string(),
+      }),
+    )
+    .parse(await debugRpc(page, "debug.processMemory"));
+  return {
+    host: processes.find(({ name }) => name?.startsWith("Instrument Workspace"))
+      ?.pid,
+    main: processes.find(({ type }) => type === "Browser")?.pid,
+  };
 }
 
 /** A JSON file's contents, or undefined while it is missing, half written or not of that shape. */

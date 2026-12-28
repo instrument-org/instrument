@@ -60,6 +60,7 @@ import {
 } from "../../lib/chat/children";
 import { chatRow, ChatRowSchema } from "../../lib/chat/chat-row";
 import { liveChatRows, refreshChatRow } from "../../lib/chat/live-chat-list";
+import { replyQuestion } from "../../lib/chat/reply-check";
 import { retitleChat } from "../../lib/chat/retitle";
 import {
   changeChatSchedule,
@@ -880,6 +881,17 @@ const chatSessionRoute = base
   });
 
 /**
+ * What the reply a chat settled on waits on the person for in its own words
+ * (`replyQuestion`), once its check has answered; null when nothing does.
+ */
+const replyQuestionRoute = base
+  .input(z.object({ id: ChatIdSchema, sessionId: StoreId.SessionSchema }))
+  .output(z.object({ question: z.string().nullable() }))
+  .handler(async ({ input }) => ({
+    question: (await replyQuestion(input)) ?? null,
+  }));
+
+/**
  * The versions a chat kept of a file, or of the file a path is a copy of,
  * newest first; null when it kept none.
  */
@@ -1418,6 +1430,7 @@ export const chats = {
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,
+  replyQuestion: replyQuestionRoute,
   moveTurn: turnElsewhereRoutes.move,
   runHere: turnElsewhereRoutes.runHere,
   startMovedTurn: turnElsewhereRoutes.startNow,

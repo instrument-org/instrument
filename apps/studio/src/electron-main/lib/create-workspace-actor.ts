@@ -5,6 +5,7 @@ import {
 } from "@/electron-main/lib/trash-journaled";
 import { PACKAGED_RESOURCES } from "@instrument-org/shared";
 import { writeTabGroupsFileNow } from "@/electron-main/windows/tab-groups-file";
+import { isChatInFront } from "@/electron-main/lib/agent-completion-notifications";
 import { agentSettings } from "@/electron-main/lib/agent-settings";
 import { windowCamera } from "@/electron-main/windows/window-camera";
 import {
@@ -370,6 +371,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       mayShareActions: () =>
         getWorkspacePreferences().get("shareActionsWithChats"),
       mayKeepHistory: keepsHistory,
+      isChatInFront,
       maySuggestNextMessage: () =>
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,

@@ -549,6 +549,11 @@ export interface WorkspaceConfig {
    */
   mayOfferFeedback?: () => boolean;
   /**
+   * Whether the person has the chat in front of them: up in the window that
+   * has the keyboard. Absent means they don't.
+   */
+  isChatInFront?: (chatId: ChatId) => boolean | Promise<boolean>;
+  /**
    * Whether the person lets a chat that settles ask its model for their
    * likely next message (`next-message.ts`). Absent means it may.
    */

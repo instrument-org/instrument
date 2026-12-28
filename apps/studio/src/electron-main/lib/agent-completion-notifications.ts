@@ -78,6 +78,14 @@ export function unmarkTurnFromPhone(id: ChatId) {
   turnsFromPhone.delete(id);
 }
 
+/** Whether the person has the chat in front of them: on screen in the window that has the keyboard. */
+export function isChatInFront(chat: ChatId): boolean {
+  return (
+    powerMonitor.getSystemIdleState(1) !== "locked" &&
+    chatNotifications.isOnScreen(chat, (window) => window.isFocused())
+  );
+}
+
 type Chat = NonNullable<
   InferRouterOutputs<typeof workspaceRouter>["chats"]["byId"]
 >;
@@ -198,7 +206,7 @@ export function cardsAtRest(asks: readonly Ask[]): Ask[] {
  * What a settled chat's notification says: what its turn ended on, under
  * the line of the first card this computer can answer when none of the
  * chat's notifications told of that card already, with whether the card
- * gets its buttons. The card's line alone for a turn that said nothing, and
+ * gets its buttons, or else under the question the reply asks in its words. The card's line alone for a turn that said nothing, and
  * nothing at all for one that also left no such card (a task steered, a
  * note read): that is not a reply, and the person was not waiting on it.
  */
@@ -207,19 +215,32 @@ export function settledNotice({
   body,
   offered,
   platform,
+  question,
 }: {
   asks: readonly Ask[];
   /** The turn's last words. */
   body: string | undefined;
   offered: ReadonlySet<string>;
   platform: NodeJS.Platform;
+  /** What the reply waits on the person for, with no card (`chats.replyQuestion`). */
+  question?: string;
 }):
-  | { body: string; card?: { buttons: boolean; id: string }; subtitle?: string }
+  | {
+      asksInWords?: true;
+      body: string;
+      card?: { buttons: boolean; id: string };
+      subtitle?: string;
+    }
   | undefined {
   const ask = cardToAnswer(asks);
   const notice = ask && !offered.has(ask.id) ? cardNotice(ask) : undefined;
   if (!ask || !notice) {
-    return body === undefined ? undefined : { body };
+    if (body === undefined || question === undefined) {
+      return body === undefined ? undefined : { body };
+    }
+    return platform === "darwin"
+      ? { asksInWords: true, body, subtitle: question }
+      : { asksInWords: true, body: `${question}\n${body}` };
   }
   const card = { buttons: notice.buttons, id: ask.id };
   // macOS puts the card's line over the reply; elsewhere it is the body.
@@ -253,8 +274,8 @@ export function phoneNotice({
 
 /**
  * What the notification says when only chats that need the person are told
- * of (`needs-you`): what it says otherwise where that tells of a card, or that
- * the chat's turn broke off, which may have left no words. None for a chat
+ * of (`needs-you`): what it says otherwise where that tells of a card or of a
+ * question the reply asks in its words, or that the chat's turn broke off, which may have left no words. None for a chat
  * that finished.
  */
 export function needsYouNotice({
@@ -265,7 +286,7 @@ export function needsYouNotice({
   notice: ReturnType<typeof settledNotice>;
   status: Chat["status"] | undefined;
 }): ReturnType<typeof settledNotice> {
-  if (notice?.card) {
+  if (notice?.card || notice?.asksInWords) {
     return notice;
   }
   return status === "failed" || status === "limited"
@@ -462,11 +483,13 @@ export function startAgentCompletionNotifications({
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
+    const question = await questionOf({ context, id, sessionId });
     const settled = settledNotice({
       asks,
       body,
       offered,
       platform: process.platform,
+      ...(question !== undefined && { question }),
     });
     const onlyNeedsYou =
       getWorkspacePreferences().get("agentCompletionNotifications") ===
@@ -505,7 +528,7 @@ export function startAgentCompletionNotifications({
       onClick: () => {
         revealChat(id);
       },
-      sound: cardToAnswer(asks) ? "ask" : "done",
+      sound: cardToAnswer(asks) || notice.asksInWords ? "ask" : "done",
       ...(notice.subtitle !== undefined && { subtitle: notice.subtitle }),
       title: chat?.title ?? "Task complete",
     });
@@ -627,6 +650,34 @@ export function startAgentCompletionNotifications({
     };
   }
 
+  /** What the reply asks in its words and waits for; none when that can't be told. */
+  async function questionOf({
+    context,
+    id,
+    sessionId,
+  }: {
+    context: {
+      workspaceConfig: WorkspaceConfig;
+      workspaceRef: WorkspaceActorRef;
+    };
+    id: ChatId;
+    sessionId: StoreId.Session;
+  }): Promise<string | undefined> {
+    try {
+      const { question } = await call(
+        workspaceRouter.chats.replyQuestion,
+        { id, sessionId },
+        { context },
+      );
+      return question ?? undefined;
+    } catch (error) {
+      logger
+        .scope("agentCompletionNotifications")
+        .warn("Failed to read what the reply asks for notification", error);
+      return undefined;
+    }
+  }
+
   /** The chat as the inbox lists it, for the title its reply is filed under. */
   async function chatOf({
     context,
@@ -657,7 +708,12 @@ export function startAgentCompletionNotifications({
           if (event.by === undefined) {
             onFinished();
           }
-          await showNotification(event);
+          // Not awaited: the check of one chat's reply never holds another's.
+          void showNotification(event).catch((error: unknown) => {
+            logger
+              .scope("agentCompletionNotifications")
+              .error("Failed to notify of a chat that settled", error);
+          });
         }
       } catch (error) {
         logger

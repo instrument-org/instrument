@@ -3423,6 +3423,15 @@ exports[`the notes a stored data part renders > ratingCard 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > replyQuestion 1`] = `
+[
+  [
+    "First",
+    "data-replyQuestion",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > requestFailure 1`] = `
 [
   [

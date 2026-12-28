@@ -197,8 +197,37 @@ describe("settledNotice", () => {
       body,
       offered = [],
       platform = "darwin",
-    }: { body?: string; offered?: string[]; platform?: NodeJS.Platform } = {},
-  ) => settledNotice({ asks, body, offered: new Set(offered), platform });
+      question,
+    }: {
+      body?: string;
+      offered?: string[];
+      platform?: NodeJS.Platform;
+      question?: string;
+    } = {},
+  ) =>
+    settledNotice({
+      asks,
+      body,
+      offered: new Set(offered),
+      platform,
+      question,
+    });
+
+  it.each([
+    ["darwin", { body: "The cart is ready.", subtitle: "Swap the pretzels?" }],
+    ["win32", { body: "Swap the pretzels?\nThe cart is ready." }],
+  ] as const)(
+    "puts a question asked in the reply’s words over it on %s",
+    (platform, shown) => {
+      expect(
+        settled([], {
+          body: "The cart is ready.",
+          platform,
+          question: "Swap the pretzels?",
+        }),
+      ).toEqual({ ...shown, asksInWords: true });
+    },
+  );
 
   it.each([
     ["a folder", folderAsk(), true, "Can Instrument use “Documents”?"],
@@ -288,6 +317,11 @@ describe("needsYouNotice", () => {
       waiting,
     );
     expect(needsYouNotice({ notice: reply, status: "idle" })).toBeUndefined();
+  });
+
+  it("tells of a question the reply asks in its words", () => {
+    const asks = { ...reply, asksInWords: true as const };
+    expect(needsYouNotice({ notice: asks, status: "idle" })).toBe(asks);
   });
 
   it("says nothing more of a card a notification told of already", () => {

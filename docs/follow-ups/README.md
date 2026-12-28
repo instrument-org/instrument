@@ -74,6 +74,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether iCloud's key-value store tells a Mac of a phone's request sooner than the folder does](phone-request-signal.md): open · Check after: 2027-01-14, or once a release with the log lines has taken 20 requests from a phone · Last checked: never
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): resolved 2026-12-20: the fold worked on a synced workspace · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for...
 - [How long a provider's prompt cache outlives a reply](prompt-cache-lifetimes.md): open · Check after: 2027-03-22, or when a provider changes how long it keeps a cache · Last checked: 2026-12-22
+- [Whether a question asked in a reply marks the right chats](questions-asked-in-a-reply.md): open · Check after: 2027-01-25, once a release that marks them has been out for about three weeks · Last checked: never
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
 - [What the records copier writes so much of](records-copier-disk-writes.md): open · Check after: 2027-01-11, once a build that logs its writes has been out for two weeks · Last checked: 2026-12-24, on another Mac

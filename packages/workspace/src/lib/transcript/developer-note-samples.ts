@@ -315,6 +315,7 @@ export const DATA_PART_SAMPLES = {
       },
     ],
   },
+  replyQuestion: { question: "Leave out the pretzels?" },
   workSummary: { words: "Read two pages" },
   linkedTabs: {
     tabs: [

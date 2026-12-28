@@ -1,26 +1,19 @@
 import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { recordConnection, recordSiteSeen } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp } from "./store";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 beforeEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
 });
 
 afterEach(async () => {
-  apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 

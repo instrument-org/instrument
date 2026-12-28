@@ -26,7 +26,6 @@ import { capabilityContexts } from "../capabilities/context";
 import { listWays, loadApp, localAppsStore } from "../apps/store";
 import { addWay } from "../apps/set-up";
 import { wayReference } from "../apps/way-reference";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { createMockServices } from "../../test/helpers/mock-services";
 
@@ -52,16 +51,12 @@ vi.mock("../apps/guide-hand-off", async (importOriginal) => {
 });
 
 let chats = 0;
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 const KEY = { origin: "https://api.plotwise.example", value: "k3y-of-mine" };
 
 beforeEach(async () => {
   await forgetApps();
   apps = createMemoryAppsConfig({ credentials: { "plotwise.api": KEY } });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
   applyServedAppCatalog({
     entries: [
       ...getAppCatalog(),
@@ -115,8 +110,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
-  apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
   await forgetApps();
 });
@@ -635,10 +628,6 @@ describe("a request to an address the key does not go to", () => {
   const keep = async (hosts?: string[]) => {
     apps = createMemoryAppsConfig({
       credentials: { shelfmark: { hosts, origin: OWN, value: KEY.value } },
-    });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
     });
     await connect("shelfmark");
   };

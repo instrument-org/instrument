@@ -20,7 +20,7 @@ import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 const OTHER_COMPUTER = DeviceIdSchema.parse("dev_7Q2M4K9X");
 
@@ -28,7 +28,6 @@ const previous = getWorkspaceConfig();
 
 beforeEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...previous, apps });
 });
 
 afterEach(async () => {

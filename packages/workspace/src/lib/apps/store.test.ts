@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { DeviceIdSchema, newDeviceId } from "../records/device-id";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "./memory-config";
 import { workspacePlaces } from "../workspace-places";
 import {
   localDevicesDir,
@@ -39,7 +39,7 @@ import {
   writeAppSetup,
 } from "./store";
 
-const { apps } = getWorkspaceConfig();
+const apps = createMemoryAppsConfig();
 
 const svgIcon = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',

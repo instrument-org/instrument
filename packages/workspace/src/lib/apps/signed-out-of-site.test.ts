@@ -2,12 +2,11 @@ import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { recordConnection } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
 import { markSignedOutOfSite } from "./signed-out-of-site";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 const SIGNED_IN = {
   site: { at: 1, by: "chat", state: "signed-in" },
   status: "connected",
@@ -15,10 +14,6 @@ const SIGNED_IN = {
 
 beforeEach(async () => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
   await seedApp("drawing", {
     name: "Drawing",
     setup: {
@@ -48,8 +43,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 

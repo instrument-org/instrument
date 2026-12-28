@@ -32,6 +32,7 @@ import {
   setWorkspaceConfig,
 } from "../../src/lib/workspace-config";
 import { workspacePlaces } from "../../src/lib/workspace-places";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 import { report } from "../../src/lib/reporter";
@@ -231,7 +232,10 @@ const filesOnceConnected: Assertion = {
 };
 
 /** Moves the run to a second computer, where Tracker has no connection. */
-async function moveToAnotherComputer() {
+async function moveToAnotherComputer(
+  _position: number,
+  { apps }: Pick<WorkspaceServices, "apps">,
+) {
   setWorkspaceConfig({ ...getWorkspaceConfig(), deviceId: newDeviceId() });
   const places = workspacePlaces();
   installChatRecords(
@@ -243,7 +247,7 @@ async function moveToAnotherComputer() {
       workspaceRoot: places.rootDir,
     }),
   );
-  await getWorkspaceConfig().apps.connections.remove(SLUG);
+  await apps.connections.remove(SLUG);
 }
 
 export const APP_OTHER_COMPUTER_EVALS = [

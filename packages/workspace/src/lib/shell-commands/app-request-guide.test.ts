@@ -31,7 +31,7 @@ import { ChatWrites } from "../chat-writes";
 import { rulesFor } from "../permissions/rules";
 import { toolFs } from "../tool-fs";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import {
   buildWorkspaceFsLayout,
   hostPathOf,
@@ -42,7 +42,7 @@ import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
-const { apps } = getWorkspaceConfig();
+const apps = createMemoryAppsConfig();
 
 // A request's address check resolves the host, so the suite answers DNS.
 vi.mock("node:dns/promises", () => ({

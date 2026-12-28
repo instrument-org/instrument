@@ -1,7 +1,6 @@
 import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   applyServedAppCatalog,
   getAppCatalog,
@@ -24,7 +23,6 @@ import { type StoredAppKey } from "./origin-bound";
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 afterEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
 });
 
@@ -39,10 +37,6 @@ function storing(origin?: string) {
   apps = createMemoryAppsConfig({
     credentials:
       origin === undefined ? {} : { notes: { origin, value: "k3y" } },
-  });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
   });
 }
 
@@ -107,10 +101,6 @@ describe("requireAppKeys", () => {
     });
     const use = (...keys: ReturnType<typeof stored>[]) => {
       apps = createMemoryAppsConfig({ credentials: { notes: keys } });
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        apps,
-      });
     };
 
     it("sends each in its own place", async () => {
@@ -202,10 +192,6 @@ describe("where an app's key may go", () => {
       credentials: {
         notes: keys.map((key) => ({ origin: OWN, value: "k3y", ...key })),
       },
-    });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
     });
   };
   const list = (hosts: string[]) => {
@@ -311,7 +297,6 @@ describe("an app's saved keys", () => {
       // Each test gives whole keys.
       credentials: { notes: keys as StoredAppKey[] },
     });
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   };
 
   it("are shown by the day saved and a long one's last four characters", async () => {

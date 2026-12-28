@@ -11,7 +11,6 @@ import {
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { type WorkspaceAppsConfig } from "../../types";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { recordConnection } from "./connection";
 import { type AppManifest, AppSlugSchema } from "./manifest";
@@ -41,7 +40,6 @@ const keyedMcp: AppManifest = {
 
 function useApps(given: WorkspaceAppsConfig) {
   apps = given;
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 }
 
 async function writeConnectedApp(slug: string, manifest: AppManifest) {
@@ -68,7 +66,6 @@ beforeEach(() => {
 
 afterEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   vi.mocked(withAppMcpClient).mockReset();
 });
 

@@ -18,7 +18,6 @@ import { writeMessage } from "../../test/helpers/told-history";
 import { ChatWrites } from "../chat-writes";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { openAsks } from "../chat/open-asks";
 import { recordSignIn, waitInChat } from "../chat/asks";
 import { driveAsks, driveOwedAsks, openSignInsOf } from "../chat/drive-asks";
@@ -170,7 +169,6 @@ async function chatWithCard({
   if (!keepApps) {
     apps = createMemoryAppsConfig();
   }
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   for (const [slug, name] of asked) {
     await writeApp({
       guide: "",
@@ -767,10 +765,6 @@ describe("a card's row asking for an app's saved key to go further", () => {
     apps = createMemoryAppsConfig({
       credentials: { shelfmark: { origin: OWN, value: "k3y" } },
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     await writeApp({
       guide: "GET /items",
       manifest: {
@@ -808,10 +802,6 @@ describe("a card's row asking for an app's saved key to go further", () => {
       getCredentials: () =>
         Promise.resolve([{ hosts: [address], origin: OWN, value: "k3y" }]),
     };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
   }
 
   const say = async (

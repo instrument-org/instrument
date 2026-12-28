@@ -157,10 +157,6 @@ describe("offer_feedback", () => {
     let sites = 0;
     beforeEach(() => {
       apps = createMemoryAppsConfig();
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        apps,
-      });
     });
     afterEach(() => {
       vi.restoreAllMocks();

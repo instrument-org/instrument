@@ -20,7 +20,6 @@ import {
 } from "./chat-app-changes";
 import { DeviceIdSchema } from "./records/device-id";
 import { ChatWrites } from "./chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
@@ -71,10 +70,6 @@ describe("detectChatAppChanges", () => {
       id: sessionId,
     });
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     await writeApp({
       guide: "",
       manifest: {
@@ -140,10 +135,6 @@ describe("detectChatAppChanges", () => {
       id: sessionId,
     });
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     await seedApp("asana", {
       name: "Asana",
       setup: {
@@ -265,7 +256,6 @@ describe("appWakeNote", () => {
       id: sessionId,
     });
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     for (const [slug, name] of [
       ["wake-linear", "Linear"],
       ["wake-notion", "Notion"],
@@ -326,7 +316,6 @@ describe("appWakeNote", () => {
       id: sessionId,
     });
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await writeApp({
       guide: "",
       manifest: {

@@ -39,10 +39,7 @@ import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { addWay, setUpFromDirectory } from "../../lib/apps/set-up";
 import { loadApp } from "../../lib/apps/store";
 import { runAppTest } from "../../lib/apps/test-app";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import {
   memoryOAuth,
   memorySignInPages,
@@ -104,7 +101,7 @@ vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
 }));
 
 const tested = vi.mocked(runAppTest);
-let appsConfig: WorkspaceAppsConfig = createMemoryAppsConfig();
+let appsConfig: WorkspaceAppsConfig;
 
 /** What the chats were told of the apps, in order. */
 let said: { event: AppEvent; slug: string }[] = [];
@@ -133,7 +130,6 @@ function options() {
 
 beforeEach(() => {
   appsConfig = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: appsConfig });
   tested.mockReset().mockResolvedValue({ checks: [], passed: true, slug: "" });
   said = [];
   canSave = true;
@@ -149,8 +145,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  appsConfig = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: appsConfig });
   await forgetApps();
 });
 
@@ -859,7 +853,6 @@ describe("startOAuth", () => {
       ...createMemoryAppsConfig(),
       oauth: memoryOAuth(browser.pages),
     };
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: appsConfig });
     await seed("outlook", {
       auth: { kind: "oauth" },
       service: "outlook",

@@ -55,6 +55,7 @@ import {
   stopRecordArrivals,
 } from "../records/take-arrivals";
 import { listChatIds } from "./chat-records";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { type ChatActivity } from "./activity";
@@ -1622,7 +1623,7 @@ describe("listChats", () => {
         type: "mcp-local",
       },
     });
-    const { apps } = getWorkspaceConfig();
+    const apps = createMemoryAppsConfig();
     const { connections } = apps;
     await connections.change("apple-reminders", () => ({
       status: "needs-approval",
@@ -1741,13 +1742,6 @@ describe("listChats", () => {
         type: "mcp-local",
       },
     });
-    await getWorkspaceConfig().apps.connections.change(
-      "apple-reminders",
-      () => ({
-        status: "needs-approval",
-        updatedAt: 1,
-      }),
-    );
     const sessionId = await session(chatId, "Dentist");
     await userSays(chatId, sessionId, "remind me to call the dentist", 1);
     const messageId = StoreId.newMessageId();

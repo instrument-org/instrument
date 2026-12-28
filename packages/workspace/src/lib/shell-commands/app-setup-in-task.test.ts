@@ -13,7 +13,6 @@ import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { recordConnection } from "../apps/connection";
 import { readAppGuide, loadApp } from "../apps/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { APP_SETUP_IS_THE_CHATS } from "../../model-text/commands/app-command";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -242,7 +241,6 @@ describe("app documents from a task", () => {
 describe("app setup from the chat", () => {
   afterEach(() => {
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   });
 
   it.each([
@@ -264,7 +262,6 @@ describe("app setup from the chat", () => {
         [slug]: { origin: "https://api.example.com", value: "k3y" },
       },
     });
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await chatSetsUp(slug);
     const printed = await app("chat", ["setup", slug]);
     expect(printed.exitCode).toBe(0);

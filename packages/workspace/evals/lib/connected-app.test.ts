@@ -3,10 +3,6 @@ import { afterEach, expect, it } from "vitest";
 
 import { createMemoryAppsConfig } from "../../src/lib/apps/memory-config";
 import { checkAppSignIns } from "../../src/lib/apps/sign-in-lost";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../src/lib/workspace-config";
 import { seedConnectedApps } from "./connected-app";
 import { answerSignIn, cardOnlySignIns } from "./sign-in-ends";
 
@@ -17,7 +13,6 @@ afterEach(async () => {
   await close?.();
   close = undefined;
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 });
 
 // The case built on this app scores what the agent does at the refusal, so
@@ -25,7 +20,6 @@ afterEach(async () => {
 // the card is answered.
 it("a signed-out app is refused as a lost sign-in until it has the card's token", async () => {
   apps = { ...createMemoryAppsConfig(), oauth: cardOnlySignIns() };
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   ({ close } = await seedConnectedApps(
     [{ kind: "signed-out", name: "Beacon", slug: "beacon" }],
     { apps, saveKeys: () => undefined },

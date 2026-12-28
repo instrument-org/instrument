@@ -20,7 +20,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 const { getXSearchModel } = vi.hoisted(() => ({ getXSearchModel: vi.fn() }));
 
@@ -58,7 +58,6 @@ beforeEach(async () => {
   apps = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...previous,
-    apps,
     getAIProviderConfigs: () => (plan.signedIn ? [GROK_PLAN] : []),
   });
   knowChat(chatId);

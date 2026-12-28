@@ -43,7 +43,7 @@ import { withTurnContext } from "../lib/turn-context";
 import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 const services = () =>
   createMockServices({ ...NO_APP, apps, workspace: recordingWorkspace() });
 
@@ -106,10 +106,6 @@ beforeEach(async () => {
     ...createMemoryAppsConfig(),
     oauth: memoryOAuth(),
   };
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
   await writeApp({
     guide: "",
     manifest,
@@ -229,10 +225,6 @@ describe("connect_app", () => {
             value: "k3y",
           },
         },
-      });
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        apps,
       });
       await writeApp({
         guide: "GET /me",

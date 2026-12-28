@@ -30,7 +30,6 @@ import { splitWay } from "../apps/app-ways";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { credentialOrigin } from "../apps/origin-bound";
 import { appKey, appsStore, loadApp, localAppsStore } from "../apps/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatReads } from "../chat-reads";
 import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { createAppCommand } from "./app";
@@ -162,10 +161,6 @@ async function setUp({ further, own, slug }: Setting) {
       } as never,
     },
   };
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
   // Kept on this computer alone until one of its connections has worked.
   const isShared = [own.standing, ...Object.values(further)].some(
     (standing) => STANDINGS[standing]?.connectedAt !== undefined,
@@ -466,7 +461,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
   await forgetApps();
 });
@@ -543,9 +537,7 @@ it("tries a signed-in server that did not answer again before asking for a sign-
   expect(await lastLine()).toMatchInlineSnapshot(
     `"To connect its tools again: \`instrument app test plotwise\`."`,
   );
-  const config = getWorkspaceConfig();
-  apps = { ...config.apps, oauth: undefined };
-  setWorkspaceConfig({ ...config, apps });
+  apps = { ...apps, oauth: undefined };
   expect(await lastLine()).toMatchInlineSnapshot(
     `"Signed in there, do the work there. Only where the site is signed out or can't do the job: connect_app with "plotwise"; the user signs in."`,
   );

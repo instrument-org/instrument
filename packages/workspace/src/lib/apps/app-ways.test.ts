@@ -4,7 +4,6 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { newDeviceId } from "../records/device-id";
 import { type SyncedOp } from "../synced-store/synced-record";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { splitWay, waySlug } from "./app-ways";
 import { resetServedAppCatalog } from "./catalog";
@@ -35,7 +34,6 @@ import {
   writeAppSetup,
 } from "./store";
 
-const { apps } = getWorkspaceConfig();
 const NOTES = AppSlugSchema.parse("notes");
 const NOTES_API = waySlug("notes", "api");
 const TOOLS = {
@@ -60,7 +58,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
   await forgetApps();
 });

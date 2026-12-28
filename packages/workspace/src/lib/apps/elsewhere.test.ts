@@ -7,22 +7,18 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { computersConnectedOn, namedAppAccounts } from "./elsewhere";
 import { createMemoryAppsConfig } from "./memory-config";
 import { listApps, loadApp, publishSignIn } from "./store";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 const STUDIO = DeviceIdSchema.parse("dev_4H8N2P6R");
 const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
 const DAY = 24 * 60 * 60 * 1000;
 
-const previous = getWorkspaceConfig();
-
 beforeEach(async () => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...previous, apps });
   await seedApp("craft", {
     guide: "",
     name: "Craft",
@@ -41,7 +37,6 @@ afterEach(async () => {
       fs.rm(path.join(devicesDir, device), { force: true, recursive: true }),
     ),
   );
-  setWorkspaceConfig(previous);
   await forgetApps();
 });
 

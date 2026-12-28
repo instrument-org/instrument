@@ -5,7 +5,6 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { newDeviceId } from "../records/device-id";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import {
   type AppConnection,
@@ -54,7 +53,6 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 
@@ -70,7 +68,6 @@ async function storing({
   for (const [slug, connection] of Object.entries(connections)) {
     await apps.connections.change(slug, () => connection);
   }
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 }
 
 const storedFor = async () => (await apps.storedFor()).toSorted();

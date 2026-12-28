@@ -1,7 +1,6 @@
 import { type WorkspaceAppsConfig } from "../../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import {
   createMemoryAppsConfig,
   createMemoryOAuthStore,
@@ -14,7 +13,6 @@ let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 afterEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 });
 
 describe("mcpAuthProviderForCommand", () => {
@@ -24,10 +22,6 @@ describe("mcpAuthProviderForCommand", () => {
       ...createMemoryAppsConfig(),
       oauth: memoryOAuth(undefined, store),
     };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     const origin = "https://mcp.linear.app";
     const tokens = (name: string) => ({
       access_token: `at-${name}`,
@@ -56,10 +50,6 @@ describe("mcpAuthProviderForCommand", () => {
       ...createMemoryAppsConfig(),
       oauth: memoryOAuth(),
     };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     const provider = mcpAuthProviderForCommand(apps, "linear", {
       auth: { kind: "oauth" },
       type: "mcp",

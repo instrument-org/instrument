@@ -16,7 +16,6 @@ import {
   resetServedAppCatalog,
 } from "./catalog";
 import seed from "@instrument-org/directory/catalog-seed.json";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
 import {
@@ -45,19 +44,13 @@ vi.mock("./test-app", () => ({
   runAppTest: vi.fn(() => Promise.resolve({ checks: [], passed: true })),
 }));
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 beforeEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
 });
 
 afterEach(async () => {
-  apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 
@@ -372,10 +365,6 @@ describe("a key beside the sign-in", () => {
       credentials: {
         github: { origin: "https://api.github.com", value: "github_pat_1" },
       },
-    });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
     });
     await setUpFromDirectory({ apps, slug: "github" });
     const github = AppSlugSchema.parse("github");

@@ -12,14 +12,12 @@ import { AppSlugSchema } from "../apps/manifest";
 import { addAppToWorkspace, loadApp } from "../apps/store";
 import { setUpFromDirectory } from "../apps/set-up";
 import { withFolderLevel } from "../chat/drive-asks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { cloudFolders } from "./cloud-folders";
 import { resetPermissionSettings, updatePermissionSettings } from "./rules";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
-const previous = getWorkspaceConfig();
 let home: string;
 
 beforeEach(async () => {
@@ -28,14 +26,12 @@ beforeEach(async () => {
   );
   vi.spyOn(os, "homedir").mockReturnValue(home);
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...previous, apps });
   await fs.mkdir(path.join(home, "Dropbox"));
 });
 
 afterEach(async () => {
   await resetPermissionSettings();
   await forgetApps();
-  setWorkspaceConfig(previous);
   vi.restoreAllMocks();
   await fs.rm(home, { force: true, recursive: true });
 });

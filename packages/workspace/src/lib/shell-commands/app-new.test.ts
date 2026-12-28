@@ -38,7 +38,6 @@ beforeEach(() => {
 
 afterEach(() => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 });
 
 async function app(...args: string[]) {
@@ -767,10 +766,6 @@ describe("app new with a key already stored", () => {
         "stored-key": { origin: "https://api.wakatime.com", value: "k3y" },
       },
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
 
     const result = await newApiApp("stored-key", "--auth", "basic", "--force");
 
@@ -789,10 +784,6 @@ describe("app new with a key already stored", () => {
       credentials: {
         "moved-key": { origin: "https://api.wakatime.com", value: "k3y" },
       },
-    });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
     });
 
     const result = await app(

@@ -637,9 +637,12 @@ export interface EvalCase {
   /**
    * Called with a follow-up's position just before it is sent, for a case
    * that has to see what the run had made by then: a draft the follow-up
-   * asks to change, say.
+   * asks to change, say, or change the apps the run goes on with.
    */
-  beforeFollowUp?: (position: number) => Promise<void> | void;
+  beforeFollowUp?: (
+    position: number,
+    services: Pick<WorkspaceServices, "apps">,
+  ) => Promise<void> | void;
   /**
    * Every folder the agent runs into and asks for is answered as the user
    * saying not now: for what the agent does once a folder is refused.
@@ -2326,7 +2329,7 @@ export async function runEvals(
           // A message sent into a turn in progress is heard between its steps,
           // and that turn's end is the one still awaited; sent to a session at
           // rest, it starts a turn of its own.
-          await evalCase.beforeFollowUp?.(position);
+          await evalCase.beforeFollowUp?.(position, context.services);
           if ("stopTask" in followUp) {
             write(
               `${evalPrefix(label)}${c.dim}Stop: ${followUp.stopTask}${taskToStop ? "" : " (no such task)"}${c.reset}\n`,

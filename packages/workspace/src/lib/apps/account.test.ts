@@ -43,7 +43,7 @@ const slug = AppSlugSchema.parse("teamchat");
 let server: http.Server;
 let origin = "";
 const previous = getWorkspaceConfig();
-let apps: WorkspaceAppsConfig = previous.apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const places = workspacePlaces();
 
 beforeAll(async () => {
@@ -132,11 +132,14 @@ afterAll(() => {
 
 const browser = memorySignInPages();
 
-/** Goes on as the computer `config` is of, once it has what the last one wrote. */
-async function goOnAs(config: WorkspaceConfig) {
+/** Goes on as the computer `on.config` is of, with the apps it has, once it has what the last one wrote. */
+async function goOnAs(on: {
+  apps: WorkspaceAppsConfig;
+  config: WorkspaceConfig;
+}) {
   await settleRecordsCopies();
-  apps = config.apps;
-  setWorkspaceConfig(config);
+  apps = on.apps;
+  setWorkspaceConfig(on.config);
   await (await appsStore()).caughtUp();
 }
 
@@ -151,12 +154,14 @@ async function onComputer() {
   await fs.mkdir(machineDir, { recursive: true });
   const store = createMemoryOAuthStore();
   await goOnAs({
-    ...previous,
-    deviceId,
-    workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     apps: {
       ...createMemoryAppsConfig(),
       oauth: memoryOAuth(browser.pages, store),
+    },
+    config: {
+      ...previous,
+      deviceId,
+      workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     },
   });
   return store;
@@ -190,7 +195,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await settleRecordsCopies();
   await closeHeldStores();
-  await goOnAs(previous);
+  await goOnAs({ apps: createMemoryAppsConfig(), config: previous });
   await forgetApps();
 });
 
@@ -217,7 +222,7 @@ describe("the account an app is signed in as", () => {
   it("is each computer's own", async () => {
     await onComputer();
     await signIn("work");
-    const first = getWorkspaceConfig();
+    const first = { apps, config: getWorkspaceConfig() };
     await nameAppAccount(apps, slug, "Acme workspace");
 
     await onComputer();

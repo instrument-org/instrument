@@ -26,14 +26,14 @@ import { resetAppPace } from "../apps/app-pace";
 import { loadApp } from "../apps/store";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { hostPathOf } from "../workspace-fs-layout";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { seedApp } from "../../test/helpers/seed-app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
-const { apps } = getWorkspaceConfig();
+const apps = createMemoryAppsConfig();
 
 // Whether the model has the app's guide, which the hand-off tests turn off;
 // or on for one name; the rest are about what a call prints once it goes out.

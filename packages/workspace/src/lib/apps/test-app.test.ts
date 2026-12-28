@@ -49,7 +49,6 @@ let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 afterEach(async () => {
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await Promise.all(servers.splice(0).map((server) => server.close()));
 });
 
@@ -122,7 +121,6 @@ async function serve(kind: "api" | "mcp"): Promise<Recorder> {
 
 function useApps(given: WorkspaceAppsConfig) {
   apps = given;
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 }
 
 async function putApp(slug: string, name: string, manifest: AppManifest) {

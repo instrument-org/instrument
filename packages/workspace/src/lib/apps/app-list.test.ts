@@ -23,7 +23,7 @@ import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { loadApp, publishSignIn } from "./store";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 const STUDIO = DeviceIdSchema.parse("dev_4H8N2P6R");
 const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
@@ -38,7 +38,6 @@ function configure({
   apps = { ...createMemoryAppsConfig(), ...given };
   setWorkspaceConfig({
     ...previous,
-    apps,
     ...(directoryIconsDir && { directoryIconsDir }),
   });
 }

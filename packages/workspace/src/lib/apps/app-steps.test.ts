@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
 import { forgetApps } from "../../test/helpers/seed-app";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appSteps, stepUndoneAfterFailedCall } from "./app-steps";
 import {
   applyServedAppCatalog,
@@ -71,7 +70,7 @@ vi.mock("./mcp/client", async (importOriginal) => {
   return { ...actual, withLocalMcpClient: vi.fn(actual.withLocalMcpClient) };
 });
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 const signal = AbortSignal.timeout(10_000);
 
 beforeEach(() => {
@@ -80,15 +79,9 @@ beforeEach(() => {
   here.installed = [];
   here.version = "";
   apps = createMemoryAppsConfig();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps,
-  });
 });
 
 afterEach(async () => {
-  apps = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 

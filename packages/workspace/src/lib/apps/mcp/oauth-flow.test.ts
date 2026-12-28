@@ -8,7 +8,6 @@ import {
 import http from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import { disconnectApp } from "../connection";
 import { AppSlugSchema } from "../manifest";
 import { createMemoryAppsConfig } from "../memory-config";
@@ -64,17 +63,12 @@ describe("describeSignInFailure", () => {
 describe("startSignIn", () => {
   afterEach(() => {
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   });
 
   // An app set up from a directory that listed Instacart's server as one
   // that registers clients on the spot.
   it("refuses a server the directory knows needs a registered client, without trying it", async () => {
     apps = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     await writeApp({
       guide: "",
       manifest: {
@@ -112,7 +106,6 @@ describe("a sign-in to an MCP server", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     server?.closeAllConnections();
     server?.close();
   });
@@ -125,10 +118,6 @@ describe("a sign-in to an MCP server", () => {
     const oauth = memoryOAuth(browser.pages);
     const memory = createMemoryAppsConfig();
     apps = { ...memory, oauth };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
     const setUpApp = (name: string) =>
       writeApp({
         guide: "",
@@ -167,7 +156,6 @@ describe("a sign-in to an MCP server", () => {
         }),
     });
     apps = signIns.apps;
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     const saveTokens = vi.spyOn(signIns.store, "saveTokens");
     return {
       ...signIns,
@@ -366,7 +354,6 @@ describe("a sign-in to an MCP server", () => {
   it("never lapses into needing a sign-in once the app is disconnected", async () => {
     const { apps: lasting, setUpApp } = await setUp();
     apps = lasting;
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await setUpApp("other");
     await startedSignIn({ apps, lapseMs: 50, slug });
     await disconnectApp(apps, slug);

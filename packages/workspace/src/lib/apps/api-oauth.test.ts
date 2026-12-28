@@ -15,7 +15,6 @@ import { StoreId } from "../../schemas/store-id";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
 import { appsRequest } from "../capabilities/apps";
 import { capabilityContexts } from "../capabilities/context";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { performSignedInRequest } from "./api-oauth";
 import { resetServedAppCatalog } from "./catalog";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
@@ -38,7 +37,7 @@ import {
 import { loadApp, readAppGuide, writeApp } from "./store";
 import { createMockServices } from "../../test/helpers/mock-services";
 
-let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let apps: WorkspaceAppsConfig;
 
 const MICROSOFT_CLIENT_ID = "eb827d4c-f05a-4857-be47-496124fa5c50";
 const LOOPBACK = "http://127.0.0.1:49200/auth/callback/app";
@@ -141,17 +140,11 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       ...createMemoryAppsConfig(),
       oauth: memoryOAuth(browser.pages, store),
     };
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps,
-    });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     resetServedAppCatalog();
-    apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   });
 
   it("signs in through the relay, redeems and refreshes at our API, and calls Graph", async () => {

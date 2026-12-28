@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type AppConnection } from "./connection";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
@@ -70,16 +69,12 @@ describe("signedOutAppAt", () => {
 });
 
 describe("signedOutAppNoteFor", () => {
-  const previous = getWorkspaceConfig();
-
   afterEach(async () => {
-    setWorkspaceConfig(previous);
     await forgetApps();
   });
 
   it("names the connection of an app that needs the sign-in, once a session, and records the site on the app", async () => {
     apps = createMemoryAppsConfig();
-    setWorkspaceConfig({ ...previous, apps });
     const { connections } = apps;
     await seedApp("slack", {
       name: "Slack",

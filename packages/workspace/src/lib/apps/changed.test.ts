@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { publisher } from "../../rpc/publisher";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { actionLog } from "../actions/log";
-import { getWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "./memory-config";
 import { appChanged, appEventOf } from "./changed";
 import { loadApp } from "./store";
 
-const { apps } = getWorkspaceConfig();
+const apps = createMemoryAppsConfig();
 
 beforeEach(async () => {
   await seedApp("drafts", {

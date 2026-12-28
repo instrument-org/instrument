@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -20,9 +21,10 @@ import { type StoredAppKey } from "./origin-bound";
 
 // The key every request and tool call sends: only where the user approved it,
 // and otherwise the words that send the agent back to connect_app.
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 afterEach(() => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
 });
 
@@ -34,12 +36,13 @@ const api = (url: string): ApiAppManifest => ({
 });
 
 function storing(origin?: string) {
+  apps = createMemoryAppsConfig({
+    credentials:
+      origin === undefined ? {} : { notes: { origin, value: "k3y" } },
+  });
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig({
-      credentials:
-        origin === undefined ? {} : { notes: { origin, value: "k3y" } },
-    }),
+    apps,
   });
 }
 
@@ -103,9 +106,10 @@ describe("requireAppKeys", () => {
       value: `the ${label}`,
     });
     const use = (...keys: ReturnType<typeof stored>[]) => {
+      apps = createMemoryAppsConfig({ credentials: { notes: keys } });
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
-        apps: createMemoryAppsConfig({ credentials: { notes: keys } }),
+        apps,
       });
     };
 
@@ -194,13 +198,14 @@ describe("where an app's key may go", () => {
   const keep = (
     ...keys: { hosts?: string[]; label?: string; origin?: string }[]
   ) => {
+    apps = createMemoryAppsConfig({
+      credentials: {
+        notes: keys.map((key) => ({ origin: OWN, value: "k3y", ...key })),
+      },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          notes: keys.map((key) => ({ origin: OWN, value: "k3y", ...key })),
-        },
-      }),
+      apps,
     });
   };
   const list = (hosts: string[]) => {
@@ -302,12 +307,11 @@ describe("an app's saved keys", () => {
     value: "0123456789abcdef",
   };
   const use = (...keys: object[]) => {
-    const apps = createMemoryAppsConfig({
+    apps = createMemoryAppsConfig({
       // Each test gives whole keys.
       credentials: { notes: keys as StoredAppKey[] },
     });
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
-    return apps;
   };
 
   it("are shown by the day saved and a long one's last four characters", async () => {
@@ -338,7 +342,7 @@ describe("an app's saved keys", () => {
 
   it("go to a further address together, each otherwise as it was, or not at all", async () => {
     const media = { ...second, hosts: ["https://media.example.com"] };
-    const apps = use(first, media);
+    use(first, media);
     const to = { hosts: [UPLOADS], origin: OWN };
 
     expect(
@@ -354,9 +358,9 @@ describe("an app's saved keys", () => {
 
     // One of the two missing, or saved for where the app was before.
     for (const others of [[], [{ ...second, origin: UPLOADS }]]) {
-      const missing = use(first, ...others);
+      use(first, ...others);
       expect(await allowKeyHosts("notes", twoKeys, to)).toBe(false);
-      expect(await missing.getCredentials("notes")).toEqual([first, ...others]);
+      expect(await apps.getCredentials("notes")).toEqual([first, ...others]);
     }
   });
 });

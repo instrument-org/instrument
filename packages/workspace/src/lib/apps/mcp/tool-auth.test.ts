@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
@@ -9,21 +10,23 @@ import { SignInAgainError } from "./sign-in-again-error";
 import { memoryOAuth } from "../../../test/helpers/memory-sign-in-pages";
 import { mcpAuthProviderForCommand } from "./tool-auth";
 
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 afterEach(() => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 });
 
 describe("mcpAuthProviderForCommand", () => {
   it("drops the tokens of a refresh the app was disconnected during", async () => {
     const store = createMemoryOAuthStore();
+    apps = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(undefined, store),
+    };
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: memoryOAuth(undefined, store),
-      },
+      apps,
     });
     const origin = "https://mcp.linear.app";
     const tokens = (name: string) => ({
@@ -49,12 +52,13 @@ describe("mcpAuthProviderForCommand", () => {
   });
 
   it("names the web for when signing in again will not take", () => {
+    apps = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(),
+    };
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: memoryOAuth(),
-      },
+      apps,
     });
     const provider = mcpAuthProviderForCommand("linear", {
       auth: { kind: "oauth" },

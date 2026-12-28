@@ -39,6 +39,8 @@ import {
   writeAppSetup,
 } from "./store";
 
+const { apps } = getWorkspaceConfig();
+
 const svgIcon = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',
 );
@@ -114,13 +116,13 @@ describe("a web app's connection at launch", () => {
 
   async function connectedOn(manifestHash: string) {
     await seedApp(inbox, { name: "Inbox", setup });
-    await getWorkspaceConfig().apps.connections.change(inbox, () => ({
+    await apps.connections.change(inbox, () => ({
       manifestHash,
       status: "connected",
       updatedAt: 0,
     }));
     await publishAppSignIns();
-    const connection = await getWorkspaceConfig().apps.connections.get(inbox);
+    const connection = await apps.connections.get(inbox);
     return connection?.manifestHash;
   }
 
@@ -151,16 +153,16 @@ describe("a command's connection at launch", () => {
       },
     });
     // What builds before 3.0.8 recorded for this setup.
-    await getWorkspaceConfig().apps.connections.change(obsidian, () => ({
+    await apps.connections.change(obsidian, () => ({
       manifestHash: "ba82dff5bd725e6b3e120041e9257a21",
       status: "connected",
       updatedAt: 0,
     }));
     await publishAppSignIns();
 
-    expect(
-      (await getWorkspaceConfig().apps.connections.get(obsidian))?.manifestHash,
-    ).toBe((await loadApp(obsidian))._unsafeUnwrap().manifestHash);
+    expect((await apps.connections.get(obsidian))?.manifestHash).toBe(
+      (await loadApp(obsidian))._unsafeUnwrap().manifestHash,
+    );
   });
 });
 
@@ -177,9 +179,9 @@ describe("listing the apps", () => {
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await seedApp("broken", { name: "Broken", setup: { type: "telepathy" } });
 
-    const { apps, invalid } = await listApps();
+    const { apps: present, invalid } = await listApps();
 
-    expect(apps.map((app) => `${app.slug} (${app.name})`)).toEqual([
+    expect(present.map((app) => `${app.slug} (${app.name})`)).toEqual([
       "drafts (Drafts)",
       "linear (Linear)",
     ]);
@@ -258,9 +260,7 @@ describe("writing an app", () => {
     const added = (await loadApp(web))._unsafeUnwrap();
     expect(added.local).toBeUndefined();
     expect(added.neverConnected).toBeUndefined();
-    expect(await getWorkspaceConfig().apps.connections.get(web)).toBe(
-      undefined,
-    );
+    expect(await apps.connections.get(web)).toBe(undefined);
   });
 
   it("tells an app shared before it ever connected from one whose sign-in lapsed", async () => {
@@ -570,7 +570,6 @@ describe("each computer's sign-ins", () => {
   });
 
   it("are taken back at launch where an earlier build's disconnect left them, keeping the app listed", async () => {
-    const { apps } = getWorkspaceConfig();
     const { deviceId } = workspacePlaces();
     // Connected under a build before the `connected/` mark.
     await seedApp("drafts", { name: "Drafts", setup: drafts });
@@ -595,7 +594,6 @@ describe("each computer's sign-ins", () => {
   });
 
   it("are written at launch for each of an app's connections", async () => {
-    const { apps } = getWorkspaceConfig();
     const { deviceId } = workspacePlaces();
     await seedApp("drafts", { name: "Drafts", setup: drafts });
     await seedApp("drafts.api", {

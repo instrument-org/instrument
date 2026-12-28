@@ -25,7 +25,7 @@ import { appsStore, loadApp, writeApp } from "./store";
 
 vi.mock("./mcp/run", () => ({ withAppMcpClient: vi.fn() }));
 
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const oauthMcp: AppManifest = {
   auth: { kind: "oauth" },
@@ -39,7 +39,8 @@ const keyedMcp: AppManifest = {
   url: "https://mcp.example.com/mcp",
 };
 
-function useApps(apps: WorkspaceAppsConfig) {
+function useApps(given: WorkspaceAppsConfig) {
+  apps = given;
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 }
 
@@ -66,7 +67,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   vi.mocked(withAppMcpClient).mockReset();
 });
 
@@ -95,9 +97,7 @@ describe("noteSignInLost", () => {
 
     await noteSignInLost("notion", watchSignIn("notion"));
 
-    expect(
-      await getWorkspaceConfig().apps.connections.get("notion"),
-    ).toMatchObject({
+    expect(await apps.connections.get("notion")).toMatchObject({
       connectedAt: 1000,
       manifestHash: undefined,
       status: "needs-sign-in",
@@ -109,9 +109,7 @@ describe("noteSignInLost", () => {
 
     await noteSignInLost("notion", watchSignIn("notion"));
 
-    expect(
-      await getWorkspaceConfig().apps.connections.get("notion"),
-    ).toMatchObject({
+    expect(await apps.connections.get("notion")).toMatchObject({
       status: "declined",
     });
   });
@@ -139,7 +137,7 @@ describe("checkAppSignIns", () => {
     const lost = await checkAppSignIns({});
 
     expect(lost).toEqual([{ slug: "refused", why: "no-sign-in" }]);
-    const connections = await getWorkspaceConfig().apps.connections.list();
+    const connections = await apps.connections.list();
     expect(connections["refused"]?.status).toBe("needs-sign-in");
     expect(connections["unreachable"]?.status).toBe("connected");
     expect(connections["keyed"]?.status).toBe("connected");
@@ -151,7 +149,6 @@ describe("checkAppSignIns", () => {
 
   it("asks nobody and marks nobody while what is stored for the apps can't be read", async () => {
     await writeConnectedApp("refused", oauthMcp);
-    const { apps } = getWorkspaceConfig();
     vi.spyOn(apps, "storedFor").mockRejectedValue(new Error("EBUSY"));
 
     await expect(checkAppSignIns()).rejects.toThrow("EBUSY");
@@ -170,9 +167,7 @@ describe("checkAppSignIns", () => {
     });
 
     expect(await checkAppSignIns()).toEqual([]);
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("refused"))?.status,
-    ).toBe("connected");
+    expect((await apps.connections.get("refused"))?.status).toBe("connected");
   });
 
   it("finds a further connection's lapsed sign-in, and publishes it as its own", async () => {
@@ -196,7 +191,6 @@ describe("checkAppSignIns", () => {
     expect(await checkAppSignIns({})).toEqual([
       { slug: "asana.api", why: "no-sign-in" },
     ]);
-    const { apps } = getWorkspaceConfig();
     const { deviceId } = workspacePlaces();
     const connections = await apps.connections.list();
     expect(connections["asana.api"]?.status).toBe("needs-sign-in");

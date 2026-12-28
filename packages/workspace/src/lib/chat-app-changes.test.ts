@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { z } from "zod";
 
@@ -21,13 +22,15 @@ import { DeviceIdSchema } from "./records/device-id";
 import { ChatWrites } from "./chat-writes";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
 const MAC = DeviceIdSchema.parse("dev_MAC00000");
 const PC = DeviceIdSchema.parse("dev_PC000000");
 
-/** A baseline that told the session of `apps`. */
+/** A baseline that told the session of the apps in `told`. */
 function baseline(
   sessionId: StoreId.Session,
-  apps: ToldApps,
+  told: ToldApps,
 ): SessionMessage.ContextWithParts {
   const id = StoreId.newMessageId();
   const createdAt = new Date();
@@ -35,7 +38,7 @@ function baseline(
     id,
     metadata: {
       agentName: "instrument",
-      apps,
+      apps: told,
       createdAt,
       realRole: "user",
       sessionId,
@@ -67,9 +70,10 @@ describe("detectChatAppChanges", () => {
       createdAt: new Date(),
       id: sessionId,
     });
+    apps = createMemoryAppsConfig();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
+      apps,
     });
     await writeApp({
       guide: "",
@@ -134,9 +138,10 @@ describe("detectChatAppChanges", () => {
       createdAt: new Date(),
       id: sessionId,
     });
+    apps = createMemoryAppsConfig();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
+      apps,
     });
     await seedApp("asana", {
       name: "Asana",
@@ -163,7 +168,7 @@ describe("detectChatAppChanges", () => {
     });
     const manifestHash = (await loadApp("asana.api"))._unsafeUnwrap()
       .manifestHash;
-    await getWorkspaceConfig().apps.connections.change("asana.api", () => ({
+    await apps.connections.change("asana.api", () => ({
       account: "sam@example.com",
       manifestHash,
       status: "connected",
@@ -257,7 +262,7 @@ describe("appWakeNote", () => {
       createdAt: new Date(),
       id: sessionId,
     });
-    const apps = createMemoryAppsConfig();
+    apps = createMemoryAppsConfig();
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     for (const [slug, name] of [
       ["wake-linear", "Linear"],
@@ -317,7 +322,7 @@ describe("appWakeNote", () => {
       createdAt: new Date(),
       id: sessionId,
     });
-    const apps = createMemoryAppsConfig();
+    apps = createMemoryAppsConfig();
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await writeApp({
       guide: "",

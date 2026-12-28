@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +40,8 @@ import {
 import { withTurnContext } from "../lib/turn-context";
 import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 // The apps this computer has installed, in place of the ones really on it.
 const here = vi.hoisted(() => ({
@@ -95,12 +98,13 @@ const manifest = {
 beforeEach(async () => {
   here.installed = [];
   here.run = undefined;
+  apps = {
+    ...createMemoryAppsConfig(),
+    oauth: memoryOAuth(),
+  };
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: {
-      ...createMemoryAppsConfig(),
-      oauth: memoryOAuth(),
-    },
+    apps,
   });
   await writeApp({
     guide: "",
@@ -209,17 +213,18 @@ describe("connect_app", () => {
     const keep = async (
       auth: Extract<AppManifest, { type: "api" }>["auth"] = { kind: "bearer" },
     ) => {
+      apps = createMemoryAppsConfig({
+        credentials: {
+          notes: {
+            hosts: ["https://media.example.com"],
+            origin: OWN,
+            value: "k3y",
+          },
+        },
+      });
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
-        apps: createMemoryAppsConfig({
-          credentials: {
-            notes: {
-              hosts: ["https://media.example.com"],
-              origin: OWN,
-              value: "k3y",
-            },
-          },
-        }),
+        apps,
       });
       await writeApp({
         guide: "GET /me",
@@ -233,10 +238,7 @@ describe("connect_app", () => {
         status: "connected" as const,
         updatedAt: 1,
       };
-      await getWorkspaceConfig().apps.connections.change(
-        "notes",
-        () => connection,
-      );
+      await apps.connections.change("notes", () => connection);
       return connection;
     };
     const askFor = async (
@@ -357,7 +359,7 @@ describe("connect_app", () => {
     });
 
     const { manifestHash } = (await loadApp("local"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.change("local", () => ({
+    await apps.connections.change("local", () => ({
       approvedManifestHash: manifestHash,
       status: "needs-key",
       updatedAt: 1,
@@ -515,10 +517,7 @@ describe("connect_app", () => {
       status: "connected" as const,
       updatedAt: 1,
     };
-    await getWorkspaceConfig().apps.connections.change(
-      "linear",
-      () => connected,
-    );
+    await apps.connections.change("linear", () => connected);
 
     const lisbon = await chat();
     expect(await ask(lisbon)).toEqual({
@@ -909,7 +908,7 @@ describe("connect_app for a web app", () => {
   });
 
   it("leaves none of an earlier sign-in's cookie sites on a sign-in the agent saw", async () => {
-    await getWorkspaceConfig().apps.connections.change("amazon", () => ({
+    await apps.connections.change("amazon", () => ({
       manifestHash: "an-earlier-manifest",
       signInCookieSites: [{ cookies: 7, site: "x.com" }],
       status: "connected",

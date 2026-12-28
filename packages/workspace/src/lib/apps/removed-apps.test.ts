@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
@@ -22,7 +23,7 @@ import {
   writeApp,
 } from "./store";
 
-const { apps } = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const SETUP = {
   auth: { kind: "bearer" },
   test: { path: "/me" },
@@ -52,6 +53,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
@@ -64,15 +66,14 @@ async function storing({
   connections?: Record<string, AppConnection>;
   credentials?: Record<string, StoredAppKey | StoredAppKey[]>;
 }) {
-  const config = createMemoryAppsConfig({ credentials });
+  apps = createMemoryAppsConfig({ credentials });
   for (const [slug, connection] of Object.entries(connections)) {
-    await config.connections.change(slug, () => connection);
+    await apps.connections.change(slug, () => connection);
   }
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: config });
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 }
 
-const storedFor = async () =>
-  (await getWorkspaceConfig().apps.storedFor()).toSorted();
+const storedFor = async () => (await apps.storedFor()).toSorted();
 
 const add = (slug: string) => seedApp(slug, { name: slug, setup: SETUP });
 
@@ -320,9 +321,8 @@ describe("what a computer keeps", () => {
     await storing({
       credentials: { notes: key(BEFORE), plans: key(BEFORE) },
     });
-    const config = getWorkspaceConfig().apps;
-    const { forget } = config;
-    vi.spyOn(config, "forget").mockImplementationOnce(() =>
+    const { forget } = apps;
+    vi.spyOn(apps, "forget").mockImplementationOnce(() =>
       Promise.reject(new Error("locked")),
     );
     await remove("notes");
@@ -331,7 +331,7 @@ describe("what a computer keeps", () => {
     await expect(forgetRemovedApps()).rejects.toThrow("locked");
     expect(await storedFor()).toEqual(["notes"]);
 
-    config.forget = forget;
+    apps.forget = forget;
     await forgetRemovedApps();
     expect(await storedFor()).toEqual([]);
   });

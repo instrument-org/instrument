@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { err, ok } from "neverthrow";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -70,7 +71,7 @@ vi.mock("./mcp/client", async (importOriginal) => {
   return { ...actual, withLocalMcpClient: vi.fn(actual.withLocalMcpClient) };
 });
 
-const apps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const signal = AbortSignal.timeout(10_000);
 
 beforeEach(() => {
@@ -78,19 +79,21 @@ beforeEach(() => {
   here.answering = [];
   here.installed = [];
   here.version = "";
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
+    apps,
   });
 });
 
 afterEach(async () => {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
 
 const statusOf = async (slug: string) =>
-  (await getWorkspaceConfig().apps.connections.get(slug))?.status;
+  (await apps.connections.get(slug))?.status;
 
 it("connects an app reached by a command once its last step is done, and waits again when one stops passing", async () => {
   await setUpFromDirectory({ signal, slug: "obsidian" });

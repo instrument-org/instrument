@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -19,12 +20,15 @@ import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
 
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
 const OTHER_COMPUTER = DeviceIdSchema.parse("dev_7Q2M4K9X");
 
 const previous = getWorkspaceConfig();
 
 beforeEach(() => {
-  setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...previous, apps });
 });
 
 afterEach(async () => {
@@ -48,7 +52,7 @@ async function writeApp(name: string, id: string, instructions: string) {
 /** Records the app as connected on the manifest its file holds. */
 async function connect(id: string) {
   const app = (await loadApp(id))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.change(id, () => ({
+  await apps.connections.change(id, () => ({
     manifestHash: app.manifestHash,
     status: "connected",
     updatedAt: Date.now(),
@@ -113,7 +117,7 @@ describe("the apps a session starts with", () => {
       name: "Shopify",
       setup: { type: "web", url: "https://admin.shopify.com" },
     });
-    await getWorkspaceConfig().apps.connections.change("shopify", () => ({
+    await apps.connections.change("shopify", () => ({
       status: "needs-sign-in",
       updatedAt: Date.now(),
     }));
@@ -263,7 +267,7 @@ describe("the apps a session starts with", () => {
         },
       });
       const app = (await loadApp("tella"))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.change("tella", () => ({
+      await apps.connections.change("tella", () => ({
         manifestHash: app.manifestHash,
         ...(signedInFrom && { signedInFrom }),
         status: "connected",
@@ -294,7 +298,7 @@ describe("the apps a session starts with", () => {
         },
       });
       const app = (await loadApp("tella"))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.change("tella", () => ({
+      await apps.connections.change("tella", () => ({
         ...connection,
         manifestHash: app.manifestHash,
         status: "connected",
@@ -323,7 +327,7 @@ describe("the apps a session starts with", () => {
     for (const slug of Object.keys(sites)) {
       // Connected by the person's Connect on the site.
       const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
-      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+      await apps.connections.change(slug, () => ({
         manifestHash,
         site: { at: 0, by: "person", state: "signed-in" },
         status: "connected",
@@ -369,7 +373,7 @@ describe("the apps a session starts with", () => {
         setup: { ...(account && { account }), type: "web", url },
       });
       const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
-      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+      await apps.connections.change(slug, () => ({
         manifestHash,
         site: { at: 0, by: "person", state: "signed-in" },
         status: "connected",
@@ -414,7 +418,7 @@ describe("the apps a session starts with", () => {
       },
     });
     const lapsed = async (site?: "signed-in" | "signed-out") => {
-      await getWorkspaceConfig().apps.connections.change("slack", () => ({
+      await apps.connections.change("slack", () => ({
         connectedAt: 1,
         error: "The service no longer accepts the sign-in.",
         ...(site && { site: { at: 2, by: "chat", state: site } }),
@@ -449,7 +453,7 @@ describe("the apps a session starts with", () => {
     await writeApp("Linear", "linear", "");
     if (status) {
       // Connected on another manifest than the app has, so it wants testing.
-      await getWorkspaceConfig().apps.connections.change("linear", () => ({
+      await apps.connections.change("linear", () => ({
         manifestHash: "another",
         status,
         updatedAt: 0,
@@ -473,7 +477,7 @@ describe("the apps a session starts with", () => {
         url: "https://api.tella.com/mcp",
       },
     });
-    await getWorkspaceConfig().apps.connections.change("tella", () => ({
+    await apps.connections.change("tella", () => ({
       signedInFrom: "external",
       status: "needs-sign-in",
       updatedAt: 0,
@@ -493,7 +497,7 @@ async function seedConnection(
   await seedApp(slug, { name, setup });
   if (connection) {
     const app = (await loadApp(slug))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.change(slug, () => ({
+    await apps.connections.change(slug, () => ({
       manifestHash: app.manifestHash,
       status: "connected",
       updatedAt: 0,

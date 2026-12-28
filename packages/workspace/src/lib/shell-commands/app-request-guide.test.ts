@@ -42,6 +42,8 @@ import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
+const { apps } = getWorkspaceConfig();
+
 // A request's address check resolves the host, so the suite answers DNS.
 vi.mock("node:dns/promises", () => ({
   default: {
@@ -268,7 +270,7 @@ describe("app request and the app's guide", () => {
     expect(made.stderr).toBe("");
     expect(made.exitCode).toBe(0);
     const loaded = (await loadApp(slug))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.change(slug, () => ({
+    await apps.connections.change(slug, () => ({
       manifestHash: loaded.manifestHash,
       status: "connected",
       updatedAt: 1,

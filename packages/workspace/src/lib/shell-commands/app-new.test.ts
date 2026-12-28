@@ -1,4 +1,5 @@
 // turn end: packages/directory/services/**
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   createCommandContext,
   EMPTY_BYTES,
@@ -29,13 +30,14 @@ vi.mock("../apps/preflight", () => ({
 
 const chatId = ChatIdSchema.parse("app-new-task");
 const CHAT_FOLDER = "/Users/me/chat";
-const apps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 beforeEach(() => {
   knowChat(chatId);
 });
 
 afterEach(() => {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 });
 
@@ -760,13 +762,14 @@ describe("app new with a key already stored", () => {
   // needs. Sending the agent back to connect_app is how one wrong placement
   // turned into four trips to the card.
   it("says to test the stored key rather than ask for it again", async () => {
+    apps = createMemoryAppsConfig({
+      credentials: {
+        "stored-key": { origin: "https://api.wakatime.com", value: "k3y" },
+      },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          "stored-key": { origin: "https://api.wakatime.com", value: "k3y" },
-        },
-      }),
+      apps,
     });
 
     const result = await newApiApp("stored-key", "--auth", "basic", "--force");
@@ -782,13 +785,14 @@ describe("app new with a key already stored", () => {
   // The manifest is the agent's to write, so a key reused against whatever
   // base URL it names would go wherever the agent points it.
   it("asks the user again when the manifest points the key at another origin", async () => {
+    apps = createMemoryAppsConfig({
+      credentials: {
+        "moved-key": { origin: "https://api.wakatime.com", value: "k3y" },
+      },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          "moved-key": { origin: "https://api.wakatime.com", value: "k3y" },
-        },
-      }),
+      apps,
     });
 
     const result = await app(
@@ -978,7 +982,7 @@ describe("app new --web", () => {
   it("refuses a call, saying how a web app is worked", async () => {
     await app("new", "zoom-call", "--name", "Zoom", "--web", "https://zoom.us");
     const { manifestHash } = (await loadApp("zoom-call"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.change("zoom-call", () => ({
+    await apps.connections.change("zoom-call", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
@@ -1318,7 +1322,7 @@ describe("app account", () => {
 
     // Connected, it can be asked who it is signed in as now.
     const manifestHash = (await appOf("notion")).manifestHash;
-    await getWorkspaceConfig().apps.connections.change("notion", () => ({
+    await apps.connections.change("notion", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
@@ -1371,7 +1375,7 @@ describe("app account", () => {
     // Connected by the person's Connect on its site, as no chat named it.
     const site = { at: 1, by: "person", state: "signed-in" } as const;
     const manifestHash = (await appOf("gmail-work")).manifestHash;
-    await getWorkspaceConfig().apps.connections.change("gmail-work", () => ({
+    await apps.connections.change("gmail-work", () => ({
       manifestHash,
       site,
       status: "connected",
@@ -1385,9 +1389,7 @@ describe("app account", () => {
       "gmail-work is Gmail (name@example.com) wherever it appears now. It opens at https://mail.google.com/mail/?authuser=name%40example.com, that account's own address.
       "
     `);
-    expect(
-      await getWorkspaceConfig().apps.connections.get("gmail-work"),
-    ).toMatchObject({
+    expect(await apps.connections.get("gmail-work")).toMatchObject({
       manifestHash: after.manifestHash,
       site,
       status: "connected",

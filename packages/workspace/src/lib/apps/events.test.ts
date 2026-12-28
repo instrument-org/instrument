@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   afterEach,
   beforeAll,
@@ -36,6 +37,8 @@ import { createMemoryAppsConfig } from "./memory-config";
 import { writeApp } from "./store";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
 
@@ -133,7 +136,7 @@ let ours = new Set<ChatId>();
 
 /** Writes the chat's own session with one card asking for every Google app, or for `apps`. */
 async function chatWithCard({
-  apps = GOOGLE,
+  apps: asked = GOOGLE,
   keepApps = false,
   notAsked = [],
 }: {
@@ -162,12 +165,10 @@ async function chatWithCard({
     id: sessionId,
   });
   if (!keepApps) {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig(),
-    });
+    apps = createMemoryAppsConfig();
   }
-  for (const [slug, name] of apps) {
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+  for (const [slug, name] of asked) {
     await writeApp({
       guide: "",
       manifest: {
@@ -188,7 +189,7 @@ async function chatWithCard({
       input: {
         reason: "So I can read your files, calendar and email.",
         slugs: [
-          ...apps.map(([slug]) => slug),
+          ...asked.map(([slug]) => slug),
           ...notAsked.map(({ slug }) => slug),
         ],
       },
@@ -201,7 +202,7 @@ async function chatWithCard({
       },
       output: {
         apps: [
-          ...apps.map(([slug, name]) => ({
+          ...asked.map(([slug, name]) => ({
             kind: "sign-in" as const,
             name,
             slug,
@@ -222,7 +223,7 @@ async function chatWithCard({
   // What the call's own run records.
   await recordSignIn(
     { chatId, messageId, partId, sessionId, signal: undefined },
-    apps.map(([slug, name]) => ({ name, slug })),
+    asked.map(([slug, name]) => ({ name, slug })),
     notAsked.length === 0
       ? undefined
       : notAsked.map(({ message, slug }) => ({ reason: message, slug })),
@@ -232,7 +233,7 @@ async function chatWithCard({
 
 async function setStatus(slug: string, status: AppConnectionStatus) {
   const was = await readConnection(slug);
-  await getWorkspaceConfig().apps.connections.change(slug, () => ({
+  await apps.connections.change(slug, () => ({
     ...was,
     ...(status === "connected" ? { account: "you@example.com" } : {}),
     status,
@@ -440,7 +441,7 @@ describe("a card asking for several apps", () => {
   it("names the cookie sites of sign-ins made on the card, and none from before it asked", async () => {
     const { chatId } = await chatWithCard();
     const signIn = async (slug: string, updatedAt: number) => {
-      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+      await apps.connections.change(slug, () => ({
         signInCookieSites: [{ cookies: 7, site: `${slug}-other.example` }],
         status: "connected",
         updatedAt,
@@ -760,11 +761,12 @@ describe("a card's row asking for an app's saved key to go further", () => {
   /** A chat with a card up for each address, over an app connected by its key. */
   async function chatAskingFor(...addresses: string[]) {
     const { chatId, sessionId } = await chatWithCard({ apps: [] });
+    apps = createMemoryAppsConfig({
+      credentials: { shelfmark: { origin: OWN, value: "k3y" } },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: { shelfmark: { origin: OWN, value: "k3y" } },
-      }),
+      apps,
     });
     await writeApp({
       guide: "GET /items",
@@ -798,14 +800,14 @@ describe("a card's row asking for an app's saved key to go further", () => {
 
   /** The user allows the address, the way the host app keeps it and then says it. */
   function allow(address: string) {
-    const { apps } = getWorkspaceConfig();
+    apps = {
+      ...apps,
+      getCredentials: () =>
+        Promise.resolve([{ hosts: [address], origin: OWN, value: "k3y" }]),
+    };
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: {
-        ...apps,
-        getCredentials: () =>
-          Promise.resolve([{ hosts: [address], origin: OWN, value: "k3y" }]),
-      },
+      apps,
     });
   }
 

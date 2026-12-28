@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   createCommandContext,
   EMPTY_BYTES,
@@ -16,6 +17,8 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { APP_SETUP_IS_THE_CHATS } from "../../model-text/commands/app-command";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 // The checks that ask a server or a registry answer "can't tell", so no test
 // reaches the network.
@@ -237,9 +240,9 @@ describe("app documents from a task", () => {
 // A key is approved for an origin, so a setup that keeps sending requests
 // there keeps it, and one pointed at another server clears it.
 describe("app setup from the chat", () => {
-  const originalApps = getWorkspaceConfig().apps;
   afterEach(() => {
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+    apps = createMemoryAppsConfig();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   });
 
   it.each([
@@ -256,7 +259,7 @@ describe("app setup from the chat", () => {
       false,
     ],
   ])("%s", async (_, slug, url, kept) => {
-    const apps = createMemoryAppsConfig({
+    apps = createMemoryAppsConfig({
       credentials: {
         [slug]: { origin: "https://api.example.com", value: "k3y" },
       },

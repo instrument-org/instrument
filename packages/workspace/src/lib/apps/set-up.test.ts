@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   afterEach,
   beforeEach,
@@ -44,16 +45,18 @@ vi.mock("./test-app", () => ({
   runAppTest: vi.fn(() => Promise.resolve({ checks: [], passed: true })),
 }));
 
-const apps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 beforeEach(() => {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
+    apps,
   });
 });
 
 afterEach(async () => {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });
@@ -73,9 +76,9 @@ describe("setUpFromDirectory", () => {
       type: "mcp",
       url: "https://mcp.linear.app/mcp",
     });
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("linear"))?.status,
-    ).toBe("needs-sign-in");
+    expect((await apps.connections.get("linear"))?.status).toBe(
+      "needs-sign-in",
+    );
   });
 
   it("sets a service that signs in directly up on its site, with the sign-in left to add", async () => {
@@ -181,9 +184,9 @@ describe("setUpFromDirectory", () => {
       type: "web",
       url: "https://www.instacart.com",
     });
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("instacart"))?.status,
-    ).toBe("needs-sign-in");
+    expect((await apps.connections.get("instacart"))?.status).toBe(
+      "needs-sign-in",
+    );
   });
 
   it("sets an app left from an older directory up again when its sign-in cannot start, and leaves one that can", async () => {
@@ -358,20 +361,19 @@ describe("a key beside the sign-in", () => {
       type: "api",
       url: "https://api.github.com",
     });
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("github"))?.status,
-    ).toBe("needs-key");
+    expect((await apps.connections.get("github"))?.status).toBe("needs-key");
   });
 
   it("moves an app between the sign-in and the key, keeping the key saved for it", async () => {
     serveGithubWithSignIn();
+    apps = createMemoryAppsConfig({
+      credentials: {
+        github: { origin: "https://api.github.com", value: "github_pat_1" },
+      },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          github: { origin: "https://api.github.com", value: "github_pat_1" },
-        },
-      }),
+      apps,
     });
     await setUpFromDirectory({ slug: "github" });
     const github = AppSlugSchema.parse("github");
@@ -379,18 +381,16 @@ describe("a key beside the sign-in", () => {
 
     expect(await switchWayIn(github, "token")).toBe(true);
     expect((await manifestOf("github")).type).toBe("api");
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("github"))?.status,
-    ).toBe("needs-key");
+    expect((await apps.connections.get("github"))?.status).toBe("needs-key");
 
     expect(await switchWayIn(github, "sign-in")).toBe(true);
     expect(await manifestOf("github")).toMatchObject({
       type: "mcp",
       url: "https://api.githubcopilot.com/mcp/",
     });
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("github"))?.status,
-    ).toBe("needs-sign-in");
+    expect((await apps.connections.get("github"))?.status).toBe(
+      "needs-sign-in",
+    );
 
     await switchWayIn(github, "token");
     expect(
@@ -472,7 +472,7 @@ describe("addWay", () => {
   }
 
   async function standing(slug: string) {
-    return (await getWorkspaceConfig().apps.connections.get(slug))?.status;
+    return (await apps.connections.get(slug))?.status;
   }
 
   it("adds the directory's API beside a connected app, leaving the app as it is", async () => {
@@ -779,9 +779,7 @@ describe("setUpSite", () => {
         "name": "G2",
       }
     `);
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("g2"))?.status,
-    ).toBe("needs-sign-in");
+    expect((await apps.connections.get("g2"))?.status).toBe("needs-sign-in");
   });
 
   it.each([
@@ -812,8 +810,6 @@ describe("setUpSite", () => {
       await setUpSite({ name: "Other", url: "https://acme.example/pricing" }),
     ).toEqual({ slug: "acme" });
     expect((await loadApp("acme"))._unsafeUnwrap().name).toBe("Acme");
-    expect(
-      (await getWorkspaceConfig().apps.connections.get("acme"))?.status,
-    ).toBe("needs-sign-in");
+    expect((await apps.connections.get("acme"))?.status).toBe("needs-sign-in");
   });
 });

@@ -33,6 +33,8 @@ import { knowChat } from "../../test/helpers/mock-chat-config";
 import { seedApp } from "../../test/helpers/seed-app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
+const { apps } = getWorkspaceConfig();
+
 // Whether the model has the app's guide, which the hand-off tests turn off;
 // or on for one name; the rest are about what a call prints once it goes out.
 const guide = vi.hoisted(() => ({
@@ -221,7 +223,7 @@ beforeAll(async () => {
   expect(created.stderr).toBe("");
   expect(created.exitCode).toBe(0);
   const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-  await getWorkspaceConfig().apps.connections.change(slug, () => ({
+  await apps.connections.change(slug, () => ({
     manifestHash,
     status: "connected",
     updatedAt: 1,
@@ -525,7 +527,7 @@ describe("a first call that only reads", () => {
     }
     await seedApp(name, { guide: guideText, name, setup: manifest });
     const { manifestHash } = (await loadApp(name))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.change(name, () => ({
+    await apps.connections.change(name, () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,
@@ -605,7 +607,7 @@ describe("a further server beside an app's own API", () => {
     );
     expect(made.stderr).toBe("");
     const { manifestHash } = (await loadApp("ledger.tools"))._unsafeUnwrap();
-    await getWorkspaceConfig().apps.connections.change("ledger.tools", () => ({
+    await apps.connections.change("ledger.tools", () => ({
       manifestHash,
       status: "connected",
       updatedAt: 1,

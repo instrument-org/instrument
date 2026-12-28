@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type LanguageModelV4Content } from "@ai-sdk/provider";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { APICallError } from "ai";
@@ -18,6 +19,8 @@ import { type Role } from "../capabilities/define";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const { getXSearchModel } = vi.hoisted(() => ({ getXSearchModel: vi.fn() }));
 
@@ -52,9 +55,10 @@ beforeEach(async () => {
   guide.handedOver = true;
   plan.signedIn = true;
   getXSearchModel.mockReset();
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...previous,
-    apps: createMemoryAppsConfig(),
+    apps,
     getAIProviderConfigs: () => (plan.signedIn ? [GROK_PLAN] : []),
   });
   knowChat(chatId);

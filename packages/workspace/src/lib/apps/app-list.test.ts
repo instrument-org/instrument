@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   directoryIconUrl,
   macAppIconUrl,
@@ -22,15 +23,18 @@ import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { loadApp, publishSignIn } from "./store";
 
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
 const STUDIO = DeviceIdSchema.parse("dev_4H8N2P6R");
 const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
 
 const previous = getWorkspaceConfig();
 
 function configure(change: Partial<WorkspaceConfig> = {}) {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...previous,
-    apps: createMemoryAppsConfig(),
+    apps,
     ...change,
   });
 }
@@ -100,9 +104,9 @@ describe("readAppList", () => {
       status: "connected",
     });
 
-    const { apps, commandLines } = await readAppList();
+    const { apps: present, commandLines } = await readAppList();
     expect(
-      apps.map((app) => ({
+      present.map((app) => ({
         connectedHere: app.connectedHere,
         connectedOn: app.connectedOn,
         offers: app.offers.map(({ id }) => id),
@@ -133,8 +137,8 @@ describe("readAppList", () => {
     }
     configure({ appUse: () => ({ beta: 3 }) });
 
-    const { apps } = await readAppList();
-    expect(apps.map(({ slug }) => slug)).toEqual(["beta", "alpha"]);
+    const { apps: present } = await readAppList();
+    expect(present.map(({ slug }) => slug)).toEqual(["beta", "alpha"]);
   });
 
   it("names the computers any of an app's connections works on, while none works here", async () => {
@@ -198,8 +202,8 @@ describe("the address an app's icon is drawn from", () => {
   };
 
   async function iconOf(slug: string) {
-    const { apps } = await readAppList();
-    return apps.find((app) => app.slug === slug)?.icon;
+    const { apps: present } = await readAppList();
+    return present.find((app) => app.slug === slug)?.icon;
   }
 
   it("names the directory's file for the service, and nothing where neither has one", async () => {

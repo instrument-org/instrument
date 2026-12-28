@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
@@ -8,6 +9,8 @@ import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { signedOutAppAt, signedOutAppNoteFor } from "./signed-out-app-site";
 import { type AppInfo, loadApp } from "./store";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const slack: AppInfo = {
   manifest: {
@@ -75,8 +78,9 @@ describe("signedOutAppNoteFor", () => {
   });
 
   it("names the connection of an app that needs the sign-in, once a session, and records the site on the app", async () => {
-    setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
-    const { connections } = getWorkspaceConfig().apps;
+    apps = createMemoryAppsConfig();
+    setWorkspaceConfig({ ...previous, apps });
+    const { connections } = apps;
     await seedApp("slack", {
       name: "Slack",
       setup: { ...slackOnWeb.manifest, service: "slack" },

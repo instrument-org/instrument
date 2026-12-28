@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { okAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +24,8 @@ import { type SessionMessage } from "../schemas/session/message";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { runTool } from "../test/helpers/run-tool";
 import { OfferFeedback, offeredIn } from "./offer-feedback";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const role = vi.hoisted(() => ({ current: "chat" as "chat" | "task" }));
 vi.mock(import("../lib/chat/children"), async (importOriginal) => ({
@@ -145,9 +148,10 @@ describe("offer_feedback", () => {
   describe("when an app the directory doesn't list has worked", () => {
     let sites = 0;
     beforeEach(() => {
+      apps = createMemoryAppsConfig();
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
-        apps: createMemoryAppsConfig(),
+        apps,
       });
     });
     afterEach(() => {
@@ -204,7 +208,7 @@ describe("offer_feedback", () => {
     });
 
     it("offers once in a chat, unless the person asks", async () => {
-      const apps = [await connectedApp()];
+      const used = [await connectedApp()];
       vi.spyOn(ChatReads, "history").mockReturnValue(
         okAsync(
           ownHistory([
@@ -221,11 +225,11 @@ describe("offer_feedback", () => {
           ]),
         ),
       );
-      expect(await offer({ apps })).toEqual({
+      expect(await offer({ apps: used })).toEqual({
         offered: false,
         reason: "this-chat",
       });
-      expect(await offer({ apps, userAsked: true })).toEqual(
+      expect(await offer({ apps: used, userAsked: true })).toEqual(
         suggestion("Casebook"),
       );
     });
@@ -235,12 +239,12 @@ describe("offer_feedback", () => {
         await offer({ apps: [await connectedApp({ connected: false })] }),
       ).toEqual(none);
       expect(await offer({ apps: ["never-set-up"] })).toEqual(none);
-      const apps = [await connectedApp()];
+      const used = [await connectedApp()];
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
         mayOfferFeedback: () => false,
       });
-      expect(await offer({ apps })).toEqual(none);
+      expect(await offer({ apps: used })).toEqual(none);
     });
 
     it("leaves the chat its own offer to report a problem", () => {

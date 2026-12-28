@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -27,6 +28,8 @@ import {
 } from "../../test/helpers/memory-sign-in-pages";
 import { loadApp, readAppGuide, writeApp } from "./store";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 const MICROSOFT_CLIENT_ID = "eb827d4c-f05a-4857-be47-496124fa5c50";
 const LOOPBACK = "http://127.0.0.1:49200/auth/callback/app";
@@ -117,7 +120,6 @@ function serveMicrosoft() {
 }
 
 describe("an API app signed in with Instrument's Microsoft client", () => {
-  const originalApps = getWorkspaceConfig().apps;
   let browser: ReturnType<typeof memorySignInPages>;
   let store: McpOAuthStore;
 
@@ -126,19 +128,21 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     serveRegisteredClient("outlook", MICROSOFT_CLIENT_ID);
     browser = memorySignInPages(LOOPBACK);
     store = createMemoryOAuthStore();
+    apps = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(browser.pages, store),
+    };
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: {
-        ...createMemoryAppsConfig(),
-        oauth: memoryOAuth(browser.pages, store),
-      },
+      apps,
     });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     resetServedAppCatalog();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+    apps = createMemoryAppsConfig();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   });
 
   it("signs in through the relay, redeems and refreshes at our API, and calls Graph", async () => {
@@ -161,9 +165,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       type: "api",
       url: "https://graph.microsoft.com/v1.0",
     });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "needs-sign-in" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      status: "needs-sign-in",
+    });
 
     const begun = await startedSignIn({ slug });
     const page = new URL(begun.authorizationUrl);
@@ -201,9 +205,10 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
     // What a call made before it finds says nothing of the new sign-in.
     expect(isStill()).toBe(false);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { signedInFrom: "app", status: "connected" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      signedInFrom: "app",
+      status: "connected",
+    });
 
     // An hour on, Graph refuses the first access token: the request refreshes
     // once and goes again.
@@ -274,7 +279,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
 
     expect(completed).toEqual({ kind: "expired" });
-    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    expect(await apps.connections.list()).toEqual({});
   });
 
   it("keeps no tokens where the app is disconnected while its code is being exchanged", async () => {
@@ -300,7 +305,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
     await saveTokens.mock.results[0]?.value;
     expect(await store.getTokens(slug)).toBeUndefined();
-    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    expect(await apps.connections.list()).toEqual({});
   });
 
   it("opens no page where the sign-in couldn't be saved", async () => {
@@ -427,7 +432,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     whileOut(slug);
     held.release();
     const failure = String(await failing);
-    const connection = await getWorkspaceConfig().apps.connections.get(slug);
+    const connection = await apps.connections.get(slug);
     return { failure, status: connection?.status };
   }
 
@@ -507,29 +512,32 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       throw new Error("Expected Outlook to be set up from the directory");
     }
     const config = getWorkspaceConfig();
+    const kept = apps;
     const captureException = vi.fn();
     const refused = new Error("the disk is full");
-    setWorkspaceConfig({
-      ...config,
-      apps: {
-        ...config.apps,
-        connections: {
-          ...config.apps.connections,
-          change: async (slug, change) => {
-            const next = change(await config.apps.connections.get(slug));
-            if (next?.ended === "expired") {
-              throw refused;
-            }
-            return config.apps.connections.change(slug, () => next);
-          },
+    apps = {
+      ...kept,
+      connections: {
+        ...kept.connections,
+        change: async (slug, change) => {
+          const next = change(await kept.connections.get(slug));
+          if (next?.ended === "expired") {
+            throw refused;
+          }
+          return kept.connections.change(slug, () => next);
         },
       },
+    };
+    setWorkspaceConfig({
+      ...config,
+      apps,
       captureException,
     });
     await startedSignIn({ lapseMs: 0, slug: setUp.slug });
     await vi.waitFor(() => {
       expect(captureException).toHaveBeenCalledWith(refused);
     });
+    apps = kept;
     setWorkspaceConfig(config);
   });
 
@@ -549,17 +557,18 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       // at once, and the folder reads as held up for the tests after.
       const begun = await startedSignIn({ lapseMs: 0, slug: setUp.slug });
       await vi.waitFor(async () => {
-        expect(
-          await getWorkspaceConfig().apps.connections.get(setUp.slug),
-        ).toMatchObject({ ended: "expired" });
+        expect(await apps.connections.get(setUp.slug)).toMatchObject({
+          ended: "expired",
+        });
       });
 
       // Nothing went wrong, so nobody is told: the app is back to needing its
       // sign-in, with a word of why.
       expect(heard).toEqual([]);
-      expect(
-        await getWorkspaceConfig().apps.connections.get(setUp.slug),
-      ).toMatchObject({ ended: "expired", status: "needs-sign-in" });
+      expect(await apps.connections.get(setUp.slug)).toMatchObject({
+        ended: "expired",
+        status: "needs-sign-in",
+      });
       // The page coming back after the lapse finds nothing waiting.
       expect(
         await browser.comeBack({ code: "the-code", state: begun.state }),
@@ -605,14 +614,14 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     async function site() {
       const { manifest } = (await loadApp(slug))._unsafeUnwrap();
       return {
-        connection: await getWorkspaceConfig().apps.connections.get(slug),
+        connection: await apps.connections.get(slug),
         guide: await readAppGuide(slug),
         manifest,
       };
     }
 
     const statusOf = async (name: string) =>
-      (await getWorkspaceConfig().apps.connections.get(name))?.status;
+      (await apps.connections.get(name))?.status;
 
     it("connects it beside the site", async () => {
       serveMicrosoft();
@@ -644,9 +653,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       // Lapsing at once, for the reason the lapse above does.
       await begin(0);
       await vi.waitFor(async () => {
-        expect(
-          await getWorkspaceConfig().apps.connections.get(added),
-        ).toMatchObject({ ended: "expired" });
+        expect(await apps.connections.get(added)).toMatchObject({
+          ended: "expired",
+        });
       });
       expect(await site()).toEqual(before);
     });

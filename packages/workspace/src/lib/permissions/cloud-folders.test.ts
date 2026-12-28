@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +17,8 @@ import { shellPath } from "../workspace-fs-layout";
 import { cloudFolders } from "./cloud-folders";
 import { resetPermissionSettings, updatePermissionSettings } from "./rules";
 
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
 const previous = getWorkspaceConfig();
 let home: string;
 
@@ -24,7 +27,8 @@ beforeEach(async () => {
     await fs.mkdtemp(path.join(os.tmpdir(), "cloud-folders-")),
   );
   vi.spyOn(os, "homedir").mockReturnValue(home);
-  setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...previous, apps });
   await fs.mkdir(path.join(home, "Dropbox"));
 });
 

@@ -7,6 +7,8 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { appChanged, appEventOf } from "./changed";
 import { loadApp } from "./store";
 
+const { apps } = getWorkspaceConfig();
+
 beforeEach(async () => {
   await seedApp("drafts", {
     name: "Drafts",
@@ -70,7 +72,7 @@ describe("appChanged", () => {
           url: "https://api.tella.com/mcp",
         },
       });
-      await getWorkspaceConfig().apps.connections.change("tella", () => ({
+      await apps.connections.change("tella", () => ({
         signedInFrom: "external",
         status: "connected",
         updatedAt: 0,
@@ -145,7 +147,7 @@ describe("appChanged", () => {
     await seedApp("notion-4", notion());
     for (const slug of ["notion", "notion-2", "notion-3"]) {
       const loaded = (await loadApp(slug))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.change(slug, () => ({
+      await apps.connections.change(slug, () => ({
         account: loaded.manifest.account,
         manifestHash: loaded.manifestHash,
         status: "connected",

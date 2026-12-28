@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
@@ -7,17 +8,19 @@ import { createMemoryAppsConfig } from "./memory-config";
 import { signedInOnSite } from "./settle-connection";
 import { loadApp } from "./store";
 
-const { apps } = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const X_COOKIES = [{ cookies: 7, site: "x.com" }];
 
 beforeEach(() => {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
+    apps,
   });
 });
 
 afterEach(async () => {
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await forgetApps();
 });

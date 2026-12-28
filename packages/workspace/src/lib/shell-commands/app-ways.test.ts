@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   createCommandContext,
   EMPTY_BYTES,
@@ -51,14 +52,15 @@ vi.mock("../apps/guide-hand-off", async (importOriginal) => {
 });
 
 let chats = 0;
-const { apps } = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const KEY = { origin: "https://api.plotwise.example", value: "k3y-of-mine" };
 
 beforeEach(async () => {
   await forgetApps();
+  apps = createMemoryAppsConfig({ credentials: { "plotwise.api": KEY } });
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig({ credentials: { "plotwise.api": KEY } }),
+    apps,
   });
   applyServedAppCatalog({
     entries: [
@@ -113,6 +115,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
   await forgetApps();
@@ -120,7 +123,7 @@ afterEach(async () => {
 
 async function connect(slug: string) {
   const manifestHash = (await loadApp(slug))._unsafeUnwrap().manifestHash;
-  await getWorkspaceConfig().apps.connections.change(slug, () => ({
+  await apps.connections.change(slug, () => ({
     manifestHash,
     status: "connected",
     updatedAt: 1,
@@ -420,9 +423,7 @@ describe("one app with several ways", () => {
     expect((await loadApp("plotwise"))._unsafeUnwrap().manifest.type).toBe(
       "mcp",
     );
-    expect(await getWorkspaceConfig().apps.storedFor()).toContain(
-      "plotwise.api",
-    );
+    expect(await apps.storedFor()).toContain("plotwise.api");
   });
 
   it("refuses a second connection at the address of one there is", async () => {
@@ -601,7 +602,7 @@ describe("one app with several ways", () => {
     const result = await app("disconnect", named);
 
     expect(result.stdout).toContain(`Disconnected ${named}.`);
-    expect(await getWorkspaceConfig().apps.storedFor()).toEqual(left);
+    expect(await apps.storedFor()).toEqual(left);
     expect(
       updates.mock.calls.filter(([event]) => event === "app.updated"),
     ).toHaveLength(1);
@@ -629,11 +630,12 @@ describe("a request to an address the key does not go to", () => {
   const UPLOADS = "https://uploads.shelfmark.example";
   const OWN = "https://api.shelfmark.example";
   const keep = async (hosts?: string[]) => {
+    apps = createMemoryAppsConfig({
+      credentials: { shelfmark: { hosts, origin: OWN, value: KEY.value } },
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: { shelfmark: { hosts, origin: OWN, value: KEY.value } },
-      }),
+      apps,
     });
     await connect("shelfmark");
   };

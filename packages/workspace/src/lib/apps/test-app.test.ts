@@ -45,10 +45,11 @@ interface Recorder {
 }
 
 const servers: Recorder[] = [];
-const originalApps = getWorkspaceConfig().apps;
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 afterEach(async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   await Promise.all(servers.splice(0).map((server) => server.close()));
 });
 
@@ -119,7 +120,8 @@ async function serve(kind: "api" | "mcp"): Promise<Recorder> {
   return recorder;
 }
 
-function useApps(apps: WorkspaceAppsConfig) {
+function useApps(given: WorkspaceAppsConfig) {
+  apps = given;
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
 }
 
@@ -176,7 +178,7 @@ describe("an API app's key", () => {
     };
     useApps(createMemoryAppsConfig({ credentials }));
     await putApp(slug, "Keyed", manifestAt(approved.origin));
-    const { connections } = getWorkspaceConfig().apps;
+    const { connections } = apps;
 
     const refused = await testApp(slug);
 
@@ -202,7 +204,7 @@ describe("an API app's key", () => {
   it("stays connected on the stored key when one tried in its place is refused", async () => {
     await putApp(slug, "Keyed", manifestAt(approved.origin));
     await testApp(slug);
-    const { connections } = getWorkspaceConfig().apps;
+    const { connections } = apps;
     const before = await connections.get(slug);
 
     const report = await runAppTest({
@@ -231,7 +233,7 @@ describe("an API app's key", () => {
     const report = await testApp(slug);
 
     expect(report.passed).toBe(false);
-    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    expect(await apps.connections.list()).toEqual({});
   });
 
   it("fails when the app is disconnected while a key is tried in its place", async () => {
@@ -266,9 +268,9 @@ describe("an API app's key", () => {
       status: "fail",
     });
     expect(elsewhere.authorizations).toEqual([]);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "needs-key" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      status: "needs-key",
+    });
   });
 });
 
@@ -327,28 +329,29 @@ describe("the account an API's test names", () => {
       account: "sam@example.com",
       passed: true,
     });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { account: "sam@example.com" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      account: "sam@example.com",
+    });
     expect(
       (await loadApp(slug))._unsafeUnwrap().manifest.account,
     ).toBeUndefined();
   });
 
   it("leaves a name already given", async () => {
-    await getWorkspaceConfig().apps.connections.change(slug, () => ({
+    await apps.connections.change(slug, () => ({
       account: "The garden's",
       status: "needs-key",
       updatedAt: 1,
     }));
     await testApp(slug);
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { account: "The garden's", status: "connected" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      account: "The garden's",
+      status: "connected",
+    });
   });
 
   it("is told, with nothing recorded, for a key only being tried", async () => {
-    const { connections } = getWorkspaceConfig().apps;
+    const { connections } = apps;
     const refused = await connections.change(slug, () => ({
       keyRefused: true,
       status: "failed",
@@ -416,9 +419,9 @@ describe("an MCP app's sign-in", () => {
     });
     expect(begun.isOk() && begun.value.kind).not.toBe("connected");
     expect(elsewhere.authorizations).not.toContain(`Bearer ${ACCESS_TOKEN}`);
-    expect(
-      await getWorkspaceConfig().apps.connections.get(slug),
-    ).not.toMatchObject({ status: "connected" });
+    expect(await apps.connections.get(slug)).not.toMatchObject({
+      status: "connected",
+    });
   });
 });
 
@@ -481,9 +484,7 @@ describe("a web app", () => {
       name: "credential",
       status: "skip",
     });
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toBe(
-      undefined,
-    );
+    expect(await apps.connections.get(slug)).toBe(undefined);
   });
 
   it("says to ask at once where the browser keeps nothing for the site", async () => {
@@ -506,7 +507,6 @@ describe("a web app", () => {
   });
 
   it("passes once the sign-in is recorded, saying it cannot check the session and how to work the site", async () => {
-    const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);
     const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
     await apps.connections.change(slug, () => ({
@@ -534,7 +534,6 @@ describe("a web app", () => {
   });
 
   it("asks again once the manifest moves to another site", async () => {
-    const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);
     await apps.connections.change(slug, () => ({
       manifestHash: "an-older-manifest",

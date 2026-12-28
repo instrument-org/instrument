@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../../types";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
@@ -26,6 +27,8 @@ import {
   startedSignIn,
 } from "../../../test/helpers/memory-sign-in-pages";
 import { KeyFileError } from "../../model-access/key-store";
+
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 describe("describeSignInFailure", () => {
   it("says a refused registration cannot start, with what the server said", () => {
@@ -59,17 +62,18 @@ describe("describeSignInFailure", () => {
 });
 
 describe("startSignIn", () => {
-  const originalApps = getWorkspaceConfig().apps;
   afterEach(() => {
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+    apps = createMemoryAppsConfig();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   });
 
   // An app set up from a directory that listed Instacart's server as one
   // that registers clients on the spot.
   it("refuses a server the directory knows needs a registered client, without trying it", async () => {
+    apps = { ...createMemoryAppsConfig(), oauth: memoryOAuth() };
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth() },
+      apps,
     });
     await writeApp({
       guide: "",
@@ -90,20 +94,21 @@ describe("startSignIn", () => {
         "reason": "client-refused",
       }
     `);
-    expect(
-      await getWorkspaceConfig().apps.connections.get("instacart"),
-    ).toMatchObject({ ended: "refused", status: "failed" });
+    expect(await apps.connections.get("instacart")).toMatchObject({
+      ended: "refused",
+      status: "failed",
+    });
   });
 });
 
 describe("a sign-in to an MCP server", () => {
-  const originalApps = getWorkspaceConfig().apps;
   const slug = "refuses-after";
   let server: http.Server | undefined;
 
   afterEach(() => {
     vi.restoreAllMocks();
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+    apps = createMemoryAppsConfig();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     server?.closeAllConnections();
     server?.close();
   });
@@ -114,11 +119,12 @@ describe("a sign-in to an MCP server", () => {
     }, serving);
     const browser = memorySignInPages();
     const oauth = memoryOAuth(browser.pages);
+    const memory = createMemoryAppsConfig();
+    apps = { ...memory, oauth };
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      apps: { ...createMemoryAppsConfig(), oauth },
+      apps,
     });
-    const { apps } = getWorkspaceConfig();
     const setUpApp = (name: string) =>
       writeApp({
         guide: "",
@@ -136,7 +142,7 @@ describe("a sign-in to an MCP server", () => {
         ...apps,
         // As the host's own does: what is kept of the sign-in goes too.
         forget: async (name: string) => {
-          await apps.forget(name);
+          await memory.forget(name);
           await oauth.store.clearTokens(name);
         },
       },
@@ -156,7 +162,8 @@ describe("a sign-in to an MCP server", () => {
           arrived.get(code)?.();
         }),
     });
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: signIns.apps });
+    apps = signIns.apps;
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     const saveTokens = vi.spyOn(signIns.store, "saveTokens");
     return {
       ...signIns,
@@ -206,7 +213,7 @@ describe("a sign-in to an MCP server", () => {
       expect(await browser.comeBack({ code: "the-code", state })).toEqual({
         kind: "expired",
       });
-      expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+      expect(await apps.connections.list()).toEqual({});
     },
   );
 
@@ -224,7 +231,7 @@ describe("a sign-in to an MCP server", () => {
     const again = await startSignIn({ opensIn: "app", slug });
 
     expect(again._unsafeUnwrap()).toEqual({ kind: "ended" });
-    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    expect(await apps.connections.list()).toEqual({});
   });
 
   it("says the sign-in worked, and asks for a new one on the next try", async () => {
@@ -301,7 +308,7 @@ describe("a sign-in to an MCP server", () => {
     expect(await page).toEqual({ kind: "expired" });
     await tokensOffered(1);
     expect(await store.getTokens(slug)).toBeUndefined();
-    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    expect(await apps.connections.list()).toEqual({});
   });
 
   it("keeps a second sign-in's tokens where it starts while the first one's code is being exchanged", async () => {
@@ -321,9 +328,9 @@ describe("a sign-in to an MCP server", () => {
     expect((await store.getTokens(slug))?.value.access_token).toBe(
       "access-second",
     );
-    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
-      { status: "connected" },
-    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      status: "connected",
+    });
   });
 
   it("finishes sign-ins to two apps at once", async () => {
@@ -353,7 +360,8 @@ describe("a sign-in to an MCP server", () => {
   });
 
   it("never lapses into needing a sign-in once the app is disconnected", async () => {
-    const { apps, setUpApp } = await setUp();
+    const { apps: lasting, setUpApp } = await setUp();
+    apps = lasting;
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await setUpApp("other");
     await startedSignIn({ lapseMs: 50, slug });
@@ -362,14 +370,12 @@ describe("a sign-in to an MCP server", () => {
     // One started after it, which lapses after it would have.
     await startedSignIn({ lapseMs: 50, slug: "other" });
     await vi.waitFor(async () => {
-      expect(
-        await getWorkspaceConfig().apps.connections.get("other"),
-      ).toMatchObject({ ended: "expired" });
+      expect(await apps.connections.get("other")).toMatchObject({
+        ended: "expired",
+      });
     });
 
-    expect(
-      await getWorkspaceConfig().apps.connections.get(slug),
-    ).toBeUndefined();
+    expect(await apps.connections.get(slug)).toBeUndefined();
   });
 
   it("opens no page, and records nothing, where the sign-in couldn't be saved", async () => {
@@ -384,7 +390,7 @@ describe("a sign-in to an MCP server", () => {
 
     expect(browser.expected).toEqual([]);
     expect(await stopSignIn(slug)).toBe(false);
-    expect(await getWorkspaceConfig().apps.connections.list()).toEqual({});
+    expect(await apps.connections.list()).toEqual({});
   });
 
   it("says a sign-in stopped before its page was ready has ended", async () => {
@@ -428,7 +434,7 @@ describe("a sign-in to an MCP server", () => {
         const { state } = await startedSignIn({ slug });
         const page = await browser.comeBack({ ...returned, state });
         const { updatedAt: _, ...connection } =
-          (await getWorkspaceConfig().apps.connections.get(slug)) ?? {};
+          (await apps.connections.get(slug)) ?? {};
         settled[name] = { connection, heard: [...heard], page };
         // The browser coming back to it again finds nothing waiting.
         expect(await browser.comeBack({ ...returned, state })).toEqual({

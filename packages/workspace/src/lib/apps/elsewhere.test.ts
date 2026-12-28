@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,6 +12,8 @@ import { computersConnectedOn, namedAppAccounts } from "./elsewhere";
 import { createMemoryAppsConfig } from "./memory-config";
 import { listApps, loadApp, publishSignIn } from "./store";
 
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
 const STUDIO = DeviceIdSchema.parse("dev_4H8N2P6R");
 const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,7 +21,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const previous = getWorkspaceConfig();
 
 beforeEach(async () => {
-  setWorkspaceConfig({ ...previous, apps: createMemoryAppsConfig() });
+  apps = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...previous, apps });
   await seedApp("craft", {
     guide: "",
     name: "Craft",
@@ -73,8 +77,8 @@ describe("computersConnectedOn", () => {
     await connectedOn(STUDIO);
     await connectedOn(LAPTOP);
 
-    const { apps } = await listApps();
-    expect(await computersConnectedOn(apps)).toEqual(
+    const { apps: present } = await listApps();
+    expect(await computersConnectedOn(present)).toEqual(
       new Map([["craft", [{ computer: "Mac Studio" }]]]),
     );
   });
@@ -96,8 +100,8 @@ describe("computersConnectedOn", () => {
       slug: "craft.api",
     });
 
-    const { apps } = await listApps();
-    expect(await computersConnectedOn(apps)).toEqual(
+    const { apps: present } = await listApps();
+    expect(await computersConnectedOn(present)).toEqual(
       new Map([
         ["craft.api", [{ account: "sam@example.com", computer: "Mac Studio" }]],
       ]),

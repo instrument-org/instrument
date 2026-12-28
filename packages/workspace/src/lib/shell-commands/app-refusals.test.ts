@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { setImmediate } from "node:timers/promises";
 
 import {
@@ -57,7 +58,7 @@ vi.mock(import("../chat/children"), async (importOriginal) => ({
   sessionRole: () => "chat",
 }));
 
-const { apps } = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const model = createMockAIGatewayModel();
 const service = vi.fn<typeof fetch>(() =>
   Promise.reject(new Error("the service was reached")),
@@ -142,26 +143,27 @@ async function setUp({ further, own, slug }: Setting) {
   const atItsAddress = async (name: string) =>
     credentialOrigin(valueOf(await loadApp(name)).manifest);
   const memory = createMemoryAppsConfig();
+  apps = {
+    ...memory,
+    // Each connection has a key and a sign-in: what stops a call here is
+    // where the connection stands.
+    getCredentials: async (name) => [
+      { origin: await atItsAddress(name), value: "k3y" },
+    ],
+    oauth: {
+      ...memoryOAuth(),
+      store: {
+        getClientInformation: () => Promise.resolve(undefined),
+        getTokens: async (name: string) => ({
+          origin: await atItsAddress(name),
+          value: { access_token: "t0ken", token_type: "Bearer" },
+        }),
+      } as never,
+    },
+  };
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    apps: {
-      ...memory,
-      // Each connection has a key and a sign-in: what stops a call here is
-      // where the connection stands.
-      getCredentials: async (name) => [
-        { origin: await atItsAddress(name), value: "k3y" },
-      ],
-      oauth: {
-        ...memoryOAuth(),
-        store: {
-          getClientInformation: () => Promise.resolve(undefined),
-          getTokens: async (name: string) => ({
-            origin: await atItsAddress(name),
-            value: { access_token: "t0ken", token_type: "Bearer" },
-          }),
-        } as never,
-      },
-    },
+    apps,
   });
   // Kept on this computer alone until one of its connections has worked.
   const isShared = [own.standing, ...Object.values(further)].some(
@@ -197,7 +199,7 @@ async function setUp({ further, own, slug }: Setting) {
     const record = STANDINGS[standing];
     if (record !== undefined) {
       const manifestHash = valueOf(await loadApp(name)).manifestHash;
-      await getWorkspaceConfig().apps.connections.change(
+      await apps.connections.change(
         name,
         () =>
           ({
@@ -454,6 +456,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  apps = createMemoryAppsConfig();
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   resetServedAppCatalog();
   await forgetApps();
@@ -532,7 +535,8 @@ it("tries a signed-in server that did not answer again before asking for a sign-
     `"To connect its tools again: \`instrument app test plotwise\`."`,
   );
   const config = getWorkspaceConfig();
-  setWorkspaceConfig({ ...config, apps: { ...config.apps, oauth: undefined } });
+  apps = { ...config.apps, oauth: undefined };
+  setWorkspaceConfig({ ...config, apps });
   expect(await lastLine()).toMatchInlineSnapshot(
     `"Signed in there, do the work there. Only where the site is signed out or can't do the job: connect_app with "plotwise"; the user signs in."`,
   );

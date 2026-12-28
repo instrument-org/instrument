@@ -59,7 +59,7 @@
         "src/lib/apps/elsewhere.ts": 1,
         "src/lib/apps/events.test.ts": 9,
         "src/lib/apps/git-sign-in.test.ts": 5,
-        "src/lib/apps/mac-app.test.ts": 8,
+        "src/lib/apps/mac-app.test.ts": 4,
         "src/lib/apps/mcp/oauth-flow.test.ts": 24,
         "src/lib/apps/mcp/oauth-flow.ts": 2,
         "src/lib/apps/mcp/tool-auth.test.ts": 7,
@@ -106,7 +106,6 @@
         "src/lib/chat-settings.ts": 2,
         "src/lib/chat/act-on-tabs.ts": 1,
         "src/lib/chat/activity.ts": 3,
-        "src/lib/chat/asks.test.ts": 2,
         "src/lib/chat/chat-list-file.test.ts": 3,
         "src/lib/chat/chat-page-tabs.ts": 1,
         "src/lib/chat/chats.test.ts": 6,
@@ -187,7 +186,6 @@
         "src/lib/native-sandbox/native-sandbox.test.ts": 2,
         "src/lib/permissions/chat-rules.test.ts": 3,
         "src/lib/permissions/cloud-folders.test.ts": 3,
-        "src/lib/permissions/macos.ts": 2,
         "src/lib/permissions/permissions-file.test.ts": 1,
         "src/lib/printing/prepare.ts": 2,
         "src/lib/printing/print-job.test.ts": 2,
@@ -291,7 +289,7 @@
         "src/rpc/routes/message-run-on.test.ts": 1,
         "src/rpc/routes/message-sent-from-draft.test.ts": 2,
         "src/rpc/routes/models.test.ts": 1,
-        "src/rpc/routes/permissions.test.ts": 7,
+        "src/rpc/routes/permissions.test.ts": 5,
         "src/rpc/routes/printing.test.ts": 1,
         "src/rpc/routes/projects.test.ts": 1,
         "src/rpc/routes/provider-config.test.ts": 1,
@@ -586,6 +584,9 @@
             },
             "src/lib/pdf-pages/pdf-pages.ts": {
               "setPdfWorker": "How this process starts the worker the module runs."
+            },
+            "src/lib/permissions/macos-access.ts": {
+              "installMacosAccess": "How this process asks macOS about its permissions, whichever command meets them."
             },
             "src/lib/permissions/macos.ts": {
               "setMacosForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."

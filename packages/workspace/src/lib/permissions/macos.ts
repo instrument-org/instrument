@@ -10,9 +10,9 @@ import { DefenseInDepthBox } from "just-bash";
 import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import { scriptedApps } from "../mac-apps/bundled-apps";
-import { getWorkspaceConfig } from "../workspace-config";
 import { isOtherAppsContainer } from "./account-can-write";
 import { type MacApp } from "./apps";
+import { macosAccess } from "./macos-access";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 
 /**
@@ -93,7 +93,7 @@ export function setMacosForwarder(next: NonNullable<typeof forward>): void {
  * be told (off macOS, a build without the Mac module).
  */
 async function promptOnScreen(): Promise<boolean> {
-  const check = getWorkspaceConfig().macosPromptOnScreen;
+  const check = macosAccess().macosPromptOnScreen;
   return check === undefined ? false : check().catch(() => false);
 }
 
@@ -411,7 +411,7 @@ export async function macAppStatus(
     request = false,
   }: { automation?: true; request?: boolean } = {},
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
-  const access = getWorkspaceConfig().macAppAccess;
+  const access = macosAccess().macAppAccess;
   if (access === undefined || !reachedByPermission(app)) {
     return "unknown";
   }

@@ -6,7 +6,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
-import { getWorkspaceConfig } from "../workspace-config";
 import {
   lookAsTheApp,
   macAppStatus,
@@ -17,6 +16,7 @@ import {
   watchForMacosAsking,
   watchMacosPrompt,
 } from "./macos";
+import { installMacosAccess } from "./macos-access";
 
 // The folders macOS refuses the app, which no fixture can make.
 const refused = vi.hoisted(() => new Set<string>());
@@ -25,19 +25,9 @@ vi.mock(import("../chat/folder-look"), () => ({
     Promise.resolve(refused.has(folder) ? "system" : "open"),
 }));
 
-vi.mock(import("../workspace-config"), () => ({
-  getWorkspaceConfig: vi.fn(),
-}));
-
-/** A config with only the Mac keys these read. */
-function macConfig(config: {
-  macAppAccess?: () => Promise<"allowed" | "denied" | "unknown">;
-  macosPromptOnScreen?: () => Promise<boolean>;
-}) {
-  // `as`: a config with the keys this reads, not a whole one.
-  vi.mocked(getWorkspaceConfig).mockReturnValue(
-    config as unknown as ReturnType<typeof getWorkspaceConfig>,
-  );
+/** Has this test ask macOS with `access`. */
+function macosAnswers(access: Parameters<typeof installMacosAccess>[0]) {
+  onTestFinished(installMacosAccess(access));
 }
 
 /** What `promise` settled to within `ms`, or "pending". */
@@ -47,7 +37,7 @@ const within = <T>(promise: Promise<T>, ms: number) =>
 describe("watchMacosPrompt", () => {
   it("raises nothing for a slow look while no prompt is on screen", async () => {
     const onScreen = vi.fn(() => Promise.resolve(false));
-    macConfig({ macosPromptOnScreen: onScreen });
+    macosAnswers({ macosPromptOnScreen: onScreen });
     const onAsking = vi.fn(() => Promise.resolve());
 
     // Past the first look at the window list, 250ms in.
@@ -57,7 +47,7 @@ describe("watchMacosPrompt", () => {
   });
 
   it("says macOS is asking once its prompt shows while the look waits", async () => {
-    macConfig({ macosPromptOnScreen: () => Promise.resolve(true) });
+    macosAnswers({ macosPromptOnScreen: () => Promise.resolve(true) });
     const onAsking = vi.fn(() => Promise.resolve());
 
     expect(await watchMacosPrompt(new Promise(() => {}), onAsking)).toBe(true);
@@ -66,7 +56,7 @@ describe("watchMacosPrompt", () => {
 
   it("asks nothing of the window list for a look that answers at once", async () => {
     const onScreen = vi.fn(() => Promise.resolve(true));
-    macConfig({ macosPromptOnScreen: onScreen });
+    macosAnswers({ macosPromptOnScreen: onScreen });
 
     expect(await watchMacosPrompt(Promise.resolve(), vi.fn())).toBe(false);
     expect(onScreen).not.toHaveBeenCalled();
@@ -75,7 +65,7 @@ describe("watchMacosPrompt", () => {
 
 describe("macAppStatus", () => {
   it("reads a check macOS holds back as its prompt being up, when the prompt is on screen", async () => {
-    macConfig({
+    macosAnswers({
       // macOS holds the check while its prompt for the app is up.
       macAppAccess: () => new Promise(() => {}),
       macosPromptOnScreen: () => Promise.resolve(true),
@@ -88,7 +78,7 @@ describe("macAppStatus", () => {
 
   it("does not read a slow check as asking with no prompt on screen", async () => {
     const onScreen = vi.fn(() => Promise.resolve(false));
-    macConfig({
+    macosAnswers({
       macAppAccess: () => new Promise(() => {}),
       macosPromptOnScreen: onScreen,
     });
@@ -106,9 +96,9 @@ describe("macAppStatus", () => {
   // answer last seen for one never stands for the other.
   it("keeps the last answer about Automation apart from the app's data", async () => {
     const photos = { bundleId: "com.apple.Photos", name: "Photos" };
-    macConfig({ macAppAccess: () => Promise.resolve("denied") });
+    macosAnswers({ macAppAccess: () => Promise.resolve("denied") });
     expect(await macAppStatus(photos, { automation: true })).toBe("denied");
-    macConfig({ macAppAccess: () => Promise.resolve("unknown") });
+    macosAnswers({ macAppAccess: () => Promise.resolve("unknown") });
     expect(await macAppStatus(photos)).toBe("unknown");
     expect(await macAppStatus(photos, { automation: true })).toBe("denied");
   });

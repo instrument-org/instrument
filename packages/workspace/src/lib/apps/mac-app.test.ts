@@ -9,6 +9,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -25,6 +26,7 @@ import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { publisher } from "../../rpc/publisher";
 import { lookAgainAtMacApps, noteMacAppAnswer } from "../permissions/macos";
+import { installMacosAccess } from "../permissions/macos-access";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
@@ -78,7 +80,7 @@ afterEach(() => {
 async function chatWith(
   name: string,
   server: string,
-  more: Partial<ReturnType<typeof getWorkspaceConfig>> = {},
+  access: Parameters<typeof installMacosAccess>[0] = {},
 ) {
   const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
   setWorkspaceConfig({
@@ -86,8 +88,8 @@ async function chatWith(
     // The stand-in answers for the helper, which is only named here.
     macHelperBinPath: AbsolutePathSchema.parse("/app/bin/instrument-mac"),
     macAppsServer: standIn.launch,
-    ...more,
   });
+  onTestFinished(installMacosAccess(access));
   await mkdir(chatDir(chatId), { recursive: true });
   await mkdir(workDir(chatId), { recursive: true });
   await connectMacApp(server);
@@ -592,10 +594,9 @@ describe("a Mac app's connection as macOS says", () => {
   async function macosSays(
     answer: "allowed" | "denied" | "not-asked" | "unknown",
   ) {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      macAppAccess: () => Promise.resolve(answer),
-    });
+    onTestFinished(
+      installMacosAccess({ macAppAccess: () => Promise.resolve(answer) }),
+    );
     await lookAgainAtMacApps();
   }
 
@@ -637,10 +638,11 @@ describe("a Mac app's connection as macOS says", () => {
     try {
       await lookAgainAtBundledMacApps();
       expect(reads).not.toHaveBeenCalled();
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        macAppAccess: () => Promise.resolve("not-asked"),
-      });
+      onTestFinished(
+        installMacosAccess({
+          macAppAccess: () => Promise.resolve("not-asked"),
+        }),
+      );
       await lookAgainAtBundledMacApps();
       expect(reads).toHaveBeenCalledOnce();
     } finally {

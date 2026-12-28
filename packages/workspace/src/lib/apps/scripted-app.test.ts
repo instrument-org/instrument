@@ -26,6 +26,7 @@ import { openPermissionAsks } from "../chat/asks";
 import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { noteMacAppAnswer } from "../permissions/macos";
+import { installMacosAccess } from "../permissions/macos-access";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { workDir } from "../work-dir";
@@ -197,15 +198,15 @@ describe("a Mac app the directory has scripts for", () => {
    */
   async function chatNamed(
     name: string,
-    more: Partial<ReturnType<typeof getWorkspaceConfig>> = {},
+    access: Parameters<typeof installMacosAccess>[0] = {},
   ) {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
     const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       macAppsServer: standIn.launch,
-      ...more,
     });
+    onTestFinished(installMacosAccess(access));
     await mkdir(chatDir(chatId), { recursive: true });
     await mkdir(workDir(chatId), { recursive: true });
     const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();

@@ -49,6 +49,7 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type PermissionDecision } from "../../schemas/ask";
 import { chatDenials } from "../../lib/permissions/denials";
 import { locationLevel } from "../../lib/permissions/location";
+import { installMacosAccess } from "../../lib/permissions/macos-access";
 import {
   type AdminRun,
   setAdminRunner,
@@ -944,10 +945,11 @@ describe("permissions.answer", () => {
 
     /** Whether macOS's prompt is on screen, as the window list would say. */
     const promptShown = (onScreen: boolean) => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        macosPromptOnScreen: () => Promise.resolve(onScreen),
-      });
+      onTestFinished(
+        installMacosAccess({
+          macosPromptOnScreen: () => Promise.resolve(onScreen),
+        }),
+      );
     };
 
     it("says macOS is asking while its prompt is up, then settles on the answer", async () => {

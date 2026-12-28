@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -23,7 +23,7 @@ import { ruleRefusal } from "../permissions/rules-fs";
 import { rulesFor } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { watchForMacosAsking } from "../permissions/macos";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { installMacosAccess } from "../permissions/macos-access";
 
 const settings = {
   apps: [],
@@ -162,10 +162,7 @@ it("puts up no card for macOS asking once the command that looks is stopped", as
     stopped.abort();
     return Promise.resolve(true);
   });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    macosPromptOnScreen: promptOnScreen,
-  });
+  onTestFinished(installMacosAccess({ macosPromptOnScreen: promptOnScreen }));
   const stop = watchForMacosAsking(
     { chatId, sessionId: StoreId.newSessionId() },
     "/Users/mac-user/Downloads",

@@ -21,6 +21,7 @@ import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { ForkKnifeIcon } from "@phosphor-icons/react/ForkKnife";
 import { GameControllerIcon } from "@phosphor-icons/react/GameController";
 import { HandshakeIcon } from "@phosphor-icons/react/Handshake";
+import { HeartbeatIcon } from "@phosphor-icons/react/Heartbeat";
 import { HouseIcon } from "@phosphor-icons/react/House";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { LightningIcon } from "@phosphor-icons/react/Lightning";
@@ -385,6 +386,7 @@ const CATEGORY_LOOK: Record<
   files: { color: "#0284c7", Glyph: FolderSimpleIcon },
   food: { color: "#ea580c", Glyph: ForkKnifeIcon },
   games: { color: "#4f46e5", Glyph: GameControllerIcon },
+  health: { color: "#dc2626", Glyph: HeartbeatIcon },
   home: { color: "#0d9488", Glyph: HouseIcon },
   life: { color: "#c026d3", Glyph: ConfettiIcon },
   mail: { color: "#2563eb", Glyph: EnvelopeSimpleIcon },

@@ -22,6 +22,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useStore } from "jotai";
 import { unique } from "radashi";
 import { useRef, useState } from "react";
 
@@ -36,6 +37,7 @@ import {
   type ClosingWhat,
   stopQuestionCopy,
 } from "./close-stops";
+import { windowTabsAtom } from "./window-tabs";
 
 /** The tabs agents are on now, by the chat. */
 const inUseOptions = () =>
@@ -66,6 +68,7 @@ interface Asking {
  */
 export function useStopBeforeClosing() {
   const queryClient = useQueryClient();
+  const store = useStore();
   // Kept read while the window is up, so a close finds it as it stands.
   useQuery(inUseOptions());
   const asking = useRef<Asking>(undefined);
@@ -147,6 +150,7 @@ export function useStopBeforeClosing() {
       tabs,
       listed,
       queryClient.getQueryData(inUseOptions().queryKey),
+      store.get(windowTabsAtom).tabs,
     ).filter(({ chat }) => !own.some((each) => each.id === chat.id));
     const chats = [...own, ...byPage.map(({ chat }) => chat)];
     if (chats.length === 0) {

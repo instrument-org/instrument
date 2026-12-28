@@ -1909,13 +1909,13 @@ export function createAgentBrowserCommand({
         : []),
     ].filter((note) => note !== undefined);
     for (const note of notes) {
-      // A script reads the command's own output; the note waits for the
-      // end of the bash call.
-      if (isScriptCall()) {
-        currentBrowserFollowUp()?.noteNews(note);
-        continue;
+      // For the end of the bash call, when the call's output does not show
+      // it, as when the command's output went to /dev/null or to `cut`.
+      currentBrowserFollowUp()?.noteNews(scrub(note));
+      // A script reads the command's own output, so the note stays out of it.
+      if (!isScriptCall()) {
+        stdout = `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${note}`;
       }
-      stdout = `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${note}`;
     }
 
     const output = {

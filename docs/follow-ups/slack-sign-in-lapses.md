@@ -1,6 +1,6 @@
 # Why Slack's MCP sign-in lapses within a day
 
-**Status:** open · **Check after:** 2026-12-27 · **Last checked:** 2026-12-26
+**Status:** resolved 2026-12-27: Slack granted a refresh through our API · **Last checked:** 2026-12-27
 
 ## What we're waiting to learn
 
@@ -49,3 +49,9 @@ Slack's token endpoint judges the refresh token before the client: a made-up ref
 The first real sign-in was redeemed through our API that morning, so its first renewal comes due that night, the next time the app uses Slack after 12 hours.
 
 One refresh past 12 hours that Slack grants closes this file.
+
+## Result
+
+On December 27 at 17:26 UTC, the production API recorded one Slack `refresh_token` exchange with `outcome: tokens`, more than 12 hours after the sign-in recorded above. A Slack read also succeeded on macOS. The event does not identify the computer or link the renewal to a particular sign-in.
+
+Slack refused two earlier attempts on December 26 with `invalid_refresh_token`, not `bad_client_secret`. Neither refusal recurred on December 27 by the time of the check. The grant confirms that routing refreshes through the API (`b6363d53b4`) lets Slack authenticate the client and issue new tokens. It does not explain the two earlier refusals.

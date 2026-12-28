@@ -147,7 +147,7 @@ function isSettled(draft: Draft) {
  *
  * While `open`, it shows one question at a time, as tall as that question
  * needs, with where it is among several ("2 of 4") and a way back and forward
- * beside the buttons under it. A click on a choice of a question of one answer
+ * at its top right. A click on a choice of a question of one answer
  * is that answer: the pick shows for a moment, then the card slides on to the
  * next question still waiting. Once none is, a card of several lists every
  * answer to go back to or send, and a card of one sends. A question of several
@@ -458,7 +458,7 @@ export function QuestionCard({
 
   return (
     <ChatBox
-      className="group/question @container/question short:py-2"
+      className="group/question relative @container/question short:py-2"
       data-pointer-resting={isPointerResting || undefined}
       data-showing-pick={isShowingPick || undefined}
       isWide={isWide}
@@ -484,7 +484,8 @@ export function QuestionCard({
           )}
         >
           <ChatBoxHead
-            end={place}
+            className={isSeveral ? "pr-22" : undefined}
+            end={isSeveral ? undefined : place}
             icon={<QuestionIcon />}
             title={
               <p>{isReview ? "Review your answers" : question?.question}</p>
@@ -530,48 +531,46 @@ export function QuestionCard({
         </div>
       </div>
 
+      {/* Over the header's right end, level with the title's first line, and
+          outside what slides, so it holds still as one question replaces
+          another. */}
+      {isSeveral ? (
+        <div className="absolute top-2.5 right-1.25 flex items-center gap-0.5 text-xs text-faint-foreground tabular-nums short:top-1.5">
+          <Button
+            aria-label="Previous question"
+            className="size-6"
+            disabled={step === 0 || isShowingPick}
+            onClick={() => {
+              goTo(step - 1);
+            }}
+            size="icon"
+            variant="ghost-muted"
+          >
+            <CaretLeftIcon className="size-3.5" />
+          </Button>
+          {isReview ? null : (
+            <span>{`${String(step + 1)} of ${String(questions.length)}`}</span>
+          )}
+          <Button
+            aria-label="Next question"
+            className="size-6"
+            disabled={step === lastStep || isShowingPick}
+            onClick={() => {
+              goTo(step + 1);
+            }}
+            size="icon"
+            variant="ghost-muted"
+          >
+            <CaretRightIcon className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
+
       <ChatBoxActions
         className="short:mt-1"
         start={
           <div className="flex items-center gap-1.5 text-xs text-faint-foreground tabular-nums">
-            {/* Down here because the card grows upward from the reply box:
-                the arrows stay under the pointer as questions of different
-                heights go by. */}
-            {isSeveral ? (
-              <span className="-ml-1.5 flex items-center gap-0.5">
-                <Button
-                  aria-label="Previous question"
-                  className="size-6"
-                  disabled={step === 0 || isShowingPick}
-                  onClick={() => {
-                    goTo(step - 1);
-                  }}
-                  size="icon"
-                  variant="ghost-muted"
-                >
-                  <CaretLeftIcon className="size-3.5" />
-                </Button>
-                {isReview ? null : (
-                  <span>
-                    {`${String(step + 1)} of ${String(questions.length)}`}
-                  </span>
-                )}
-                {isReview ? null : (
-                  <Button
-                    aria-label="Next question"
-                    className="size-6"
-                    disabled={step === lastStep || isShowingPick}
-                    onClick={() => {
-                      goTo(step + 1);
-                    }}
-                    size="icon"
-                    variant="ghost-muted"
-                  >
-                    <CaretRightIcon className="size-3.5" />
-                  </Button>
-                )}
-              </span>
-            ) : null}
+            {isSeveral && place !== undefined ? <span>{place}</span> : null}
             {question?.multiSelect && pickedCount > 0 ? (
               <span>{`${String(pickedCount)} picked`}</span>
             ) : null}

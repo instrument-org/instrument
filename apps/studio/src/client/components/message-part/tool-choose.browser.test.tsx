@@ -38,7 +38,7 @@ const slid = async (container: HTMLElement) => {
   );
 };
 
-it("fits the card to the question on show, with the arrows staying where they were", async () => {
+it("fits the card to the question on show, with the arrows level with its title", async () => {
   // Sitting on the reply box, as the card does in a chat, it grows upward.
   const screen = await renderInBrowser(
     <div
@@ -58,7 +58,10 @@ it("fits the card to the question on show, with the arrows staying where they we
   const height = () =>
     screen.container.querySelector(".chat-box")!.getBoundingClientRect().height;
   const short = height();
-  const nextTop = next.element().getBoundingClientRect().top;
+  const middle = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
 
   await screen
     .getByRole("textbox", { name: "Your own answer" })
@@ -67,13 +70,14 @@ it("fits the card to the question on show, with the arrows staying where they we
   expect(typed).toBeGreaterThan(short);
 
   await next.click();
-  // Still while the card slides, not only once it has.
-  expect(next.element().getBoundingClientRect().top).toBeCloseTo(nextTop, 0);
   await next.click();
   await expect.element(screen.getByText("Any pets?")).toBeVisible();
   await slid(screen.container);
   expect(height()).toBeLessThan(short);
-  expect(next.element().getBoundingClientRect().top).toBe(nextTop);
+  expect(middle(next.element())).toBeCloseTo(
+    middle(screen.getByText("Any pets?").element()),
+    0,
+  );
 
   await previous.click();
   await previous.click();

@@ -1,8 +1,8 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type RunUnderWay } from "./scheduler";
 
-/** The run time each chat's scheduled run under way on this computer is for, by its chat. */
-const underWay = new Map<ChatId, number | undefined>();
+/** Each chat's scheduled run under way on this computer, by its chat. */
+const underWay = new Map<ChatId, RunUnderWay>();
 
 /** Told each time a run begins or is over. */
 const listeners = new Set<() => void>();
@@ -14,8 +14,9 @@ function changed(): void {
 }
 
 /** Notes a run under way; answers what notes that it is over. */
-export function noteRunUnderWay({ chatId, due }: RunUnderWay): () => void {
-  underWay.set(chatId, due);
+export function noteRunUnderWay(run: RunUnderWay): () => void {
+  const { chatId } = run;
+  underWay.set(chatId, run);
   changed();
   return () => {
     underWay.delete(chatId);
@@ -25,10 +26,7 @@ export function noteRunUnderWay({ chatId, due }: RunUnderWay): () => void {
 
 /** The scheduled runs under way on this computer. */
 export function runsUnderWay(): RunUnderWay[] {
-  return [...underWay].map(([chatId, due]) => ({
-    chatId,
-    ...(due === undefined ? {} : { due }),
-  }));
+  return [...underWay.values()];
 }
 
 /** Whether a scheduled run of the chat is under way on this computer. */

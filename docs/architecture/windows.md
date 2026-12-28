@@ -1,6 +1,6 @@
 # Windows
 
-A person can have any number of app windows open on one workspace. They are full windows of the same app, each with a strip of tabs across its bar, and everything behind them (the workspace, the chats, the agents, the RPC routes) is one process they all talk to. Each window is its own `BrowserWindow` with its own renderer, Jotai store and React Query cache. For why they are separate renderers rather than one renderer drawing into several native windows, and why a chat can be open in two of them, see the [decision](../decisions/2026-11-03-windows-are-separate-renderers.md).
+A person can have any number of app windows open on one workspace. They are full windows of the same app, each with a strip of tabs across its bar, and all of them share the same two processes behind them: main, which owns the windows, the browser and the system, and the workspace's host process, which runs the chats and the agents ([workspace-host.md](workspace-host.md)). A window has a connection to each. Each window is its own `BrowserWindow` with its own renderer, Jotai store and React Query cache. For why they are separate renderers rather than one renderer drawing into several native windows, and why a chat can be open in two of them, see the [decision](../decisions/2026-11-03-windows-are-separate-renderers.md).
 
 ## Which window is which
 

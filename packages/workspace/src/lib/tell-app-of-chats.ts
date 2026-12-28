@@ -10,7 +10,10 @@ import { chatById, chatIsWorking } from "./chat/chats";
 import { latestTurnReplies, latestTurnText } from "./chat/notification-text";
 import { openAsks } from "./chat/open-asks";
 import { settleIsNews } from "./chat/settle-is-news";
-import { endsTurnAskedByPhone } from "./chat/turns-elsewhere";
+import {
+  cutOffTurnAskedByPhone,
+  endsTurnAskedByPhone,
+} from "./chat/turns-elsewhere";
 import { ChatReads } from "./chat-reads";
 import { createWriteQueue } from "./create-write-queue";
 import { settleDraftsAfterTurn } from "./drafts/under-way";
@@ -172,10 +175,14 @@ async function tellCutOff(
   chatId: ChatId,
   turn: { at: Date; scheduledRun: boolean },
 ): Promise<void> {
-  const chat = await readOr(chatId, chatById(workspace, chatId), undefined);
+  const [askedByPhone, chat] = await Promise.all([
+    readOr(chatId, cutOffTurnAskedByPhone(chatId), false),
+    readOr(chatId, chatById(workspace, chatId), undefined),
+  ]);
   if (chat) {
     tellAppOnceListening({
       ...turn,
+      askedByPhone,
       chatId,
       title: chat.title,
       type: "turnCutOff",

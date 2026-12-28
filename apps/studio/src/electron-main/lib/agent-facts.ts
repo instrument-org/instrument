@@ -80,6 +80,11 @@ export function endAgentWork(): KnownFacts {
   return was;
 }
 
+/** How many chats the workspace last said were at work; none while no run of the host process is up. */
+export function chatsAtWorkCount(): number {
+  return known.atWork.chats.length;
+}
+
 /** Whether a scheduled run of the chat is under way on this computer. */
 export function isScheduledRunUnderWay(chatId: ChatId): boolean {
   return known.schedules.underWay.some((run) => run.chatId === chatId);

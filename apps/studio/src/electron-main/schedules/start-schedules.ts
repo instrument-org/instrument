@@ -61,11 +61,11 @@ const cutOff = new Map<ChatId, RunUnderWay>();
  * Starts this computer's scheduled chats in each run of the workspace's
  * host process, and answers the reader of what the workspace says of them:
  * it has the scheduler of the host's next run take up a run the last one
- * ended with; tells the person of a run that could not start or stalled after every nudge;
- * lists the chat of a run that ended waiting on them in the sidebar; and
- * notes whether the workspace has a scheduled chat, which the app runs in
- * the background for (`noteScheduledChats`). Tells the scheduler when the
- * computer wakes.
+ * ended with; tells the person of a run that could not start, or that
+ * stopped short and is nudged no more; lists the chat of a run that ended
+ * waiting on them in the sidebar; and notes whether the workspace has a
+ * scheduled chat, which the app runs in the background for
+ * (`noteScheduledChats`). Tells the scheduler when the computer wakes.
  */
 export function startSchedules({
   deviceId,

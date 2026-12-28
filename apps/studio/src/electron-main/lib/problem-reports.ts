@@ -39,7 +39,11 @@ import {
 } from "@instrument-org/shared/exceptions";
 import { type Action } from "@instrument-org/workspace/actions";
 import { connectedAccountsIn } from "@instrument-org/workspace/apps";
+import { memoryTextsIn } from "@instrument-org/workspace/files";
 import { type ChatId } from "@instrument-org/workspace/schemas";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
+import ms from "ms";
+import { sleep } from "radashi";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -47,9 +51,12 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
-import { workspaceMachineDir } from "./get-workspace-folder";
+import {
+  getWorkspaceFolder,
+  workspaceMachineDir,
+} from "./get-workspace-folder";
 import { mainDevicesFolder } from "./main-place";
-import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
+import { isWorkspaceNotStarted, startedHost } from "./workspace-host-client";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
@@ -87,6 +94,34 @@ const LOG_TAIL_LINES = 30;
 
 /** How much of the log's end is read to find those lines. */
 const LOG_TAIL_BYTES = 16 * 1024;
+
+/**
+ * How long a report waits on what one of its parts asks the workspace, or
+ * reads from its folder, before it goes without that part.
+ */
+const REPORT_PART_MS = ms("5 seconds");
+
+/**
+ * Asks the workspace for a part of a report. Nothing where no run answers,
+ * as before setup places a workspace or while chats are stopped, and where
+ * the one asked is up and has not answered within `REPORT_PART_MS`. A run
+ * still starting is waited for first: the supervisor bounds that wait.
+ */
+async function askForReport<T>(
+  ask: (host: HostClient, signal: AbortSignal) => Promise<T>,
+): Promise<T | undefined> {
+  let signal: AbortSignal | undefined;
+  try {
+    const { client } = await startedHost();
+    signal = AbortSignal.timeout(REPORT_PART_MS);
+    return await ask(client, signal);
+  } catch (error) {
+    if (isWorkspaceNotStarted(error) || signal?.aborted) {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 /** A problem as it is met, before it is counted among the ones waiting. */
 type NewProblem = Omit<PendingProblem, "count" | "firstAt">;
@@ -658,18 +693,13 @@ async function reportKnownValues({
   } catch {
     // No user record for this process's uid, as in some containers.
   }
-  let chats: string[] | undefined;
-  try {
-    const { activity } = hostClient().internal;
+  const chats = await askForReport(async ({ internal }, signal) => {
     const [listed, deleted] = await Promise.all([
-      activity.chatIds(),
-      activity.deletedChats(),
+      internal.activity.chatIds(undefined, { signal }),
+      internal.activity.deletedChats(undefined, { signal }),
     ]);
-    chats = [...listed, ...deleted];
-  } catch {
-    // No workspace open yet, as on a report from setup, or none answering:
-    // chats stopped, or a run of the host process ended mid-report.
-  }
+    return [...listed, ...deleted];
+  }).catch(() => undefined);
   return {
     ...extra,
     ...(chats ? { chatIds: chats } : { chatIdsUnread: true }),
@@ -977,7 +1007,7 @@ export async function describeFeedback(
       .map(withProblemBreadcrumbs),
     known: await reportKnownValues({
       accounts,
-      memories: memories.map(({ name, text }) => ({ name, text })),
+      memories,
       people,
     }),
     logLines: logLinesSince(
@@ -989,63 +1019,59 @@ export async function describeFeedback(
 }
 
 /**
- * The workspace's memories, for the redactor to take out; none before setup
- * places a workspace, or while chats are stopped, when a report is most
- * likely about that.
+ * The workspace's memories, for the redactor to take out, since an error's
+ * details in the log can repeat a prompt that has them. Read from their
+ * files, as chats may be stopped, when a report is most likely about that.
+ * None before setup places a workspace, or where the folder can't be read in
+ * time.
  */
-async function memoriesOfFeedback() {
+async function memoriesOfFeedback(): Promise<{ name: string; text: string }[]> {
   try {
-    return await hostClient().internal.activity.memories();
-  } catch (error) {
-    if (isWorkspaceNotStarted(error)) {
-      return [];
-    }
-    throw error;
+    const memories = await Promise.race([
+      memoryTextsIn(getWorkspaceFolder()),
+      sleep(REPORT_PART_MS),
+    ]);
+    return memories ?? [];
+  } catch {
+    return [];
   }
 }
 
 /**
  * Where feedback finds the chat it is about; none while no run of the
- * workspace answers, as while chats are stopped, when the rest of the
- * report still goes.
+ * workspace answers (`askForReport`), when the rest of the report still
+ * goes.
  */
-async function chatOfFeedback(chatId: ChatId) {
-  try {
-    const host = hostClient().internal;
-    return {
-      dir: await host.activity.chatDir({ chatId }),
-      id: chatId,
-      sessions: await host.activity.chatSessions({ chatId }),
-      startedWith: await host.chatInfo.chatStartedWithApp({ chatId }),
-    };
-  } catch (error) {
-    if (isWorkspaceNotStarted(error)) {
-      return undefined;
-    }
-    throw error;
-  }
+function chatOfFeedback(chatId: ChatId) {
+  return askForReport(async ({ internal }, signal) => ({
+    dir: await internal.activity.chatDir({ chatId }, { signal }),
+    id: chatId,
+    sessions: await internal.activity.chatSessions({ chatId }, { signal }),
+    startedWith: await internal.chatInfo.chatStartedWithApp(
+      { chatId },
+      { signal },
+    ),
+  }));
 }
 
-/** The model a chat runs on; none for a chat with no model set, or before a workspace runs. */
-async function chatModelOf(
+/** The model a chat runs on; none for a chat with no model set, or while no workspace answers. */
+function chatModelOf(
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
-  try {
-    return await hostClient().internal.chatInfo.chatModelURI({ chatId });
-  } catch {
-    return undefined;
-  }
+  return askForReport(({ internal }, signal) =>
+    internal.chatInfo.chatModelURI({ chatId }, { signal }),
+  ).catch(() => undefined);
 }
 
-/** What the person did in the app in the last `FEEDBACK_ACTIONS_MS`, oldest first; none before a workspace runs. */
+/** What the person did in the app in the last `FEEDBACK_ACTIONS_MS`, oldest first; none while no workspace answers. */
 async function recentActions(): Promise<Action[]> {
-  try {
-    return await hostClient().internal.activity.readActions({
-      since: Date.now() - FEEDBACK_ACTIONS_MS,
-    });
-  } catch {
-    return [];
-  }
+  const actions = await askForReport(({ internal }, signal) =>
+    internal.activity.readActions(
+      { since: Date.now() - FEEDBACK_ACTIONS_MS },
+      { signal },
+    ),
+  ).catch(() => undefined);
+  return actions ?? [];
 }
 
 /** The accounts the host last named for the workspace's apps, this launch. */
@@ -1055,27 +1081,24 @@ let lastNamedAppAccounts: string[] = [];
  * The accounts the workspace's apps are named with, on this computer and the
  * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
- * While no run of the host answers, as before setup places a workspace or
- * while chats are stopped, the ones it last named and those read from the
- * workspace's files on this computer (`connectedAccountsIn`). A run still starting is waited for, as the
- * chats' ids are (`reportKnownValues`): the supervisor bounds that wait.
+ * While no run of the host answers (`askForReport`), the ones it last named
+ * and those read from the workspace's files on this computer
+ * (`connectedAccountsIn`).
  */
 async function appAccounts(): Promise<{
   names: string[];
   people: { email: string }[];
 }> {
-  let accounts: string[];
-  try {
-    accounts = await hostClient().internal.appConnections.namedAppAccounts();
-    lastNamedAppAccounts = accounts;
-  } catch {
-    accounts = [
-      ...new Set([
-        ...lastNamedAppAccounts,
-        ...(await connectedAccountsIn(workspaceMachineDir())),
-      ]),
-    ];
-  }
+  const named = await askForReport(({ internal }, signal) =>
+    internal.appConnections.namedAppAccounts(undefined, { signal }),
+  ).catch(() => undefined);
+  lastNamedAppAccounts = named ?? lastNamedAppAccounts;
+  const accounts = named ?? [
+    ...new Set([
+      ...lastNamedAppAccounts,
+      ...(await connectedAccountsIn(workspaceMachineDir())),
+    ]),
+  ];
   return {
     names: accounts.filter((account) => !account.includes("@")),
     people: accounts

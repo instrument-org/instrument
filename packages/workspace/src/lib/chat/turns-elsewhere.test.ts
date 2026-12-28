@@ -41,6 +41,7 @@ import {
   askTurnAgain,
   askTurnElsewhere,
   askTurnStopElsewhere,
+  cutOffTurnAskedByPhone,
   endsTurnAskedByPhone,
   giveUpTurnAsks,
   runAskedTurnHere,
@@ -353,6 +354,26 @@ describe("a turn asked of this computer", () => {
     await askerRuns("ios");
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(true);
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
+  });
+
+  it("is a phone's as it is found cut off, and one begun by a message sent here is not", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    await askerRuns("ios");
+    const begin = async (after: StoreId.Message) => {
+      const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+        after,
+      });
+      if (began.isErr()) throw began.error;
+    };
+    await begin(await notesFor(chat.chatId, chat.sessionId, ask));
+    expect(await cutOffTurnAskedByPhone(chat.chatId)).toBe(true);
+    // Nor is its chat's next settling the phone's.
+    expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
+
+    await begin(await chatWithMessageIn(chat));
+    expect(await cutOffTurnAskedByPhone(chat.chatId)).toBe(false);
   });
 
   it.runIf(process.platform === "darwin")(

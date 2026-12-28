@@ -277,6 +277,22 @@ export function hostClientNow(): HostClient {
 }
 
 /**
+ * The run of the workspace to put questions to, waiting for one to start as
+ * a call through `hostClient()` does, for a caller that limits how long the
+ * answers may take and not that wait. In an object, since awaiting an oRPC
+ * client looks for a `then` on it.
+ */
+export async function startedHost(): Promise<{ client: HostClient }> {
+  if (!hostStartedOnce && !hostExpected) {
+    throw new WorkspaceNotStartedError();
+  }
+  const run = await whenRun("started", {
+    waitMs: hostStartedOnce ? HOST_RUN_WAIT_MS : undefined,
+  });
+  return { client: clientOfOneRun(run) };
+}
+
+/**
  * The host's control group (`internal.control`): starting the workspace and
  * its boot migrations, which answer from before the workspace has started.
  * A call that needs the running workspace before then throws

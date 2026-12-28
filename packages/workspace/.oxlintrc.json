@@ -125,7 +125,7 @@
         // copies in the work folder.
         "src/lib/chat/file-version-history.ts",
         "src/lib/skills.ts",
-        "src/lib/memory/store.ts",
+        "src/lib/memory/memory-files.ts",
         "src/lib/shell-commands/unsandboxed-uutils-operand.ts"
       ],
       "rules": {

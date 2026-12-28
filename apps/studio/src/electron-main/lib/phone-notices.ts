@@ -35,14 +35,14 @@ const KEPT_NOTICES = 50;
 export type PhoneNotice = {
   body: string;
   chat: ChatId;
-  /** Whether a turn ended or the chat waits on the person. */
+  /** Whether a turn ended, or the chat waits on the person or was cut off. */
   kind: "done" | "needs-you";
   title: string;
 };
 
 /** What a chat's news says of the person having seen it. */
 export type ChatStanding = {
-  /** Whether the question a `needs-you` notice asks is still open. */
+  /** Whether what a `needs-you` notice tells of still needs the person: its question is open, or its turn was cut off and nothing went on since. */
   open: boolean;
   unread: boolean;
 };
@@ -128,13 +128,19 @@ function gatheredNotice(notices: readonly PhoneNotice[]) {
   };
 }
 
-type Held = {
+/** The news a notice tells of, for a look at whether it still stands. */
+export type NoticeNews = {
+  /** A turn a crash of the host process cut off, which no settling of the chat follows. */
+  cutOff?: boolean;
+  /** The question a `needs-you` notice asks. */
+  question?: string;
+};
+
+type Held = NoticeNews & {
   /** When the chat's news came. */
   at: number;
   fromPhone: boolean;
   notice: PhoneNotice;
-  /** The question a `needs-you` notice asks. */
-  question?: string;
   /** Whether a scheduled run is what finished. */
   scheduled: boolean;
   /** Whether the computer they were using was given it to show. */
@@ -147,7 +153,8 @@ type Held = {
  * computer, by `phoneNoticeStep`: on their phone through their own iCloud
  * (`cloudkit/notice.m`), or on the computer they are using, once. News shown
  * there still goes to the phone if they leave with it unread. Waiting news is
- * kept in memory alone, so a quit lets it go.
+ * kept in memory alone, so a quit lets it go. News of a chat that can't be
+ * read is held, and a notice of one left up, until it can.
  *
  * One chat's newer news takes the place of what it had waiting. Finished
  * chats within a minute of one another make one more notice, not one each; a
@@ -179,7 +186,11 @@ export function createPhoneNotices({
     notice: PhoneNotice,
     options: { scheduled: boolean },
   ) => Promise<void>;
-  standingOf: (chat: ChatId, question?: string) => Promise<ChatStanding>;
+  /** None where the chat can't be read, as when the host process ends meanwhile. */
+  standingOf: (
+    chat: ChatId,
+    news: NoticeNews,
+  ) => Promise<ChatStanding | undefined>;
   whereabouts: () => Promise<Whereabouts>;
 }) {
   const held = new Map<ChatId, Held>();
@@ -195,8 +206,11 @@ export function createPhoneNotices({
   let looks = Promise.resolve();
 
   const read = async (one: Held) => {
-    const standing = await standingOf(one.notice.chat, one.question);
-    one.wasUnread ||= standing.unread && Date.now() - one.at >= MARK_STANDS_MS;
+    const standing = await standingOf(one.notice.chat, one);
+    if (standing) {
+      one.wasUnread ||=
+        standing.unread && Date.now() - one.at >= MARK_STANDS_MS;
+    }
     return standing;
   };
 
@@ -213,8 +227,12 @@ export function createPhoneNotices({
     }
   };
 
+  /** Whether the person has seen a chat's news; none where the chat can't be read. */
   const isSeen = async (one: Held, sentAt: number, place: Whereabouts) => {
     const standing = await read(one);
+    if (!standing) {
+      return undefined;
+    }
     return (
       (one.question !== undefined && !standing.open) ||
       (!standing.unread &&
@@ -226,6 +244,9 @@ export function createPhoneNotices({
     const place = await whereabouts();
     for (const [chat, one] of held) {
       const standing = await read(one);
+      if (!standing) {
+        continue;
+      }
       const step = phoneNoticeStep({
         at: one.at,
         fromPhone: one.fromPhone,
@@ -268,12 +289,16 @@ export function createPhoneNotices({
     }
     if (gathering.length > 0 && Date.now() - lastDoneAt >= GATHER_MS) {
       const chats: Held[] = [];
+      const unreadable = new Set<Held>();
       for (const one of gathering) {
-        if (!(await isSeen(one, one.at, place))) {
+        const seen = await isSeen(one, one.at, place);
+        if (seen === undefined) {
+          unreadable.add(one);
+        } else if (!seen) {
           chats.push(one);
         }
       }
-      gathering = [];
+      gathering = gathering.filter((one) => unreadable.has(one));
       const [first] = chats;
       if (first) {
         lastDoneAt = Date.now();
@@ -316,10 +341,11 @@ export function createPhoneNotices({
     offer: (
       notice: PhoneNotice,
       {
+        cutOff = false,
         fromPhone,
         question,
         scheduled = false,
-      }: { fromPhone: boolean; question?: string; scheduled?: boolean },
+      }: NoticeNews & { fromPhone: boolean; scheduled?: boolean },
     ): Promise<void> => {
       if (!hasOtherDevice()) {
         return Promise.resolve();
@@ -327,6 +353,7 @@ export function createPhoneNotices({
       gathering = gathering.filter((one) => one.notice.chat !== notice.chat);
       held.set(notice.chat, {
         at: Date.now(),
+        cutOff,
         fromPhone,
         notice,
         ...(question === undefined ? {} : { question }),

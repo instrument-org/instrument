@@ -7,6 +7,7 @@ export {
 export { resolveThroughAliases } from "../lib/chat/finder-entries";
 export { watchFolder } from "../lib/folder-watch";
 export { getMimeType } from "../lib/get-mime-type";
+export { memoryTextsIn } from "../lib/memory/memory-files";
 export { ownFolder } from "../lib/own-file";
 export { readRefusalOf } from "../lib/read-refusal";
 export { watch } from "../lib/watcher-worker/client";

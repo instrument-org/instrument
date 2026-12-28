@@ -30,9 +30,9 @@ import { SubprocessTreeTerminationError } from "../subprocess-tree";
 import { type WorkspacePlaces } from "../workspace-places";
 
 /**
- * The workspace's places the worker gets. What else the workspace config has
- * is a function or a live object on the host's thread, and the commands that
- * need one run there (`MAIN_THREAD_COMMANDS`).
+ * The workspace's places the worker gets. Its services are functions and
+ * live objects on the host's thread, and the commands that need one run
+ * there (`MAIN_THREAD_COMMANDS`).
  */
 export const WORKER_CONFIG_KEYS = [
   "appVersion",

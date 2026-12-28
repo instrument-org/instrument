@@ -83,7 +83,6 @@
         "src/lib/apps/test-app.test.ts": 20,
         "src/lib/apps/test-app.ts": 1,
         "src/lib/apps/x-site.ts": 1,
-        "src/lib/bash-worker/entry.ts": 1,
         "src/lib/bin-programs.test.ts": 6,
         "src/lib/broken-links.ts": 1,
         "src/lib/capabilities/activity.test.ts": 10,

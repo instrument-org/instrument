@@ -18,7 +18,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { type MessagePort, parentPort } from "node:worker_threads";
 import { pick } from "radashi";
 
-import { type WorkspaceConfig } from "../../types";
 import {
   type ChannelReply,
   type ChannelRequest,
@@ -45,7 +44,6 @@ import {
   type ProxyRoute,
 } from "../system-proxy";
 import { lookUpNativeCommandProxy } from "../native-env";
-import { setWorkspaceConfig } from "../workspace-config";
 import { installPlaces, type WorkspacePlaces } from "../workspace-places";
 import { installProgramsWithoutSandbox } from "../native-sandbox/programs-without-sandbox";
 import { installReporter } from "../reporter";
@@ -513,15 +511,12 @@ async function runExec({
   const commandRuns: CommandRuns = new CommandRuns(() => {
     post({ id, rows: commandRuns.rows(), type: "ran" });
   });
-  // One config per process on main, so the latest snapshot is the only one.
-  // Its places go in after it, so that a read of one not sent throws.
-  setWorkspaceConfig(workerConfig(config));
+  // One workspace per process on main, so the latest places are the only ones.
   installPlaces(workerPlaces(config));
   installProgramsWithoutSandbox({
     programsWithoutSandbox: () => config.programsWithoutSandbox,
   });
-  // What the commands run here report goes to the client, as the config's
-  // `captureException` does.
+  // What the commands run here report goes to the client.
   installReporter(captureException);
   // A worker's environment is a copy of main's, whose PATH is the one the
   // app was launched with, so the PATH programs run with comes with each
@@ -648,17 +643,6 @@ function standIn(id: number, name: string) {
         });
       }),
   );
-}
-
-function workerConfig(data: WorkerConfig): WorkspaceConfig {
-  const available: Partial<WorkspaceConfig> = {
-    ...pick(data, WORKER_CONFIG_KEYS),
-    captureException,
-  };
-  // `as`, because this is not a whole config: every other key is a function
-  // or live object on the main thread, reached only by the commands proxied
-  // there.
-  return naming("Workspace config", available) as WorkspaceConfig;
 }
 
 function workerPlaces(data: WorkerConfig): WorkspacePlaces {

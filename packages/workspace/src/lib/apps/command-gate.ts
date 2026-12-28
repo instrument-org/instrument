@@ -1,3 +1,5 @@
+import nodePath from "node:path";
+
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { TOOL_NAMES } from "../../tools/name";
 import { commandWaitsOnApp } from "../../model-text/commands/command-sign-in-model-text";
@@ -8,15 +10,19 @@ import {
   commandSignIn,
 } from "./command-sign-ins";
 import { type WorkspaceAppsConfig } from "../../types";
+import { REACHABLE_APPS } from "../permissions/apps";
 import { isConnected } from "./connection";
 import { listApps } from "./store";
 
 /**
  * What an app says of running its command line: refused until the app is
- * connected, or, for a command whose sign-in the sandbox hides
- * (`commandSignIn`), run with that sign-in or without it.
+ * connected, for a command whose sign-in the sandbox hides
+ * (`commandSignIn`), run with that sign-in or without it, or, for a program
+ * that acts through a Mac app (`REACHABLE_APPS`), the connected app whose
+ * tools do its work.
  */
 export type AppCommandGate =
+  | { connectedAs: string }
   | { refusal: string }
   | { signIn: "declined" | "use" | "unsupported" };
 
@@ -44,6 +50,22 @@ export async function appCommandGate(
     return signInGate(apps, signIn);
   }
   const { apps: present } = await listApps();
+  const reachable = REACHABLE_APPS.find(({ programs }) =>
+    programs.some((program) => nodePath.posix.basename(program) === name),
+  );
+  if (reachable !== undefined) {
+    for (const { manifest, manifestHash, slug } of present) {
+      if (
+        manifest.type === "mcp-local" &&
+        manifest.runtime === "bundled" &&
+        manifest.package === reachable.server &&
+        isConnected(await apps.connections.get(slug), manifestHash)
+      ) {
+        return { connectedAs: slug };
+      }
+    }
+    return undefined;
+  }
   const app = present.find(
     (each) => each.manifest.type === "cli" && each.manifest.command === name,
   );

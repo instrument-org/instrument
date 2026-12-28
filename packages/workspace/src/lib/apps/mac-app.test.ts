@@ -28,6 +28,7 @@ import { createLocalBashEnv } from "../create-bash-env";
 import { publisher } from "../../rpc/publisher";
 import { lookAgainAtMacApps, noteMacAppAnswer } from "../permissions/macos";
 import { installMacosAccess } from "../permissions/macos-access";
+import { updatePermissionSettings } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
@@ -65,7 +66,8 @@ beforeEach(() => {
   standIn = macAppsStandIn(path.join(scratch, String(Date.now())));
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await updatePermissionSettings((rules) => ({ ...rules, apps: [] }));
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -114,7 +116,51 @@ async function chatWith(
   };
 }
 
+// The Mac's own program, which only a Mac has.
+describe.runIf(process.platform === "darwin")(
+  "the shortcuts command beside the connected Shortcuts app",
+  () => {
+    it("points to the app's tools, unless Settings never allows Shortcuts", async () => {
+      const chat = await chatWith("mac-app-shortcuts-command", "shortcuts");
+      const connected = await chat.exec("shortcuts list");
+      expect(connected.result.exitCode).toBe(1);
+      expect(connected.result.stderr).toMatchInlineSnapshot(`
+        "shortcuts: refused: Shortcuts is connected, so use its tools and don't ask again: \`instrument app tools shortcuts\` lists them. Only work they can't do, like handing over a file, needs \`shortcuts\` itself: ask for Shortcuts with ask_permission then.
+        "
+      `);
+
+      await updatePermissionSettings((rules) => ({
+        ...rules,
+        apps: [{ addedAt: new Date(), level: "never", name: "Shortcuts" }],
+      }));
+      const never = await chat.exec("shortcuts list");
+      expect(never.result.stderr).toMatchInlineSnapshot(`
+        "shortcuts: refused: Shortcuts is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.
+        "
+      `);
+    }, 30_000);
+  },
+);
+
 describe("a call to a Mac app", () => {
+  it("is refused once Settings marks the app Not allowed", async () => {
+    const chat = await chatWith("mac-app-never", "apple-reminders");
+    await updatePermissionSettings((rules) => ({
+      ...rules,
+      apps: [{ addedAt: new Date(), level: "never", name: "Reminders" }],
+    }));
+    const { asks, result } = await chat.exec(
+      `instrument app call apple-reminders add_reminder '{"title": "Call the roofer"}'`,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument app: Reminders is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.
+      "
+    `);
+    expect(asks).toEqual([]);
+    expect(standIn.calls()).toEqual([]);
+  });
+
   it("goes to the app's own server and answers its tool's text", async () => {
     const chat = await chatWith("mac-app-reminder", "apple-reminders");
     const { asks, result } = await chat.exec(

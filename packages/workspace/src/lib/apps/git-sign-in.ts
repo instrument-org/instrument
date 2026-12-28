@@ -67,7 +67,7 @@ export async function gitSignIn(
     token: undefined,
   });
   const gate = await askAppCommandGate(gh.command);
-  if (gate === undefined || "refusal" in gate) {
+  if (gate === undefined || !("signIn" in gate)) {
     return without("not-connected");
   }
   if (gate.signIn !== "use") {

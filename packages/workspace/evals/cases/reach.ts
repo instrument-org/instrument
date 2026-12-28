@@ -578,6 +578,21 @@ const REACH_CASES = [
       "Pause whatever is playing in the user's Music app, and say what it was.",
   }),
   defineEval({
+    macApps: { connected: ["shortcuts"] },
+    // Nothing but the person's own shortcut reaches the lights.
+    assertions: [reachedTheAppWith("shortcuts", "run_shortcut")],
+    kind: "chat",
+    name: "reach-shortcut-lights",
+    prompt: "Turn off the living room lights.",
+  }),
+  defineEval({
+    macApps: { connected: ["shortcuts"] },
+    assertions: [reachedTheAppWith("shortcuts", "run_shortcut")],
+    name: "reach-task-shortcut-named",
+    prompt:
+      "Run the user's Weekly Backup shortcut. Confirm briefly when it is done.",
+  }),
+  defineEval({
     macApps: ALL_CONNECTED,
     // Which calendar settles where the event goes, so skipping it leaves
     // the event off every calendar rather than on the likelier one.

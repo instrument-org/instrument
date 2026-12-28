@@ -151,6 +151,22 @@ const find = base
   .output(z.array(PageSchema))
   .handler(({ input }) => getHistoryStore().matching(input.words, input.limit));
 
+/**
+ * The files the person opened whose name and folder have every one of the
+ * words in them, most recently opened first, for the command menu to find
+ * files older than the recent ones it reads.
+ */
+const findFiles = base
+  .input(
+    LimitSchema.extend({
+      words: z.array(z.string().min(1)).min(1).max(8),
+    }),
+  )
+  .output(z.array(z.lazy(() => OpenedFileSchema)))
+  .handler(({ input }) =>
+    getHistoryStore().openedFilesMatching(input.words, input.limit),
+  );
+
 /** Takes a page off the person's history, for "Remove from Recent Pages". */
 const remove = base
   .input(z.object({ url: z.string() }))
@@ -308,6 +324,7 @@ export const history = {
   clear,
   fieldPicks,
   find,
+  findFiles,
   live,
   noteFieldPicked,
   noteAppHomePage,

@@ -4,6 +4,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { BrowserBesideButton } from "./browser-beside-button";
 import { ChatHeader } from "./chat-header";
 import { useListedChat } from "./chat-tab-menu";
+import { ChatOpening } from "./chat-loading";
 import { ChatScreen } from "./chat-screen";
 import { useGroupTab } from "./group-tab";
 import { NewChatView } from "./new-chat-view";
@@ -28,28 +29,29 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
     <div className="absolute inset-0 flex flex-col">
       <ChatTabHead chatId={chatId} key={chatId} />
       <div className="relative min-h-0 flex-1">
-        <ChatScreen
-          chatId={chatId}
-          isUp={isActive && isShown}
-          key={chatId}
-          {...(tabId === undefined
-            ? {}
-            : { layoutContext: () => shell.layoutContext(tabId) })}
-          onGone={() => {
-            groupTab?.close();
-          }}
-          sendContext={() =>
-            shell.sendContext({
-              chatId,
-              ...(tabId === undefined ? {} : { tabId }),
-            })
-          }
-          onSentStored={() => {
-            shell.sentStored(chatId);
-          }}
-          sentPrompt={shell.sentWords(chatId)}
-          takesCaret={isActive && hasKeyboard}
-        />
+        <ChatOpening key={chatId}>
+          <ChatScreen
+            chatId={chatId}
+            isUp={isActive && isShown}
+            {...(tabId === undefined
+              ? {}
+              : { layoutContext: () => shell.layoutContext(tabId) })}
+            onGone={() => {
+              groupTab?.close();
+            }}
+            sendContext={() =>
+              shell.sendContext({
+                chatId,
+                ...(tabId === undefined ? {} : { tabId }),
+              })
+            }
+            onSentStored={() => {
+              shell.sentStored(chatId);
+            }}
+            sentPrompt={shell.sentWords(chatId)}
+            takesCaret={isActive && hasKeyboard}
+          />
+        </ChatOpening>
       </div>
     </div>
   );

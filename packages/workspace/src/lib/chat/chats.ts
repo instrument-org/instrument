@@ -1,4 +1,5 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { type Stopper } from "../../schemas/stop-notice";
 import { parallel, unique } from "radashi";
 import { z } from "zod";
@@ -28,7 +29,9 @@ import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
 import {
   type Derived,
+  type IndexedMessage,
   indexedByRecords,
+  indexMessages,
   kept,
   unkept,
 } from "../workspace-index";
@@ -917,6 +920,9 @@ export function chatDigest(
     const openTurn = messages.isOk()
       ? await openTurnOf(chatId, sessionId, messages.value, turns)
       : undefined;
+    if (messages.isOk()) {
+      indexMessages(chatId, saidIn(messages.value));
+    }
     return messages.isOk() && stop.isOk() && asks.isOk()
       ? kept({
           ...digestOf(session.value, messages.value, stop.value, turns),
@@ -932,6 +938,25 @@ export function chatDigest(
   };
   return chatDigests(chatId, sessionId, derive, {
     isSettled: () => !mayBeWorking(workspace, chatId),
+  });
+}
+
+/**
+ * What the person and the agent said to each other, as the index searches
+ * it: neither the notes the app wrote nor the context it gave the agent.
+ */
+function saidIn(messages: SessionMessage.WithParts[]): IndexedMessage[] {
+  return messages.flatMap((message) => {
+    if (
+      message.role !== "assistant" &&
+      !(message.role === "user" && isTypedByUser(message))
+    ) {
+      return [];
+    }
+    const text = stripMarkdown(textOf(message)).trim();
+    return text === ""
+      ? []
+      : [{ at: message.metadata.createdAt.getTime(), id: message.id, text }];
   });
 }
 

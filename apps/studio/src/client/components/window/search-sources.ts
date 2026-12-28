@@ -1,7 +1,10 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
-import { useRecentFiles } from "@/client/hooks/use-recent-files";
+import {
+  useOpenedFilesWith,
+  useRecentFiles,
+} from "@/client/hooks/use-recent-files";
 import { rpcClient } from "@/client/rpc/client";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import {
@@ -58,6 +61,9 @@ export type SearchThing =
       where: undefined;
     };
 
+/** Fewer typed letters than this would bring up old files for nearly anything. */
+const FEWEST_LETTERS_FOR_OLDER_FILES = 3;
+
 type NamedOf<Kind extends SearchThing["kind"]> = Named<
   Extract<SearchThing, { kind: Kind }>
 >;
@@ -79,9 +85,9 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * Favorites, a bookmark. Open is
  * what a tab of this window shows. Use is how lately and how often each was
  * opened (`usageOf`). A chat is also found by what its row in the chat list
- * shows besides its title (`shownBesideTitle`). Pages older than the
- * recent ones are found too when their title or address has every word
- * typed. Read off the disk and history only while `enabled`.
+ * shows besides its title (`shownBesideTitle`). Pages and files older than
+ * the recent ones are found too when the title and address, or the name and
+ * folder, have every word typed; files from three letters on. Read off the disk and history only while `enabled`.
  */
 export function useSearchSources({
   enabled,
@@ -103,6 +109,12 @@ export function useSearchSources({
   });
   // Described only while asked for: each file is looked at on the disk.
   const recentFiles = useRecentFiles({ enabled }).files;
+  const recentPaths = new Set(recentFiles.map((file) => file.path));
+  const olderFiles = useOpenedFilesWith(
+    enabled && typedWords.join("").length >= FEWEST_LETTERS_FOR_OLDER_FILES
+      ? typedWords
+      : [],
+  ).filter((file) => !recentPaths.has(file.path));
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -141,12 +153,13 @@ export function useSearchSources({
   const visitsByUrl = new Map(
     [...visited, ...olderVisits].map((page) => [page.url, page]),
   );
-  const filesByPath = new Map(recentFiles.map((file) => [file.path, file]));
+  const openedFiles = [...recentFiles, ...olderFiles];
+  const filesByPath = new Map(openedFiles.map((file) => [file.path, file]));
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
   // Each bookmark by what it opens. A file or a chat that the files or the
   // chats already list is left to that row.
-  const listedFiles = new Set(recentFiles.map((file) => file.path));
+  const listedFiles = new Set(openedFiles.map((file) => file.path));
   const listedChats = new Set<string>(chats.map((chat) => chat.id));
   const keptFiles: { name: string; path: string }[] = [];
   const keptFolders: { name: string; path: string }[] = [];
@@ -342,11 +355,12 @@ export function useSearchSources({
   );
 
   const files: NamedOf<"file">[] = [
-    ...recentFiles.map((file) => ({
+    ...openedFiles.map((file) => ({
       id: `file:${file.path}`,
       name: file.name,
       open: openPaths.has(file.path),
       pinned: keptPaths.has(file.path),
+      place: parentSegmentFromPath(file.path),
       use: usageOf({ at: file.openedAt, count: file.openCount }, now),
       value: {
         file: { name: file.name, path: file.path },
@@ -359,6 +373,7 @@ export function useSearchSources({
       name: file.name,
       open: openPaths.has(file.path),
       pinned: true,
+      place: parentSegmentFromPath(file.path),
       value: {
         file,
         kind: "file" as const,
@@ -382,6 +397,7 @@ export function useSearchSources({
       name: page.title || bareAddress(page.url),
       open: openUrls.has(page.url),
       pinned: isPinned,
+      place: bareAddress(page.url),
       use:
         visits === undefined
           ? 0

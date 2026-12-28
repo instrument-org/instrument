@@ -135,8 +135,12 @@ import {
   matchName,
   NO_MATCH,
 } from "@/shared/name-match";
-import { rememberedPick } from "@/shared/remembered-picks";
-import { RowText, whereOfAddress } from "@/client/components/window/row-text";
+import { rememberedPicks } from "@/shared/remembered-picks";
+import {
+  ExcerptText,
+  RowText,
+  whereOfAddress,
+} from "@/client/components/window/row-text";
 import {
   isKnownSite,
   TypedAddressMark,
@@ -173,7 +177,12 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SunIcon } from "@phosphor-icons/react/Sun";
 import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  skipToken,
+  useMutation,
+  useQuery,
+} from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type AccountFace,
@@ -267,6 +276,27 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
   return within;
 }
 
+/** Fewer typed letters than this are said in nearly every chat. */
+const FEWEST_LETTERS_FOR_MESSAGES = 3;
+/** The chats asked for by what was said in them: more than are listed, since some already are by name. */
+const MESSAGES_ASKED = 12;
+
+/**
+ * What people also type for a command or one of the app's own pages, by its
+ * row's id. Found by the start of a word, after every row whose name matches.
+ */
+const OTHER_WORDS: Partial<Record<string, string>> = {
+  "clear-browsing-data": "cache cookies",
+  "release-notes": "release notes changelog",
+  "report-bug": "problem issue",
+  "send-feedback": "contact support",
+  settings: "preferences options",
+  shortcuts: "hotkeys",
+  "theme-dark": "dark mode night appearance",
+  "theme-light": "light mode day appearance",
+  "theme-system": "appearance",
+};
+
 const COMMAND_MENU_PLACEHOLDER = "Search or type an address";
 const MOVE_TAB_PLACEHOLDER = "Move tab to tab group";
 const ALL_TABS_PLACEHOLDER = "Search tabs";
@@ -275,6 +305,8 @@ const TAB_ACTIONS_PLACEHOLDER = "Search actions";
 type Item = {
   chord?: ShortcutAccelerator;
   detail?: string | undefined;
+  /** The words around what was said in the chat the row opens, shown beside its title. */
+  excerpt?: { isMatch: boolean; text: string }[];
   /** What a row ends with: a chat's marks and the day it was last talked to, or when a page was last visited. */
   ending?: ReactNode;
   /** The project the row's group names under its title, as its sidebar row does outside a well. */
@@ -324,6 +356,13 @@ type Item = {
 /** Where a screen a row names opens: where a pick goes (`PickPlace`), or a tab group of its own (`newGroup`). */
 export type ScreenPlace = "newGroup" | PickPlace;
 
+/** A second name for a row that never puts it over one whose name matches (`Named.also`). */
+function alsoOf(name: string | undefined): Pick<Named<unknown>, "also"> {
+  return name === undefined
+    ? {}
+    : { also: { atBest: MATCH_STEPS.inside, name } };
+}
+
 /** A row made for what a search found, given what to draw as matched in its name. */
 type ItemOf = (ranges: null | number[]) => Item;
 
@@ -341,10 +380,11 @@ type Row =
  * apps set up here, pages,
  * and commands with the actions for the tab in front. One row is promoted
  * over the sections as the top result: what the person picked the last time
- * they typed these words, or else the best match of any kind when the words
+ * they typed these words, or words that go on from them, or else the best match of any kind when the words
  * are its name or start it. The sections follow in the order of their best
  * match, three rows each at most (`orderSearch`). A name one wrong letter
- * away is found only when nothing else was. Then a web search for words
+ * away is found only when nothing else was. Then the chats the words were
+ * said in that no row lists yet, newest first, and a web search for words
  * that are a search. Before anything is typed,
  * the tab groups as the sidebar lists them, the chats talked to last that
  * none of them has open, what the tab in front offers (a chat, a
@@ -872,6 +912,14 @@ export function useCommandMenuRows({
     },
   }));
 
+  // What people also call a command or a page, once the words start it.
+  const otherWordsOf = (id: string) => {
+    const other = OTHER_WORDS[id];
+    return hasThreeLetters && other !== undefined && startsWordsOf(other)
+      ? other
+      : undefined;
+  };
+
   // Each row of Settings, beside its page's name, found once the words have three letters and each
   // starts a word of its title or of its other words, so a short or partial word doesn't bring up
   // a row of every page. It opens Settings at the row.
@@ -928,6 +976,17 @@ export function useCommandMenuRows({
   const pages = [...bookmarkPages, ...recentPages];
 
   const isSearch = words !== "" && !isBang;
+  const { data: saidIn = [] } = useQuery(
+    rpcClient.workspace.chats.findMessages.queryOptions({
+      input:
+        active &&
+        isSearch &&
+        typedWords.join("").length >= FEWEST_LETTERS_FOR_MESSAGES
+          ? { limit: MESSAGES_ASKED, words: words.slice(0, 200) }
+          : skipToken,
+      placeholderData: keepPreviousData,
+    }),
+  );
   const typedPath = isSearch ? typedPathHere(words) : undefined;
   const typedFile = typedPath && typedFileName(typedPath);
   const address = isSearch && !typedPath ? typedAddress(words) : undefined;
@@ -1199,6 +1258,7 @@ export function useCommandMenuRows({
         ...thingsOf(sources.named.screens),
         ...[...ownPages, ...debugIndex].map(
           (page): Named<ItemOf> => ({
+            ...alsoOf(otherWordsOf(page.id)),
             id: page.id,
             name: page.label,
             value: (ranges) => ({ ...page, ranges, type: "item" }),
@@ -1240,9 +1300,7 @@ export function useCommandMenuRows({
           })),
         ...commands,
       ].map((command) => ({
-        ...(command.detail === undefined
-          ? {}
-          : { also: { atBest: MATCH_STEPS.inside, name: command.detail } }),
+        ...alsoOf(otherWordsOf(command.id) ?? command.detail),
         id: command.id,
         name: command.label,
         value: (ranges) => ({ ...command, ranges, type: "item" }),
@@ -1320,9 +1378,7 @@ export function useCommandMenuRows({
   const ordered = orderSearch({
     kinds,
     perKind: PER_KIND_SHOWN,
-    remembered: isSearch
-      ? rememberedPick(picks.log, words, sources.now)
-      : undefined,
+    remembered: isSearch ? rememberedPicks(picks.log, words, sources.now) : [],
   });
   const foundSections: { items: Item[]; label: string }[] = [
     ...(ordered.promoted
@@ -1374,6 +1430,37 @@ export function useCommandMenuRows({
             items: [...(foundSections[chatsAt]?.items ?? []), archivedItem],
             label: "Chats",
           });
+
+  // The chats the words were said in, but the ones a row lists already and
+  // the archived ones, which are only counted.
+  const listedIds = new Set(
+    named.flatMap((section) => section.items.map((item) => item.id)),
+  );
+  for (const row of sources.groupRows) {
+    if (row.chat !== undefined && listedIds.has(`group:${row.entry.group}`)) {
+      listedIds.add(`chat:${row.chat}`);
+    }
+  }
+  const messageItems = (isSearch ? saidIn : [])
+    .flatMap(({ at, chatId, excerpt }): Item[] => {
+      const chat = chats.find((each) => each.id === chatId);
+      return chat === undefined ||
+        listedIds.has(`chat:${chatId}`) ||
+        (chat.archived && !bookmarkedChats.has(chatId))
+        ? []
+        : [
+            {
+              ...chatItem(chat, null),
+              ending: (
+                <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
+                  {activityLabel(new Date(at), now)}
+                </span>
+              ),
+              excerpt,
+            },
+          ];
+    })
+    .slice(0, PER_KIND_SHOWN);
 
   // The chats this window's groups have a tab on.
   const openChats = new Set(
@@ -1531,6 +1618,7 @@ export function useCommandMenuRows({
               ]
             : []),
           ...named,
+          { items: messageItems, label: "Messages" },
           // Words that are no address, or a name whose ending no site has,
           // which may as well be a search.
           ...((address === undefined ||
@@ -2600,33 +2688,37 @@ function ResultRows({
                           </span>
                         }
                       />
-                      <RowText
-                        name={
-                          row.isFileName ? (
-                            <MiddleTruncate
-                              className="max-w-full"
-                              extension
-                              renderText={(piece, start) => (
-                                <FuzzyHighlight
-                                  ranges={rangesWithin(
-                                    row.ranges,
-                                    start,
-                                    piece.length,
-                                  )}
-                                  text={piece}
-                                />
-                              )}
-                              text={row.label}
-                            />
-                          ) : (
-                            <FuzzyHighlight
-                              ranges={row.ranges}
-                              text={row.label}
-                            />
-                          )
-                        }
-                        where={row.detail}
-                      />
+                      {row.excerpt ? (
+                        <ExcerptText excerpt={row.excerpt} title={row.label} />
+                      ) : (
+                        <RowText
+                          name={
+                            row.isFileName ? (
+                              <MiddleTruncate
+                                className="max-w-full"
+                                extension
+                                renderText={(piece, start) => (
+                                  <FuzzyHighlight
+                                    ranges={rangesWithin(
+                                      row.ranges,
+                                      start,
+                                      piece.length,
+                                    )}
+                                    text={piece}
+                                  />
+                                )}
+                                text={row.label}
+                              />
+                            ) : (
+                              <FuzzyHighlight
+                                ranges={row.ranges}
+                                text={row.label}
+                              />
+                            )
+                          }
+                          where={row.detail}
+                        />
+                      )}
                       {isPicked && held !== "here" && row.navigates ? (
                         <PickPlaceLabel place={held} />
                       ) : row.switchTo ? (

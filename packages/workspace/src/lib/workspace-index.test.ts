@@ -6,14 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TASKS_DIR_NAME } from "../constants";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
-import { type ChatId } from "../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { chatDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { DEVICE_A, DEVICE_B } from "./records/test-records";
 import { closeWorkspaceDb } from "./workspace-db";
 import {
+  findMessages,
+  forgetMessages,
   indexedByRecords,
+  indexMessages,
   kept,
   keptDeletions,
   unkept,
@@ -65,6 +68,54 @@ function nextLaunch() {
   closeWorkspaceDb();
   return indexedByRecords<{ said: string }>("task_statuses");
 }
+
+describe("findMessages", () => {
+  const OTHER = ChatIdSchema.parse("2026-10-02-other");
+  const find = (words: string) =>
+    findMessages(words, { chatIds: new Set([chatId, OTHER]), limit: 5 }).map(
+      (match) => [
+        match.chatId === OTHER ? "other" : "first",
+        match.excerpt
+          .map(({ isMatch, text }) => (isMatch ? `[${text}]` : text))
+          .join(""),
+      ],
+    );
+
+  beforeEach(() => {
+    indexMessages(chatId, [
+      { at: 1, id: "a", text: "The Harbor Light Bakers wrote back" },
+      { at: 2, id: "b", text: "No reply from HarborLightBakers yet" },
+    ]);
+    indexMessages(OTHER, [
+      { at: 3, id: "c", text: "Bakers near the harbor, by lamp light" },
+    ]);
+  });
+
+  it("finds a phrase, run together or not, by each chat's newest message", () => {
+    expect(find("harbor light bak")).toEqual([
+      ["first", "No reply from [HarborLightBakers] yet"],
+    ]);
+  });
+
+  it("finds words said apart when no chat has them as a phrase", () => {
+    expect(find("bakers lamp")).toEqual([
+      ["other", "[Bakers] near the harbor, by [lamp] light"],
+    ]);
+  });
+
+  it("takes punctuation as typed, never as a query", () => {
+    expect(find('"harbor* OR (')).toEqual([]);
+    expect(find('light" bakers')).toHaveLength(1);
+  });
+
+  it("drops a message that changed, one that is gone, and a chat forgotten", () => {
+    indexMessages(chatId, [{ at: 1, id: "a", text: "The florist wrote back" }]);
+    expect(find("harborlight")).toEqual([]);
+    expect(find("florist")).toHaveLength(1);
+    forgetMessages(OTHER);
+    expect(find("bakers")).toEqual([]);
+  });
+});
 
 describe("indexedByRecords", () => {
   it("serves a value from the index on the next launch without deriving it", async () => {

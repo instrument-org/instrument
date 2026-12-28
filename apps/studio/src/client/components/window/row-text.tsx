@@ -27,6 +27,35 @@ export function RowText({
   );
 }
 
+/** A command menu row's words for something said in a chat: the chat's title, then the words around what was found. */
+export function ExcerptText({
+  excerpt,
+  title,
+}: {
+  excerpt: { isMatch: boolean; text: string }[];
+  title: string;
+}) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="max-w-[45%] shrink-0 truncate">{title}</span>
+      <span className="min-w-0 truncate text-xs font-normal text-muted-foreground">
+        {excerpt.map(({ isMatch, text }, index) =>
+          isMatch ? (
+            <mark
+              className="bg-transparent font-semibold text-foreground"
+              key={index}
+            >
+              {text}
+            </mark>
+          ) : (
+            <span key={index}>{text}</span>
+          ),
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** Where what an address names lives, as a row says it: a page's site, or the folder a file or a folder is in. */
 export function whereOfAddress(address: string): string | undefined {
   const target = targetOfAddress(address);

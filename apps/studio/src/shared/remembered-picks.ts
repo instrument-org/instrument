@@ -81,6 +81,27 @@ export function picksStartingWith(
     .toSorted((a, b) => b.at - a.at);
 }
 
+/** The fewest typed letters that bring up what was picked for words going on from them. */
+const FEWEST_LETTERS_FOR_LONGER = 2;
+
+/**
+ * The ids of what these words may be after, the likeliest first: what was
+ * picked for them (`rememberedPick`), then what was picked for words that go
+ * on from them (`picksStartingWith`).
+ */
+export function rememberedPicks(
+  log: PickLog,
+  typed: string,
+  now: number,
+): string[] {
+  const own = rememberedPick(log, typed, now);
+  const longer =
+    foldWords(typed).text.length < FEWEST_LETTERS_FOR_LONGER
+      ? []
+      : picksStartingWith(log, typed, now).map((pick) => pick.picked);
+  return own === undefined ? longer : [own, ...longer];
+}
+
 /**
  * The log with a pick added. One pick is kept per typed text, picks past
  * their 30 days go, and past 500 the oldest go.

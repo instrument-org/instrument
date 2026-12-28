@@ -56,6 +56,44 @@ export function useRecentFiles({
   return { files, isPending: opened.isPending || described.isPending };
 }
 
+/** How many of the files a search finds are looked at on the disk. */
+const FOUND_FILES_MAX = 50;
+
+/**
+ * The files the person ever opened whose name and folder have every one of
+ * `words` in them, most recently opened first, less those since moved away
+ * or thrown out. The last search's stand until the next is answered.
+ */
+export function useOpenedFilesWith(words: readonly string[]) {
+  const opened = useQuery(
+    rpcClient.history.findFiles.queryOptions({
+      input:
+        words.length > 0
+          ? { limit: FOUND_FILES_MAX, words: words.slice(0, 8) }
+          : skipToken,
+      placeholderData: keepPreviousData,
+    }),
+  );
+  const described = useQuery(
+    rpcClient.workspace.computer.describe.queryOptions({
+      input:
+        words.length > 0 && opened.data !== undefined
+          ? { id: WINDOW_ID, paths: opened.data.map((file) => file.path) }
+          : skipToken,
+      placeholderData: keepPreviousData,
+    }),
+  );
+  const openedByPath = new Map(
+    (opened.data ?? []).map((file) => [file.path, file]),
+  );
+  return (described.data ?? []).flatMap((entry) => {
+    const file = openedByPath.get(entry.path);
+    return file === undefined
+      ? []
+      : [{ ...entry, openCount: file.openCount, openedAt: file.at }];
+  });
+}
+
 /**
  * Tells history the person opened a file in one of the app's tabs. Said each
  * time they stay on a file in the tab they are looking at.

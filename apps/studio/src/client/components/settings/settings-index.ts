@@ -78,6 +78,7 @@ export const SETTINGS_INDEX = [
   {
     detail: "Choose your preferred color scheme.",
     id: "theme",
+    otherWords: "dark mode light appearance",
     tab: "General",
     title: "Theme",
   },
@@ -85,7 +86,7 @@ export const SETTINGS_INDEX = [
     detail: "Make everything in the app larger or smaller.",
     id: "zoom",
     tab: "General",
-    otherWords: "zoom",
+    otherWords: "zoom font size bigger smaller",
     title: "Text size",
   },
   {
@@ -459,7 +460,13 @@ export const SETTINGS_INDEX = [
     title: "Send a test notification",
   },
   { id: "view-log", mark: "diagnostic-log", tab: "About", title: "View log" },
-  { id: "log-out", mark: "account", tab: "Account", title: "Sign out" },
+  {
+    id: "log-out",
+    mark: "account",
+    otherWords: "log out logout",
+    tab: "Account",
+    title: "Sign out",
+  },
 ] as const satisfies readonly SettingsEntry[];
 
 /** A row's mark: the id of an entry that isn't a label on another row. */

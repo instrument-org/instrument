@@ -295,7 +295,6 @@ export function VideoCard({
         )}
       </span>
       <PictureLine
-        canCopy={false}
         detail={detail}
         file={file}
         name={filename}
@@ -311,7 +310,6 @@ export function VideoCard({
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
         <FileActionsMenuItems
-          canCopy={false}
           file={file}
           menuComponents={contextMenuComponents}
         />

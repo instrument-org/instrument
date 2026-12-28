@@ -6,7 +6,7 @@ import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { isShownAsPng, pngUrlOf } from "@/client/lib/computer-file-url";
-import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
+import { copyFile, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
@@ -412,7 +412,6 @@ export function PictureCard({
         )}
       </span>
       <PictureLine
-        canCopy={!isBroken}
         file={file}
         name={filename}
         resolveOpenTarget={resolveOpenTarget}
@@ -427,7 +426,6 @@ export function PictureCard({
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
         <FileActionsMenuItems
-          canCopy={!isBroken}
           file={file}
           menuComponents={contextMenuComponents}
         />
@@ -443,7 +441,6 @@ export function PictureCard({
  * name leaves it no room, so it is there whole or not at all.
  */
 export function PictureLine({
-  canCopy,
   detail,
   file,
   name,
@@ -451,7 +448,6 @@ export function PictureLine({
   size,
   title,
 }: {
-  canCopy: boolean;
   /** What stands after the name in place of the size. */
   detail?: React.ReactNode;
   file: ViewerFile;
@@ -464,14 +460,13 @@ export function PictureLine({
   const fileActions = useFileActionVisibility(file);
   const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
   const { active: copied, trigger: triggerCopied } = useTimedFlag();
-  const showCopy = fileActions.showCopy && canCopy;
 
   const handleCopy = async () => {
     try {
-      await copyFileToClipboard({ hostPath: file.hostPath, isImage: true });
+      await copyFile(file);
       triggerCopied();
     } catch {
-      // copyFileToClipboard already toasts on error
+      // The copy has said so in a toast.
     }
   };
 
@@ -508,7 +503,7 @@ export function PictureLine({
         className="-ml-1 flex w-0 shrink-0 items-center gap-0.5 overflow-hidden opacity-0 group-focus-within/picture:ml-0 group-focus-within/picture:w-auto group-focus-within/picture:opacity-100 group-hover/picture:ml-0 group-hover/picture:w-auto group-hover/picture:opacity-100 has-data-[state=open]:ml-0 has-data-[state=open]:w-auto has-data-[state=open]:opacity-100"
         data-slot="picture-actions"
       >
-        {showCopy && (
+        {fileActions.showCopy && (
           <LineButton
             icon={
               copied ? (

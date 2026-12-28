@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
 
 vi.mock("@/client/lib/file-actions", () => ({
-  copyFileToClipboard: vi.fn(async () => undefined),
+  copyFile: vi.fn(async () => undefined),
 }));
-const { copyFileToClipboard } = await import("@/client/lib/file-actions");
+const { copyFile } = await import("@/client/lib/file-actions");
 
 import { ImageViewer } from "./image-viewer";
 import { type PictureSteps, PictureStepsContext } from "./picture-steps";
@@ -241,16 +241,17 @@ describe("ImageViewer", () => {
     };
     pane.focus();
     expect(copy()).toBe(true);
-    expect(copyFileToClipboard).toHaveBeenCalledExactlyOnceWith({
+    expect(copyFile).toHaveBeenCalledExactlyOnceWith({
+      filename: "large.svg",
       hostPath: "/w/large.svg",
-      isImage: true,
+      url: LARGE,
     });
 
     const words = screen.getByText("Some words").element();
     window.getSelection()?.selectAllChildren(words);
     pane.focus();
     expect(copy()).toBe(false);
-    expect(copyFileToClipboard).toHaveBeenCalledOnce();
+    expect(copyFile).toHaveBeenCalledOnce();
   });
 
   it("puts its zoom in a bar under the picture and nothing over it", async () => {

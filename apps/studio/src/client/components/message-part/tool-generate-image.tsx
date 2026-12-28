@@ -20,7 +20,7 @@ import { useHostPaths } from "../../hooks/use-host-paths";
 import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getComputerFileUrl } from "../../lib/computer-file-url";
-import { copyFileToClipboard } from "../../lib/file-actions";
+import { copyFile } from "../../lib/file-actions";
 import { ourImageModelLabel } from "../../lib/our-image-model-label";
 import { cn } from "../../lib/utils";
 import { AIProviderIcon } from "../ai-provider-icon";
@@ -384,7 +384,7 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
 
   const handleCopy = async () => {
     if (hostPath) {
-      await copyFileToClipboard({ hostPath, isImage: true });
+      await copyFile({ hostPath });
     }
   };
 

@@ -2,7 +2,12 @@ import { copiedFile } from "@/client/components/toast-leads";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
-import { copyFile, downloadFile } from "@/client/lib/file-actions";
+import {
+  copyFile,
+  copyFileText,
+  downloadFile,
+  hasTextToCopy,
+} from "@/client/lib/file-actions";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { useContext } from "react";
@@ -81,7 +86,6 @@ export function FileActionsMenu({ file }: { file: ViewerFile }) {
  */
 export function FileActionsMenuItems({
   altClickOpensOutside: altClickOpensOutsideHere,
-  canCopy = true,
   file,
   menuComponents,
   onAddToChat,
@@ -93,10 +97,6 @@ export function FileActionsMenuItems({
    * `MiddleOrOptionClickOpens` knows it from there.
    */
   altClickOpensOutside?: boolean;
-  // Overrides showCopy to false when the preview couldn't actually be decoded
-  // (e.g. a TIFF Chromium can't render) even though the file's mime type would
-  // otherwise mark it copyable.
-  canCopy?: boolean;
   file: ViewerFile;
   menuComponents: MenuComponents;
   onAddToChat?: (() => void) | undefined;
@@ -107,21 +107,20 @@ export function FileActionsMenuItems({
   const altClickOpensOutside =
     useContext(OptionClickOpensOutsideContext) || altClickOpensOutsideHere;
   const fileActions = useFileActionVisibility(file);
-  const showCopy = fileActions.showCopy && canCopy;
   const { showOpen } = useFileOpenTarget(file);
   // The Mac lists the apps once the submenu opens, so the row is there from
   // the first frame; elsewhere there is a row only once an app is named.
   const showOpenIn = isMacOS() || showOpen;
   const fileRows = useFileRowRuns()(() => file.hostPath, "file");
 
-  const handleCopy = async () => {
+  const handleCopy = async (copy: (file: ViewerFile) => Promise<void>) => {
     try {
-      await copyFile(file);
+      await copy(file);
       // The menu is gone by now and the file is not on screen as what was
       // copied, so the toast says which.
       toast.success("Copied", copiedFile(file.hostPath));
     } catch {
-      // copyFile already toasts on error
+      // The copy has said so in a toast.
     }
   };
 
@@ -131,7 +130,8 @@ export function FileActionsMenuItems({
       {
         ...(opening ? FILE_SURFACES.link : FILE_SURFACES.tab),
         addsToChat: onAddToChat !== undefined,
-        copiesItem: showCopy,
+        copiesItem: fileActions.showCopy,
+        copiesText: fileActions.showCopy && hasTextToCopy(file),
         info: fileRows.info !== undefined,
         opensWith: showOpenIn,
         previews: opening !== undefined && fileRows.preview !== undefined,
@@ -149,7 +149,8 @@ export function FileActionsMenuItems({
       ),
       ...(onAddToChat ? { addToChat: { run: onAddToChat } } : {}),
       ...(fileRows.copy ? { copy: fileRows.copy } : {}),
-      copyItem: { run: () => void handleCopy() },
+      copyItem: { run: () => void handleCopy(copyFile) },
+      copyText: { run: () => void handleCopy(copyFileText) },
       ...(fileRows.info ? { info: fileRows.info } : {}),
       // Drawn by the rows themselves (`render` below).
       openWith: { run: () => {} },

@@ -26,7 +26,12 @@ import {
   LazySqliteViewer,
   LazyXlsxViewer,
 } from "@/client/lib/document-viewers";
-import { copyFile, downloadFile } from "@/client/lib/file-actions";
+import {
+  copyFile,
+  copyFileText,
+  downloadFile,
+  hasTextToCopy,
+} from "@/client/lib/file-actions";
 import { getLanguageFromFilePath } from "@/client/lib/file-extension-to-language";
 import { textToShow } from "@/shared/text-encoding";
 import { flushFileWrites } from "@/client/lib/file-flush";
@@ -712,12 +717,22 @@ const VIEWERS = {
           {fallback}
         </div>
       ) : (
-        <ImageViewer
-          file={file}
-          key={file.hostPath}
-          onError={onImageError}
-          previewUrl={previewUrl}
-        />
+        <ContextMenu>
+          <ContextMenuTrigger className="size-full">
+            <ImageViewer
+              file={file}
+              key={file.hostPath}
+              onError={onImageError}
+              previewUrl={previewUrl}
+            />
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <FileActionsMenuItems
+              file={file}
+              menuComponents={contextMenuComponents}
+            />
+          </ContextMenuContent>
+        </ContextMenu>
       );
     },
     scrolls: "container",
@@ -1085,7 +1100,7 @@ export function FileViewer({
   const folded = useFoldedRowItems();
   // Copying the whole file is rare enough to live in the menu rather than
   // take a place in the head beside opening it.
-  const canCopy = fileActions.showCopy && !imageLoadError;
+  const canCopy = fileActions.showCopy;
   const canPrint = isPrintableFile(hostPath) && !imageLoadError;
   const hasHeaderMenuActions =
     onInfo != null ||
@@ -1114,6 +1129,7 @@ export function FileViewer({
       {
         ...FILE_SURFACES.tab,
         copiesItem: canCopy,
+        copiesText: canCopy && hasTextToCopy(file),
         info: onInfo !== undefined,
         opensWith: isInRow,
         savesAs: fileActions.showDownload,
@@ -1126,7 +1142,8 @@ export function FileViewer({
     ),
     {
       ...(fileRowRuns.copy ? { copy: fileRowRuns.copy } : {}),
-      copyItem: { run: () => void handleCopy() },
+      copyItem: { run: () => void handleCopy(copyFile) },
+      copyText: { run: () => void handleCopy(copyFileText) },
       ...(onInfo ? { info: { run: onInfo } } : {}),
       // Drawn by the rows themselves (`render` below).
       openWith: { run: () => {} },
@@ -1143,13 +1160,13 @@ export function FileViewer({
     },
   );
 
-  const handleCopy = async () => {
+  const handleCopy = async (copy: (file: ViewerFile) => Promise<void>) => {
     try {
-      await copyFile(file);
+      await copy(file);
       // The menu is gone by now, so the toast says what was copied.
       toast.success("Copied", copiedFile(file.hostPath));
     } catch {
-      // copyFile already toasts on error
+      // The copy has said so in a toast.
     }
   };
 

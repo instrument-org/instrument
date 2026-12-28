@@ -4,7 +4,6 @@ import { liveRead } from "@instrument-org/workspace/rpc";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
-import { downloadToRead } from "@/electron-main/lib/cloud-download";
 import { computerFileBase as computerFileBaseUrl } from "@/electron-main/lib/computer-files";
 import {
   defaultBrowserName,
@@ -22,7 +21,6 @@ import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolv
 import { openExternal } from "@/electron-main/lib/open-external";
 import { isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
-import { isTooLargeToReadWhole } from "@/electron-main/lib/whole-read-limit";
 import { openedAppEnv } from "@/electron-main/lib/opened-app-env";
 import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
 import {
@@ -51,16 +49,7 @@ import { osConventionsFor } from "@/shared/os-conventions";
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "@/shared/third-party-licenses";
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
 import { eventIterator } from "@orpc/server";
-import {
-  app,
-  clipboard,
-  ClipboardItem,
-  dialog,
-  nativeImage,
-  ShareMenu,
-  shell,
-} from "electron";
-import { isBinaryFile } from "isbinaryfile";
+import { app, dialog, ShareMenu, shell } from "electron";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -640,58 +629,6 @@ const chatWorkFolderPath = base
     return dir;
   });
 
-const copyFileToClipboard = base
-  .errors({
-    FILE_NOT_FOUND: { message: "File not found" },
-    UNSUPPORTED_TYPE: { message: "Unsupported file type" },
-  })
-  .input(
-    z.object({
-      filePath: HostPathSchema,
-      isImage: z.boolean(),
-    }),
-  )
-  .handler(async ({ errors, input }) => {
-    if (await isTooLargeToReadWhole(input.filePath)) {
-      // Copy then puts the file itself on the clipboard.
-      throw errors.UNSUPPORTED_TYPE();
-    }
-    let buffer: Buffer;
-    try {
-      await downloadToRead(input.filePath);
-      buffer = await fs.readFile(input.filePath);
-    } catch {
-      throw errors.FILE_NOT_FOUND();
-    }
-
-    const isBinary = await isBinaryFile(buffer);
-
-    if (input.isImage && !isBinary) {
-      // An SVG, whose bytes are its source code. Copy then puts the file
-      // itself on the clipboard, as the Finder's does.
-      throw errors.UNSUPPORTED_TYPE();
-    }
-    if (input.isImage) {
-      const image = nativeImage.createFromBuffer(buffer);
-      if (image.isEmpty()) {
-        // Electron decodes only PNG and JPEG here, and gives an empty image
-        // for a GIF, WebP or HEIC. Copy then puts the file itself on the
-        // clipboard, which keeps a GIF moving.
-        throw errors.UNSUPPORTED_TYPE();
-      }
-      const png = image.toPNG();
-      await clipboard.write([
-        new ClipboardItem({
-          "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }),
-        }),
-      ]);
-    } else if (isBinary) {
-      throw errors.UNSUPPORTED_TYPE();
-    } else {
-      await clipboard.writeText(buffer.toString("utf8"));
-    }
-  });
-
 // Warms what a native drag of this file will need. Separate from starting the
 // drag, which cannot wait on anything: see electron-main/lib/file-drag.
 const prepareDrag = base
@@ -831,7 +768,6 @@ export const utils = {
   restoreClearedExceptions,
   closeWindow,
   computerFileBase,
-  copyFileToClipboard,
   events,
   exceptionEvents,
   fileManagerApp,

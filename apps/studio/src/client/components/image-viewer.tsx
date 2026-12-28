@@ -6,7 +6,7 @@ import {
   IMAGE_PANZOOM_VIEWPORT_CLASS,
   useImagePanzoom,
 } from "@/client/hooks/use-image-panzoom";
-import { copyFileToClipboard } from "@/client/lib/file-actions";
+import { copyFile } from "@/client/lib/file-actions";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   formatOfBytes,
@@ -290,9 +290,7 @@ export function ImageViewer({
             }
             event.preventDefault();
             // A failure is told in a toast by the copy itself.
-            void copyFileToClipboard({ hostPath, isImage: true }).catch(
-              () => undefined,
-            );
+            void copyFile({ filename, hostPath, url }).catch(() => undefined);
           }}
           ref={viewportRef}
           tabIndex={0}

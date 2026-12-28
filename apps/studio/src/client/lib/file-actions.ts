@@ -1,79 +1,78 @@
 import { fileLine } from "@/client/components/toast-leads";
 import { APP_PROTOCOL } from "@instrument-org/shared";
-import { isDefinedError, safe } from "@orpc/client";
+import { safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
 import { type FileType, getFileType } from "@/shared/get-file-type";
 
 import { type ViewerFile } from "../atoms/viewer-file";
 import { rpcClient } from "../rpc/client";
+import { KEPT_COPY, versionOfComputerFileUrl } from "./computer-file-url";
 import { downloadBlob } from "./download-blob";
+import { flushFileWrites } from "./file-flush";
 
 /**
- * Copies an image's pixels or a text file's text, or the file itself where it
- * has neither to give (an SVG, or a GIF, whose pixels the app can't read).
+ * Copies a file as itself, as the file manager's Copy does, for a chat app,
+ * mail or the file manager to paste. What an open editor has not written yet
+ * is on disk first.
  */
-export async function copyFileToClipboard({
+export async function copyFile({
+  filename,
   hostPath,
-  isImage,
-}: {
-  hostPath: string;
-  isImage: boolean;
-}) {
+  url = "",
+}: Partial<Pick<ViewerFile, "filename" | "url">> &
+  Pick<ViewerFile, "hostPath">) {
+  await flushFileWrites(hostPath);
   const [error] = await safe(
-    rpcClient.utils.copyFileToClipboard.call({
-      filePath: hostPath,
-      isImage,
+    rpcClient.files.copyToClipboard.call({
+      paths: [hostPath],
+      // An older version is on disk as `v3.pdf`.
+      ...(filename !== undefined && versionOfComputerFileUrl(url) === KEPT_COPY
+        ? { name: filename }
+        : {}),
     }),
   );
-  if (!error) {
-    return;
-  }
-  if (isDefinedError(error) && error.code === "UNSUPPORTED_TYPE") {
-    await copyFileItself(hostPath);
-    return;
-  }
-  copyFailed(hostPath, error);
-  throw error;
-}
-
-async function copyFileItself(hostPath: string) {
-  const [error] = await safe(
-    rpcClient.files.copyToClipboard.call({ paths: [hostPath] }),
-  );
   if (error) {
-    copyFailed(hostPath, error);
+    toast.error("Couldn’t copy the file", {
+      cause: error,
+      line: fileLine({ path: hostPath }),
+    });
     throw error;
   }
 }
 
-function copyFailed(hostPath: string, error: unknown) {
-  toast.error("Couldn’t copy the file", {
-    cause: error,
-    line: fileLine({ path: hostPath }),
-  });
+/** Copies a text file's text, for Copy Text. */
+export async function copyFileText({ hostPath }: Pick<ViewerFile, "hostPath">) {
+  await flushFileWrites(hostPath);
+  const [error] = await safe(rpcClient.files.copyText.call({ path: hostPath }));
+  if (error) {
+    toast.error("Couldn’t copy the text", {
+      cause: error,
+      line: fileLine({ path: hostPath }),
+    });
+    throw error;
+  }
 }
 
-// Whether the file's bytes are text a user could paste somewhere, so Copy puts
-// its text on the clipboard rather than the file itself.
-//
-// Exhaustive so a new `FileType` has to decide. The Office formats
-// are zip containers, so their bytes are not paste-able even though the
-// documents inside them are mostly text.
-const IS_TEXT_LIKE: Record<FileType, boolean> = {
+/**
+ * The kinds of file whose text a person pastes into a message or a document.
+ * A notebook's and a drawing's text is the JSON they are stored as, which is
+ * nobody's idea of what is in them.
+ *
+ * Exhaustive so a new `FileType` has to decide.
+ */
+const HAS_TEXT_TO_COPY: Record<FileType, boolean> = {
   archive: false,
   audio: false,
   code: true,
   csv: true,
   docx: false,
-  excalidraw: true,
+  excalidraw: false,
   html: true,
   image: false,
   iwork: false,
   jsonl: true,
   markdown: true,
-  // A notebook is JSON on disk, so its bytes paste as text the same way an
-  // HTML file's source does.
-  notebook: true,
+  notebook: false,
   parquet: false,
   pdf: false,
   photoshop: false,
@@ -85,20 +84,8 @@ const IS_TEXT_LIKE: Record<FileType, boolean> = {
   xlsx: false,
 };
 
-/**
- * Copies a file the way a paste elsewhere can use it: an image's pixels and a
- * text file's text, and anything else as the file itself, as the file
- * manager's Copy leaves it, for a chat app, mail or the file manager to paste.
- * An image or text file whose contents can't be copied goes as the file too.
- */
-export async function copyFile(file: ViewerFile) {
-  const fileType = getFileType(file);
-  const isImage = fileType === "image";
-  if (isImage || IS_TEXT_LIKE[fileType]) {
-    await copyFileToClipboard({ hostPath: file.hostPath, isImage });
-    return;
-  }
-  await copyFileItself(file.hostPath);
+export function hasTextToCopy(file: ViewerFile) {
+  return HAS_TEXT_TO_COPY[getFileType(file)];
 }
 
 export async function downloadFile(file: ViewerFile) {

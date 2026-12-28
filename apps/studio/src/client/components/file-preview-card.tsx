@@ -491,7 +491,6 @@ function DrawingPreviewCard({
           <AbsenceBadge absence={absence} percent={percent} service={service} />
         )
       }
-      canCopy={false}
       className={cn(absence !== undefined && "opacity-60")}
       disabled={isMissing}
       file={file}

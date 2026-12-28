@@ -53,6 +53,8 @@ export const RPC_ERROR_CODES = {
   NAME_INVALID: "expected",
   NAME_IN_USE: "expected",
   NOT_A_FOLDER: "expected",
+  // Copy Text on a file whose bytes are not text, which the toast says.
+  NOT_TEXT: "expected",
   NOTHING_TO_UNDO: "expected",
   // A system folder, or the workspace's own, that Files leaves in place.
   PROTECTED: "expected",

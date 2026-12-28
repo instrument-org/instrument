@@ -26,7 +26,6 @@ const ARMED_DELAY_MS = REVEAL_DELAY_MS + REVEAL_DURATION_MS;
 
 export function MediaCardShell({
   bottomBar,
-  canCopy,
   children,
   className,
   disabled = false,
@@ -39,7 +38,6 @@ export function MediaCardShell({
   shape = "square",
 }: {
   bottomBar?: React.ReactNode;
-  canCopy?: boolean;
   children: React.ReactNode;
   className?: string;
   /**
@@ -178,7 +176,6 @@ export function MediaCardShell({
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
       <ContextMenuContent>
         <FileActionsMenuItems
-          canCopy={canCopy}
           file={file}
           menuComponents={contextMenuComponents}
         />

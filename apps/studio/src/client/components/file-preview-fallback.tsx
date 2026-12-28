@@ -276,10 +276,6 @@ function FolderChip({ hostPath }: { hostPath: string }) {
   );
 }
 
-// Rendering this component already means no preview could be produced, so there is
-// no decoded image/text data to put on the clipboard -- Copy stays hidden here
-// regardless of mime type, while file-level actions (save as, reveal, open) still
-// operate on the underlying bytes and remain available.
 function FilePreviewFallbackContextMenu({
   children,
   file,
@@ -299,7 +295,6 @@ function FilePreviewFallbackContextMenu({
       <ContextMenuTrigger className="contents">{children}</ContextMenuTrigger>
       <ContextMenuContent>
         <FileActionsMenuItems
-          canCopy={false}
           file={file}
           menuComponents={contextMenuComponents}
         />

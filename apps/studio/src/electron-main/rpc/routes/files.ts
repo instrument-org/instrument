@@ -35,6 +35,10 @@ import {
   finishLeftovers,
 } from "@/electron-main/lib/finder-placing/leftovers";
 import {
+  copyFilesToClipboard,
+  isCutOnClipboard,
+} from "@/electron-main/lib/copy-files";
+import {
   dragFiles,
   pasteboardFiles,
   resolveAlias,
@@ -55,6 +59,7 @@ import {
   decodeFileText,
   encodeFileText,
   isSaveableEncoding,
+  textToShow,
 } from "@/shared/text-encoding";
 import {
   videoStoryboard,
@@ -110,12 +115,12 @@ import {
 import { StoryboardSchema } from "@/shared/video-storyboard";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { eventIterator, ORPCError } from "@orpc/server";
-import { clipboard, ClipboardItem, shell, webContents } from "electron";
+import { app, clipboard, shell, webContents } from "electron";
+import { isBinaryFile } from "isbinaryfile";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
 /**
@@ -591,54 +596,64 @@ const clashes = base
   }));
 
 /**
- * A clipboard format by the name the system itself gives it, which Electron
- * reaches through a type of its own.
- */
-const osClipboardFormat = (name: string) =>
-  `electron application/osclipboard;format="${name}"`;
-
-/** The Mac's list of paths: every file manager pastes one file for each. */
-const MAC_FILENAMES = osClipboardFormat("NSFilenamesPboardType");
-
-/** What GNOME's Files and the file managers following it paste from. */
-const GNOME_COPIED_FILES = osClipboardFormat("x-special/gnome-copied-files");
-
-function escapeXml(text: string) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-/**
- * Things on this computer, to the clipboard as the files themselves, the way
- * the file manager's Copy puts them there: its Paste copies them, and so
- * does the Finder's here, which reads them back in the window's own paste.
+ * Files and folders to the clipboard as themselves, for Copy and Cut wherever
+ * the app offers them (`copy-files.ts`).
  */
 const copyToClipboard = base
-  .input(z.object({ paths: z.array(HostPathSchema).min(1).max(1000) }))
-  .handler(async ({ input }) => {
-    const uris = input.paths.map((at) => pathToFileURL(at).href);
-    // On the Mac the list of paths alone: the system turns it into a file
-    // URL apiece, which is what the Finder and every other app read, and a
-    // URI list beside it would be turned into a second set.
-    const formats: Record<string, string> =
-      process.platform === "darwin"
-        ? {
-            [MAC_FILENAMES]: `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><array>${input.paths
-              .map((at) => `<string>${escapeXml(at)}</string>`)
-              .join("")}</array></plist>`,
-          }
-        : { "text/uri-list": uris.join("\r\n") };
-    if (process.platform === "linux") {
-      formats[GNOME_COPIED_FILES] = ["copy", ...uris].join("\n");
+  .errors({ NOT_FOUND: { message: "File not found" } })
+  .input(
+    z.object({
+      /** Files' Cut: a paste there moves them while they are what was last copied. */
+      isCut: z.boolean().optional(),
+      /** What to call a single file the app keeps under a name of its own, such as an older version. */
+      name: z.string().refine(isUsableName).optional(),
+      paths: z.array(HostPathSchema).min(1).max(1000),
+    }),
+  )
+  .handler(async ({ errors, input }) => {
+    let { paths } = input;
+    const [first] = paths;
+    try {
+      await Promise.all(paths.map((at) => fs.lstat(at)));
+      if (input.name !== undefined && first !== undefined) {
+        paths = [await copyUnderName(first, input.name)];
+      }
+    } catch (error) {
+      throw errors.NOT_FOUND({ cause: error });
     }
-    // Their names as text too, one to a line, as the Finder's Copy leaves
-    // them for a text field to paste. A paste in the Finder reads the files.
-    formats["text/plain"] = input.paths
-      .map((at) => path.basename(at))
-      .join("\n");
-    await clipboard.write([new ClipboardItem(formats)]);
+    await copyFilesToClipboard(paths, { isCut: input.isCut === true });
+  });
+
+/**
+ * A copy of a file under `name`, for the clipboard, which pastes a file by the
+ * name it has on disk. Only the last one made is kept.
+ */
+async function copyUnderName(file: string, name: string) {
+  const folder = path.join(app.getPath("temp"), "instrument-copied-version");
+  await fs.rm(folder, { force: true, recursive: true });
+  await fs.mkdir(folder, { recursive: true });
+  const named = path.join(folder, name);
+  await fs.copyFile(file, named, fs.constants.COPYFILE_FICLONE);
+  return named;
+}
+
+/** A text file's text to the clipboard, for Copy Text. */
+const copyText = base
+  .errors({
+    NOT_TEXT: { message: "Not a text file" },
+    TOO_LARGE: { message: "The file is too large to copy as text" },
+  })
+  .input(z.object({ path: HostPathSchema }))
+  .handler(async ({ errors, input }) => {
+    if (await isTooLargeToReadWhole(input.path)) {
+      throw errors.TOO_LARGE();
+    }
+    await downloadToRead(input.path);
+    const bytes = await fs.readFile(input.path);
+    if (await isBinaryFile(bytes)) {
+      throw errors.NOT_TEXT();
+    }
+    await clipboard.writeText(textToShow(bytes));
   });
 
 /**
@@ -646,11 +661,13 @@ const copyToClipboard = base
  * read through the bridge, since the Finder's Copy puts each on an item of
  * its own and Electron reads only the first; elsewhere this has none to give,
  * and the page reads the paste's own files instead. A file's size and type
- * go with it for the message box, which attaches it by its path.
+ * go with it for the message box, which attaches it by its path. `isCut`
+ * says they are what Files' Cut put there.
  */
 const clipboardFiles = base
   .output(
     z.object({
+      isCut: z.boolean(),
       files: z.array(
         z.object({
           isFolder: z.boolean(),
@@ -674,7 +691,9 @@ const clipboardFiles = base
         };
       }),
     );
-    return { files };
+    // The Mac has no Cut of files to look for.
+    const isCut = process.platform !== "darwin" && (await isCutOnClipboard());
+    return { files, isCut };
   });
 
 /**
@@ -1924,6 +1943,7 @@ export const files = {
   clipboardFiles,
   clipboardHasFiles,
   copyInto,
+  copyText,
   copyToClipboard,
   downloadMark,
   dragged,

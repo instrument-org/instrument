@@ -44,6 +44,7 @@ export type LinkMenuRowId =
   | "bookmark"
   | "copy"
   | "copyItem"
+  | "copyText"
   | "cut"
   | "download"
   | "downloadAs"
@@ -92,6 +93,8 @@ export interface LinkSurface {
   changes?: boolean;
   /** Puts a file or folder itself on the clipboard, as Files' Copy does. */
   copiesItem?: boolean;
+  /** Puts a text file's text on the clipboard. */
+  copiesText?: boolean;
   /** Adds a folder to Favorites (`"add"`), or takes one off (`"remove"`). */
   favorites?: "add" | "remove";
   /** Shows what is known about a file or folder. */
@@ -313,6 +316,9 @@ export function linkMenuRows(
           : []),
         ...(surface.copiesItem
           ? [{ id: "copyItem" as const, label: "Copy" }]
+          : []),
+        ...(surface.copiesText
+          ? [{ id: "copyText" as const, label: "Copy Text" }]
           : []),
         ...(surface.savesAs
           ? [{ id: "saveAs" as const, label: "Save As…" }]

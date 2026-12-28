@@ -28,6 +28,8 @@ const listed = vi.hoisted(() => ({
 const clipboardState = vi.hoisted(() => ({
   holds: {} as Record<string, string>,
   pasteboard: undefined as string[] | undefined,
+  temp: "",
+  text: "",
   written: [] as Record<string, string>[],
 }));
 vi.mock("electron", () => ({
@@ -46,7 +48,11 @@ vi.mock("electron", () => ({
         },
       ]),
     write: () => Promise.resolve(),
+    writeText: async (text: string) => {
+      clipboardState.text = text;
+    },
   },
+  app: { getPath: () => clipboardState.temp },
   shell: {},
 }));
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
@@ -214,6 +220,7 @@ const options = { context: {} as InitialRPCContext };
 let dir: string;
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(tmpdir(), "files-route-"));
+  clipboardState.temp = path.join(dir, "temp");
 });
 afterEach(async () => {
   closedFolders.length = 0;
@@ -798,21 +805,72 @@ it("links a picture below the folder in place and copies one from elsewhere besi
 
 it("copies files to the clipboard with their names as text beside them", async () => {
   clipboardState.written.length = 0;
-  await call(
-    files.copyToClipboard,
-    { paths: ["/Users/sam/notes.txt", "/Users/sam/pics"] },
-    options,
-  );
+  const notes = path.join(dir, "notes.txt");
+  const pics = path.join(dir, "pics");
+  await fs.writeFile(notes, "");
+  await fs.mkdir(pics);
+  await call(files.copyToClipboard, { paths: [notes, pics] }, options);
 
   const [formats] = clipboardState.written;
   expect(formats?.["text/plain"]).toBe("notes.txt\npics");
   expect(
     Object.keys(formats ?? {}).filter((type) => type !== "text/plain"),
   ).toEqual(
-    process.platform === "darwin"
-      ? ['electron application/osclipboard;format="NSFilenamesPboardType"']
-      : expect.arrayContaining(["text/uri-list"]),
+    expect.arrayContaining([
+      process.platform === "darwin"
+        ? 'electron application/osclipboard;format="NSFilenamesPboardType"'
+        : "text/uri-list",
+    ]),
   );
+});
+
+it("copies a file kept under another name by its own", async () => {
+  clipboardState.written.length = 0;
+  const kept = path.join(dir, "v3.txt");
+  await fs.writeFile(kept, "third");
+  await call(
+    files.copyToClipboard,
+    { name: "plan.txt", paths: [kept] },
+    options,
+  );
+  expect(clipboardState.written[0]?.["text/plain"]).toBe("plan.txt");
+  expect(
+    await fs.readFile(
+      path.join(dir, "temp", "instrument-copied-version", "plan.txt"),
+      "utf8",
+    ),
+  ).toBe("third");
+});
+
+it("leaves the clipboard as it was for a file that has gone", async () => {
+  clipboardState.written.length = 0;
+  await expect(
+    call(
+      files.copyToClipboard,
+      { paths: [path.join(dir, "gone.txt")] },
+      options,
+    ),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(clipboardState.written).toEqual([]);
+});
+
+it("copies the text of a file in the encoding it is in, once it has downloaded", async () => {
+  const file = path.join(dir, "plan.md");
+  await fs.writeFile(file, "");
+  downloadToRead.mockImplementationOnce(async () => {
+    await fs.writeFile(file, Buffer.from("\uFEFFthe plan: café", "utf16le"));
+    return true;
+  });
+  await call(files.copyText, { path: file }, options);
+  expect(clipboardState.text).toBe("the plan: café");
+});
+
+it("refuses the text of a file that has none", async () => {
+  const file = path.join(dir, "odd.txt");
+  await fs.writeFile(file, Buffer.from([0, 1, 2, 3, 0, 255]));
+  await expect(
+    call(files.copyText, { path: file }, options),
+  ).rejects.toMatchObject({ code: "NOT_TEXT" });
 });
 
 it.each([

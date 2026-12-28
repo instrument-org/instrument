@@ -3,8 +3,9 @@ import { type DraftOp } from "@/shared/drafts";
 import { type AgentReader } from "../lib/follow-agent";
 
 /**
- * How long a send takes at the most to reach the workspace that is up: a
- * draft claimed longer ago whose message is in no chat was never sent.
+ * How long a send takes at the most to reach the workspace that is up, once
+ * the files it waits for are copied: a draft claimed longer ago whose message
+ * is in no chat was never sent.
  */
 const SEND_ARRIVES_MS = 60_000;
 

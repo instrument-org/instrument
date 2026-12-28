@@ -24,6 +24,7 @@ import {
 import { settleSends } from "../drafts/settle-sent-drafts";
 import {
   applyDraftOpsInMain,
+  lastDraftCopyAt,
   openDrafts,
   watchDrafts,
 } from "../drafts/serve-drafts";
@@ -411,6 +412,7 @@ async function settleSendsOf(
       ...(claimedBefore === undefined ? {} : { claimedBefore }),
       deviceId,
       isBeingSent: isSendingAskedDraft,
+      lastCopyAt: lastDraftCopyAt,
       lookedOnce: () => records.lookedOnce(),
       settle: (drafts) =>
         settleSentDrafts({

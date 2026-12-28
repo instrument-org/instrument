@@ -152,7 +152,16 @@ describe("settling sends as the workspace's word is heard again", () => {
   /** Settles `drafts` with CHAT having the messages of `inChat`, answering the ops. */
   const settled = async (
     drafts: Draft[],
-    { inChat = [], beingSent }: { beingSent?: string; inChat?: string[] },
+    {
+      beingSent,
+      copied = {},
+      inChat = [],
+    }: {
+      beingSent?: string;
+      /** When the last copy into a draft's folder was whole, by its id. */
+      copied?: Partial<Record<string, number>>;
+      inChat?: string[];
+    },
   ) => {
     const applied: DraftOp[] = [];
     await settleSends({
@@ -162,6 +171,7 @@ describe("settling sends as the workspace's word is heard again", () => {
       claimedBefore: CUTOFF,
       deviceId: HERE,
       isBeingSent: (id) => id === beingSent,
+      lastCopyAt: (id) => copied[id],
       lookedOnce: () => Promise.resolve(),
       settle: (toSettle) =>
         Promise.resolve({
@@ -203,6 +213,27 @@ describe("settling sends as the workspace's word is heard again", () => {
         { inChat: ["here", "elsewhere"] },
       ),
     ).toEqual([{ id: "here", type: "finish" }]);
+  });
+
+  it("counts from a draft's last copy, for it and for those waiting behind it in its chat", async () => {
+    const elsewhere = sending("elsewhere", { at: CUTOFF - 1 });
+    expect(
+      await settled(
+        [
+          sending("copied", { at: CUTOFF - 2 }),
+          sending("behind", { at: CUTOFF - 1 }),
+          {
+            ...elsewhere,
+            send: {
+              chatId: "2026-11-26-paint-colors" as ChatId,
+              device: HERE,
+              stage: "sending",
+            },
+          },
+        ],
+        { copied: { copied: CUTOFF, elsewhere: CUTOFF - 1 } },
+      ),
+    ).toEqual([{ id: "elsewhere", type: "release" }]);
   });
 
   it("leaves a draft main is sending again itself", async () => {

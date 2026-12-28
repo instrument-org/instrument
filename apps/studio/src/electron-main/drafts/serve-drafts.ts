@@ -342,6 +342,11 @@ export function watchDrafts(
   };
 }
 
+/** When the last copy into a draft's folder was whole, or now while one is made (the store's own). */
+export function lastDraftCopyAt(draftId: string): number | undefined {
+  return STORE?.lastCopyAt(draftId);
+}
+
 /** Changes the drafts from main, as a window's batch of ops would. */
 export function applyDraftOpsInMain(ops: DraftOp[]): void {
   mainSeq += 1;

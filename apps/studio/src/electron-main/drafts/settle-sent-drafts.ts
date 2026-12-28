@@ -41,13 +41,17 @@ function senderOf(draft: Draft): string | undefined {
  *
  * Where `claimedBefore` is given, a draft last updated at or after it may
  * still be on its way to the workspace, its message in no chat yet, so it is
- * finished where its message is there and never given back.
+ * finished where its message is there and never given back. Its message
+ * waits for the files being copied into its folder, and for the messages
+ * pressed before it into its chat, so it is as new as the last copy into the
+ * folder of any draft on its way into that chat (`lastCopyAt`).
  */
 export async function settleSends({
   apply,
   claimedBefore = Number.POSITIVE_INFINITY,
   deviceId,
   isBeingSent = () => false,
+  lastCopyAt = () => undefined,
   lookedOnce,
   settle,
   watch,
@@ -59,6 +63,8 @@ export async function settleSends({
   deviceId: string;
   /** Whether main is sending the draft now, which settles it itself. */
   isBeingSent?: (draftId: string) => boolean;
+  /** When the last copy into a draft's folder was whole, or now while one is made. */
+  lastCopyAt?: (draftId: string) => number | undefined;
   /** Answers once the records copier has looked through the workspace folder. */
   lookedOnce: () => Promise<void>;
   /** The rule, over the chats' records. */
@@ -80,7 +86,14 @@ export async function settleSends({
   });
   try {
     const read = await firstRead;
-    const isEarlier = (draft: Draft) => draft.updatedAt < claimedBefore;
+    const isEarlier = (draft: Draft) =>
+      draft.updatedAt < claimedBefore &&
+      now.every(
+        (each) =>
+          !isOnItsWay(each) ||
+          chatOf(each) !== chatOf(draft) ||
+          (lastCopyAt(each.id) ?? 0) < claimedBefore,
+      );
     const found = read.filter(
       (draft) =>
         !isBeingSent(draft.id) &&

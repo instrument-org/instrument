@@ -1318,6 +1318,20 @@ describe("a file copied into a draft", () => {
     ]);
   });
 
+  it("is its draft's last copy, as of now until it is whole and from then on as of then", async () => {
+    const { stage, store } = await lent();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(DAY);
+    expect(store.lastCopyAt("c1")).toBeUndefined();
+    duringCopy(() => {
+      clock.mockReturnValue(DAY + 1000);
+      expect(store.lastCopyAt("c1")).toBe(DAY + 1000);
+      clock.mockReturnValue(DAY + 2000);
+    });
+    await stage();
+    clock.mockReturnValue(DAY + 3000);
+    expect(store.lastCopyAt("c1")).toBe(DAY + 2000);
+  });
+
   it("is not the draft's once the person takes it out partway through", async () => {
     const { apply, stage, store } = await lent();
     duringCopy(() => {

@@ -169,6 +169,8 @@ export function createDraftStore({
   const staged = new Map<string, string>();
   /** The staged items being written, by draft and item. */
   const writing = new Map<string, Promise<{ path: string; size: number }>>();
+  /** When the last copy into each draft's folder was whole, by the draft's id. */
+  const copiedAt = new Map<string, number>();
   /** Files moved into drafts so far, which numbers each one's key in `staged`. */
   let movedCount = 0;
   /** Every file holding each draft, as the latest look at the folder found them. */
@@ -455,6 +457,7 @@ export function createDraftStore({
     }
     onDisk.delete(id);
     sending.delete(id);
+    copiedAt.delete(id);
     const sent = finished.has(id) ? carried.get(id) : undefined;
     carried.delete(id);
     if (sent !== undefined) {
@@ -647,6 +650,7 @@ export function createDraftStore({
    * the Trash.
    */
   const landCopy = (draftId: string, itemId: string, file: string) => {
+    copiedAt.set(draftId, Date.now());
     change(draftId, (draft) => {
       const landed = withoutCopies(draft, [itemId]);
       const [given] =
@@ -881,6 +885,16 @@ export function createDraftStore({
 
     /** Whether a draft has words that are not in its file yet, which quitting now would lose. */
     hasUnsaved: () => drafts.some((draft) => unsaved.has(draft.id)),
+
+    /**
+     * When the last copy into a draft's folder was whole, which for one
+     * still being copied is no earlier than now; nothing where none was made
+     * since the store opened. Its message waits for them.
+     */
+    lastCopyAt: (id: string): number | undefined =>
+      drafts.some((draft) => draft.id === id && draft.copying !== undefined)
+        ? Date.now()
+        : copiedAt.get(id),
 
     reconcile,
 

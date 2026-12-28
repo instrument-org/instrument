@@ -102,6 +102,7 @@ vi.mock("../drafts/settle-sent-drafts", () => ({
 }));
 vi.mock("../drafts/serve-drafts", () => ({
   applyDraftOpsInMain: vi.fn(),
+  lastDraftCopyAt: vi.fn(),
   openDrafts: counted("openDrafts"),
   watchDrafts: vi.fn(),
 }));

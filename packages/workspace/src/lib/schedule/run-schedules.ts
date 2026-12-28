@@ -78,14 +78,14 @@ function followedScheduler({
     isDarkWake: async () => (await readDarkWake()) === true,
     isTrashed: (chatId) =>
       services.workspace.chatsBeingTrashed.includes(chatId),
-    isWorking: chatIsWorking,
+    isWorking: (chatId) => chatIsWorking(services.workspace, chatId),
     lastRunDue: lastScheduledRunDue,
     lastRunPart: lastScheduledRunPart,
     listSchedules: async () =>
       (
         await Promise.all(
           (
-            await listChats()
+            await listChats(services.workspace)
           )
             .filter((chat) => chat.schedule !== undefined)
             .map((chat) =>

@@ -8,6 +8,7 @@ import {
 } from "../../../chat/page-pickers";
 import { notePersonUsedTab } from "../../../chat/person-used-tabs";
 import { notePageOpenedTab } from "../../../chat/popup-tabs";
+import { type WorkspaceRPCContext } from "../../../../rpc/base";
 import { type InboxHandlers } from "./handlers";
 
 /** What main tells the host of the in-app browser: tabs the person used or a page opened, downloads, and refused pickers. */
@@ -24,15 +25,21 @@ export const browserInbox = {
     notePageDownload(from, id, download);
   },
   /** A blank page opened for a session is the chat's from its first address (`notePageKept`). */
-  notePageKept: ({ by, tabId }: { by: AgentSession; tabId: StoreId.Tab }) => {
-    notePageKept(by, tabId);
+  notePageKept: (
+    { by, tabId }: { by: AgentSession; tabId: StoreId.Tab },
+    { services }: WorkspaceRPCContext,
+  ) => {
+    notePageKept(services.workspace, by, tabId);
   },
   /** A page asked for a window of its own, opened as the tab `tabId` (`notePageOpenedTab`). */
-  notePageOpenedTab: ({
-    from,
-    ...opened
-  }: Parameters<typeof notePageOpenedTab>[1] & { from: BrowserTargetId }) => {
-    notePageOpenedTab(from, opened);
+  notePageOpenedTab: (
+    {
+      from,
+      ...opened
+    }: Parameters<typeof notePageOpenedTab>[2] & { from: BrowserTargetId },
+    { services }: WorkspaceRPCContext,
+  ) => {
+    notePageOpenedTab(services.workspace, from, opened);
   },
   /** A picker the page was refused while an agent drove it (`notePageRefusedPicker`). */
   notePageRefusedPicker: ({

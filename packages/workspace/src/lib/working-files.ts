@@ -54,6 +54,7 @@ export interface WorkingFiles {
  * move to the Trash left on its way when the app ended.
  */
 export async function listWorkingFiles(
+  workspace: Workspace,
   workspaceConfig: WorkspaceConfig = getWorkspaceConfig(),
 ): Promise<WorkingFiles[]> {
   await trashLeftovers(workspaceConfig);
@@ -67,7 +68,7 @@ export async function listWorkingFiles(
     const id = ChatIdSchema.safeParse(name);
     return id.success && resolveChat(id.data) !== undefined ? [id.data] : [];
   });
-  const rows = await listedChats(ids);
+  const rows = await listedChats(workspace, ids);
   const sized = await parallel({ limit: FOLDER_LIMIT }, ids, async (id) => {
     const row = rows.get(id);
     if (!row) {

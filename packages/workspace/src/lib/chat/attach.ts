@@ -1,5 +1,4 @@
 import { startAppEvents } from "../apps/events";
-import { setWorkspaceRef } from "../workspace-ref";
 import { askActionsFor } from "./ask-actions";
 import { startAskDriver } from "./drive-asks";
 import { startChatListFile } from "./chat-list-file";
@@ -21,10 +20,9 @@ import { startTellingAppOfChats } from "../tell-app-of-chats";
 import { type WorkspaceServices } from "../workspace-services";
 
 /**
- * Everything a chat needs from the process that owns the workspace
- * actor: a way for its `task` command to reach the machine, the subscribers
- * that wake it when a child finishes, a background process it left running
- * ends, the user acts on an app, or signs in to Instrument for an image it
+ * Everything a chat needs from the process that owns the workspace: the
+ * subscribers that wake it when a child finishes, a background process it
+ * left running ends, the user acts on an app, or signs in to Instrument for an image it
  * asked for or connects a provider for a video, the one that follows the
  * videos AI providers are making for it, the one that takes another device's answers to this
  * computer's permission cards, the one
@@ -43,7 +41,6 @@ import { type WorkspaceServices } from "../workspace-services";
  * it never stops.
  */
 export function attachChats(services: WorkspaceServices): void {
-  setWorkspaceRef(services.workspace);
   startAwakeClock();
   // Each tool's own wait, read here since the tools reach back into the
   // wake through the `task` command. The part's input is typed as every
@@ -61,7 +58,7 @@ export function attachChats(services: WorkspaceServices): void {
   startSignInWake(services);
   startVideoJobs(services).catch(report);
   startAskDriver(services);
-  startChatSettle();
+  startChatSettle(services.workspace);
   startChatRetitle(services);
   startNextMessageSuggestions(services);
   startRatingCards(services);

@@ -59,6 +59,7 @@ import { report } from "../reporter";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
+import { type Workspace } from "../workspace";
 
 const NAME = CHATS_COMMAND.name;
 
@@ -105,6 +106,7 @@ const ELSEWHERE_LISTED_MS = ms("1 hour");
 
 /** A chat's turn on another computer, by its computer's name, while heard from within the hour. */
 async function elsewhereOf(
+  workspace: Workspace,
   chatIds: readonly ChatId[],
 ): Promise<Map<ChatId, { computer: string; heardAt: number }>> {
   const found = new Map<ChatId, { computer: string; heardAt: number }>();
@@ -112,7 +114,7 @@ async function elsewhereOf(
   const turns = await Promise.all(
     chatIds.map(async (chatId) => ({
       chatId,
-      turn: await chatTurnElsewhere(chatId),
+      turn: await chatTurnElsewhere(workspace, chatId),
     })),
   );
   const heard = turns.filter(
@@ -256,6 +258,7 @@ const ids = z.array(z.string(), { error: WHICH_CHATS }).min(1, WHICH_CHATS);
  * the rest go on.
  */
 async function eachChat(
+  workspace: Workspace,
   named: readonly string[],
   change: (chat: Chat) => Promise<string | { couldNot: string }>,
 ): Promise<Outcome[]> {
@@ -264,7 +267,7 @@ async function eachChat(
     // An id is read off the records folder's names, so one that is not a
     // chat's is a slip to say, never a shape to refuse.
     const chatId = resolveChat(id as ChatId);
-    const chat = chatId && (await chatById(chatId));
+    const chat = chatId && (await chatById(workspace, chatId));
     const came = chat
       ? await change(chat)
       : { couldNot: `no chat with the id ${id}. ${NAME} list names them.` };
@@ -377,7 +380,7 @@ export const chatsList = defineCapability({
       (waiting && chat.status === "waiting") ||
       (working && chat.working);
     const [listed, livenessOf] = await Promise.all([
-      listChats(),
+      listChats(ctx.services.workspace),
       chatLiveness(ctx.chatId),
     ]);
     const filtered = listed.filter(
@@ -388,6 +391,7 @@ export const chatsList = defineCapability({
         (under === undefined || (chat.project ?? null) === under),
     );
     const elsewhereByChat = await elsewhereOf(
+      ctx.services.workspace,
       filtered.filter((chat) => !chat.working).map((chat) => chat.id),
     );
     const matched = filtered
@@ -660,8 +664,8 @@ export const chatsRename = defineCapability({
   name: "chats.rename",
   output: Outcomes,
   render: renderOutcomes,
-  run: ({ id, title }) =>
-    eachChat([id], async (chat) => {
+  run: ({ id, title }, { services }) =>
+    eachChat(services.workspace, [id], async (chat) => {
       const before = await chatRecordTitle(chat.id);
       const after = cappedTitle(title);
       if (before === undefined || !(await renameChat(chat.id, title))) {
@@ -690,14 +694,18 @@ export const chatsRename = defineCapability({
 
 /** The chats a command's words name: their ids, or with `--all` every chat it would change. */
 async function namedOf(
-  { all = false, ids: named }: { all?: boolean; ids: readonly string[] },
+  {
+    all = false,
+    ids: named,
+    workspace,
+  }: { all?: boolean; ids: readonly string[]; workspace: Workspace },
   changes: (chat: Chat) => boolean,
 ): Promise<readonly string[]> {
   if (all) {
     if (named.length > 0) {
       throw new Error("--all takes every chat, so give no ids with it.");
     }
-    return (await listChats()).filter(changes).map((chat) => chat.id);
+    return (await listChats(workspace)).filter(changes).map((chat) => chat.id);
   }
   if (named.length === 0) {
     throw new Error(WHICH_CHATS);
@@ -748,7 +756,11 @@ function markCapability({
     render: renderOutcomes,
     run: async (input, ctx) =>
       eachChat(
-        await namedOf(input, (chat) => chat[field] !== to),
+        ctx.services.workspace,
+        await namedOf(
+          { ...input, workspace: ctx.services.workspace },
+          (chat) => chat[field] !== to,
+        ),
         async (chat) => {
           if (notThisChat !== undefined && chat.id === ctx.chatId) {
             return { couldNot: `${word}: ${chat.id} ${notThisChat}` };
@@ -854,27 +866,37 @@ export const chatsStop = defineCapability({
   render: renderOutcomes,
   async run({ ids: named }, ctx) {
     const stopped: ChatId[] = [];
-    const outcomes = await eachChat(named, async (chat) => {
-      if (chat.id === ctx.chatId) {
-        return {
-          couldNot: `stop: ${chat.id} is this chat; ending your turn ends it, and \`${TASK_COMMAND.name} stop\` a task of yours.`,
-        };
-      }
-      if (!chat.working && !(await hasSomethingToStop(chat.id))) {
-        return `${chat.id} was not working or waiting on the user: ${chat.title}`;
-      }
-      await stopChat(chat.id, {
-        captureException: report,
-        services: ctx.services,
-      });
-      stopped.push(chat.id);
-      return `Stopped ${chat.id}: ${chat.title}`;
-    });
+    const outcomes = await eachChat(
+      ctx.services.workspace,
+      named,
+      async (chat) => {
+        if (chat.id === ctx.chatId) {
+          return {
+            couldNot: `stop: ${chat.id} is this chat; ending your turn ends it, and \`${TASK_COMMAND.name} stop\` a task of yours.`,
+          };
+        }
+        if (
+          !chat.working &&
+          !(await hasSomethingToStop(ctx.services.workspace, chat.id))
+        ) {
+          return `${chat.id} was not working or waiting on the user: ${chat.title}`;
+        }
+        await stopChat(chat.id, {
+          captureException: report,
+          services: ctx.services,
+        });
+        stopped.push(chat.id);
+        return `Stopped ${chat.id}: ${chat.title}`;
+      },
+    );
     // So a list read right after shows them as they are.
     const until =
       Date.now() + Math.min(STOP_CONFIRM_MS, ctx.remainingYieldMs() / 2);
     for (const id of stopped) {
-      while ((await chatIsWorking(id)) && Date.now() < until) {
+      while (
+        (await chatIsWorking(ctx.services.workspace, id)) &&
+        Date.now() < until
+      ) {
         await sleep(STOP_POLL_MS);
       }
     }
@@ -909,7 +931,7 @@ export const chatsProject = defineCapability({
       );
     }
     const after = found?.id ?? null;
-    return eachChat(named, async (chat) => {
+    return eachChat(ctx.services.workspace, named, async (chat) => {
       const before = chat.project ?? null;
       const where = found ? `under ${found.name}` : "under no project";
       if (before === after) {

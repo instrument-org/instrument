@@ -31,7 +31,7 @@ const working = new Set<StoreId.Session>();
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
-  isWorking: (_chatId, id) =>
+  isWorking: (_workspace, _chatId, id) =>
     id === undefined ? working.size > 0 : working.has(id),
 }));
 
@@ -269,7 +269,7 @@ describe("session.stop with takeBack", () => {
       "assistant",
     ]);
     // What it stopped is gone, so the chat does not say it was stopped.
-    expect((await chatById(chatId))?.status).not.toBe("stopped");
+    expect((await chatById(workspaceRef, chatId))?.status).not.toBe("stopped");
   });
 
   it("takes back the messages queued behind a turn already at work, leaving its work", async () => {
@@ -296,7 +296,7 @@ describe("session.stop with takeBack", () => {
       "Looking now.",
     ]);
     // The work it stopped stays, so the chat says so.
-    expect((await chatById(chatId))?.status).toBe("stopped");
+    expect((await chatById(workspaceRef, chatId))?.status).toBe("stopped");
   });
 
   it("takes nothing back of a message no draft sent, which has nothing to give back", async () => {
@@ -312,7 +312,7 @@ describe("session.stop with takeBack", () => {
 
     expect(stopped.takenBack).toBeUndefined();
     expect(await wordsIn(chatId, sessionId)).toContain("two");
-    expect((await chatById(chatId))?.status).toBe("stopped");
+    expect((await chatById(workspaceRef, chatId))?.status).toBe("stopped");
   });
 
   it.each([
@@ -334,7 +334,7 @@ describe("session.stop with takeBack", () => {
 
       expect(stopped.takenBack).toBeUndefined();
       expect(await wordsIn(chatId, sessionId)).toContain("two");
-      expect((await chatById(chatId))?.status).toBe("stopped");
+      expect((await chatById(workspaceRef, chatId))?.status).toBe("stopped");
     },
   );
 

@@ -104,7 +104,7 @@ const agentActivity = base
       }),
     ),
   )
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
     const sessionId = input?.sessionId;
     const read = () => {
       const readings = new Map<
@@ -120,7 +120,9 @@ const agentActivity = base
             ? lastBrowserAgentActivity(targetId)
             : lastActOf(tabOfPage(targetId), sessionId);
         const chat =
-          sessionId === undefined ? chatWorkingIn(targetId) : undefined;
+          sessionId === undefined && context.hasStarted
+            ? chatWorkingIn(context.services.workspace, targetId)
+            : undefined;
         if (lastAt !== undefined || chat !== undefined) {
           readings.set(targetId, {
             ...(chat === undefined ? {} : { chat }),
@@ -177,14 +179,15 @@ const inUse = base
       ),
     ),
   )
-  .handler(async function* ({ signal }) {
+  .handler(async function* ({ context, signal }) {
     yield* distinct(
       liveRead({
         changes: [
           publisher.subscribe("browser.agentActivity", { signal }),
           publisher.subscribe("session.done", { signal }),
         ],
-        read: tabsInUse,
+        read: () =>
+          context.hasStarted ? tabsInUse(context.services.workspace) : [],
       }),
     );
   });

@@ -18,7 +18,6 @@ import {
 import { chatDir, loadChatIndex } from "../../src/lib/record-folders";
 import { resolveWorkspaceFilePaths } from "../../src/lib/resolve-workspace-file-path";
 import { workDir } from "../../src/lib/work-dir";
-import { setWorkspaceRef } from "../../src/lib/workspace-ref";
 import { setWorkspaceConfig } from "../../src/lib/workspace-config";
 import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type Workspace } from "../../src/lib/workspace";
@@ -95,7 +94,6 @@ export async function readWorkspace({
     processWide: config,
     services: { files: config, preferences: config },
   });
-  setWorkspaceRef(idleWorkspace);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();
   const records = new ChatRecords({
@@ -106,7 +104,7 @@ export async function readWorkspace({
   installChatRecords(records);
   try {
     const read: ReadChat[] = [];
-    for (const chat of await listChats()) {
+    for (const chat of await listChats(idleWorkspace)) {
       const tasks = [];
       for (const task of await listChildTasks(chat.id)) {
         const history = (

@@ -42,6 +42,9 @@ import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const chatId = ChatIdSchema.parse("window-command-chat");
 // As this computer spells it, with a drive on Windows, where the browser's
@@ -637,7 +640,7 @@ function run(
     chatId,
     layout,
     role: options.role ?? "chat",
-    services: createMockServices(NO_APP),
+    services: createMockServices({ ...NO_APP, workspace }),
     sessionId: options.sessionId ?? StoreId.newSessionId(),
   }).execute(
     args,
@@ -652,12 +655,12 @@ function run(
 }
 
 /** The chat's pages with no tab, as the host keeps them. */
-let tabless = createTablessPagesHost();
+let tabless = createTablessPagesHost(() => workspace);
 
 beforeEach(() => {
   asked = [];
   openedTabless.length = 0;
-  tabless = createTablessPagesHost();
+  tabless = createTablessPagesHost(() => workspace);
   personsTurn = true;
   raised.length = 0;
   refusedShows.clear();
@@ -699,7 +702,7 @@ describe("tabStanding", () => {
       await Promise.all(
         Object.entries(tabs).map(
           async ([name, tab]) =>
-            [name, await tabStanding(chatId, tab)] as const,
+            [name, await tabStanding(workspace, chatId, tab)] as const,
         ),
       ),
     );

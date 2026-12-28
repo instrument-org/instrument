@@ -6,6 +6,9 @@ import { browserTargetOf } from "../../types";
 import { noteTabCommand } from "../tab-activity";
 import { tabHolders } from "./chat-tabs";
 import { chatWorkingIn, isDrivenByWorkingAgent } from "./driven-tabs";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const CHAT = ChatIdSchema.parse("2026-11-27-report");
 const TASK = StoreId.newSessionId();
@@ -56,7 +59,7 @@ describe("a task at work in a tab on an HTML file whose page changed", () => {
   it("still holds the tab", async () => {
     const { tabId } = walked();
 
-    expect((await tabHolders(CHAT)).get(tabId)).toEqual({
+    expect((await tabHolders(workspace, CHAT)).get(tabId)).toEqual({
       id: "t1",
       session: TASK,
       title: "Check the report",
@@ -66,9 +69,9 @@ describe("a task at work in a tab on an HTML file whose page changed", () => {
   it("marks the new page as worked in by the chat", async () => {
     const { next } = walked();
     // The window's list is what names the new page.
-    await tabHolders(CHAT);
+    await tabHolders(workspace, CHAT);
 
-    expect(chatWorkingIn(next)).toBe(CHAT);
-    expect(isDrivenByWorkingAgent(next)).toBe(true);
+    expect(chatWorkingIn(workspace, next)).toBe(CHAT);
+    expect(isDrivenByWorkingAgent(workspace, next)).toBe(true);
   });
 });

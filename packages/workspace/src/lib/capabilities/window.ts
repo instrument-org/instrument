@@ -119,6 +119,7 @@ import {
   RECENTLY_CLOSED,
   WAIT_CARD_WORDS,
 } from "../screen-words";
+import { type Workspace } from "../workspace";
 
 const NAME = WINDOW_COMMAND.name;
 
@@ -215,7 +216,7 @@ async function listNow(
 
 /** Which task is at work in a tab, and the clause for the line that reports what happened to it. */
 async function holderOf(tabId: string, ctx: CapabilityContext) {
-  const holders = await tabHolders(ctx.chatId);
+  const holders = await tabHolders(ctx.services.workspace, ctx.chatId);
   // With a task at work in any tab, the tab by the id agents name it by,
   // where the agent named its page's, as earlier builds named a tab on an
   // HTML file, and the page it draws.
@@ -317,7 +318,7 @@ function idOf(arg: string): string {
 
 /** Every window's tab groups as they are listed now, or none when they could not be read. */
 async function windowsOf(ctx: CapabilityContext): Promise<WindowGroups> {
-  return listedWindows((await listNow(ctx)) ?? {});
+  return listedWindows(ctx.services.workspace, (await listNow(ctx)) ?? {});
 }
 
 /** A group's name, or its title where it has none, and its address, as a result line names it. */
@@ -478,9 +479,10 @@ const TASK_ADDRESS = /^instrument:\/\/task\/([^/?#]+)/;
 
 /** What the workspace knows of the chats, tasks and projects the windows' groups name. */
 async function factsOf(
+  workspace: Workspace,
   windows: WindowGroups,
 ): Promise<Pick<ListFacts, "chats" | "projects" | "steps">> {
-  const listed = await listChats();
+  const listed = await listChats(workspace);
   const chats = new Map(listed.map((chat) => [chatAddressOf(chat.id), chat]));
   const running = new Map<string, string>(
     listed.flatMap((chat) =>
@@ -524,8 +526,8 @@ export const windowList = defineCapability({
   output: ListedSchema,
   async run({ all, group }, ctx) {
     const answer = await readOrFail({ kind: "list" }, ctx);
-    const windows = await listedWindows(answer);
-    const holders = await tabHolders(ctx.chatId);
+    const windows = await listedWindows(ctx.services.workspace, answer);
+    const holders = await tabHolders(ctx.services.workspace, ctx.chatId);
     const tasks = Object.fromEntries(
       [...holders].map(([tab, holder]) => [
         tab,
@@ -539,7 +541,7 @@ export const windowList = defineCapability({
     const facts = {
       tabless: await tablessListed(ctx),
       tasks,
-      ...(await factsOf(windows)),
+      ...(await factsOf(ctx.services.workspace, windows)),
     };
     if (all) {
       return { all, ...facts, windows };
@@ -908,6 +910,7 @@ async function showOne(
       sessionId: ctx.sessionId,
       signal: ctx.signal,
       url: target.url,
+      workspace: ctx.services.workspace,
     });
     if ("refused" in opened) {
       return { failed: true, said: opened.refused, target: arg };
@@ -1070,7 +1073,7 @@ async function layoutHaving(
   if (own !== undefined && has(own)) {
     return { layout: own };
   }
-  const listed = (await listedWindows(answer ?? {}))
+  const listed = (await listedWindows(ctx.services.workspace, answer ?? {}))
     .flatMap((window) => window.groups)
     .find(has);
   return listed === undefined
@@ -1090,7 +1093,7 @@ function shellWord(arg: string): string {
  * group, or in another group, named; undefined when the window does not say.
  */
 async function placeOf(tabId: string, ctx: CapabilityContext) {
-  return (await tabStanding(ctx.chatId, tabId))?.place;
+  return (await tabStanding(ctx.services.workspace, ctx.chatId, tabId))?.place;
 }
 
 /**
@@ -1099,6 +1102,7 @@ async function placeOf(tabId: string, ctx: CapabilityContext) {
  * Only reads the window; undefined when it does not say.
  */
 export async function tabStanding(
+  workspace: Workspace,
   chatId: ChatId,
   tabId: string,
 ): Promise<{ place: string; shown: boolean } | undefined> {
@@ -1114,7 +1118,7 @@ export async function tabStanding(
   if (own !== undefined && place !== undefined) {
     return { place, shown: isTabShown(own, tabId) };
   }
-  const layout = (await listedWindows(answer ?? {}))
+  const layout = (await listedWindows(workspace, answer ?? {}))
     .flatMap((window) => window.groups)
     .find((each) =>
       each.sides.some((side) => side.tabs.some((tab) => tab.id === tabId)),
@@ -1391,7 +1395,7 @@ async function closedSideLine(
   if (!answer?.windows) {
     return "";
   }
-  const layout = (await listedWindows(answer))
+  const layout = (await listedWindows(ctx.services.workspace, answer))
     .flatMap((window) => window.groups)
     .find((each) => each.group.id === before.group);
   if (layout === undefined) {
@@ -1746,7 +1750,7 @@ export const windowJoin = defineCapability({
   output: z.string(),
   async run({ group }, ctx) {
     const list = await readOrFail({ kind: "list" }, ctx);
-    const windows = await listedWindows(list);
+    const windows = await listedWindows(ctx.services.workspace, list);
     const own = list.read?.layout;
     // As its window lists it, which names it as its sidebar row does.
     const listed =
@@ -1800,7 +1804,9 @@ export const windowNew = defineCapability({
   name: "window.new",
   output: z.string(),
   async run({ targets }, ctx) {
-    if (!(await isPersonsTurn(ctx.chatId, ctx.sessionId))) {
+    if (
+      !(await isPersonsTurn(ctx.services.workspace, ctx.chatId, ctx.sessionId))
+    ) {
       throw new CapabilityFailure(NEW_WINDOW_IS_THE_USERS, "refused");
     }
     const ids = targets.map(idOf);
@@ -2445,7 +2451,11 @@ export const windowRestore = defineCapability({
     const open = tabIdsOf(await windowsOf(ctx));
     // Asked in a turn the user started, it is their "bring it back", and
     // comes back as their own restore does.
-    const isPersonsAsk = await isPersonsTurn(ctx.chatId, ctx.sessionId);
+    const isPersonsAsk = await isPersonsTurn(
+      ctx.services.workspace,
+      ctx.chatId,
+      ctx.sessionId,
+    );
     const answer = await act(
       {
         entry,

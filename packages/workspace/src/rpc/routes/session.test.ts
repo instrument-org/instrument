@@ -590,7 +590,7 @@ describe("session.stop", () => {
         { context: context() },
       );
 
-      expect((await chatById(chatId))?.status).toBe(status);
+      expect((await chatById(workspaceRef, chatId))?.status).toBe(status);
     },
   );
 

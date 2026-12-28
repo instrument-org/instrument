@@ -39,7 +39,7 @@ export const taskSend = defineCapability({
   }),
   async run({ answer: withAnswer, message, now, task: named }, ctx) {
     const task = await requireChild(named, ctx);
-    await requireHere(task, "send");
+    await requireHere(ctx.services.workspace, task, "send");
     const prompt = message.trim();
     if (!prompt) {
       throw new Error(

@@ -25,7 +25,7 @@ const working = new Set<StoreId.Session>();
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
-  isWorking: (_chatId, id) => id !== undefined && working.has(id),
+  isWorking: (_workspace, _chatId, id) => id !== undefined && working.has(id),
 }));
 
 function said(
@@ -151,7 +151,12 @@ describe("editing a message", () => {
     const replyTwo = messages[3]?.id ?? StoreId.newMessageId();
     await edit(chatId, sessionId, two, "two, again");
 
-    const branch = await branchChat({ chatId, upTo: replyTwo, version: two });
+    const branch = await branchChat({
+      chatId,
+      upTo: replyTwo,
+      version: two,
+      workspace: workspaceRef,
+    });
 
     const branchSession = sessionOfChat(branch) ?? StoreId.newSessionId();
     expect(await history(branch, branchSession)).toEqual([
@@ -219,7 +224,7 @@ describe("editing a message", () => {
           "openai/gpt-5?provider=openai&providerConfigId=test",
         ),
         prompt: "again",
-        services: createMockServices(),
+        services: createMockServices({ workspace: workspaceRef }),
         sessionId,
         ...(without ? { without } : {}),
       });

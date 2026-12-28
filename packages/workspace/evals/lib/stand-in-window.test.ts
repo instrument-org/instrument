@@ -11,6 +11,9 @@ import { ChatIdSchema } from "../../src/schemas/chat-id";
 import { StoreId } from "../../src/schemas/store-id";
 import { type SharedChrome } from "./shared-chrome";
 import { createStandInWindow } from "./stand-in-window";
+import { recordingWorkspace } from "../../src/test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const chatId = ChatIdSchema.parse("2026-11-17-stand-in");
 const before = getWorkspaceConfig();
@@ -46,7 +49,7 @@ function standIn(
 // the chat until the agent acts in it, and then comes up beside the chat, so
 // a run never hears its page is in view when the app would say it is hidden.
 it("keeps a new chat's page behind it until the agent acts in it, then shows it beside", async () => {
-  const window = createStandInWindow();
+  const window = createStandInWindow(() => workspace);
   await window.lay(undefined);
   standIn(window);
   const opened = await actOnTabs({
@@ -59,7 +62,7 @@ it("keeps a new chat's page behind it until the agent acts in it, then shows it 
     group: chatId,
   });
   const tabId = ("answer" in opened && opened.answer.tabId) || "";
-  expect(await tabStanding(chatId, tabId)).toMatchInlineSnapshot(`
+  expect(await tabStanding(workspace, chatId, tabId)).toMatchInlineSnapshot(`
     {
       "place": "hidden in the group's one side, behind you; it comes up beside you when you click or type in it",
       "shown": false,
@@ -70,7 +73,7 @@ it("keeps a new chat's page behind it until the agent acts in it, then shows it 
     askedBy: chatId,
     group: chatId,
   });
-  expect(await tabStanding(chatId, tabId)).toMatchInlineSnapshot(`
+  expect(await tabStanding(workspace, chatId, tabId)).toMatchInlineSnapshot(`
     {
       "place": "showing on the right side, beside you",
       "shown": true,
@@ -79,7 +82,7 @@ it("keeps a new chat's page behind it until the agent acts in it, then shows it 
 });
 
 it("gives a page with no tab on a handed-over file its tab beside the chat, as one tab", async () => {
-  const window = createStandInWindow();
+  const window = createStandInWindow(() => workspace);
   await window.lay(undefined);
   const [page = ""] = standIn(window, "file:///work/chat/site/index.html");
   await expect(
@@ -89,7 +92,7 @@ it("gives a page with no tab on a handed-over file its tab beside the chat, as o
       group: chatId,
     }),
   ).resolves.toEqual({ answer: { tabId: page } });
-  expect(await tabStanding(chatId, page)).toMatchInlineSnapshot(`
+  expect(await tabStanding(workspace, chatId, page)).toMatchInlineSnapshot(`
     {
       "place": "showing on the right side, beside you",
       "shown": true,
@@ -98,7 +101,7 @@ it("gives a page with no tab on a handed-over file its tab beside the chat, as o
 });
 
 it("leaves a page with no tab with none where its show is refused", async () => {
-  const window = createStandInWindow();
+  const window = createStandInWindow(() => workspace);
   await window.lay({
     layout: {
       focused: 1,
@@ -141,7 +144,7 @@ it("leaves a page with no tab with none where its show is refused", async () => 
     }),
   ).resolves.toEqual({ answer: { tabId: page, unshown: true } });
   expect(window.tablessPages.list()).toHaveLength(1);
-  expect(await tabStanding(chatId, page)).toEqual({
+  expect(await tabStanding(workspace, chatId, page)).toEqual({
     place: expect.stringContaining("no tab"),
     shown: false,
   });
@@ -166,7 +169,7 @@ it("reads a page of the chat's with no tab, and refuses another chat's", async (
     pages: () => [],
     remove: () => Promise.resolve(),
   } satisfies SharedChrome;
-  const window = createStandInWindow(chrome);
+  const window = createStandInWindow(() => workspace, chrome);
   await window.lay(undefined);
   const [tabId = ""] = standIn(window, "https://example.com/");
   await expect(

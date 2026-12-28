@@ -16,6 +16,7 @@ import { lastAssistantTextIn } from "./reply-excerpt";
 import { textForMessage } from "../text-for-message";
 import { type ChatId } from "../../schemas/chat-id";
 import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
 
 /** How much of the latest reply the title call reads. */
 const REPLY_MAX = 600;
@@ -55,10 +56,12 @@ export async function retitleChat({
   id,
   keep = false,
   sessionId,
+  workspace,
 }: {
   id: ChatId;
   keep?: boolean;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<string | undefined> {
   const messages = await ChatReads.transcript({ chatId: id, sessionId });
   if (messages.isErr()) {
@@ -114,6 +117,7 @@ export async function retitleChat({
     model: model.value,
     reply,
     workspaceConfig,
+    workspace,
   });
   if (title.isErr()) {
     return undefined;
@@ -150,11 +154,11 @@ export async function retitleChat({
  * still working (a hand-off, a task's report while another runs) waits for
  * the one that settles it.
  */
-export function startChatRetitle(_services: WorkspaceServices): void {
+export function startChatRetitle(services: WorkspaceServices): void {
   void (async () => {
     for await (const payload of publisher.subscribe("chat.settled")) {
       try {
-        await retitleOnSettle(payload);
+        await retitleOnSettle({ ...payload, workspace: services.workspace });
       } catch (error) {
         report(error);
       }
@@ -176,9 +180,11 @@ function isRoot(
 async function retitleOnSettle({
   id,
   sessionId,
+  workspace,
 }: {
   id: ChatId;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<void> {
   const chatId = id;
   const session = await ChatReads.session({ chatId, sessionId });
@@ -198,7 +204,12 @@ async function retitleOnSettle({
     }
     triedThrough.set(chatId, latest);
   }
-  const title = await retitleChat({ id: chatId, keep: true, sessionId });
+  const title = await retitleChat({
+    id: chatId,
+    keep: true,
+    sessionId,
+    workspace,
+  });
   if (title === undefined) {
     // A placeholder is never settled: the person's next message may be the
     // one that says what the chat is about.

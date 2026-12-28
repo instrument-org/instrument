@@ -11,6 +11,7 @@ import { sessionOfChat } from "../record-folders";
 import { type SessionTurn, startsAgain } from "../records/session-turns";
 import { isWorking } from "./activity";
 import { thisDevice } from "./asks";
+import { type Workspace } from "../workspace";
 
 /**
  * A session's turn that another of the person's computers has under way, as
@@ -154,6 +155,7 @@ const LOOK_MS = ms("2 seconds");
  * where this computer has one, which the wake joins.
  */
 export async function turnsElsewhereOver(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<void> {
@@ -161,7 +163,7 @@ export async function turnsElsewhereOver(
     (await openTurnsElsewhere(chatId, sessionId)).some(
       ({ computer }) => computer.state.kind === "awake",
     ) &&
-    !isWorking(chatId, sessionId)
+    !isWorking(workspace, chatId, sessionId)
   ) {
     await sleep(LOOK_MS, undefined, { ref: false });
   }

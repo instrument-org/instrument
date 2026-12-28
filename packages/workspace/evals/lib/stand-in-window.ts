@@ -51,6 +51,7 @@ import {
 import { type WindowLook } from "../../src/schemas/window-look";
 import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import { tabsAnswering } from "../../src/test/helpers/answer-tabs";
+import { type Workspace } from "../../src/lib/workspace";
 import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
 
@@ -87,10 +88,14 @@ const CHAT_ALONE: LayoutSnapshot = {
   ],
 };
 
-export function createStandInWindow(chrome?: SharedChrome) {
+export function createStandInWindow(
+  workspace: () => Workspace,
+  chrome?: SharedChrome,
+) {
   const tabs = new Map<string, StandInTab>();
   /** The pages the chat's agents opened with no tab, as the app keeps them. */
   const tabless = createTablessPagesHost(
+    workspace,
     chrome && { closePage: chrome.remove, makePage: chrome.ensure },
   );
   /** The tab in front: the last one opened, shown or moved in. */

@@ -20,6 +20,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { startChatListFile } from "./chat-list-file";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock("./live-chat-list", () => ({
@@ -32,6 +33,7 @@ vi.mock(import("../json-record-file"), async (importOriginal) => {
   return { ...original, updateJsonRecord: vi.fn(original.updateJsonRecord) };
 });
 
+const services = createMockServices({ workspace: recordingWorkspace() });
 const previous = getWorkspaceConfig();
 const device = newDeviceId();
 let root: string;
@@ -71,7 +73,7 @@ const file = () =>
 it("reads no chat on a workspace no phone has used", async () => {
   says(device, "darwin");
 
-  startChatListFile(createMockServices(), { signal: stop.signal });
+  startChatListFile(services, { signal: stop.signal });
   await new Promise((resolve) => setTimeout(resolve, 50));
 
   expect(liveChatList).not.toHaveBeenCalled();
@@ -82,7 +84,7 @@ it("follows the list and writes the file once a phone has used it", async () => 
   says(device, "darwin");
   says(newDeviceId(), "ios");
 
-  startChatListFile(createMockServices(), { signal: stop.signal });
+  startChatListFile(services, { signal: stop.signal });
 
   await vi.waitFor(() => {
     expect(fs.existsSync(file())).toBe(true);
@@ -156,7 +158,7 @@ describe("how long a move waits", () => {
         }
       }
     });
-    startChatListFile(createMockServices(), {
+    startChatListFile(services, {
       signal: stop.signal,
       whenPhone: () => Promise.resolve(true),
     });

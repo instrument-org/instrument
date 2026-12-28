@@ -3,6 +3,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { opensTurn } from "../transcript/turns-of";
 import { isWorking } from "./activity";
+import { type Workspace } from "../workspace";
 
 /**
  * Whether a session is at work on what the person last sent it: a turn of
@@ -11,10 +12,11 @@ import { isWorking } from "./activity";
  * no when it can't tell whose the turn is.
  */
 export async function isPersonsTurn(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<boolean> {
-  if (!isWorking(chatId, sessionId)) {
+  if (!isWorking(workspace, chatId, sessionId)) {
     return false;
   }
   const history = await ChatReads.history({ chatId, sessionId });

@@ -32,6 +32,7 @@ import {
   startNextMessageSuggestions,
   watchNextMessage,
 } from "./next-message";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
 
 // The one call to a model, answered here; what goes into its request is not
@@ -59,13 +60,8 @@ vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
 }));
-vi.mock(import("../workspace-ref"), async () => {
-  const { recordingWorkspace } =
-    await import("../../test/helpers/recording-workspace");
-  const workspaceRef = recordingWorkspace();
-  return { getWorkspaceRef: () => workspaceRef, setWorkspaceRef: vi.fn() };
-});
 
+const services = createMockServices({ workspace: recordingWorkspace() });
 const previous = getWorkspaceConfig();
 let root: string;
 let stop: AbortController;
@@ -74,7 +70,7 @@ let stopSetting: () => void;
 let wrote: (() => void) | undefined;
 
 beforeAll(() => {
-  startNextMessageSuggestions(createMockServices());
+  startNextMessageSuggestions(services);
 });
 
 beforeEach(async () => {
@@ -134,7 +130,7 @@ async function untilWritten(done: () => boolean) {
 
 /** Follows the list as a workspace with a phone does, writing only when told to at once. */
 async function followed() {
-  startChatListFile(createMockServices(), {
+  startChatListFile(services, {
     onWrite: () => wrote?.(),
     signal: stop.signal,
     turnEndWriteMs: 10,
@@ -321,7 +317,7 @@ it("takes out what an earlier launch suggested, on the first write", async () =>
   );
   expect(suggested()).toBeDefined();
 
-  startChatListFile(createMockServices(), {
+  startChatListFile(services, {
     onWrite: () => wrote?.(),
     signal: stop.signal,
     whenPhone: () => Promise.resolve(true),

@@ -9,6 +9,7 @@ import { type BrowserConfig } from "../../../types";
 import { parseCdpBridgePath } from "../cdp-bridge-path";
 import { type WorkspaceServerParentRef } from "../types";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
+import { type Workspace } from "../../../lib/workspace";
 
 /**
  * Routes an agent's CDP connection by its path to the browser of the session
@@ -19,6 +20,7 @@ import { handleTaskCdpClient } from "./cdp-task-bridge";
  * page trying its luck against loopback.
  */
 export function setupCdpWebSocketBridge(
+  workspace: Workspace,
   server: ServerType,
   browser: BrowserConfig,
   workspaceRef: WorkspaceServerParentRef,
@@ -43,6 +45,7 @@ export function setupCdpWebSocketBridge(
     }
     wss.handleUpgrade(req, socket, head, (clientWs) => {
       handleTaskCdpClient(
+        workspace,
         clientWs,
         { sessionId: sessionId.data, chatId: chatId.data },
         browser,

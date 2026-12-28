@@ -81,6 +81,8 @@ vi.mock(import("./activity"), async (importOriginal) => ({
   isWorking: vi.fn(() => false),
 }));
 
+const workspace = recordingWorkspace();
+
 let rootDir: string;
 
 beforeEach(async () => {
@@ -322,8 +324,8 @@ describe("a turn asked of this computer", () => {
     await askedHere(chat);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
     expect(await answers(chat)).toEqual([
@@ -353,15 +355,15 @@ describe("a turn asked of this computer", () => {
       await askerRuns("darwin");
       const fromComputer = await chatWithMessage();
       await askedHere(fromComputer);
-      await answerAsksHere(fromComputer.chatId, actions);
+      await answerAsksHere(workspace, fromComputer.chatId, actions);
       await askerRuns("ios");
       // Its file has not arrived, so it is read again before it is answered.
       const chat = await chatWithMessage("attachments/m1/notes.txt");
       const at = new Date();
       await askedHere(chat, at);
 
-      await answerAsksHere(chat.chatId, actions);
-      await answerAsksHere(chat.chatId, actions);
+      await answerAsksHere(workspace, chat.chatId, actions);
+      await answerAsksHere(workspace, chat.chatId, actions);
 
       await vi.waitFor(() => {
         expect(lines.mock.calls).toEqual([
@@ -380,7 +382,7 @@ describe("a turn asked of this computer", () => {
     await askedHere(chat);
     const { actions, ran } = actionsFor({ runs: false });
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
     expect(await answers(chat)).toEqual([
@@ -394,7 +396,7 @@ describe("a turn asked of this computer", () => {
     await askedHere(chat);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     expect(await answers(chat)).toMatchObject([{ status: "pending" }]);
 
     // The copier brings the file apart from the log: no arrival of the log
@@ -402,7 +404,7 @@ describe("a turn asked of this computer", () => {
     const file = path.join(chatDir(chat.chatId), attachment);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, "notes");
-    await answerAsksAgain(actions);
+    await answerAsksAgain(workspace, actions);
 
     expect(ran).toEqual([chat.messageId]);
   });
@@ -415,13 +417,13 @@ describe("a turn asked of this computer", () => {
     await askedHere({ ...chat, messageId: second });
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     expect(ran).toEqual([]);
 
     const file = path.join(chatDir(chat.chatId), attachment);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, "photo");
-    await answerAsksAgain(actions);
+    await answerAsksAgain(workspace, actions);
 
     expect(ran).toEqual([chat.messageId, second]);
   });
@@ -455,11 +457,11 @@ describe("a turn asked of this computer", () => {
     await askedHere({ ...chat, messageId });
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     expect(ran).toEqual([]);
 
     await fs.mkdir(copy, { recursive: true });
-    await answerAsksAgain(actions);
+    await answerAsksAgain(workspace, actions);
 
     expect(ran).toEqual([messageId]);
   });
@@ -468,7 +470,7 @@ describe("a turn asked of this computer", () => {
     const chat = await chatWithMessage("attachments/m1/notes.txt");
     await askedHere(chat, new Date(Date.now() - TAKE_MS));
 
-    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
 
     expect(await answers(chat)).toEqual([
       { kind: "turn", reason: "missing-file", status: "refused" },
@@ -481,8 +483,8 @@ describe("a turn asked of this computer", () => {
     await taken(chat, id);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
   });
@@ -491,13 +493,13 @@ describe("a turn asked of this computer", () => {
     const chat = await chatWithMessage();
     await askedHere(chat);
     const { actions, ran } = actionsFor();
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     // The person sends again; the turn writes on before the ask arrives.
     const second = await chatWithMessageIn(chat);
     await replied(chat);
     await askedHere({ ...chat, messageId: second });
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId, second]);
   });
@@ -509,7 +511,7 @@ describe("a turn asked of this computer", () => {
     const notes = await notesFor(chat.chatId, chat.sessionId, id);
     const { actions, ran, startedFrom } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
     expect(startedFrom).toEqual([notes]);
@@ -523,7 +525,7 @@ describe("a turn asked of this computer", () => {
     await replied(chat);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -541,7 +543,7 @@ describe("a turn asked of this computer", () => {
     }
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -555,7 +557,7 @@ describe("a turn asked of this computer", () => {
     await replied(chat, "stop");
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -588,7 +590,7 @@ describe("a turn asked of this computer", () => {
     await taken(chat, id);
     const { actions, failed, ran } = actionsFor({ runs: false });
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
     expect(failed).toEqual([chat.chatId]);
@@ -662,7 +664,7 @@ describe("a turn asked of this computer", () => {
     const chat = await chatWithMessage();
     const id = await askedHere(chat);
     const { actions, stopped } = actionsFor();
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     const asked = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
       at: new Date(),
@@ -673,7 +675,7 @@ describe("a turn asked of this computer", () => {
       stop: { ask: id, by: "person", session: chat.sessionId },
     });
     if (asked.isErr()) throw asked.error;
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(stopped).toEqual([chat.sessionId]);
     expect(await answers(chat)).toMatchObject([
@@ -703,7 +705,7 @@ describe("a turn asked of this computer", () => {
     }
     const { actions, ran, stopped } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
     expect(stopped).toEqual([]);
@@ -732,7 +734,7 @@ describe("a stop naming the message whose turn it stops", () => {
     });
     if (asked.isErr()) throw asked.error;
     const { actions, stopped } = actionsFor();
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
     return { answered: (await answers(chat))[0], stopped };
   }
 
@@ -841,18 +843,18 @@ describe("a turn this computer asked of another", () => {
 
   it("waits, runs, and is stopping once a stop is asked", async () => {
     const chat = await askedThere();
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       model: SONNET,
       status: "waiting",
     });
 
-    await answerAsksHere(chat.chatId, actionsFor().actions);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       status: "running",
     });
 
     expect(await askTurnStopElsewhere(chat.chatId, "person")).toBe(true);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       status: "stopping",
     });
   });
@@ -866,15 +868,19 @@ describe("a turn this computer asked of another", () => {
       model: SONNET,
     });
 
-    expect(await chatTurnElsewhere(chat.chatId)).toMatchObject({
+    expect(await chatTurnElsewhere(workspace, chat.chatId)).toMatchObject({
       device: DEVICE_B,
     });
   });
 
   it("says why it was refused", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor({ runs: false }).actions);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    await answerAsksHere(
+      workspace,
+      chat.chatId,
+      actionsFor({ runs: false }).actions,
+    );
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       reason: "no-model",
       status: "refused",
     });
@@ -886,7 +892,7 @@ describe("a turn this computer asked of another", () => {
     await giveUpTurnAsks(chat.chatId);
 
     expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       status: "unanswered",
     });
   });
@@ -896,7 +902,7 @@ describe("a turn this computer asked of another", () => {
     await withdrawTurnAsk(chat.chatId, chat.id);
     const { actions, ran } = actionsFor();
 
-    await answerAsksHere(chat.chatId, actions);
+    await answerAsksHere(workspace, chat.chatId, actions);
 
     expect(ran).toEqual([]);
   });
@@ -911,12 +917,12 @@ describe("a turn this computer asked of another", () => {
     expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
     const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
     expect(ids).not.toContain(chat.messageId);
-    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
   });
 
   it("stays sent once the other computer took it", async () => {
     const chat = await askedThere(undefined, "draft-1");
-    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
 
     expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toBe("sent");
     // Nothing taken back that the other computer runs.
@@ -945,7 +951,11 @@ describe("a turn this computer asked of another", () => {
 
   it("asks the same computer again with Try again, on the model chosen", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor({ runs: false }).actions);
+    await answerAsksHere(
+      workspace,
+      chat.chatId,
+      actionsFor({ runs: false }).actions,
+    );
     const haiku = {
       id: "claude-haiku-5-5",
       name: "Claude Haiku 5.5",
@@ -956,7 +966,7 @@ describe("a turn this computer asked of another", () => {
       true,
     );
 
-    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+    expect(await turnElsewhere(workspace, chat.chatId)).toMatchObject({
       message: chat.messageId,
       model: haiku,
       status: "waiting",
@@ -965,8 +975,8 @@ describe("a turn this computer asked of another", () => {
 
   it("says once that the turn ended there", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor().actions);
-    expect(await askedTurnEnded(chat.chatId)).toBe(false);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(false);
 
     const createdAt = new Date();
     const saved = await ChatWrites.saveMessageWithParts(
@@ -987,13 +997,13 @@ describe("a turn this computer asked of another", () => {
     );
     if (saved.isErr()) throw saved.error;
 
-    expect(await askedTurnEnded(chat.chatId)).toBe(true);
-    expect(await askedTurnEnded(chat.chatId)).toBe(false);
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(true);
+    expect(await askedTurnEnded(workspace, chat.chatId)).toBe(false);
   });
 
   it("is over once answered, though a note of a task that starts no turn follows", async () => {
     const chat = await askedThere();
-    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chat.chatId, actionsFor().actions);
     await replied(chat, "stop");
     const event = {
       sessionId: StoreId.newSessionId(),
@@ -1011,7 +1021,7 @@ describe("a turn this computer asked of another", () => {
         data,
         type: "data-taskEvent",
       });
-      expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+      expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
     }
   });
 
@@ -1078,6 +1088,6 @@ describe("a turn this computer asked of another", () => {
     expect(ran).toEqual([true, false]);
     expect(sent).toHaveLength(1);
     // Its turn begun here, the note over the box goes before the reply comes.
-    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspace, chat.chatId)).toBeUndefined();
   });
 });

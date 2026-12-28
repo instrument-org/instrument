@@ -8,13 +8,16 @@ import { cdpBridgeUrl } from "../cdp-bridge-path";
 import { CDP_BASE_PATH } from "../constants";
 import { type WorkspaceServerParentRef } from "../types";
 import { setupCdpWebSocketBridge } from "./cdp-sockets";
+import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const handled = vi.hoisted(() => ({
   task: [] as { sessionId: string; chatId: string }[],
 }));
 
 vi.mock(import("./cdp-task-bridge"), () => ({
-  handleTaskCdpClient: (client, owner) => {
+  handleTaskCdpClient: (_workspace, client, owner) => {
     handled.task.push(owner);
     client.close();
   },
@@ -30,6 +33,7 @@ beforeEach(async () => {
   handled.task = [];
   server = createServer();
   setupCdpWebSocketBridge(
+    workspace,
     server,
     {} as BrowserConfig,
     {} as WorkspaceServerParentRef,

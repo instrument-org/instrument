@@ -16,6 +16,7 @@ import { createWriteQueue } from "./create-write-queue";
 import { settleDraftsAfterTurn } from "./drafts/under-way";
 import { isScheduledRunUnderWay } from "./schedule/runs-under-way";
 import { type WorkspaceServices } from "./workspace-services";
+import { type Workspace } from "./workspace";
 
 /** The addresses written on their own in `text`, with no words of their own, each once. */
 export function bareLinksIn(text: string): string[] {
@@ -37,7 +38,7 @@ export function bareLinksIn(text: string): string[] {
  * never waits on another's reads. A read that fails is logged and left out:
  * the rest is still told.
  */
-export function startTellingAppOfChats(_services: WorkspaceServices): void {
+export function startTellingAppOfChats(services: WorkspaceServices): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     void tellTurnEnded({
       chatId: id,
@@ -58,11 +59,13 @@ export function startTellingAppOfChats(_services: WorkspaceServices): void {
     // Asked before any read: the scheduler finishes the run once it has
     // checked how it went.
     const scheduledRun = isScheduledRunUnderWay(settled.id);
-    void inOrder(settled.id, () => tellSettled({ ...settled, scheduledRun }));
+    void inOrder(settled.id, () =>
+      tellSettled({ ...settled, scheduledRun, workspace: services.workspace }),
+    );
   });
   publisher.subscribe("ask.opened", ({ askId, byTask, id }) => {
     if (byTask && isAppListening()) {
-      void inOrder(id, () => tellTaskAsked(id, askId));
+      void inOrder(id, () => tellTaskAsked(services.workspace, id, askId));
     }
   });
 }
@@ -117,11 +120,13 @@ async function tellSettled({
   id: chatId,
   scheduledRun,
   sessionId,
+  workspace,
 }: {
   by?: Stopper;
   id: ChatId;
   scheduledRun: boolean;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<void> {
   const askedByPhone = await readOr(
     chatId,
@@ -141,7 +146,7 @@ async function tellSettled({
   }
   const [asks, chat, lastWords] = await Promise.all([
     readOr(chatId, openAsks(chatId), []),
-    readOr(chatId, chatById(chatId), undefined),
+    readOr(chatId, chatById(workspace, chatId), undefined),
     readOr(
       chatId,
       promptTranscript({ chatId, sessionId }).then(latestTurnText),
@@ -156,8 +161,12 @@ async function tellSettled({
   });
 }
 
-async function tellTaskAsked(chatId: ChatId, askId: string): Promise<void> {
-  if (!(await readOr(chatId, chatIsWorking(chatId), false))) {
+async function tellTaskAsked(
+  workspace: Workspace,
+  chatId: ChatId,
+  askId: string,
+): Promise<void> {
+  if (!(await readOr(chatId, chatIsWorking(workspace, chatId), false))) {
     return;
   }
   const ask = (await readOr(chatId, openAsks(chatId), [])).find(
@@ -166,7 +175,8 @@ async function tellTaskAsked(chatId: ChatId, askId: string): Promise<void> {
   if (ask === undefined) {
     return;
   }
-  const title = (await readOr(chatId, chatById(chatId), undefined))?.title;
+  const title = (await readOr(chatId, chatById(workspace, chatId), undefined))
+    ?.title;
   tellApp({
     ask,
     chatId,

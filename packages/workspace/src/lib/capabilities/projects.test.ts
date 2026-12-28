@@ -32,11 +32,9 @@ import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 // No session has a live agent here.
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({ state: { sessionRefsByChatId: { get: () => [] } } }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+});
 
 let counter = 0;
 const roots: string[] = [];
@@ -74,7 +72,7 @@ async function turn(...commands: string[]) {
   const bash = await createLocalBashEnv({
     ...own,
     role: "chat",
-    services: createMockServices(NO_APP),
+    services: createMockServices({ ...NO_APP, workspace }),
   });
   const results = [];
   for (const command of commands) {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /** The lists `liveChatList` yields, one after another, as the test sets them. */
 const lists = vi.hoisted(() => [] as Chat[][]);
@@ -100,7 +101,7 @@ describe("the chats the menu bar can show", () => {
     );
 
     const sent: string[][] = [];
-    for await (const shown of liveTrayChats(undefined)) {
+    for await (const shown of liveTrayChats(recordingWorkspace(), undefined)) {
       sent.push(shown.map(({ id }) => id));
     }
 

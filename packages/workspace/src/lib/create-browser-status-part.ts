@@ -20,8 +20,9 @@ import { tabLifetime } from "../machines/window-browser";
 import { getWorkspaceConfig } from "./workspace-config";
 import { report } from "./reporter";
 import { listChildTasks } from "./chat/children";
-import { isWorkingNow } from "./chat/chat-tabs";
+import { isWorking } from "./chat/activity";
 import { actsIn } from "./tab-activity";
+import { type Workspace } from "./workspace";
 
 /**
  * The chat's pages as a session is told them, with the tab group itself
@@ -34,19 +35,21 @@ export async function createBrowserStatusPart({
   sessionId,
   chatId,
   withGroup = false,
+  workspace,
 }: {
   createdAt: Date;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
   chatId: ChatId;
   withGroup?: boolean;
+  workspace: Workspace;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
     // The model hears a page on this computer by its own path for it, never
     // by where the file sits on the person's disk.
     const layout = await sessionLayout({ chatId, sessionId });
     const spell = (url: string) => agentSpellingOfFileUrls(url, layout);
-    const read = await chatTabsStatus(chatId, spell);
+    const read = await chatTabsStatus(workspace, chatId, spell);
     if (read === null) {
       return undefined;
     }
@@ -111,6 +114,7 @@ function createPart({
  * browses in a browser of its own.
  */
 async function chatTabsStatus(
+  workspace: Workspace,
   chatId: ChatId,
   spell: (url: string) => string,
 ): Promise<null | {
@@ -162,10 +166,7 @@ async function chatTabsStatus(
                   ? worker
                   : {
                       ...worker,
-                      working: isWorkingNow({
-                        chatId,
-                        sessionId: worker.session,
-                      }),
+                      working: isWorking(workspace, chatId, worker.session),
                     },
             }
           : {}),

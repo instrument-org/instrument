@@ -1,10 +1,9 @@
 import { Temporal } from "temporal-polyfill";
-import { beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
-import { setWorkspaceRef } from "../../workspace-ref";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
 import { runsUnderWay } from "../../schedule/runs-under-way";
@@ -25,22 +24,15 @@ vi.mock("../../chat/wake-queue", async (actual) => ({
   enqueueWake,
 }));
 
-beforeEach(() => {
-  // A workspace with no agent at work, which is all a chat's row reads of it.
-  // The cast stands in for the actor the rows never read more of.
-  setWorkspaceRef(recordingWorkspace());
-});
+/** With no agent at work, which is all a chat's row reads of it. */
+const workspace = recordingWorkspace();
 
-function host(workspaceRef?: unknown) {
+function host() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: workspaceRef as WorkspaceRPCContext["workspaceRef"],
-    }),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // A stand-in for the workspace with only what the procedure
-    // reads, where the test reads one at all.
-    workspaceRef: workspaceRef as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
   return hostClientInProcess(context);
 }
@@ -68,13 +60,11 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
       runsOn: places.deviceId,
     })
   )._unsafeUnwrap();
-  // A stand-in for the workspace with only what the scheduler reads.
-  const workspaceRef = recordingWorkspace();
-  await host(workspaceRef).internal.schedules.start({
+  await host().internal.schedules.start({
     cutOff: [],
     deviceId: places.deviceId,
   });
-  const started = host(workspaceRef).workspace.chats.runScheduleNow({
+  const started = host().workspace.chats.runScheduleNow({
     id: chatId,
   });
 
@@ -94,7 +84,7 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
 it("tells main whether anything is scheduled, paused included, as schedules come and go", async () => {
   await loadModelPicks(getWorkspaceConfig());
   const { deviceId } = workspacePlaces();
-  for (const chat of await listChats()) {
+  for (const chat of await listChats(workspace)) {
     if (chat.schedule) {
       (await setChatSchedule(chat.id, null))._unsafeUnwrap();
     }

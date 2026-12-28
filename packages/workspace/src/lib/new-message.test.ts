@@ -19,6 +19,9 @@ import { computerNotesMessage, newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
 import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
 import { createMockServices } from "../test/helpers/mock-services";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -35,7 +38,7 @@ it("tells the agent a card to run a command as administrator is still up", async
         chatId,
         modelURI,
         prompt: "What does this do?",
-        services: createMockServices(),
+        services: createMockServices({ workspace }),
         sessionId,
       })
     )._unsafeUnwrap();
@@ -74,7 +77,7 @@ it.each([
         chatId,
         modelURI,
         prompt: "Add a summary",
-        services: createMockServices(),
+        services: createMockServices({ workspace }),
         sessionId,
         suggestions,
       })
@@ -116,7 +119,7 @@ it("sends files chosen on a card as copies, grants nothing, and says which card"
       modelURI,
       picked: { ask: "part-1", card: "pick", of: "files" },
       prompt: "",
-      services: createMockServices(),
+      services: createMockServices({ workspace }),
       sessionId,
     })
   )._unsafeUnwrap();
@@ -158,7 +161,7 @@ it("tells memory on a chat's message and never on a task's", async () => {
         chatId,
         modelURI,
         prompt: "Hello",
-        services: createMockServices(),
+        services: createMockServices({ workspace }),
         sessionId,
       })
     )._unsafeUnwrap();
@@ -186,7 +189,7 @@ it("tells memory on a chat's message and never on a task's", async () => {
         fromChat: { kind: "assignment", text: "Convert the recipe." },
         modelURI,
         prompt: "",
-        services: createMockServices(),
+        services: createMockServices({ workspace }),
         sessionId: taskSessionId,
       })
     )._unsafeUnwrap();
@@ -240,7 +243,7 @@ it("writes a local send's parts in the same order with the same data", async () 
       ],
       modelURI,
       prompt: "Summarize these with [$writing](skill:writing)",
-      services: createMockServices(),
+      services: createMockServices({ workspace }),
       sessionId,
       suggestions: { lines: ["Make it shorter"] },
       viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
@@ -416,7 +419,7 @@ it("writes only what the person chose for another computer, which adds its own n
       ],
       modelURI,
       prompt: "Summarize these",
-      services: createMockServices(),
+      services: createMockServices({ workspace }),
       sessionId,
       viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
     })
@@ -438,7 +441,7 @@ it("writes only what the person chose for another computer, which adds its own n
   const after = await computerNotesMessage({
     asked: message,
     chatId,
-    services: createMockServices(),
+    services: createMockServices({ workspace }),
   });
   expect(after.parts.map(({ type }) => type)).toContain("data-memory");
   expect(after.parts.map(({ type }) => type)).not.toContain("text");
@@ -456,7 +459,7 @@ it("carries the chats and pages put on a message to the computer that runs it", 
       elsewhere: true,
       modelURI,
       prompt: "Compare these",
-      services: createMockServices(),
+      services: createMockServices({ workspace }),
       sessionId,
       viewing: {
         attached: [
@@ -534,7 +537,7 @@ it("measures the gap on another computer's notes from the message before the per
   const notes = await computerNotesMessage({
     asked,
     chatId,
-    services: createMockServices(),
+    services: createMockServices({ workspace }),
   });
 
   expect(

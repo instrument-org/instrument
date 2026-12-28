@@ -92,8 +92,7 @@
         "src/lib/capabilities/chats.test.ts": 3,
         "src/lib/capabilities/context.ts": 1,
         "src/lib/capabilities/location.test.ts": 2,
-        "src/lib/capabilities/task/delivery.ts": 1,
-        "src/lib/capabilities/task/fork.ts": 2,
+        "src/lib/capabilities/task/fork.ts": 1,
         "src/lib/capabilities/task/model-choice.ts": 1,
         "src/lib/capabilities/window.ts": 6,
         "src/lib/capabilities/x.ts": 1,
@@ -102,7 +101,6 @@
         "src/lib/chat-settings.test.ts": 4,
         "src/lib/chat-settings.ts": 2,
         "src/lib/chat/act-on-tabs.ts": 1,
-        "src/lib/chat/activity.ts": 3,
         "src/lib/chat/chat-list-file.test.ts": 3,
         "src/lib/chat/chat-page-tabs.ts": 1,
         "src/lib/chat/chats.test.ts": 6,
@@ -115,7 +113,7 @@
         "src/lib/chat/next-message.ts": 1,
         "src/lib/chat/open-elsewhere.test.ts": 2,
         "src/lib/chat/open-tabless-page.test.ts": 2,
-        "src/lib/chat/open-tabless-page.ts": 3,
+        "src/lib/chat/open-tabless-page.ts": 2,
         "src/lib/chat/person-used-tabs.test.ts": 2,
         "src/lib/chat/person-used-tabs.ts": 1,
         "src/lib/chat/projects.test.ts": 2,
@@ -530,6 +528,9 @@
             "src/lib/chat/video-jobs.ts": {
               "startVideoJobs": "How often the module's jobs are polled, which a test shortens."
             },
+            "src/lib/chat/wake.ts": {
+              "startChatWake": "The one queue this computer answers other devices' asks in, the module's own state."
+            },
             "src/lib/guarded-skill-folders.ts": {
               "noteSkippedSkillFolders": "What the last pass skipped, the module's own state."
             },
@@ -635,9 +636,6 @@
             },
             "src/lib/workspace-places.ts": {
               "installPlaces": "The workspace's places: frozen, data only, one set per process."
-            },
-            "src/lib/workspace-ref.ts": {
-              "setWorkspaceRef": "The running workspace, whose readers studio/no-workspace-config-read counts down."
             },
             "src/logic/ai-gateway-fetch.ts": {
               "setAIGatewayFetch": "The one gateway every model call of the process goes through."

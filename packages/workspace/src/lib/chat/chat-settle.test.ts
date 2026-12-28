@@ -12,7 +12,6 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { setChatModel } from "../chat-settings";
 import { sessionOfChat } from "../record-folders";
-import { setWorkspaceRef } from "../workspace-ref";
 import {
   chatById,
   markChatRead,
@@ -91,8 +90,7 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  setWorkspaceRef(workspaceRef);
-  startChatSettle();
+  startChatSettle(workspaceRef);
   startChatWake(createMockServices({ workspace: workspaceRef }), {
     askActions: askActionsFor(createMockServices({ workspace: workspaceRef })),
   });
@@ -162,7 +160,7 @@ describe("a chat whose wake never starts its turn", () => {
 
     expect(turnsStarted(chatId)).toEqual([]);
     await vi.waitFor(async () => {
-      expect((await chatById(chatId))?.unread).toBe(true);
+      expect((await chatById(workspaceRef, chatId))?.unread).toBe(true);
     });
     expect(settlesOf(chatId)).toHaveLength(1);
   });
@@ -205,7 +203,7 @@ describe("a chat settling", () => {
     });
     await settledDown();
     expect(settlesOf(chatId)).toHaveLength(1);
-    expect((await chatById(chatId))?.unread).toBe(true);
+    expect((await chatById(workspaceRef, chatId))?.unread).toBe(true);
   });
 
   // The person's Stop settles the chat like any end, and says whose it was,
@@ -228,7 +226,7 @@ describe("a chat settling", () => {
       ]);
     });
     await settledDown();
-    expect((await chatById(chatId))?.unread).toBe(false);
+    expect((await chatById(workspaceRef, chatId))?.unread).toBe(false);
   });
 
   // The chat replied while its task worked, and the person stopped the
@@ -253,7 +251,7 @@ describe("a chat settling", () => {
       expect(settlesOf(chatId)).toEqual([{ id: chatId, sessionId: own }]);
     });
     await settledDown();
-    expect((await chatById(chatId))?.unread).toBe(true);
+    expect((await chatById(workspaceRef, chatId))?.unread).toBe(true);
   });
 
   it("does not settle while a task's finish is on its way to the chat", async () => {
@@ -323,7 +321,7 @@ describe("a chat that settles with nothing new in it", () => {
     await settledDown();
 
     expect(settlesOf(chatId)).toHaveLength(1);
-    expect((await chatById(chatId))?.unread).toBe(false);
+    expect((await chatById(workspaceRef, chatId))?.unread).toBe(false);
   });
 
   // The quit writes the chat a note naming the task it cut off, and stops
@@ -342,6 +340,6 @@ describe("a chat that settles with nothing new in it", () => {
     await settledDown();
 
     expect(settlesOf(chatId)).toHaveLength(1);
-    expect((await chatById(chatId))?.unread).toBe(false);
+    expect((await chatById(workspaceRef, chatId))?.unread).toBe(false);
   });
 });

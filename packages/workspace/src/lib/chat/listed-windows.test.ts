@@ -7,6 +7,9 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { type ListedGroup } from "../../schemas/group-layout";
 import { StoreId } from "../../schemas/store-id";
 import { listedWindows } from "./listed-windows";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const chat = ChatIdSchema.parse("plan-the-garden");
 const [failed, working, done] = [
@@ -25,7 +28,7 @@ vi.mock("./children", () => ({
 }));
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  isWorking: (_chat, session) => session === working,
+  isWorking: (_workspace, _chat, session) => session === working,
 }));
 vi.mock(import("./tasks-elsewhere"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -65,7 +68,7 @@ it("names a group by its file's own title, and marks the tabs on tasks that stop
   const guide = path.join(dir, "guide.html");
   await fs.writeFile(guide, "<title>Planting guide</title>");
 
-  const [window] = await listedWindows({
+  const [window] = await listedWindows(workspace, {
     leadFiles: { group_a: guide },
     taskTabs: {
       tab_done: { chat, task: done },

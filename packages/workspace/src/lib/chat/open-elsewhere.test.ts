@@ -63,10 +63,6 @@ const { sent, workspaceRef } = await vi.hoisted(async () => {
     }),
   };
 });
-vi.mock(import("../workspace-ref"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getWorkspaceRef: () => workspaceRef,
-}));
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: {} }) as never,
@@ -111,6 +107,7 @@ const sends = (input: { edits?: StoreId.Message; fromDraft?: string } = {}) =>
     { id: chatId, modelURI, prompt: "Is it ordered yet?", ...input },
     {
       context: {
+        services: createMockServices({ workspace: workspaceRef }),
         workspaceConfig: getWorkspaceConfig(),
         workspaceRef,
       } as WorkspaceRPCContext,
@@ -138,7 +135,7 @@ async function modelReads(): Promise<string> {
     } as unknown as AnyAgent,
     chatId,
     model: createMockAIGatewayModel(),
-    services: createMockServices(),
+    services: createMockServices({ workspace: workspaceRef }),
     sessionId,
     signal: new AbortController().signal,
   });
@@ -170,7 +167,7 @@ describe("a message sent here", () => {
     await studioIs("awake");
     const opener = await studioBegins(chatId, sessionId, "order-shelves");
     await sends();
-    expect(await turnElsewhere(chatId)).toMatchObject({
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
       onEarlierTurn: true,
       status: "waiting",
     });
@@ -381,11 +378,13 @@ describe("a turn asked of that computer", () => {
 
   it("is not waited for once the chat has gone on here", async () => {
     await askedOfStudio();
-    expect(await turnElsewhere(chatId)).toMatchObject({ status: "waiting" });
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
+      status: "waiting",
+    });
 
     await finishesHere();
 
-    expect(await turnElsewhere(chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
   });
 
   it("is not running there, as far as the chat goes, once it has gone on here", async () => {
@@ -400,11 +399,13 @@ describe("a turn asked of that computer", () => {
       });
       await records.turnBegan(chatId, sessionId, { after });
     });
-    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
+      status: "running",
+    });
 
     await finishesHere();
 
-    expect(await turnElsewhere(chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
   });
 });
 
@@ -448,10 +449,12 @@ describe("a turn that computer's app crashed in", () => {
   ])("is over once the app is open again, %s", async (_, crashed) => {
     await crashed();
     await studioIs("awake");
-    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
+      status: "running",
+    });
 
     await studioLaunchedSince();
-    expect(await turnElsewhere(chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
     await sends();
 
     expect(startedHere()).toHaveLength(1);
@@ -468,7 +471,7 @@ describe("a turn that computer's app crashed in", () => {
         role: "user",
       });
       await chatRecords().catchUp(chatId);
-      expect(await turnElsewhere(chatId)).toBeUndefined();
+      expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
       await records.appendMessage(chatId, {
         id: StoreId.newMessageId(),
         metadata: {
@@ -482,7 +485,9 @@ describe("a turn that computer's app crashed in", () => {
         role: "assistant",
       });
     });
-    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
+      status: "running",
+    });
   });
 
   it("holds no wake here", async () => {
@@ -524,7 +529,7 @@ describe("a turn that computer's app crashed in", () => {
     await studioOpens(ask);
 
     await studioLaunchedSince();
-    expect(await turnElsewhere(chatId)).toMatchObject({
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
       askId: ask,
       status: "running",
     });
@@ -544,9 +549,11 @@ describe("a turn that computer's app crashed in", () => {
       }),
     );
     await studioIs("awake");
-    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
+      status: "running",
+    });
     await studioLaunchedSince();
-    expect(await turnElsewhere(chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
   });
 });
 
@@ -579,7 +586,7 @@ describe("a turn that computer writes the begin and the end of", () => {
   const readsHere = async (records: ChatRecords) => {
     await records.landed(chatId);
     await chatRecords().catchUp(chatId);
-    return (await turnElsewhere(chatId))?.status;
+    return (await turnElsewhere(workspaceRef, chatId))?.status;
   };
 
   it("runs there until its end arrives, whatever its replies say", async () => {
@@ -612,7 +619,7 @@ describe("a turn that computer writes the begin and the end of", () => {
     await asStudio(chatId, async (records) => {
       await records.read(chatId);
     });
-    expect(await turnElsewhere(chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
   });
 
   it("rests there on its card, as a message sent here starts one here", async () => {
@@ -672,7 +679,7 @@ describe("a turn at rest there on a card it put up", () => {
     await studioIs("awake");
     await studioAsks();
 
-    expect(await turnElsewhere(chatId)).toBeUndefined();
+    expect(await turnElsewhere(workspaceRef, chatId)).toBeUndefined();
     await sends();
 
     expect(startedHere()).toHaveLength(1);
@@ -683,7 +690,9 @@ describe("a turn at rest there on a card it put up", () => {
     await studioIs("awake");
     await studioAsks({ held: true });
 
-    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    expect(await turnElsewhere(workspaceRef, chatId)).toMatchObject({
+      status: "running",
+    });
   });
 });
 
@@ -702,6 +711,7 @@ describe("the line at the chat's end", () => {
       { id: chatId },
       {
         context: {
+          services: createMockServices({ workspace: workspaceRef }),
           workspaceConfig: getWorkspaceConfig(),
           workspaceRef,
         } as WorkspaceRPCContext,
@@ -845,6 +855,7 @@ describe("a task that computer started by itself", () => {
           chatId,
           remainingYieldMs: () => 10_000,
           role: "chat",
+          services: createMockServices({ workspace: workspaceRef }),
           sessionId,
           surface: "cli",
         } as unknown as CapabilityContext)) as never,

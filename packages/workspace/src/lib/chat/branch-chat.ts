@@ -30,6 +30,7 @@ import { report } from "../reporter";
 import { chatPlaces } from "./chat-for-agent";
 import { ensureChat } from "./chat-records";
 import { listChats, renameChat, setChatProject } from "./chats";
+import { type Workspace } from "../workspace";
 
 /**
  * Starts a new chat from one of a chat's replies: the chat's own
@@ -48,12 +49,14 @@ export async function branchChat({
   chatId,
   upTo,
   version,
+  workspace,
 }: {
   chatId: ChatId;
   /** The last message the branch carries: the end of the reply it was started from. */
   upTo: StoreId.Message;
   /** The edited message whose earlier version the reply is in; none for the conversation as it stands. */
   version?: StoreId.Message;
+  workspace: Workspace;
 }): Promise<ChatId> {
   const sessionId = sessionOfChat(chatId);
   if (sessionId === undefined) {
@@ -82,7 +85,7 @@ export async function branchChat({
     chatModelURI(chatId),
     chatModelChoice(chatId),
     readChatPermissions(chatId),
-    listChats(),
+    listChats(workspace),
   ]);
   const title = branchTitle(
     places.title,

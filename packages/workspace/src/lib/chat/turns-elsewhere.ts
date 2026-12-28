@@ -63,6 +63,7 @@ import {
   GIVE_UP_MS,
   type ListedModelRef,
 } from "./tasks-elsewhere";
+import { type Workspace } from "../workspace";
 
 /**
  * The chat's turn for a message, run on another of the person's computers:
@@ -285,10 +286,12 @@ export type TurnElsewhere = {
  * itself.
  */
 export async function turnElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<TurnElsewhere | undefined> {
   return (
-    (await askedTurnElsewhere(chatId)) ?? (await begunTurnElsewhere(chatId))
+    (await askedTurnElsewhere(chatId)) ??
+    (await begunTurnElsewhere(workspace, chatId))
   );
 }
 
@@ -298,6 +301,7 @@ export async function turnElsewhere(
  * neither sent a message nor stopped.
  */
 async function begunTurnElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<TurnElsewhere | undefined> {
   const chatSessionId = sessionOfChat(chatId);
@@ -307,7 +311,7 @@ async function begunTurnElsewhere(
   const turn = (await begunTurns(chatId, chatSessionId)).find(
     ({ computer }) => computer.state.kind === "awake" && computer.takesTurns,
   );
-  return turn && !isWorking(chatId, chatSessionId)
+  return turn && !isWorking(workspace, chatId, chatSessionId)
     ? {
         at: turn.at,
         device: turn.computer.device,
@@ -333,6 +337,7 @@ async function begunTurns(
  * anywhere.
  */
 export async function computerOnTurn(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<DeviceId | undefined> {
   const asked = await askedTurnElsewhere(chatId);
@@ -343,7 +348,7 @@ export async function computerOnTurn(
   ) {
     return asked.device;
   }
-  return (await begunTurnElsewhere(chatId))?.device;
+  return (await begunTurnElsewhere(workspace, chatId))?.device;
 }
 
 /**
@@ -605,6 +610,7 @@ async function askStop(
 
 /** The chat's turn under way or asked for, wherever it is, and the message it answers. */
 async function turnToMove(
+  workspace: Workspace,
   chatId: ChatId,
   chatSessionId: StoreId.Session,
 ): Promise<
@@ -635,13 +641,13 @@ async function turnToMove(
     : undefined;
   const only = asked && takenFromOutside(asked);
   const found = { message, ...(only === undefined ? {} : { onlyThere: only }) };
-  if (isWorking(chatId, chatSessionId)) {
+  if (isWorking(workspace, chatId, chatSessionId)) {
     return { ...found, device: here, ...(ask ? { ask } : {}) };
   }
   if (ask) {
     return { ...found, ask, device: ask.ask.device };
   }
-  const open = await chatTurnElsewhere(chatId);
+  const open = await chatTurnElsewhere(workspace, chatId);
   return open ? { ...found, device: open.device } : undefined;
 }
 
@@ -687,6 +693,7 @@ export async function moveTurn({
   device,
   model,
   stopHere,
+  workspace,
 }: {
   chatId: ChatId;
   device: DeviceId;
@@ -694,12 +701,13 @@ export async function moveTurn({
   model?: ListedModelRef | undefined;
   /** Ends the chat's turn on this computer, with the tasks it started here. */
   stopHere: () => Promise<unknown>;
+  workspace: Workspace;
 }): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const turn =
     chatSessionId === undefined
       ? undefined
-      : await turnToMove(chatId, chatSessionId);
+      : await turnToMove(workspace, chatId, chatSessionId);
   if (
     chatSessionId === undefined ||
     turn === undefined ||
@@ -710,7 +718,7 @@ export async function moveTurn({
   }
   const here = workspacePlaces().deviceId;
   let after: string | undefined;
-  if (isWorking(chatId, chatSessionId)) {
+  if (isWorking(workspace, chatId, chatSessionId)) {
     await stopHere();
   } else if (
     turn.ask === undefined ||
@@ -885,6 +893,7 @@ export async function runTurnForMessage({
         message,
         model,
         workspaceConfig: getWorkspaceConfig(),
+        workspace: services.workspace,
       });
       if (title.isOk()) {
         await updateSessionTitle({ chatId, sessionId, title: title.value });
@@ -1146,7 +1155,10 @@ const heardEnds = new Set<string>();
  * ended, as the records that arrived say: taken there, and the chat's turn
  * after its message over. Each ask's end is said once per process.
  */
-export async function askedTurnEnded(chatId: ChatId): Promise<boolean> {
+export async function askedTurnEnded(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const newest = await newestTurnAskFromHere(chatId);
   if (
@@ -1156,7 +1168,7 @@ export async function askedTurnEnded(chatId: ChatId): Promise<boolean> {
   ) {
     return false;
   }
-  if ((await turnElsewhere(chatId)) !== undefined) {
+  if ((await turnElsewhere(workspace, chatId)) !== undefined) {
     return false;
   }
   heardEnds.add(newest.ask.id);

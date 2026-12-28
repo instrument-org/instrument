@@ -9,7 +9,6 @@ import { chatFor } from "../test/helpers/chat-record";
 import { type WorkspaceConfig } from "../types";
 import { ChatWrites } from "./chat-writes";
 import { workDir, workFoldersRoot } from "./work-dir";
-import { setWorkspaceRef } from "./workspace-ref";
 import { getWorkspaceConfig } from "./workspace-config";
 import {
   listWorkingFiles,
@@ -48,7 +47,6 @@ const workspaceRef = recordingWorkspace({
 
 beforeAll(() => {
   // What a chat's row reads to tell whether it is working.
-  setWorkspaceRef(workspaceRef);
 });
 
 afterEach(() => {
@@ -83,7 +81,9 @@ function withTrash(): WorkspaceConfig {
 
 /** The chats whose work folders are listed. */
 async function listedIds(config: WorkspaceConfig) {
-  return (await listWorkingFiles(config)).map((each) => each.chatId);
+  return (await listWorkingFiles(workspaceRef, config)).map(
+    (each) => each.chatId,
+  );
 }
 
 /** A chat someone sent a message in, its work folder holding `files`. */
@@ -133,7 +133,7 @@ describe("listWorkingFiles", () => {
       await chatWith("Empty", {}),
     ];
 
-    const listed = (await listWorkingFiles()).filter((each) =>
+    const listed = (await listWorkingFiles(workspaceRef)).filter((each) =>
       ids.includes(each.chatId),
     );
 
@@ -152,7 +152,7 @@ describe("listWorkingFiles", () => {
       path.join(dir, "incremental/lib.o"),
     );
 
-    const listed = (await listWorkingFiles()).find(
+    const listed = (await listWorkingFiles(workspaceRef)).find(
       (each) => each.chatId === chatId,
     );
 
@@ -168,7 +168,7 @@ describe("listWorkingFiles", () => {
       fs.writeFileSync(path.join(outside, "deep/big.bin"), "x".repeat(900));
       fs.symlinkSync(outside, path.join(workDir(chatId), "documents"));
 
-      const listed = (await listWorkingFiles()).find(
+      const listed = (await listWorkingFiles(workspaceRef)).find(
         (each) => each.chatId === chatId,
       );
 

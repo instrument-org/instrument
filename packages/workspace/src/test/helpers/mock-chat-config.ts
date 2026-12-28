@@ -46,6 +46,7 @@ import { installReporter } from "../../lib/reporter";
 import { type WorkspaceServices } from "../../lib/workspace-services";
 import { areasOfConfig } from "./areas-of-config";
 import { createMockServices } from "./mock-services";
+import { recordingWorkspace } from "./recording-workspace";
 
 const MOCK_WORKSPACE_DIR = path.join(MOCK_WORKSPACE_ROOT, "workspace");
 // Outside the workspace, as this computer's folder for it is.
@@ -189,7 +190,10 @@ export function createMockChatConfig(
 
   return {
     chatId: id,
-    services: createMockServices(areasOfConfig(workspaceConfig)),
+    services: createMockServices({
+      ...areasOfConfig(workspaceConfig),
+      workspace: recordingWorkspace(),
+    }),
   };
 }
 

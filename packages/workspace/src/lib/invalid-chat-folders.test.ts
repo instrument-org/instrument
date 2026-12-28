@@ -18,6 +18,9 @@ import {
 } from "./invalid-chat-folders";
 import { chatDir, forgetChatFolders } from "./record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 let root: string;
 let trashed: string[];
@@ -74,7 +77,7 @@ describe("listInvalidChatFolders", () => {
     leftoverTask(id, "2026-09-30-no-settings");
     leftoverTask(id, "2026-09-30-truncated", '{"name": "Half');
 
-    expect(await listInvalidChatFolders()).toEqual([]);
+    expect(await listInvalidChatFolders(workspace)).toEqual([]);
   });
 });
 
@@ -84,6 +87,7 @@ describe("trashInvalidChatFolder", () => {
     const dir = leftoverTask(id, "2026-09-30-truncated", '{"name": "Half');
 
     const result = await trashInvalidChatFolder(
+      workspace,
       path.join(id, "tasks", "2026-09-30-truncated"),
       getWorkspaceConfig(),
     );

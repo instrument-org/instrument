@@ -33,6 +33,9 @@ import { readWorkspaceInstructions } from "./workspace-instructions";
 import { installReporter } from "./reporter";
 import { usePlaces } from "../test/helpers/use-places";
 import { createMockServices } from "../test/helpers/mock-services";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 let root: string;
 let file: string;
@@ -71,7 +74,7 @@ async function send(to = sessionId) {
       chatId,
       modelURI,
       prompt: "Hello",
-      services: createMockServices(),
+      services: createMockServices({ workspace }),
       sessionId: to,
     })
   )._unsafeUnwrap();

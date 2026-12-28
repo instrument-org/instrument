@@ -85,18 +85,15 @@ export function unkept<Value>(value: Value): Derived<Value> {
  * no row is read or kept while the chat has writes not yet in its files,
  * since a read then answers from those writes.
  *
- * With `isSettled`, a value of a chat that is not yet settled is kept in
- * memory alone, and goes in the index with the first read after the chat
+ * Where a read gives `isSettled`, a value of a chat that is not yet settled
+ * is kept in memory alone, and goes in the index with the first read after the chat
  * settles. A process that ends before then leaves no row, so the next launch
  * opens the chat's records, which is what settles a turn left in flight.
  *
  * The index only ever speeds a read up: a row it cannot read or write is
  * derived as though it were absent.
  */
-export function indexedByRecords<Value>(
-  table: IndexTable,
-  { isSettled = () => true }: { isSettled?: (chatId: ChatId) => boolean } = {},
-) {
+export function indexedByRecords<Value>(table: IndexTable) {
   /** The stamp of each value held in memory that has yet to go in the index. */
   const unsaved = new WeakMap<Derived<Value>, string>();
   const memory = cacheByChatGeneration<Derived<Value>>(
@@ -137,6 +134,7 @@ export function indexedByRecords<Value>(
     chatId: ChatId,
     sessionId: StoreId.Session,
     compute: () => Promise<Derived<Value>>,
+    { isSettled = () => true }: { isSettled?: () => boolean } = {},
   ): Promise<Value> => {
     const derived = await memory(
       chatId,
@@ -144,7 +142,7 @@ export function indexedByRecords<Value>(
       read(chatId, sessionId, compute),
     );
     const stamp = unsaved.get(derived);
-    if (stamp !== undefined && isSettled(chatId)) {
+    if (stamp !== undefined && isSettled()) {
       unsaved.delete(derived);
       guarded(() =>
         indexTables()

@@ -20,7 +20,6 @@ import {
   noteJobsHandedTo,
 } from "../../background-processes";
 import { newMessage } from "../../new-message";
-import { getWorkspaceRef } from "../../workspace-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { normalizeId } from "../../shell-commands/background-jobs";
@@ -402,7 +401,7 @@ async function startFork({
     throw message.error;
   }
   onSession?.(sessionId);
-  getWorkspaceRef().createSession({
+  services.workspace.createSession({
     id: chatId,
     message: message.value,
     model,

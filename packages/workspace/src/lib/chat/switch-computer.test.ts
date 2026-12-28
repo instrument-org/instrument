@@ -34,6 +34,9 @@ import {
   turnElsewhere,
 } from "./turns-elsewhere";
 import { usePlaces } from "../../test/helpers/use-places";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 /**
  * A message moved from one computer to another while the first may already
@@ -301,7 +304,7 @@ function actionsOn(
 async function look(device: DeviceId, { chatId }: Sent, { model = true } = {}) {
   await on(device, async () => {
     if (sessionOfChat(chatId)) {
-      await answerAsksHere(chatId, actionsOn(device, { model }));
+      await answerAsksHere(workspace, chatId, actionsOn(device, { model }));
     }
   });
 }
@@ -309,7 +312,7 @@ async function look(device: DeviceId, { chatId }: Sent, { model = true } = {}) {
 /** The person moves the message to the second computer. */
 async function moves({ chatId }: Sent, device: DeviceId = SECOND) {
   const moved = await on(ME, () =>
-    moveTurn({ chatId, device, stopHere: () => Promise.resolve() }),
+    moveTurn({ chatId, device, stopHere: () => Promise.resolve(), workspace }),
   );
   expect(moved).toBe(true);
 }
@@ -350,7 +353,8 @@ async function startedOnFirst() {
   return chat;
 }
 
-const standing = ({ chatId }: Sent) => on(ME, () => turnElsewhere(chatId));
+const standing = ({ chatId }: Sent) =>
+  on(ME, () => turnElsewhere(workspace, chatId));
 
 describe("a message moved to a second computer", () => {
   it("runs there once the first says it stopped, never both at once", async () => {
@@ -442,7 +446,7 @@ describe("a message moved to a second computer", () => {
     const stopHere = vi.fn(() => Promise.resolve());
 
     const moved = await on(ME, () =>
-      moveTurn({ chatId, device: SECOND, stopHere }),
+      moveTurn({ chatId, device: SECOND, stopHere, workspace }),
     );
 
     expect(moved).toBe(false);
@@ -469,6 +473,7 @@ describe("a message moved to a second computer", () => {
             chat.sessionId,
             "person",
           ),
+        workspace,
       }),
     );
     expect(await standing(chat)).toMatchObject({

@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const ids = vi.hoisted(() => {
   const listed: string[] = [];
@@ -51,6 +54,7 @@ vi.mock("./chats", () => ({
   knownAppSlugs: vi.fn(async () => new Set(slugs.known)),
   listedChats: vi.fn(
     async (
+      _workspace: unknown,
       read: readonly ChatId[],
       _apps?: Set<string>,
       onRow?: (id: ChatId, row: { id: ChatId }) => void,
@@ -93,7 +97,7 @@ const { liveChatList } = await import("./live-chat-list");
 function rowsRead() {
   return vi
     .mocked(listedChats)
-    .mock.calls.flatMap(([read]) => (read.length === 0 ? [] : [[...read]]));
+    .mock.calls.flatMap(([, read]) => (read.length === 0 ? [] : [[...read]]));
 }
 
 describe("the live chat list on a change to the apps", () => {
@@ -101,7 +105,7 @@ describe("the live chat list on a change to the apps", () => {
     ids.listed = ["a", "b"].map((id) => ChatIdSchema.parse(id));
     slugs.known = new Set(["linear"]);
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
     await list.next();
     expect(rowsRead()).toEqual([["b", "a"]]);
     // Pulled for what comes next, which a change that moved nothing never sends.
@@ -136,7 +140,7 @@ describe("the live chat list on a change to a chat", () => {
     ids.listed = ["a", "b"];
     const a = ChatIdSchema.parse("a");
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
     await list.next();
     const pulled = list.next().catch(() => undefined);
     const inMemory = () => {
@@ -177,10 +181,10 @@ describe("the live chat list followed twice", () => {
     vi.mocked(listedChats).mockClear();
     ids.listed = ["a", "b"];
     const controller = new AbortController();
-    const first = liveChatList(controller.signal);
+    const first = liveChatList(workspace, controller.signal);
     expect((await first.next()).value).toHaveLength(2);
     // Comes after the first read, so starts from its answer.
-    const second = liveChatList(controller.signal);
+    const second = liveChatList(workspace, controller.signal);
     expect((await second.next()).value).toHaveLength(2);
     expect(rowsRead()).toEqual([["b", "a"]]);
 
@@ -200,11 +204,11 @@ describe("the live chat list followed twice", () => {
     vi.mocked(listedChats).mockClear();
     ids.listed = ["a"];
     const before = new AbortController();
-    await liveChatList(before.signal).next();
+    await liveChatList(workspace, before.signal).next();
     before.abort();
 
     const after = new AbortController();
-    await liveChatList(after.signal).next();
+    await liveChatList(workspace, after.signal).next();
 
     expect(rowsRead()).toEqual([["a"], ["a"]]);
     after.abort();
@@ -229,7 +233,7 @@ describe("the live chat list while a chat's files won't read", () => {
     ids.listed = ["a", "b", "c"];
     stuck.id = "b";
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
     const first = list.next();
     await vi.advanceTimersByTimeAsync(2000);
     expect(idsIn(await first)).toEqual(["a", "c"]);
@@ -263,14 +267,14 @@ describe("the live chat list when a read fails", () => {
     vi.mocked(appListChanges).mockClear();
     vi.mocked(listedChats).mockRejectedValueOnce(new Error("unreadable"));
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
 
     await expect(list.next()).rejects.toThrow("unreadable");
     const [listening] = vi.mocked(appListChanges).mock.calls.at(-1) ?? [];
     expect(listening?.aborted).toBe(true);
 
     // The next follower reads the list afresh.
-    const again = liveChatList(controller.signal);
+    const again = liveChatList(workspace, controller.signal);
     await expect(again.next()).resolves.toMatchObject({ done: false });
     controller.abort();
   });
@@ -301,7 +305,7 @@ describe("the live chat list's re-read warnings", () => {
     listChats(150);
     slugs.known = new Set(["linear"]);
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
     await list.next();
     expect(warned()).toEqual([]);
 
@@ -324,7 +328,7 @@ describe("the live chat list's re-read warnings", () => {
   it("warns for a burst that takes long, naming what moved it", async () => {
     listChats(3);
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
     await list.next();
 
     clock.nextReadMs = 300;
@@ -345,7 +349,7 @@ describe("the live chat list's re-read warnings", () => {
   it("warns when small bursts pass 1,000 rows within a minute", async () => {
     listChats(60);
     const controller = new AbortController();
-    const list = liveChatList(controller.signal);
+    const list = liveChatList(workspace, controller.signal);
     await list.next();
     const burst = async () => {
       for (const id of ids.listed) {
@@ -380,7 +384,7 @@ describe("the live chat list's re-read warnings", () => {
     listChats(3);
     clock.nextReadMs = 2_500;
     const controller = new AbortController();
-    await liveChatList(controller.signal).next();
+    await liveChatList(workspace, controller.signal).next();
 
     expect(warned()).toMatchInlineSnapshot(`
       [

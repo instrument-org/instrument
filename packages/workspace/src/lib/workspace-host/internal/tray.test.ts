@@ -1,32 +1,24 @@
-import { beforeEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { setChatSchedule } from "../../chat-settings";
-import { setWorkspaceRef } from "../../workspace-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 import { createMockServices } from "../../../test/helpers/mock-services";
 
-beforeEach(() => {
-  // A workspace with no agent at work, which is all a chat's row reads of it.
-  // The cast stands in for the actor the rows never read more of.
-  setWorkspaceRef(recordingWorkspace());
-});
+/** With no agent at work, which is all a chat's row reads of it. */
+const workspace = recordingWorkspace();
 
 function tray() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-    }),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test starting a
-    // workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
   return hostClientInProcess(context).internal.tray;
 }

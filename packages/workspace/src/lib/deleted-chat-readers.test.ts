@@ -82,7 +82,6 @@ import {
   settleRecordsCopies,
 } from "./local-records/held-copies";
 import { closeWorkspaceDb } from "./workspace-db";
-import { setWorkspaceRef } from "./workspace-ref";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices } from "../test/helpers/mock-services";
@@ -148,7 +147,6 @@ beforeAll(async () => {
       path.join(rootDir, "machine"),
     ),
   });
-  setWorkspaceRef(workspaceRef);
   startAppEvents(createMockServices({ workspace: workspaceRef }));
   context = {
     hasStarted: true,
@@ -381,7 +379,12 @@ function workFolder(id: ChatId) {
 }
 
 function scopeOf({ id, session }: Made) {
-  return { chatId: id, role: "chat" as const, sessionId: session };
+  return {
+    chatId: id,
+    role: "chat" as const,
+    services: createMockServices({ workspace: workspaceRef }),
+    sessionId: session,
+  };
 }
 
 /** What a reader says of a chat, what it threw included, with the chat's own names left out. */
@@ -422,6 +425,7 @@ async function targetsOf({ id, session }: Made): Promise<unknown> {
   } as unknown as WebSocket;
   const uninstall = installReporter(answered.reject);
   handleTaskCdpClient(
+    workspaceRef,
     socket,
     { chatId: id, sessionId: session },
     getWorkspaceConfig().browser,
@@ -459,12 +463,12 @@ function madeVideoOf({ id, session }: Made) {
 describe("a deleted chat", () => {
   it.each<[string, () => Promise<unknown>]>([
     ["chat/chat-records", () => Promise.resolve(listChatIds())],
-    ["chat/chats", listChats],
+    ["chat/chats", () => listChats(workspaceRef)],
     [
       "chat/live-chat-list",
       async () => {
         const stop = new AbortController();
-        for await (const rows of liveChatList(stop.signal)) {
+        for await (const rows of liveChatList(workspaceRef, stop.signal)) {
           stop.abort();
           return rows;
         }
@@ -475,12 +479,12 @@ describe("a deleted chat", () => {
       "chat-info",
       () => getChatInfos({ direction: "desc", sortBy: "updatedAt" }),
     ],
-    ["working-files", () => listWorkingFiles()],
+    ["working-files", () => listWorkingFiles(workspaceRef)],
     [
       "capabilities/chats",
       () => capabilityRunner("chats", "list")(["--all"], scopeOf(kept)),
     ],
-    ["chat/running-on", () => askedWorkOn(chatRecords().device)],
+    ["chat/running-on", () => askedWorkOn(workspaceRef, chatRecords().device)],
     [
       "chat/tasks-elsewhere",
       async () => {
@@ -497,7 +501,7 @@ describe("a deleted chat", () => {
 
   /** What each reader says of one chat, by its id. */
   const byId: [string, (chat: Made) => unknown][] = [
-    ["chat/chats", ({ id }) => chatById(id)],
+    ["chat/chats", ({ id }) => chatById(workspaceRef, id)],
     ["chat-info", ({ id }) => getChatInfo(id)],
     ["rpc/routes/chats", ({ id }) => call(chats.byId, { id }, { context })],
     [
@@ -536,7 +540,8 @@ describe("a deleted chat", () => {
     ],
     [
       "chat/branch-chat",
-      ({ id, lastMessage }) => branchChat({ chatId: id, upTo: lastMessage }),
+      ({ id, lastMessage }) =>
+        branchChat({ chatId: id, upTo: lastMessage, workspace: workspaceRef }),
     ],
     ["chat/chat-for-agent", ({ id }) => chatPlaces(id)],
     [
@@ -553,13 +558,13 @@ describe("a deleted chat", () => {
         undoChatChanges(
           [
             {
-              after: (await chatById(id))?.title ?? title,
+              after: (await chatById(workspaceRef, id))?.title ?? title,
               before: title,
               chat: id,
               field: "title",
             },
           ],
-          createMockServices(),
+          createMockServices({ workspace: workspaceRef }),
         ).then(({ undone }) => undone),
     ],
     ["chat/children", ({ id }) => listChildTasks(id)],
@@ -580,7 +585,7 @@ describe("a deleted chat", () => {
           chatId: id,
           modelURI: model,
           prompt: "And the lids?",
-          services: createMockServices(),
+          services: createMockServices({ workspace: workspaceRef }),
           sessionId: session,
         }),
     ],
@@ -697,7 +702,7 @@ describe("a deleted chat", () => {
           path.join(rootDir, "machine", "video-jobs.json"),
           JSON.stringify(Object.fromEntries([deleted, kept].map(madeVideoOf))),
         );
-        await startVideoJobs(createMockServices(), {
+        await startVideoJobs(createMockServices({ workspace: workspaceRef }), {
           checkMs: () => 0,
           tries: 1,
           wakeMs: 0,
@@ -707,7 +712,7 @@ describe("a deleted chat", () => {
     [
       "chat/tasks-elsewhere",
       () =>
-        answerAsksLeftHere({
+        answerAsksLeftHere(workspaceRef, {
           failTurn: () => Promise.resolve(),
           runTurn: () => Promise.resolve(),
           startTask: (chatId, _session, { id }) =>
@@ -732,14 +737,14 @@ describe("a deleted chat", () => {
   }
 
   it("leaves its name for another chat to take", async () => {
-    const { taken } = await namesBeside(gone.id);
+    const { taken } = await namesBeside(workspaceRef, gone.id);
 
     expect(taken).toContain(nameKey(kept.title));
     expect(taken).not.toContain(nameKey(deleted.title));
   });
 
   it("is no folder the app cannot read", async () => {
-    expect(await listInvalidChatFolders()).toEqual([]);
+    expect(await listInvalidChatFolders(workspaceRef)).toEqual([]);
   });
 
   it("still says a draft sent into it was sent", async () => {

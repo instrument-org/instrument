@@ -31,11 +31,9 @@ vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatActivity: () => Promise.resolve({ running: [] }),
 }));
-vi.mock(import("../../lib/workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({ state: { sessionRefsByChatId: { get: () => [] } } }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+});
 
 let root: string;
 
@@ -65,11 +63,9 @@ afterEach(async () => {
 function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
-    services: createMockServices(),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // The storage routes never read the workspace, so the cast spares the
-    // test starting a workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
 }
 
@@ -140,7 +136,7 @@ describe("storage.invalidFolders", () => {
   it("lists the chats the chat list leaves out, with why", async () => {
     await seedBrokenChats();
 
-    const chats = await listChats();
+    const chats = await listChats(workspace);
     const invalid = await call(storage.invalidFolders.list, undefined, {
       context: createContext(),
     });

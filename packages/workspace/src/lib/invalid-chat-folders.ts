@@ -15,6 +15,7 @@ import {
   sessionOfChat,
 } from "./record-folders";
 import { workspacePlaces } from "./workspace-places";
+import { type Workspace } from "./workspace";
 
 interface InvalidChatFolder {
   /** The folder's name under `chats/`. */
@@ -36,7 +37,9 @@ const REASONS = {
  * whose session or messages cannot be read. The list skips them without a trace, so they
  * are surfaced here for Settings > Storage instead of reported one by one.
  */
-export async function listInvalidChatFolders(): Promise<InvalidChatFolder[]> {
+export async function listInvalidChatFolders(
+  workspace: Workspace,
+): Promise<InvalidChatFolder[]> {
   const root = chatsDir();
   const invalid: InvalidChatFolder[] = [];
   for (const name of await listDirs(root)) {
@@ -53,7 +56,7 @@ export async function listInvalidChatFolders(): Promise<InvalidChatFolder[]> {
     // The records are reached through the index, which knows the chat by
     // this session once it has read the folder.
     if (sessionOfChat(id.data) === sessionId) {
-      const problem = await chatReadProblem(id.data, sessionId);
+      const problem = await chatReadProblem(workspace, id.data, sessionId);
       if (problem) {
         invalid.push({ name, reason: REASONS[problem] });
       }
@@ -69,10 +72,11 @@ export async function listInvalidChatFolders(): Promise<InvalidChatFolder[]> {
  * out of reach. A chat leaves the index once its folder is gone.
  */
 export async function trashInvalidChatFolder(
+  workspace: Workspace,
   name: string,
   workspaceConfig: WorkspaceConfig,
 ): Promise<Result<void, TypedError.FileSystem | TypedError.Parse>> {
-  const invalid = await listInvalidChatFolders();
+  const invalid = await listInvalidChatFolders(workspace);
   if (!invalid.some((folder) => folder.name === name)) {
     return err(
       new TypedError.Parse(`Not a chat folder the app cannot read: ${name}`),

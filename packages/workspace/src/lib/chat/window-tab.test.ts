@@ -6,6 +6,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { NO_WINDOW_OPEN, type TabAsk } from "../../schemas/window-tab";
 import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { chatPageTabs, chatTabs } from "./chat-page-tabs";
@@ -65,7 +66,7 @@ beforeEach(() => {
   listed = [];
   filesDir = path.join(os.tmpdir(), "window-tab");
   resolved.dir = filesDir;
-  const { keep, tablessPages } = createTablessPagesHost();
+  const { keep, tablessPages } = createTablessPagesHost(recordingWorkspace);
   setWorkspaceConfig({
     ...before,
     browser: {

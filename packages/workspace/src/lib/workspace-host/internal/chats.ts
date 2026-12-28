@@ -12,15 +12,20 @@ import { chatTitle } from "../../chat-info";
 import { draftMessagesIn } from "../../drafts/send";
 import { draftsUnderWayIn } from "../../drafts/under-way";
 import { workDir } from "../../work-dir";
+import { type Workspace } from "../../workspace";
 
 /**
  * The chat's open asks raised at or after `since`, oldest first: none where
  * its digest has no ask up since then, so a chat with none reads no more of
  * its records, and none where it can't be read, a removed chat among them.
  */
-async function asksRaisedSince(chatId: ChatId, since: number) {
+async function asksRaisedSince(
+  workspace: Workspace,
+  chatId: ChatId,
+  since: number,
+) {
   try {
-    const raised = (await chatAskStatesOf(chatId)).some(
+    const raised = (await chatAskStatesOf(workspace, chatId)).some(
       ({ ask, live }) => live && ask.askedAt.getTime() >= since,
     );
     return raised
@@ -36,7 +41,9 @@ export const chats = {
   /** What the chats and their tasks used of the apps since `since` (`appUseInChats`). */
   appUse: base
     .input(type<{ since: number }>())
-    .handler(({ input }) => appUseInChats(input.since)),
+    .handler(({ context, input }) =>
+      appUseInChats(context.services.workspace, input.since),
+    ),
   /**
    * For each chat named, its open asks raised at or after `since`
    * (`asksRaisedSince`), in one call however many chats a batch of
@@ -44,10 +51,12 @@ export const chats = {
    */
   asksRaisedSince: base
     .input(type<{ chatIds: ChatId[]; since: number }>())
-    .handler(({ input: { chatIds, since } }) =>
+    .handler(({ context, input: { chatIds, since } }) =>
       Promise.all(
         chatIds.map(async (chatId) => ({
-          asks: await asksRaisedSince(chatId, since),
+          asks: context.hasStarted
+            ? await asksRaisedSince(context.services.workspace, chatId, since)
+            : [],
           chatId,
         })),
       ),

@@ -87,7 +87,7 @@ function readAgainAt(turn: TurnElsewhere | undefined): number | undefined {
 const liveTurnElsewhereRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(TurnElsewhereSchema))
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
     const again = atMoment(signal);
     yield* distinct(
       liveRead({
@@ -101,7 +101,10 @@ const liveTurnElsewhereRoute = base
           again.fires,
         ],
         read: async () => {
-          const turn = await turnElsewhere(input.id);
+          const turn = await turnElsewhere(
+            context.services.workspace,
+            input.id,
+          );
           again.set(readAgainAt(turn));
           return turn ? { ...turn, at: turn.at.getTime() } : null;
         },
@@ -165,6 +168,7 @@ const moveRoute = base
         device: input.device,
         ...(input.model ? { model: input.model } : {}),
         stopHere: () => stopTurnAndTasksHere(input.id, context.services),
+        workspace: context.services.workspace,
       });
       if (moved && input.device === workspacePlaces().deviceId) {
         answerAsksSoon(input.id);

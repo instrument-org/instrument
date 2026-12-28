@@ -18,7 +18,7 @@ const CHAT = ChatIdSchema.parse("2026-11-08-shop");
 const working = new Set<string>();
 
 vi.mock("../../lib/chat/activity", () => ({
-  isWorking: (_chatId: unknown, sessionId?: string) =>
+  isWorking: (_workspace: unknown, _chatId: unknown, sessionId?: string) =>
     sessionId !== undefined && working.has(sessionId),
 }));
 

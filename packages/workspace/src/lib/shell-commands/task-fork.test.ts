@@ -37,15 +37,11 @@ const runNew = capabilityRunner("task", "new");
 
 const sent = vi.hoisted(() => ({ events: [] as unknown[] }));
 
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({
-      onCall: (event) => {
-        sent.events.push(event);
-      },
-    }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  onCall: (event) => {
+    sent.events.push(event);
+  },
+});
 
 const jobs = vi.hoisted(() => ({
   handed: [] as unknown[],
@@ -116,7 +112,7 @@ beforeEach(async () => {
     partId: callOf(chatMessages).metadata.id,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
-    services: createMockServices(),
+    services: createMockServices({ workspace }),
     sessionId: chatSessionId,
   };
   await setChatModel(
@@ -164,7 +160,7 @@ async function request(sessionId: StoreId.Session) {
       await prepareModelMessages({
         agent: instrumentAgent,
         model: createMockAIGatewayModel(chatsModel),
-        services: createMockServices(),
+        services: createMockServices({ workspace }),
         sessionId,
         signal: new AbortController().signal,
         chatId: context.chatId,

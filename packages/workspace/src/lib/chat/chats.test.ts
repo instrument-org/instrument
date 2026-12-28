@@ -118,30 +118,26 @@ vi.mock(import("./wake-queue"), async (importOriginal) => ({
 // have a live agent. Neither exists in a test, so both are dials.
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  chatActivity: (chatId: ChatId) =>
+  chatActivity: (_workspace: unknown, chatId: ChatId) =>
     Promise.resolve({
       running: running.value.filter(
         (task) => task.chat === sessionOfChat(chatId),
       ),
     }),
 }));
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({
-      state: {
-        sessionRefsByChatId: {
-          get: () =>
-            [...alive.value].map((sessionId) => ({
-              getSnapshot: () => ({
-                context: { sessionId, whenDone: [] },
-                tags: new Set(["agent.alive"]),
-              }),
-            })),
-        },
-      },
-    }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: {
+    sessionRefsByChatId: {
+      get: () =>
+        [...alive.value].map((sessionId) => ({
+          getSnapshot: () => ({
+            context: { sessionId, whenDone: [] },
+            tags: new Set(["agent.alive"]),
+          }),
+        })),
+    },
+  },
+});
 
 // Task state and sessions are real files under the mock workspace, so a task
 // id reused across runs would read the last run's chats.
@@ -173,7 +169,7 @@ async function fileTask(sessionId: StoreId.Session, title = "Grocery list") {
 }
 
 beforeAll(() => {
-  startChatSettle();
+  startChatSettle(workspace);
   startChatUnreadOnSettle();
 });
 
@@ -485,10 +481,10 @@ describe("listChats", () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Groceries");
     await userSays(chatId, sessionId, "make a list", 1);
-    await listChats();
+    await listChats(workspace);
     const sessions = vi.spyOn(ChatReads, "sessions");
 
-    await listChats();
+    await listChats(workspace);
 
     expect(sessions).not.toHaveBeenCalled();
   });
@@ -496,10 +492,14 @@ describe("listChats", () => {
   it("keeps the user's timestamp through replies and harness notifications", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Groceries");
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(0).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(0).getTime(),
+    );
     await userSays(chatId, sessionId, "make a list", 1);
     await agentSays(chatId, sessionId, "Checking the pantry", { minute: 2 });
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(1).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(1).getTime(),
+    );
 
     const messageId = StoreId.newMessageId();
     const saved = await ChatWrites.saveMessageWithParts(
@@ -526,12 +526,18 @@ describe("listChats", () => {
       await chatFor(sessionId),
     );
     expect(saved.isOk()).toBe(true);
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(1).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(1).getTime(),
+    );
 
     await userSays(chatId, sessionId, "", 4, { attachments: ["pantry.txt"] });
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(4).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(4).getTime(),
+    );
     await userSays(chatId, sessionId, "include milk", 5);
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(5).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(5).getTime(),
+    );
 
     const asksId = StoreId.newMessageId();
     const asked = await ChatWrites.saveMessageWithParts(
@@ -558,7 +564,9 @@ describe("listChats", () => {
       await chatFor(sessionId),
     );
     expect(asked.isOk()).toBe(true);
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(6).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(6).getTime(),
+    );
   });
 
   it("counts each typed message and one reply per answer, however many steps it took", async () => {
@@ -598,7 +606,7 @@ describe("listChats", () => {
     });
     await userSays(chatId, sessionId, "include milk", 6);
 
-    expect((await listChats())[0]?.messageCount).toBe(4);
+    expect((await listChats(workspace))[0]?.messageCount).toBe(4);
   });
 
   // What the person did on a card or a page reaches the agent as a note the
@@ -683,7 +691,9 @@ describe("listChats", () => {
 
     await noteSays(sessionId, 3, ...parts);
 
-    expect((await listChats())[0]?.lastUserMessageAt).toBe(at(1).getTime());
+    expect((await listChats(workspace))[0]?.lastUserMessageAt).toBe(
+      at(1).getTime(),
+    );
   });
 
   it("lists the chats oldest first, with their first asks, counts and latest lines", async () => {
@@ -697,7 +707,7 @@ describe("listChats", () => {
     const trip = await session(chatId, "Trip to Lisbon", 4);
     await userSays(chatId, trip, "plan a trip to lisbon", 4);
 
-    const chats = await listChats();
+    const chats = await listChats(workspace);
 
     expect(
       chats.map((chat) => ({
@@ -737,7 +747,7 @@ describe("listChats", () => {
     const sessionId = await session(chatId, "Untitled chat 3");
     await userSays(chatId, sessionId, "plan a trip to lisbon\nin october", 1);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat?.title).toBe("plan a trip to lisbon");
   });
 
@@ -751,7 +761,7 @@ describe("listChats", () => {
       1,
     );
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat?.title).toBe("plan a trip to lisbon in october with…");
   });
 
@@ -759,7 +769,7 @@ describe("listChats", () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Untitled chat 4", 2);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat?.sessionId).toBe(sessionId);
     expect(chat?.createdAt).toBe(at(2).getTime());
   });
@@ -795,7 +805,7 @@ describe("listChats", () => {
     );
     expect(saved.isOk()).toBe(true);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat?.sessionId).toBe(sessionId);
   });
 
@@ -803,11 +813,11 @@ describe("listChats", () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Groceries");
     await userSays(chatId, sessionId, "make me a grocery list", 1);
-    const [asked] = await listChats();
+    const [asked] = await listChats(workspace);
     expect(asked?.latest).toBeUndefined();
 
     await agentSays(chatId, sessionId, "Here is the list.", { minute: 2 });
-    const [replied] = await listChats();
+    const [replied] = await listChats(workspace);
     expect(replied?.latest?.text).toBe("Here is the list.");
 
     const read = await ChatReads.transcript({
@@ -825,7 +835,7 @@ describe("listChats", () => {
       { ...part, text: "Here is the new list." },
       await chatFor(sessionId),
     );
-    const [rewritten] = await listChats();
+    const [rewritten] = await listChats(workspace);
     expect(rewritten?.latest?.text).toBe("Here is the new list.");
   });
 
@@ -835,11 +845,11 @@ describe("listChats", () => {
     await userSays(chatId, sessionId, "make me a grocery list", 1);
 
     await markChatUnread(await chatFor(sessionId), { byUser: true });
-    const [marked] = await listChats();
+    const [marked] = await listChats(workspace);
     expect(marked).toMatchObject({ unread: true, unreadByUser: true });
 
     await markChatRead(await chatFor(sessionId));
-    const [read] = await listChats();
+    const [read] = await listChats(workspace);
     expect(read).toMatchObject({ unread: false, unreadByUser: false });
   });
 
@@ -862,7 +872,7 @@ describe("listChats", () => {
       sessionId,
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const [working] = await listChats();
+    const [working] = await listChats(workspace);
     expect(working?.unread).toBe(false);
 
     running.value = [];
@@ -871,7 +881,7 @@ describe("listChats", () => {
       sessionId,
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const [settled] = await listChats();
+    const [settled] = await listChats(workspace);
     expect(settled).toMatchObject({ unread: true, unreadByUser: false });
   });
 
@@ -887,7 +897,7 @@ describe("listChats", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     pendingWakes.value.clear();
-    const [waking] = await listChats();
+    const [waking] = await listChats(workspace);
     expect(waking?.unread).toBe(false);
   });
 
@@ -902,7 +912,7 @@ describe("listChats", () => {
       sessionId,
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const [stopped] = await listChats();
+    const [stopped] = await listChats(workspace);
     expect(stopped?.unread).toBe(false);
   });
 
@@ -913,7 +923,7 @@ describe("listChats", () => {
 
     await markChatUnread(await chatFor(sessionId), { byUser: true });
     await markChatUnread(await chatFor(sessionId), { byUser: false });
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat).toMatchObject({ unread: true, unreadByUser: true });
   });
 
@@ -922,11 +932,11 @@ describe("listChats", () => {
     const sessionId = await session(chatId, "hru");
     await userSays(chatId, sessionId, "hru", 1);
     await agentSays(chatId, sessionId, "", { failed: true, minute: 2 });
-    const [failed] = await listChats();
+    const [failed] = await listChats(workspace);
     expect(failed?.status).toBe("failed");
 
     await agentSays(chatId, sessionId, "Doing well!", { minute: 3 });
-    const [answered] = await listChats();
+    const [answered] = await listChats(workspace);
     expect(answered?.status).toBe("idle");
   });
 
@@ -945,7 +955,7 @@ describe("listChats", () => {
       return sessionId;
     };
     const statusOf = async (sessionId: StoreId.Session) =>
-      (await listChats()).find((chat) => chat.sessionId === sessionId);
+      (await listChats(workspace)).find((chat) => chat.sessionId === sessionId);
 
     let chatId: ChatId;
     beforeEach(async () => {
@@ -1042,7 +1052,7 @@ describe("listChats", () => {
       minute: 2,
     });
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat).toMatchObject({ status: "limited", stoppedFor: "plan" });
   });
 
@@ -1065,7 +1075,7 @@ describe("listChats", () => {
       minute: 2,
     });
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat).toMatchObject({ status: "limited", stoppedFor: "payment" });
   });
 
@@ -1076,7 +1086,7 @@ describe("listChats", () => {
     await agentSays(chatId, sessionId, "", { failed: true, minute: 2 });
     await userSays(chatId, sessionId, "hello?", 3);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat?.status).not.toBe("failed");
   });
 
@@ -1133,14 +1143,14 @@ describe("listChats", () => {
       );
       expect(reply.isOk()).toBe(true);
 
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
       expect(chat?.status).toBe(status);
       expect(chat?.stoppedFor).toBe(
         "stoppedFor" in rest ? rest.stoppedFor : undefined,
       );
 
       await userSays(chatId, sessionId, "never mind", 3);
-      const [after] = await listChats();
+      const [after] = await listChats(workspace);
       expect(after?.status).toBe("idle");
     },
   );
@@ -1153,10 +1163,10 @@ describe("listChats", () => {
     const id = await chatFor(sessionId);
 
     await setChatProject(id, home.id);
-    expect((await listChats())[0]?.project).toBe(home.id);
+    expect((await listChats(workspace))[0]?.project).toBe(home.id);
 
     await setChatProject(id, "top_nothing");
-    expect((await listChats())[0]?.project).toBeUndefined();
+    expect((await listChats(workspace))[0]?.project).toBeUndefined();
   });
 
   it("puts a chat away and brings it back, without moving its stamp", async () => {
@@ -1164,16 +1174,16 @@ describe("listChats", () => {
     const sessionId = await session(chatId, "Groceries", 1);
     await userSays(chatId, sessionId, "make me a grocery list", 1);
     await agentSays(chatId, sessionId, "Here it is.", { minute: 2 });
-    const [before] = await listChats();
+    const [before] = await listChats(workspace);
     expect(before?.archived).toBe(false);
 
     await archiveChat(await chatFor(sessionId));
-    const [archived] = await listChats();
+    const [archived] = await listChats(workspace);
     expect(archived?.archived).toBe(true);
     expect(archived?.updatedAt).toBe(before?.updatedAt);
 
     await unarchiveChat(await chatFor(sessionId));
-    const [back] = await listChats();
+    const [back] = await listChats(workspace);
     expect(back?.archived).toBe(false);
   });
 
@@ -1182,16 +1192,16 @@ describe("listChats", () => {
     const sessionId = await session(chatId, "Groceries", 1);
     await userSays(chatId, sessionId, "make me a grocery list", 1);
     await agentSays(chatId, sessionId, "Here it is.", { minute: 2 });
-    const [before] = await listChats();
+    const [before] = await listChats(workspace);
     expect(before?.starred).toBe(false);
 
     await setChatStarred(await chatFor(sessionId), true);
-    const [starred] = await listChats();
+    const [starred] = await listChats(workspace);
     expect(starred?.starred).toBe(true);
     expect(starred?.updatedAt).toBe(before?.updatedAt);
 
     await setChatStarred(await chatFor(sessionId), false);
-    const [back] = await listChats();
+    const [back] = await listChats(workspace);
     expect(back?.starred).toBe(false);
   });
 
@@ -1200,10 +1210,10 @@ describe("listChats", () => {
     const sessionId = await session(chatId, "Groceries", 1);
     await userSays(chatId, sessionId, "make me a grocery list", 1);
     await agentSays(chatId, sessionId, "Here it is.", { minute: 2 });
-    const [before] = await listChats();
+    const [before] = await listChats(workspace);
 
     await renameChat(await chatFor(sessionId), "Weekly shop");
-    const [renamed] = await listChats();
+    const [renamed] = await listChats(workspace);
     expect(renamed?.title).toBe("Weekly shop");
     expect(renamed?.updatedAt).toBe(before?.updatedAt);
     const stored = await ChatReads.session({
@@ -1221,11 +1231,11 @@ describe("listChats", () => {
 
     await updateSessionTitle({ chatId: id, sessionId, title: "Grocery list" });
     await settleChatTitle(id);
-    const [named] = await listChats();
+    const [named] = await listChats(workspace);
     expect([named?.title, named?.titleByApp]).toEqual(["Grocery list", true]);
 
     await renameChat(id, "Weekly shop");
-    const [renamed] = await listChats();
+    const [renamed] = await listChats(workspace);
     expect([renamed?.title, renamed?.titleByApp]).toEqual([
       "Weekly shop",
       false,
@@ -1250,7 +1260,7 @@ describe("listChats", () => {
 
     await updateSessionTitle({ chatId: id, sessionId, title: "Grocery list" });
 
-    const [named] = await listChats();
+    const [named] = await listChats(workspace);
     expect([named?.title, named?.starred, named?.archived]).toEqual([
       "Grocery list",
       true,
@@ -1267,7 +1277,7 @@ describe("listChats", () => {
       await chatFor(sessionId),
       "A very long name for a grocery list that runs on and on past what a folder name may hold",
     );
-    const [renamed] = await listChats();
+    const [renamed] = await listChats(workspace);
     expect(renamed?.title).toBe(
       "A very long name for a grocery list that runs on and on past what a folder name",
     );
@@ -1289,7 +1299,7 @@ describe("listChats", () => {
       },
     ];
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.status).toBe("working");
     expect(chat?.latest).toEqual({
@@ -1339,7 +1349,7 @@ describe("listChats", () => {
       },
     ];
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.latest).toMatchObject({ kind: "step", text: "1 of 3 done" });
   });
@@ -1354,7 +1364,7 @@ describe("listChats", () => {
     });
     alive.value = new Set([sessionId]);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.status).toBe("working");
     expect(chat?.latest?.kind).toBe("step");
@@ -1375,12 +1385,12 @@ describe("listChats", () => {
       await userSays(chatId, sessionId, "add eggs", 3);
       vi.setSystemTime(at(3).getTime() + 5000);
 
-      const [untaken] = await listChats();
+      const [untaken] = await listChats(workspace);
       expect(untaken?.status).toBe("idle");
 
       vi.setSystemTime(at(3).getTime() + 60_000);
       alive.value = new Set([sessionId]);
-      const [taken] = await listChats();
+      const [taken] = await listChats(workspace);
       expect(taken?.status).toBe("working");
     } finally {
       vi.useRealTimers();
@@ -1409,7 +1419,7 @@ describe("listChats", () => {
         type: "data-taskEvent",
       }));
     const since = async () => {
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
       return [chat?.status, chat?.statusSince] as const;
     };
 
@@ -1477,7 +1487,7 @@ describe("listChats", () => {
       const sessionId = await session(chatId, "Groceries");
       await userSays(chatId, sessionId, "make me a grocery list", 1);
       await agentAsks(chatId, sessionId);
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
       expect(chat?.status).toBe("waiting");
       expect(chat?.statusSince).toBeGreaterThan(at(1).getTime());
       expect(chat?.statusSince).toBe(chat?.latest?.at);
@@ -1511,7 +1521,7 @@ describe("listChats", () => {
     }));
     alive.value = new Set([sessionId]);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.status).toBe("working");
     expect(chat?.latest).toMatchObject({
@@ -1528,7 +1538,7 @@ describe("listChats", () => {
     await fileTask(sessionId);
     pendingWakes.value = new Set([await chatFor(sessionId)]);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.status).toBe("working");
   });
@@ -1539,7 +1549,7 @@ describe("listChats", () => {
     await userSays(chatId, sessionId, "make me a grocery list", 1);
     await agentAsks(chatId, sessionId);
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.status).toBe("waiting");
     expect(chat?.latest).toEqual({
@@ -1555,11 +1565,11 @@ describe("listChats", () => {
     await userSays(chatId, sessionId, "ask me my favorite planet", 1);
     await agentAsks(chatId, sessionId, "Which planet?", { held: true });
 
-    expect((await listChats())[0]?.status).not.toBe("waiting");
+    expect((await listChats(workspace))[0]?.status).not.toBe("waiting");
 
     await releaseQuestions(await chatFor(sessionId), sessionId);
 
-    expect((await listChats())[0]?.status).toBe("waiting");
+    expect((await listChats(workspace))[0]?.status).toBe("waiting");
   });
 
   it("waits only on the newest question once a later turn asks again", async () => {
@@ -1587,7 +1597,7 @@ describe("listChats", () => {
     expect(woke.isOk()).toBe(true);
     await agentAsks(chatId, sessionId, "Which planet, again?");
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.latest).toEqual({
       at: expect.any(Number),
@@ -1675,7 +1685,7 @@ describe("listChats", () => {
       undefined,
     );
 
-    const [asked] = await listChats();
+    const [asked] = await listChats(workspace);
     expect(asked?.status).toBe("waiting");
     expect(asked?.latest).toEqual({
       at: expect.any(Number),
@@ -1694,7 +1704,7 @@ describe("listChats", () => {
       { event: "connected", name: "Reminders", slug: "apple-reminders" },
       createMockServices({ workspace: {} as Workspace }),
     );
-    expect((await listChats())[0]?.status).toBe("idle");
+    expect((await listChats(workspace))[0]?.status).toBe("idle");
 
     // Asked again, then written past.
     await connections.change("apple-reminders", () => ({
@@ -1713,10 +1723,10 @@ describe("listChats", () => {
       undefined,
       { id: StoreId.newPartId() },
     );
-    expect((await listChats())[0]?.status).toBe("waiting");
+    expect((await listChats(workspace))[0]?.status).toBe("waiting");
     await userSays(chatId, sessionId, "never mind", 7);
     recordChanged(chatId, "state");
-    expect((await listChats())[0]?.status).toBe("idle");
+    expect((await listChats(workspace))[0]?.status).toBe("idle");
   });
 
   it("stops waiting on a sign-in card once the user stops the chat", async () => {
@@ -1791,7 +1801,7 @@ describe("listChats", () => {
       [{ name: "Reminders", slug: "apple-reminders" }],
       undefined,
     );
-    expect((await listChats())[0]?.status).toBe("waiting");
+    expect((await listChats(workspace))[0]?.status).toBe("waiting");
 
     const stopped = await ChatWrites.stopped(
       await chatFor(sessionId),
@@ -1801,7 +1811,7 @@ describe("listChats", () => {
     );
     expect(stopped.isOk()).toBe(true);
     recordChanged(chatId, "state");
-    expect((await listChats())[0]?.status).not.toBe("waiting");
+    expect((await listChats(workspace))[0]?.status).not.toBe("waiting");
   });
 
   it("waits on an open card, even while the turn that raised it winds down", async () => {
@@ -1823,7 +1833,7 @@ describe("listChats", () => {
       );
       alive.value = new Set([sessionId]);
 
-      const [winding] = await listChats();
+      const [winding] = await listChats(workspace);
       expect(winding?.status).toBe("waiting");
       expect(winding?.latest).toEqual({
         at: at(3).getTime(),
@@ -1832,14 +1842,14 @@ describe("listChats", () => {
       });
 
       alive.value = new Set();
-      const [ended] = await listChats();
+      const [ended] = await listChats(workspace);
       expect(ended?.status).toBe("waiting");
 
       // The user sent something else rather than answer: the turn that
       // starts is what the chat is on until it ends.
       await userSays(chatId, sessionId, "never mind, check the fridge", 4);
       alive.value = new Set([sessionId]);
-      const [spokenPast] = await listChats();
+      const [spokenPast] = await listChats(workspace);
       expect(spokenPast?.status).toBe("working");
     } finally {
       vi.useRealTimers();
@@ -1874,7 +1884,7 @@ describe("listChats", () => {
       }));
 
       vi.setSystemTime(at(3).getTime() + 5000);
-      const [relaunched] = await listChats();
+      const [relaunched] = await listChats(workspace);
       expect(relaunched).toMatchObject({
         status: "failed",
         stoppedFor: "closing",
@@ -1890,7 +1900,7 @@ describe("listChats", () => {
         path.join(os.homedir(), "Pantry"),
       );
       vi.setSystemTime(at(3).getTime() + 5000);
-      const [carded] = await listChats();
+      const [carded] = await listChats(workspace);
       expect(carded?.status).toBe("waiting");
     } finally {
       vi.useRealTimers();
@@ -1926,7 +1936,7 @@ describe("listChats", () => {
       }));
 
       vi.setSystemTime(at(3).getTime() + 5000);
-      const [restarted] = await listChats();
+      const [restarted] = await listChats(workspace);
       expect(restarted?.stoppedFor).toBe("restarted");
     } finally {
       vi.useRealTimers();
@@ -1960,19 +1970,19 @@ describe("listChats", () => {
 
     // Written, and on its way to the session.
     pendingWakes.value = new Set([await chatFor(sessionId)]);
-    const [woken] = await listChats();
+    const [woken] = await listChats(workspace);
     expect(woken?.status).toBe("working");
 
     pendingWakes.value = new Set();
     alive.value = new Set([sessionId]);
-    const [answering] = await listChats();
+    const [answering] = await listChats(workspace);
     expect(answering?.status).toBe("working");
 
     await agentSays(chatId, sessionId, "Your Documents folder holds Taxes.", {
       minute: 4,
     });
     alive.value = new Set();
-    const [settled] = await listChats();
+    const [settled] = await listChats(workspace);
     expect(settled?.status).toBe("idle");
   });
 
@@ -1986,7 +1996,7 @@ describe("listChats", () => {
     await userSays(chatId, sessionId, "what's in my Documents?", 1);
     await markChatStopped(await chatFor(sessionId), at(2));
 
-    const [beforeStart] = await listChats();
+    const [beforeStart] = await listChats(workspace);
     expect(beforeStart?.status).toBe("stopped");
 
     await noteSays(sessionId, 3, (metadata) => ({
@@ -2005,7 +2015,7 @@ describe("listChats", () => {
       metadata,
       type: "data-taskEvent",
     }));
-    const [pastNote] = await listChats();
+    const [pastNote] = await listChats(workspace);
     expect(pastNote?.status).toBe("stopped");
 
     // Take over stops the chat and leaves a note that starts no turn, and so
@@ -2020,14 +2030,14 @@ describe("listChats", () => {
         metadata,
         type: "data-pageTakeover",
       }));
-      const [pastTakeover] = await listChats();
+      const [pastTakeover] = await listChats(workspace);
       expect(pastTakeover?.status).toBe("stopped");
     }
 
     // The next turn starting is what ends it.
     await userSays(chatId, sessionId, "try Desktop instead", 4);
     alive.value = new Set([sessionId]);
-    const [next] = await listChats();
+    const [next] = await listChats(workspace);
     expect(next?.status).toBe("working");
 
     // A reply cut off with no Stop of the person's behind it is not theirs.
@@ -2057,7 +2067,7 @@ describe("listChats", () => {
       await chatFor(sessionId),
     );
     expect(reply.isOk()).toBe(true);
-    const [cutOff] = await listChats();
+    const [cutOff] = await listChats(workspace);
     expect(cutOff?.status).not.toBe("stopped");
   });
 
@@ -2066,7 +2076,7 @@ describe("listChats", () => {
     const chatId = await chatFor(sessionId);
     await userSays(chatId, sessionId, "when do I pot these on?", 1);
     await markChatStopped(chatId, at(2));
-    expect((await listChats())[0]?.status).toBe("stopped");
+    expect((await listChats(workspace))[0]?.status).toBe("stopped");
 
     const messages = await ChatReads.transcript({ chatId, sessionId });
     const [asked] = messages._unsafeUnwrap();
@@ -2078,7 +2088,7 @@ describe("listChats", () => {
     });
     const ended = await ChatWrites.turnEnded(chatId, sessionId, "finished");
     expect([began.isOk(), ended.isOk()]).toEqual([true, true]);
-    expect((await listChats())[0]?.status).toBe("idle");
+    expect((await listChats(workspace))[0]?.status).toBe("idle");
   });
 
   it("reads a reply that is only the files it handed over by what it wrote", async () => {
@@ -2092,7 +2102,7 @@ describe("listChats", () => {
       { minute: 2 },
     );
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
     expect(chat?.latest).toEqual({
       at: at(2).getTime(),
       kind: "reply",
@@ -2105,7 +2115,7 @@ describe("listChats", () => {
       "```files\n/Users/sam/Instrument/quotes/a.md\n/Users/sam/Instrument/quotes/b.png\n/Users/sam/Instrument/quotes/c.html\n```",
       { minute: 3 },
     );
-    const [updated] = await listChats();
+    const [updated] = await listChats(workspace);
     expect(updated?.latest?.text).toBe("Wrote 3 files: a.md, b.png, c.html");
   });
 
@@ -2138,7 +2148,7 @@ describe("listChats", () => {
       "https://www.target.com/",
     );
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.holds).toEqual({
       apps: ["notion"],
@@ -2167,7 +2177,7 @@ describe("listChats", () => {
       minute: 3,
     });
     const used = async (since: number) =>
-      (await appUseInChats(since)).map((use) =>
+      (await appUseInChats(workspace, since)).map((use) =>
         "app" in use ? use.app : use.host,
       );
 
@@ -2194,7 +2204,7 @@ describe("listChats", () => {
       },
     });
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.holds.files).toEqual([
       "/Users/sam/Recipes/soup.md",
@@ -2259,7 +2269,7 @@ describe("listChats", () => {
       },
     );
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.holds).toEqual({
       apps: ["linear"],
@@ -2291,7 +2301,7 @@ describe("listChats", () => {
       },
     });
 
-    const [chat] = await listChats();
+    const [chat] = await listChats(workspace);
 
     expect(chat?.holds.sites).toEqual(["www.instacart.com", "www.amazon.com"]);
   });
@@ -2316,7 +2326,7 @@ describe("liveChatRows", () => {
     let wake: (() => void) | undefined;
     // Ends with the abort's error, as a live route does when its request goes.
     void (async () => {
-      for await (const event of liveChatRows(controller.signal)) {
+      for await (const event of liveChatRows(workspace, controller.signal)) {
         events.push(event);
         held = foldChatList(held, event);
         if (!held) {
@@ -2743,7 +2753,7 @@ describe("liveChatRows", () => {
     );
 
     try {
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
 
       expect(chat?.latest).toMatchObject({
         kind: "step",
@@ -2859,13 +2869,13 @@ describe("liveChatRows", () => {
       const reply = await replyArriving(sessionId, 3);
       reply.says("Half a reply");
 
-      await listChats();
+      await listChats(workspace);
       // Gone from memory without a write, as a crash leaves it, and the
       // digest kept in memory dropped as a new launch has none: the digest
       // read next comes from the index, under the same stamp.
       reply.live.forget(reply.partId);
       bumpChatGeneration(chatId, sessionId);
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
 
       expect(chat?.latest).toMatchObject({ kind: "reply", text: "On it." });
     } finally {
@@ -2923,7 +2933,7 @@ describe("startChatListFile", () => {
       phoneFound = resolve;
     });
     const writes = fileWrites();
-    startChatListFile(createMockServices(), {
+    startChatListFile(createMockServices({ workspace }), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
@@ -2931,7 +2941,7 @@ describe("startChatListFile", () => {
       writeAfterMs: 60_000,
     });
     try {
-      await listChats();
+      await listChats(workspace);
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect(fs.existsSync(file)).toBe(false);
 
@@ -2961,7 +2971,7 @@ describe("startChatListFile", () => {
       };
     const controller = new AbortController();
     const writes = fileWrites();
-    startChatListFile(createMockServices(), {
+    startChatListFile(createMockServices({ workspace }), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       writeAfterMs: 10,
@@ -2976,7 +2986,7 @@ describe("startChatListFile", () => {
       expect(Object.keys(written.chats[0] ?? {})).not.toContain("firstAsk");
       expect(Object.keys(written.chats[0] ?? {})).not.toContain("working");
 
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
       if (!chat) {
         throw new Error("The chat is not listed");
       }
@@ -3006,7 +3016,7 @@ describe("startChatListFile", () => {
       ).chats[0]?.starred;
     const controller = new AbortController();
     const writes = fileWrites();
-    startChatListFile(createMockServices(), {
+    startChatListFile(createMockServices({ workspace }), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
@@ -3014,7 +3024,7 @@ describe("startChatListFile", () => {
     });
     try {
       await writes.until(() => fs.existsSync(file));
-      const [chat] = await listChats();
+      const [chat] = await listChats(workspace);
       if (!chat) {
         throw new Error("The chat is not listed");
       }
@@ -3129,7 +3139,9 @@ describe.skipIf(process.platform === "win32")(
           { timeout: 20_000 },
         );
 
-        expect((await listChats()).map((chat) => chat.id)).toEqual([chatId]);
+        expect((await listChats(workspace)).map((chat) => chat.id)).toEqual([
+          chatId,
+        ]);
         const history = await ChatReads.history({ chatId, sessionId });
         expect(
           history

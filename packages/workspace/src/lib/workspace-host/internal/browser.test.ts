@@ -14,6 +14,9 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 import { createMockServices } from "../../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const noted = vi.hoisted(() => ({
   notePageKept: vi.fn(),
@@ -47,13 +50,9 @@ vi.mock(import("../../chat/popup-tabs"), async (original) => ({
 function browser() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: {} as unknown as WorkspaceRPCContext["workspaceRef"],
-    }),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: {} as unknown as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
   return hostClientInProcess(context).internal;
 }
@@ -104,8 +103,9 @@ describe("what main tells the host of the in-app browser", () => {
       "chat-a",
       undefined,
     ]);
-    expect(noted.notePageKept).toHaveBeenCalledWith(by, blank);
+    expect(noted.notePageKept).toHaveBeenCalledWith(workspace, by, blank);
     expect(noted.notePageOpenedTab).toHaveBeenCalledWith(
+      workspace,
       page,
       expect.objectContaining({ by, noTab: true, tabId: "tab-b", url: "u" }),
     );

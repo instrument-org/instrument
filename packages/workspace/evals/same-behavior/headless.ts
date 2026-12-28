@@ -78,6 +78,7 @@ import {
   writeJSON,
   writeSnapshot,
 } from "./snapshot";
+import { type Workspace } from "../../src/lib/workspace";
 import { workspacePlaces } from "../../src/lib/workspace-places";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
@@ -119,8 +120,8 @@ export async function servePages() {
 }
 
 /** The news of `followAgent`, without the facts, which a slower run joins. */
-async function* agentNews(signal: AbortSignal) {
-  for await (const word of followAgent(signal)) {
+async function* agentNews(workspace: Workspace, signal: AbortSignal) {
+  for await (const word of followAgent(workspace, signal)) {
     if (word.type === "news") {
       yield word.news;
     }
@@ -132,12 +133,12 @@ async function* agentNews(signal: AbortSignal) {
  * to them, until `signal` aborts. Answers a take of what arrived since the
  * last take, by stream.
  */
-function hearHostEvents(signal: AbortSignal) {
+function hearHostEvents(workspace: Workspace, signal: AbortSignal) {
   let heard: Record<string, unknown[]> = {};
   const streams: Record<string, AsyncIterable<unknown>> = {
     appCatalogChanges: appCatalogChanges(signal),
     appListChanges: appListChanges(signal),
-    agentNews: agentNews(signal),
+    agentNews: agentNews(workspace, signal),
   };
   for (const [name, stream] of Object.entries(streams)) {
     void (async () => {
@@ -362,7 +363,7 @@ export async function runHeadless({
   };
   const read: { chatId: string; messages: unknown[]; sessionId: string }[] = [];
   const hearing = new AbortController();
-  const takeHeard = hearHostEvents(hearing.signal);
+  const takeHeard = hearHostEvents(workspace.workspaceRef, hearing.signal);
   try {
     let client = clientOf(workspace);
     for (const scenario of chosen) {

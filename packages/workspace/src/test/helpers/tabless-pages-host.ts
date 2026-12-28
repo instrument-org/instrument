@@ -4,6 +4,7 @@ import {
   onFirstAddress,
   whyNoPage,
 } from "../../lib/new-tab-load";
+import { type Workspace } from "../../lib/workspace";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
@@ -23,13 +24,17 @@ import {
  * config's browser as the app loads one, and a blank one is kept as it first
  * goes to an address.
  */
-export function createTablessPagesHost({
-  closePage = () => Promise.resolve(),
-  makePage = () => Promise.resolve(),
-}: {
-  closePage?: (targetId: BrowserTargetId) => Promise<void>;
-  makePage?: (targetId: BrowserTargetId) => Promise<void>;
-} = {}) {
+export function createTablessPagesHost(
+  /** Read as a page is kept, so the workspace may start after this is made. */
+  workspace: () => Workspace,
+  {
+    closePage = () => Promise.resolve(),
+    makePage = () => Promise.resolve(),
+  }: {
+    closePage?: (targetId: BrowserTargetId) => Promise<void>;
+    makePage?: (targetId: BrowserTargetId) => Promise<void>;
+  } = {},
+) {
   const pages = new Map<string, TablessPage & { stop?: () => void }>();
   /** The blank pages gone nowhere yet, each with what stops the wait for its first address. */
   const blank = new Map<StoreId.Tab, () => void>();
@@ -90,7 +95,7 @@ export function createTablessPagesHost({
           onFirstAddress(browser, targetId, () => {
             blank.delete(tabId);
             keep({ chatId: by.chatId, tabId });
-            notePageKept(by, tabId);
+            notePageKept(workspace(), by, tabId);
           }),
         );
         return { address: "about:blank" };

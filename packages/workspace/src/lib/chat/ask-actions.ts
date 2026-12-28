@@ -33,7 +33,9 @@ export async function stopTurnAndTasksHere(
   const tasks = [
     ...(await listChildTasks(chatId))
       .map(({ id }) => id)
-      .filter((id) => isWorking(chatId, id) && !asked.has(id)),
+      .filter(
+        (id) => isWorking(services.workspace, chatId, id) && !asked.has(id),
+      ),
     ...asks.filter(({ from }) => from === deviceId).map(({ id }) => id),
   ];
   for (const sessionId of [sessionOfChat(chatId), ...tasks]) {
@@ -58,6 +60,7 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
       startAskedTask(chatId, chatSessionId, ask, services),
     failTurn: (chatId, sessionId, { ask, message }) =>
       saveFailedTurn(
+        services.workspace,
         chatId,
         sessionId,
         new Error(
@@ -95,7 +98,7 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
       }
       // The computer that asked for the task tells the chat of the stop, from
       // the log; one started here is told of as a Stop here tells of it.
-      if (isWorking(chatId, sessionId)) {
+      if (isWorking(services.workspace, chatId, sessionId)) {
         services.workspace.stopSessions({
           id: chatId,
           notice: { by, wakesChat: by === "person" },
@@ -114,7 +117,7 @@ export function askActionsFor(services: WorkspaceServices): AskActions {
       );
     },
     stoppable: async (chatId, sessionId) =>
-      isWorking(chatId, sessionId) ||
+      isWorking(services.workspace, chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
     turnModel: async (listed) =>
       (listed && (await modelForListed(listed))) ?? (await defaultModelHere()),

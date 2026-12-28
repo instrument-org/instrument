@@ -15,6 +15,7 @@ import {
 } from "../../shell-commands/task-list-output";
 import { defineCapability } from "../define";
 import { TASKS_ARE_THE_CHATS } from "./roles";
+import { type Workspace } from "../../workspace";
 
 const Day = (description: string) =>
   z.string().optional().meta({ description });
@@ -70,7 +71,10 @@ export const taskList = defineCapability({
       ...(until ? { until: parseListDate(until, { endOfDay: true }) } : {}),
     };
     const children = await listChildTasks(ctx.chatId);
-    const selection = selectTasks(await listRowsOf(children), query);
+    const selection = selectTasks(
+      await listRowsOf(ctx.services.workspace, children),
+      query,
+    );
     const tasks = selection.shown.map((row) => ({
       id: row.id,
       in_background: row.leftRunning,
@@ -131,12 +135,15 @@ export const taskList = defineCapability({
   where: TASKS_ARE_THE_CHATS,
 });
 
-function listRowsOf(tasks: ChatTask[]): Promise<TaskListRow[]> {
+function listRowsOf(
+  workspace: Workspace,
+  tasks: ChatTask[],
+): Promise<TaskListRow[]> {
   return Promise.all(
     tasks.map(async (task) => {
       const isRunning =
-        isWorking(task.chatId, task.id) ||
-        (await workingElsewhere(task.chatId, task.id));
+        isWorking(workspace, task.chatId, task.id) ||
+        (await workingElsewhere(workspace, task.chatId, task.id));
       const status = await taskStatus({
         isRunning,
         sessionId: task.id,

@@ -8,15 +8,16 @@ import { assertCrossesPort, crossPort } from "./crosses-port";
 import { hostClientInProcess } from "./host-client-in-process";
 import { nextInboxBatch } from "./inbox-batch";
 import { createMockServices } from "./mock-services";
+import { recordingWorkspace } from "./recording-workspace";
+
+const workspace = recordingWorkspace();
 
 function context(): WorkspaceRPCContext {
   return {
     hasStarted: true,
-    services: createMockServices(),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test starting a
-    // workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
 }
 

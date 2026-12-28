@@ -130,6 +130,7 @@ import {
 import { awakeMs } from "../lib/awake-clock";
 import { appWaitsSince } from "../lib/apps/app-pace";
 import { dropsBetween } from "../lib/connection-drops";
+import { type Workspace } from "../lib/workspace";
 
 /**
  * Long enough that a build, an install or a loop over a few dozen things ends
@@ -397,6 +398,7 @@ const bashOutputSchema = z.object({
 
 /** Starts a look at the folders a chat's programs write in. */
 async function watchChatFolders(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
   command: string,
@@ -405,7 +407,7 @@ async function watchChatFolders(
     command,
     filesFolder: filesFolderPath(),
     home: os.homedir(),
-    isWorkFolderShared: isOtherSessionWorking(chatId, sessionId),
+    isWorkFolderShared: isOtherSessionWorking(workspace, chatId, sessionId),
     projectFolder: await filedProjectFolder(chatId),
     workFolder: workDir(chatId),
   });
@@ -537,7 +539,12 @@ const bashCapability = defineCapability({
         using interrupt = interruptibleWait(sessionId);
         const folders = await folderReach(chatId);
         const yieldMs = clampYieldMs(input.yieldMs);
-        const watch = await watchChatFolders(chatId, sessionId, input.command);
+        const watch = await watchChatFolders(
+          services.workspace,
+          chatId,
+          sessionId,
+          input.command,
+        );
         // What the call touched goes on record once it is over, which for one
         // moved to the background is when its process ends.
         const settleFacts = async (output = "") => {

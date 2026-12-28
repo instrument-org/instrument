@@ -3471,7 +3471,6 @@ const settledTerms = defineRule({
 
 const WORKSPACE_CONFIG_CALLS = new Set([
   "getWorkspaceConfig",
-  "getWorkspaceRef",
   "hasWorkspaceConfig",
   "setWorkspaceConfig",
 ]);

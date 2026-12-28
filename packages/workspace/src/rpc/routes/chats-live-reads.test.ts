@@ -9,7 +9,6 @@ import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { recordMessageChanged } from "../../lib/record-changes";
 import { sessionOfChat } from "../../lib/record-folders";
-import { setWorkspaceRef } from "../../lib/workspace-ref";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -26,6 +25,9 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 
+// No agent is alive in a test; the task list asks the workspace whether one is.
+const workspace = recordingWorkspace();
+
 /**
  * What a chat's live routes read again while a turn streams in: a change to
  * the turn's memory alone (published up to ten times a second per session)
@@ -37,9 +39,9 @@ const records = withTestRecords();
 
 const context: WorkspaceRPCContext = {
   hasStarted: true,
-  services: createMockServices(),
+  services: createMockServices({ workspace }),
   workspaceConfig: getWorkspaceConfig(),
-  workspaceRef: undefined as never,
+  workspaceRef: workspace,
 };
 
 let controller: AbortController;
@@ -51,8 +53,6 @@ beforeEach(() => {
       fs.mkdtempSync(path.join(os.tmpdir(), "chats-live-reads-")),
     ),
   });
-  // No agent is alive in a test; the task list asks the machine whether one is.
-  setWorkspaceRef(recordingWorkspace());
   controller = new AbortController();
 });
 

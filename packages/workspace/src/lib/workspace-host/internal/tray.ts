@@ -15,5 +15,7 @@ export const tray = {
    * The chats the menu can show, as it reads them, whole again each time
    * that changes (`liveTrayChats`).
    */
-  view: base.handler(({ signal }) => liveTrayChats(signal)),
+  view: base.handler(({ context, signal }) =>
+    liveTrayChats(context.services.workspace, signal),
+  ),
 };

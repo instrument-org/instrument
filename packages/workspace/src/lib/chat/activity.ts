@@ -10,7 +10,6 @@ import { sessionOfChat } from "../record-folders";
 import { writingChatRecords } from "../records/chat-records";
 import { liveView } from "../records/views";
 import { type Workspace } from "../workspace";
-import { getWorkspaceRef } from "../workspace-ref";
 import { listChildTasks } from "./children";
 import { latestStepIn } from "./step-label";
 import { type LeftRunning } from "./left-running";
@@ -45,10 +44,14 @@ export interface SessionRef {
  * Whether an agent of the record is alive: of the one session named, or of
  * any of its sessions, a chat's tasks included.
  */
-export function isWorking(chatId: ChatId, sessionId?: StoreId.Session) {
+export function isWorking(
+  workspace: Workspace,
+  chatId: ChatId,
+  sessionId?: StoreId.Session,
+) {
   const status = getChatAgentStatus({
     id: chatId,
-    workspaceRef: getWorkspaceRef(),
+    workspaceRef: workspace,
   });
   return (
     status.isOk() &&
@@ -64,10 +67,13 @@ export function isWorking(chatId: ChatId, sessionId?: StoreId.Session) {
  * Whether every agent at work in the chat has long been waiting for the
  * internet to come back (`waitsLongForConnection`), so nothing in it moves.
  */
-export function waitsLongOffline(chatId: ChatId): boolean {
+export function waitsLongOffline(
+  workspace: Workspace,
+  chatId: ChatId,
+): boolean {
   const status = getChatAgentStatus({
     id: chatId,
-    workspaceRef: getWorkspaceRef(),
+    workspaceRef: workspace,
   });
   const alive = status.isOk()
     ? status.value.sessionActors.filter((actor) =>
@@ -83,20 +89,14 @@ export function waitsLongOffline(chatId: ChatId): boolean {
 /**
  * Whether an agent of the record other than `sessionId`'s is alive: the chat
  * while a task works, or another task, any of which may write in the work
- * folder they share. None is, where a session runs with no workspace around
- * it.
+ * folder they share.
  */
 export function isOtherSessionWorking(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ) {
-  let workspaceRef: Workspace;
-  try {
-    workspaceRef = getWorkspaceRef();
-  } catch {
-    return false;
-  }
-  const status = getChatAgentStatus({ id: chatId, workspaceRef });
+  const status = getChatAgentStatus({ id: chatId, workspaceRef: workspace });
   return (
     status.isOk() &&
     status.value.sessionActors.some(
@@ -176,13 +176,18 @@ export function leftRunning(
  * conversation shows this under its transcript, so a reply that handed the
  * work off does not read as the end of it.
  */
-export async function chatActivity(chatId: ChatId): Promise<ChatActivity> {
+export async function chatActivity(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<ChatActivity> {
   // Read from memory, so a chat with nothing at work costs no read of its
   // records.
-  if (!isWorking(chatId)) {
+  if (!isWorking(workspace, chatId)) {
     return { running: [] };
   }
-  const working = await listChildTasks(chatId, (id) => isWorking(chatId, id));
+  const working = await listChildTasks(chatId, (id) =>
+    isWorking(workspace, chatId, id),
+  );
   const children = sort(working, (child) => child.createdAt.getTime());
   const running = await Promise.all(
     children.map(async (child) => {

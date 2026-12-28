@@ -39,6 +39,9 @@ import { tabsAnswering } from "../../../test/helpers/answer-tabs";
 import { createTablessPagesHost } from "../../../test/helpers/tabless-pages-host";
 import { isPageWork } from "./cdp-page-commands";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
+import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const TASK_ID = ChatIdSchema.parse("read-the-pages");
 
@@ -73,9 +76,9 @@ vi.mock("../../../lib/workspace-config", async (importOriginal) => {
 });
 
 /** Making and ending a page's guest in the latest connection's browser. */
-let guests: Required<NonNullable<Parameters<typeof createTablessPagesHost>[0]>>;
+let guests: Required<NonNullable<Parameters<typeof createTablessPagesHost>[1]>>;
 /** The chat's pages with no tab, as the app keeps them. */
-const tablessHost = createTablessPagesHost({
+const tablessHost = createTablessPagesHost(() => workspace, {
   closePage: (targetId) => guests.closePage(targetId),
   makePage: (targetId) => guests.makePage(targetId),
 });
@@ -296,6 +299,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
   } as unknown as WorkspaceConfig;
   bridgeConfig.config = config;
   handleTaskCdpClient(
+    workspace,
     ws as unknown as WebSocket,
     { sessionId, chatId: TASK_ID },
     config.browser,

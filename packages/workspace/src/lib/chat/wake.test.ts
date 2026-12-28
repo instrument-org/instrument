@@ -67,7 +67,7 @@ vi.mock(import("./activity"), async (importOriginal) => {
   return {
     ...original,
     isWorking: vi.fn(
-      (_chatId: ChatId, sessionId?: StoreId.Session) =>
+      (_workspace: unknown, _chatId: ChatId, sessionId?: StoreId.Session) =>
         sessionId !== undefined && atWork.has(sessionId),
     ),
     leftRunning: vi.fn(original.leftRunning),
@@ -1406,7 +1406,7 @@ describe("tasks started together", () => {
       atWork.delete(id);
       await taskTurn(chatId, id, "Through.");
     }
-    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
     expect((await partsIn(chatId, 1))[0]?.events).toHaveLength(3);
 
     stopped(chatId, tasks[0], false);
@@ -1423,7 +1423,7 @@ describe("tasks started together", () => {
       atWork.delete(id);
       await taskTurn(chatId, id, "Through.");
     }
-    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
     expect((await partsIn(chatId, 2)).at(-1)).toMatchObject({
       earlier: ["t1"],
       foundAtLaunch: true,
@@ -1633,8 +1633,8 @@ describe("a task that ended just before the app closed", () => {
     await taskTurn(chatId, taskSession, "The vault has 40 notes.");
     const sentBefore = sent.length;
 
-    await noteTasksLeftUntold(nextStart());
-    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
 
     const [note, ...more] = await partsIn(chatId, 1);
     expect(more).toEqual([]);
@@ -1685,7 +1685,7 @@ describe("a task that ended just before the app closed", () => {
     });
     await taskTurn(chatId, taskSession, "The vault has 40 notes.");
 
-    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
 
     const [note] = await partsIn(chatId, 1);
     if (!note) {
@@ -1711,17 +1711,20 @@ describe("a task that ended just before the app closed", () => {
     const launchedAt = new Date();
     const since = await chatWithTask();
     await taskTurn(since.chatId, since.taskSession, "The vault has 40 notes.");
-    await noteTasksLeftUntold(launchedAt);
+    await noteTasksLeftUntold(workspaceRef, launchedAt);
     expect(await notesIn(since.chatId)).toEqual([]);
 
     const stopped = await chatWithTask();
     await taskTurn(stopped.chatId, stopped.taskSession, undefined);
-    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
     expect(await notesIn(stopped.chatId)).toEqual([]);
 
     const old = await chatWithTask();
     await taskTurn(old.chatId, old.taskSession, "The vault has 40 notes.");
-    await noteTasksLeftUntold(new Date(Date.now() + ms("25 hours")));
+    await noteTasksLeftUntold(
+      workspaceRef,
+      new Date(Date.now() + ms("25 hours")),
+    );
     expect(await notesIn(old.chatId)).toEqual([]);
   });
 
@@ -1741,7 +1744,7 @@ describe("a task that ended just before the app closed", () => {
     // The edited message's new version.
     await writtenIn(chatId);
 
-    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(workspaceRef, nextStart());
 
     expect(await notesIn(chatId)).toEqual([]);
   });

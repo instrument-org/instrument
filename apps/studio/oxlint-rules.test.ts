@@ -1298,7 +1298,6 @@ new RuleTester({
     `getWorkspaceConfig().tabs;`,
     `if (hasWorkspaceConfig()) { save(); }`,
     `setWorkspaceConfig({ ...before, tabs });`,
-    `getWorkspaceRef().stop(chatId);`,
     // Through the module, as a test that imports it late does.
     `const { rootDir } = module.getWorkspaceConfig();`,
   ]

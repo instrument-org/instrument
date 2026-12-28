@@ -19,20 +19,28 @@ import {
 import { askTurnStopElsewhere } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
+import { type Workspace } from "../workspace";
 
 /**
  * What the person's Stop of a whole chat would end: whether an agent of it
  * is at work, and how many cards it waits on the person's answer to.
  */
 export async function whatStopEnds(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<{ asks: number; working: boolean }> {
-  return { asks: (await openAsks(chatId)).length, working: isWorking(chatId) };
+  return {
+    asks: (await openAsks(chatId)).length,
+    working: isWorking(workspace, chatId),
+  };
 }
 
 /** Whether the person's Stop of a whole chat has something to end. */
-export async function hasSomethingToStop(chatId: ChatId): Promise<boolean> {
-  const ends = await whatStopEnds(chatId);
+export async function hasSomethingToStop(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<boolean> {
+  const ends = await whatStopEnds(workspace, chatId);
   return ends.working || ends.asks > 0;
 }
 
@@ -77,7 +85,8 @@ export async function stopChat(
   const reachesChat =
     chatSessionId !== undefined &&
     (sessionId === undefined || sessionId === chatSessionId);
-  const stopsOwnTurn = reachesChat && isWorking(chatId, chatSessionId);
+  const stopsOwnTurn =
+    reachesChat && isWorking(services.workspace, chatId, chatSessionId);
   // A question the chat asked closes with the Stop, which its record says,
   // so a chat waiting on one is marked stopped even with no turn to end.
   const closesQuestions =
@@ -104,7 +113,7 @@ export async function stopChat(
       await Promise.all(
         stopsTasks.map(async (task) =>
           (await elsewhereRead(
-            taskComputerElsewhere(chatId, task),
+            taskComputerElsewhere(services.workspace, chatId, task),
             undefined,
             captureException,
           ))
@@ -120,7 +129,7 @@ export async function stopChat(
     await Promise.all(
       stopsTasks.map(async (task) =>
         !elsewhere.has(task) &&
-        !isWorking(chatId, task) &&
+        !isWorking(services.workspace, chatId, task) &&
         (await openAsksOf(chatId, task)).length > 0
           ? task
           : undefined,
@@ -130,7 +139,7 @@ export async function stopChat(
   await Promise.all([
     ...[...elsewhere].map((task) =>
       elsewhereRead(
-        askStopElsewhere(chatId, task, "person"),
+        askStopElsewhere(services.workspace, chatId, task, "person"),
         undefined,
         captureException,
       ),
@@ -189,7 +198,11 @@ export async function stopChat(
   const closing = closeAsksOf(chatId, sessionId);
   const taken =
     takeBack && stopsOwnTurn
-      ? await takeBackUnanswered({ chatId, sessionId: chatSessionId })
+      ? await takeBackUnanswered({
+          chatId,
+          sessionId: chatSessionId,
+          workspace: services.workspace,
+        })
       : undefined;
   await Promise.all([
     closing,

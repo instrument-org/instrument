@@ -15,11 +15,6 @@ import { createMockServices } from "../../test/helpers/mock-services";
 
 const workspaceRef = recordingWorkspace();
 
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () => workspaceRef,
-  setWorkspaceRef: vi.fn(),
-}));
-
 vi.mock(import("./tasks-elsewhere"), async (importOriginal) => ({
   ...(await importOriginal()),
   taskAsks: () => Promise.reject(new Error("unreadable records")),

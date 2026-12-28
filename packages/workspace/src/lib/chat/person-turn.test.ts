@@ -7,6 +7,9 @@ import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ownHistory } from "../records/fold";
 import { isPersonsTurn } from "./person-turn";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const working = vi.hoisted(() => ({ value: true }));
 vi.mock(import("./activity"), async (importOriginal) => ({
@@ -47,6 +50,6 @@ describe("isPersonsTurn", () => {
     vi.spyOn(ChatReads, "history").mockReturnValue(
       okAsync(ownHistory(history)),
     );
-    expect(await isPersonsTurn(chatId, sessionId)).toBe(expected);
+    expect(await isPersonsTurn(workspace, chatId, sessionId)).toBe(expected);
   });
 });

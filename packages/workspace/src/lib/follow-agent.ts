@@ -13,6 +13,7 @@ import { onConnectionWaitChange } from "./connection-wait";
 import { tellDraftsWritten } from "./drafts/under-way";
 import { onRunsUnderWayChange } from "./schedule/runs-under-way";
 import { onTabActsChange } from "./tab-activity";
+import { type Workspace } from "./workspace";
 
 /** One thing the workspace tells the app: how it stands, whole, or something that happened. */
 export type AgentWord =
@@ -28,7 +29,10 @@ export type AgentWord =
  * where nothing was listening. Ends once `signal` aborts or the iterator is
  * returned.
  */
-export function followAgent(signal: AbortSignal | undefined) {
+export function followAgent(
+  workspace: Workspace,
+  signal: AbortSignal | undefined,
+) {
   const news: AgentNews[] = [];
   let read = CHATS_NOT_READ;
   let sent: AgentFacts | undefined;
@@ -61,10 +65,14 @@ export function followAgent(signal: AbortSignal | undefined) {
     }),
   ];
   tellDraftsWritten();
-  void followChatFacts((facts) => {
-    read = facts;
-    moved();
-  }, reading.signal);
+  void followChatFacts(
+    workspace,
+    (facts) => {
+      read = facts;
+      moved();
+    },
+    reading.signal,
+  );
 
   let closed = false;
   const close = () => {
@@ -91,7 +99,7 @@ export function followAgent(signal: AbortSignal | undefined) {
       while (!closed) {
         if (factsMoved) {
           factsMoved = false;
-          const facts = agentFacts(read);
+          const facts = agentFacts(workspace, read);
           if (!isEqual(facts, sent)) {
             sent = facts;
             return { done: false, value: { facts, type: "facts" } };

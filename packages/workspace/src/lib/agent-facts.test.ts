@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { publisher } from "../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 
 const ids = vi.hoisted(() => ({ listed: [] as string[] }));
 /** A chat whose read waits until the test lets it end, as one kept only in the cloud. */
@@ -21,6 +22,7 @@ vi.mock("./chat/chats", () => ({
   knownAppSlugs: vi.fn(async () => new Set<string>()),
   listedChats: vi.fn(
     async (
+      _workspace: unknown,
       read: readonly ChatId[],
       _apps?: Set<string>,
       onRow?: (id: ChatId, row: unknown) => void,
@@ -78,7 +80,11 @@ describe("whether the workspace has a scheduled chat while a chat's files won't 
       controller.abort();
     });
     const said: unknown[] = [];
-    void followChatFacts(({ any }) => said.push(any), controller.signal);
+    void followChatFacts(
+      recordingWorkspace(),
+      ({ any }) => said.push(any),
+      controller.signal,
+    );
     await vi.advanceTimersByTimeAsync(2000);
     const before = said.splice(0);
 

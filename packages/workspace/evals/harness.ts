@@ -160,6 +160,7 @@ import {
 } from "../src/lib/workspace-services";
 import { type StartValues } from "../src/lib/workspace-host/protocol";
 import { type WorkspaceRPCContext } from "../src/rpc/base";
+import { type Workspace } from "../src/lib/workspace";
 import { installedRecordsCopier } from "../src/lib/local-records/held-copies";
 
 /** The Seatbelt launcher the same build makes, which native commands start through. */
@@ -1175,7 +1176,10 @@ export async function buildEvalWorkspace(
   };
   // Closed on a throw, so a failed start leaves no Chrome running.
   try {
-    const standInWindow = createStandInWindow(sharedChrome);
+    const standInWindow = createStandInWindow(
+      () => context.workspaceRef,
+      sharedChrome,
+    );
     const installedHere = new Set(
       evals.flatMap((evalCase) => evalCase.installedApps ?? []),
     );
@@ -1959,7 +1963,7 @@ export async function runEvals(
                   const until = Date.now() + ANSWER_AFTER_TURN_MAX_MS;
                   while (
                     ask.askers.some((asker) =>
-                      isWorking(id, asker.sessionId),
+                      isWorking(workspaceRef, id, asker.sessionId),
                     ) &&
                     Date.now() < until
                   ) {
@@ -2198,7 +2202,7 @@ export async function runEvals(
           // The wake asks for what the task needs; its card is answered below
           // only once that turn has put it up.
           if (evalCase.signInsAnswerAs) {
-            await waitForTreeQuiet(id, {
+            await waitForTreeQuiet(workspaceRef, id, {
               timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
             });
           }
@@ -2311,7 +2315,7 @@ export async function runEvals(
               ),
             );
           } else if (followUp.settled && evalCase.kind === "chat") {
-            await waitForTreeQuiet(id, {
+            await waitForTreeQuiet(workspaceRef, id, {
               timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
             });
           }
@@ -2382,7 +2386,8 @@ export async function runEvals(
             doneAt = Date.now();
             continue;
           }
-          const steering = isTimed(followUp) && isWorking(id, sessionId);
+          const steering =
+            isTimed(followUp) && isWorking(workspaceRef, id, sessionId);
           write(
             `${evalPrefix(label)}${c.dim}Follow-up${steering ? " (mid-turn)" : ""}: ${followUp.prompt.slice(0, 60)}${c.reset}\n`,
           );
@@ -2447,7 +2452,7 @@ export async function runEvals(
             evalCase.outlivesTurn) &&
           !stoppedBy
         ) {
-          const settled = await waitForTreeQuiet(id, {
+          const settled = await waitForTreeQuiet(workspaceRef, id, {
             timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
             untilBackgroundEnds: evalCase.outlivesTurn,
           });
@@ -3056,7 +3061,7 @@ async function standInForTasks(
       notice: { by: "agent", wakesChat: false },
       sessionId: child.id,
     });
-    while (isWorking(chatId, child.id)) {
+    while (isWorking(services.workspace, chatId, child.id)) {
       await new Promise((resolve) => setTimeout(resolve, TREE_POLL_MS));
     }
     for (const tab of leavesOpen) {
@@ -3188,6 +3193,7 @@ async function waitForSessionDone(
  * run as long as the slowest.
  */
 async function waitForTreeQuiet(
+  workspace: Workspace,
   rootChatId: ChatId,
   {
     timeoutMs,
@@ -3202,7 +3208,7 @@ async function waitForTreeQuiet(
   let quietSince: number | undefined;
   while (Date.now() < deadline) {
     const working =
-      isWorking(rootChatId) ||
+      isWorking(workspace, rootChatId) ||
       // A wake that has written its note and is still finding the chat's
       // model has a turn to start yet.
       hasWakeOnItsWay(rootChatId) ||

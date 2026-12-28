@@ -141,7 +141,11 @@ export class Workspace {
       void reportClaudeReplayProblem(problem).catch(report);
     });
     this.#windowBrowserRef = createActor(windowBrowserLogic, {
-      input: { browser: services.browser, isDrivenByWorkingAgent },
+      input: {
+        browser: services.browser,
+        isDrivenByWorkingAgent: (targetId) =>
+          isDrivenByWorkingAgent(this, targetId),
+      },
       ...(inspect && { inspect }),
     });
     this.#workspaceServerRef = createActor(workspaceServerLogic, {

@@ -37,7 +37,9 @@ export const events = {
    * What the workspace tells the app (`followAgent`): how it stands, whole
    * as the stream opens and at each change, and what happens, in order.
    */
-  agent: base.handler(({ signal }) => followAgent(signal)),
+  agent: base.handler(({ context, signal }) =>
+    followAgent(context.services.workspace, signal),
+  ),
   /**
    * Batches of record changes (`recordChanges`), of the `kinds` named or of
    * every kind, with changes to a running turn's memory alone where `live`;

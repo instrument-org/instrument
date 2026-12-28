@@ -11,6 +11,7 @@ import { report } from "./reporter";
 import { hasScheduledChat } from "./schedule/has-scheduled-chats";
 import { runsUnderWay } from "./schedule/runs-under-way";
 import { type RunUnderWay } from "./schedule/scheduler";
+import { type Workspace } from "./workspace";
 
 /**
  * How the workspace stands, for what the app does around it. "not read"
@@ -47,16 +48,18 @@ export interface ChatFacts {
 export const CHATS_NOT_READ: ChatFacts = { any: "not read", chats: "not read" };
 
 /** The facts as they stand now, with `read` of the chats: everything else is in memory. */
-export function agentFacts(read: ChatFacts): AgentFacts {
+export function agentFacts(workspace: Workspace, read: ChatFacts): AgentFacts {
   return {
     atWork: {
       chats:
         read.chats === "not read"
           ? "not read"
           : read.chats.map((chat) =>
-              waitsLongOffline(chat.id) ? { ...chat, offline: true } : chat,
+              waitsLongOffline(workspace, chat.id)
+                ? { ...chat, offline: true }
+                : chat,
             ),
-      pages: pagesWorkedIn(),
+      pages: pagesWorkedIn(workspace),
     },
     connections: connectionFacts(),
     schedules: { any: read.any, underWay: runsUnderWay() },
@@ -73,6 +76,7 @@ const FOLLOW_AGAIN_MOST_MS = 30_000;
  * reported and followed again.
  */
 export async function followChatFacts(
+  workspace: Workspace,
   each: (facts: ChatFacts) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -80,7 +84,10 @@ export async function followChatFacts(
   let pause = FOLLOW_AGAIN_FIRST_MS;
   while (!signal.aborted) {
     try {
-      for await (const { allRead, chats } of liveChatListAsRead(signal)) {
+      for await (const { allRead, chats } of liveChatListAsRead(
+        workspace,
+        signal,
+      )) {
         const has = hasScheduledChat(chats);
         facts = {
           any: has || allRead ? has : facts.any,

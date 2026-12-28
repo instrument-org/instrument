@@ -32,32 +32,30 @@ import { forgetTab, noteTabCommand } from "./tab-activity";
 import { startTellingAppOfChats } from "./tell-app-of-chats";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
-import { setWorkspaceRef } from "./workspace-ref";
 import { createMockServices } from "../test/helpers/mock-services";
 
 /** The sessions with a turn running. */
 const alive = new Set<StoreId.Session>();
 
+const workspace = recordingWorkspace({
+  state: {
+    sessionRefsByChatId: {
+      get: (id) =>
+        [...alive]
+          .filter((sessionId) => sessionId === sessionOfChat(id))
+          .map((sessionId) => ({
+            getSnapshot: () => ({
+              context: { sessionId, whenDone: [] },
+              tags: new Set(["agent.alive"]),
+            }),
+          })),
+    },
+  },
+});
+
 beforeAll(async () => {
   await loadModelPicks(getWorkspaceConfig());
-  setWorkspaceRef(
-    recordingWorkspace({
-      state: {
-        sessionRefsByChatId: {
-          get: (id) =>
-            [...alive]
-              .filter((sessionId) => sessionId === sessionOfChat(id))
-              .map((sessionId) => ({
-                getSnapshot: () => ({
-                  context: { sessionId, whenDone: [] },
-                  tags: new Set(["agent.alive"]),
-                }),
-              })),
-        },
-      },
-    }),
-  );
-  startTellingAppOfChats(createMockServices());
+  startTellingAppOfChats(createMockServices({ workspace }));
 });
 
 afterEach(() => {
@@ -69,13 +67,9 @@ afterEach(() => {
 async function listen() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-    }),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
   const stop = new AbortController();
   const words: AgentWord[] = [];

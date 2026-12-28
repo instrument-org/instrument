@@ -6,6 +6,7 @@ import { browserTargetOf } from "../../types";
 import { noteTabCommand, noteTabPages, takePopups } from "../tab-activity";
 import { notePageDownload, pageDownloadsNote } from "./page-downloads";
 import { notePageOpenedTab } from "./popup-tabs";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
 vi.mock(import("./chat-tabs"), async (importOriginal) => ({
@@ -16,15 +17,14 @@ vi.mock(import("./chat-tabs"), async (importOriginal) => ({
   },
 }));
 // The pages whose clock was started.
-const clocked = vi.hoisted(() => [] as string[]);
-vi.mock(import("../workspace-ref"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getWorkspaceRef: () =>
-    // Only the clock is reached of the workspace here.
-    ({
-      registerBrowserTarget: (targetId: string) => clocked.push(targetId),
-    }) as never,
-}));
+const clocked: string[] = [];
+const workspace = recordingWorkspace({
+  onCall: (asked) => {
+    if (asked.type === "registerBrowserTarget") {
+      clocked.push(asked.value);
+    }
+  },
+});
 vi.mock(import("./tab-cap"), async (importOriginal) => ({
   ...(await importOriginal()),
   closeTabsOverCap: () => Promise.resolve(),
@@ -51,7 +51,10 @@ describe("a popup a page opened", () => {
     noteTabPages([{ id: tabId, targetId: next }]);
     const popup = StoreId.newTabId();
 
-    notePageOpenedTab(next, { tabId: popup, url: "https://example.com/" });
+    notePageOpenedTab(workspace, next, {
+      tabId: popup,
+      url: "https://example.com/",
+    });
 
     expect(takePopups(session)).toEqual([
       { from: tabId, tabId: popup, url: "https://example.com/" },
@@ -65,8 +68,13 @@ describe("a popup a page opened", () => {
     const [inTab, withNone] = [StoreId.newTabId(), StoreId.newTabId()];
     const url = "https://example.com/";
 
-    notePageOpenedTab(from, { by, tabId: inTab, url });
-    notePageOpenedTab(from, { by, noTab: true, tabId: withNone, url });
+    notePageOpenedTab(workspace, from, { by, tabId: inTab, url });
+    notePageOpenedTab(workspace, from, {
+      by,
+      noTab: true,
+      tabId: withNone,
+      url,
+    });
 
     expect(takePopups(by.sessionId).map(({ tabId }) => tabId)).toEqual([
       inTab,
@@ -84,7 +92,10 @@ describe("a popup a page opened", () => {
       { chatId: CHAT, sessionId: session },
     );
     const popup = StoreId.newTabId();
-    notePageOpenedTab(tabId, { tabId: popup, url: "https://example.com/a" });
+    notePageOpenedTab(workspace, tabId, {
+      tabId: popup,
+      url: "https://example.com/a",
+    });
 
     // Main names no session with it, the person's tab having been opened for none.
     notePageDownload(browserTargetOf(popup), "d1", {
@@ -96,7 +107,7 @@ describe("a popup a page opened", () => {
   });
 
   it("is the person's where its page is no session's", () => {
-    notePageOpenedTab(browserTargetOf(StoreId.newTabId()), {
+    notePageOpenedTab(workspace, browserTargetOf(StoreId.newTabId()), {
       tabId: StoreId.newTabId(),
       url: "https://example.com/",
     });

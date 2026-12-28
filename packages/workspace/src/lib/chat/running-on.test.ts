@@ -15,6 +15,9 @@ import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { askedWorkOn } from "./running-on";
 import { usePlaces } from "../../test/helpers/use-places";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 let rootDir: string;
 
@@ -116,11 +119,11 @@ describe("the work another computer runs for the workspace's chats", () => {
     const chat = await chatWithMessage();
     await turnTaken(chat);
 
-    expect(await askedWorkOn(chatRecords().device)).toMatchObject([
+    expect(await askedWorkOn(workspace, chatRecords().device)).toMatchObject([
       { chatId: chat.chatId, from: DEVICE_B, kind: "turn" },
     ]);
 
     await replied(chat);
-    expect(await askedWorkOn(chatRecords().device)).toEqual([]);
+    expect(await askedWorkOn(workspace, chatRecords().device)).toEqual([]);
   });
 });

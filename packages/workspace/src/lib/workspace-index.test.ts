@@ -94,23 +94,23 @@ describe("indexedByRecords", () => {
     let isSettled = false;
     const launch = () => {
       closeWorkspaceDb();
-      return indexedByRecords<{ said: string }>("task_statuses", {
-        isSettled: () => isSettled,
-      });
+      const read = indexedByRecords<{ said: string }>("task_statuses");
+      return () =>
+        read(chatId, SESSION, derive, { isSettled: () => isSettled });
     };
 
     const endsMidTurn = launch();
-    await endsMidTurn(chatId, SESSION, derive);
-    await endsMidTurn(chatId, SESSION, derive);
+    await endsMidTurn();
+    await endsMidTurn();
     expect(derived).toBe(1);
 
     const settles = launch();
-    await settles(chatId, SESSION, derive);
+    await settles();
     expect(derived).toBe(2);
     isSettled = true;
-    await settles(chatId, SESSION, derive);
+    await settles();
 
-    await launch()(chatId, SESSION, derive);
+    await launch()();
     expect(derived).toBe(2);
   });
 

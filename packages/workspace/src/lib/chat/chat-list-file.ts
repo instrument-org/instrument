@@ -173,7 +173,7 @@ function chatListFile(
  * the window's own first reads for a file that is never written. Stops with `signal`.
  */
 export function startChatListFile(
-  _services: WorkspaceServices,
+  services: WorkspaceServices,
   {
     onWrite,
     signal,
@@ -258,7 +258,7 @@ export function startChatListFile(
   const follow = async () => {
     try {
       let first = true;
-      for await (const chats of liveChatList(signal)) {
+      for await (const chats of liveChatList(services.workspace, signal)) {
         latest = chats;
         if (first) {
           first = false;

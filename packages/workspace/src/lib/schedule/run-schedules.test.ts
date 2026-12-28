@@ -1,5 +1,5 @@
 import { Temporal } from "temporal-polyfill";
-import { beforeEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
@@ -7,7 +7,6 @@ import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { setChatSchedule } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
 import { workspacePlaces } from "../workspace-places";
-import { setWorkspaceRef } from "../workspace-ref";
 import { startScheduler } from "./run-schedules";
 import { onRunsUnderWayChange, runsUnderWay } from "./runs-under-way";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -26,16 +25,12 @@ vi.mock(import("../chat/chats"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    listChats: () => {
+    listChats: (workspace) => {
       const { fail } = chats;
       chats.fail = undefined;
-      return fail ? Promise.reject(fail) : actual.listChats();
+      return fail ? Promise.reject(fail) : actual.listChats(workspace);
     },
   };
-});
-
-beforeEach(() => {
-  setWorkspaceRef(recordingWorkspace());
 });
 
 const DUE = Date.parse("2026-12-07T13:00:00Z");

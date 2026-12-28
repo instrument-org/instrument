@@ -8,6 +8,7 @@ import { actsIn, notePageOpener, owePopup, tabOfPage } from "../tab-activity";
 import { noteOpenedTab } from "./chat-tabs";
 import { startPageClock } from "./open-tabless-page";
 import { closeTabsOverCap } from "./tab-cap";
+import { type Workspace } from "../workspace";
 
 /**
  * A page an agent drives asked for a window of its own (`window.open`), which
@@ -21,6 +22,7 @@ import { closeTabsOverCap } from "./tab-cap";
  * it opens.
  */
 export function notePageOpenedTab(
+  workspace: Workspace,
   from: BrowserTargetId,
   {
     by,
@@ -41,7 +43,7 @@ export function notePageOpenedTab(
     sessionId: opener.sessionId,
   });
   if (noTab) {
-    startPageClock(targetId);
+    startPageClock(workspace, targetId);
   }
   void noteOpenedTab(opener.chatId, targetId, opener.sessionId)
     .then(() => closeTabsOverCap(opener.chatId))

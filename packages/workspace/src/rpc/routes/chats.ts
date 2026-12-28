@@ -104,6 +104,7 @@ import {
   chatNextMessages,
   watchNextMessage,
 } from "../../lib/chat/next-message";
+import { type Workspace } from "../../lib/workspace";
 
 /** A task the chat started, as its tasks screen lists it. */
 const ChildTaskSchema = ChatTaskSchema.extend({
@@ -152,9 +153,14 @@ const ChildTaskSchema = ChatTaskSchema.extend({
 export type ChildTask = z.output<typeof ChildTaskSchema>;
 
 /** The tasks a chat created, newest activity first. */
-async function childTasks(id: ChatId): Promise<ChildTask[]> {
+async function childTasks(
+  workspace: Workspace,
+  id: ChatId,
+): Promise<ChildTask[]> {
   const tasks = await listChildTasks(id);
-  const rows = await Promise.all(tasks.map((task) => childTaskRow(id, task)));
+  const rows = await Promise.all(
+    tasks.map((task) => childTaskRow(workspace, id, task)),
+  );
   const unstarted = (await unstartedTasks(id)).map(
     ({ task, ...standing }) =>
       ({
@@ -172,12 +178,16 @@ async function childTasks(id: ChatId): Promise<ChildTask[]> {
 }
 
 /** One task's row, read from its own transcript and the chat's cards. */
-async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
+async function childTaskRow(
+  workspace: Workspace,
+  id: ChatId,
+  task: ChatTask,
+): Promise<ChildTask> {
   const ref = { sessionId: task.id, chatId: id };
-  const running = isWorking(id, task.id);
+  const running = isWorking(workspace, id, task.id);
   // Another computer's task is at work there, and its Stop asks that
   // computer to stop it.
-  const working = running || (await workingElsewhere(id, task.id));
+  const working = running || (await workingElsewhere(workspace, id, task.id));
   const messages = await ownMessages(ref);
   const step = latestStepIn(messages, task.title);
   return {
@@ -203,6 +213,7 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
  * one to the chat's own turn reads nothing.
  */
 async function* liveChildTasks(
+  workspace: Workspace,
   chatId: ChatId,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<ChildTask[]> {
@@ -229,7 +240,7 @@ async function* liveChildTasks(
     // A task's row shows its step and last words as they stream in.
     live: true,
   });
-  let tasks = await childTasks(chatId);
+  let tasks = await childTasks(workspace, chatId);
   yield tasks;
   for await (const _batch of changes) {
     const readAll = whole;
@@ -238,7 +249,7 @@ async function* liveChildTasks(
     named.clear();
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the keep callback while the batch was awaited
     tasks = readAll
-      ? await childTasks(chatId)
+      ? await childTasks(workspace, chatId)
       : await Promise.all(
           tasks.map((row) => {
             if (!moved.has(row.id)) {
@@ -253,7 +264,7 @@ async function* liveChildTasks(
               working: _working,
               ...task
             } = row;
-            return childTaskRow(chatId, task);
+            return childTaskRow(workspace, chatId, task);
           }),
         );
     yield tasks;
@@ -267,24 +278,24 @@ async function* liveChildTasks(
 const childTasksRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChildTaskSchema.array())
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
-    return await childTasks(chatId);
+    return await childTasks(context.services.workspace, chatId);
   });
 
 /** A chat's tasks, re-read whenever one of them may have changed. */
 const liveChildTasksRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(ChildTaskSchema.array()))
-  .handler(async function* ({ errors, input, signal }) {
+  .handler(async function* ({ context, errors, input, signal }) {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
-    yield* distinct(liveChildTasks(chatId, signal));
+    yield* distinct(liveChildTasks(context.services.workspace, chatId, signal));
   });
 
 /**
@@ -381,8 +392,8 @@ async function whenChat(
 const chatByIdRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChatRowSchema.optional())
-  .handler(async ({ input }) => {
-    const chat = await chatById(input.id);
+  .handler(async ({ context, input }) => {
+    const chat = await chatById(context.services.workspace, input.id);
     return chat && chatRow(chat);
   });
 
@@ -412,8 +423,11 @@ const liveChatRowsRoute = base
       ]),
     ),
   )
-  .handler(async function* ({ signal }) {
-    for await (const event of liveChatRows(signal)) {
+  .handler(async function* ({ context, signal }) {
+    for await (const event of liveChatRows(
+      context.services.workspace,
+      signal,
+    )) {
       yield event.kind === "snapshot"
         ? { ...event, rows: event.rows.map(chatRow) }
         : { ...event, upserts: event.upserts.map(chatRow) };
@@ -447,7 +461,8 @@ const archiveChatRoute = base
   .output(ListedAtSchema)
   .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
-      const wasArchived = (await chatById(chatId))?.archived === true;
+      const wasArchived =
+        (await chatById(context.services.workspace, chatId))?.archived === true;
       const { archived } = await archiveChatAndTabs(chatId, context.services);
       if (archived && !wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
@@ -470,9 +485,10 @@ const starChatRoute = base
 const unarchiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
-      const wasArchived = (await chatById(chatId))?.archived === true;
+      const wasArchived =
+        (await chatById(context.services.workspace, chatId))?.archived === true;
       const unarchived = await unarchiveChat(chatId);
       if (unarchived && wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), {
@@ -493,12 +509,16 @@ const unarchiveChatRoute = base
 const retitleChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(z.object({ listed: ListedAtSchema, title: z.string().optional() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const sessionId = sessionOfChat(input.id);
     if (!sessionId) {
       return { listed: null };
     }
-    const title = await retitleChat({ id: input.id, sessionId });
+    const title = await retitleChat({
+      id: input.id,
+      sessionId,
+      workspace: context.services.workspace,
+    });
     if (title === undefined) {
       return { listed: null };
     }
@@ -572,14 +592,18 @@ const undoChatChangesRoute = base
 const changeScheduleRoute = base
   .input(z.object({ change: ScheduleChangeSchema, id: ChatIdSchema }))
   .output(z.object({ before: ScheduleSchema.nullable() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       return { before: null };
     }
     const changed = await changeChatSchedule(chatId, input.change);
     // A Stop stays in the chat as history, unless a turn is writing there.
-    if (input.change.kind === "stop" && changed.before && !isWorking(chatId)) {
+    if (
+      input.change.kind === "stop" &&
+      changed.before &&
+      !isWorking(context.services.workspace, chatId)
+    ) {
       await keepScheduleStop(chatId, changed.before);
     }
     await refreshChatRow(chatId);
@@ -614,14 +638,16 @@ const scheduleComputerRoute = base
 const setChatProjectRoute = base
   .input(z.object({ id: ChatIdSchema, project: z.string().nullable() }))
   .output(ListedAtSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
-      const before = (await chatById(chatId))?.project ?? null;
+      const before =
+        (await chatById(context.services.workspace, chatId))?.project ?? null;
       if (!(await setChatProject(chatId, input.project))) {
         return false;
       }
       // Read back, since a project that is none any more files it under none.
-      const after = (await chatById(chatId))?.project ?? null;
+      const after =
+        (await chatById(context.services.workspace, chatId))?.project ?? null;
       if (after === before) {
         return true;
       }
@@ -843,7 +869,7 @@ const branchChatRoute = base
     }),
   )
   .output(z.object({ id: ChatIdSchema, listed: ListedAtSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const chatId = resolveChat(input.id);
     if (!chatId) {
       throw errors.NOT_FOUND({ message: `${input.id} is not a chat` });
@@ -852,6 +878,7 @@ const branchChatRoute = base
       chatId,
       upTo: input.upTo,
       version: input.version,
+      workspace: context.services.workspace,
     });
     // Where the list stands with the new chat in it, so a window can wait
     // for its row before opening it.
@@ -1189,7 +1216,7 @@ const liveSignInRoute = base
 const liveNextMessagesRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(z.array(z.string()).readonly()))
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
     // A window reading this shows the chat, which is what asks for them.
     const unwatch = watchNextMessage(input.id);
     try {
@@ -1208,7 +1235,10 @@ const liveNextMessagesRoute = base
               (event) => event.id === input.id,
             ),
           ],
-          read: async () => chatNextMessages(input.id),
+          read: async () =>
+            context.hasStarted
+              ? chatNextMessages(context.services.workspace, input.id)
+              : [],
         }),
       );
     } finally {

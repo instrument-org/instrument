@@ -35,6 +35,7 @@ import { suggestsNextMessage } from "../settings/suggest-next-message";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { openAsksUntil } from "./open-asks";
 import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
 
 /**
  * The instruction the suggestions are asked with, after the chat's own
@@ -150,13 +151,14 @@ export function lastNextMessageAsk(chatId: ChatId) {
  * a message sent, or anything of its started, ends the moment they were for.
  */
 export async function chatNextMessages(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<readonly string[]> {
   const standing = suggestions.get(chatId);
   if (!standing || !suggestsNextMessage()) {
     return [];
   }
-  if (await chatIsWorking(chatId)) {
+  if (await chatIsWorking(workspace, chatId)) {
     suggestions.delete(chatId);
     return [];
   }
@@ -386,7 +388,10 @@ async function suggestOnSettle(
     );
     return;
   }
-  if ((await chatIsWorking(chatId)) || latestSettle.get(chatId) !== token) {
+  if (
+    (await chatIsWorking(services.workspace, chatId)) ||
+    latestSettle.get(chatId) !== token
+  ) {
     noteNoSuggestions(chatId, "a later turn overtook them");
     return;
   }

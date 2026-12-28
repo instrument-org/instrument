@@ -27,6 +27,7 @@ import { type CapabilityContext, defineCapability } from "../define";
 import { requireChild, requireHere } from "./children";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 import { awakeMs } from "../../awake-clock";
+import { type Workspace } from "../../workspace";
 
 const TASK_REQUIRED = "a task id (t1) is required. See `instrument task list`.";
 
@@ -91,7 +92,7 @@ async function runStop(
   // Another computer's task can be asked to end its turn; what it runs
   // in the background there is that computer's alone to stop.
   if (processId !== undefined || all) {
-    await requireHere(task, "stop");
+    await requireHere(context.services.workspace, task, "stop");
   }
   if (processId !== undefined) {
     return await stopBackground(task, processId);
@@ -101,7 +102,7 @@ async function runStop(
   );
   if (all) {
     for (const each of others) {
-      await requireHere(each, "stop");
+      await requireHere(context.services.workspace, each, "stop");
     }
   }
   const said: string[] = [];
@@ -149,10 +150,16 @@ async function stopOne(
   task: ChatTask,
   { all, context }: { all: boolean; context: CapabilityContext },
 ) {
-  if (await taskComputerElsewhere(task.chatId, task.id)) {
-    return await stopElsewhere(task);
+  if (
+    await taskComputerElsewhere(
+      context.services.workspace,
+      task.chatId,
+      task.id,
+    )
+  ) {
+    return await stopElsewhere(context.services.workspace, task);
   }
-  const turn = isWorking(task.chatId, task.id)
+  const turn = isWorking(context.services.workspace, task.chatId, task.id)
     ? await stopTurn(task, context)
     : (await openAsksOf(task.chatId, task.id)).length > 0
       ? await stopWaiting(task, context)
@@ -172,8 +179,13 @@ async function stopOne(
  * it has not started there, never to start it. Its log or its answer says
  * when it has, and the chat is told as of any task that computer runs.
  */
-async function stopElsewhere(task: ChatTask) {
-  const asked = await askStopElsewhere(task.chatId, task.id, "agent");
+async function stopElsewhere(workspace: Workspace, task: ChatTask) {
+  const asked = await askStopElsewhere(
+    workspace,
+    task.chatId,
+    task.id,
+    "agent",
+  );
   if (asked.kind === "none") {
     return `${task.handle} is not running.\n`;
   }
@@ -262,7 +274,11 @@ async function stopTurn(task: ChatTask, context: CapabilityContext) {
     0,
     Math.min(STOP_CONFIRM_MS, context.remainingYieldMs() - WAIT_MARGIN_MS),
   );
-  const stopped = await waitForIdle(task, timeoutMs);
+  const stopped = await waitForIdle(
+    context.services.workspace,
+    task,
+    timeoutMs,
+  );
   if (!stopped) {
     wakeChatOnceStopped(task, context.services);
   }
@@ -309,9 +325,13 @@ async function leftBehind(task: ChatTask): Promise<string> {
  * that does not answer is torn down a second later, so a few seconds is
  * enough for anything but a store write that hangs.
  */
-async function waitForIdle(task: ChatTask, timeoutMs: number) {
+async function waitForIdle(
+  workspace: Workspace,
+  task: ChatTask,
+  timeoutMs: number,
+) {
   const deadline = Date.now() + timeoutMs;
-  while (isWorking(task.chatId, task.id)) {
+  while (isWorking(workspace, task.chatId, task.id)) {
     if (Date.now() >= deadline) {
       return false;
     }

@@ -5,6 +5,9 @@ import { StoreId } from "../schemas/store-id";
 import { type BrowserTargetId, type WorkspaceConfig } from "../types";
 import { createBrowserStatusPart } from "./create-browser-status-part";
 import { installReporter } from "./reporter";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const CHAT_ID = ChatIdSchema.parse("2026-11-23-find-the-order");
 const SESSION_ID = StoreId.newSessionId();
@@ -42,9 +45,11 @@ vi.mock("./chat/chat-tabs", () => ({
           }
         : undefined,
     ),
-  isWorkingNow: ({ sessionId }: { sessionId: string }) =>
-    tasks.some((task) => task.id === sessionId && task.working === true),
   takeClosedTabs: () => Promise.resolve([]),
+}));
+vi.mock("./chat/activity", () => ({
+  isWorking: (_workspace: unknown, _chatId: string, sessionId: string) =>
+    tasks.some((task) => task.id === sessionId && task.working === true),
 }));
 vi.mock("./chat/children", () => ({
   listChildTasks: () => Promise.resolve(tasks),
@@ -96,6 +101,7 @@ async function statusTold({ withGroup = false } = {}) {
     messageId: StoreId.newMessageId(),
     sessionId: SESSION_ID,
     withGroup,
+    workspace,
   });
   return part?.type === "data-browserStatus" ? part.data : undefined;
 }

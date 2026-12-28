@@ -1364,7 +1364,10 @@ export async function answerPrintedFile(
   const printed = canonicalizeThroughMissing(file) ?? file;
   for (const chatId of listChatIds()) {
     try {
-      for (const { ask, live, pending } of await chatAskStatesOf(chatId)) {
+      for (const { ask, live, pending } of await chatAskStatesOf(
+        services.workspace,
+        chatId,
+      )) {
         if (
           live &&
           pending === undefined &&
@@ -1652,7 +1655,7 @@ export async function driveOwedAsks(
 ): Promise<void> {
   for (const chatId of listChatIds()) {
     try {
-      const states = (await chatAskStatesOf(chatId)).filter(
+      const states = (await chatAskStatesOf(services.workspace, chatId)).filter(
         ({ ask }) => ask.device === thisDevice(),
       );
       // Held by a turn that ended while the app was not running to hear it.
@@ -1662,7 +1665,7 @@ export async function driveOwedAsks(
         states.some(
           ({ ask, live }) => live && ask.kind === "question" && ask.held,
         ) &&
-        !workingNow(chatId, sessionId)
+        !isWorking(services.workspace, chatId, sessionId)
       ) {
         await releaseQuestions(chatId, sessionId);
       }
@@ -1906,13 +1909,4 @@ async function macosKeepsOut(
   const answer = await status;
   await watched;
   return answer === "denied" ? "macos-refused" : undefined;
-}
-
-/** Whether the session has a turn running, or false where no workspace is running to ask. */
-function workingNow(chatId: ChatId, sessionId: StoreId.Session): boolean {
-  try {
-    return isWorking(chatId, sessionId);
-  } catch {
-    return false;
-  }
 }

@@ -13,17 +13,16 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { createMockServices } from "../../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 function chats() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-    }),
+    services: createMockServices({ workspace }),
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    workspaceRef: workspace,
   };
   return hostClientInProcess(context).internal.chats;
 }

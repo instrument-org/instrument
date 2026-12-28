@@ -26,6 +26,7 @@ import { isWorking } from "./activity";
 import { openQuestions } from "./open-asks";
 import { turnsElsewhereOver } from "./open-elsewhere";
 import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
 
 /**
  * The parts the app writes that start a session's turn: all it authors but
@@ -304,7 +305,11 @@ function fire(key: string) {
   entry.timer = undefined;
   const chatId = resolveChat(wake.chatId);
   const sessionId = chatId && (wake.sessionId ?? sessionOfChat(chatId));
-  if (sessionId && wake.restingOnly && isWorkingNow(wake.chatId, sessionId)) {
+  if (
+    sessionId &&
+    wake.restingOnly &&
+    isWorking(wake.services.workspace, wake.chatId, sessionId)
+  ) {
     hold(key, sessionKey(wake.chatId, sessionId));
     entry.release();
     return;
@@ -380,12 +385,14 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     const model = await wakeModel(
       await wakeModelURI(chatId, sessionId, modelRead),
     ).catch(async (error: unknown) => {
-      await saveFailedTurn(chatId, sessionId, error, { after: message.id });
+      await saveFailedTurn(wake.services.workspace, chatId, sessionId, error, {
+        after: message.id,
+      });
       throw error;
     });
     // The note is in the chat for a computer already on its turn to read,
     // which this one's turn follows rather than runs beside.
-    await turnsElsewhereOver(chatId, sessionId);
+    await turnsElsewhereOver(wake.services.workspace, chatId, sessionId);
     if (await stoppedSince(message, chatId, sessionId)) {
       return;
     }
@@ -546,12 +553,13 @@ async function openQuestionsPart(
  * the session is under way here, whose end is its own to write.
  */
 export async function saveFailedTurn(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
   error: unknown,
   opened: Parameters<typeof ChatWrites.turnBegan>[2],
 ): Promise<void> {
-  const began = isWorking(chatId, sessionId)
+  const began = isWorking(workspace, chatId, sessionId)
     ? undefined
     : await ChatWrites.turnBegan(chatId, sessionId, opened);
   const now = new Date();
@@ -676,13 +684,4 @@ async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
     throw result.error;
   }
   return result.value;
-}
-
-/** Whether the session has a turn running, or false where no workspace is running to ask. */
-function isWorkingNow(chatId: ChatId, sessionId: StoreId.Session): boolean {
-  try {
-    return isWorking(chatId, sessionId);
-  } catch {
-    return false;
-  }
 }

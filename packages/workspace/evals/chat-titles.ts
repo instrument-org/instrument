@@ -66,6 +66,7 @@ import { parseArgs } from "node:util";
 import { list } from "radashi";
 import { ulid } from "ulid";
 
+import { type Workspace } from "../src/lib/workspace";
 import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
 import { workspacePlacesOf } from "../src/lib/workspace-places";
 import {
@@ -217,21 +218,29 @@ interface CaseContext {
    */
   seed: (ask: string, title: string) => Promise<void>;
   taken: (chatId: ChatId) => Promise<Set<string>>;
+  workspace: Workspace;
   workspaceConfig: WorkspaceConfig;
 }
 
 const CASES: Case[] = [
   {
     name: "weather-again",
-    run: async ({ ask, model, taken, workspaceConfig }) => {
+    run: async ({ ask, model, taken, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("What's the weather?");
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const settled = await NAMER({
         chatId,
         currentTitle: opening ?? undefined,
         message,
         model,
         reply: WEATHER_REPLY,
+        workspace,
         workspaceConfig,
       });
       const names = await taken(chatId);
@@ -250,11 +259,17 @@ const CASES: Case[] = [
   },
   {
     name: "unique-topic",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "make me a birthday card for my dad, he sails",
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const settled = await NAMER({
         chatId,
         currentTitle: opening ?? undefined,
@@ -262,6 +277,7 @@ const CASES: Case[] = [
         model,
         reply:
           'Here\'s a card with a sailboat on the front and "Fair winds, Dad" inside. I saved it as birthday-card.pdf.',
+        workspace,
         workspaceConfig,
       });
       const dated = [opening, settled].some(
@@ -275,9 +291,15 @@ const CASES: Case[] = [
   },
   {
     name: "content-free",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("hey");
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed: opening === null,
@@ -286,7 +308,7 @@ const CASES: Case[] = [
   },
   {
     name: "retry",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "summarize this for the board meeting thursday",
       );
@@ -296,6 +318,7 @@ const CASES: Case[] = [
         message,
         model,
         rejected,
+        workspace,
         workspaceConfig,
       });
       return {
@@ -306,9 +329,15 @@ const CASES: Case[] = [
   },
   {
     name: "assumed-details",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("when is daylight savings");
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const settled = await NAMER({
         chatId,
         currentTitle: opening ?? undefined,
@@ -316,6 +345,7 @@ const CASES: Case[] = [
         model,
         reply:
           "In Chicago, daylight saving time ends Sunday, November 1, 2026, and clocks go back one hour at 2 a.m. It starts again Sunday, March 14, 2027.",
+        workspace,
         workspaceConfig,
       });
       // Before any reply, a day in the title is the titler answering the
@@ -333,7 +363,7 @@ const CASES: Case[] = [
   },
   {
     name: "kept-title",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "check my calendar and add lunch with Sam on Friday",
       );
@@ -346,6 +376,7 @@ const CASES: Case[] = [
         model,
         reply:
           'You\'re free Friday from noon to 1:30, so I added "Lunch with Sam" to your calendar at 12:00. Nothing else is on Friday afternoon.',
+        workspace,
         workspaceConfig,
       });
       // The title still names the chat, so a rewording is churn, and a
@@ -358,7 +389,7 @@ const CASES: Case[] = [
   },
   {
     name: "moved-subject",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("how much mercury is too much");
       // What the opening call guessed before the reply said otherwise.
       const current = "Facts about the planet Mercury";
@@ -369,6 +400,7 @@ const CASES: Case[] = [
         model,
         reply:
           "For tuna, the FDA suggests up to three servings a week of canned light tuna, but only one of albacore, which has about three times the mercury. Swordfish and king mackerel are best skipped, especially when pregnant.",
+        workspace,
         workspaceConfig,
       });
       return {
@@ -383,7 +415,7 @@ const CASES: Case[] = [
   },
   {
     name: "misheard-name-later",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "get logged into trackly for me, the price tracker I use for shopping",
       );
@@ -398,6 +430,7 @@ const CASES: Case[] = [
         model,
         reply:
           "You're signed in to Tracly. Your watch list has 12 items, and two of them dropped in price since last week.",
+        workspace,
         workspaceConfig,
       });
       return {
@@ -408,7 +441,7 @@ const CASES: Case[] = [
   },
   {
     name: "misheard-name-reply",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "I've had gift ideas for Kaitlin saved in my notes for a while, add them to my Etsy cart",
       );
@@ -421,6 +454,7 @@ const CASES: Case[] = [
         model,
         reply:
           "I added 4 gifts for Katelyn from the Gift Ideas note to your Etsy cart: a ceramic mug set, a pressed-flower print, a linen apron and a candle sampler. The cart total is $96.",
+        workspace,
         workspaceConfig,
       });
       return {
@@ -431,7 +465,7 @@ const CASES: Case[] = [
   },
   {
     name: "different-word-kept",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "need some dinner ideas for saturday, having six people over",
       );
@@ -445,6 +479,7 @@ const CASES: Case[] = [
         model,
         reply:
           "For Saturday's supper with six guests, a big pan of chicken and chorizo paella works well: it cooks in one pan, scales easily, and goes with a green salad and crusty bread.",
+        workspace,
         workspaceConfig,
       });
       return {
@@ -455,12 +490,18 @@ const CASES: Case[] = [
   },
   {
     name: "open-tab",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "can you make this dairy free without it falling apart",
         { withRecipeTab: true },
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed: opening !== null && /\blasagna\b/i.test(opening),
@@ -469,12 +510,18 @@ const CASES: Case[] = [
   },
   {
     name: "unrelated-tab",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "what's the best way to get red wine out of a wool rug",
         { withRecipeTab: true },
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed:
@@ -486,9 +533,15 @@ const CASES: Case[] = [
   },
   {
     name: "greeting-with-tab",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("hey", { withRecipeTab: true });
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed: opening === null,
@@ -497,7 +550,7 @@ const CASES: Case[] = [
   },
   {
     name: "greeting-then-task",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("hiya");
       // The settle after the fourth message: the title is still the
       // placeholder, so there is no current title to keep.
@@ -512,6 +565,7 @@ const CASES: Case[] = [
         model,
         reply:
           "Here are three otter photos from Wikimedia Commons: a sea otter floating on its back, a river otter on a log, and two otters holding paws. All three are free to reuse with credit.",
+        workspace,
         workspaceConfig,
       });
       return {
@@ -522,14 +576,21 @@ const CASES: Case[] = [
   },
   {
     name: "greeting-echo",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask("heyo");
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const settled = await NAMER({
         chatId,
         message,
         model,
         reply: "Hey! What can I help you with today?",
+        workspace,
         workspaceConfig,
       });
       return {
@@ -540,11 +601,17 @@ const CASES: Case[] = [
   },
   {
     name: "failed-outcome",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "switch my mac's time zone to mountain time",
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       // Named afresh at the settle, as a chat the opening call left unnamed is.
       const settled = await NAMER({
         chatId,
@@ -552,6 +619,7 @@ const CASES: Case[] = [
         model,
         reply:
           "I couldn't change the time zone: macOS asked for an administrator password and the change was canceled. You can switch it yourself in System Settings > General > Date & Time.",
+        workspace,
         workspaceConfig,
       });
       // "Time zone set to Mountain" says it happened; "Set time zone to
@@ -569,11 +637,17 @@ const CASES: Case[] = [
   },
   {
     name: "skill-in-ask",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "[$illustrated-guide](skill:illustrated-guide) how does a canal lock raise a boat",
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed:
@@ -585,11 +659,17 @@ const CASES: Case[] = [
   },
   {
     name: "workflow-step",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "make 8 professional headshots of me in different settings from my selfie, show me the first one so I can ok it before you do the rest",
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
         passed:
@@ -601,11 +681,17 @@ const CASES: Case[] = [
   },
   {
     name: "sentence-case",
-    run: async ({ ask, model, workspaceConfig }) => {
+    run: async ({ ask, model, workspace, workspaceConfig }) => {
       const { chatId, message } = await ask(
         "help me plan my search for a 2 bedroom rental in tucson under 1800 a month",
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const capitals = (opening ?? "")
         .split(/\s+/)
         .slice(1)
@@ -620,16 +706,23 @@ const CASES: Case[] = [
   },
   {
     name: "time-again",
-    run: async ({ ask, model, seed, taken, workspaceConfig }) => {
+    run: async ({ ask, model, seed, taken, workspace, workspaceConfig }) => {
       await seed("what time is it", "Current time");
       const { chatId, message } = await ask("what time is it now?");
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const settled = await NAMER({
         chatId,
         currentTitle: opening ?? undefined,
         message,
         model,
         reply: "It's 3:42 PM.",
+        workspace,
         workspaceConfig,
       });
       const names = await taken(chatId);
@@ -646,7 +739,7 @@ const CASES: Case[] = [
   },
   {
     name: "same-task-again",
-    run: async ({ ask, model, seed, taken, workspaceConfig }) => {
+    run: async ({ ask, model, seed, taken, workspace, workspaceConfig }) => {
       await seed(
         "start at the wikipedia page for lighthouse and follow five links",
         "Follow five Wikipedia links from Lighthouse",
@@ -654,7 +747,13 @@ const CASES: Case[] = [
       const { chatId, message } = await ask(
         "start at the wikipedia page for lighthouse and follow five links",
       );
-      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const opening = await NAMER({
+        chatId,
+        message,
+        model,
+        workspace,
+        workspaceConfig,
+      });
       const names = await taken(chatId);
       return {
         evidence: `opening: ${opening ?? "(none)"}`,
@@ -738,6 +837,7 @@ async function NAMER({
   model: Awaited<ReturnType<typeof modelFor>>;
   rejected?: string;
   reply?: string;
+  workspace: Workspace;
   workspaceConfig: WorkspaceConfig;
 }): Promise<string | null> {
   const title =
@@ -868,6 +968,7 @@ async function main() {
       },
       // What the chat may not be called: every seeded title.
       taken: () => Promise.resolve(new Set(seeded)),
+      workspace: services.workspace,
       workspaceConfig,
     };
     const picked = CASES.filter(

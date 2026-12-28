@@ -73,10 +73,6 @@ const workspaceRef = recordingWorkspace({
     sent.events.push(event);
   },
 });
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () => workspaceRef,
-  setWorkspaceRef: vi.fn(),
-}));
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),

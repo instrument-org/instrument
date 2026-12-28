@@ -20,23 +20,19 @@ import { usePlaces } from "../../test/helpers/use-places";
 const atWork = vi.hoisted(() => new Set<string>());
 
 // Which sessions have a live agent, which no machine runs here to say.
-vi.mock(import("../workspace-ref"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getWorkspaceRef: () =>
-    recordingWorkspace({
-      state: {
-        sessionRefsByChatId: {
-          get: () =>
-            [...atWork].map((sessionId) => ({
-              getSnapshot: () => ({
-                context: { sessionId, whenDone: [] },
-                tags: new Set(["agent.alive"]),
-              }),
-            })),
-        },
-      },
-    }),
-}));
+const workspace = recordingWorkspace({
+  state: {
+    sessionRefsByChatId: {
+      get: () =>
+        [...atWork].map((sessionId) => ({
+          getSnapshot: () => ({
+            context: { sessionId, whenDone: [] },
+            tags: new Set(["agent.alive"]),
+          }),
+        })),
+    },
+  },
+});
 
 withTestRecords();
 
@@ -75,7 +71,7 @@ it("lists the tasks at work oldest first, whichever of them wrote last", async (
   atWork.add(started);
   atWork.add(wroteLast);
 
-  const { running } = await chatActivity(chatId);
+  const { running } = await chatActivity(workspace, chatId);
   expect(running.map((task) => task.title)).toEqual(["First", "Second"]);
 });
 
@@ -90,17 +86,17 @@ it("reads as long offline only once every agent at work has waited for the conne
     atWork.add(building);
     vi.advanceTimersByTime(ms("4 minutes"));
     atWork.delete(building);
-    expect(waitsLongOffline(chatId)).toBe(false);
+    expect(waitsLongOffline(workspace, chatId)).toBe(false);
 
     vi.advanceTimersByTime(ms("1 minute"));
-    expect(waitsLongOffline(chatId)).toBe(true);
+    expect(waitsLongOffline(workspace, chatId)).toBe(true);
     // Another of its agents works on with no internet.
     atWork.add(building);
-    expect(waitsLongOffline(chatId)).toBe(false);
+    expect(waitsLongOffline(workspace, chatId)).toBe(false);
 
     atWork.delete(building);
     noteConnection(true);
-    expect(waitsLongOffline(chatId)).toBe(false);
+    expect(waitsLongOffline(workspace, chatId)).toBe(false);
   } finally {
     resetConnectionDrops();
     vi.useRealTimers();

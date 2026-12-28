@@ -38,12 +38,14 @@ export interface TakenBack {
 export async function takeBackUnanswered({
   chatId,
   sessionId,
+  workspace,
 }: {
   chatId: ChatId;
   sessionId: StoreId.Session;
+  workspace: Workspace;
 }): Promise<(TakenBack & { leavesWork: boolean }) | undefined> {
   const until = Date.now() + WIND_DOWN_MS;
-  while (isWorking(chatId, sessionId)) {
+  while (isWorking(workspace, chatId, sessionId)) {
     if (Date.now() > until) {
       return undefined;
     }

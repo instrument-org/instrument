@@ -10,6 +10,9 @@ import {
   untakenTitle,
 } from "./chat-name";
 import { type Chat } from "./chats";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 const chats = vi.hoisted(() => ({ value: [] as Partial<Chat>[] }));
 
@@ -163,7 +166,7 @@ describe("namesBeside", () => {
         updatedAt: 4,
       },
     ];
-    const beside = await namesBeside(id("this"));
+    const beside = await namesBeside(workspace, id("this"));
     expect({
       recent: beside.recent,
       taken: [...beside.taken].toSorted(),
@@ -190,7 +193,7 @@ describe("namesBeside", () => {
       titled: true,
       updatedAt: index,
     }));
-    const beside = await namesBeside(id("this"));
+    const beside = await namesBeside(workspace, id("this"));
     expect([beside.recent.length, beside.recent[0], beside.taken.size])
       .toMatchInlineSnapshot(`
       [

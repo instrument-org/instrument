@@ -26,7 +26,12 @@ import { sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
 import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
-import { indexedByRecords, kept, unkept } from "../workspace-index";
+import {
+  type Derived,
+  indexedByRecords,
+  kept,
+  unkept,
+} from "../workspace-index";
 import {
   type ChatActivity,
   chatActivity,
@@ -63,6 +68,7 @@ import {
 } from "./usage-limit-lifts";
 import { usageLimitResetsAt } from "../usage-limit-reset";
 import { createWriteQueue } from "../create-write-queue";
+import { type Workspace } from "../workspace";
 
 /** How much of the agent's last reply a chat's row shows. */
 const LATEST_MAX = 160;
@@ -214,35 +220,41 @@ export async function archiveChat(chatId: ChatId): Promise<boolean> {
 }
 
 /** One chat, or none for an id that is not a chat's. */
-export async function chatById(chatId: ChatId): Promise<Chat | undefined> {
+export async function chatById(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<Chat | undefined> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return undefined;
   }
-  const digest = await chatDigest(chatId, sessionId);
+  const digest = await chatDigest(workspace, chatId, sessionId);
   if (!digest) {
     return undefined;
   }
-  return chatFor(digest, chatId, await loadShared());
+  return chatFor(workspace, digest, chatId, await loadShared());
 }
 
 /**
  * Whether anything of the chat's is still moving, by the rule its row
  * follows. A chat that is not has settled, and the next move is the user's.
  */
-export async function chatIsWorking(chatId: ChatId): Promise<boolean> {
+export async function chatIsWorking(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<boolean> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return false;
   }
-  const digest = await chatDigest(chatId, sessionId);
+  const digest = await chatDigest(workspace, chatId, sessionId);
   if (!digest) {
     return false;
   }
-  const { running } = await chatActivity(chatId);
+  const { running } = await chatActivity(workspace, chatId);
   // Whether anything moves does not turn on what waits on the user, so the
   // chat's cards are not read.
-  return statusOf(chatId, digest, running, []).working;
+  return statusOf(workspace, chatId, digest, running, []).working;
 }
 
 /**
@@ -250,12 +262,15 @@ export async function chatIsWorking(chatId: ChatId): Promise<boolean> {
  * of its digest, so a look across every chat reads no chat's records whose
  * files have not changed.
  */
-export async function chatAskStatesOf(chatId: ChatId): Promise<AskState[]> {
+export async function chatAskStatesOf(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<AskState[]> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return [];
   }
-  return (await chatDigest(chatId, sessionId))?.asks ?? [];
+  return (await chatDigest(workspace, chatId, sessionId))?.asks ?? [];
 }
 
 /**
@@ -265,9 +280,9 @@ export async function chatAskStatesOf(chatId: ChatId): Promise<AskState[]> {
  * once the user has opened it with a message; one with no such message (made
  * by a send that failed partway, say) is left out.
  */
-export async function listChats(): Promise<Chat[]> {
+export async function listChats(workspace: Workspace): Promise<Chat[]> {
   const ids = listChatIds();
-  const rows = await listedChats(ids);
+  const rows = await listedChats(workspace, ids);
   return ids.flatMap((id) => rows.get(id) ?? []);
 }
 
@@ -280,6 +295,7 @@ export async function listChats(): Promise<Chat[]> {
  * left out), so it need not wait on a chat whose files are slow to read.
  */
 export async function listedChats(
+  workspace: Workspace,
   ids: readonly ChatId[],
   knownApps?: Set<string>,
   onRow?: (chatId: ChatId, row: Chat | undefined) => void,
@@ -288,8 +304,11 @@ export async function listedChats(
   const read = (among: readonly ChatId[]) =>
     parallel({ limit: READ_LIMIT }, among, async (chatId) => {
       const sessionId = sessionOfChat(chatId);
-      const digest = sessionId && (await chatDigest(chatId, sessionId));
-      const row = digest ? await chatFor(digest, chatId, shared) : undefined;
+      const digest =
+        sessionId && (await chatDigest(workspace, chatId, sessionId));
+      const row = digest
+        ? await chatFor(workspace, digest, chatId, shared)
+        : undefined;
       onRow?.(chatId, row);
       return row;
     });
@@ -313,10 +332,11 @@ export async function listedChats(
  * A chat whose digest is kept answers from it without opening its store.
  */
 export async function chatReadProblem(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<"unreadable-messages" | "unreadable-session" | undefined> {
-  if (await chatDigest(chatId, sessionId)) {
+  if (await chatDigest(workspace, chatId, sessionId)) {
     return undefined;
   }
   const session = await ChatReads.session({ chatId, sessionId });
@@ -404,7 +424,7 @@ const settleChecks = new Map<ChatId, Promise<void>>();
  * last settled, which a wake to a task that gave up does not leave, and
  * never when the app's quit settled it: neither is news to anyone.
  */
-export function startChatSettle(): void {
+export function startChatSettle(workspace: Workspace): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     // The session was at work until now, whatever the agents say yet.
     seenWorking.set(id, true);
@@ -413,7 +433,7 @@ export function startChatSettle(): void {
     } else if (notice?.by === "app") {
       lastStopper.set(id, "app");
     }
-    checkSettled(id);
+    checkSettled(workspace, id);
   });
   publisher.subscribe("record.changed", ({ id, kind, message }) => {
     if (kind === "removed") {
@@ -435,10 +455,10 @@ export function startChatSettle(): void {
       return;
     }
     // Starting work needs no reading; only stopping may settle the chat.
-    if (mayBeWorking(id)) {
+    if (mayBeWorking(workspace, id)) {
       seenWorking.set(id, true);
     } else if (seenWorking.get(id)) {
-      checkSettled(id);
+      checkSettled(workspace, id);
     }
   });
 }
@@ -448,13 +468,8 @@ export function startChatSettle(): void {
  * without the chat's records: any agent of the chat's alive stands in for
  * both its own turn and a task at work.
  */
-export function mayBeWorking(chatId: ChatId): boolean {
-  let alive = false;
-  try {
-    alive = isWorking(chatId);
-  } catch {
-    // No workspace is running to ask.
-  }
+export function mayBeWorking(workspace: Workspace, chatId: ChatId): boolean {
+  const alive = isWorking(workspace, chatId);
   return chatWorks({
     ownTurn: alive,
     tasksAtWork: alive,
@@ -462,16 +477,16 @@ export function mayBeWorking(chatId: ChatId): boolean {
   });
 }
 
-function checkSettled(chatId: ChatId) {
+function checkSettled(workspace: Workspace, chatId: ChatId) {
   const check = (settleChecks.get(chatId) ?? Promise.resolve())
     .then(async () => {
-      if (await chatIsWorking(chatId)) {
+      if (await chatIsWorking(workspace, chatId)) {
         seenWorking.set(chatId, true);
         return;
       }
       // Settled already by a check before this one, or started again since
       // this one read the chat.
-      if (!seenWorking.get(chatId) || mayBeWorking(chatId)) {
+      if (!seenWorking.get(chatId) || mayBeWorking(workspace, chatId)) {
         return;
       }
       seenWorking.set(chatId, false);
@@ -717,13 +732,14 @@ function behind(given: string[], made: string[]): string[] {
 }
 
 async function chatFor(
+  workspace: Workspace,
   digest: ChatDigest,
   chatId: ChatId,
   shared: Shared,
 ): Promise<Chat> {
   const { session } = digest;
   noteAnswers(digest.answeredAt);
-  const { running: filed } = await chatActivity(chatId);
+  const { running: filed } = await chatActivity(workspace, chatId);
   const runningTasks = filed.map((task) => ({
     id: task.sessionId,
     ...(task.step ? { step: task.step } : {}),
@@ -736,6 +752,7 @@ async function chatFor(
     status,
     working,
   } = statusOf(
+    workspace,
     chatId,
     digest,
     filed,
@@ -863,16 +880,15 @@ async function chatFor(
 }
 
 /** Each chat's digest, kept until its own session changes. */
-const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests", {
-  isSettled: (chatId) => !mayBeWorking(chatId),
-});
+const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests");
 
 /** A chat's digest, or none when its record or its messages cannot be read. */
 export function chatDigest(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<ChatDigest | undefined> {
-  return chatDigests(chatId, sessionId, async () => {
+  const derive = async (): Promise<Derived<ChatDigest | undefined>> => {
     const session = await ChatReads.chatSession({ chatId, sessionId });
     if (session.isErr()) {
       return unkept(undefined);
@@ -904,6 +920,9 @@ export function chatDigest(
           }),
         })
       : unkept(undefined);
+  };
+  return chatDigests(chatId, sessionId, derive, {
+    isSettled: () => !mayBeWorking(workspace, chatId),
   });
 }
 
@@ -1121,13 +1140,14 @@ async function openTurnOf(
  * was last heard from is the measure of whether it still runs.
  */
 export async function chatTurnElsewhere(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<ChatDigest["openTurn"]> {
   const sessionId = sessionOfChat(chatId);
-  if (sessionId === undefined || hasOwnTurn(chatId)) {
+  if (sessionId === undefined || hasOwnTurn(workspace, chatId)) {
     return undefined;
   }
-  const open = (await chatDigest(chatId, sessionId))?.openTurn;
+  const open = (await chatDigest(workspace, chatId, sessionId))?.openTurn;
   return open?.device === chatRecords().device ? undefined : open;
 }
 
@@ -1502,6 +1522,7 @@ function webHostOf(url: string): string {
  * line says it waits on the user for.
  */
 function statusOf(
+  workspace: Workspace,
   chatId: ChatId,
   digest: ChatDigest,
   running: ChatActivity["running"],
@@ -1519,7 +1540,7 @@ function statusOf(
         digest.limited &&
         (digest.limit === undefined ||
           usageLimitStands(digest.limit, Date.now())),
-      ownTurn: hasOwnTurn(chatId),
+      ownTurn: hasOwnTurn(workspace, chatId),
       spokeAt: digest.lastUserMessageAt ?? 0,
       stopped: digest.stopped,
       tasksAtWork: running.length > 0,
@@ -1533,9 +1554,9 @@ function statusOf(
  * from the moment a message reaches the session, which a sender does as it
  * writes the message, until the turn that message starts has ended.
  */
-function hasOwnTurn(chatId: ChatId): boolean {
+function hasOwnTurn(workspace: Workspace, chatId: ChatId): boolean {
   const sessionId = sessionOfChat(chatId);
-  return sessionId !== undefined && isWorking(chatId, sessionId);
+  return sessionId !== undefined && isWorking(workspace, chatId, sessionId);
 }
 
 /**

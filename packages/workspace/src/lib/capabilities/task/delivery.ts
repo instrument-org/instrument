@@ -2,7 +2,6 @@ import { ChatWrites } from "../../chat-writes";
 import { isWorking } from "../../chat/activity";
 import { type ChatTask } from "../../chat/children";
 import { newMessage } from "../../new-message";
-import { getWorkspaceRef } from "../../workspace-ref";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../../schemas/session/message-data-part";
 import { chatModel } from "./model-choice";
@@ -45,12 +44,12 @@ export async function deliver({
   if (message.isErr()) {
     throw message.error;
   }
-  const running = isWorking(task.chatId, sessionId);
+  const running = isWorking(services.workspace, task.chatId, sessionId);
   const written = await ChatWrites.sendMessage(message.value, task.chatId);
   if (written.isErr()) {
     throw written.error;
   }
-  getWorkspaceRef().addMessage({
+  services.workspace.addMessage({
     id: task.chatId,
     interrupt,
     message: written.value,

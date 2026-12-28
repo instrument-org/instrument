@@ -56,7 +56,7 @@ export async function beginEdit({
   const told = tasks.map(({ handle, id, title }) => ({
     handle,
     title,
-    wasRunning: isWorking(chatId, id),
+    wasRunning: isWorking(workspaceRef, chatId, id),
   }));
   const stopped = [sessionId, ...tasks.map((task) => task.id)];
   for (const each of stopped) {
@@ -68,7 +68,7 @@ export async function beginEdit({
   }
   await Promise.all(stopped.map((each) => closeAsksOf(chatId, each)));
   const until = Date.now() + WIND_DOWN_MS;
-  while (stopped.some((each) => isWorking(chatId, each))) {
+  while (stopped.some((each) => isWorking(workspaceRef, chatId, each))) {
     if (Date.now() > until) {
       throw new TypedError.Conflict("The chat is still stopping.");
     }

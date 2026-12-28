@@ -12,11 +12,11 @@ import { resolveChat } from "../record-folders";
 import { report } from "../reporter";
 import { forgetTab, noteTabCommand } from "../tab-activity";
 import { getWorkspaceConfig } from "../workspace-config";
-import { getWorkspaceRef } from "../workspace-ref";
 import { actOnTabs } from "./act-on-tabs";
 import { noteOpenedTab } from "./chat-tabs";
 import { chatDownloadsFolder } from "./page-downloads";
 import { closeTabsOverCap } from "./tab-cap";
+import { type Workspace } from "../workspace";
 
 /** A page as the agent and the app name it. */
 interface OpenedPage {
@@ -35,10 +35,12 @@ interface OpenedPage {
 export async function openTablessPage({
   signal,
   url,
+  workspace,
   ...by
 }: AgentSession & {
   signal?: AbortSignal | undefined;
   url: string;
+  workspace: Workspace;
 }): Promise<OpenedPage | Refused | { download: true }> {
   const tabId = StoreId.newTabId();
   const targetId = browserTargetOf(tabId);
@@ -50,7 +52,7 @@ export async function openTablessPage({
     forgetTab(tabId);
     return opened;
   }
-  await keepAsOpenedBy(by, tabId);
+  await keepAsOpenedBy(workspace, by, tabId);
   return { tabId, targetId };
 }
 
@@ -124,11 +126,12 @@ async function askForPage(
  * sight.
  */
 async function keepAsOpenedBy(
+  workspace: Workspace,
   by: AgentSession,
   tabId: StoreId.Tab,
 ): Promise<void> {
   const targetId = browserTargetOf(tabId);
-  startPageClock(targetId);
+  startPageClock(workspace, targetId);
   // Sending it to a page is this session's work in it.
   noteTabCommand({ tabId, targetId }, by);
   noteBrowserAgentActivity(targetId);
@@ -142,12 +145,11 @@ async function keepAsOpenedBy(
  * does (`page-lifetime.ts`): it sleeps out of sight, and unloads, which
  * closes a page with no tab, once left alone long enough.
  */
-export function startPageClock(targetId: BrowserTargetId): void {
-  try {
-    getWorkspaceRef().registerBrowserTarget(targetId);
-  } catch {
-    // No workspace running, as in tests: nothing keeps the page's clock.
-  }
+export function startPageClock(
+  workspace: Workspace,
+  targetId: BrowserTargetId,
+): void {
+  workspace.registerBrowserTarget(targetId);
 }
 
 /** What waits for each blank page to become the chat's (`whenPageKept`). */
@@ -169,8 +171,12 @@ export function whenPageKept(
 }
 
 /** The app keeps a blank page opened for a session as its chat's: the page has gone to its first address. */
-export function notePageKept(by: AgentSession, tabId: StoreId.Tab): void {
-  const kept = keepAsOpenedBy(by, tabId);
+export function notePageKept(
+  workspace: Workspace,
+  by: AgentSession,
+  tabId: StoreId.Tab,
+): void {
+  const kept = keepAsOpenedBy(workspace, by, tabId);
   kept.catch(report);
   const listener = keptListeners.get(tabId);
   keptListeners.delete(tabId);

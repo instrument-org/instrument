@@ -26,6 +26,9 @@ import { branchChat, branchTitle } from "./branch-chat";
 import { ensureChat } from "./chat-records";
 import { chatById, listChats, renameChat, setChatProject } from "./chats";
 import { createProject } from "./projects";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 // Nothing runs in a test, which the chat list asks the machine about.
 vi.mock(import("./activity"), async (importOriginal) => ({
@@ -134,11 +137,13 @@ describe("branchChat", () => {
   it("copies the conversation up to the reply and ends it with the note", async () => {
     const { chatId, reply } = await pricingChat("Help desk pricing");
 
-    const branch = await branchChat({ chatId, upTo: reply.id });
+    const branch = await branchChat({ chatId, upTo: reply.id, workspace });
 
-    expect((await chatById(branch))?.title).toBe("Help desk pricing 2");
-    expect((await chatById(branch))?.branched).toBe(true);
-    expect((await chatById(chatId))?.branched).toBeUndefined();
+    expect((await chatById(workspace, branch))?.title).toBe(
+      "Help desk pricing 2",
+    );
+    expect((await chatById(workspace, branch))?.branched).toBe(true);
+    expect((await chatById(workspace, chatId))?.branched).toBeUndefined();
     expect((await conversationOf(branch)).replaceAll(chatId, "<original>"))
       .toMatchInlineSnapshot(`
         "<session title="Help desk pricing 2" count="3">
@@ -162,7 +167,7 @@ describe("branchChat", () => {
     const { chatId, reply } = await pricingChat("Quiet dishwashers");
     const before = await conversationOf(chatId);
 
-    await branchChat({ chatId, upTo: reply.id });
+    await branchChat({ chatId, upTo: reply.id, workspace });
 
     expect(await conversationOf(chatId)).toBe(before);
   });
@@ -186,9 +191,9 @@ describe("branchChat", () => {
       grants: [grant],
     }));
 
-    const branch = await branchChat({ chatId, upTo: reply.id });
+    const branch = await branchChat({ chatId, upTo: reply.id, workspace });
 
-    expect((await chatById(branch))?.project).toBe(project.id);
+    expect((await chatById(workspace, branch))?.project).toBe(project.id);
     expect(await chatModelURI(branch)).toBe(model);
     expect((await readChatPermissions(branch)).grants).toEqual([grant]);
     await expect(
@@ -217,7 +222,7 @@ describe("branchChat", () => {
     await fs.mkdir(path.dirname(notes), { recursive: true });
     await fs.writeFile(notes, "Compare at 10 and 25 agents.");
 
-    const branch = await branchChat({ chatId, upTo: reply.id });
+    const branch = await branchChat({ chatId, upTo: reply.id, workspace });
     const branchSession = sessionOfChat(branch);
     if (branchSession === undefined) {
       throw new Error(`${branch} has no session`);
@@ -236,7 +241,7 @@ describe("branchChat", () => {
     const before = await conversationOf(chatId);
     const { chatsDir } = workspacePlaces();
     const onDisk = async () => ({
-      listed: (await listChats()).map((chat) => chat.id),
+      listed: (await listChats(workspace)).map((chat) => chat.id),
       records: await fs.readdir(chatsDir),
     });
     const held = await onDisk();
@@ -250,9 +255,9 @@ describe("branchChat", () => {
           : save(message, to),
       );
 
-    await expect(branchChat({ chatId, upTo: reply.id })).rejects.toThrow(
-      "The disk is full",
-    );
+    await expect(
+      branchChat({ chatId, upTo: reply.id, workspace }),
+    ).rejects.toThrow("The disk is full");
     spy.mockRestore();
 
     expect(writes).toBe(2);
@@ -264,7 +269,7 @@ describe("branchChat", () => {
     const { chatId } = await pricingChat("Renewals");
 
     await expect(
-      branchChat({ chatId, upTo: StoreId.newMessageId() }),
+      branchChat({ chatId, upTo: StoreId.newMessageId(), workspace }),
     ).rejects.toThrow(/has no message/);
   });
 });

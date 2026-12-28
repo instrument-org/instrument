@@ -9,7 +9,9 @@ import { type RunUnderWay } from "../../schedule/scheduler";
 /** This computer's scheduled chats, which the workspace runs, as main starts and follows them. */
 export const schedules = {
   /** Every chat's row (`listChats`), for main's count of the scheduled chats a quit stops. */
-  listChats: base.handler(() => listChats()),
+  listChats: base.handler(({ context }) =>
+    listChats(context.services.workspace),
+  ),
   /**
    * Starts running this computer's scheduled chats as `deviceId`
    * (`startScheduler`), once in each run of the workspace, taking up the

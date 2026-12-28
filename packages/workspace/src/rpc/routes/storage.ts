@@ -45,18 +45,24 @@ const location = base
 // and trash them, rather than reported as an exception on every scan.
 const listInvalidFolders = base
   .output(InvalidFolderSchema.array())
-  .handler(async () =>
-    (await listInvalidChatFolders()).map((folder) => ({
-      ...folder,
-      path: absolutePathJoin(chatsDir(), folder.name),
-    })),
+  .handler(async ({ context }) =>
+    (await listInvalidChatFolders(context.services.workspace)).map(
+      (folder) => ({
+        ...folder,
+        path: absolutePathJoin(chatsDir(), folder.name),
+      }),
+    ),
   );
 
 const trashInvalidFolder = base
   .input(z.object({ name: z.string() }))
   .output(z.void())
   .handler(async ({ context, errors, input: { name } }) => {
-    const result = await trashInvalidChatFolder(name, context.workspaceConfig);
+    const result = await trashInvalidChatFolder(
+      context.services.workspace,
+      name,
+      context.workspaceConfig,
+    );
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
@@ -93,7 +99,9 @@ const WorkingFilesSchema = z.object({
 /** Every chat's work folder on this computer with files in it, biggest first. */
 const listWorkingFilesRoute = base
   .output(WorkingFilesSchema.array())
-  .handler(({ context }) => listWorkingFiles(context.workspaceConfig));
+  .handler(({ context }) =>
+    listWorkingFiles(context.services.workspace, context.workspaceConfig),
+  );
 
 /**
  * Moves a chat's work folder to the Trash, leaving the chat. Answers what

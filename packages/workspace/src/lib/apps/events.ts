@@ -79,7 +79,7 @@ async function refreshCards(
   services: WorkspaceServices,
 ): Promise<void> {
   for (const chatId of listChatIds()) {
-    const cards = (await chatAskStatesOf(chatId)).filter(
+    const cards = (await chatAskStatesOf(services.workspace, chatId)).filter(
       ({ ask, live }) =>
         live &&
         ask.kind === "sign-in" &&

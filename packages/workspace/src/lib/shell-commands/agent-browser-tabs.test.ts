@@ -41,6 +41,9 @@ import { createAgentBrowserCommand } from "./agent-browser";
 import { installReporter } from "../reporter";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 vi.mock("execa");
 // The pages the chat's records count each command as having been on.
@@ -223,7 +226,10 @@ describe("a tab on an HTML file", () => {
   it("is named by the tab's id when its page opens a popup", async () => {
     const { page, tabId } = fileTab();
     const popup = StoreId.newTabId();
-    notePageOpenedTab(page, { tabId: popup, url: "https://help.example/" });
+    notePageOpenedTab(workspace, page, {
+      tabId: popup,
+      url: "https://help.example/",
+    });
 
     const result = await run(["click", "@e4"]);
 
@@ -327,7 +333,10 @@ describe("a task's tab", () => {
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       Date.now() + 60_000,
     );
-    notePageOpenedTab(shop, { tabId: popup, url: "https://help.example/" });
+    notePageOpenedTab(workspace, shop, {
+      tabId: popup,
+      url: "https://help.example/",
+    });
 
     // Kept as the session's at once, before any result claims it.
     await vi.waitFor(async () => {
@@ -351,7 +360,7 @@ describe("a task's tab", () => {
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
       Date.now() + 60_000,
     );
-    notePageOpenedTab(shop, {
+    notePageOpenedTab(workspace, shop, {
       tabId: opened,
       url: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/win.html",
     });

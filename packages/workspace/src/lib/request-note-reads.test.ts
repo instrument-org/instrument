@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { type AnyAgent } from "../agents/types";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -35,11 +35,9 @@ import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { createMockServices } from "../test/helpers/mock-services";
 
 // No session is alive in a test, which the chat's row reads from the machine.
-vi.mock(import("./workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({ state: { sessionRefsByChatId: { get: () => [] } } }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspace = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+});
 
 const model = createMockAIGatewayModel({ author: "anthropic" });
 
@@ -307,7 +305,7 @@ describe("a message whose only other part is a request's note", () => {
     const folded = await writingChatRecords()?.read(chatId);
     const own = folded?.chat.sessions.find(({ id }) => id === sessionId);
     return {
-      chat: await chatById(chatId),
+      chat: await chatById(workspace, chatId),
       cutOff: cutOffAtOutputLimit(modelHistory),
       endOfTurn: await endOfTurnNote({
         chatId,
@@ -336,7 +334,7 @@ describe("a message whose only other part is a request's note", () => {
             agent: sent,
             chatId,
             model,
-            services: createMockServices(),
+            services: createMockServices({ workspace }),
             sessionId,
             signal: AbortSignal.timeout(30_000),
           })

@@ -106,6 +106,7 @@ import {
 } from "./turns-elsewhere";
 import { watchForSleep } from "./wake-hold";
 import { type WorkspaceServices } from "../workspace-services";
+import { type Workspace } from "../workspace";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -172,7 +173,7 @@ export function startChatWake(
   let previous = Promise.resolve();
   const answerAsks = (chatId: ChatId) => {
     previous = previous
-      .then(() => answerAsksHere(chatId, actions))
+      .then(() => answerAsksHere(services.workspace, chatId, actions))
       .catch((error: unknown) => {
         report(error);
       });
@@ -227,10 +228,10 @@ export function startChatWake(
         if (!(await otherDeviceUsesWorkspace())) {
           return;
         }
-        await answerAsksHere(chatId, actions);
+        await answerAsksHere(services.workspace, chatId, actions);
         await tellOfAsks(chatId, services);
         const sessionId = sessionOfChat(chatId);
-        if (sessionId && (await askedTurnEnded(chatId))) {
+        if (sessionId && (await askedTurnEnded(services.workspace, chatId))) {
           publisher.publish("turn.endedElsewhere", { id: chatId, sessionId });
         }
       })
@@ -242,7 +243,7 @@ export function startChatWake(
   // itself.
   const startedAt = getCurrentDate();
   previous = previous
-    .then(() => noteTasksLeftUntold(startedAt))
+    .then(() => noteTasksLeftUntold(services.workspace, startedAt))
     .catch((error: unknown) => {
       report(error);
     });
@@ -255,7 +256,7 @@ export function startChatWake(
         return;
       }
       await watchAsksLeftOpen();
-      await answerAsksLeftHere(actions);
+      await answerAsksLeftHere(services.workspace, actions);
     })
     .catch((error: unknown) => {
       report(error);
@@ -288,7 +289,7 @@ export function startChatWake(
     // A task this computer took and failed to start is tried again, and a
     // turn waiting on its files looked at again.
     previous = previous
-      .then(() => answerAsksAgain(actions))
+      .then(() => answerAsksAgain(services.workspace, actions))
       .catch((error: unknown) => {
         report(error);
       });
@@ -491,12 +492,15 @@ const UNTOLD_LOOK_BACK_MS = ms("1 day");
  * stop and a crash leave notes of their own, and a card is up for the person
  * already.
  */
-export async function noteTasksLeftUntold(startedAt: Date): Promise<void> {
+export async function noteTasksLeftUntold(
+  workspace: Workspace,
+  startedAt: Date,
+): Promise<void> {
   const since = startedAt.getTime() - UNTOLD_LOOK_BACK_MS;
   for (const chatId of chatIds()) {
     try {
       if (await chatLoggedSince(chatId, chatRecords().device, since)) {
-        await noteTasksUntoldIn(chatId, { since, startedAt });
+        await noteTasksUntoldIn(workspace, chatId, { since, startedAt });
       }
     } catch (error) {
       report(error);
@@ -505,12 +509,14 @@ export async function noteTasksLeftUntold(startedAt: Date): Promise<void> {
 }
 
 async function noteTasksUntoldIn(
+  workspace: Workspace,
   chatId: ChatId,
   { since, startedAt }: { since: number; startedAt: Date },
 ): Promise<void> {
   const chatSessionId = sessionOfChat(chatId);
   // From the index, so a chat with no tasks costs no read of its records.
-  const digest = chatSessionId && (await chatDigest(chatId, chatSessionId));
+  const digest =
+    chatSessionId && (await chatDigest(workspace, chatId, chatSessionId));
   if (!digest || digest.tasks.length === 0) {
     return;
   }
@@ -556,7 +562,7 @@ async function noteTasksUntoldIn(
     ({ event }) => event,
   );
   const boxes = await Promise.all(
-    events.map((event) => restOfBox(chatId, event.sessionId)),
+    events.map((event) => restOfBox(workspace, chatId, event.sessionId)),
   );
   const earlier = unique(boxes.flatMap((box) => box.earlier)).filter(
     (handle) => !events.some((event) => event.handle === handle),
@@ -713,8 +719,12 @@ async function checkStalls(
       listChatIds()
         // From memory first, so a chat with nothing at work costs no read
         // of its records.
-        .filter((chatId) => isWorking(chatId))
-        .map((chatId) => listChildTasks(chatId, (id) => isWorking(chatId, id))),
+        .filter((chatId) => isWorking(services.workspace, chatId))
+        .map((chatId) =>
+          listChildTasks(chatId, (id) =>
+            isWorking(services.workspace, chatId, id),
+          ),
+        ),
     )
   ).flat();
   stalls.keepOnly(new Set(working.map((task) => task.id)));
@@ -744,7 +754,7 @@ async function checkStalls(
     });
     // The note took several reads to compose; a task that finished meanwhile
     // has already woken the chat with its finish.
-    if (!isWorking(chatId, task.id)) {
+    if (!isWorking(services.workspace, chatId, task.id)) {
       continue;
     }
     // Since the stall began or was last reported, so a sleep is named once.
@@ -823,7 +833,9 @@ async function onSessionDone(
   });
   if (stop?.by === "person") {
     const chatSessionId = sessionOfChat(chatId);
-    const box = stop.wholeChat ? undefined : await restOfBox(chatId, sessionId);
+    const box = stop.wholeChat
+      ? undefined
+      : await restOfBox(services.workspace, chatId, sessionId);
     if (box && box.stillWorking.length === 0 && box.earlier.length > 0) {
       // The rest of its box is through, and nothing else will wake the chat
       // for what they found.
@@ -947,7 +959,11 @@ async function tellOfEnd(
   { onFolderCard }: { onFolderCard: boolean },
 ): Promise<void> {
   const chatSessionId = sessionOfChat(chatId);
-  const { earlier, stillWorking } = await restOfBox(chatId, event.sessionId);
+  const { earlier, stillWorking } = await restOfBox(
+    services.workspace,
+    chatId,
+    event.sessionId,
+  );
   const isLast = stillWorking.length === 0;
   const box = !isLast
     ? { stillWorking }
@@ -979,6 +995,7 @@ async function tellOfEnd(
  * for as long as it sleeps.
  */
 async function restOfBox(
+  workspace: Workspace,
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<{ earlier: string[]; stillWorking: string[] }> {
@@ -994,7 +1011,7 @@ async function restOfBox(
     (task) => task.createdAt.getTime(),
   );
   const working = await reportedHere(
-    others.filter((task) => isWorking(chatId, task.id)),
+    others.filter((task) => isWorking(workspace, chatId, task.id)),
   );
   const quiet = new Set<string>();
   const history = await ChatReads.transcript({
@@ -1166,7 +1183,7 @@ export function wakeChatOnceStopped(
       },
       services,
     );
-  if (!isWorking(task.chatId, task.id)) {
+  if (!isWorking(services.workspace, task.chatId, task.id)) {
     tell();
     return;
   }

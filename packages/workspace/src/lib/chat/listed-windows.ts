@@ -6,6 +6,7 @@ import { listChildTasks } from "./children";
 import { computerFileTitles } from "./computer-titles";
 import { taskStatus } from "./task-status";
 import { unstartedTasks, workingElsewhere } from "./tasks-elsewhere";
+import { type Workspace } from "../workspace";
 
 type Windows = NonNullable<WindowTabAnswer["windows"]>;
 
@@ -14,17 +15,17 @@ type Windows = NonNullable<WindowTabAnswer["windows"]>;
  * sidebar row shows that only the workspace knows: the title a group's file
  * gives itself (`leadFiles`), and which tabs' tasks stopped.
  */
-export async function listedWindows({
-  leadFiles = {},
-  taskTabs = {},
-  windows = [],
-}: Pick<
-  WindowTabAnswer,
-  "leadFiles" | "taskTabs" | "windows"
->): Promise<Windows> {
+export async function listedWindows(
+  workspace: Workspace,
+  {
+    leadFiles = {},
+    taskTabs = {},
+    windows = [],
+  }: Pick<WindowTabAnswer, "leadFiles" | "taskTabs" | "windows">,
+): Promise<Windows> {
   const [titles, stopped] = await Promise.all([
     computerFileTitles([...new Set(Object.values(leadFiles))]),
-    tabsOfStopped(taskTabs),
+    tabsOfStopped(workspace, taskTabs),
   ]);
   return windows.map((window) => ({
     ...window,
@@ -48,6 +49,7 @@ export async function listedWindows({
 
 /** The tabs on a task whose last turn failed with no agent of its at work, by the tab's id. */
 async function tabsOfStopped(
+  workspace: Workspace,
   taskTabs: NonNullable<WindowTabAnswer["taskTabs"]>,
 ): Promise<Set<string>> {
   const named = Object.entries(taskTabs);
@@ -57,6 +59,7 @@ async function tabsOfStopped(
       await Promise.all(
         chats.map((chat) =>
           stoppedTasks(
+            workspace,
             chat,
             new Set(
               named.flatMap(([, each]) =>
@@ -75,6 +78,7 @@ async function tabsOfStopped(
 
 /** Of a chat's tasks named, the ones that stopped, as their rows say (`ChildTask.status`). */
 async function stoppedTasks(
+  workspace: Workspace,
   chatId: ChatId,
   named: ReadonlySet<StoreId.Session>,
 ): Promise<StoreId.Session[]> {
@@ -85,8 +89,8 @@ async function stoppedTasks(
   const started = await Promise.all(
     tasks.map(async ({ id: sessionId }) => {
       const working =
-        isWorking(chatId, sessionId) ||
-        (await workingElsewhere(chatId, sessionId));
+        isWorking(workspace, chatId, sessionId) ||
+        (await workingElsewhere(workspace, chatId, sessionId));
       const status = working
         ? undefined
         : await taskStatus({ chatId, isRunning: false, sessionId });

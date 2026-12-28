@@ -1148,6 +1148,7 @@ export function createAgentBrowserCommand({
   chatId,
   layout,
   role = "task",
+  services,
   sessionId,
 }: {
   /** The shell call it runs in, whose facts name the sites it reached. */
@@ -1741,7 +1742,7 @@ export function createAgentBrowserCommand({
                 const standing =
                   tab === undefined
                     ? undefined
-                    : await tabStanding(chatId, tab);
+                    : await tabStanding(services.workspace, chatId, tab);
                 return standing && tab !== undefined
                   ? { ...standing, tab }
                   : undefined;

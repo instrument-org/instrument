@@ -170,16 +170,18 @@ const AskedWorkSchema = z.object({
 const running = base
   .input(z.object({ device: DeviceIdSchema }))
   .output(eventIterator(AskedWorkSchema.array()))
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
     const { devicesDir } = runningDevicesFolder();
     yield* distinct(
       liveRead({
         changes: [deviceChanges(devicesDir, signal)],
         read: async () =>
-          (await askedWorkOn(input.device)).map(({ at, ...rest }) => ({
-            at: at.getTime(),
-            ...rest,
-          })),
+          (await askedWorkOn(context.services.workspace, input.device)).map(
+            ({ at, ...rest }) => ({
+              at: at.getTime(),
+              ...rest,
+            }),
+          ),
       }),
     );
   });

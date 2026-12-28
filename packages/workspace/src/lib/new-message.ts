@@ -44,6 +44,7 @@ import {
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
 import { type WorkspaceServices } from "./workspace-services";
+import { type Workspace } from "./workspace";
 
 export async function newMessage({
   asks,
@@ -228,7 +229,9 @@ export async function newMessage({
   // would read as its own.
   if (viewing && !elsewhere) {
     parts.push({
-      data: withAgentPaths(await withTabHolders(chatId, viewing)),
+      data: withAgentPaths(
+        await withTabHolders(services.workspace, chatId, viewing),
+      ),
       metadata: {
         createdAt,
         id: StoreId.newPartId(),
@@ -517,6 +520,7 @@ async function computerNoteParts({
     sessionId,
     chatId,
     withGroup: fromChat?.kind === "assignment",
+    workspace: services.workspace,
   });
   if (browserStatusPart) {
     parts.push(browserStatusPart);
@@ -933,6 +937,7 @@ function withAgentPaths(
  * from what is stored and must say the same thing every time it is read.
  */
 async function withTabHolders(
+  workspace: Workspace,
   chatId: ChatId,
   viewing: SessionMessageDataPart.ViewContextDataPart,
 ): Promise<SessionMessageDataPart.ViewContextDataPart> {
@@ -942,7 +947,7 @@ async function withTabHolders(
   if (!resolveChat(chatId)) {
     return viewing;
   }
-  const holders = await tabHolders(chatId);
+  const holders = await tabHolders(workspace, chatId);
   if (holders.size === 0) {
     return viewing;
   }

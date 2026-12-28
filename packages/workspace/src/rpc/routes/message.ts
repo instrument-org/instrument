@@ -370,7 +370,9 @@ const create = base
           // reads it as one sent there: in the turn it runs, or after it.
           const toChat =
             sessionId === undefined || sessionId === sessionOfChat(chatId);
-          const onTurn = toChat ? await computerOnTurn(chatId) : undefined;
+          const onTurn = toChat
+            ? await computerOnTurn(context.services.workspace, chatId)
+            : undefined;
           if (
             onTurn !== undefined &&
             (edits !== undefined ||
@@ -712,6 +714,7 @@ const create = base
                   model,
                   chatId,
                   workspaceConfig: context.workspaceConfig,
+                  workspace: context.services.workspace,
                 });
                 if (title.isOk()) {
                   await updateSessionTitle({

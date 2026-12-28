@@ -45,6 +45,7 @@ import { type WorkspaceConfig } from "../../types";
 import { distinct, liveRead } from "../live-read";
 import { findModel } from "../../lib/model-access/find-model";
 import { report } from "../../lib/reporter";
+import { type Workspace } from "../../lib/workspace";
 
 // Run the agent over the session as it stands, with nothing added to it. What
 // the agent answers is the request already in the transcript, so a turn that
@@ -290,9 +291,13 @@ async function chatPage(id: ChatId, tab: string) {
  * Waits for the stopped turn's last message, which the stop writes as its
  * turn winds down, so a note saved next reads after the work it stopped.
  */
-async function stoppedTurnWritten(id: ChatId, sessionId: StoreId.Session) {
+async function stoppedTurnWritten(
+  workspace: Workspace,
+  id: ChatId,
+  sessionId: StoreId.Session,
+) {
   const until = Date.now() + STOP_SETTLE_MS;
-  while (isWorking(id, sessionId) && Date.now() < until) {
+  while (isWorking(workspace, id, sessionId) && Date.now() < until) {
     await sleep(50);
   }
 }
@@ -343,7 +348,7 @@ const stopOnClose = base
     if (sessionId === undefined) {
       return;
     }
-    await stoppedTurnWritten(id, sessionId);
+    await stoppedTurnWritten(context.services.workspace, id, sessionId);
     await saveNote(id, sessionId, {
       data: { page, stage: "closed", tab },
       type: "data-pageTakeover",

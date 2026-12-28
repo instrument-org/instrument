@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -21,11 +21,6 @@ import { createMockServices } from "../../test/helpers/mock-services";
 
 // A workspace with no session of any chat running in this process.
 const workspaceRef = recordingWorkspace();
-
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () => workspaceRef,
-  setWorkspaceRef: vi.fn(),
-}));
 
 describe("stopChat of a chat with tasks asked of other computers", () => {
   let rootDir: string;

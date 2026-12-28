@@ -29,7 +29,6 @@ import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
 import { sessionOfChat } from "../record-folders";
 import { scheduledRunVerdict } from "../schedule/run-verdict";
-import { setWorkspaceRef } from "../workspace-ref";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
@@ -94,7 +93,6 @@ beforeEach(async () => {
       sent += 1;
     },
   });
-  setWorkspaceRef(workspaceRef);
   services = createMockServices({ workspace: workspaceRef });
   chatId = await chatFor(StoreId.newSessionId());
   (

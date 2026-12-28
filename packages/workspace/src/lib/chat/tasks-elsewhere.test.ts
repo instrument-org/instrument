@@ -38,6 +38,9 @@ import {
 } from "./tasks-elsewhere";
 import { taskStatus } from "./task-status";
 import { spyOnReports } from "../../test/helpers/report-spy";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const workspace = recordingWorkspace();
 
 // No workspace runs an agent here.
 vi.mock(import("./activity"), async (importOriginal) => ({
@@ -270,7 +273,7 @@ describe("asks this computer made", () => {
 
     await turn("card");
     expect(await newsOfAsks(chatId)).toEqual([]);
-    expect(await workingElsewhere(chatId, id)).toBe(true);
+    expect(await workingElsewhere(workspace, chatId, id)).toBe(true);
 
     await turn("stopped");
     expect(await newsOfAsks(chatId)).toEqual([
@@ -355,7 +358,7 @@ describe("asks this computer made", () => {
     }
     const { actions, started } = actionsFor();
 
-    await answerAsksLeftHere(actions);
+    await answerAsksLeftHere(workspace, actions);
 
     expect(started).toHaveLength(1);
     expect(await statuses(recent.chatId, recent.sessionId)).toMatchObject([
@@ -372,8 +375,8 @@ describe("asks this computer made", () => {
     });
     const { actions, started } = actionsFor();
 
-    await answerAsksHere(chatId, actions);
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
 
     expect(started).toHaveLength(1);
     expect(await statuses(chatId, sessionId)).toEqual([
@@ -406,7 +409,7 @@ describe("asks this computer made", () => {
     });
     const { actions, started } = actionsFor();
 
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
 
     expect(started).toEqual([]);
     expect(await statuses(chatId, sessionId)).toEqual([
@@ -423,7 +426,7 @@ describe("asks this computer made", () => {
       from: DEVICE_B,
     });
 
-    await answerAsksHere(chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chatId, actionsFor().actions);
 
     expect(await statuses(chatId, sessionId)).toMatchObject([
       { status: "pending" },
@@ -448,7 +451,7 @@ describe("asks this computer made", () => {
 
   it("refuses a kind this build does not carry out", async () => {
     const { chatId, sessionId } = await chatAskingRaw({});
-    await answerAsksHere(chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chatId, actionsFor().actions);
     expect(await statuses(chatId, sessionId)).toEqual([
       { kind: "teleport", reason: "unknown-kind", status: "refused" },
     ]);
@@ -456,7 +459,7 @@ describe("asks this computer made", () => {
 
   it("leaves alone an ask that names another computer", async () => {
     const { chatId, sessionId } = await chatAskingRaw({ device: DEVICE_B });
-    await answerAsksHere(chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chatId, actionsFor().actions);
     expect(await statuses(chatId, sessionId)).toMatchObject([
       { status: "pending" },
     ]);
@@ -470,7 +473,7 @@ describe("asks this computer made", () => {
       device: chatRecords().device,
       from: workspacePlaces().deviceId,
     });
-    await answerAsksHere(chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chatId, actionsFor().actions);
 
     expect(await newsOfAsks(chatId)).toMatchObject([
       {
@@ -519,8 +522,8 @@ describe("asks this computer made", () => {
     const { chatId, id } = await takenHere(GIVE_UP_MS * 3);
     const { actions, started } = actionsFor();
 
-    await answerAsksHere(chatId, actions);
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
 
     expect(started).toEqual([id]);
   });
@@ -545,8 +548,8 @@ describe("asks this computer made", () => {
     };
     spyOnReports();
 
-    await answerAsksHere(chatId, failing);
-    await answerAsksAgain(failing);
+    await answerAsksHere(workspace, chatId, failing);
+    await answerAsksAgain(workspace, failing);
 
     expect(started).toEqual([id]);
   });
@@ -573,9 +576,9 @@ describe("asks this computer made", () => {
       () => new Error("Provider config for openrouter-1 not found"),
     );
 
-    await answerAsksHere(chatId, actions);
-    await answerAsksAgain(actions);
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
+    await answerAsksAgain(workspace, actions);
+    await answerAsksHere(workspace, chatId, actions);
 
     expect(tries).toEqual([id]);
     expect(await newsOfAsks(chatId)).toEqual([
@@ -592,11 +595,19 @@ describe("asks this computer made", () => {
     const { actions, tries } = startsFailing(notArrived);
     const now = Date.now();
 
-    await answerAsksHere(chatId, actions, new Date(now));
-    await answerAsksAgain(actions, new Date(now + START_RETRY_MS - 1));
+    await answerAsksHere(workspace, chatId, actions, new Date(now));
+    await answerAsksAgain(
+      workspace,
+      actions,
+      new Date(now + START_RETRY_MS - 1),
+    );
     expect(await unstartedTasks(chatId)).toHaveLength(1);
-    await answerAsksAgain(actions, new Date(now + START_RETRY_MS));
-    await answerAsksAgain(actions, new Date(now + START_RETRY_MS * 2));
+    await answerAsksAgain(workspace, actions, new Date(now + START_RETRY_MS));
+    await answerAsksAgain(
+      workspace,
+      actions,
+      new Date(now + START_RETRY_MS * 2),
+    );
 
     expect(tries).toEqual([id, id, id]);
     expect(
@@ -613,7 +624,7 @@ describe("asks this computer made", () => {
     }
     const { actions, started } = actionsFor();
 
-    await answerAsksLeftHere(actions);
+    await answerAsksLeftHere(workspace, actions);
 
     expect(started).toEqual([id]);
   });
@@ -632,7 +643,7 @@ describe("asks this computer made", () => {
     });
     const { actions, started } = actionsFor();
 
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
 
     expect(started).toEqual([]);
     expect((await statuses(chatId, sessionId))[0]?.status).not.toBe("refused");
@@ -668,7 +679,7 @@ describe("asks this computer made", () => {
     await stopAsked(chatId, sessionId, id);
     const { actions, started, stopped } = actionsFor();
 
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
 
     expect(started).toEqual([]);
     expect(stopped).toEqual([]);
@@ -684,7 +695,7 @@ describe("asks this computer made", () => {
   it("stops a task it runs, and refuses a stop of a run it does not have", async () => {
     const { chatId, id, sessionId } = await takenHere(1000);
     const { actions } = actionsFor();
-    await answerAsksHere(chatId, actions);
+    await answerAsksHere(workspace, chatId, actions);
     await stopAsked(chatId, sessionId, id);
     // A stop naming an ask that is not this computer's run of the session.
     const written = await ChatWrites.deviceAsk(chatId, sessionId, {
@@ -699,7 +710,7 @@ describe("asks this computer made", () => {
     // Running, or waiting on a card: either is something a stop ends.
     const running = actionsFor([id]);
 
-    await answerAsksHere(chatId, running.actions);
+    await answerAsksHere(workspace, chatId, running.actions);
 
     expect(running.stopped).toEqual([{ by: "person", sessionId: id }]);
     expect(
@@ -712,11 +723,11 @@ describe("asks this computer made", () => {
 
   it("refuses a stop of a task it took whose turn has ended", async () => {
     const { chatId, id, sessionId } = await takenHere(1000);
-    await answerAsksHere(chatId, actionsFor().actions);
+    await answerAsksHere(workspace, chatId, actionsFor().actions);
     await stopAsked(chatId, sessionId, id);
     const idle = actionsFor();
 
-    await answerAsksHere(chatId, idle.actions);
+    await answerAsksHere(workspace, chatId, idle.actions);
 
     expect(idle.stopped).toEqual([]);
     expect(
@@ -858,7 +869,7 @@ describe("asks this computer made", () => {
     const { chatId, sessionId } = await askedOfOther({ at: new Date(), id });
     await answered(chatId, sessionId, ask.ask, "taken");
 
-    expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
+    expect(await askStopElsewhere(workspace, chatId, id, "agent")).toEqual({
       device: chatRecords().device,
       kind: "asked",
       unstarted: true,
@@ -916,7 +927,7 @@ describe("asks this computer made", () => {
     const id = StoreId.newSessionId();
     const { chatId, sessionId } = await chatAsking({ device: DEVICE_B, id });
 
-    expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
+    expect(await askStopElsewhere(workspace, chatId, id, "agent")).toEqual({
       device: DEVICE_B,
       kind: "withdrawn",
     });
@@ -929,7 +940,7 @@ describe("asks this computer made", () => {
       ["stop", "pending"],
     ]);
     // Nothing more to stop: the ask is taken back and nothing took it.
-    expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
+    expect(await askStopElsewhere(workspace, chatId, id, "agent")).toEqual({
       kind: "none",
     });
   });

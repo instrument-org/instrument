@@ -10,6 +10,7 @@ import { chatTitle } from "../chat-info";
 import { chatIds, chatLoggedSince, sessionOfChat } from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
 import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
+import { type Workspace } from "../workspace";
 
 /**
  * A task or a chat's turn another computer of the workspace was asked to
@@ -41,6 +42,7 @@ const WROTE_WITHIN_MS = ms("1 day");
  * `WROTE_WITHIN_MS`.
  */
 export async function askedWorkOn(
+  workspace: Workspace,
   device: DeviceId,
   now = getCurrentDate(),
 ): Promise<AskedWork[]> {
@@ -59,7 +61,7 @@ export async function askedWorkOn(
       }
       const task = taskAskOf(state);
       if (task) {
-        if (await workingElsewhere(chatId, task.id)) {
+        if (await workingElsewhere(workspace, chatId, task.id)) {
           work.push({
             at: task.at,
             chatId,

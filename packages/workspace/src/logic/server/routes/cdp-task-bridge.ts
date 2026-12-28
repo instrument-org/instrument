@@ -52,6 +52,7 @@ import {
 import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
 import { pageIsDownloadModelText } from "../../../model-text/commands/page-is-download-model-text";
 import { report } from "../../../lib/reporter";
+import { type Workspace } from "../../../lib/workspace";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
@@ -162,6 +163,7 @@ function logSharedPage({ tabId, targetId }: Tab): void {
  * local-file gate, the held navigate, and the teardown hold per tab.
  */
 export function handleTaskCdpClient(
+  workspace: Workspace,
   clientWs: WebSocket,
   { sessionId, chatId }: { sessionId: StoreId.Session; chatId: ChatId },
   browser: BrowserConfig,
@@ -346,6 +348,7 @@ export function handleTaskCdpClient(
       ...actor,
       signal: ended.signal,
       url: address,
+      workspace,
     });
     if ("refused" in opened) {
       return opened.refused;

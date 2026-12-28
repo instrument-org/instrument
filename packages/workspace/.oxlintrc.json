@@ -474,6 +474,60 @@
       "rules": {
         "studio/no-bare-windows-program": "error",
         "studio/native-command-helper": "error",
+        // The files that take WorkspaceServices whole: what starts work (the
+        // calls' context, tools, capabilities, shells, machines, the listeners
+        // behind the chats), what builds the services, and the few functions
+        // whose work reaches every part of the workspace. Everything else
+        // takes the areas it uses.
+        "studio/no-services-below-entries": [
+          "error",
+          [
+            "src/agents/types.ts",
+            "src/lib/apps/events.ts",
+            "src/lib/capabilities/chats.ts",
+            "src/lib/capabilities/context.ts",
+            "src/lib/capabilities/define.ts",
+            "src/lib/capabilities/task/delivery.ts",
+            "src/lib/capabilities/task/fork.ts",
+            "src/lib/chat/ask-actions.ts",
+            "src/lib/chat/attach.ts",
+            "src/lib/chat/chat-list-file.ts",
+            "src/lib/chat/drive-asks.ts",
+            "src/lib/chat/handed-file-open.ts",
+            "src/lib/chat/job-wake.ts",
+            "src/lib/chat/next-message.ts",
+            "src/lib/chat/organize.ts",
+            "src/lib/chat/retitle.ts",
+            "src/lib/chat/sign-in-wake.ts",
+            "src/lib/chat/stop-chat.ts",
+            "src/lib/chat/turns-elsewhere.ts",
+            "src/lib/chat/video-jobs.ts",
+            "src/lib/chat/wake-queue.ts",
+            "src/lib/chat/wake.ts",
+            "src/lib/chat/work-summary.ts",
+            "src/lib/config-of-services.ts",
+            "src/lib/context-breakdown.ts",
+            "src/lib/create-bash-env.ts",
+            "src/lib/new-message.ts",
+            "src/lib/prepare-model-messages.ts",
+            "src/lib/run-tool-call.ts",
+            "src/lib/schedule/run-schedules.ts",
+            "src/lib/session-baseline.ts",
+            "src/lib/shell-commands/agent-browser.ts",
+            "src/lib/stream-tool.ts",
+            "src/lib/tell-app-of-chats.ts",
+            "src/lib/workspace-host/main-contract/index.ts",
+            "src/lib/workspace.ts",
+            "src/logic/llm-request.ts",
+            "src/logic/server/index.ts",
+            "src/machines/agent.ts",
+            "src/machines/execute-tool-call.ts",
+            "src/machines/session.ts",
+            "src/rpc/base.ts",
+            "src/tools/generate-video.ts",
+            "src/tools/types.ts"
+          ]
+        ],
         // Exported functions that keep what they are handed in their module, by
         // file and name, each with the reason it is rightly one for the
         // whole process.
@@ -881,10 +935,11 @@
       }
     },
     {
-      // Installed for one test, and by a module that stands in for one.
+      // A test installs, and gives whole, what it stands in for.
       "files": ["**/*.test.*", "src/test/**", "**/__mocks__/**"],
       "rules": {
-        "studio/no-installed-value": "off"
+        "studio/no-installed-value": "off",
+        "studio/no-services-below-entries": "off"
       }
     },
     {

@@ -3706,6 +3706,72 @@ const noInstalledValue = defineRule({
   },
 });
 
+/** The module `WorkspaceServices` and `WorkspaceAreas` come from, by any relative path. */
+const SERVICES_MODULE = /(?:^|\/)workspace-services(?:\.ts)?$/;
+
+/**
+ * An import of the workspace's services taken whole (`WorkspaceServices`),
+ * outside the files listed in `.oxlintrc.json`: the ones that start work and
+ * hand each thing below them the areas it uses. A listed file that no longer
+ * imports them fails too.
+ */
+const noServicesBelowEntries = defineRule({
+  create(context) {
+    const path = context.filename.replaceAll("\\", "/");
+    // `as`: the rule's own schema, which `context.options` does not carry.
+    const [listed = []] = context.options as [string[]?];
+    const file = listed.find((each) => path.endsWith(`/${each}`));
+    const imports: ESTree.Node[] = [];
+    const check = (node: ESTree.Node, source: ESTree.Node | null) => {
+      if (
+        source?.type === "Literal" &&
+        typeof source.value === "string" &&
+        SERVICES_MODULE.test(source.value)
+      ) {
+        imports.push(node);
+      }
+    };
+    return {
+      ExportAllDeclaration(node) {
+        check(node, node.source);
+      },
+      ExportNamedDeclaration(node) {
+        check(node, node.source);
+      },
+      ImportDeclaration(node) {
+        check(node, node.source);
+      },
+      ImportExpression(node) {
+        check(node, node.source);
+      },
+      "Program:exit"(node) {
+        if (file !== undefined) {
+          if (imports.length === 0) {
+            context.report({ data: { file }, messageId: "stale", node });
+          }
+          return;
+        }
+        for (const each of imports) {
+          context.report({ messageId: "below", node: each });
+        }
+      },
+      TSImportType(node) {
+        check(node, node.source);
+      },
+    };
+  },
+  meta: {
+    messages: {
+      below:
+        "Only what starts work takes the workspace's services whole. Take the areas or the members this code uses (BrowserConfig, Pick<ModelAccess, …>), handed on by its caller. A file that is itself a route, tool, command, machine or listener goes under studio/no-services-below-entries in the package's .oxlintrc.json.",
+      stale:
+        "{{file}} is listed under studio/no-services-below-entries in the package's .oxlintrc.json and does not import the workspace's services. Drop its entry.",
+    },
+    schema: [{ items: { type: "string" }, type: "array", uniqueItems: true }],
+    type: "problem",
+  },
+});
+
 /** The most names one entry re-exports. */
 const MOST_NAMES = 45;
 
@@ -3777,6 +3843,7 @@ export default definePlugin({
     "no-real-wait": noRealWait,
     "no-raw-webview": noRawWebview,
     "no-router-link": noRouterLink,
+    "no-services-below-entries": noServicesBelowEntries,
     "no-shared-shadow-on-float": noSharedShadowOnFloat,
     "no-shell-open-path": noShellOpenPath,
     "no-silent-rpc": noSilentRpc,

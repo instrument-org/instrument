@@ -1397,6 +1397,46 @@ new RuleTester({
   ],
 });
 
+const servicesRule = plugin.rules["no-services-below-entries"];
+if (!servicesRule) {
+  throw new Error("The plugin has no studio/no-services-below-entries rule");
+}
+const servicesEntries = [["src/lib/chat/wake.ts"]];
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-services-below-entries", servicesRule, {
+  invalid: [
+    ...[
+      `import { type WorkspaceServices } from "../workspace-services";`,
+      `import type { WorkspaceAreas } from "./workspace-services.ts";`,
+      `export { type WorkspaceServices } from "./workspace-services";`,
+      `export * from "./workspace-services";`,
+      `type Services = import("./workspace-services").WorkspaceServices;`,
+      `const { servicesOf } = await import("./workspace-services");`,
+    ].map((code) => ({
+      code,
+      errors: [{ messageId: "below" }],
+      filename: "/repo/packages/workspace/src/lib/bookmarks.ts",
+      options: servicesEntries,
+    })),
+    {
+      code: `import { type Workspace } from "../workspace";`,
+      errors: [{ messageId: "stale" }],
+      filename: "/repo/packages/workspace/src/lib/chat/wake.ts",
+      options: servicesEntries,
+    },
+  ],
+  valid: [
+    `import { type TabHost } from "./tab-host";`,
+    {
+      code: `import { type WorkspaceServices } from "../workspace-services";`,
+      filename: "/repo/packages/workspace/src/lib/chat/wake.ts",
+      options: servicesEntries,
+    },
+  ],
+});
+
 const entryRule = plugin.rules["named-re-exports"];
 if (!entryRule) {
   throw new Error("The plugin has no studio/named-re-exports rule");

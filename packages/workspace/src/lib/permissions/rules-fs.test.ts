@@ -613,13 +613,12 @@ describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     );
 
     it.each([
-      [nodePath.join(shared, "com.foo", "Notes", "a.m4a"), false],
-      [nodePath.join(shared, "com.foo"), true],
-    ])("%s asks for its app's folder", (hostPath, isDirectory) => {
+      nodePath.join(shared, "com.foo", "Notes", "a.m4a"),
+      nodePath.join(shared, "com.foo"),
+    ])("%s asks for its app's folder", (hostPath) => {
       expect(
         ruleRefusal({
           hostPath,
-          isDirectory,
           op: "read",
           rules,
           spell: (each) => each,

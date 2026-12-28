@@ -5,7 +5,7 @@ import {
   OverlayFs,
   ReadWriteFs,
 } from "just-bash";
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import nodePath from "node:path";
@@ -1407,7 +1407,6 @@ export function outsideFolderRefusal(
   }
   return ruleRefusal({
     hostPath,
-    isDirectory: existsSync(hostPath) && statSync(hostPath).isDirectory(),
     onDisk: true,
     op,
     reach: reach.level === "allow" ? { level: "ask", rule: reach.rule } : reach,

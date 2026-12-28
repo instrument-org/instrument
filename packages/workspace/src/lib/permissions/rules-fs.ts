@@ -51,7 +51,7 @@ import { placePaths } from "./places";
 export function ruleRefusal({
   asks = true,
   hostPath: given,
-  isDirectory = false,
+  isDirectory,
   onDisk = false,
   op,
   reach: decided,
@@ -65,8 +65,9 @@ export function ruleRefusal({
   asks?: boolean;
   hostPath: string;
   /**
-   * Whether the path names a folder, such as one being made, which a card
-   * can ask for by itself even directly in the home folder.
+   * Whether the path names a folder, which a card can ask for by itself.
+   * Read from the disk where left out, so only a caller whose folder is
+   * still to be made says.
    */
   isDirectory?: boolean;
   /**
@@ -99,7 +100,7 @@ export function ruleRefusal({
   }
   const asked = askableFolder({
     hostPath,
-    isDirectory,
+    isDirectory: isDirectory ?? isFolderOnDisk(hostPath),
     onDisk,
     rule: reach.rule,
     rules,
@@ -112,6 +113,14 @@ export function ruleRefusal({
     return `${shown(hostPath)} needs the person's yes first.`;
   }
   return askFirstNote(shown(hostPath), shown(asked.folder));
+}
+
+function isFolderOnDisk(hostPath: string): boolean {
+  try {
+    return statSync(hostPath).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -421,7 +430,7 @@ export function rulesFs({
       const refusal = ruleRefusal({
         asks,
         hostPath,
-        isDirectory: syscall === "mkdir",
+        isDirectory: syscall === "mkdir" ? true : undefined,
         op,
         rules,
         spell,

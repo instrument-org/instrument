@@ -3,6 +3,6 @@ import { type PreferencesService } from "@instrument-org/workspace/workspace-hos
 import { agentSettings } from "@/electron-main/lib/agent-settings";
 
 /** The agent's settings. */
-export function preferencesService(): PreferencesService {
+export function preferencesService(): Required<PreferencesService> {
   return { appSettings: agentSettings };
 }

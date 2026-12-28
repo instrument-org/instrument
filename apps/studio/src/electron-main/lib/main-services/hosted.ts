@@ -9,7 +9,7 @@ import {
  * The hosted limiter's leases, as one run's link holds them: the leases the
  * link left go once `closed` aborts.
  */
-export function hostedService(closed: AbortSignal): HostedService {
+export function hostedService(closed: AbortSignal): Required<HostedService> {
   return {
     hostedLimiter: hostedLeases(hostedLimiter, { closed }),
   };

@@ -15,7 +15,7 @@ import { claudeAccount, planSignIns } from "./plan-sign-ins";
  * sign-ins need of main, Claude Code's sign-ins, and what a web search
  * through the platform is sent with.
  */
-export function modelsService(): ModelsService {
+export function modelsService(): Required<ModelsService> {
   return {
     accountState: { read: readAccountState },
     claudeAccount,

@@ -7,7 +7,7 @@ import {
 } from "@/electron-main/lib/trash-journaled";
 
 /** Moving things to the Trash, and putting them back. */
-export function trashService(): TrashService {
+export function trashService(): Required<TrashService> {
   return {
     // oxlint-disable-next-line no-restricted-properties -- only chat records and work folders, which are in folders nothing syncs
     trashItem: (pathToTrash) => shell.trashItem(pathToTrash),

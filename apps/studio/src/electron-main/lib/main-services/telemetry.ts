@@ -7,7 +7,7 @@ import {
 import { reportUnseenError } from "@/electron-main/lib/report-unseen-error";
 
 /** Where the workspace reports its errors. */
-export function telemetryService(): TelemetryService {
+export function telemetryService(): Required<TelemetryService> {
   return {
     captureException: captureFor("workspace"),
     reportUnseenError: (error, about) => {

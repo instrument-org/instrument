@@ -10,7 +10,7 @@ import { windowCamera } from "@/electron-main/windows/window-camera";
  * them: the pages it still has opening, or blank, go once `closed` aborts
  * (`agentPages`).
  */
-export function tabHostService(closed: AbortSignal): TabHostService {
+export function tabHostService(closed: AbortSignal): Required<TabHostService> {
   return {
     guideStepOf,
     pages: agentPages(closed),

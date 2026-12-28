@@ -1,0 +1,45 @@
+import type { ApproximateLocation } from "../schemas/approximate-location";
+import type { AgentBookmarks } from "../schemas/bookmark-change";
+import type { BrowserSiteRead } from "../schemas/browser-site";
+import type { HistoryAction } from "./actions/schema";
+
+/** What the app knows of the person: their bookmarks, history, sites and location. */
+export interface PersonData {
+  /** The person's bookmarks, as `instrument bookmarks` reads and changes them. Absent where the app keeps none. */
+  bookmarks?: AgentBookmarks;
+  /**
+   * What the person did that the app's history and download list keep
+   * rather than the action log (`lib/actions/`): the pages they visited in
+   * their own tabs, the files they opened, in the app or in another app from
+   * it, and the files they downloaded. Those from
+   * `since` to `until`, both included, newest first and with one opened again
+   * within a minute kept once, the latest: `limit` of them, or all where there
+   * are fewer. Absent, there are none.
+   */
+  readPersonHistory?: (range: {
+    limit: number;
+    since: number;
+    until: number;
+  }) => Promise<HistoryAction[]>;
+  /**
+   * Every site the in-app browser has cookies, site data or visits for,
+   * read from its profile and history, which only the app can open: `window
+   * sites` lists them. Absent where no app is behind the workspace.
+   */
+  readBrowserSites?: () => Promise<BrowserSiteRead[]>;
+  /**
+   * The person's approximate location, from the platform's lookup of this
+   * computer's internet address, kept by the app for an hour and forgotten
+   * when the computer wakes from sleep: `instrument location` reads it, and
+   * only the agent of a chat allowed it hears it. Undefined when the lookup
+   * found nothing or failed; absent where no app is behind the workspace.
+   */
+  approximateLocation?: () => Promise<ApproximateLocation | undefined>;
+  /**
+   * Whether the in-app browser keeps anything for the sites of these
+   * addresses (a cookie, session ones included, Local Storage or IndexedDB),
+   * where any sign-in to them would be. Absent where no app is behind the
+   * workspace.
+   */
+  browserHasSiteData?: (addresses: readonly string[]) => Promise<boolean>;
+}

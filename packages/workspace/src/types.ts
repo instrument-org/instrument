@@ -1,57 +1,36 @@
-import type { Stats } from "node:fs";
-import { type ApproximateLocation } from "./schemas/approximate-location";
+import type { HostFiles } from "./lib/host-files";
+import type { HostedFeatures } from "./lib/hosted-features";
+import type { ModelAccess } from "./lib/model-access/model-access";
+import type { PersonData } from "./lib/person-data";
+import type { WorkspacePrinting } from "./lib/printing/workspace-printing";
+import type { PreferenceReads } from "./lib/settings/preference-reads";
+import type { TabHost } from "./lib/tab-host";
+import type { WorkspaceTrash } from "./lib/workspace-trash";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
-import {
-  type AIGatewayEnv,
-  type AIGatewayModelURI,
-  type AIGatewayProviderConfig,
-  type ClaudeAccountUsage,
-  type GetProviderConfigs,
-  type HostedLane,
-  type ImageModelCache,
-  type ModelCache,
-  type ModelRoutes,
-  type ModelRouteTable,
-  type VideoModelCache,
-} from "@instrument-org/ai-gateway";
+import { type HostedLane } from "@instrument-org/ai-gateway";
 import {
   type CaptureContext,
   type CaptureExceptionFunction,
-  type PlanSignInOpensIn,
 } from "@instrument-org/shared";
 
-import { type HistoryAction } from "./lib/actions/schema";
-import { type AppSettings } from "./lib/app-settings";
 import { type AppConnectionStore } from "./lib/apps/connection-record";
 import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 import { type SignInPages } from "./lib/apps/sign-in-pages";
 import { type StoredAppKey } from "./lib/apps/origin-bound";
-import { type FinderEntry } from "./lib/chat/finder-entries";
 import { type WindowPixels } from "./lib/pictures/masked-window";
 import { type Bitmap } from "./lib/pictures/png";
-import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./lib/page-lifetime";
 import { type WorkspacePlaces } from "./lib/workspace-places";
-import { type AgentBookmarks } from "./schemas/bookmark-change";
 import { type Refused } from "./schemas/refused";
-import { type BrowserSiteRead } from "./schemas/browser-site";
-import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";
-import { type SessionMessageDataPart } from "./schemas/session/message-data-part";
-import { type AbsolutePath } from "./schemas/paths";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   type VisitId,
 } from "./schemas/browser-target-id";
 import { StoreId } from "./schemas/store-id";
-import {
-  type PlatformSearchRequest,
-  type WebSearchClient,
-} from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
-import { type AgentTabs } from "./schemas/window-tab";
 
 /**
  * How wide a page lays out, in CSS pixels, at what zoom, and whose zoom it
@@ -357,6 +336,7 @@ export {
   type VisitId,
   VisitIdSchema,
 } from "./schemas/browser-target-id";
+import { type AbsolutePath } from "./schemas/paths";
 
 /**
  * What is kept about apps on this computer, outside every mount: the
@@ -366,6 +346,17 @@ export {
  * read fails where the file can't be read.
  */
 export interface WorkspaceAppsConfig {
+  /**
+   * How much each app is used, by slug, an AI's by its service's: the order
+   * the person's lists of apps are in. Absent where nothing measures it.
+   */
+  appUse?: () => Record<string, number>;
+  /**
+   * How macOS styles its apps' icons now, as one string to compare, which the
+   * address a Mac app's icon is drawn from names. Undefined off macOS, and
+   * absent where no window draws one.
+   */
+  macIconStyle?: () => string | undefined;
   connections: AppConnectionStore;
   /** Take away an app's keys, tokens and connection on this computer; `disconnectApp` says so. */
   forget: (slug: string) => Promise<void>;
@@ -504,341 +495,26 @@ export interface AccountPerson {
  */
 export type PersonChoice = "not read" | boolean;
 
-/** Claude Code's sign-ins as main read them, as far as an account check reads them. */
-interface ClaudeAccountsRead {
-  accounts: { id: string; kind: string; plan?: string }[];
-  /** `not-installed` while there is no Claude Code here. */
-  kind: string;
-}
-
 /**
  * What the workspace runs on: its places (`WorkspacePlaces`), and here what
  * acts or can change while it runs.
  */
-export interface WorkspaceConfig extends WorkspacePlaces {
-  apps: WorkspaceAppsConfig;
+export interface WorkspaceConfig
+  extends
+    HostFiles,
+    HostedFeatures,
+    ModelAccess,
+    PersonData,
+    PreferenceReads,
+    TabHost,
+    WorkspacePlaces,
+    WorkspaceTrash,
+    Pick<WorkspaceAppsConfig, "appUse" | "macIconStyle"> {
+  apps: Omit<WorkspaceAppsConfig, "appUse" | "macIconStyle">;
   browser: BrowserConfig;
   captureException: CaptureExceptionFunction;
-  /**
-   * How much each app is used, by slug, an AI's by its service's: the order
-   * the person's lists of apps are in. Absent where nothing measures it.
-   */
-  appUse?: () => Record<string, number>;
-  /**
-   * How macOS styles its apps' icons now, as one string to compare, which the
-   * address a Mac app's icon is drawn from names. Undefined off macOS, and
-   * absent where no window draws one.
-   */
-  macIconStyle?: () => string | undefined;
-  /** Opens pages for agents to work in with no tab in the window. Absent where the app keeps no tabs. */
-  pages?: AgentPages;
-  /**
-   * The pages agents opened to work in with no tab in the window
-   * (`pages.open`), which the app keeps as page tabs in no group, each its
-   * chat's, until its page goes or an ask gives it its tab (`tabs`): `list`
-   * reads them, oldest first. None outlives a relaunch. Absent where the
-   * app keeps no tabs.
-   */
-  tablessPages?: { list: () => readonly TablessPage[] };
-  /** The app's tabs, as an agent reads and changes them. Absent where the app keeps none. */
-  tabs?: AgentTabs;
-  /** The person's bookmarks, as `instrument bookmarks` reads and changes them. Absent where the app keeps none. */
-  bookmarks?: AgentBookmarks;
-  /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */
-  windowCamera?: WindowCamera;
-  /**
-   * What the system's file manager calls each drive at `roots` (`C:\`), by
-   * its root, for the Files sidebar's Locations: "Local Disk (C:)" on
-   * Windows. Answers within a moment with what it knows, so the sidebar never
-   * waits on the system; a root it does not name yet goes by its letter.
-   * Absent off Windows, where a disk is named by the folder it is mounted at.
-   */
-  driveNames?: (roots: string[]) => Promise<Record<string, string>>;
-  /** Desktop decoration after the default output folder exists. */
-  ensureOutputFolderIcon?: (folderPath: string) => Promise<void>;
-  /**
-   * What the Finder knows about a folder's entries beyond what `stat` says
-   * (packages, hidden extensions, hidden entries), for the file browser's
-   * listing. Absent off macOS and in builds without the Mac module.
-   */
-  finderEntries?: (folder: string) => Promise<FinderEntry[]>;
-  /**
-   * Where a Finder alias leads, for the file browser to follow one as it
-   * follows a symbolic link; undefined for a path that is not an alias.
-   * Absent off macOS and in builds without the Mac module.
-   */
-  resolveAlias?: (path: string) => Promise<string | undefined>;
-  /**
-   * Whether the person's own views of this computer keep a file or folder
-   * closed: the app's own data (each workspace's keys, sign-ins and browser
-   * profiles, its records), which the channel the viewers read files
-   * through refuses too. Files leaves such an entry out of a listing, and
-   * answers such a folder as refused by the app. Absent, nothing is.
-   */
-  isRefusedFile?: (hostPath: string) => Promise<boolean>;
-  /**
-   * Where macOS stands on the app reaching a Mac app: Calendar, Reminders,
-   * Contacts and Photos by their own privacy settings, any other app by
-   * whether it may be controlled. `request` raises the system's prompt when nobody has
-   * answered it, and waits for the answer. `automation` asks whether an app
-   * whose data has a setting of its own may be controlled (Photos' search).
-   * `unknown` where macOS can't say now (an app it only answers for while it
-   * runs); absent off macOS.
-   */
-  macAppAccess?: (
-    app: { bundleId: string; name: string },
-    options: { automation?: true; request: boolean },
-  ) => Promise<"allowed" | "denied" | "not-asked" | "unknown">;
-  /**
-   * Whether one of macOS's own permission prompts is on screen now, as the
-   * window list says: what a look the system holds is waiting on. Absent off
-   * macOS.
-   */
-  macosPromptOnScreen?: () => Promise<boolean>;
-  getAIProviderConfigs: GetProviderConfigs;
-  /**
-   * Every connection there is, the ones turned off in Settings too, for
-   * what turns one off or on. Absent, `getAIProviderConfigs` stands in.
-   */
-  allAIProviderConfigs?: () => AIGatewayProviderConfig.Type[];
-  /**
-   * The model a new chat starts on, as Settings › Default model has it: what
-   * a turn another computer asks of this one runs on when the ask names no
-   * model. Absent, such a turn has none.
-   */
-  defaultModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
-  /**
-   * The Instrument account's `state`, as the platform's billing status gives
-   * it: `read` asks the platform now (`signed-out` with no account, undefined
-   * with no answer in time), and `lastRead` answers what the last status
-   * read for this sign-in said, with the plan's tier, undefined before one.
-   * Absent, the account's state is never known.
-   */
-  accountState?: {
-    lastRead(): { state: string; tier: string } | undefined;
-    read(): Promise<string | undefined>;
-  };
-  /**
-   * The connections turned off in Settings, by id, which
-   * `getAIProviderConfigs` leaves out. Absent, none is.
-   */
-  disabledProviderConfigIds?: () => ReadonlySet<string>;
-  /**
-   * This computer's key files, which main seals with the system's keyring
-   * and the host reads and writes whole as JSON text, each by its name in
-   * the machine folder's `keys/`. `read` answers `none` for no file and
-   * `unreadable` for one that can't be unsealed, and fails for one it
-   * couldn't read, which the host then asks for again; `write` answers
-   * whether the file was written, which it isn't without a keyring, the
-   * file then left as it was. `canSave` says whether there is a keyring to
-   * seal with. Absent, nothing is kept across launches.
-   */
-  keyFiles?: {
-    canSave(): Promise<boolean>;
-    read(name: KeyFileName): Promise<KeyFileRead>;
-    write(name: KeyFileName, json: string): Promise<{ saved: boolean }>;
-  };
-  /**
-   * What a ChatGPT or Grok sign-in needs of main: the page opened where
-   * `opensIn` says, the app's window brought to the front after a sign-in
-   * in the person's own browser, the address ChatGPT's sign-in comes back
-   * to on main's sign-in callback server (started if it isn't), and the
-   * sign-in setup our platform serves now, as it answered (undefined when
-   * it can't be reached in time).
-   */
-  planSignIns?: {
-    chatGPTRedirectURI(): Promise<string>;
-    focusApp(): void;
-    openPage(page: {
-      opensIn: PlanSignInOpensIn;
-      provider: "chatgpt" | "grok";
-      url: string;
-    }): Promise<void>;
-    setup(provider: "chatgpt" | "grok"): Promise<unknown>;
-  };
-  /**
-   * Claude Code's sign-ins, which main reads by running it: `status` reads
-   * them again (`force` even when read moments ago), `statusKnown` settles
-   * once main's first read of them this launch has, whatever it found,
-   * `isRead` says whether every sign-in has been read, before which an
-   * account with no connection may be signed in all the same, and `usage`
-   * reads an account's usage windows, null when it can't.
-   */
-  claudeAccount?: {
-    isRead(): boolean;
-    status(options: { force?: boolean }): Promise<ClaudeAccountsRead>;
-    statusKnown(): Promise<void>;
-    usage(accountId: string): Promise<ClaudeAccountUsage | null>;
-  };
-  /**
-   * The image model every chat makes images with, as Settings › Image model
-   * has it: a model on one connection. With none set, it sets the one
-   * `firstImageModelURI` picks from the connections that make images, and
-   * answers undefined only when none does (`mediaModelURIForUse`). Absent,
-   * that pick is used and set nowhere.
-   */
-  imageModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
-  /**
-   * Each connection's image models as last listed, for a list that can't be
-   * read now (OpenRouter's catalog offline). Absent, such a model is tried
-   * with no settings.
-   */
-  imageModelCache?: ImageModelCache;
-  /**
-   * The video model every chat makes videos with, as Settings › Video model
-   * has it, set and picked as `imageModelURI` is.
-   */
-  videoModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
-  /** Each connection's video models as last listed, as `imageModelCache`. */
-  videoModelCache?: VideoModelCache;
-  /**
-   * Whether the Instrument account's plan would run one of its hosted
-   * features now, as the platform last said: false while the free
-   * allowance is spent or the plan leaves it out, so the workspace asks
-   * nothing of the platform that it would refuse. Absent, or undefined for
-   * a feature not yet heard about, the feature is taken as available.
-   */
-  isHostedFeatureAvailable?: (feature: "decisions") => boolean | undefined;
-  /**
-   * Whether a search from a model on the person's own provider goes through
-   * the platform's search first: true only while signed in, the platform's
-   * switch for it is on, and its plan would run search, as it last said.
-   * Absent or false, such a model searches through its provider.
-   */
-  isPlatformSearchForEveryModel?: () => boolean;
-  /**
-   * Whether one of the app's Developer flags is on now, read when a session
-   * writes its skill catalog and when a skill loads (`skill-features.ts`),
-   * and for tasks on the person's other computers (`computers.ts`). Absent,
-   * every flag is off.
-   */
-  isFeatureOn?: (feature: SkillFeature | "other_computers") => boolean;
-  /** The app's own settings, which `instrument settings` reads and sets beside the workspace's. Absent where no app is behind the workspace. */
-  appSettings?: AppSettings;
-  /**
-   * Whether the person lets the agent offer to send the team a problem it
-   * found in the app (`offer_feedback`). Absent, it may not.
-   */
-  mayOfferFeedback?: () => PersonChoice;
-  /**
-   * Whether the person lets the chat's agent hear what they did in the app
-   * (`lib/actions/`): the note on each message they type and
-   * `instrument activity`. Absent, it was not read.
-   */
-  mayShareActions?: () => PersonChoice;
-  /**
-   * Whether the person keeps a history in the app: off, nothing they do
-   * goes into the action log and no AI request into the activity log, as
-   * the app's own history stops taking their pages and files. Absent, none
-   * is kept.
-   */
-  mayKeepHistory?: () => PersonChoice;
-  /**
-   * What the person did that the app's history and download list keep
-   * rather than the action log (`lib/actions/`): the pages they visited in
-   * their own tabs, the files they opened, in the app or in another app from
-   * it, and the files they downloaded. Those from
-   * `since` to `until`, both included, newest first and with one opened again
-   * within a minute kept once, the latest: `limit` of them, or all where there
-   * are fewer. Absent, there are none.
-   */
-  readPersonHistory?: (range: {
-    limit: number;
-    since: number;
-    until: number;
-  }) => Promise<HistoryAction[]>;
-  /**
-   * Every site the in-app browser has cookies, site data or visits for,
-   * read from its profile and history, which only the app can open: `window
-   * sites` lists them. Absent where no app is behind the workspace.
-   */
-  readBrowserSites?: () => Promise<BrowserSiteRead[]>;
-  /**
-   * The person's approximate location, from the platform's lookup of this
-   * computer's internet address, kept by the app for an hour and forgotten
-   * when the computer wakes from sleep: `instrument location` reads it, and
-   * only the agent of a chat allowed it hears it. Undefined when the lookup
-   * found nothing or failed; absent where no app is behind the workspace.
-   */
-  approximateLocation?: () => Promise<ApproximateLocation | undefined>;
-  /**
-   * Whether the in-app browser keeps anything for the sites of these
-   * addresses (a cookie, session ones included, Local Storage or IndexedDB),
-   * where any sign-in to them would be. Absent where no app is behind the
-   * workspace.
-   */
-  browserHasSiteData?: (addresses: readonly string[]) => Promise<boolean>;
-  /**
-   * What the `printers` commands need of the app: Chromium to turn a page
-   * into the PDF it prints, and on Windows to print a page. Absent where no
-   * app is behind the workspace.
-   */
-  printing?: {
-    /**
-     * A page as the PDF Chromium prints from it: its CSS page size, no
-     * margins of Chromium's own. `leftOut` names the files it asked for that
-     * are not among `files`.
-     */
-    pdfOfPage: (
-      hostPath: string,
-      files: PageFiles,
-    ) => Promise<{ leftOut: string[]; pdf: Uint8Array }>;
-    /**
-     * Prints an HTML page on Windows with no dialog, through Chromium, each
-     * page laid on the paper at its size (`paper` in points), resolving once
-     * Windows has the job. With any file it asked for in `leftOut`, nothing
-     * went to the printer.
-     */
-    printSilently: (job: {
-      copies: number;
-      file: string;
-      files: PageFiles;
-      /** Which pages, as 1, 1-3 or 1,3-4; all when absent. */
-      pages?: string;
-      paper?: { height: number; width: number };
-      printer: string;
-      sides?: "long" | "one" | "short";
-    }) => Promise<{ leftOut: string[] }>;
-  };
-  /**
-   * Who is signed in, for the agents to know whose work it is: the account's
-   * email and, when the account gives one, name, or undefined while nobody is. Read when a session's
-   * context is built rather than at boot, since a sign-in comes and goes;
-   * absent altogether where there is no account to read (scripts, evals).
-   */
-  getUser?: () => Promise<undefined | { email: string; name?: string }>;
-  /**
-   * Replace a provider config's credential if it has already expired,
-   * resolving once the replacement is in or the wait gave up. The model proxy
-   * awaits it for the config a request names before reading the configs, so
-   * a request made before a refresh timer fires (just after launch or a wake)
-   * carries a credential the provider accepts. Absent where no credential
-   * expires.
-   */
-  refreshExpiredCredentials?: AIGatewayEnv["Variables"]["refreshExpiredCredentials"];
-  /**
-   * Replace a provider config's credential the provider refused with a 401;
-   * the model proxy sends the request once more when it answers true. Absent
-   * where no credential can be replaced.
-   */
-  replaceRefusedCredential?: AIGatewayEnv["Variables"]["replaceRefusedCredential"];
-  modelCache: ModelCache;
-  /**
-   * The connection this computer settled on for each model a chat names
-   * through another computer's connection (`routeModel`). Absent, a model
-   * is still routed, just worked out afresh each time.
-   */
-  modelRoutes?: ModelRoutes;
-  /**
-   * Where `modelRoutes` are kept between runs: the workspace's
-   * `state.json` in its machine folder, which main writes with the rest of
-   * that file. `read` answers them all, read once a run; `remember` keeps
-   * one more.
-   */
-  storedModelRoutes?: {
-    read(): Promise<ModelRouteTable>;
-    remember(key: string, providerConfigId: string): void;
-  };
+  /** Absent where no app is behind the workspace. */
+  printing?: WorkspacePrinting;
   /**
    * Whether the person chose to let native commands run with no sandbox on
    * this computer, where none can be made or none starts. Without it such a
@@ -846,28 +522,6 @@ export interface WorkspaceConfig extends WorkspacePlaces {
    * any time; the bash worker is sent the answer with the command.
    */
   programsWithoutSandbox?: () => PersonChoice;
-  /**
-   * The guide step a draft's request was written by, read as a message
-   * from that draft is written, for the note on it (`data-guideStep`).
-   * Undefined for a draft no guide wrote into, and for one whose words no
-   * longer open with the guide's quote.
-   */
-  guideStepOf?: (sent: {
-    draftId: string;
-    prompt: string;
-  }) => Promise<SessionMessageDataPart.GuideStepDataPart | undefined>;
-  /**
-   * Paces the model proxy's requests to our own platform under what it
-   * admits at once and a minute, shared with the app's other hosted calls
-   * (`HostedLimiter`), by lease.
-   */
-  hostedLimiter?: HostedLeases;
-  /**
-   * What a web search through the platform is sent with, asked for each
-   * search (`platformWebSearch`); undefined while no one is signed in to
-   * Instrument.
-   */
-  platformSearchRequest?: () => Promise<PlatformSearchRequest | undefined>;
   /**
    * Told of an error as bad as a crash that the person has no sign of.
    * `shown` is what the app says of it to them, which can name a chat and is
@@ -888,33 +542,6 @@ export interface WorkspaceConfig extends WorkspacePlaces {
       };
     },
   ) => void;
-  /**
-   * Asks the service syncing a folder to download a file it keeps by name
-   * only, without reading it, and answers once asked. Absent, nothing asks.
-   */
-  requestDownload?: (file: string) => Promise<void>;
-  /**
-   * The cloud service syncing the folder a path is in (`cloudServiceOf` on
-   * this computer), which `filePresence` asks to tell a file not delivered
-   * yet from one that is gone. Absent, no folder is taken for a synced one.
-   */
-  cloudServiceOf?: (file: string) => CloudService | undefined;
-  /**
-   * Whether a file is on this computer by name only, read from its own flag
-   * (macOS's `SF_DATALESS`) without downloading it, given the stats a look
-   * just read. Absent, its block count alone tells (`keptByNameOnly`).
-   */
-  isDataless?: (file: string, stats: Stats) => boolean;
-  trashItem: (path: AbsolutePath) => Promise<void>;
-  /**
-   * Moves a thing to the Trash where Undo can put it back, answering the id
-   * `putBackFromTrash` takes, or null when it can't come back. Absent,
-   * things go by `trashItem`, with no way back.
-   */
-  trashItemUndoably?: (path: AbsolutePath) => Promise<null | string>;
-  /** Puts back what `trashItemUndoably` moved, by its id; throws with why it can't. */
-  putBackFromTrash?: (id: string) => Promise<void>;
-  webSearch: WebSearchClient;
 }
 export type KnownFolder =
   | "desktop"

@@ -1,4 +1,5 @@
 import { type PersonData } from "../lib/person-data";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { type WorkspaceAppsConfig } from "../types";
 import { TOOL_NAMES } from "./name";
 import { type ToolResultPart } from "ai";
@@ -191,6 +192,7 @@ const connectAppCapability = defineCapability({
               slugs.slice(0, index).some((each) => splitWay(each).app === app),
             chatId,
             personData: services.personData,
+            preferences: services.preferences,
             seenSignedIn: signedIn.has(siteOf(slug)),
             signal,
             visited,
@@ -265,6 +267,7 @@ async function askFor(
     beside,
     chatId,
     personData,
+    preferences,
     seenSignedIn,
     signal,
     visited,
@@ -274,6 +277,7 @@ async function askFor(
     /** The chat asking. */
     chatId: ChatId;
     personData: Pick<PersonData, "browserHasSiteData">;
+    preferences: Pick<PreferenceReads, "mayOfferFeedback">;
     /** Whether the agent saw the app's site load signed in. */
     seenSignedIn: boolean;
     /** The call's own, aborted when it is stopped. */
@@ -386,7 +390,9 @@ async function askFor(
         seen: true,
         slug,
         state: "connected",
-        ...((await maySuggestApp(loaded.value)) && { suggest: true }),
+        ...((await maySuggestApp(preferences, loaded.value)) && {
+          suggest: true,
+        }),
       };
     }
   }

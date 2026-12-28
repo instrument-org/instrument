@@ -11,7 +11,6 @@ import {
   unnamedToAsk,
 } from "./service-siblings";
 import { loadApp } from "./store";
-import { maySuggestApp } from "./suggestion";
 import { signsInDirectly, webInsteadUrl } from "./site";
 
 type AppEventPayload = Omit<
@@ -133,12 +132,6 @@ export async function appEventOf(
     ...(signedInFrom === undefined ? {} : { signedInFrom }),
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     slug,
-    ...(happened.event === "connected" &&
-    happened.plan === undefined &&
-    app !== undefined &&
-    (await maySuggestApp(app))
-      ? { suggest: true as const }
-      : {}),
     ...(unnamedSiblings.length === 0 ? {} : { unnamedSiblings }),
     // A web app is worked on its own site, which the chat is told.
     ...(manifest?.type === "web" ? { web: manifest.url } : {}),

@@ -36,7 +36,6 @@
         "src/lib/apps/git-sign-in.test.ts": 4,
         "src/lib/apps/mac-app.test.ts": 4,
         "src/lib/apps/scripted-app.test.ts": 4,
-        "src/lib/apps/suggestion.ts": 1,
         "src/lib/apps/x-site.ts": 1,
         "src/lib/bin-programs.test.ts": 6,
         "src/lib/capabilities/activity.test.ts": 4,
@@ -183,9 +182,7 @@
         "src/tools/connect-app.test.ts": 2,
         "src/tools/generate-image.ts": 1,
         "src/tools/generate-video.ts": 1,
-        "src/tools/load-skill.test.ts": 2,
-        "src/tools/offer-feedback.test.ts": 8,
-        "src/tools/offer-feedback.ts": 1
+        "src/tools/load-skill.test.ts": 2
       }
     ]
   },

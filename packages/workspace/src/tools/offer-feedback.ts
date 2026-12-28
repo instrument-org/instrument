@@ -17,7 +17,7 @@ import { siteOf } from "../lib/apps/same-site";
 import { loadApp } from "../lib/apps/store";
 import { maySuggestApp, suggestableSite } from "../lib/apps/suggestion";
 import { getCurrentDate } from "../lib/get-current-date";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import {
   type BrowserScreenshot,
   BrowserScreenshotSchema,
@@ -151,7 +151,7 @@ const offerFeedbackCapability = defineCapability({
               });
             }
           }
-          const suggestion = await suggest(services.apps, input.apps, {
+          const suggestion = await suggest(services, input.apps, {
             asked,
           });
           if (suggestion !== undefined) {
@@ -177,7 +177,7 @@ const offerFeedbackCapability = defineCapability({
         const now = getCurrentDate();
         const refusal = feedbackOfferRefusal({
           last: await lastFeedbackOffer(),
-          mayOffer: getWorkspaceConfig().mayOfferFeedback?.() === true,
+          mayOffer: services.preferences.mayOfferFeedback?.() === true,
           now,
         });
         if (refusal) {
@@ -280,7 +280,13 @@ export function offeredIn(messages: readonly SessionMessage.WithParts[]) {
  * didn't ask.
  */
 async function suggest(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
+  {
+    apps,
+    preferences,
+  }: {
+    apps: Pick<WorkspaceAppsConfig, "connections">;
+    preferences: Pick<PreferenceReads, "mayOfferFeedback">;
+  },
   slugs: readonly string[],
   { asked }: { asked: boolean },
 ): Promise<
@@ -297,7 +303,7 @@ async function suggest(
     if (
       host === undefined ||
       !isConnected(await apps.connections.get(slug), manifestHash) ||
-      (!asked && !(await maySuggestApp(loaded.value)))
+      (!asked && !(await maySuggestApp(preferences, loaded.value)))
     ) {
       continue;
     }

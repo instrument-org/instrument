@@ -15,21 +15,25 @@ import {
   lastFeedbackOffer,
   recordFeedbackOffer,
 } from "../lib/feedback-offers";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { runTool } from "../test/helpers/run-tool";
 import { OfferFeedback, offeredIn } from "./offer-feedback";
 
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let preferences: PreferenceReads = PERSON_ALLOWS;
 const services = () =>
-  createMockServices({ ...NO_APP, apps, workspace: recordingWorkspace() });
+  createMockServices({
+    ...NO_APP,
+    apps,
+    preferences,
+    workspace: recordingWorkspace(),
+  });
 
 const role = vi.hoisted(() => ({ current: "chat" as "chat" | "task" }));
 vi.mock(import("../lib/chat/children"), async (importOriginal) => ({
@@ -43,7 +47,7 @@ const NOW = new Date("2026-10-27T15:00:00Z");
 
 beforeEach(async () => {
   role.current = "chat";
-  setWorkspaceConfig({ ...getWorkspaceConfig(), mayOfferFeedback: () => true });
+  preferences = PERSON_ALLOWS;
   // The last offer is kept for the workspace on this computer, across tests.
   await recordFeedbackOffer(new Date(0));
 });
@@ -87,10 +91,7 @@ describe("offer_feedback", () => {
   });
 
   it("shows nothing once the person turned offers off", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      mayOfferFeedback: () => false,
-    });
+    preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
     expect(await offer()).toEqual({ offered: false, reason: "off" });
   });
 
@@ -107,10 +108,7 @@ describe("offer_feedback", () => {
     });
 
     it("shows the card every time, past every limit, and counts toward none", async () => {
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        mayOfferFeedback: () => false,
-      });
+      preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
       const last = new Date();
       await recordFeedbackOffer(last);
       vi.spyOn(ChatReads, "history").mockReturnValue(
@@ -244,10 +242,7 @@ describe("offer_feedback", () => {
       ).toEqual(none);
       expect(await offer({ apps: ["never-set-up"] })).toEqual(none);
       const used = [await connectedApp()];
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
-        mayOfferFeedback: () => false,
-      });
+      preferences = { ...PERSON_ALLOWS, mayOfferFeedback: () => false };
       expect(await offer({ apps: used })).toEqual(none);
     });
 

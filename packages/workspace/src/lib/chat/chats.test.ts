@@ -1704,7 +1704,11 @@ describe("listChats", () => {
       await chatFor(sessionId),
       partId,
       { event: "connected", name: "Reminders", slug: "apple-reminders" },
-      createMockServices({ apps, workspace: {} as Workspace }),
+      createMockServices({
+        apps,
+        preferences: {},
+        workspace: {} as Workspace,
+      }),
     );
     expect((await listChats(workspace))[0]?.status).toBe("idle");
 

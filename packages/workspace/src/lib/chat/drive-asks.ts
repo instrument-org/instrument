@@ -25,6 +25,7 @@ import { recordAction } from "../actions/log";
 import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
+import { withSuggestion } from "../apps/suggestion";
 import { isSameRow, rowAsk } from "../apps/card-row";
 import { recordConnection, recordHostsAnswered } from "../apps/connection";
 import { signInProgress } from "../apps/sign-in-group";
@@ -1110,7 +1111,7 @@ export async function refreshSignIn(
   services: WorkspaceServices,
   { quiet = false }: { quiet?: boolean } = {},
 ): Promise<boolean> {
-  const { apps } = services;
+  const { apps, preferences } = services;
 
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId && ask.device === thisDevice(),
@@ -1169,17 +1170,17 @@ export async function refreshSignIn(
   const others = progress.filter(
     (app) => answer === undefined || !isSameRow(app, answer),
   );
-  const events = [
-    ...(answer ? [answer] : []),
-    ...(await Promise.all(
-      others.map((app) => {
+  const events = await Promise.all(
+    [
+      ...(answer ? [answer] : []),
+      ...others.map((app) => {
         const { slug, ...told } = rowAsk(app);
         return app.standing === "connected"
           ? connectedEvent(apps, slug, ask.askedAt, told)
           : appEventOf(apps, slug, { event: "declined", ...told });
       }),
-    )),
-  ];
+    ].map(async (told) => withSuggestion(preferences, await told)),
+  );
   return write(chatId, ask.id, ({ ask: now }) =>
     now.kind === "sign-in" && now.stage.is !== "closed"
       ? {

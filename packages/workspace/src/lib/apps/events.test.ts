@@ -30,10 +30,14 @@ import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { writeApp } from "./store";
+import { type PreferenceReads } from "../settings/preference-reads";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+
+let preferences: PreferenceReads = PERSON_ALLOWS;
 
 const workspace = recordingWorkspace();
 
@@ -62,6 +66,9 @@ beforeAll(() => {
     createMockServices({
       get apps() {
         return apps;
+      },
+      get preferences() {
+        return preferences;
       },
       workspace,
     }),
@@ -271,6 +278,7 @@ function wakes() {
 
 describe("a card asking for several apps", () => {
   beforeEach(() => {
+    preferences = PERSON_ALLOWS;
     woken.mockClear();
   });
 
@@ -309,6 +317,35 @@ describe("a card asking for several apps", () => {
       },
     ]);
     expect(await openAsks(chatId)).toEqual([]);
+  });
+
+  it("says of an app the directory leaves out that the chat may suggest it, while offers are on", async () => {
+    const suggested = () =>
+      woken.mock.calls.flatMap(([events]) =>
+        (events as { slug: string; suggest?: true }[])
+          .filter(({ suggest }) => suggest)
+          .map(({ slug }) => slug),
+      );
+    const connectAll = async () => {
+      await chatWithCard({
+        apps: [
+          ["seedbank", "Seedbank"],
+          ["drive", "Google Drive"],
+          ["kiln", "Kiln Club"],
+        ],
+      });
+      for (const slug of ["seedbank", "drive", "kiln"]) {
+        await answerRow(slug, "connected");
+      }
+      await vi.waitFor(() => expect(woken).toHaveBeenCalled());
+    };
+    await connectAll();
+    expect(suggested()).toEqual(["kiln", "seedbank"]);
+
+    woken.mockClear();
+    preferences = { mayOfferFeedback: () => false };
+    await connectAll();
+    expect(suggested()).toEqual([]);
   });
 
   it("wakes once when Skip the rest declines several apps at once", async () => {
@@ -535,7 +572,10 @@ describe("Not now from another computer", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, createMockServices({ apps, workspace }));
+    await driveAsks(
+      chatId,
+      createMockServices({ apps, preferences, workspace }),
+    );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     expect((await apps.connections.get("docs"))?.status).toBe("declined");
@@ -592,7 +632,10 @@ describe("Not now from another computer", () => {
     });
 
     try {
-      await driveAsks(chatId, createMockServices({ apps, workspace }));
+      await driveAsks(
+        chatId,
+        createMockServices({ apps, preferences, workspace }),
+      );
       await new Promise((resolve) => setTimeout(resolve, 40));
     } finally {
       stop();
@@ -613,7 +656,7 @@ describe("a launch after a sign-in finished as the app quit", () => {
     // Saved as connected, with the app gone before its event went out.
     await setStatus("linear", "connected");
 
-    await driveOwedAsks(createMockServices({ apps, workspace }));
+    await driveOwedAsks(createMockServices({ apps, preferences, workspace }));
 
     expect(await openAsks(chatId)).toEqual([]);
     expect(
@@ -739,7 +782,10 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, createMockServices({ apps, workspace }));
+    await driveAsks(
+      chatId,
+      createMockServices({ apps, preferences, workspace }),
+    );
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     expect((await apps.connections.get("x"))?.status).toBe("connected");
@@ -852,7 +898,10 @@ describe("a card's row asking for an app's saved key to go further", () => {
     // News of the app itself is no answer to the row.
     await say("failed");
     await say("connected");
-    await driveAsks(chatId, createMockServices({ apps, workspace }));
+    await driveAsks(
+      chatId,
+      createMockServices({ apps, preferences, workspace }),
+    );
     expect(await asked(chatId)).toEqual([UPLOADS]);
 
     await say("declined", [UPLOADS]);
@@ -892,7 +941,10 @@ describe("a card's row asking for an app's saved key to go further", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, createMockServices({ apps, workspace }));
+    await driveAsks(
+      chatId,
+      createMockServices({ apps, preferences, workspace }),
+    );
 
     await vi.waitFor(() => {
       expect(told(chatId)).toEqual([
@@ -917,7 +969,10 @@ describe("a card's row asking for an app's saved key to go further", () => {
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
     });
-    await driveAsks(chatId, createMockServices({ apps, workspace }));
+    await driveAsks(
+      chatId,
+      createMockServices({ apps, preferences, workspace }),
+    );
     expect(told(chatId)).toEqual([]);
   });
 
@@ -1008,7 +1063,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     const { chatId } = await chatAskingFor(UPLOADS);
     allow(UPLOADS);
 
-    await driveOwedAsks(createMockServices({ apps, workspace }));
+    await driveOwedAsks(createMockServices({ apps, preferences, workspace }));
 
     expect(await asked(chatId)).toEqual([]);
     expect(told(chatId)).toEqual([

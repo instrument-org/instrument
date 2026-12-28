@@ -336,7 +336,7 @@ describe("the caret around a quoted path", () => {
     const ref = await pasted();
 
     await userEvent.keyboard("{ArrowLeft}x");
-    expect(ref.current?.getValue()).toBe(`x${QUOTED}`);
+    expect(ref.current?.getValue()).toBe(`x ${QUOTED}`);
   });
 
   it("crosses the path in one press of the Right arrow", async () => {
@@ -375,7 +375,7 @@ describe("the caret around a quoted path", () => {
 
   it.each([
     ["its end", 0.9, `${QUOTED}x dude`],
-    ["its start", 0.1, `x${QUOTED} dude`],
+    ["its start", 0.1, `x ${QUOTED} dude`],
   ])(
     "types beside the path after a click near %s",
     async (_name, at, value) => {

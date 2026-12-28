@@ -1,4 +1,5 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { LINK_LABEL } from "@instrument-org/shared/link-label";
 
 /** One link found in a line of text somebody typed, and the text around it. */
 export type LinkTextSegment =
@@ -8,11 +9,11 @@ export type LinkTextSegment =
 // A Markdown inline link whose destination is a page, an address, or a thing
 // inside the app by its own scheme, which is what "Copy Link" on a chat or a
 // task puts on the clipboard. The label may not cross a line or hold a
-// bracket, and the destination may hold one level of balanced parentheses,
+// bracket it does not close, and the destination may hold one level of balanced parentheses,
 // which is what a URL ending in one needs. A label has to open with something
 // to read: `[](…)` is a typo, and there is nothing there to click.
 const MARKDOWN_LINK = new RegExp(
-  String.raw`\[([^\s\]][^\]\n]*)\]\(((?:https?://|mailto:|${APP_NAME_SLUG}://)(?:[^\s()]|\([^\s()]*\))+)\)`,
+  String.raw`\[((?!\s)${LINK_LABEL})\]\(((?:https?://|mailto:|${APP_NAME_SLUG}://)(?:[^\s()]|\([^\s()]*\))+)\)`,
   "gu",
 );
 

@@ -126,6 +126,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Task file links resolve at render time, once per link](task-file-links-resolve-at-render-time.md): resolved 2026-08-06.
 - [The task list ordered itself by a file mtime, so reading a task counted as changing it](task-list-order-followed-file-mtimes.md): fixed 2026-08-11.
 - [The test suites spend most of their time re-evaluating module graphs, not running tests](test-suite-module-evaluation-cost.md): all four fixes below have landed, the last of them enforced by a lint rule.
+- [A texted code is offered over an empty prompt box on macOS](texted-codes-are-offered-over-the-prompt-box.md): open, left as it is on purpose.
 - [The chat folder the agent cannot write to](the-chat-folder-the-agent-cannot-write-to.md): settled.
 - [The child task prompt contradicts its brief](the-child-task-prompt-contradicts-its-brief.md): resolved 2026-09-10, on both sides;
 - [The full gate flakes on a busy machine, one different test each time](the-full-gate-flakes-on-a-busy-machine.md): open, and not worth a fix in the suites.

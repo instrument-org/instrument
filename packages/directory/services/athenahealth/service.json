@@ -1,0 +1,21 @@
+{
+  "slug": "athenahealth",
+  "name": "athenahealth",
+  "tagline": "Results, visits, and messages.",
+  "benefit": "see test results, visits and messages from your doctors",
+  "description": "athenaPatient, the patient portal of practices on athenahealth: appointments, messages, and test results. Reached on the web: the user signs in to patient.athenahealth.com in Instrument's browser.",
+  "domain": "athenahealth.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://patient.athenahealth.com",
+  "signIn": "https://patient.athenahealth.com/login",
+  "addresses": ["https://*.portal.athenahealth.com"],
+  "category": "health",
+  "aliases": ["athenapatient"],
+  "tier": "listed",
+  "rank": 62,
+  "examples": [
+    "What do my latest test results say?",
+    "When is my next appointment?"
+  ]
+}

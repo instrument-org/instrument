@@ -1,0 +1,17 @@
+{
+  "slug": "my-health-record",
+  "name": "My Health Record",
+  "tagline": "Labs, medications, and messages.",
+  "benefit": "see your labs, medications and messages",
+  "description": "The patient portal of practices on Greenway Health: lab results, vitals, medications, immunizations, messages, appointment requests, forms, and bills. Reached on the web: the user signs in to myhealthrecord.com in Instrument's browser.",
+  "domain": "myhealthrecord.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.myhealthrecord.com",
+  "signIn": "https://www.myhealthrecord.com/Portal/SSO",
+  "category": "health",
+  "aliases": ["myhealthrecord", "greenway"],
+  "tier": "listed",
+  "rank": 64,
+  "examples": ["What do my latest labs say?", "Which medications are on file?"]
+}

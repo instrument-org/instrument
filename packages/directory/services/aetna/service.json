@@ -1,0 +1,21 @@
+{
+  "slug": "aetna",
+  "name": "Aetna",
+  "tagline": "Claims, coverage, and ID cards.",
+  "benefit": "check your claims, coverage and costs",
+  "description": "Aetna's member account: claims, coverage and benefits, ID cards, cost comparisons, pharmacy benefits, and past statements. Reached on the web: the user signs in to health.aetna.com in Instrument's browser.",
+  "domain": "aetna.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.aetna.com",
+  "signIn": "https://health.aetna.com/login",
+  "category": "health",
+  "aliases": ["aetna health"],
+  "tier": "listed",
+  "rank": 28,
+  "examples": [
+    "What do I owe on recent claims?",
+    "What does my plan cover?",
+    "How close am I to my deductible?"
+  ]
+}

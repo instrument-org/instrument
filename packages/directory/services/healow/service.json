@@ -1,0 +1,17 @@
+{
+  "slug": "healow",
+  "name": "healow",
+  "tagline": "Records, labs, and messages.",
+  "benefit": "see your records, labs and messages",
+  "description": "The patient portal of practices on eClinicalWorks: medical records, labs, messages, refill requests, forms, and appointments, as the practice has them. Reached on the web: the user finds their practice by its code, phone number or name on healow.com and signs in there in Instrument's browser.",
+  "domain": "healow.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://healow.com",
+  "signIn": "https://healow.com/apps/jsp/webview/signIn.jsp",
+  "category": "health",
+  "aliases": ["eclinicalworks"],
+  "tier": "listed",
+  "rank": 60,
+  "examples": ["What do my latest labs say?", "When is my next appointment?"]
+}

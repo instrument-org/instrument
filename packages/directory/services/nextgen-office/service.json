@@ -1,0 +1,16 @@
+{
+  "slug": "nextgen-office",
+  "name": "NextGen Office",
+  "tagline": "Visit summaries, labs, and messages.",
+  "benefit": "see visit summaries, labs and messages",
+  "description": "YourHealthFile, the patient portal of small practices on NextGen Office: clinical summaries, medications, allergies, lab results, forms, and messages. Reached on the web: the user signs in to yourhealthfile.com in Instrument's browser.",
+  "domain": "yourhealthfile.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.yourhealthfile.com",
+  "signIn": "https://www.yourhealthfile.com/portal/login.jsp",
+  "category": "health",
+  "aliases": ["yourhealthfile", "your health file"],
+  "tier": "listed",
+  "examples": ["What do my latest labs say?", "Which medications are on file?"]
+}

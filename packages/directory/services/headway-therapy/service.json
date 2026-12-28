@@ -1,0 +1,14 @@
+{
+  "slug": "headway-therapy",
+  "name": "Headway Therapy",
+  "tagline": "Therapy sessions and messages.",
+  "benefit": "see your therapy sessions",
+  "description": "Headway's account for therapy and psychiatry covered by insurance: sessions, messages, assessments, and billing. Not the book-summary app Headway. Reached on the web: the user signs in to headway.co in Instrument's browser.",
+  "domain": "headway.co",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://headway.co",
+  "category": "health",
+  "tier": "listed",
+  "examples": ["When is my next session?", "What will my next session cost?"]
+}

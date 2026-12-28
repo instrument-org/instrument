@@ -1,0 +1,19 @@
+{
+  "slug": "express-scripts",
+  "name": "Express Scripts",
+  "tagline": "Refills, orders, and drug prices.",
+  "benefit": "check refills and home delivery orders",
+  "description": "Express Scripts's pharmacy benefit account: prescriptions and refills, home delivery orders, medicine prices, and bills. Reached on the web: the user signs in to express-scripts.com in Instrument's browser.",
+  "domain": "express-scripts.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.express-scripts.com",
+  "signIn": "https://www.express-scripts.com/login",
+  "category": "health",
+  "tier": "listed",
+  "rank": 40,
+  "examples": [
+    "Which prescriptions can I refill?",
+    "Where is my medicine order?"
+  ]
+}

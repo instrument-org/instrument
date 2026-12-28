@@ -1,0 +1,21 @@
+{
+  "slug": "va",
+  "name": "VA",
+  "tagline": "Veterans health care and benefits.",
+  "benefit": "see your VA appointments, prescriptions and records",
+  "description": "The US Department of Veterans Affairs account, which has My HealtheVet's health records: prescriptions, appointments, messages with the care team, medical records and lab results, travel claims, and benefit claims. Reached on the web: the user signs in to va.gov in Instrument's browser.",
+  "domain": "va.gov",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.va.gov",
+  "signIn": "https://www.va.gov/health-care/manage-health/",
+  "category": "health",
+  "aliases": ["va.gov", "my healthevet", "veterans affairs"],
+  "tier": "listed",
+  "rank": 52,
+  "examples": [
+    "When is my next VA appointment?",
+    "Which prescriptions can I refill?",
+    "What do my latest lab results say?"
+  ]
+}

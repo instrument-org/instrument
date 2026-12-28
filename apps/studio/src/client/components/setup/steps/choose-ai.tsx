@@ -1,4 +1,3 @@
-import { displayLocale } from "@/client/lib/display-locale";
 import { AddProviderFields } from "@/client/components/add-provider/fields";
 import {
   ProviderList,
@@ -67,6 +66,7 @@ import { FcGoogle } from "react-icons/fc";
 
 import { noteConnection } from "../last-connection";
 import { BrandTile } from "../kit/brand-tile";
+import { InvitePage } from "../kit/invite-page";
 import { SetupPageSwitch } from "../kit/setup-page-switch";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { SetupWebsiteWait } from "../kit/setup-website-wait";
@@ -501,40 +501,6 @@ function ChoicesPage({
         </>
       )}
     </SetupPage>
-  );
-}
-
-/**
- * The welcome after a sign-in that claimed an invite: who it's from, what it
- * gave, and when that ends. Continue goes on with setup.
- */
-function InvitePage({
-  invite,
-  onContinue,
-}: {
-  invite: ClaimedInvite;
-  onContinue: () => void;
-}) {
-  const { endsAt, from, name, shownAs } = invite;
-  const gift = shownAs
-    ? `${shownAs.months === 1 ? "a month" : `${shownAs.months} months`} of ${shownAs.plan.charAt(0).toUpperCase()}${shownAs.plan.slice(1)}`
-    : "a free trial";
-  const ends = new Date(endsAt).toLocaleDateString(displayLocale, {
-    day: "numeric",
-    month: "long",
-  });
-  return (
-    <SetupPage
-      align="center"
-      footer={<SetupFooter back={false} onContinue={onContinue} />}
-      hero={<BrandMark className="mb-4" size={96} />}
-      subtitle={
-        from
-          ? `${from} gave you ${gift}. It ends ${ends}.`
-          : `You have ${gift}. It ends ${ends}.`
-      }
-      title={name ? `Welcome, ${name}` : `Welcome to ${APP_NAME}`}
-    />
   );
 }
 

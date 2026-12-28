@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loginModalAtom } from "@/client/atoms/login-modal";
 import { ConnectAnswers } from "@/client/components/studio-modals/connect-answers";
+import { LoginModal } from "@/client/components/studio-modals/login-modal";
 import {
+  answers,
   calls,
   landAccount,
   settleSignIn,
@@ -34,15 +36,31 @@ afterEach(() => {
   getDefaultStore().set(loginModalAtom, null);
 });
 
-const PAID = { account: { state: "active", tier: "paid" } };
-const NO_PLAN = { account: { state: "none", tier: "free" } };
+const features = {
+  dictation: { available: true },
+  images: { available: true },
+  search: { available: true },
+};
+const PAID = { account: { state: "active", tier: "paid" }, features };
+const NO_PLAN = {
+  account: {
+    next: { action: "start-trial", label: "Start", page: "/welcome" },
+    state: "plan-required",
+    tier: "free",
+  },
+  features,
+};
 
 /** The card and the window's outcome, with Continue with Google pressed. */
-async function pressContinue() {
+async function pressContinue(also: Record<string, unknown> = {}) {
   signedOut();
+  for (const [route, answer] of Object.entries(also)) {
+    answers.set(route, answer);
+  }
   const rendered = renderWithDefaultStore(
     <>
       <AccountInfo />
+      <LoginModal />
       <ConnectAnswers />
     </>,
   );
@@ -56,8 +74,8 @@ async function pressContinue() {
 }
 
 /** Presses Continue with Google and finishes the sign-in with `status`. */
-async function signInWith(status: unknown) {
-  const { queryClient } = await pressContinue();
+async function signInWith(status: unknown, also?: Record<string, unknown>) {
+  const { queryClient } = await pressContinue(also);
   await landAccount(queryClient, status);
   settleSignIn("signed-in");
 }
@@ -75,15 +93,56 @@ describe("AccountInfo while signed out", () => {
     expect(getDefaultStore().get(loginModalAtom)).toBeNull();
   });
 
-  it("is done for an account with no plan, and promises no models of ours", async () => {
-    await signInWith(NO_PLAN);
+  it("is done for someone with their own AI and no plan, saying what the account adds", async () => {
+    await signInWith(NO_PLAN, {
+      "workspace.providerConfig.live.list": [{ id: "key", type: "openai" }],
+    });
 
     await waitFor(() => {
       expect(toastSuccess).toHaveBeenCalledWith(
         "Signed in to Instrument",
-        expect.objectContaining({ description: undefined }),
+        expect.objectContaining({
+          description:
+            "You can use web search, dictation and image generation with any AI.",
+        }),
       );
     });
+    expect(getDefaultStore().get(loginModalAtom)).toBeNull();
+  });
+
+  it("asks someone with no AI what to chat with", async () => {
+    await signInWith(NO_PLAN);
+
+    expect(
+      await screen.findByRole("heading", { name: "You’re signed in" }),
+    ).toBeDefined();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+    expect(calls).toContain("billing.openWebsite");
+    fireEvent.click(screen.getByRole("button", { name: "Use my own AI" }));
+    // The Add a provider sheet, in the dialog's place.
+    expect(getDefaultStore().get(loginModalAtom)?.props?.after).toBeUndefined();
+    expect(getDefaultStore().get(loginModalAtom)).not.toBeNull();
+  });
+
+  it("welcomes someone whose sign-in claimed an invite", async () => {
+    await signInWith(PAID, {
+      "auth.takeInvite": {
+        endsAt: Date.UTC(2027, 0, 28, 12),
+        from: "Priya",
+        name: "Sam",
+        shownAs: { months: 1, plan: "basic" },
+      },
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Welcome, Sam" }),
+    ).toBeDefined();
+    expect(
+      screen.getByText("Priya gave you a month of Basic. It ends January 28."),
+    ).toBeDefined();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(getDefaultStore().get(loginModalAtom)).toBeNull();
   });
 
@@ -94,6 +153,7 @@ describe("AccountInfo while signed out", () => {
         state: "payment-failed",
         tier: "free",
       },
+      features,
     });
 
     await waitFor(() => {

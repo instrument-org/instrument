@@ -496,6 +496,25 @@ describe("a Google sign-in", () => {
     expect(stageIn(1)).toBe("landed");
   });
 
+  it.each([
+    { trial: "available", wants: "trial" },
+    { trial: "ended", wants: "plan" },
+  ])(
+    "for the free trial goes on to a $wants when the account's is $trial",
+    async ({ trial, wants }) => {
+      const { id } = waitOnGoogle({
+        openAgain,
+        place: "dialog",
+        purpose: "trial",
+        windowId: 1,
+      });
+      main.trial = trial;
+      googleAnswered(id, { on: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(websiteWaitIn(1).wait).toEqual({ id, stage: "plans", wants });
+    },
+  );
+
   it("takes the dialog away when it ends there, and reads nothing", async () => {
     const id = signIn();
     googleAnswered(id, { on: false });

@@ -896,6 +896,26 @@ export function includedFeatures(status: Status) {
   });
 }
 
+/** What each free feature is called in a sentence. */
+export const FEATURE_WORDS = {
+  decisions: "suggestions",
+  dictation: "dictation",
+  images: "image generation",
+  models: `${APP_NAME}’s models`,
+  search: "web search",
+} satisfies Record<HostedFeature, string>;
+
+/** "web search, dictation and image generation": what the account includes, if anything. */
+export function includedFeatureList(status: Status) {
+  const included = includedFeatures(status);
+  return included.length > 0
+    ? // British English lists take no comma before "and", as app copy does.
+      new Intl.ListFormat("en-GB").format(
+        included.map((feature) => FEATURE_WORDS[feature]),
+      )
+    : undefined;
+}
+
 /** What a free account is offered for, as setup's free account step lists it. */
 const ACCOUNT_FEATURES = [
   "search",

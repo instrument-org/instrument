@@ -105,7 +105,7 @@ export function waitOnGoogle({
     openAgain,
     place,
     stage: { purpose, stage: "google" },
-    wants: "plan",
+    wants: purpose === "trial" ? "trial" : "plan",
     windowId,
   });
 }
@@ -125,6 +125,11 @@ export function googleAnswered(id: number, { on }: { on: boolean }) {
   trip.token = getToken();
   trip.openAgain = () => openBillingWebsite({ page: "plans" });
   waitForPlan(trip);
+  if (trip.wants === "trial") {
+    // The trial was offered before anyone signed in, and this account may
+    // have used its own.
+    void read();
+  }
 }
 
 /**
@@ -408,9 +413,16 @@ function heard(status: BillingStatus) {
   const got = gained(trip.before, standing);
   if (got) {
     landed(trip, got);
-  } else {
-    schedule();
+    return;
   }
+  if (trip.wants === "trial" && status.trial.state === "ended") {
+    trip.wants = "plan";
+    if (trip.stage.stage === "plans") {
+      trip.stage = { stage: "plans", wants: "plan" };
+      changed();
+    }
+  }
+  schedule();
 }
 
 function gained(before: Standing, now: Standing): PlanOrTrial | undefined {

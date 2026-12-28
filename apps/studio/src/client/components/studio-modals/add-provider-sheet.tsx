@@ -306,7 +306,9 @@ export function AddProviderSheet({
     }
     const started =
       provider === "instrument"
-        ? flows.instrument.start()
+        ? flows.instrument.start({
+            purpose: offerCopy.isTrial ? "trial" : "models",
+          })
         : flows[provider].start({ asksDefaultModel: makes === undefined });
     void started.then((result) => {
       if (result) {

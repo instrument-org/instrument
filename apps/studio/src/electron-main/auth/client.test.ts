@@ -88,6 +88,7 @@ import { postToHost } from "../lib/tell-host";
 describe("signInSocial", () => {
   it.each([
     ["models", "on-web", "https://instrument.work/welcome?port=51234"],
+    ["trial", "on-web", "https://instrument.work/welcome?port=51234"],
     ["images", "signed-in", undefined],
   ] as const)(
     "pressed for %s, ends %s for an account the API sends to the plans",

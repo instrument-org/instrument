@@ -6,6 +6,7 @@ import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { cn } from "@/client/lib/utils";
 import { websiteWaitCopy } from "@/client/lib/website-wait-copy";
+import { type ClaimedInvite } from "@instrument-org/shared";
 import {
   type SignInPurpose,
   type WebsiteWaitPlace,
@@ -16,6 +17,7 @@ import { ImageIcon } from "@phosphor-icons/react/Image";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { type ReactNode, useState } from "react";
 
+import { InvitePage } from "../kit/invite-page";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { SetupWebsiteWait } from "../kit/setup-website-wait";
 import { lastConnection, planOf } from "../last-connection";
@@ -57,6 +59,10 @@ const PERKS: {
 export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
   const [plan] = useState(() => planOf(lastConnection()));
   const google = useInstrumentConnect();
+  const [invite, setInvite] = useState<ClaimedInvite>();
+  if (invite) {
+    return <InvitePage invite={invite} onContinue={onContinue} />;
+  }
   return (
     <FreeAccountPage
       footer={
@@ -78,7 +84,13 @@ export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
           }}
         />
       }
-      onSignedIn={onContinue}
+      onSignedIn={({ outcome }) => {
+        if (outcome.kind === "ready" && outcome.invite) {
+          setInvite(outcome.invite);
+        } else {
+          onContinue();
+        }
+      }}
       onWaitingChange={(waiting) => {
         if (waiting) {
           hold();

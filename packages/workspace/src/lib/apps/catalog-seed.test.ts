@@ -44,7 +44,7 @@ describe("the Apps page's categories", () => {
         "ai": "ChatGPT, Gemini, Claude, Grok, Microsoft Copilot, Meta AI, Muse, Perplexity, NotebookLM",
         "automation": "Zapier, Make, IFTTT, n8n, Power Automate, RemotePC, TeamViewer, Workato",
         "calendar": "Google Calendar, Calendly, Zoom, Google Meet, Granola, Webex, Apple Calendar, Fathom, Fireflies",
-        "cars": "CarGurus, Autotrader, Cars.com, CarMax, Carvana, Ford, Toyota, Tesla, Chevrolet",
+        "cars": "CarGurus, Autotrader, Cars.com, CarMax, Carvana, Ford, Toyota, Chevrolet, Honda Owners",
         "data": "Google Sheets, Airtable, SurveyMonkey, Google Analytics, Google Search Console, Typeform, Jotform, Amplitude, PostHog",
         "design": "Canva, Figma, Adobe, CapCut, Tinkercad, Vimeo, Miro, Adobe Photoshop, Picsart",
         "developer": "Supabase, Vercel, Sentry, Firebase, Google Cloud, Postman, Netlify, Hugging Face, GitHub",

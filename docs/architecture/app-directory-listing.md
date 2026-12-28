@@ -32,7 +32,7 @@ Each rule names a kind of service, never a company. A service is left out when i
 
 | Left out | Why |
 | --- | --- |
-| Accounts that live only in a phone app | No web sign-in, Mac app or API means nothing for a chat to work in. This is the rule most App Store apps fall under, so it is checked on the service's own site, never assumed from its name. |
+| Accounts that live only in a phone app | No web sign-in, Mac app or API means nothing for a chat to work in. A web account without what people use the service for counts too: Tesla's has orders and documents, while the car itself is only in its phone app. A chat can still open such a site when asked. This is the rule most App Store apps fall under, so it is checked on the service's own site, never assumed from its name. |
 | Services whose main purpose is sexual content or hookups | Not what a general assistant should be steering people to. Dating services for any orientation are judged by what they are, not by who they serve. |
 | AI companion chat | A chat about a chat with a character gives the person nothing a listing helps with. |
 | Gambling, sports betting and prediction markets | Money is staked on outcomes; an agent placing bets is a risk with no upside worth the listing. |

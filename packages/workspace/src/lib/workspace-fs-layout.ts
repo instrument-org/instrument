@@ -17,6 +17,7 @@ import {
 } from "../constants";
 import { type ChatId } from "../schemas/chat-id";
 import { type MountedFolder } from "../schemas/mounted-folder";
+import { walkMeetsMacosGuarded } from "./permissions/macos";
 import { type Listings, ruleRefusal, rulesFs } from "./permissions/rules-fs";
 import { shellPath } from "./shell-path";
 import {
@@ -39,6 +40,7 @@ import {
   realHostPath,
   realRoot,
 } from "./host-path";
+import { nativeCommandsSandboxed } from "./native-sandbox";
 import { normalizePath } from "./normalize-path";
 import { relativeWithin } from "./path-containment";
 import { pathExists } from "./path-exists";
@@ -623,11 +625,13 @@ export function resolveHostPath(
 export function resolveReadOnlyHostPath(
   layout: WorkspaceFsLayout,
   shellAbsPath: string,
+  op: "list" | "read" = "read",
 ): AbsolutePath | null {
   const resolved = resolveHostPath(layout, shellAbsPath);
   if (resolved === null) {
     return null;
   }
+  const reachedFor = op === "list" ? walkOp(resolved.hostPath) : op;
   const found = classifyHostPath(layout, resolved.hostPath, resolved.mount);
   // The bash sandbox refuses to traverse a symlink out of a mount; a real
   // binary would happily follow it, so the containment has to be re-checked
@@ -637,7 +641,7 @@ export function resolveReadOnlyHostPath(
   // keep closed or ask about is refused here too.
   return found === null ||
     (resolved.mount !== layout.chat && found.escapes) ||
-    reachOf(layout.rules, resolved.hostPath, "read").level !== "allow"
+    reachOf(layout.rules, resolved.hostPath, reachedFor).level !== "allow"
     ? null
     : resolved.hostPath;
 }
@@ -1252,6 +1256,18 @@ function holdsWritable(
 }
 
 /**
+ * What a native program that prints names (`find`, `rg --files`) is held to
+ * where it starts. The sandbox it runs in refuses what it opens on the way,
+ * so names are enough to ask for, but where no sandbox holds it or macOS
+ * could put its own prompt up over the walk, it is held to a read.
+ */
+export function walkOp(hostPath: string): "list" | "read" {
+  return nativeCommandsSandboxed() && !walkMeetsMacosGuarded(hostPath)
+    ? "list"
+    : "read";
+}
+
+/**
  * What the agent reads about a path in a mount it named that the rules keep
  * from it, naming what to ask for where the folder asks first. Undefined for a
  * path that is open or not there. A path a walk passes is left to the
@@ -1260,6 +1276,7 @@ function holdsWritable(
 export function operandRefusal(
   layout: WorkspaceFsLayout,
   path: string,
+  op: "list" | "read" = "read",
 ): string | undefined {
   const resolved = resolveHostPath(layout, path);
   if (resolved === null || !existsSync(resolved.hostPath)) {
@@ -1267,7 +1284,7 @@ export function operandRefusal(
   }
   return ruleRefusal({
     hostPath: resolved.hostPath,
-    op: "read",
+    op: op === "list" ? walkOp(resolved.hostPath) : op,
     rules: layout.rules,
     spell: shellPath,
   });

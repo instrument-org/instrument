@@ -9,6 +9,7 @@ import { DefenseInDepthBox } from "just-bash";
 
 import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
+import { pathIsWithin } from "../path-is-within";
 import { scriptedApps } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isOtherAppsContainer } from "./account-can-write";
@@ -59,6 +60,18 @@ export function macosGuardedRoot(
       hostPath === candidate || hostPath.startsWith(`${candidate}/`),
   );
   return root ?? /^\/Volumes\/[^/]+/.exec(hostPath)?.[0];
+}
+
+/**
+ * Whether a walk from `hostPath` can meet a folder in the home folder macOS
+ * guards: one it is in, or one below it. A native program that opens one
+ * waits behind macOS's prompt with nothing in the chat saying so.
+ */
+export function walkMeetsMacosGuarded(hostPath: string): boolean {
+  return macosGuardedHomeFolders().some(
+    (guarded) =>
+      pathIsWithin(hostPath, guarded) || pathIsWithin(guarded, hostPath),
+  );
 }
 
 /**

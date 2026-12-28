@@ -143,6 +143,9 @@ export interface BrowserEntry {
   // until there is a window to ask.
   hostId: null | number;
   phase: EntryPhase;
+  // Whether its tab was closed (`closeTarget`), so its guest going before it
+  // attached is no failure.
+  closeAsked: boolean;
   // The history the guest is given whole, coming up on the page at its index
   // as Chromium kept it: brought over from another window, back from being
   // discarded, or returned to by a tab's step. Its element loads nothing,
@@ -193,6 +196,14 @@ export interface BrowserEntry {
   webContents: null | WebContents;
 }
 
+/** What waits for a guest to attach is refused with once its tab was closed, as asked: nothing went wrong. */
+export class TargetClosedError extends Error {
+  constructor(targetId: BrowserTargetId) {
+    super(`agent browser target closed before attach: ${targetId}`);
+    this.name = "TargetClosedError";
+  }
+}
+
 // One-shot signal for "the guest attached (and its first load settled)". Created
 // with the entry, resolved in bindGuest's did-finish-load, and rejected by
 // fireDestruction if the entry is removed first (for any reason). Lets
@@ -223,6 +234,7 @@ export function createEntry({
     agentFileRoots: null,
     asleep: false,
     attach: createAttachSignal(),
+    closeAsked: false,
     closing: false,
     authorizedDownloadAt: 0,
     authorizedDownloadName: null,
@@ -387,7 +399,11 @@ function fireDestruction(entry: BrowserEntry) {
   // Fail any in-flight createTarget immediately instead of leaving it to time
   // out; a no-op once the guest has already attached.
   entry.attach.reject(
-    new Error(`agent browser target removed before attach: ${entry.targetId}`),
+    entry.closeAsked
+      ? new TargetClosedError(entry.targetId)
+      : new Error(
+          `agent browser target removed before attach: ${entry.targetId}`,
+        ),
   );
   for (const listener of entry.destructionListeners) {
     try {

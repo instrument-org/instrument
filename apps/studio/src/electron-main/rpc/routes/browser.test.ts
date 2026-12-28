@@ -2,6 +2,7 @@ import { browserTargetOf, StoreId } from "@instrument-org/workspace/schemas";
 import { call, os } from "@orpc/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { TargetClosedError } from "@/electron-main/browser-view/entry";
 import { publisher } from "@/electron-main/rpc/publisher";
 
 import { type InitialRPCContext } from "../context";
@@ -20,6 +21,31 @@ vi.mock("@/electron-main/browser-view/manager", () => ({
 // What the other routes reach, much of which opens Electron as it loads.
 vi.mock("@/electron-main/browser-view/guest-session", () => ({}));
 vi.mock("@/electron-main/browser-view/page-actions", () => ({}));
+
+const openTabGuest = vi.hoisted(() => vi.fn<() => Promise<void>>());
+vi.mock("@/electron-main/stores/workspace/tab-guests", () => ({
+  openTabGuest,
+}));
+
+describe("opening a tab's page", () => {
+  const targetId = browserTargetOf(StoreId.newTabId());
+  const open = () =>
+    call(
+      browser.open,
+      { targetId },
+      { context: { webContentsId: 1 } as InitialRPCContext },
+    );
+
+  it("fails when no page could be made, and not for a tab closed meanwhile", async () => {
+    openTabGuest.mockRejectedValueOnce(new TargetClosedError(targetId));
+    await expect(open()).resolves.toBeUndefined();
+
+    openTabGuest.mockRejectedValueOnce(new Error("browser attach timed out"));
+    await expect(open()).rejects.toMatchObject({
+      code: "BROWSER_OPEN_FAILED",
+    });
+  });
+});
 
 describe("a popup that closed itself", () => {
   it("is heard of in the window that showed it, its page and its opener's both gone", async () => {

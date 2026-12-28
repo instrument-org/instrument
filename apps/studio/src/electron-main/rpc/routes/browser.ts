@@ -3,6 +3,7 @@ import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
 } from "@instrument-org/workspace/schemas";
+import { TargetClosedError } from "@/electron-main/browser-view/entry";
 import {
   getDesiredGuestSurfaces,
   recordEffectiveGuestSurface,
@@ -123,8 +124,9 @@ const open = base
         webContentsId: context.webContentsId,
       },
     }).catch((error: unknown) => {
-      // A quit closes every page while the window is up to ask for it again.
-      if (isQuitUnderWay()) {
+      // A quit closes every page while the window is up to ask for it again,
+      // and a tab closed as its page comes up is gone as asked.
+      if (isQuitUnderWay() || error instanceof TargetClosedError) {
         return;
       }
       throw errors.BROWSER_OPEN_FAILED({

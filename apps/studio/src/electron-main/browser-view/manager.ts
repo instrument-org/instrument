@@ -2953,6 +2953,10 @@ function createBrowserViewManager(): BrowserViewManager {
     hasNoWindow: false,
     closeTarget: (targetId) => {
       keptSessionStorage.forget(targetId);
+      const entry = entries.get(targetId);
+      if (entry) {
+        entry.closeAsked = true;
+      }
       return endTarget(targetId, { unload: true });
     },
     createTarget,

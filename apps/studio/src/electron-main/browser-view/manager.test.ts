@@ -52,6 +52,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { PAGE_SCRIPT_OPEN_CHANNEL } from "@/shared/browser-guest-channels";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
+import { TargetClosedError } from "./entry";
 
 /** Where each view stands, by its page. */
 const viewBounds = vi.hoisted(() => new Map<unknown, unknown>());
@@ -1732,6 +1733,28 @@ describe("getBrowserViewManager", () => {
       void manager.browser.closeTarget(targetId).catch(() => undefined);
       await vi.advanceTimersByTimeAsync(0);
       expect(gone).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells an open whose tab was closed from one whose guest went by itself", async () => {
+      const host = hostWith(651);
+      const { browser } = getBrowserViewManager();
+      const opening = (id: number) => {
+        const targetId = browserTargetOf(StoreId.newTabId());
+        const opened = browser
+          .createTarget(targetId, partition, { webContentsId: 651 })
+          .catch((error: unknown) => error);
+        return { opened, targetId, ...attachGuest(host, targetId, id) };
+      };
+
+      const closed = opening(6501);
+      void browser.closeTarget(closed.targetId);
+      expect(await closed.opened).toBeInstanceOf(TargetClosedError);
+
+      const crashed = opening(6502);
+      crashed.guest.emit("render-process-gone");
+      const failure = await crashed.opened;
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure).not.toBeInstanceOf(TargetClosedError);
     });
 
     it.each([

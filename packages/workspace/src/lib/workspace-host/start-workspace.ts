@@ -54,7 +54,7 @@ export async function startWorkspace(
     services: input.services,
   });
   setWorkspaceConfig(workspaceConfig);
-  installProcessWide({ services: input.services });
+  installProcessWide({ processWide, services: input.services });
 
   let workspace: Workspace;
   try {

@@ -34,17 +34,10 @@ vi.mock("node:child_process", async (importOriginal) => ({
 // workspace starts there is no config and no places, and reading them throws.
 const config = vi.hoisted(() => ({
   isAllowed: false as "not read" | boolean,
-  programsWithoutSandbox: () => config.isAllowed,
   started: true,
 }));
 
 vi.mock("../workspace-config", () => ({
-  getWorkspaceConfig: () => {
-    if (!config.started) {
-      throw new Error("No workspace config");
-    }
-    return config;
-  },
   hasWorkspaceConfig: () => config.started,
   setWorkspaceConfig: () => undefined,
 }));
@@ -69,11 +62,21 @@ function failure(fields: Record<string, unknown>): never {
   throw Object.assign(new Error("probe"), fields);
 }
 
+/** Has the module each case loads read whether programs may run with no sandbox from `config`. */
+async function answerIsAllowed(): Promise<void> {
+  const { installProgramsWithoutSandbox } =
+    await import("./programs-without-sandbox");
+  installProgramsWithoutSandbox({
+    programsWithoutSandbox: () => config.isAllowed,
+  });
+}
+
 const platform = process.platform;
 
 describe("the sandbox probe on macOS", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    await answerIsAllowed();
     execFileSync.mockReset();
     config.isAllowed = false;
     config.started = true;
@@ -127,8 +130,9 @@ describe("the sandbox probe on macOS", () => {
 });
 
 describe("the sandbox probe on Linux", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    await answerIsAllowed();
     execFileSync.mockReset();
     config.isAllowed = false;
     config.started = true;

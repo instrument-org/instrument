@@ -179,6 +179,7 @@ export function createMockChatConfig(
   mockProviderConfigs.set(config.id, config);
   setWorkspaceConfig(workspaceConfig);
   installProcessWide({
+    processWide: workspaceConfig,
     services: { files: workspaceConfig, preferences: workspaceConfig },
   });
   installReporter(workspaceConfig.captureException);

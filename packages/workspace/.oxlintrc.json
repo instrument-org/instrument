@@ -83,7 +83,6 @@
         "src/lib/apps/test-app.test.ts": 20,
         "src/lib/apps/test-app.ts": 1,
         "src/lib/apps/x-site.ts": 1,
-        "src/lib/bash-worker/client.ts": 1,
         "src/lib/bash-worker/entry.ts": 1,
         "src/lib/bin-programs.test.ts": 6,
         "src/lib/broken-links.ts": 1,
@@ -180,7 +179,7 @@
         "src/lib/model-access/media-model.ts": 1,
         "src/lib/model-access/move-default-model.test.ts": 5,
         "src/lib/model-access/move-default-model.ts": 2,
-        "src/lib/native-sandbox/index.ts": 3,
+        "src/lib/native-sandbox/index.ts": 1,
         "src/lib/native-sandbox/mxc-canary.test.ts": 3,
         "src/lib/native-sandbox/mxc.test.ts": 3,
         "src/lib/native-sandbox/native-sandbox.test.ts": 2,
@@ -578,6 +577,9 @@
             },
             "src/lib/native-sandbox/index.ts": {
               "simulateSandboxOff": "A developer's switch for what the app's warnings report, never for what holds a command."
+            },
+            "src/lib/native-sandbox/programs-without-sandbox.ts": {
+              "installProgramsWithoutSandbox": "Whether programs may run with no sandbox, read for every one a command starts."
             },
             "src/lib/office-text/office-text.ts": {
               "setOfficeTextWorkerFactory": "How this process starts the worker the module runs."

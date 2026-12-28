@@ -255,7 +255,10 @@ const config: WorkspaceConfig = {
 };
 setWorkspaceConfig(config);
 installReporter(() => undefined);
-installProcessWide({ services: { files: config, preferences: config } });
+installProcessWide({
+  processWide: config,
+  services: { files: config, preferences: config },
+});
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
 // it opens, which `instrument chats` reads other chats by.

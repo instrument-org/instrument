@@ -277,6 +277,7 @@ export async function generateReport({
     setWorkspaceConfig(workspaceConfig);
     installReporter(workspaceConfig.captureException);
     installProcessWide({
+      processWide: workspaceConfig,
       services: { files: workspaceConfig, preferences: workspaceConfig },
     });
     await loadChatIndex();

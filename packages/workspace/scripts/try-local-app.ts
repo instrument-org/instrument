@@ -90,7 +90,10 @@ async function main(): Promise<number> {
   });
   setWorkspaceConfig(config);
   installReporter(config.captureException);
-  installProcessWide({ services: { files: config, preferences: config } });
+  installProcessWide({
+    processWide: config,
+    services: { files: config, preferences: config },
+  });
 
   await writeApp({
     guide: "A local MCP server, for checking that it runs.\n",

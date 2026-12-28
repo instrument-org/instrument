@@ -115,6 +115,7 @@ async function recordTask({
   setWorkspaceConfig(workspaceConfig);
   installReporter(() => undefined);
   installProcessWide({
+    processWide: workspaceConfig,
     services: { files: workspaceConfig, preferences: workspaceConfig },
   });
   await loadChatIndex();
@@ -259,6 +260,7 @@ async function recordChat({
   setWorkspaceConfig(workspaceConfig);
   installReporter(() => undefined);
   installProcessWide({
+    processWide: workspaceConfig,
     services: { files: workspaceConfig, preferences: workspaceConfig },
   });
   // Brings a log still only in the cloud down, which the index passes over.

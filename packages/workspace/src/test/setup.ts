@@ -130,6 +130,7 @@ const setupConfig: WorkspaceConfig = {
 };
 setWorkspaceConfig(setupConfig);
 installProcessWide({
+  processWide: setupConfig,
   services: { files: setupConfig, preferences: setupConfig },
 });
 
@@ -165,6 +166,7 @@ beforeAll(async () => {
   const throughMain = { ...config, ...fromMain.config };
   setWorkspaceConfig(throughMain);
   installProcessWide({
+    processWide: throughMain,
     services: { files: throughMain, preferences: throughMain },
   });
   installReporter(fromMain.config.captureException);

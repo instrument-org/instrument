@@ -30,7 +30,7 @@ import {
   type SubprocessTreeObserver,
   terminateSubprocessTree,
 } from "../subprocess-tree";
-import { getWorkspaceConfig } from "../workspace-config";
+import { programsWithoutSandbox } from "../native-sandbox/programs-without-sandbox";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import {
@@ -260,8 +260,7 @@ export function createRemoteBash(
             command,
             config: {
               ...pick(workspacePlaces(), WORKER_CONFIG_KEYS),
-              programsWithoutSandbox:
-                getWorkspaceConfig().programsWithoutSandbox?.() ?? "not read",
+              programsWithoutSandbox: programsWithoutSandbox() ?? "not read",
             },
             execOptions,
             id,

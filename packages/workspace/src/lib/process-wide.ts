@@ -1,5 +1,7 @@
+import { type ProcessWide } from "./config-of-services";
 import { type HostFiles } from "./host-files";
 import { installMayKeepHistory } from "./may-keep-history";
+import { installProgramsWithoutSandbox } from "./native-sandbox/programs-without-sandbox";
 import { installMacosAccess } from "./permissions/macos-access";
 import { type PreferenceReads } from "./settings/preference-reads";
 import { installFileChecks } from "./workspace-files";
@@ -12,11 +14,14 @@ import { installFileChecks } from "./workspace-files";
  * workspace of its own to start.
  */
 export function installProcessWide({
+  processWide,
   services: { files, preferences },
 }: {
+  processWide: ProcessWide;
   services: { files: HostFiles; preferences: PreferenceReads };
 }): void {
   installFileChecks(files);
   installMacosAccess(files);
   installMayKeepHistory(preferences);
+  installProgramsWithoutSandbox(processWide);
 }

@@ -47,6 +47,7 @@ import {
 import { lookUpNativeCommandProxy } from "../native-env";
 import { setWorkspaceConfig } from "../workspace-config";
 import { installPlaces, type WorkspacePlaces } from "../workspace-places";
+import { installProgramsWithoutSandbox } from "../native-sandbox/programs-without-sandbox";
 import { installReporter } from "../reporter";
 import { writeOwnWorkFile } from "../work-dir";
 import { installFileChecks } from "../workspace-files";
@@ -516,6 +517,9 @@ async function runExec({
   // Its places go in after it, so that a read of one not sent throws.
   setWorkspaceConfig(workerConfig(config));
   installPlaces(workerPlaces(config));
+  installProgramsWithoutSandbox({
+    programsWithoutSandbox: () => config.programsWithoutSandbox,
+  });
   // What the commands run here report goes to the client, as the config's
   // `captureException` does.
   installReporter(captureException);
@@ -648,9 +652,8 @@ function standIn(id: number, name: string) {
 
 function workerConfig(data: WorkerConfig): WorkspaceConfig {
   const available: Partial<WorkspaceConfig> = {
-    ...data,
+    ...pick(data, WORKER_CONFIG_KEYS),
     captureException,
-    programsWithoutSandbox: () => data.programsWithoutSandbox,
   };
   // `as`, because this is not a whole config: every other key is a function
   // or live object on the main thread, reached only by the commands proxied

@@ -91,7 +91,10 @@ export async function readWorkspace({
   });
   setWorkspaceConfig(config);
   installReporter(config.captureException);
-  installProcessWide({ services: { files: config, preferences: config } });
+  installProcessWide({
+    processWide: config,
+    services: { files: config, preferences: config },
+  });
   setWorkspaceRef(idleWorkspace);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();

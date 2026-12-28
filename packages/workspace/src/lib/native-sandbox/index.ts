@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { hasWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
+import { programsWithoutSandbox } from "./programs-without-sandbox";
 import {
   bwrapAvailable,
   bwrapCommand,
@@ -116,7 +117,7 @@ export class NativeSandboxUnavailableError extends Error {
   constructor(
     file: string,
     why = `no sandbox holds programs to the permission settings on this computer, and ${
-      getWorkspaceConfig().programsWithoutSandbox?.() === false
+      programsWithoutSandbox() === false
         ? "Instrument runs none without one unless the person allows it"
         : "Instrument could not read whether the person allows them without one, so it runs none"
     }. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
@@ -210,7 +211,7 @@ function wrap(
   // No sandbox holds it: it runs only where the person chose that, and on
   // Windows, which Settings says has none until MXC can hold it.
   const runsAnyway =
-    getWorkspaceConfig().programsWithoutSandbox?.() === true ||
+    programsWithoutSandbox() === true ||
     (process.platform === "win32" && !failed);
   if (failed && !runsAnyway) {
     throw new NativeSandboxUnavailableError(file);

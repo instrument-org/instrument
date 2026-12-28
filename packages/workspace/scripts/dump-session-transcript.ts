@@ -83,6 +83,7 @@ const workspaceConfig = createStubWorkspaceConfig({
 setWorkspaceConfig(workspaceConfig);
 installReporter(workspaceConfig.captureException);
 installProcessWide({
+  processWide: workspaceConfig,
   services: { files: workspaceConfig, preferences: workspaceConfig },
 });
 // The index passes over a log still only in the cloud (iCloud Drive), and

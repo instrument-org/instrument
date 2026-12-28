@@ -506,7 +506,10 @@ for (const mode of args.modes) {
   };
   setWorkspaceConfig(config);
   installReporter(() => undefined);
-  installProcessWide({ services: { files: config, preferences: config } });
+  installProcessWide({
+    processWide: config,
+    services: { files: config, preferences: config },
+  });
   await fs.mkdir(path.join(root, "tasks"), { recursive: true });
   await loadChatIndex();
 

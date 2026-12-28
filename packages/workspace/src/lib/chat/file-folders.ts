@@ -1,5 +1,11 @@
 import nodePath from "node:path";
 
+/** A folder a list groups files under: where it is, and the chat's spelling of it. */
+interface FileFolder {
+  hostPath: string;
+  path: string;
+}
+
 interface PlacedFile {
   hostPath: string | null;
   path: string;
@@ -24,7 +30,7 @@ export function foldersOfFiles(
     typeof nodePath,
     "dirname" | "isAbsolute" | "relative" | "sep"
   > = nodePath,
-): Map<string, string> {
+): Map<string, FileFolder> {
   const isFolder = (file: PlacedFile) => file.path.endsWith("/");
   const placed = files.flatMap((file) =>
     file.hostPath === null
@@ -46,7 +52,7 @@ export function foldersOfFiles(
       isFolder(file) ? file.hostPath : path.dirname(file.hostPath),
     ),
   );
-  const grouped = new Map<string, string>();
+  const grouped = new Map<string, FileFolder>();
   const outermostFirst = [...candidates]
     .filter((dir) => !isGeneral(dir))
     .toSorted((a, b) => a.length - b.length);
@@ -66,7 +72,7 @@ export function foldersOfFiles(
         isFolder(file) &&
         (file.hostPath === dir || below(dir, file.hostPath) !== undefined),
     );
-    const folder =
+    const spelled =
       itself.find((file) => file.hostPath === dir)?.path ??
       // Up from a file in it by as many names as the file is below it.
       `${first.path
@@ -74,7 +80,7 @@ export function foldersOfFiles(
         .slice(0, -first.relative.split(path.sep).length)
         .join("/")}/`;
     for (const file of [...inside, ...itself]) {
-      grouped.set(file.path, folder);
+      grouped.set(file.path, { hostPath: dir, path: spelled });
     }
   }
   return grouped;

@@ -5,8 +5,14 @@ import { foldersOfFiles } from "./file-folders";
 
 const isHome = (dir: string) => dir === "/home/sam" || dir === "C:\\Users\\Sam";
 
-function posix(...paths: string[]) {
+function spellings(folders: ReturnType<typeof foldersOfFiles>) {
   return Object.fromEntries(
+    [...folders].map(([file, folder]) => [file, folder.path]),
+  );
+}
+
+function posix(...paths: string[]) {
+  return spellings(
     foldersOfFiles(
       paths.map((each) => ({ hostPath: each, path: each })),
       isHome,
@@ -70,6 +76,9 @@ describe("foldersOfFiles", () => {
           path.win32,
         ),
       ),
-    ).toEqual({ "seeds/a.md": "seeds/", "seeds/b.md": "seeds/" });
+    ).toEqual({
+      "seeds/a.md": { hostPath: "C:\\Users\\Sam\\work\\seeds", path: "seeds/" },
+      "seeds/b.md": { hostPath: "C:\\Users\\Sam\\work\\seeds", path: "seeds/" },
+    });
   });
 });

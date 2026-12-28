@@ -34,8 +34,8 @@ const ChatFileSchema = z.object({
   at: z.number(),
   /** The computer that has it, by name, where it is in a folder only that computer has. */
   computer: z.string().optional(),
-  /** The folder it goes under with others of the chat's files (`foldersOfFiles`), as the chat writes it. */
-  folder: z.string().optional(),
+  /** The folder it goes under with others of the chat's files (`foldersOfFiles`), spelled as the chat does and ending in a slash. */
+  folder: z.object({ hostPath: z.string(), path: z.string() }).optional(),
   /** Where it is on this computer; null where the path has no place here. */
   hostPath: z.string().nullable(),
   /** Whether there is a file or folder there now. */
@@ -159,19 +159,21 @@ async function generalFolders(
 ): Promise<(dir: string) => boolean> {
   const { rootDir } = workspacePlaces();
   const home = os.homedir();
+  const attachments = chatAttachmentsDir(chatDir(chatId));
   const roots = [
     home,
     rootDir,
     workDir(chatId),
     getDownloadsDir(workDir(chatId)),
-    chatAttachmentsDir(chatDir(chatId)),
+    attachments,
     outputFolderPath(),
     ...(await projectFolderPaths(chatId)).paths,
     ...(await projectPrimaryFolders()).values(),
   ];
   return (dir) =>
     dir === nodePath.dirname(dir) ||
-    [home, rootDir].includes(nodePath.dirname(dir)) ||
+    // `attachments` has a folder for each message, named by its id.
+    [attachments, home, rootDir].includes(nodePath.dirname(dir)) ||
     cloudFolderOf(dir)?.below.length === 0 ||
     roots.some((root) => root === dir || root.startsWith(dir + nodePath.sep));
 }

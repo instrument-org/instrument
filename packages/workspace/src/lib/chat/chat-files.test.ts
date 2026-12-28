@@ -6,7 +6,8 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
-import { sessionOfChat } from "../record-folders";
+import { chatAttachmentsDir } from "../chat-dir-utils";
+import { chatDir, sessionOfChat } from "../record-folders";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -185,7 +186,7 @@ it("puts files under the folder of theirs that has several, and not under one ev
     Object.fromEntries(
       made.map((file) => [
         path.basename(file.path),
-        file.folder && path.basename(file.folder),
+        file.folder && path.basename(file.folder.path),
       ]),
     ),
   ).toEqual({
@@ -194,4 +195,23 @@ it("puts files under the folder of theirs that has several, and not under one ev
     "order.md": undefined,
     "plan.md": "Beds",
   });
+});
+
+it("puts files a message was sent with under no folder", async () => {
+  const sentWith = path.join(
+    chatAttachmentsDir(chatDir(chatId)),
+    StoreId.newMessageId(),
+  );
+  await fs.mkdir(sentWith, { recursive: true });
+  for (const name of ["front.png", "back.png"]) {
+    await fs.writeFile(path.join(sentWith, name), name);
+    await sends(path.join(sentWith, name));
+  }
+
+  const { sent } = await filesOfChat(workspace, chatId);
+
+  expect(sent.map((file) => [file.isHere, file.folder])).toEqual([
+    [true, undefined],
+    [true, undefined],
+  ]);
 });

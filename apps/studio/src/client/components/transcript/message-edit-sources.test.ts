@@ -1,4 +1,5 @@
 import {
+  parseMessage,
   StoreId,
   transcriptMessage,
   type TranscriptMessage,
@@ -6,7 +7,11 @@ import {
 } from "@instrument-org/workspace/client";
 import { expect, it } from "vitest";
 
-import { keptEditSources, keptRevisedMessages } from "./message-edit-sources";
+import {
+  keptEditSources,
+  keptRevisedMessages,
+  revisedMessageKey,
+} from "./message-edit-sources";
 
 const sessionId = StoreId.newSessionId();
 let clock = 0;
@@ -112,6 +117,27 @@ it("keeps a turn's sources while they read the same", () => {
 const slack = (to: string, body: string) =>
   `\`\`\`message\n---\nmessage: chat\nto: ${to}\nvia: Slack\n---\n${body}\n\`\`\``;
 
+/** Which of the messages are replies whose one card folds. */
+function foldedReplies(
+  messages: TranscriptMessage[],
+  revised: ReadonlySet<string>,
+): number[] {
+  return messages.flatMap((message, index) =>
+    message.parts.some((part) => {
+      const fence =
+        part.type === "text" && /```message\n([^]*?)\n```/.exec(part.text);
+      return (
+        fence &&
+        revised.has(
+          revisedMessageKey(part.metadata.id, parseMessage(fence[1] ?? "")),
+        )
+      );
+    })
+      ? [index]
+      : [],
+  );
+}
+
 it("names each unsent message a later card to the same recipient replaces", () => {
   const messages = [
     said("user", "Ask the garden club whether the plot fees cover water."),
@@ -161,17 +187,25 @@ it("names each unsent message a later card to the same recipient replaces", () =
     turns,
     keptEditSources(new Map(), turns),
   );
-  expect([...revised]).toMatchInlineSnapshot(`
-    [
-      "chat
-    Garden Club
-    Do the yearly plot fees cover the water we use from the shared tap? I'm planning my beds for spring.",
-      "chat
-    Garden Club
-    Is water included in what we pay for our plots?",
-    ]
-  `);
+  expect(foldedReplies(messages, revised)).toEqual([1, 3]);
   expect(
     keptRevisedMessages(kept, turns, keptEditSources(new Map(), turns)),
   ).toBe(revised);
+});
+
+it("leaves the newest card whole when it repeats an earlier one word for word", () => {
+  const post = slack("Garden Club", "The seedling sale is on Saturday.");
+  const messages = [
+    said("user", "Announce the seedling sale."),
+    said("assistant", post),
+    said("user", "make the picture simpler"),
+    said("assistant", post),
+  ];
+  const turns = turnsOf(messages, { isRunning: false, sessionId });
+  const revised = keptRevisedMessages(
+    { current: new Set() },
+    turns,
+    keptEditSources(new Map(), turns),
+  );
+  expect(foldedReplies(messages, revised)).toEqual([1]);
 });

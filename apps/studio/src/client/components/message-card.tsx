@@ -487,7 +487,8 @@ export function MessageCard({
     !isEditing &&
     !isSending &&
     !isSent &&
-    revisedMessages.has(revisedMessageKey(revised));
+    part !== undefined &&
+    revisedMessages.has(revisedMessageKey(part.metadata.id, revised));
   const setEdited = (next: MessageWords) => {
     if (key === undefined || !card || !chatId || !editKind) {
       return;

@@ -420,13 +420,14 @@ export const WAKE_LAYOUT_TIMEOUT_MS = 1000;
 /**
  * Writes a wake's part as a text-less user message in a session, which shows
  * in the conversation at once and reaches the agent with the session's next
- * turn, whatever starts it. `withLayout` adds the tab group the chat works in
- * when it changed since the log last had it (`layoutParts`), for a wake that
- * starts a turn: asked of the chat's window then, and left out when there
+ * turn, whatever starts it. A wake that starts a turn gives `services`, which
+ * adds the tab group the chat works in when it changed since the log last had
+ * it (`layoutParts`): asked of the chat's window then, and left out when there
  * is none or it does not answer within `WAKE_LAYOUT_TIMEOUT_MS`, so the log
  * keeps the last layout it had and the next send carries the group as it
- * stands. A run of the chat's schedule that starts a turn also carries what
- * changed since the session was last told, as a message the person sends does.
+ * stands. With them, a run of the chat's schedule that starts a turn also
+ * carries what changed since the session was last told, as a message the
+ * person sends does.
  */
 export async function saveNote(
   chatId: ChatId,

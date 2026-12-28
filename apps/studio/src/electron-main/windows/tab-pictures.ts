@@ -1,4 +1,5 @@
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
+import { noteStateWrite } from "@/electron-main/lib/state-writes";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import { createHash } from "node:crypto";
@@ -108,6 +109,7 @@ export async function keepPictures(
       }
       const partial = path.join(dir, `${named.file}.partial`);
       await fs.writeFile(partial, jpeg);
+      noteStateWrite("tab pictures", jpeg.byteLength);
       await fs.rename(partial, path.join(dir, named.file));
       held.set(named.key, named);
       if (was) {

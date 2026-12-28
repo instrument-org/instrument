@@ -35,6 +35,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [What counts as the person using a tab when nobody touched it](agent-told-the-user-used-its-tab.md): closed 2026-12-20: no false note seen, and the signal stopped working on 2026-12-04 · Check after: 2026-12-12 · Last checked: 2026-12-19
 - [What agent typing is refused, and whether it works on Linux](agent-typing-without-focus.md): open · Check after: 2027-01-07 · Last checked: 2026-12-17
 - [Whether calls to an app wait longer than they need to](app-call-waits.md): open · Check after: 2027-01-21 · Last checked: never
+- [Which of the app's own state files it writes the most](app-state-disk-writes.md): open · Check after: 2027-01-18, once a build that logs its writes has been in daily use for two weeks · Last checked: never
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · Last checked: 2026-12-24

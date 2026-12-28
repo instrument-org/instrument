@@ -17,6 +17,7 @@ import {
   SAVED_PAGES_MOST,
   savedHistoriesText,
   TAB_PAGE_STATE_MOST,
+  WRITES_APART_MS,
 } from "./saved-histories";
 
 const page = (url: string, pageState?: string) => ({
@@ -151,6 +152,30 @@ it("writes once for a burst of pages, and at once for a quit", async () => {
   await vi.advanceTimersByTimeAsync(1000);
   expect(saved.read()).toEqual([]);
   expect(fs.readdirSync(path.dirname(file))).toEqual(["tab-histories.json"]);
+  fs.rmSync(dir, { force: true, recursive: true });
+});
+
+it("writes once in a while for a page that keeps changing its address", async () => {
+  vi.useFakeTimers();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "saved-histories-"));
+  const saved = createSavedHistories(() => path.join(dir, "histories.json"));
+  const answer = vi.fn((): [BrowserTargetId, SavedHistory][] => []);
+  for (let i = 0; i < 50; i += 1) {
+    saved.writeLater(answer);
+    await vi.advanceTimersByTimeAsync(1200);
+  }
+  // A minute of it: the first change a beat after it, then one write each half minute.
+  await vi.waitFor(() => {
+    expect(answer).toHaveBeenCalledTimes(2);
+  });
+  await vi.advanceTimersByTimeAsync(WRITES_APART_MS);
+  await vi.waitFor(() => {
+    expect(answer).toHaveBeenCalledTimes(3);
+  });
+  vi.useRealTimers();
+  await vi.waitFor(() => {
+    expect(fs.readdirSync(dir)).toEqual(["histories.json"]);
+  });
   fs.rmSync(dir, { force: true, recursive: true });
 });
 

@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-28T19:53:34.000Z",
-  "entriesHash": "508586ba80f321f4",
+  "revision": "2026-12-28T23:11:15.000Z",
+  "entriesHash": "8b85419fd70be56e",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -66,6 +66,30 @@
       "category": "passwords",
       "tier": "listed",
       "rank": 10
+    },
+    {
+      "slug": "23andme",
+      "name": "23andMe",
+      "tagline": "DNA reports and relatives.",
+      "benefit": "look through your DNA reports",
+      "description": "23andMe's account: ancestry and health reports, DNA relatives, and the family tree. Reached on the web: the user signs in to 23andme.org in Instrument's browser.",
+      "domain": "23andme.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.23andme.org",
+      "signIn": "https://you.23andme.com",
+      "addresses": [
+        "https://you.23andme.com"
+      ],
+      "category": "health",
+      "aliases": [
+        "23 and me"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What do my health reports say?",
+        "Where are my ancestors from?"
+      ]
     },
     {
       "slug": "8x8",
@@ -700,6 +724,29 @@
         "When is my electric bill due?",
         "How much electricity did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "aetna",
+      "name": "Aetna",
+      "tagline": "Claims, coverage, and ID cards.",
+      "benefit": "check your claims, coverage and costs",
+      "description": "Aetna's member account: claims, coverage and benefits, ID cards, cost comparisons, pharmacy benefits, and past statements. Reached on the web: the user signs in to health.aetna.com in Instrument's browser.",
+      "domain": "aetna.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.aetna.com",
+      "signIn": "https://health.aetna.com/login",
+      "category": "health",
+      "aliases": [
+        "aetna health"
+      ],
+      "tier": "listed",
+      "rank": 28,
+      "examples": [
+        "What do I owe on recent claims?",
+        "What does my plan cover?",
+        "How close am I to my deductible?"
       ]
     },
     {
@@ -1904,6 +1951,26 @@
       ]
     },
     {
+      "slug": "amazon-pharmacy",
+      "name": "Amazon Pharmacy",
+      "tagline": "Prescriptions and deliveries.",
+      "benefit": "check your prescriptions and deliveries",
+      "description": "Amazon Pharmacy, under the person's Amazon account: prescriptions, refills, orders and deliveries, insurance, and PillPack packets. Reached on the web: the user signs in to pharmacy.amazon.com in Instrument's browser.",
+      "domain": "pharmacy.amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://pharmacy.amazon.com",
+      "category": "health",
+      "aliases": [
+        "pillpack"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When does my prescription arrive?",
+        "Which prescriptions can I refill?"
+      ]
+    },
+    {
       "slug": "amazon-photos",
       "name": "Amazon Photos",
       "tagline": "Photos, videos, and albums.",
@@ -2401,6 +2468,29 @@
         "Which decks do I follow?",
         "What changed in my deck this week?",
         "Find cards about this topic"
+      ]
+    },
+    {
+      "slug": "anthem",
+      "name": "Anthem",
+      "tagline": "Claims, benefits, and ID cards.",
+      "benefit": "check your claims and benefits",
+      "description": "Anthem Blue Cross Blue Shield's member account, for its plans in certain states; the phone app is Sydney Health and takes the same sign-in. It has claims and explanations of benefits, plan details, and ID cards. Other Blue Cross plans have sites of their own. Reached on the web: the user signs in to anthem.com in Instrument's browser.",
+      "domain": "anthem.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.anthem.com",
+      "signIn": "https://www.anthem.com/login/",
+      "category": "health",
+      "aliases": [
+        "sydney health",
+        "anthem blue cross"
+      ],
+      "tier": "listed",
+      "rank": 32,
+      "examples": [
+        "What do I owe on recent claims?",
+        "What does my plan cover?"
       ]
     },
     {
@@ -3512,6 +3602,31 @@
         "Which tickets are open?",
         "Which devices have alerts?",
         "Which computers are missing patches?"
+      ]
+    },
+    {
+      "slug": "athenahealth",
+      "name": "athenahealth",
+      "tagline": "Results, visits, and messages.",
+      "benefit": "see test results, visits and messages from your doctors",
+      "description": "athenaPatient, the patient portal of practices on athenahealth: appointments, messages, and test results. Reached on the web: the user signs in to patient.athenahealth.com in Instrument's browser.",
+      "domain": "athenahealth.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://patient.athenahealth.com",
+      "signIn": "https://patient.athenahealth.com/login",
+      "addresses": [
+        "https://*.portal.athenahealth.com"
+      ],
+      "category": "health",
+      "aliases": [
+        "athenapatient"
+      ],
+      "tier": "listed",
+      "rank": 62,
+      "examples": [
+        "What do my latest test results say?",
+        "When is my next appointment?"
       ]
     },
     {
@@ -4821,6 +4936,24 @@
         "When is my next volunteer shift?",
         "How many hours have I logged this year?",
         "Which shifts still need volunteers?"
+      ]
+    },
+    {
+      "slug": "betterhelp",
+      "name": "BetterHelp",
+      "tagline": "Therapy messages and sessions.",
+      "benefit": "see your therapy sessions and messages",
+      "description": "BetterHelp's online therapy account: messages with a therapist and live chat, phone and video sessions. Reached on the web: the user signs in to betterhelp.com in Instrument's browser.",
+      "domain": "betterhelp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.betterhelp.com",
+      "signIn": "https://www.betterhelp.com/login/",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next session?",
+        "What did my therapist write last?"
       ]
     },
     {
@@ -7224,6 +7357,27 @@
       ]
     },
     {
+      "slug": "centerwell-pharmacy",
+      "name": "CenterWell Pharmacy",
+      "tagline": "Refills, orders, and allowances.",
+      "benefit": "check refills and orders",
+      "description": "CenterWell Pharmacy, Humana's mail order pharmacy: prescriptions, refills, orders, and an over-the-counter allowance. Reached on the web: the user signs in to centerwellpharmacy.com in Instrument's browser.",
+      "domain": "centerwellpharmacy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.centerwellpharmacy.com",
+      "signIn": "https://www.centerwellpharmacy.com/hxlogin",
+      "category": "health",
+      "aliases": [
+        "humana pharmacy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which prescriptions can I refill?",
+        "Where is my order?"
+      ]
+    },
+    {
       "slug": "central-maine-power",
       "name": "Central Maine Power",
       "tagline": "Bills, payments, and autopay.",
@@ -7659,6 +7813,30 @@
         "Where is my order?",
         "Is my refund processed?",
         "How many points do I have?"
+      ]
+    },
+    {
+      "slug": "cigna",
+      "name": "Cigna",
+      "tagline": "Claims, deductible, and ID cards.",
+      "benefit": "check your claims, deductible and balances",
+      "description": "myCigna, Cigna Healthcare's member account: recent claims and their status, the remaining deductible, HSA, HRA and FSA balances, ID cards, messages, and prescriptions. Reached on the web: the user signs in to my.cigna.com in Instrument's browser.",
+      "domain": "cigna.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.cigna.com",
+      "signIn": "https://my.cigna.com",
+      "category": "health",
+      "aliases": [
+        "mycigna",
+        "cigna healthcare"
+      ],
+      "tier": "listed",
+      "rank": 30,
+      "examples": [
+        "How much of my deductible is left?",
+        "What's the status of my recent claims?",
+        "What's in my HSA?"
       ]
     },
     {
@@ -9520,6 +9698,28 @@
       ]
     },
     {
+      "slug": "cvs-caremark",
+      "name": "CVS Caremark",
+      "tagline": "Mail order refills and drug costs.",
+      "benefit": "check mail order refills and drug costs",
+      "description": "CVS Caremark's pharmacy benefit account, apart from the CVS store's: mail service refills, order status, plan details, and savings options. Reached on the web: the user signs in to caremark.com in Instrument's browser.",
+      "domain": "caremark.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.caremark.com",
+      "signIn": "https://www.caremark.com/account-login/look-up",
+      "category": "health",
+      "aliases": [
+        "caremark"
+      ],
+      "tier": "listed",
+      "rank": 42,
+      "examples": [
+        "Where is my medicine order?",
+        "Which prescriptions can I refill?"
+      ]
+    },
+    {
       "slug": "dailypay",
       "name": "DailyPay",
       "tagline": "Get earned pay before payday.",
@@ -10106,6 +10306,30 @@
       ]
     },
     {
+      "slug": "delta-dental",
+      "name": "Delta Dental",
+      "tagline": "Dental claims and benefits.",
+      "benefit": "check your dental claims and what's left this year",
+      "description": "Delta Dental's member account: dental claims, benefits, the remaining deductible and yearly maximum, and cost estimates. Some states' members sign in at their own Delta Dental company's site. Reached on the web: the user signs in to deltadental.com in Instrument's browser.",
+      "domain": "deltadental.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.deltadental.com",
+      "signIn": "https://identity.deltadental.com/accounts/login/",
+      "addresses": [
+        "https://www1.deltadentalins.com",
+        "https://www.deltadentalins.com",
+        "https://www.deltadentalwa.com"
+      ],
+      "category": "health",
+      "tier": "listed",
+      "rank": 48,
+      "examples": [
+        "How much of my yearly maximum is left?",
+        "What's covered for a crown?"
+      ]
+    },
+    {
       "slug": "delta-utilities",
       "name": "Delta Utilities",
       "tagline": "Bills, usage, and payments.",
@@ -10354,6 +10578,26 @@
       "docsUrl": "https://www.devontechnologies.com/blog/20260526-devonthink-mcp-server",
       "category": "files",
       "tier": "listed"
+    },
+    {
+      "slug": "dexcom-clarity",
+      "name": "Dexcom Clarity",
+      "tagline": "Glucose trends and reports.",
+      "benefit": "see your glucose trends",
+      "description": "Dexcom Clarity, the reports for Dexcom glucose monitors: daily glucose readings, trends, statistics, and reports to download. Reached on the web: the user signs in to clarity.dexcom.com in Instrument's browser.",
+      "domain": "dexcom.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://clarity.dexcom.com",
+      "category": "health",
+      "aliases": [
+        "dexcom"
+      ],
+      "tier": "listed",
+      "examples": [
+        "How was my glucose this week?",
+        "What's my time in range?"
+      ]
     },
     {
       "slug": "dhgate",
@@ -12836,6 +13080,25 @@
       ]
     },
     {
+      "slug": "express-scripts",
+      "name": "Express Scripts",
+      "tagline": "Refills, orders, and drug prices.",
+      "benefit": "check refills and home delivery orders",
+      "description": "Express Scripts's pharmacy benefit account: prescriptions and refills, home delivery orders, medicine prices, and bills. Reached on the web: the user signs in to express-scripts.com in Instrument's browser.",
+      "domain": "express-scripts.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.express-scripts.com",
+      "signIn": "https://www.express-scripts.com/login",
+      "category": "health",
+      "tier": "listed",
+      "rank": 40,
+      "examples": [
+        "Which prescriptions can I refill?",
+        "Where is my medicine order?"
+      ]
+    },
+    {
       "slug": "exxon-mobil-rewards",
       "name": "Exxon Mobil Rewards+",
       "tagline": "Points, status, and activity.",
@@ -13298,6 +13561,29 @@
         "Where is my package?",
         "Which shipments arrive this week?",
         "What have I shipped this year?"
+      ]
+    },
+    {
+      "slug": "fep-blue",
+      "name": "FEP Blue",
+      "tagline": "Federal employee plan claims and costs.",
+      "benefit": "check your claims and costs",
+      "description": "MyBlue, the member account for the Blue Cross and Blue Shield Federal Employee Program: explanations of benefits, yearly costs, drug prices, a personal health record, and ID cards. Reached on the web: the user signs in to fepblue.org in Instrument's browser.",
+      "domain": "fepblue.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.fepblue.org",
+      "signIn": "https://www.fepblue.org/pilot/login",
+      "category": "health",
+      "aliases": [
+        "fepblue",
+        "federal employee program"
+      ],
+      "tier": "listed",
+      "rank": 58,
+      "examples": [
+        "What have I spent this year?",
+        "What do I owe on recent claims?"
       ]
     },
     {
@@ -14055,6 +14341,27 @@
       ]
     },
     {
+      "slug": "followmyhealth",
+      "name": "FollowMyHealth",
+      "tagline": "Results, messages, and refills.",
+      "benefit": "see test results, messages and refills",
+      "description": "Veradigm's patient portal, used by hospitals and practices: a health summary, test results, messages, scheduling, refills, and bills. Reached on the web: the user signs in to followmyhealth.com in Instrument's browser.",
+      "domain": "followmyhealth.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.followmyhealth.com",
+      "category": "health",
+      "aliases": [
+        "follow my health"
+      ],
+      "tier": "listed",
+      "rank": 66,
+      "examples": [
+        "What do my latest test results say?",
+        "When is my next appointment?"
+      ]
+    },
+    {
       "authMethods": [],
       "interfaces": [],
       "tier": "listed",
@@ -14469,6 +14776,24 @@
         "What’s near this address?"
       ],
       "docsUrl": "https://docs.fulcrumapp.com/docs/mcp-ai-toolkit"
+    },
+    {
+      "slug": "function-health",
+      "name": "Function Health",
+      "tagline": "Lab results and biomarkers.",
+      "benefit": "see your lab results and how they've changed",
+      "description": "Function Health's lab testing membership: results for over 100 biomarkers, how they change between rounds, and clinician notes. Reached on the web: the user signs in to my.functionhealth.com in Instrument's browser.",
+      "domain": "functionhealth.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.functionhealth.com",
+      "signIn": "https://my.functionhealth.com",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "Which results are out of range?",
+        "What changed since my last test?"
+      ]
     },
     {
       "slug": "gamebanana",
@@ -16872,6 +17197,24 @@
       ]
     },
     {
+      "slug": "grow-therapy",
+      "name": "Grow Therapy",
+      "tagline": "Therapy sessions, forms, and bills.",
+      "benefit": "see your therapy sessions and forms",
+      "description": "Grow Therapy's client portal: therapy and psychiatry sessions, messages with the provider, forms and check-ins, insurance, and billing. Reached on the web: the user signs in to growtherapy.com in Instrument's browser.",
+      "domain": "growtherapy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://growtherapy.com",
+      "signIn": "https://growtherapy.com/client-login",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next session?",
+        "Which forms do I have to fill in?"
+      ]
+    },
+    {
       "slug": "grubhub",
       "name": "Grubhub",
       "tagline": "Orders, addresses, and Grubhub+.",
@@ -17268,6 +17611,87 @@
         "Which summaries have I saved?",
         "What did I read last?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "headway-therapy",
+      "name": "Headway Therapy",
+      "tagline": "Therapy sessions and messages.",
+      "benefit": "see your therapy sessions",
+      "description": "Headway's account for therapy and psychiatry covered by insurance: sessions, messages, assessments, and billing. Not the book-summary app Headway. Reached on the web: the user signs in to headway.co in Instrument's browser.",
+      "domain": "headway.co",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://headway.co",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next session?",
+        "What will my next session cost?"
+      ]
+    },
+    {
+      "slug": "healow",
+      "name": "healow",
+      "tagline": "Records, labs, and messages.",
+      "benefit": "see your records, labs and messages",
+      "description": "The patient portal of practices on eClinicalWorks: medical records, labs, messages, refill requests, forms, and appointments, as the practice has them. Reached on the web: the user finds their practice by its code, phone number or name on healow.com and signs in there in Instrument's browser.",
+      "domain": "healow.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://healow.com",
+      "signIn": "https://healow.com/apps/jsp/webview/signIn.jsp",
+      "category": "health",
+      "aliases": [
+        "eclinicalworks"
+      ],
+      "tier": "listed",
+      "rank": 60,
+      "examples": [
+        "What do my latest labs say?",
+        "When is my next appointment?"
+      ]
+    },
+    {
+      "slug": "healthcare-gov",
+      "name": "HealthCare.gov",
+      "tagline": "Marketplace plans and applications.",
+      "benefit": "review your marketplace plan and application",
+      "description": "The US health insurance marketplace's account: applications, plans and enrollment, income and household details, and Form 1095-A. Some states run a marketplace of their own instead. Reached on the web: the user signs in to healthcare.gov in Instrument's browser.",
+      "domain": "healthcare.gov",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.healthcare.gov",
+      "signIn": "https://www.healthcare.gov/login",
+      "category": "health",
+      "aliases": [
+        "obamacare",
+        "aca marketplace"
+      ],
+      "tier": "listed",
+      "rank": 50,
+      "examples": [
+        "Which plan am I enrolled in?",
+        "Where is my Form 1095-A?"
+      ]
+    },
+    {
+      "slug": "healthequity",
+      "name": "HealthEquity",
+      "tagline": "HSA and FSA balances and claims.",
+      "benefit": "check your HSA balance and claims",
+      "description": "HealthEquity's account for HSAs, FSAs and other health benefits: balances, transactions, claims and reimbursements, and HSA investments. Reached on the web: the user signs in to healthequity.com in Instrument's browser.",
+      "domain": "healthequity.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.healthequity.com",
+      "signIn": "https://my.healthequity.com/ClientLogin.aspx",
+      "category": "health",
+      "tier": "listed",
+      "rank": 54,
+      "examples": [
+        "What's my HSA balance?",
+        "Which claims were paid this year?"
       ]
     },
     {
@@ -17796,6 +18220,31 @@
         "When is my next stay?",
         "How many Honors points do I have?",
         "What stays have I had this year?"
+      ]
+    },
+    {
+      "slug": "hims-and-hers",
+      "name": "Hims & Hers",
+      "tagline": "Treatments, refills, and messages.",
+      "benefit": "check your treatments and shipments",
+      "description": "Hims & Hers's online clinic: treatments and subscriptions, orders, and messages with a provider. Reached on the web: the user signs in to hims.com or forhers.com in Instrument's browser.",
+      "domain": "hims.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.hims.com",
+      "addresses": [
+        "https://www.forhers.com"
+      ],
+      "category": "health",
+      "aliases": [
+        "hims",
+        "hers",
+        "forhers"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When does my next refill ship?",
+        "What treatments am I on?"
       ]
     },
     {
@@ -18541,6 +18990,28 @@
       ]
     },
     {
+      "slug": "humana",
+      "name": "Humana",
+      "tagline": "Claims, benefits, and ID cards.",
+      "benefit": "check your claims and plan benefits",
+      "description": "MyHumana, Humana's member account: claims, plan benefits, over-the-counter balances, premiums, and ID cards. Reached on the web: the user signs in to account.humana.com in Instrument's browser.",
+      "domain": "humana.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.humana.com",
+      "signIn": "https://account.humana.com",
+      "category": "health",
+      "aliases": [
+        "myhumana"
+      ],
+      "tier": "listed",
+      "rank": 46,
+      "examples": [
+        "What do I owe on recent claims?",
+        "What's my over-the-counter balance?"
+      ]
+    },
+    {
       "slug": "humble-bundle",
       "name": "Humble Bundle",
       "tagline": "Library, keys, and bundles.",
@@ -18953,6 +19424,27 @@
         "Are there any incidents open right now?",
         "What happened in the last incident?",
         "What follow-ups are still open?"
+      ]
+    },
+    {
+      "slug": "included-health",
+      "name": "Included Health",
+      "tagline": "Online visits, results, and claims help.",
+      "benefit": "see your visits, results and claims",
+      "description": "Included Health's member account, mostly through an employer, which Doctor On Demand is part of: online visits and their summaries, lab results, prescriptions, claims help, and insurance cards. Reached on the web: the user signs in to member.includedhealth.com in Instrument's browser.",
+      "domain": "includedhealth.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://includedhealth.com",
+      "signIn": "https://member.includedhealth.com",
+      "category": "health",
+      "aliases": [
+        "doctor on demand"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my next visit?",
+        "What did my last visit summary say?"
       ]
     },
     {
@@ -19818,6 +20310,30 @@
         "What kahoots have I created?",
         "What were my last game results?",
         "Which kahoots have I favorited?"
+      ]
+    },
+    {
+      "slug": "kaiser-permanente",
+      "name": "Kaiser Permanente",
+      "tagline": "Results, visits, and prescriptions.",
+      "benefit": "see test results, visits and prescriptions",
+      "description": "Kaiser Permanente's member account: appointments, messages with doctors, test results, vaccines, past visits and letters, plan benefits, cost estimates, and bills. Reached on the web: the user signs in to healthy.kaiserpermanente.org in Instrument's browser.",
+      "domain": "kaiserpermanente.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://healthy.kaiserpermanente.org",
+      "signIn": "https://healthy.kaiserpermanente.org/myc/home",
+      "category": "health",
+      "aliases": [
+        "kaiser",
+        "kp"
+      ],
+      "tier": "listed",
+      "rank": 26,
+      "examples": [
+        "What do my latest test results say?",
+        "When is my next appointment?",
+        "Which vaccines have I had?"
       ]
     },
     {
@@ -20743,6 +21259,30 @@
       ]
     },
     {
+      "slug": "labcorp",
+      "name": "Labcorp",
+      "tagline": "Lab results and appointments.",
+      "benefit": "see your lab results and how they've changed",
+      "description": "Labcorp's patient account: test results and how they change over time, lab appointments, bills, and results shared from linked accounts. Reached on the web: the user signs in to patient.labcorp.com in Instrument's browser.",
+      "domain": "labcorp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.labcorp.com",
+      "signIn": "https://patient.labcorp.com",
+      "category": "health",
+      "aliases": [
+        "mylabcorp",
+        "labcorp patient"
+      ],
+      "tier": "listed",
+      "rank": 34,
+      "examples": [
+        "What do my latest results say?",
+        "How has my cholesterol changed?",
+        "When is my lab appointment?"
+      ]
+    },
+    {
       "slug": "labelbox",
       "name": "Labelbox",
       "tagline": "Data labeling for AI.",
@@ -21236,6 +21776,27 @@
         "When is my premium due?",
         "What policies do I have?",
         "What's the status of my claim?"
+      ]
+    },
+    {
+      "slug": "libreview",
+      "name": "LibreView",
+      "tagline": "FreeStyle Libre glucose reports.",
+      "benefit": "see your glucose trends",
+      "description": "Abbott's LibreView account for FreeStyle Libre glucose sensors: glucose readings and reports, and which practices can see them. Reached on the web: the user signs in to libreview.com in Instrument's browser.",
+      "domain": "libreview.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.libreview.com",
+      "category": "health",
+      "aliases": [
+        "freestyle libre",
+        "libre"
+      ],
+      "tier": "listed",
+      "examples": [
+        "How was my glucose this week?",
+        "What's my time in range?"
       ]
     },
     {
@@ -22453,6 +23014,47 @@
         "How many rewards points do I have?",
         "What deals do I have right now?",
         "What did I order last time?"
+      ]
+    },
+    {
+      "slug": "mdlive",
+      "name": "MDLIVE",
+      "tagline": "Online visits, messages, and labs.",
+      "benefit": "see your online visits and lab results",
+      "description": "MDLIVE's account for online doctor, dermatology and therapy visits: appointments, messages with the doctor, lab results, and dependents. Reached on the web: the user signs in to mdlive.com in Instrument's browser.",
+      "domain": "mdlive.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mdlive.com",
+      "signIn": "https://mdlnext.mdlive.com/sign-in",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next visit?",
+        "What do my lab results say?"
+      ]
+    },
+    {
+      "slug": "medicare",
+      "name": "Medicare.gov",
+      "tagline": "Claims, coverage, and notices.",
+      "benefit": "check your Medicare claims and coverage",
+      "description": "The US Medicare account: Part A and Part B claims and electronic Medicare Summary Notices. Claims under a Medicare Advantage or drug plan are with that plan. Reached on the web: the user signs in to medicare.gov in Instrument's browser.",
+      "domain": "medicare.gov",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.medicare.gov",
+      "signIn": "https://www.medicare.gov/account/login",
+      "category": "health",
+      "aliases": [
+        "medicare",
+        "mymedicare"
+      ],
+      "tier": "listed",
+      "rank": 22,
+      "examples": [
+        "Which claims came through this month?",
+        "What did Medicare pay for my last visit?"
       ]
     },
     {
@@ -24026,6 +24628,29 @@
       ]
     },
     {
+      "slug": "my-health-record",
+      "name": "My Health Record",
+      "tagline": "Labs, medications, and messages.",
+      "benefit": "see your labs, medications and messages",
+      "description": "The patient portal of practices on Greenway Health: lab results, vitals, medications, immunizations, messages, appointment requests, forms, and bills. Reached on the web: the user signs in to myhealthrecord.com in Instrument's browser.",
+      "domain": "myhealthrecord.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myhealthrecord.com",
+      "signIn": "https://www.myhealthrecord.com/Portal/SSO",
+      "category": "health",
+      "aliases": [
+        "myhealthrecord",
+        "greenway"
+      ],
+      "tier": "listed",
+      "rank": 64,
+      "examples": [
+        "What do my latest labs say?",
+        "Which medications are on file?"
+      ]
+    },
+    {
       "slug": "my-music-staff",
       "name": "My Music Staff",
       "tagline": "Schedules and billing for music teachers.",
@@ -24088,6 +24713,436 @@
       ]
     },
     {
+      "slug": "mychart",
+      "name": "MyChart",
+      "tagline": "Test results, visits, and messages.",
+      "benefit": "see test results, visits and messages from your doctors",
+      "description": "Epic's patient portal, which many hospitals and clinics run at an address and often a name of their own: test results, visits, medications, messages with the care team, and bills. Reached on the web: the user finds their hospital on mychart.org and signs in there, or signs in to MyChart Central with an Epic ID, in Instrument's browser.",
+      "domain": "mychart.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.mychart.org",
+      "signIn": "https://www.mychart.org/LoginSignup",
+      "addresses": [
+        "https://averamychart.org",
+        "https://cchchealthcare.epicmychart.com",
+        "https://central.mychart.org",
+        "https://dicksonmd.epicmychart.com",
+        "https://elriomychart.org",
+        "https://epicmychart.nychhc.org",
+        "https://epmychart.bayhealth.org",
+        "https://et4001.epicmychart.com",
+        "https://franciscanmychart.org",
+        "https://ghcmychart.com",
+        "https://jpsmychart.jpshealth.org",
+        "https://member.sharphealthplan.com",
+        "https://mskmychart.mskcc.org",
+        "https://my.lablue.com",
+        "https://mychart-nchmd.org",
+        "https://mychart.aahs.org",
+        "https://mychart.acumenmd.com",
+        "https://mychart.adventisthealth.org",
+        "https://mychart.ahn.org",
+        "https://mychart.akronchildrens.org",
+        "https://mychart.albanymed.org",
+        "https://mychart.allinahealth.org",
+        "https://mychart.altais.com",
+        "https://mychart.altru.org",
+        "https://mychart.anmed.org",
+        "https://mychart.archildrens.org",
+        "https://mychart.arraybc.com",
+        "https://mychart.arrowheadregional.org",
+        "https://mychart.asante.org",
+        "https://mychart.atlantichealth.org",
+        "https://mychart.austinregionalclinic.com",
+        "https://mychart.avancecare.com",
+        "https://mychart.azacp.com",
+        "https://mychart.balladhealth.org",
+        "https://mychart.baptist-health.org",
+        "https://mychart.baptisthealthal.com",
+        "https://mychart.baptistonecare.org",
+        "https://mychart.bcm.edu",
+        "https://mychart.beebehealthcare.org",
+        "https://mychart.benefis.org",
+        "https://mychart.bilh.org",
+        "https://mychart.blessinghealth.org",
+        "https://mychart.bmc.org",
+        "https://mychart.bmctotalcare.com",
+        "https://mychart.bmhcc.org",
+        "https://mychart.bonsecours.com",
+        "https://mychart.brgeneral.org",
+        "https://mychart.browardhealth.org",
+        "https://mychart.bryanhealth.org",
+        "https://mychart.bsahs.org",
+        "https://mychart.cachconnect.org",
+        "https://mychart.capecodhealth.org",
+        "https://mychart.capefearvalley.com",
+        "https://mychart.carene.org",
+        "https://mychart.carilionclinic.org",
+        "https://mychart.carolinaeasthealth.com",
+        "https://mychart.caromonthealth.org",
+        "https://mychart.carsontahoe.com",
+        "https://mychart.cchealth.org",
+        "https://mychart.centracare.com",
+        "https://mychart.centralushealth.org",
+        "https://mychart.cghmc.com",
+        "https://mychart.challiance.org",
+        "https://mychart.chesapeakeregional.com",
+        "https://mychart.chickasawnationhealth.net",
+        "https://mychart.childrens.com",
+        "https://mychart.childrensal.org",
+        "https://mychart.childrenscolorado.org",
+        "https://mychart.childrenshospital.org",
+        "https://mychart.childrensmercy.org",
+        "https://mychart.childrensmn.org",
+        "https://mychart.choa.org",
+        "https://mychart.christianacare.org",
+        "https://mychart.christushealth.org",
+        "https://mychart.chsbuffalo.org",
+        "https://mychart.chsli.org",
+        "https://mychart.chw.org",
+        "https://mychart.clevelandclinic.org",
+        "https://mychart.clinicasierravista.org",
+        "https://mychart.cnhsa.com",
+        "https://mychart.communitycaretx.org",
+        "https://mychart.communitymedical.org",
+        "https://mychart.conemaugh.org",
+        "https://mychart.confluencehealth.org",
+        "https://mychart.connect.orthohealth.com",
+        "https://mychart.connect.vvh.org",
+        "https://mychart.connecticutchildrens.org",
+        "https://mychart.cookchildrens.org",
+        "https://mychart.copcp.com",
+        "https://mychart.corewellhealth.org",
+        "https://mychart.covh.org",
+        "https://mychart.coxhealth.com",
+        "https://mychart.creekhealth.org",
+        "https://mychart.crh.org",
+        "https://mychart.crmcwy.org",
+        "https://mychart.cvshealth.com",
+        "https://mychart.davitaphysiciansolutions.com",
+        "https://mychart.dchstx.org",
+        "https://mychart.denverhealth.org",
+        "https://mychart.duly.com",
+        "https://mychart.dupagemd.net",
+        "https://mychart.dupagemedicalgroup.com",
+        "https://mychart.ebnhc.org",
+        "https://mychart.ecmc.edu",
+        "https://mychart.ecommunity.com",
+        "https://mychart.ecuhealth.org",
+        "https://mychart.eehealth.org",
+        "https://mychart.ehr.hhsc.org",
+        "https://mychart.eisenhowerhealth.org",
+        "https://mychart.emoryhealthcare.org",
+        "https://mychart.emplifyhealth.org",
+        "https://mychart.englewoodhealth.org",
+        "https://mychart.enloe.org",
+        "https://mychart.entandallergy.com",
+        "https://mychart.erlanger.org",
+        "https://mychart.eskenazihealth.edu",
+        "https://mychart.et0169.epichosted.com",
+        "https://mychart.et0434.epichosted.com",
+        "https://mychart.et1001.epichosted.com",
+        "https://mychart.et1153.epichosted.com",
+        "https://mychart.et1270.epichosted.com",
+        "https://mychart.et1274.epichosted.com",
+        "https://mychart.et1378.epichosted.com",
+        "https://mychart.et1407.epichosted.com",
+        "https://mychart.evergreenhealth.com",
+        "https://mychart.exactscienceslabs.com",
+        "https://mychart.fairview.org",
+        "https://mychart.fastmed.com",
+        "https://mychart.fcn.net",
+        "https://mychart.fhcp.com",
+        "https://mychart.fmolhs.org",
+        "https://mychart.freemanhealth.com",
+        "https://mychart.froedtertsouth.com",
+        "https://mychart.garnethealth.org",
+        "https://mychart.genesishcs.org",
+        "https://mychart.gohealthuc.com",
+        "https://mychart.gradyhealth.org",
+        "https://mychart.greatriverhealth.org",
+        "https://mychart.gundersenhealth.org",
+        "https://mychart.gvhc.org",
+        "https://mychart.gwdocs.com",
+        "https://mychart.halifaxhealth.org",
+        "https://mychart.hawaiipacifichealth.org",
+        "https://mychart.hca-south.com",
+        "https://mychart.hca-southcentral.com",
+        "https://mychart.hca-west.com",
+        "https://mychart.hcmc.org",
+        "https://mychart.hcmed.org",
+        "https://mychart.hcnetwork.org",
+        "https://mychart.health.usf.edu",
+        "https://mychart.healthpointchc.org",
+        "https://mychart.healthsystem.virginia.edu",
+        "https://mychart.hendricks.org",
+        "https://mychart.hf.org",
+        "https://mychart.hfhs.org",
+        "https://mychart.hillcrest.com",
+        "https://mychart.hmhn.org",
+        "https://mychart.honorhealth.com",
+        "https://mychart.hopkinsmedicine.org",
+        "https://mychart.houstonmethodist.org",
+        "https://mychart.hurleymc.com",
+        "https://mychart.ibji.com",
+        "https://mychart.ieccn.org",
+        "https://mychart.inova.org",
+        "https://mychart.inspirahealth.org",
+        "https://mychart.institute.org",
+        "https://mychart.intermountainhealth.org",
+        "https://mychart.jefferson.edu",
+        "https://mychart.johnmuirhealth.com",
+        "https://mychart.kaleidahealth.org",
+        "https://mychart.kansashealthsystem.com",
+        "https://mychart.kdmc.net",
+        "https://mychart.kennedykrieger.org",
+        "https://mychart.ketteringhealth.org",
+        "https://mychart.kutopeka.com",
+        "https://mychart.lcmh.com",
+        "https://mychart.leememorial.org",
+        "https://mychart.lexhealth.com",
+        "https://mychart.lexmed.com",
+        "https://mychart.lmhealth.org",
+        "https://mychart.lovelace.com",
+        "https://mychart.luriechildrens.org",
+        "https://mychart.mainehealth.org",
+        "https://mychart.marshallmedical.org",
+        "https://mychart.mdmercy.com",
+        "https://mychart.med.utah.edu",
+        "https://mychart.medisys.org",
+        "https://mychart.memorialhermann.org",
+        "https://mychart.mercyhealthsystem.org",
+        "https://mychart.meritushealth.com",
+        "https://mychart.methodisthealth.org",
+        "https://mychart.methodisthealthsystem.org",
+        "https://mychart.metrohealth.net",
+        "https://mychart.metrohealth.org",
+        "https://mychart.mhs.net",
+        "https://mychart.middlesexhealth.org",
+        "https://mychart.molinahealthcare.com",
+        "https://mychart.montagehealth.org",
+        "https://mychart.montefiore.org",
+        "https://mychart.monument.health",
+        "https://mychart.mountainsidemedicalcenter.com",
+        "https://mychart.mountsinai.org",
+        "https://mychart.msmc.com",
+        "https://mychart.musc.edu",
+        "https://mychart.muschealth.com",
+        "https://mychart.mvhealthsystem.org",
+        "https://mychart.mwhc.com",
+        "https://mychart.mycarecompass.org",
+        "https://mychart.myhfhp.org",
+        "https://mychart.mylrh.org",
+        "https://mychart.mymlc.com",
+        "https://mychart.myquadmedical.com",
+        "https://mychart.nationwidechildrens.org",
+        "https://mychart.nch.org",
+        "https://mychart.nemours.org",
+        "https://mychart.nems.org",
+        "https://mychart.nghs.com",
+        "https://mychart.northoaks.org",
+        "https://mychart.nortonhealthcare.org",
+        "https://mychart.nychealthandhospitals.org",
+        "https://mychart.nyuhs.org",
+        "https://mychart.nyulmc.org",
+        "https://mychart.ochin.org",
+        "https://mychart.ohiohealth.com",
+        "https://mychart.olmmed.org",
+        "https://mychart.orlandohealth.com",
+        "https://mychart.orthovirginia.com",
+        "https://mychart.osu.edu",
+        "https://mychart.ouhealth.com",
+        "https://mychart.overlakehospital.org",
+        "https://mychart.parklandhealth.org",
+        "https://mychart.parkview.com",
+        "https://mychart.pascackmedicalcenter.com",
+        "https://mychart.pennstatehealth.org",
+        "https://mychart.perlmanclinic.com",
+        "https://mychart.phelpshealth.org",
+        "https://mychart.phs.org",
+        "https://mychart.piedmont.org",
+        "https://mychart.pinerest.org",
+        "https://mychart.pmcky.org",
+        "https://mychart.portal.vailhealth.org",
+        "https://mychart.portneuf.org",
+        "https://mychart.powershealth.org",
+        "https://mychart.premierhealthpartners.org",
+        "https://mychart.primehealthcare.com",
+        "https://mychart.prismahealth.org",
+        "https://mychart.prohealthcare.org",
+        "https://mychart.prohealthmd.com",
+        "https://mychart.promedica.org",
+        "https://mychart.queens.org",
+        "https://mychart.ranchofamilymed.com",
+        "https://mychart.reliantmedicalgroup.org",
+        "https://mychart.renown.org",
+        "https://mychart.ridgeviewmedical.org",
+        "https://mychart.riversidemedicalclinic.com",
+        "https://mychart.riversideonline.com",
+        "https://mychart.rsfh.com",
+        "https://mychart.rush.edu",
+        "https://mychart.rwjbh.org",
+        "https://mychart.saintfrancis.com",
+        "https://mychart.salemhealth.org",
+        "https://mychart.salinasvalleyhealth.com",
+        "https://mychart.samhealth.org",
+        "https://mychart.sbch.org",
+        "https://mychart.sclhealth.org",
+        "https://mychart.scrmc.com",
+        "https://mychart.sdmg.com",
+        "https://mychart.seattlechildrens.org",
+        "https://mychart.selfregional.org",
+        "https://mychart.sentara.com",
+        "https://mychart.setonharkerheights.net",
+        "https://mychart.sfcommunityconnect.com",
+        "https://mychart.sfdph.org",
+        "https://mychart.sfmc.net",
+        "https://mychart.sgmc.org",
+        "https://mychart.shands.org",
+        "https://mychart.shannonhealth.org",
+        "https://mychart.sih.net",
+        "https://mychart.skagitregionalhealth.org",
+        "https://mychart.skylakes.org",
+        "https://mychart.slhn.org",
+        "https://mychart.slhs.org",
+        "https://mychart.smchealth.org",
+        "https://mychart.smh.com",
+        "https://mychart.solutionhealth.org",
+        "https://mychart.southcoast.org",
+        "https://mychart.southshorehealth.org",
+        "https://mychart.sparrow.org",
+        "https://mychart.spartanburgregional.com",
+        "https://mychart.spectrumhealth.org",
+        "https://mychart.ssmhc.com",
+        "https://mychart.stamfordhealth.org",
+        "https://mychart.stanfordchildrens.org",
+        "https://mychart.stcharleshealthcare.org",
+        "https://mychart.stelizabeth.com",
+        "https://mychart.stelizabethconnect.com",
+        "https://mychart.stormontvail.org",
+        "https://mychart.stph.org",
+        "https://mychart.summahealth.org",
+        "https://mychart.syhealth.org",
+        "https://mychart.tbh.org",
+        "https://mychart.texaschildrens.org",
+        "https://mychart.texashealth.org",
+        "https://mychart.tgh.org",
+        "https://mychart.tidalhealth.org",
+        "https://mychart.tidelandshealth.org",
+        "https://mychart.tmcaz.com",
+        "https://mychart.tmh.org",
+        "https://mychart.trihealth.com",
+        "https://mychart.trinity-health.org",
+        "https://mychart.tvc.org",
+        "https://mychart.uabmedicine.org",
+        "https://mychart.uamshealth.com",
+        "https://mychart.ubmd.com",
+        "https://mychart.ucdavis.edu",
+        "https://mychart.uchospitals.edu",
+        "https://mychart.uconn.edu",
+        "https://mychart.ucsd.edu",
+        "https://mychart.uhhospitals.org",
+        "https://mychart.uihealthcare.org",
+        "https://mychart.uillinois.edu",
+        "https://mychart.uky.edu",
+        "https://mychart.umchealthsystem.com",
+        "https://mychart.umms.org",
+        "https://mychart.unitedregional.org",
+        "https://mychart.universityhealth.com",
+        "https://mychart.universityhealthsystem.com",
+        "https://mychart.unlvhealth.org",
+        "https://mychart.uoflhealth.org",
+        "https://mychart.upstate.edu",
+        "https://mychart.urmc.rochester.edu",
+        "https://mychart.uthealtheasttexas.com",
+        "https://mychart.uticaparkclinic.com",
+        "https://mychart.utmb.edu",
+        "https://mychart.utmedicinesa.com",
+        "https://mychart.utoledo.edu",
+        "https://mychart.utsouthwestern.edu",
+        "https://mychart.uvmhealth.org",
+        "https://mychart.uwhealth.org",
+        "https://mychart.uwmedicine.org",
+        "https://mychart.valleychildrens.org",
+        "https://mychart.valleyhealth.org",
+        "https://mychart.valleyhealthlink.com",
+        "https://mychart.valleymed.org",
+        "https://mychart.valleywisehealth.org",
+        "https://mychart.vcuhealth.org",
+        "https://mychart.vidanthealth.com",
+        "https://mychart.vitruvianhealth.com",
+        "https://mychart.wacofhc.org",
+        "https://mychart.wakemed.org",
+        "https://mychart.watsonclinic.com",
+        "https://mychart.weill.cornell.edu",
+        "https://mychart.well-net.org",
+        "https://mychart.wellstar.org",
+        "https://mychart.whhs.com",
+        "https://mychart.womans.org",
+        "https://mychart.wregional.com",
+        "https://mychart.wth.org",
+        "https://mychart.ynhhs.org",
+        "https://mychart.yvfwc.org",
+        "https://mychartak.providence.org",
+        "https://mychartcommunityconnect.uwhealth.org",
+        "https://mychartconnectsites.org",
+        "https://mychartepic.c3ctc.org",
+        "https://mychartonline.umassmemorial.org",
+        "https://mychartor.providence.org",
+        "https://mychartplus.hhchealth.org",
+        "https://mychartplus.org",
+        "https://mychartwa.providence.org",
+        "https://mychartweb.ohsu.edu",
+        "https://mydrnow.epicmychart.com",
+        "https://myhealthatvanderbilt.com",
+        "https://novantmychart.org",
+        "https://oakleafclinics.epicmychart.com",
+        "https://osumedicinemychart.com",
+        "https://patientportal.commonspirit.org",
+        "https://quartzmychart.com",
+        "https://reboundmd.epicmychart.com",
+        "https://renoortho.epicmychart.com",
+        "https://riversidemychart.org",
+        "https://riverview.mychartcc.com",
+        "https://salemclinic.epicmychart.com",
+        "https://thealliancepa.epicmychart.com",
+        "https://theportlandclinic.epicmychart.com",
+        "https://ucsfmychart.ucsfmedicalcenter.org",
+        "https://www.ccmychart.org",
+        "https://www.essentiamychart.org",
+        "https://www.firsthealthmychart.org",
+        "https://www.franciscanmychart.org",
+        "https://www.mcleodmychart.org",
+        "https://www.mychart-nchmd.org",
+        "https://www.mychart.uabmedicine.org",
+        "https://www.mychartatradychildrens.org",
+        "https://www.mychartcp.org",
+        "https://www.mychartiowa.com",
+        "https://www.mypremisehealth.com",
+        "https://www.nhmychartcc.org",
+        "https://www.novantmychart.org",
+        "https://www.osfmychart.org",
+        "https://www.smilegenerationmychart.com",
+        "https://www.tannermychart.org",
+        "https://www.thechristhospitalmychart.com",
+        "https://www.viewmychart.com"
+      ],
+      "category": "health",
+      "aliases": [
+        "epic mychart",
+        "my chart",
+        "mychart central"
+      ],
+      "tier": "listed",
+      "rank": 20,
+      "examples": [
+        "What do my latest test results say?",
+        "When is my next appointment?",
+        "Which medications am I on?"
+      ]
+    },
+    {
       "slug": "myfitnesspal",
       "name": "MyFitnessPal",
       "tagline": "Food diary, calories, and goals.",
@@ -24108,6 +25163,28 @@
         "What did I eat yesterday?",
         "How many calories have I eaten today?",
         "What's my weight trend this month?"
+      ]
+    },
+    {
+      "slug": "myhealthone",
+      "name": "MyHealthONE",
+      "tagline": "HCA hospital records and bills.",
+      "benefit": "see your hospital records, results and bills",
+      "description": "HCA Healthcare's patient portal for its hospitals, urgent care centers and doctors: health records, lab results, imaging reports, appointments, and bills. Reached on the web: the user signs in to myhealthone.com in Instrument's browser.",
+      "domain": "myhealthone.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myhealthone.com",
+      "category": "health",
+      "aliases": [
+        "hca",
+        "hca healthcare"
+      ],
+      "tier": "listed",
+      "rank": 68,
+      "examples": [
+        "What do my latest test results say?",
+        "What do I owe the hospital?"
       ]
     },
     {
@@ -24893,6 +25970,28 @@
         "What did I miss in my notifications?",
         "What have I saved?",
         "Which messages haven't I answered?"
+      ]
+    },
+    {
+      "slug": "nextgen-office",
+      "name": "NextGen Office",
+      "tagline": "Visit summaries, labs, and messages.",
+      "benefit": "see visit summaries, labs and messages",
+      "description": "YourHealthFile, the patient portal of small practices on NextGen Office: clinical summaries, medications, allergies, lab results, forms, and messages. Reached on the web: the user signs in to yourhealthfile.com in Instrument's browser.",
+      "domain": "yourhealthfile.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.yourhealthfile.com",
+      "signIn": "https://www.yourhealthfile.com/portal/login.jsp",
+      "category": "health",
+      "aliases": [
+        "yourhealthfile",
+        "your health file"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What do my latest labs say?",
+        "Which medications are on file?"
       ]
     },
     {
@@ -25968,6 +27067,24 @@
       ]
     },
     {
+      "slug": "one-medical",
+      "name": "One Medical",
+      "tagline": "Appointments and prescriptions.",
+      "benefit": "see your appointments and renew prescriptions",
+      "description": "One Medical's primary care membership: appointments, prescription renewals, and the care plan. Reached on the web: the user signs in to app.onemedical.com in Instrument's browser.",
+      "domain": "onemedical.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.onemedical.com",
+      "signIn": "https://app.onemedical.com/login-web",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next appointment?",
+        "Which prescriptions can I renew?"
+      ]
+    },
+    {
       "slug": "onedrive",
       "name": "OneDrive",
       "tagline": "Files, plus Word, Excel, and PowerPoint documents.",
@@ -26433,6 +27550,28 @@
         "How are my bots doing?",
         "Which positions are open?",
         "How did this strategy do in testing?"
+      ]
+    },
+    {
+      "slug": "optum-rx",
+      "name": "Optum Rx",
+      "tagline": "Prescriptions, orders, and coverage.",
+      "benefit": "check prescriptions and home delivery orders",
+      "description": "Optum Rx's pharmacy benefit account: prescriptions, home delivery orders and refills, drug prices, coverage, and prior authorizations. Reached on the web: the user signs in to optumrx.com in Instrument's browser.",
+      "domain": "optumrx.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.optumrx.com",
+      "signIn": "https://new.optumrx.com/login?type=direct",
+      "category": "health",
+      "aliases": [
+        "optumrx"
+      ],
+      "tier": "listed",
+      "rank": 44,
+      "examples": [
+        "Where is my medicine order?",
+        "Which prescriptions can I refill?"
       ]
     },
     {
@@ -29690,6 +30829,30 @@
       ]
     },
     {
+      "slug": "quest-diagnostics",
+      "name": "Quest Diagnostics",
+      "tagline": "Lab results and appointments.",
+      "benefit": "see your lab results and how they've changed",
+      "description": "MyQuest, Quest Diagnostics's patient account: lab results and how they change over time, appointments, and family members' results. Bills are paid at patientbill.questdiagnostics.com. Reached on the web: the user signs in to myquest.questdiagnostics.com in Instrument's browser.",
+      "domain": "questdiagnostics.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.questdiagnostics.com",
+      "signIn": "https://myquest.questdiagnostics.com",
+      "category": "health",
+      "aliases": [
+        "myquest",
+        "quest"
+      ],
+      "tier": "listed",
+      "rank": 36,
+      "examples": [
+        "What do my latest results say?",
+        "How has my cholesterol changed?",
+        "When is my lab appointment?"
+      ]
+    },
+    {
       "slug": "quickbooks",
       "name": "QuickBooks",
       "tagline": "Invoices, expenses, and reports.",
@@ -30884,6 +32047,27 @@
       ]
     },
     {
+      "slug": "resmed-myair",
+      "name": "ResMed myAir",
+      "tagline": "CPAP scores and sleep therapy.",
+      "benefit": "see how your CPAP therapy is going",
+      "description": "ResMed's myAir account for people on its CPAP machines: nightly therapy scores and progress. Reached on the web: the user signs in to myair.resmed.com in Instrument's browser.",
+      "domain": "resmed.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myair.resmed.com",
+      "category": "health",
+      "aliases": [
+        "myair",
+        "resmed"
+      ],
+      "tier": "listed",
+      "examples": [
+        "How was my therapy last night?",
+        "How have my scores changed this month?"
+      ]
+    },
+    {
       "slug": "respondent",
       "name": "Respondent",
       "tagline": "Paid interviews and research participants.",
@@ -31239,6 +32423,27 @@
       "docsUrl": "https://support.riverside.com/hc/en-us/articles/37803607978141-Connect-to-Riverside-MCP"
     },
     {
+      "slug": "ro",
+      "name": "Ro",
+      "tagline": "Treatments and messages.",
+      "benefit": "check your treatments and messages",
+      "description": "Ro's online clinic: treatment plans and messages with a provider. Reached on the web: the user signs in to ro.co in Instrument's browser.",
+      "domain": "ro.co",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ro.co",
+      "signIn": "https://ro.co/login",
+      "category": "health",
+      "aliases": [
+        "roman"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What did my provider say?",
+        "What treatments am I on?"
+      ]
+    },
+    {
       "slug": "roadtrippers",
       "name": "Roadtrippers",
       "tagline": "Trips, stops, and routes.",
@@ -31549,6 +32754,27 @@
         "How many downloads did I get this month?",
         "Which episode did best?",
         "Write a description for my next episode"
+      ]
+    },
+    {
+      "slug": "rula",
+      "name": "Rula",
+      "tagline": "Therapy appointments and bills.",
+      "benefit": "see your therapy appointments",
+      "description": "Rula's patient portal for therapy and psychiatry covered by insurance: appointments, messages, the care team, insurance, and billing. Reached on the web: the user signs in to patient.pathapplication.com in Instrument's browser.",
+      "domain": "rula.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rula.com",
+      "signIn": "https://patient.pathapplication.com",
+      "addresses": [
+        "https://patient.pathapplication.com"
+      ],
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next appointment?",
+        "What do I owe?"
       ]
     },
     {
@@ -33154,6 +34380,29 @@
       ]
     },
     {
+      "slug": "simplepractice",
+      "name": "SimplePractice Client Portal",
+      "tagline": "Appointments with your practitioner.",
+      "benefit": "see your appointments and messages",
+      "description": "The client portal of therapists and other practitioners on SimplePractice: appointments, messages, and bills. Each practice's portal has its own address on clientsecure.me. Reached on the web: the user signs in to their practitioner's portal in Instrument's browser, with a link SimplePractice emails them.",
+      "domain": "simplepractice.com",
+      "homePathOnly": true,
+      "interfaces": [],
+      "home": "https://www.simplepractice.com/client-portal-sign-in/",
+      "addresses": [
+        "https://*.clientsecure.me"
+      ],
+      "category": "health",
+      "aliases": [
+        "clientsecure"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my next appointment?",
+        "What do I owe?"
+      ]
+    },
+    {
       "slug": "simplisafe",
       "name": "SimpliSafe",
       "tagline": "Alarm timeline, settings, and billing.",
@@ -34393,6 +35642,24 @@
         "What's my balance?",
         "What did I spend last month?",
         "What were my biggest charges this month?"
+      ]
+    },
+    {
+      "slug": "solv",
+      "name": "Solv",
+      "tagline": "Urgent care bookings.",
+      "benefit": "see your urgent care bookings",
+      "description": "Solv's account for booking urgent care and same-day visits: upcoming and past bookings, and family members. Reached on the web: the user signs in to solvhealth.com in Instrument's browser.",
+      "domain": "solvhealth.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.solvhealth.com",
+      "signIn": "https://www.solvhealth.com/r/login/phone",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my visit?",
+        "Where did I go last time?"
       ]
     },
     {
@@ -36156,6 +37423,24 @@
       ]
     },
     {
+      "slug": "talkspace",
+      "name": "Talkspace",
+      "tagline": "Therapy messages and sessions.",
+      "benefit": "see your therapy sessions and messages",
+      "description": "Talkspace's online therapy account: messages with a therapist, live sessions, and the plan. Reached on the web: the user signs in to app.talkspace.com in Instrument's browser.",
+      "domain": "talkspace.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.talkspace.com",
+      "signIn": "https://app.talkspace.com",
+      "category": "health",
+      "tier": "listed",
+      "examples": [
+        "When is my next session?",
+        "What did my therapist write last?"
+      ]
+    },
+    {
       "slug": "tally",
       "name": "Tally",
       "tagline": "Forms and their responses.",
@@ -36634,6 +37919,27 @@
         "Which of my computers are online?",
         "What was my last connection?",
         "Which devices are in my account?"
+      ]
+    },
+    {
+      "slug": "teladoc",
+      "name": "Teladoc Health",
+      "tagline": "Online visits and medical history.",
+      "benefit": "see your online visits",
+      "description": "Teladoc Health's account for online doctor visits: visit requests, upcoming visits, medical history, and dependents. Reached on the web: the user signs in to member.teladoc.com in Instrument's browser.",
+      "domain": "teladoc.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.teladoc.com",
+      "signIn": "https://member.teladoc.com/signin",
+      "category": "health",
+      "aliases": [
+        "teladoc"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my next visit?",
+        "What's in my medical history?"
       ]
     },
     {
@@ -40142,6 +41448,31 @@
       ]
     },
     {
+      "slug": "unitedhealthcare",
+      "name": "UnitedHealthcare",
+      "tagline": "Claims, coverage, and costs.",
+      "benefit": "check your claims, coverage and what you owe",
+      "description": "UnitedHealthcare's member account: claims with what was billed, paid and owed, plan benefits and spending, network doctors with cost estimates, and prescriptions, as the plan has them. Reached on the web: the user signs in to member.uhc.com in Instrument's browser.",
+      "domain": "uhc.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.uhc.com",
+      "signIn": "https://member.uhc.com",
+      "category": "health",
+      "aliases": [
+        "uhc",
+        "united healthcare",
+        "myuhc"
+      ],
+      "tier": "listed",
+      "rank": 24,
+      "examples": [
+        "What do I owe on recent claims?",
+        "How close am I to my deductible?",
+        "Which doctors near me are in network?"
+      ]
+    },
+    {
       "slug": "untappd",
       "name": "Untappd",
       "tagline": "Check-ins, badges, and wishlist.",
@@ -40461,6 +41792,31 @@
         "What projects have I built in v0?",
         "How many credits do I have left?",
         "Which chat built my landing page?"
+      ]
+    },
+    {
+      "slug": "va",
+      "name": "VA",
+      "tagline": "Veterans health care and benefits.",
+      "benefit": "see your VA appointments, prescriptions and records",
+      "description": "The US Department of Veterans Affairs account, which has My HealtheVet's health records: prescriptions, appointments, messages with the care team, medical records and lab results, travel claims, and benefit claims. Reached on the web: the user signs in to va.gov in Instrument's browser.",
+      "domain": "va.gov",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.va.gov",
+      "signIn": "https://www.va.gov/health-care/manage-health/",
+      "category": "health",
+      "aliases": [
+        "va.gov",
+        "my healthevet",
+        "veterans affairs"
+      ],
+      "tier": "listed",
+      "rank": 52,
+      "examples": [
+        "When is my next VA appointment?",
+        "Which prescriptions can I refill?",
+        "What do my latest lab results say?"
       ]
     },
     {
@@ -41092,6 +42448,28 @@
         "What have I posted lately?",
         "Which photos are in my Studio?",
         "What plan am I on?"
+      ]
+    },
+    {
+      "slug": "vsp",
+      "name": "VSP Vision Care",
+      "tagline": "Vision benefits and claims.",
+      "benefit": "check your vision benefits",
+      "description": "VSP's member account: vision benefits and what has been used, out-of-network claims, and the member ID card. Reached on the web: the user signs in to vsp.com in Instrument's browser.",
+      "domain": "vsp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.vsp.com",
+      "signIn": "https://www.vsp.com/login",
+      "category": "health",
+      "aliases": [
+        "vsp"
+      ],
+      "tier": "listed",
+      "rank": 56,
+      "examples": [
+        "When can I get new glasses?",
+        "What does my vision plan cover?"
       ]
     },
     {
@@ -43116,6 +44494,25 @@
         "Build a simple request form"
       ],
       "docsUrl": "https://developers.zite.com/api/mcp/overview"
+    },
+    {
+      "slug": "zocdoc",
+      "name": "Zocdoc",
+      "tagline": "Doctor bookings and appointments.",
+      "benefit": "find doctors and see your bookings",
+      "description": "Zocdoc's account for booking doctors, dentists and specialists who take the person's insurance: upcoming and past appointments and saved insurance. Reached on the web: the user signs in to zocdoc.com in Instrument's browser.",
+      "domain": "zocdoc.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.zocdoc.com",
+      "signIn": "https://www.zocdoc.com/signin",
+      "category": "health",
+      "tier": "listed",
+      "rank": 38,
+      "examples": [
+        "When is my next appointment?",
+        "Which doctors have I booked before?"
+      ]
     },
     {
       "slug": "zoho-books",

@@ -128,17 +128,17 @@ const live = {
   /** What was chosen for the default model when it was last picked or started with. */
   defaultModelChoice: base
     .output(eventIterator(ModelChoiceSchema.optional()))
-    .handler(async function* ({ context, signal }) {
+    .handler(async function* ({ signal }) {
       yield* distinct(
         liveRead({
           changes: [publisher.subscribe("defaultModel.changed", { signal })],
-          read: () => defaultModelChoice(context.services.models),
+          read: () => Promise.resolve(defaultModelChoice()),
         }),
       );
     }),
   /** The model a new chat starts on, as Settings › Default model has it. */
   defaultModelURI: liveDefault(effectiveDefaultModelURI),
-  /** The same with no Auto standing in for a default not stored. */
+  /** The same with nothing standing in for a default not stored. */
   storedDefaultModelURI: liveDefault(storedDefaultModelURI),
   /**
    * Every connection's chat models: what is known of them already, then the
@@ -210,7 +210,7 @@ function mediaModelRoutes({
   reset: "imageModel.reset" | "videoModel.reset";
 }) {
   return {
-    /** The one used: the one set, or with none set, the one the next use would take (`effectiveMediaModelURI`). */
+    /** The one used: the one set, or with none set, the one the next use would set. */
     modelURI: base
       .output(eventIterator(AIGatewayModelURI.Schema.optional()))
       .handler(async function* ({ context, signal }) {
@@ -219,7 +219,10 @@ function mediaModelRoutes({
             publisher.subscribe(changed, { signal }),
             publisher.subscribe("models.changed", { signal }),
           ],
-          read: () => effectiveMediaModelURI(context.services.models, kind),
+          read: () =>
+            Promise.resolve(
+              effectiveMediaModelURI(context.services.models, kind),
+            ),
         });
       }),
     /** Each time it is cleared with the connection it was on. */

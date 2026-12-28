@@ -17,7 +17,6 @@ import {
   setAccountDefaultModel,
   setDefaultModel,
 } from "./default-model";
-import { ownOrFollowedModel } from "./followed-model";
 import { claudeStatusKnown } from "./model-list";
 import { type ModelAccess } from "./model-access";
 
@@ -42,9 +41,7 @@ const RETRY_MS = ms("1 minute");
  * - at the start, once Claude Code's status is known, where nothing counts as
  *   chosen, it is Claude's model where Claude Code is signed in, and else one
  *   the connections list, though none is stored while setup still asks
- *   (`setupAsks`), which chooses as each account connects;
- * - where this computer has none of its own, it follows each later pick made
- *   on another that can run here (`followedModel`).
+ *   (`setupAsks`), which chooses as each account connects.
  *
  * It works from the account as `state` has it and not from what happened, so
  * a change that came while this process was down or as the app quit, or whose
@@ -150,8 +147,6 @@ export function startMovingDefaultModel(
     if (isClaudeKnown && !isStartFilled) {
       isStartFilled = await fillAtStart();
     }
-    // Kept as soon as it can be followed, before something it needs is gone.
-    await ownOrFollowedModel(access, "chat-model");
     // Knowing Claude Code's accounts moves again.
     return isFollowed && isFilled && (isStartFilled || !isClaudeKnown);
   };

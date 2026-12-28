@@ -17,7 +17,6 @@ import { recordAction } from "../actions/log";
 import { modelWords } from "../actions/model-words";
 import { report } from "../reporter";
 import { modelPicks } from "../settings/model-picks";
-import { followedModel, ownOrFollowedModel } from "./followed-model";
 import { type ModelAccess } from "./model-access";
 
 /** The kinds of media a chat makes with a model of their own. */
@@ -53,23 +52,21 @@ function namesOf(
 }
 
 /**
- * The model Settings shows: the one set, or with none set, the one another
- * computer picked where it can run here (`followedModel`), or else the one
- * the next use would set, left unset.
+ * The model Settings shows: the one set, or with none set, the one the next
+ * use would set, left unset.
  */
-export async function effectiveMediaModelURI(
+export function effectiveMediaModelURI(
   access: ModelAccess,
   kind: MediaModelKind,
-): Promise<AIGatewayModelURI.Type | undefined> {
+): AIGatewayModelURI.Type | undefined {
   return (
-    (await ownOrFollowedModel(access, kind))?.model ??
+    modelPicks().inUse(kind)?.model ??
     MEDIA[kind].firstURI(access.getAIProviderConfigs())
   );
 }
 
 /**
- * The model a chat makes its next one with: the one set, the one another
- * computer picked where it can run here (`followedModel`), or the app's first
+ * The model a chat makes its next one with: the one set, or the app's first
  * pick from what is connected, set now, at launch or as one is first needed.
  * Once one is set, only the person moves it. The action log keeps the app's
  * pick as its change. While what this computer keeps can't be read, the pick
@@ -79,15 +76,10 @@ export async function mediaModelURIForUse(
   access: ModelAccess,
   kind: MediaModelKind,
 ): Promise<AIGatewayModelURI.Type | undefined> {
+  const picked = effectiveMediaModelURI(access, kind);
   const picks = modelPicks();
-  const picked = MEDIA[kind].firstURI(access.getAIProviderConfigs());
-  const inUse = picks.inUse(kind);
-  if ((inUse && inUse.from !== "followed") || !picked) {
-    return inUse?.model;
-  }
-  const followed = await followedModel(access, kind, { waits: true });
-  if (followed || !picks.isRead(kind)) {
-    return picks.inUse(kind)?.model ?? followed?.model ?? picked;
+  if (!picked || picks.inUse(kind) || !picks.isRead(kind)) {
+    return picked;
   }
   try {
     const isSet = await picks.change(kind, (kept) =>
@@ -164,7 +156,7 @@ export async function forgetMediaModelsOf(
       continue;
     }
     const configs = access.getAIProviderConfigs();
-    const fallback = await effectiveMediaModelURI(access, kind);
+    const fallback = MEDIA[kind].firstURI(configs);
     publisher.publish(MEDIA[kind].reset, {
       fallback:
         fallback === undefined

@@ -117,6 +117,7 @@ interface MacCalls {
   automationStatus: [bundleId: string, request: string];
   bundleIdentifier: [];
   caseSensitivity: [path: string];
+  cloneFile: [from: string, to: string];
   defaultApp: [target: string];
   downloadPercent: [path: string];
   deleteNotice: [recordName: string];
@@ -423,6 +424,24 @@ export async function renameExclusive(
     });
   }
   return true;
+}
+
+/**
+ * Clones a file to a name nothing is at, in no longer for a large one, which
+ * Node's own clone flag does not do on macOS. The clone has the original's
+ * permissions and none of its flags, extended attributes or dates, as a copy
+ * by Node has. False, with nothing left at `to`, wherever that could not be
+ * done: another disk or one that cannot clone, off macOS and in a build
+ * without the module. The caller copies it then.
+ */
+export async function cloneFile(from: string, to: string): Promise<boolean> {
+  const answer = await ask(
+    "cloneFile",
+    orFailed(z.object({ cloned: z.literal(true) })),
+    from,
+    to,
+  );
+  return answer !== undefined && !("error" in answer);
 }
 
 /**

@@ -7,6 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
+import { cloneFile } from "../lib/mac-native";
+
 /** An id a window made, which one draft or one pasted item is known by. */
 export const IdSchema = z.string().regex(/^[\w-]+$/);
 
@@ -35,6 +37,9 @@ export async function writeStagedFile(
   to: string,
 ): Promise<void> {
   if ("path" in content) {
+    if (await cloneFile(content.path, to)) {
+      return;
+    }
     await fs.promises.copyFile(content.path, to, fs.constants.COPYFILE_FICLONE);
   } else {
     await fs.promises.writeFile(to, content);

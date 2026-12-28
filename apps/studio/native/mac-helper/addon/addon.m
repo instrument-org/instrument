@@ -21,7 +21,9 @@
 #include <node_api.h>
 #include <objc/message.h>
 #include <stdio.h>
+#include <sys/clonefile.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
 typedef void (^Done)(NSDictionary *result);
@@ -628,6 +630,74 @@ static napi_value renameExclusive(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Takes the locked and hidden flags and the extended attributes off a clone,
+/// and dates it now, so it is what a copy of the bytes alone would be.
+static BOOL plainClone(const char *path, const struct stat *original) {
+  // First, since nothing else can change a locked file.
+  if (chflags(path, 0) != 0) {
+    return NO;
+  }
+  // A file's attributes can be removed only where it can be written.
+  mode_t mode = original->st_mode & 0777;
+  if (chmod(path, mode | S_IWUSR) != 0) {
+    return NO;
+  }
+  ssize_t size = listxattr(path, NULL, 0, 0);
+  if (size > 0) {
+    NSMutableData *names = [NSMutableData dataWithLength:(NSUInteger)size];
+    size = listxattr(path, names.mutableBytes, names.length, 0);
+    const char *list = names.bytes;
+    for (ssize_t at = 0; at < size; at += (ssize_t)strlen(list + at) + 1) {
+      // macOS keeps some to itself (com.apple.provenance), which stay.
+      removexattr(path, list + at, 0);
+    }
+  }
+  return chmod(path, mode) == 0 && utimes(path, NULL) == 0;
+}
+
+/// Clones a file to a name nothing is at (`clonefile`), sharing its bytes
+/// until one of the two changes, so it takes no longer for a large one. In
+/// this process, since a file dragged into the app is this process's to read.
+/// Refuses what is not a whole plain file here: a folder, one iCloud has not
+/// downloaded, and one the disk keeps compressed, whose bytes are in an
+/// attribute.
+static napi_value cloneFile(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  NSString *from = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  NSString *to = args.count > 1 && args[1] != NSNull.null ? args[1] : nil;
+  return answer(env, ^(Done done) {
+    if (from == nil || to == nil) {
+      done(@{@"error" : @"two paths are required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      const char *source = from.fileSystemRepresentation;
+      const char *target = to.fileSystemRepresentation;
+      struct stat original;
+      if (stat(source, &original) != 0) {
+        done(@{@"error" : @(strerror(errno))});
+        return;
+      }
+      if (!S_ISREG(original.st_mode) || (original.st_flags & (SF_DATALESS | UF_COMPRESSED)) != 0) {
+        done(@{@"error" : @"not a file that can be cloned"});
+        return;
+      }
+      if (clonefile(source, target, 0) != 0) {
+        done(@{@"error" : @(strerror(errno))});
+        return;
+      }
+      if (!plainClone(target, &original)) {
+        int code = errno;
+        chflags(target, 0);
+        unlink(target);
+        done(@{@"error" : @(strerror(code))});
+        return;
+      }
+      done(@{@"cloned" : @YES});
+    });
+  });
+}
+
 /// Moves a thing to the Trash and says where it landed, which the app could
 /// not find by reading the Trash without Full Disk Access.
 static napi_value trashItem(napi_env env, napi_callback_info info) {
@@ -1093,6 +1163,7 @@ static const struct {
     {"pasteboardFiles", pasteboardFiles},
     {"dragFiles", dragFiles},
     {"renameExclusive", renameExclusive},
+    {"cloneFile", cloneFile},
     {"caseSensitivity", caseSensitivity},
     {"isUbiquitousItem", isUbiquitousItem},
     {"trashItem", trashItem},

@@ -24,12 +24,21 @@ const PROVIDER_TYPES: Record<ConnectProvider, AIProviderType> = {
  * cause shows in developer mode only.
  */
 export function showConnectToast(
-  { hasPlan, modelName, outcome }: ConnectResult & { hasPlan?: boolean },
+  {
+    hasPlan,
+    included,
+    modelName,
+    outcome,
+  }: ConnectResult & { hasPlan?: boolean; included?: string },
   provider: ConnectProvider,
   /** Goes through the sign-in again, offered where that may help. */
   onRetry?: () => void,
 ) {
-  const copy = connectToast(outcome, provider, { hasPlan, modelName });
+  const copy = connectToast(outcome, provider, {
+    hasPlan,
+    included,
+    modelName,
+  });
   if (!copy) {
     return;
   }

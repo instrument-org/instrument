@@ -5,6 +5,7 @@ import { AccountSection } from "@/client/components/settings/account-section";
 import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { ChooseAI } from "@/client/components/setup/steps/choose-ai";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
+import { AfterInstrumentSignIn } from "@/client/components/studio-modals/instrument-log-in";
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { modelsHeldBack } from "@/client/lib/billing";
 import { rpcClient } from "@/client/rpc/client";
@@ -148,6 +149,20 @@ const surfaces = [
       </div>
     ),
     signedIn: false,
+  },
+  {
+    id: "signed-in",
+    render: (mode: TrialModeId) => (
+      <div className="w-120">
+        <AfterInstrumentSignIn
+          next={{ kind: "signed-in", status: freeAccountStatus(mode) }}
+          onFinish={noop}
+          result={{ outcome: { kind: "ready" }, purpose: "account" }}
+        />
+      </div>
+    ),
+    signedIn: true,
+    status: freeAccountStatus,
   },
 ] as const satisfies readonly {
   id: (typeof trialStates)[number]["id"];

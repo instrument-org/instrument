@@ -1,7 +1,10 @@
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { type BillingNotice } from "@/client/lib/billing";
 import { type RPCOutput } from "@/client/rpc/client";
-import { type ConnectProvider } from "@/shared/connect-outcome";
+import {
+  type ClaimedInvite,
+  type ConnectProvider,
+} from "@/shared/connect-outcome";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -17,9 +20,13 @@ type Status = RPCOutput["billing"]["status"];
 /** Where a sign-in goes once someone has signed in to Instrument with Google. */
 export type InstrumentSignInNext =
   | { kind: "finish" }
+  /** The sign-in claimed an invite, which the welcome says. */
+  | { invite: ClaimedInvite; kind: "invite" }
   /** An account a plan can't help: a failed payment or revoked access. */
   | { kind: "notice"; notice: BillingNotice }
-  | { kind: "plans" };
+  | { kind: "plans" }
+  /** Signed in for the account itself, with no AI to chat with yet. */
+  | { kind: "signed-in" };
 
 /** A page a sign-in goes on to when it isn't done, with the account read for it. */
 export type AfterSignInPage = Exclude<

@@ -10,6 +10,7 @@ const GOOGLE_LINES: Record<SignInPurpose, string> = {
   images: `Sign in with Google to use image generation with a free ${APP_NAME} account.`,
   models: `Sign in with Google to use ${APP_NAME}’s AI models.`,
   search: `Sign in with Google to search the web with a free ${APP_NAME} account.`,
+  trial: "Sign in with Google to start your free trial.",
 };
 
 /** Omits over each stage apart, so a stage keeps its own fields. */

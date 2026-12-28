@@ -155,6 +155,20 @@ describe("nextAfterInstrumentSignIn", () => {
       status: noPlan,
     },
     {
+      hasOwnAI: false,
+      name: "no plan, signed in for the account itself",
+      next: "signed-in",
+      purpose: "account" as const,
+      status: noPlan,
+    },
+    {
+      hasOwnAI: true,
+      name: "an invite",
+      invite: { endsAt: 0 },
+      next: "invite",
+      status: trialRunning,
+    },
+    {
       hasOwnAI: true,
       name: "a failed payment",
       next: "notice",
@@ -175,10 +189,10 @@ describe("nextAfterInstrumentSignIn", () => {
         plan: "none",
       },
     },
-  ])("$name goes to $next", ({ hasOwnAI, next, purpose, status }) => {
-    expect(nextAfterInstrumentSignIn({ hasOwnAI, purpose, status }).kind).toBe(
-      next,
-    );
+  ])("$name goes to $next", ({ hasOwnAI, invite, next, purpose, status }) => {
+    expect(
+      nextAfterInstrumentSignIn({ hasOwnAI, invite, purpose, status }).kind,
+    ).toBe(next);
   });
 });
 

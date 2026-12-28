@@ -76,7 +76,7 @@ export const rpcClient = fakeRpcClient(
           });
         }
         case "auth.takeInvite": {
-          return null;
+          return answers.get(route) ?? null;
         }
         default: {
           return undefined;

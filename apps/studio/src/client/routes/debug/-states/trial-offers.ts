@@ -15,4 +15,5 @@ export const trialStates = [
   { id: "image-card-signed-out", label: "Image card, signed out" },
   { id: "add-provider", label: "Add a provider" },
   { id: "log-in-free-account", label: "Free account sign-in" },
+  { id: "signed-in", label: "Signed in with no AI" },
 ] as const satisfies readonly DebugStateEntry[];

@@ -140,16 +140,15 @@ function LoginModalContent({
   const isSheet = !instrumentOnly && next === undefined;
   // A key typed in the sheet, which closing asks about before it goes.
   const [hasTyped, setHasTyped] = useState(false);
-  const taker = useSignInTaker(isOpen, {
-    onFinish: (asksDefaultModel) => {
-      onComplete();
-      // A stopped chat goes on to its own model menu.
-      if (asksDefaultModel && !props?.forStoppedChat) {
-        openDefaultModelModal({ kind: "sign-in", provider: "instrument" });
-      }
-    },
-    onNext: setNext,
-  });
+  const finish = (asksDefaultModel: boolean) => {
+    onComplete();
+    // A stopped chat goes on to its own model menu.
+    if (asksDefaultModel && !props?.forStoppedChat) {
+      openDefaultModelModal({ kind: "sign-in", provider: "instrument" });
+    }
+  };
+  const taker = useSignInTaker(isOpen, { onFinish: finish, onNext: setNext });
+  const isShortPage = next?.kind === "invite" || next?.kind === "signed-in";
 
   return (
     <DialogContent
@@ -159,7 +158,9 @@ function LoginModalContent({
         isBehindWait && "invisible",
       )}
       edits={hasTyped ? "unsaved" : undefined}
-      maxWidth={isSheet ? PROVIDER_DIALOG_WIDTH : "760px"}
+      maxWidth={
+        isSheet ? PROVIDER_DIALOG_WIDTH : isShortPage ? "480px" : "760px"
+      }
       onExitComplete={onExitComplete}
       onKeyDown={pressDefaultOnReturn}
       // The keyboard starts on the dialog itself, with nothing ringed: Return
@@ -196,9 +197,7 @@ function LoginModalContent({
                 }
               : undefined
           }
-          onFinish={() => {
-            onComplete();
-          }}
+          onFinish={finish}
           result={signedIn.result}
         />
       ) : (

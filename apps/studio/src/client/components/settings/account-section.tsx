@@ -20,9 +20,10 @@ import {
   describeDate,
   describeDay,
   describeWhen,
+  FEATURE_WORDS,
   freeAllowancePause,
   type HostedFeature,
-  includedFeatures,
+  includedFeatureList,
   noticeWriteup,
   offersTrial,
   scheduledPlanChange,
@@ -253,6 +254,8 @@ function PlanGroup({ status }: { status: Status }) {
     : undefined;
   const isTrial = account.tier === "trial" && status.trial.state !== "ended";
   const offerTrial = offersTrial(status);
+  // Under the trial's own row nothing else would say what is free already.
+  const included = offerTrial ? includedFeatureList(status) : undefined;
   const freePause = freeAllowancePause(status, now);
   const actions = (
     <Button
@@ -286,6 +289,13 @@ function PlanGroup({ status }: { status: Status }) {
             >
               {actions}
             </SettingsRow>
+          )}
+          {included && (
+            <SettingsRow
+              data-billing-row="free-account"
+              description={`Includes ${included}.`}
+              title="Free account"
+            />
           )}
           <SettingsRow
             {...settingAnchor("plan")}
@@ -331,15 +341,6 @@ function PlanGroup({ status }: { status: Status }) {
   );
 }
 
-/** What each free feature is called in a sentence. */
-const FEATURE_WORDS = {
-  decisions: "suggestions",
-  dictation: "dictation",
-  images: "images",
-  models: `${APP_NAME}’s models`,
-  search: "web search",
-} satisfies Record<HostedFeature, string>;
-
 /**
  * What starting the trial adds while it can be started; otherwise what an
  * account with no plan includes, as the platform answers for it, and that a
@@ -349,7 +350,6 @@ function freeAccountLine(
   status: Status,
   trial: RPCOutput["billing"]["offer"]["trial"] | undefined,
 ) {
-  const included = includedFeatures(status);
   if (offersTrial(status)) {
     // Under a title that offers the trial, so it says what the trial adds.
     return (
@@ -357,15 +357,9 @@ function freeAccountLine(
       `Get access to ${APP_NAME}’s AI models with a ${trial.days}-day free trial${trial.cardRequired ? "" : ", no card required"}.`
     );
   }
+  const included = includedFeatureList(status);
   const adds = `A plan adds ${APP_NAME}’s AI models.`;
-  return [
-    included.length > 0 &&
-      // British English lists take no comma before "and", as app copy does.
-      `Includes ${new Intl.ListFormat("en-GB").format(included.map((feature) => FEATURE_WORDS[feature]))}.`,
-    adds,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  return included ? `Includes ${included}. ${adds}` : adds;
 }
 
 /** "web search, images and suggestions" */

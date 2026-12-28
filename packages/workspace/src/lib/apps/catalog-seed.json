@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-28T14:38:01.000Z",
-  "entriesHash": "80ee0ce816e8cea9",
+  "revision": "2026-12-28T16:50:50.000Z",
+  "entriesHash": "b0125b6c81eee55b",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -314,6 +314,157 @@
       "interfaces": [],
       "home": "https://www.adidas.com",
       "signIn": "https://www.adidas.com/us/account-login",
+      "addresses": [
+        "https://www.adidas.ae",
+        "https://www.adidas.at",
+        "https://www.adidas.com.au",
+        "https://www.adidas.be",
+        "https://www.adidas.com.br",
+        "https://www.adidas.ca",
+        "https://www.adidas.ch",
+        "https://www.adidas.cz",
+        "https://www.adidas.de",
+        "https://www.adidas.dk",
+        "https://www.adidas.es",
+        "https://www.adidas.fi",
+        "https://www.adidas.fr",
+        "https://www.adidas.co.uk",
+        "https://www.adidas.com.hk",
+        "https://www.adidas.ie",
+        "https://www.adidas.co.in",
+        "https://www.adidas.it",
+        "https://www.adidas.jp",
+        "https://www.adidas.co.kr",
+        "https://www.adidas.mx",
+        "https://www.adidas.nl",
+        "https://www.adidas.no",
+        "https://www.adidas.co.nz",
+        "https://www.adidas.pl",
+        "https://www.adidas.pt",
+        "https://www.adidas.se",
+        "https://www.adidas.com.sg",
+        "https://www.adidas.com.tr",
+        "https://www.adidas.co.za"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.adidas.ae"
+        },
+        "AT": {
+          "home": "https://www.adidas.at",
+          "signIn": "https://www.adidas.at/account-login"
+        },
+        "AU": {
+          "home": "https://www.adidas.com.au",
+          "signIn": "https://www.adidas.com.au/account-login"
+        },
+        "BE": {
+          "home": "https://www.adidas.be",
+          "signIn": "https://www.adidas.be/nl/account-login"
+        },
+        "BR": {
+          "home": "https://www.adidas.com.br",
+          "signIn": "https://www.adidas.com.br/account-login"
+        },
+        "CA": {
+          "home": "https://www.adidas.ca",
+          "signIn": "https://www.adidas.ca/en/account-login"
+        },
+        "CH": {
+          "home": "https://www.adidas.ch",
+          "signIn": "https://www.adidas.ch/de/account-login"
+        },
+        "CZ": {
+          "home": "https://www.adidas.cz",
+          "signIn": "https://www.adidas.cz/account-login"
+        },
+        "DE": {
+          "home": "https://www.adidas.de",
+          "signIn": "https://www.adidas.de/account-login"
+        },
+        "DK": {
+          "home": "https://www.adidas.dk",
+          "signIn": "https://www.adidas.dk/account-login"
+        },
+        "ES": {
+          "home": "https://www.adidas.es",
+          "signIn": "https://www.adidas.es/account-login"
+        },
+        "FI": {
+          "home": "https://www.adidas.fi",
+          "signIn": "https://www.adidas.fi/account-login"
+        },
+        "FR": {
+          "home": "https://www.adidas.fr",
+          "signIn": "https://www.adidas.fr/account-login"
+        },
+        "GB": {
+          "home": "https://www.adidas.co.uk",
+          "signIn": "https://www.adidas.co.uk/account-login"
+        },
+        "HK": {
+          "home": "https://www.adidas.com.hk"
+        },
+        "IE": {
+          "home": "https://www.adidas.ie",
+          "signIn": "https://www.adidas.ie/account-login"
+        },
+        "IN": {
+          "home": "https://www.adidas.co.in",
+          "signIn": "https://www.adidas.co.in/account-login"
+        },
+        "IT": {
+          "home": "https://www.adidas.it",
+          "signIn": "https://www.adidas.it/account-login"
+        },
+        "JP": {
+          "home": "https://www.adidas.jp",
+          "signIn": "https://www.adidas.jp/account-login"
+        },
+        "KR": {
+          "home": "https://www.adidas.co.kr",
+          "signIn": "https://www.adidas.co.kr/account-login"
+        },
+        "MX": {
+          "home": "https://www.adidas.mx",
+          "signIn": "https://www.adidas.mx/account-login"
+        },
+        "NL": {
+          "home": "https://www.adidas.nl",
+          "signIn": "https://www.adidas.nl/account-login"
+        },
+        "NO": {
+          "home": "https://www.adidas.no",
+          "signIn": "https://www.adidas.no/account-login"
+        },
+        "NZ": {
+          "home": "https://www.adidas.co.nz",
+          "signIn": "https://www.adidas.co.nz/account-login"
+        },
+        "PL": {
+          "home": "https://www.adidas.pl",
+          "signIn": "https://www.adidas.pl/account-login"
+        },
+        "PT": {
+          "home": "https://www.adidas.pt",
+          "signIn": "https://www.adidas.pt/account-login"
+        },
+        "SE": {
+          "home": "https://www.adidas.se",
+          "signIn": "https://www.adidas.se/account-login"
+        },
+        "SG": {
+          "home": "https://www.adidas.com.sg",
+          "signIn": "https://www.adidas.com.sg/account-login"
+        },
+        "TR": {
+          "home": "https://www.adidas.com.tr",
+          "signIn": "https://www.adidas.com.tr/tr/account-login"
+        },
+        "ZA": {
+          "home": "https://www.adidas.co.za"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 62,
@@ -782,6 +933,160 @@
       "interfaces": [],
       "home": "https://www.airbnb.com",
       "signIn": "https://www.airbnb.com/login",
+      "addresses": [
+        "https://www.airbnb.ae",
+        "https://www.airbnb.at",
+        "https://www.airbnb.com.au",
+        "https://www.airbnb.be",
+        "https://www.airbnb.com.br",
+        "https://www.airbnb.ca",
+        "https://www.airbnb.ch",
+        "https://www.airbnb.cz",
+        "https://www.airbnb.de",
+        "https://www.airbnb.dk",
+        "https://www.airbnb.es",
+        "https://www.airbnb.fi",
+        "https://www.airbnb.fr",
+        "https://www.airbnb.co.uk",
+        "https://www.airbnb.com.hk",
+        "https://www.airbnb.ie",
+        "https://www.airbnb.co.in",
+        "https://www.airbnb.it",
+        "https://www.airbnb.jp",
+        "https://www.airbnb.co.kr",
+        "https://www.airbnb.mx",
+        "https://www.airbnb.nl",
+        "https://www.airbnb.no",
+        "https://www.airbnb.co.nz",
+        "https://www.airbnb.pl",
+        "https://www.airbnb.pt",
+        "https://www.airbnb.se",
+        "https://www.airbnb.com.sg",
+        "https://www.airbnb.com.tr",
+        "https://www.airbnb.co.za"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.airbnb.ae",
+          "signIn": "https://www.airbnb.ae/login"
+        },
+        "AT": {
+          "home": "https://www.airbnb.at",
+          "signIn": "https://www.airbnb.at/login"
+        },
+        "AU": {
+          "home": "https://www.airbnb.com.au",
+          "signIn": "https://www.airbnb.com.au/login"
+        },
+        "BE": {
+          "home": "https://www.airbnb.be",
+          "signIn": "https://www.airbnb.be/login"
+        },
+        "BR": {
+          "home": "https://www.airbnb.com.br",
+          "signIn": "https://www.airbnb.com.br/login"
+        },
+        "CA": {
+          "home": "https://www.airbnb.ca",
+          "signIn": "https://www.airbnb.ca/login"
+        },
+        "CH": {
+          "home": "https://www.airbnb.ch",
+          "signIn": "https://www.airbnb.ch/login"
+        },
+        "CZ": {
+          "home": "https://www.airbnb.cz",
+          "signIn": "https://www.airbnb.cz/login"
+        },
+        "DE": {
+          "home": "https://www.airbnb.de",
+          "signIn": "https://www.airbnb.de/login"
+        },
+        "DK": {
+          "home": "https://www.airbnb.dk",
+          "signIn": "https://www.airbnb.dk/login"
+        },
+        "ES": {
+          "home": "https://www.airbnb.es",
+          "signIn": "https://www.airbnb.es/login"
+        },
+        "FI": {
+          "home": "https://www.airbnb.fi",
+          "signIn": "https://www.airbnb.fi/login"
+        },
+        "FR": {
+          "home": "https://www.airbnb.fr",
+          "signIn": "https://www.airbnb.fr/login"
+        },
+        "GB": {
+          "home": "https://www.airbnb.co.uk",
+          "signIn": "https://www.airbnb.co.uk/login"
+        },
+        "HK": {
+          "home": "https://www.airbnb.com.hk",
+          "signIn": "https://www.airbnb.com.hk/login"
+        },
+        "IE": {
+          "home": "https://www.airbnb.ie",
+          "signIn": "https://www.airbnb.ie/login"
+        },
+        "IN": {
+          "home": "https://www.airbnb.co.in",
+          "signIn": "https://www.airbnb.co.in/login"
+        },
+        "IT": {
+          "home": "https://www.airbnb.it",
+          "signIn": "https://www.airbnb.it/login"
+        },
+        "JP": {
+          "home": "https://www.airbnb.jp",
+          "signIn": "https://www.airbnb.jp/login"
+        },
+        "KR": {
+          "home": "https://www.airbnb.co.kr",
+          "signIn": "https://www.airbnb.co.kr/login"
+        },
+        "MX": {
+          "home": "https://www.airbnb.mx",
+          "signIn": "https://www.airbnb.mx/login"
+        },
+        "NL": {
+          "home": "https://www.airbnb.nl",
+          "signIn": "https://www.airbnb.nl/login"
+        },
+        "NO": {
+          "home": "https://www.airbnb.no",
+          "signIn": "https://www.airbnb.no/login"
+        },
+        "NZ": {
+          "home": "https://www.airbnb.co.nz",
+          "signIn": "https://www.airbnb.co.nz/login"
+        },
+        "PL": {
+          "home": "https://www.airbnb.pl",
+          "signIn": "https://www.airbnb.pl/login"
+        },
+        "PT": {
+          "home": "https://www.airbnb.pt",
+          "signIn": "https://www.airbnb.pt/login"
+        },
+        "SE": {
+          "home": "https://www.airbnb.se",
+          "signIn": "https://www.airbnb.se/login"
+        },
+        "SG": {
+          "home": "https://www.airbnb.com.sg",
+          "signIn": "https://www.airbnb.com.sg/login"
+        },
+        "TR": {
+          "home": "https://www.airbnb.com.tr",
+          "signIn": "https://www.airbnb.com.tr/login"
+        },
+        "ZA": {
+          "home": "https://www.airbnb.co.za",
+          "signIn": "https://www.airbnb.co.za/login"
+        }
+      },
       "category": "travel",
       "aliases": [
         "airbnb host"
@@ -1459,7 +1764,121 @@
         "What have I ordered this month?",
         "What can I still return?"
       ],
-      "signIn": "https://www.amazon.com/gp/sign-in.html"
+      "signIn": "https://www.amazon.com/gp/sign-in.html",
+      "addresses": [
+        "https://www.amazon.ae",
+        "https://www.amazon.com.au",
+        "https://www.amazon.com.be",
+        "https://www.amazon.com.br",
+        "https://www.amazon.ca",
+        "https://www.amazon.de",
+        "https://www.amazon.eg",
+        "https://www.amazon.es",
+        "https://www.amazon.fr",
+        "https://www.amazon.co.uk",
+        "https://www.amazon.ie",
+        "https://www.amazon.in",
+        "https://www.amazon.it",
+        "https://www.amazon.co.jp",
+        "https://www.amazon.com.mx",
+        "https://www.amazon.nl",
+        "https://www.amazon.pl",
+        "https://www.amazon.sa",
+        "https://www.amazon.se",
+        "https://www.amazon.sg",
+        "https://www.amazon.com.tr",
+        "https://www.amazon.co.za"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.amazon.ae",
+          "signIn": "https://www.amazon.ae/gp/sign-in.html"
+        },
+        "AU": {
+          "home": "https://www.amazon.com.au",
+          "signIn": "https://www.amazon.com.au/gp/sign-in.html"
+        },
+        "BE": {
+          "home": "https://www.amazon.com.be",
+          "signIn": "https://www.amazon.com.be/gp/sign-in.html"
+        },
+        "BR": {
+          "home": "https://www.amazon.com.br",
+          "signIn": "https://www.amazon.com.br/gp/sign-in.html"
+        },
+        "CA": {
+          "home": "https://www.amazon.ca",
+          "signIn": "https://www.amazon.ca/gp/sign-in.html"
+        },
+        "DE": {
+          "home": "https://www.amazon.de",
+          "signIn": "https://www.amazon.de/gp/sign-in.html"
+        },
+        "EG": {
+          "home": "https://www.amazon.eg",
+          "signIn": "https://www.amazon.eg/gp/sign-in.html"
+        },
+        "ES": {
+          "home": "https://www.amazon.es",
+          "signIn": "https://www.amazon.es/gp/sign-in.html"
+        },
+        "FR": {
+          "home": "https://www.amazon.fr",
+          "signIn": "https://www.amazon.fr/gp/sign-in.html"
+        },
+        "GB": {
+          "home": "https://www.amazon.co.uk",
+          "signIn": "https://www.amazon.co.uk/gp/sign-in.html"
+        },
+        "IE": {
+          "home": "https://www.amazon.ie",
+          "signIn": "https://www.amazon.ie/gp/sign-in.html"
+        },
+        "IN": {
+          "home": "https://www.amazon.in",
+          "signIn": "https://www.amazon.in/gp/sign-in.html"
+        },
+        "IT": {
+          "home": "https://www.amazon.it",
+          "signIn": "https://www.amazon.it/gp/sign-in.html"
+        },
+        "JP": {
+          "home": "https://www.amazon.co.jp",
+          "signIn": "https://www.amazon.co.jp/gp/sign-in.html"
+        },
+        "MX": {
+          "home": "https://www.amazon.com.mx",
+          "signIn": "https://www.amazon.com.mx/gp/sign-in.html"
+        },
+        "NL": {
+          "home": "https://www.amazon.nl",
+          "signIn": "https://www.amazon.nl/gp/sign-in.html"
+        },
+        "PL": {
+          "home": "https://www.amazon.pl",
+          "signIn": "https://www.amazon.pl/gp/sign-in.html"
+        },
+        "SA": {
+          "home": "https://www.amazon.sa",
+          "signIn": "https://www.amazon.sa/gp/sign-in.html"
+        },
+        "SE": {
+          "home": "https://www.amazon.se",
+          "signIn": "https://www.amazon.se/gp/sign-in.html"
+        },
+        "SG": {
+          "home": "https://www.amazon.sg",
+          "signIn": "https://www.amazon.sg/gp/sign-in.html"
+        },
+        "TR": {
+          "home": "https://www.amazon.com.tr",
+          "signIn": "https://www.amazon.com.tr/gp/sign-in.html"
+        },
+        "ZA": {
+          "home": "https://www.amazon.co.za",
+          "signIn": "https://www.amazon.co.za/gp/sign-in.html"
+        }
+      }
     },
     {
       "slug": "amazon-music",
@@ -1861,6 +2280,35 @@
       "interfaces": [],
       "home": "https://www.ancestry.com",
       "signIn": "https://www.ancestry.com/account/signin",
+      "addresses": [
+        "https://www.ancestry.com.au",
+        "https://www.ancestry.ca",
+        "https://www.ancestry.de",
+        "https://www.ancestry.fr",
+        "https://www.ancestry.co.uk",
+        "https://www.ancestry.se"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://www.ancestry.com.au"
+        },
+        "CA": {
+          "home": "https://www.ancestry.ca"
+        },
+        "DE": {
+          "home": "https://www.ancestry.de",
+          "signIn": "https://www.ancestry.de/account/signin"
+        },
+        "FR": {
+          "home": "https://www.ancestry.fr"
+        },
+        "GB": {
+          "home": "https://www.ancestry.co.uk"
+        },
+        "SE": {
+          "home": "https://www.ancestry.se"
+        }
+      },
       "category": "life",
       "aliases": [
         "ancestry.com"
@@ -3235,6 +3683,51 @@
       "interfaces": [],
       "home": "https://www.audible.com",
       "signIn": "https://www.audible.com/library/titles",
+      "addresses": [
+        "https://www.audible.com.au",
+        "https://www.audible.com.br",
+        "https://www.audible.ca",
+        "https://www.audible.de",
+        "https://www.audible.es",
+        "https://www.audible.fr",
+        "https://www.audible.co.uk",
+        "https://www.audible.in",
+        "https://www.audible.it",
+        "https://www.audible.co.jp"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://www.audible.com.au",
+          "signIn": "https://www.audible.com.au/library/titles"
+        },
+        "BR": {
+          "home": "https://www.audible.com.br"
+        },
+        "CA": {
+          "home": "https://www.audible.ca"
+        },
+        "DE": {
+          "home": "https://www.audible.de"
+        },
+        "ES": {
+          "home": "https://www.audible.es"
+        },
+        "FR": {
+          "home": "https://www.audible.fr"
+        },
+        "GB": {
+          "home": "https://www.audible.co.uk"
+        },
+        "IN": {
+          "home": "https://www.audible.in"
+        },
+        "IT": {
+          "home": "https://www.audible.it"
+        },
+        "JP": {
+          "home": "https://www.audible.co.jp"
+        }
+      },
       "category": "entertainment",
       "tier": "listed",
       "rank": 189,
@@ -3992,6 +4485,15 @@
       "interfaces": [],
       "home": "https://www.bathandbodyworks.com",
       "signIn": "https://www.bathandbodyworks.com/my-account",
+      "addresses": [
+        "https://www.bathandbodyworks.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.bathandbodyworks.ca",
+          "signIn": "https://www.bathandbodyworks.ca/my-account"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "bbw",
@@ -4251,7 +4753,15 @@
         "What have I bought this year?",
         "How many rewards points do I have?"
       ],
-      "signIn": "https://www.bestbuy.com/identity/global/signin"
+      "signIn": "https://www.bestbuy.com/identity/global/signin",
+      "addresses": [
+        "https://www.bestbuy.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.bestbuy.ca"
+        }
+      }
     },
     {
       "slug": "best-western",
@@ -5177,6 +5687,14 @@
       "interfaces": [],
       "home": "https://www.bose.com/home",
       "signIn": "https://www.bose.com/login",
+      "addresses": [
+        "https://www.bose.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.bose.ca"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "examples": [
@@ -5532,6 +6050,92 @@
       "interfaces": [],
       "home": "https://www.budget.com/en/home",
       "signIn": "https://www.budget.com/en/loyalty-profile/fastbreak/login",
+      "addresses": [
+        "https://www.budget.at",
+        "https://www.budget.com.au",
+        "https://www.budget.be",
+        "https://www.budget.com.br",
+        "https://www.budget.ch",
+        "https://www.budget.de",
+        "https://www.budget.dk",
+        "https://www.budget.es",
+        "https://www.budget.fr",
+        "https://www.budget.co.uk",
+        "https://www.budget.ie",
+        "https://www.budget.com.mx",
+        "https://www.budget.nl",
+        "https://www.budget.no",
+        "https://www.budget.co.nz",
+        "https://www.budget.pl",
+        "https://www.budget.com.pt",
+        "https://www.budget.se",
+        "https://www.budget.com.tr",
+        "https://www.budget.co.za"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.budget.at"
+        },
+        "AU": {
+          "home": "https://www.budget.com.au",
+          "signIn": "https://www.budget.com.au/en/loyalty-profile/fastbreak/login"
+        },
+        "BE": {
+          "home": "https://www.budget.be"
+        },
+        "BR": {
+          "home": "https://www.budget.com.br"
+        },
+        "CH": {
+          "home": "https://www.budget.ch"
+        },
+        "DE": {
+          "home": "https://www.budget.de"
+        },
+        "DK": {
+          "home": "https://www.budget.dk"
+        },
+        "ES": {
+          "home": "https://www.budget.es"
+        },
+        "FR": {
+          "home": "https://www.budget.fr"
+        },
+        "GB": {
+          "home": "https://www.budget.co.uk"
+        },
+        "IE": {
+          "home": "https://www.budget.ie"
+        },
+        "MX": {
+          "home": "https://www.budget.com.mx"
+        },
+        "NL": {
+          "home": "https://www.budget.nl"
+        },
+        "NO": {
+          "home": "https://www.budget.no"
+        },
+        "NZ": {
+          "home": "https://www.budget.co.nz",
+          "signIn": "https://www.budget.co.nz/en/loyalty-profile/fastbreak/login"
+        },
+        "PL": {
+          "home": "https://www.budget.pl"
+        },
+        "PT": {
+          "home": "https://www.budget.com.pt"
+        },
+        "SE": {
+          "home": "https://www.budget.se"
+        },
+        "TR": {
+          "home": "https://www.budget.com.tr"
+        },
+        "ZA": {
+          "home": "https://www.budget.co.za"
+        }
+      },
       "category": "travel",
       "aliases": [
         "budget car rental"
@@ -6142,6 +6746,19 @@
       "interfaces": [],
       "home": "https://myaccounts.capitalone.com",
       "signIn": "https://verified.capitalone.com/auth/signin",
+      "addresses": [
+        "https://www.capitalone.ca",
+        "https://www.capitalone.co.uk"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.capitalone.ca"
+        },
+        "GB": {
+          "home": "https://www.capitalone.co.uk",
+          "signIn": "https://myaccount.capitalone.co.uk/login"
+        }
+      },
       "category": "money",
       "aliases": [
         "capital one 360"
@@ -6240,6 +6857,14 @@
       "interfaces": [],
       "home": "https://www.carfax.com/Service/",
       "signIn": "https://www.carfax.com/signin",
+      "addresses": [
+        "https://www.carfax.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.carfax.ca"
+        }
+      },
       "category": "cars",
       "tier": "listed",
       "examples": [
@@ -6259,6 +6884,18 @@
       "interfaces": [],
       "home": "https://www.cargurus.com",
       "signIn": "https://www.cargurus.com/Cars/myAccount/saved-listings",
+      "addresses": [
+        "https://www.cargurus.ca",
+        "https://www.cargurus.co.uk"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.cargurus.ca"
+        },
+        "GB": {
+          "home": "https://www.cargurus.co.uk"
+        }
+      },
       "category": "cars",
       "tier": "listed",
       "rank": 10,
@@ -6321,6 +6958,15 @@
       "interfaces": [],
       "home": "https://www.carnival.com",
       "signIn": "https://www.carnival.com/profile/signup-signin/sign-in",
+      "addresses": [
+        "https://www.carnival.com.au"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://www.carnival.com.au",
+          "signIn": "https://www.carnival.com.au/profile/signup-signin/sign-in"
+        }
+      },
       "category": "travel",
       "aliases": [
         "carnival cruise"
@@ -6702,6 +7348,14 @@
       "domain": "cheapoair.com",
       "home": "https://www.cheapoair.com",
       "signIn": "https://www.cheapoair.com/profiles/",
+      "addresses": [
+        "https://www.cheapoair.mx"
+      ],
+      "countries": {
+        "MX": {
+          "home": "https://www.cheapoair.mx"
+        }
+      },
       "category": "travel",
       "examples": [
         "When is my next trip?",
@@ -6761,6 +7415,14 @@
       "interfaces": [],
       "home": "https://www.chevrolet.com",
       "signIn": "https://www.chevrolet.com/myaccount/overview",
+      "addresses": [
+        "https://www.chevrolet.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.chevrolet.ca"
+        }
+      },
       "category": "cars",
       "aliases": [
         "chevy"
@@ -8266,7 +8928,61 @@
         "What did I spend at Costco this year?",
         "When does my membership renew?"
       ],
-      "signIn": "https://www.costco.com/LogonForm"
+      "signIn": "https://www.costco.com/LogonForm",
+      "addresses": [
+        "https://www.costco.com.au",
+        "https://www.costco.ca",
+        "https://www.costco.es",
+        "https://www.costco.fr",
+        "https://www.costco.co.uk",
+        "https://www.costco.co.jp",
+        "https://www.costco.co.kr",
+        "https://www.costco.com.mx",
+        "https://www.costco.co.nz",
+        "https://www.costco.se"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://www.costco.com.au",
+          "signIn": "https://www.costco.com.au/login"
+        },
+        "CA": {
+          "home": "https://www.costco.ca",
+          "signIn": "https://www.costco.ca/LogonForm"
+        },
+        "ES": {
+          "home": "https://www.costco.es",
+          "signIn": "https://www.costco.es/login"
+        },
+        "FR": {
+          "home": "https://www.costco.fr",
+          "signIn": "https://www.costco.fr/login"
+        },
+        "GB": {
+          "home": "https://www.costco.co.uk",
+          "signIn": "https://www.costco.co.uk/login"
+        },
+        "JP": {
+          "home": "https://www.costco.co.jp",
+          "signIn": "https://www.costco.co.jp/login"
+        },
+        "KR": {
+          "home": "https://www.costco.co.kr",
+          "signIn": "https://www.costco.co.kr/login"
+        },
+        "MX": {
+          "home": "https://www.costco.com.mx",
+          "signIn": "https://www.costco.com.mx/login"
+        },
+        "NZ": {
+          "home": "https://www.costco.co.nz",
+          "signIn": "https://www.costco.co.nz/login"
+        },
+        "SE": {
+          "home": "https://www.costco.se",
+          "signIn": "https://www.costco.se/login"
+        }
+      }
     },
     {
       "slug": "coursera",
@@ -8471,6 +9187,15 @@
       "interfaces": [],
       "home": "https://www.crateandbarrel.com",
       "signIn": "https://www.crateandbarrel.com/account/login",
+      "addresses": [
+        "https://www.crateandbarrel.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.crateandbarrel.ca",
+          "signIn": "https://www.crateandbarrel.ca/account/login"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "crate and barrel"
@@ -8666,6 +9391,20 @@
       "interfaces": [],
       "home": "https://crumblcookies.com",
       "signIn": "https://crumblcookies.com/login",
+      "addresses": [
+        "https://crumblcookies.ca",
+        "https://crumblcookies.mx"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://crumblcookies.ca",
+          "signIn": "https://crumblcookies.ca/login"
+        },
+        "MX": {
+          "home": "https://crumblcookies.mx",
+          "signIn": "https://crumblcookies.mx/login"
+        }
+      },
       "category": "food",
       "tier": "listed",
       "rank": 18.67,
@@ -9912,6 +10651,30 @@
       "interfaces": [],
       "home": "https://www.disneystore.com",
       "signIn": "https://www.disneystore.com/account",
+      "addresses": [
+        "https://www.disneystore.de",
+        "https://www.disneystore.es",
+        "https://www.disneystore.fr",
+        "https://www.disneystore.co.uk",
+        "https://www.disneystore.it"
+      ],
+      "countries": {
+        "DE": {
+          "home": "https://www.disneystore.de"
+        },
+        "ES": {
+          "home": "https://www.disneystore.es"
+        },
+        "FR": {
+          "home": "https://www.disneystore.fr"
+        },
+        "GB": {
+          "home": "https://www.disneystore.co.uk"
+        },
+        "IT": {
+          "home": "https://www.disneystore.it"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "shop disney"
@@ -10781,7 +11544,74 @@
         "Which of my listings have sold?",
         "Where are my recent purchases?"
       ],
-      "signIn": "https://signin.ebay.com/"
+      "signIn": "https://signin.ebay.com/",
+      "addresses": [
+        "https://www.ebay.at",
+        "https://www.ebay.com.au",
+        "https://www.ebay.ca",
+        "https://www.ebay.ch",
+        "https://www.ebay.de",
+        "https://www.ebay.es",
+        "https://www.ebay.fr",
+        "https://www.ebay.co.uk",
+        "https://www.ebay.com.hk",
+        "https://www.ebay.ie",
+        "https://www.ebay.it",
+        "https://www.ebay.nl",
+        "https://www.ebay.pl",
+        "https://www.ebay.com.sg"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.ebay.at"
+        },
+        "AU": {
+          "home": "https://www.ebay.com.au",
+          "signIn": "https://signin.ebay.com.au/"
+        },
+        "CA": {
+          "home": "https://www.ebay.ca",
+          "signIn": "https://signin.ebay.ca/"
+        },
+        "CH": {
+          "home": "https://www.ebay.ch"
+        },
+        "DE": {
+          "home": "https://www.ebay.de"
+        },
+        "ES": {
+          "home": "https://www.ebay.es",
+          "signIn": "https://signin.ebay.es/"
+        },
+        "FR": {
+          "home": "https://www.ebay.fr",
+          "signIn": "https://signin.ebay.fr/"
+        },
+        "GB": {
+          "home": "https://www.ebay.co.uk",
+          "signIn": "https://signin.ebay.co.uk/"
+        },
+        "HK": {
+          "home": "https://www.ebay.com.hk"
+        },
+        "IE": {
+          "home": "https://www.ebay.ie",
+          "signIn": "https://signin.ebay.ie/"
+        },
+        "IT": {
+          "home": "https://www.ebay.it",
+          "signIn": "https://signin.ebay.it/"
+        },
+        "NL": {
+          "home": "https://www.ebay.nl"
+        },
+        "PL": {
+          "home": "https://www.ebay.pl"
+        },
+        "SG": {
+          "home": "https://www.ebay.com.sg"
+        }
+      }
     },
     {
       "slug": "ecobee",
@@ -11167,6 +11997,40 @@
       "interfaces": [],
       "home": "https://www.enterprise.com",
       "signIn": "https://www.enterprise.com/en/emerald-login.html",
+      "addresses": [
+        "https://www.enterprise.ca",
+        "https://www.enterprise.de",
+        "https://www.enterprise.es",
+        "https://www.enterprise.fr",
+        "https://www.enterprise.co.uk",
+        "https://www.enterprise.ie"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.enterprise.ca",
+          "signIn": "https://www.enterprise.ca/en/emerald-login.html"
+        },
+        "DE": {
+          "home": "https://www.enterprise.de",
+          "signIn": "https://www.enterprise.de/en/emerald-login.html"
+        },
+        "ES": {
+          "home": "https://www.enterprise.es",
+          "signIn": "https://www.enterprise.es/en/emerald-login.html"
+        },
+        "FR": {
+          "home": "https://www.enterprise.fr",
+          "signIn": "https://www.enterprise.fr/en/emerald-login.html"
+        },
+        "GB": {
+          "home": "https://www.enterprise.co.uk",
+          "signIn": "https://www.enterprise.co.uk/en/emerald-login.html"
+        },
+        "IE": {
+          "home": "https://www.enterprise.ie",
+          "signIn": "https://www.enterprise.ie/en/emerald-login.html"
+        }
+      },
       "category": "travel",
       "aliases": [
         "enterprise",
@@ -11257,6 +12121,24 @@
       "interfaces": [],
       "home": "https://my.equifax.com/membercenter/",
       "signIn": "https://my.equifax.com/membercenter/#/login",
+      "addresses": [
+        "https://www.equifax.com.au",
+        "https://www.equifax.ca",
+        "https://www.equifax.co.uk"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://www.equifax.com.au"
+        },
+        "CA": {
+          "home": "https://www.equifax.ca",
+          "signIn": "https://my.equifax.ca/login"
+        },
+        "GB": {
+          "home": "https://www.equifax.co.uk",
+          "signIn": "https://my.equifax.co.uk/"
+        }
+      },
       "category": "money",
       "tier": "listed",
       "rank": 69,
@@ -11383,6 +12265,115 @@
       "interfaces": [],
       "home": "https://www.eventbrite.com",
       "signIn": "https://www.eventbrite.com/signin",
+      "addresses": [
+        "https://www.eventbrite.at",
+        "https://www.eventbrite.com.au",
+        "https://www.eventbrite.be",
+        "https://www.eventbrite.com.br",
+        "https://www.eventbrite.ca",
+        "https://www.eventbrite.ch",
+        "https://www.eventbrite.de",
+        "https://www.eventbrite.dk",
+        "https://www.eventbrite.es",
+        "https://www.eventbrite.fi",
+        "https://www.eventbrite.fr",
+        "https://www.eventbrite.co.uk",
+        "https://www.eventbrite.hk",
+        "https://www.eventbrite.ie",
+        "https://www.eventbrite.it",
+        "https://www.eventbrite.com.mx",
+        "https://www.eventbrite.nl",
+        "https://www.eventbrite.co.nz",
+        "https://www.eventbrite.pt",
+        "https://www.eventbrite.se",
+        "https://www.eventbrite.sg"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.eventbrite.at",
+          "signIn": "https://www.eventbrite.at/signin"
+        },
+        "AU": {
+          "home": "https://www.eventbrite.com.au",
+          "signIn": "https://www.eventbrite.com.au/signin"
+        },
+        "BE": {
+          "home": "https://www.eventbrite.be",
+          "signIn": "https://www.eventbrite.be/signin"
+        },
+        "BR": {
+          "home": "https://www.eventbrite.com.br",
+          "signIn": "https://www.eventbrite.com.br/signin"
+        },
+        "CA": {
+          "home": "https://www.eventbrite.ca",
+          "signIn": "https://www.eventbrite.ca/signin"
+        },
+        "CH": {
+          "home": "https://www.eventbrite.ch",
+          "signIn": "https://www.eventbrite.ch/signin"
+        },
+        "DE": {
+          "home": "https://www.eventbrite.de",
+          "signIn": "https://www.eventbrite.de/signin"
+        },
+        "DK": {
+          "home": "https://www.eventbrite.dk",
+          "signIn": "https://www.eventbrite.dk/signin"
+        },
+        "ES": {
+          "home": "https://www.eventbrite.es",
+          "signIn": "https://www.eventbrite.es/signin"
+        },
+        "FI": {
+          "home": "https://www.eventbrite.fi",
+          "signIn": "https://www.eventbrite.fi/signin"
+        },
+        "FR": {
+          "home": "https://www.eventbrite.fr",
+          "signIn": "https://www.eventbrite.fr/signin"
+        },
+        "GB": {
+          "home": "https://www.eventbrite.co.uk",
+          "signIn": "https://www.eventbrite.co.uk/signin"
+        },
+        "HK": {
+          "home": "https://www.eventbrite.hk",
+          "signIn": "https://www.eventbrite.hk/signin"
+        },
+        "IE": {
+          "home": "https://www.eventbrite.ie",
+          "signIn": "https://www.eventbrite.ie/signin"
+        },
+        "IT": {
+          "home": "https://www.eventbrite.it",
+          "signIn": "https://www.eventbrite.it/signin"
+        },
+        "MX": {
+          "home": "https://www.eventbrite.com.mx",
+          "signIn": "https://www.eventbrite.com.mx/signin"
+        },
+        "NL": {
+          "home": "https://www.eventbrite.nl",
+          "signIn": "https://www.eventbrite.nl/signin"
+        },
+        "NZ": {
+          "home": "https://www.eventbrite.co.nz",
+          "signIn": "https://www.eventbrite.co.nz/signin"
+        },
+        "PT": {
+          "home": "https://www.eventbrite.pt",
+          "signIn": "https://www.eventbrite.pt/signin"
+        },
+        "SE": {
+          "home": "https://www.eventbrite.se",
+          "signIn": "https://www.eventbrite.se/signin"
+        },
+        "SG": {
+          "home": "https://www.eventbrite.sg",
+          "signIn": "https://www.eventbrite.sg/signin"
+        }
+      },
       "category": "entertainment",
       "tier": "listed",
       "rank": 52,
@@ -11615,6 +12606,135 @@
       "interfaces": [],
       "home": "https://www.expedia.com",
       "signIn": "https://www.expedia.com/login",
+      "addresses": [
+        "https://www.expedia.ae",
+        "https://www.expedia.at",
+        "https://www.expedia.com.au",
+        "https://www.expedia.be",
+        "https://www.expedia.com.br",
+        "https://www.expedia.ca",
+        "https://www.expedia.ch",
+        "https://www.expedia.de",
+        "https://www.expedia.dk",
+        "https://www.expedia.es",
+        "https://www.expedia.fi",
+        "https://www.expedia.fr",
+        "https://www.expedia.co.uk",
+        "https://www.expedia.com.hk",
+        "https://www.expedia.ie",
+        "https://www.expedia.co.in",
+        "https://www.expedia.it",
+        "https://www.expedia.co.jp",
+        "https://www.expedia.co.kr",
+        "https://www.expedia.mx",
+        "https://www.expedia.nl",
+        "https://www.expedia.no",
+        "https://www.expedia.co.nz",
+        "https://www.expedia.se",
+        "https://www.expedia.com.sg"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.expedia.ae",
+          "signIn": "https://www.expedia.ae/login"
+        },
+        "AT": {
+          "home": "https://www.expedia.at",
+          "signIn": "https://www.expedia.at/login"
+        },
+        "AU": {
+          "home": "https://www.expedia.com.au",
+          "signIn": "https://www.expedia.com.au/login"
+        },
+        "BE": {
+          "home": "https://www.expedia.be",
+          "signIn": "https://www.expedia.be/login"
+        },
+        "BR": {
+          "home": "https://www.expedia.com.br",
+          "signIn": "https://www.expedia.com.br/login"
+        },
+        "CA": {
+          "home": "https://www.expedia.ca",
+          "signIn": "https://www.expedia.ca/login"
+        },
+        "CH": {
+          "home": "https://www.expedia.ch",
+          "signIn": "https://www.expedia.ch/login"
+        },
+        "DE": {
+          "home": "https://www.expedia.de",
+          "signIn": "https://www.expedia.de/login"
+        },
+        "DK": {
+          "home": "https://www.expedia.dk",
+          "signIn": "https://www.expedia.dk/login"
+        },
+        "ES": {
+          "home": "https://www.expedia.es",
+          "signIn": "https://www.expedia.es/login"
+        },
+        "FI": {
+          "home": "https://www.expedia.fi",
+          "signIn": "https://www.expedia.fi/login"
+        },
+        "FR": {
+          "home": "https://www.expedia.fr",
+          "signIn": "https://www.expedia.fr/login"
+        },
+        "GB": {
+          "home": "https://www.expedia.co.uk",
+          "signIn": "https://www.expedia.co.uk/login"
+        },
+        "HK": {
+          "home": "https://www.expedia.com.hk",
+          "signIn": "https://www.expedia.com.hk/login"
+        },
+        "IE": {
+          "home": "https://www.expedia.ie",
+          "signIn": "https://www.expedia.ie/login"
+        },
+        "IN": {
+          "home": "https://www.expedia.co.in",
+          "signIn": "https://www.expedia.co.in/login"
+        },
+        "IT": {
+          "home": "https://www.expedia.it",
+          "signIn": "https://www.expedia.it/login"
+        },
+        "JP": {
+          "home": "https://www.expedia.co.jp",
+          "signIn": "https://www.expedia.co.jp/login"
+        },
+        "KR": {
+          "home": "https://www.expedia.co.kr",
+          "signIn": "https://www.expedia.co.kr/login"
+        },
+        "MX": {
+          "home": "https://www.expedia.mx",
+          "signIn": "https://www.expedia.mx/login"
+        },
+        "NL": {
+          "home": "https://www.expedia.nl",
+          "signIn": "https://www.expedia.nl/login"
+        },
+        "NO": {
+          "home": "https://www.expedia.no",
+          "signIn": "https://www.expedia.no/login"
+        },
+        "NZ": {
+          "home": "https://www.expedia.co.nz",
+          "signIn": "https://www.expedia.co.nz/login"
+        },
+        "SE": {
+          "home": "https://www.expedia.se",
+          "signIn": "https://www.expedia.se/login"
+        },
+        "SG": {
+          "home": "https://www.expedia.com.sg",
+          "signIn": "https://www.expedia.com.sg/login"
+        }
+      },
       "category": "travel",
       "tier": "listed",
       "rank": 12,
@@ -11666,6 +12786,15 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://usa.experian.com",
+      "addresses": [
+        "https://www.experian.co.uk"
+      ],
+      "countries": {
+        "GB": {
+          "home": "https://www.experian.co.uk",
+          "signIn": "https://account.experian.co.uk/login"
+        }
+      },
       "category": "money",
       "tier": "listed",
       "rank": 68,
@@ -12667,6 +13796,42 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://order.fiveguys.com",
+      "addresses": [
+        "https://www.fiveguys.ca",
+        "https://www.fiveguys.de",
+        "https://www.fiveguys.es",
+        "https://www.fiveguys.fr",
+        "https://www.fiveguys.co.uk",
+        "https://www.fiveguys.ie",
+        "https://www.fiveguys.it",
+        "https://www.fiveguys.nl"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.fiveguys.ca"
+        },
+        "DE": {
+          "home": "https://www.fiveguys.de"
+        },
+        "ES": {
+          "home": "https://www.fiveguys.es"
+        },
+        "FR": {
+          "home": "https://www.fiveguys.fr"
+        },
+        "GB": {
+          "home": "https://www.fiveguys.co.uk"
+        },
+        "IE": {
+          "home": "https://www.fiveguys.ie"
+        },
+        "IT": {
+          "home": "https://www.fiveguys.it"
+        },
+        "NL": {
+          "home": "https://www.fiveguys.nl"
+        }
+      },
       "category": "food",
       "tier": "listed",
       "examples": [
@@ -15638,6 +16803,65 @@
       "interfaces": [],
       "home": "https://www.groupon.com",
       "signIn": "https://www.groupon.com/login",
+      "addresses": [
+        "https://www.groupon.ae",
+        "https://www.groupon.com.au",
+        "https://www.groupon.be",
+        "https://www.groupon.de",
+        "https://www.groupon.es",
+        "https://www.groupon.fr",
+        "https://www.groupon.co.uk",
+        "https://www.groupon.ie",
+        "https://www.groupon.it",
+        "https://www.groupon.nl",
+        "https://www.groupon.pl"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.groupon.ae",
+          "signIn": "https://www.groupon.ae/login"
+        },
+        "AU": {
+          "home": "https://www.groupon.com.au",
+          "signIn": "https://www.groupon.com.au/login"
+        },
+        "BE": {
+          "home": "https://www.groupon.be",
+          "signIn": "https://www.groupon.be/login"
+        },
+        "DE": {
+          "home": "https://www.groupon.de",
+          "signIn": "https://www.groupon.de/login"
+        },
+        "ES": {
+          "home": "https://www.groupon.es",
+          "signIn": "https://www.groupon.es/login"
+        },
+        "FR": {
+          "home": "https://www.groupon.fr",
+          "signIn": "https://www.groupon.fr/login"
+        },
+        "GB": {
+          "home": "https://www.groupon.co.uk",
+          "signIn": "https://www.groupon.co.uk/login"
+        },
+        "IE": {
+          "home": "https://www.groupon.ie",
+          "signIn": "https://www.groupon.ie/login"
+        },
+        "IT": {
+          "home": "https://www.groupon.it",
+          "signIn": "https://www.groupon.it/login"
+        },
+        "NL": {
+          "home": "https://www.groupon.nl",
+          "signIn": "https://www.groupon.nl/login"
+        },
+        "PL": {
+          "home": "https://www.groupon.pl",
+          "signIn": "https://www.groupon.pl/login"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 96,
@@ -16075,6 +17299,90 @@
       "interfaces": [],
       "home": "https://www.hellofresh.com",
       "signIn": "https://www.hellofresh.com/login",
+      "addresses": [
+        "https://www.hellofresh.at",
+        "https://www.hellofresh.com.au",
+        "https://www.hellofresh.be",
+        "https://www.hellofresh.ca",
+        "https://www.hellofresh.ch",
+        "https://www.hellofresh.de",
+        "https://www.hellofresh.dk",
+        "https://www.hellofresh.es",
+        "https://www.hellofresh.fr",
+        "https://www.hellofresh.co.uk",
+        "https://www.hellofresh.ie",
+        "https://www.hellofresh.it",
+        "https://www.hellofresh.nl",
+        "https://www.hellofresh.no",
+        "https://www.hellofresh.co.nz",
+        "https://www.hellofresh.se"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.hellofresh.at",
+          "signIn": "https://www.hellofresh.at/login"
+        },
+        "AU": {
+          "home": "https://www.hellofresh.com.au",
+          "signIn": "https://www.hellofresh.com.au/login"
+        },
+        "BE": {
+          "home": "https://www.hellofresh.be",
+          "signIn": "https://www.hellofresh.be/login"
+        },
+        "CA": {
+          "home": "https://www.hellofresh.ca",
+          "signIn": "https://www.hellofresh.ca/login"
+        },
+        "CH": {
+          "home": "https://www.hellofresh.ch",
+          "signIn": "https://www.hellofresh.ch/login"
+        },
+        "DE": {
+          "home": "https://www.hellofresh.de",
+          "signIn": "https://www.hellofresh.de/login"
+        },
+        "DK": {
+          "home": "https://www.hellofresh.dk",
+          "signIn": "https://www.hellofresh.dk/login"
+        },
+        "ES": {
+          "home": "https://www.hellofresh.es",
+          "signIn": "https://www.hellofresh.es/login"
+        },
+        "FR": {
+          "home": "https://www.hellofresh.fr",
+          "signIn": "https://www.hellofresh.fr/login"
+        },
+        "GB": {
+          "home": "https://www.hellofresh.co.uk",
+          "signIn": "https://www.hellofresh.co.uk/login"
+        },
+        "IE": {
+          "home": "https://www.hellofresh.ie",
+          "signIn": "https://www.hellofresh.ie/login"
+        },
+        "IT": {
+          "home": "https://www.hellofresh.it",
+          "signIn": "https://www.hellofresh.it/login"
+        },
+        "NL": {
+          "home": "https://www.hellofresh.nl",
+          "signIn": "https://www.hellofresh.nl/login"
+        },
+        "NO": {
+          "home": "https://www.hellofresh.no",
+          "signIn": "https://www.hellofresh.no/login"
+        },
+        "NZ": {
+          "home": "https://www.hellofresh.co.nz",
+          "signIn": "https://www.hellofresh.co.nz/login"
+        },
+        "SE": {
+          "home": "https://www.hellofresh.se",
+          "signIn": "https://www.hellofresh.se/login"
+        }
+      },
       "category": "food",
       "tier": "listed",
       "rank": 21,
@@ -16180,6 +17488,120 @@
       "interfaces": [],
       "home": "https://www.hertz.com",
       "signIn": "https://www.hertz.com/rentacar/member/login",
+      "addresses": [
+        "https://www.hertz.at",
+        "https://www.hertz.com.au",
+        "https://www.hertz.be",
+        "https://www.hertz.com.br",
+        "https://www.hertz.ch",
+        "https://www.hertz.cz",
+        "https://www.hertz.de",
+        "https://www.hertz.es",
+        "https://www.hertz.fi",
+        "https://www.hertz.fr",
+        "https://www.hertz.co.uk",
+        "https://www.hertz.com.hk",
+        "https://www.hertz.ie",
+        "https://www.hertz.it",
+        "https://www.hertz.co.kr",
+        "https://www.hertz.nl",
+        "https://www.hertz.no",
+        "https://www.hertz.co.nz",
+        "https://www.hertz.pl",
+        "https://www.hertz.pt",
+        "https://www.hertz.se",
+        "https://www.hertz.com.sg"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.hertz.at",
+          "signIn": "https://www.hertz.at/rentacar/member/login"
+        },
+        "AU": {
+          "home": "https://www.hertz.com.au",
+          "signIn": "https://www.hertz.com.au/rentacar/member/login"
+        },
+        "BE": {
+          "home": "https://www.hertz.be",
+          "signIn": "https://www.hertz.be/rentacar/member/login"
+        },
+        "BR": {
+          "home": "https://www.hertz.com.br",
+          "signIn": "https://www.hertz.com.br/rentacar/member/login"
+        },
+        "CH": {
+          "home": "https://www.hertz.ch",
+          "signIn": "https://www.hertz.ch/rentacar/member/login"
+        },
+        "CZ": {
+          "home": "https://www.hertz.cz",
+          "signIn": "https://www.hertz.cz/rentacar/member/login"
+        },
+        "DE": {
+          "home": "https://www.hertz.de",
+          "signIn": "https://www.hertz.de/rentacar/member/login"
+        },
+        "ES": {
+          "home": "https://www.hertz.es",
+          "signIn": "https://www.hertz.es/rentacar/member/login"
+        },
+        "FI": {
+          "home": "https://www.hertz.fi",
+          "signIn": "https://www.hertz.fi/rentacar/member/login"
+        },
+        "FR": {
+          "home": "https://www.hertz.fr",
+          "signIn": "https://www.hertz.fr/rentacar/member/login"
+        },
+        "GB": {
+          "home": "https://www.hertz.co.uk",
+          "signIn": "https://www.hertz.co.uk/rentacar/member/login"
+        },
+        "HK": {
+          "home": "https://www.hertz.com.hk",
+          "signIn": "https://www.hertz.com.hk/rentacar/member/login"
+        },
+        "IE": {
+          "home": "https://www.hertz.ie",
+          "signIn": "https://www.hertz.ie/rentacar/member/login"
+        },
+        "IT": {
+          "home": "https://www.hertz.it",
+          "signIn": "https://www.hertz.it/rentacar/member/login"
+        },
+        "KR": {
+          "home": "https://www.hertz.co.kr",
+          "signIn": "https://www.hertz.co.kr/rentacar/member/login"
+        },
+        "NL": {
+          "home": "https://www.hertz.nl",
+          "signIn": "https://www.hertz.nl/rentacar/member/login"
+        },
+        "NO": {
+          "home": "https://www.hertz.no",
+          "signIn": "https://www.hertz.no/rentacar/member/login"
+        },
+        "NZ": {
+          "home": "https://www.hertz.co.nz",
+          "signIn": "https://www.hertz.co.nz/rentacar/member/login"
+        },
+        "PL": {
+          "home": "https://www.hertz.pl",
+          "signIn": "https://www.hertz.pl/rentacar/member/login"
+        },
+        "PT": {
+          "home": "https://www.hertz.pt",
+          "signIn": "https://www.hertz.pt/rentacar/member/login"
+        },
+        "SE": {
+          "home": "https://www.hertz.se",
+          "signIn": "https://www.hertz.se/rentacar/member/login"
+        },
+        "SG": {
+          "home": "https://www.hertz.com.sg",
+          "signIn": "https://www.hertz.com.sg/rentacar/member/login"
+        }
+      },
       "category": "travel",
       "aliases": [
         "hertz rental",
@@ -16515,7 +17937,19 @@
       "aliases": [
         "home depot"
       ],
-      "signIn": "https://www.homedepot.com/auth/view/signin"
+      "signIn": "https://www.homedepot.com/auth/view/signin",
+      "addresses": [
+        "https://www.homedepot.ca",
+        "https://www.homedepot.com.mx"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.homedepot.ca"
+        },
+        "MX": {
+          "home": "https://www.homedepot.com.mx"
+        }
+      }
     },
     {
       "slug": "homebase",
@@ -18157,6 +19591,14 @@
       "interfaces": [],
       "home": "https://www.jerseymikes.com/",
       "signIn": "https://www.jerseymikes.com/account",
+      "addresses": [
+        "https://www.jerseymikes.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.jerseymikes.ca"
+        }
+      },
       "category": "food",
       "aliases": [
         "jersey mikes"
@@ -18500,6 +19942,102 @@
       "interfaces": [],
       "home": "https://www.kayak.com",
       "signIn": "https://www.kayak.com/login",
+      "addresses": [
+        "https://www.kayak.ae",
+        "https://www.kayak.com.au",
+        "https://www.kayak.com.br",
+        "https://www.kayak.ch",
+        "https://www.kayak.de",
+        "https://www.kayak.dk",
+        "https://www.kayak.es",
+        "https://www.kayak.fr",
+        "https://www.kayak.co.uk",
+        "https://www.kayak.com.hk",
+        "https://www.kayak.ie",
+        "https://www.kayak.co.in",
+        "https://www.kayak.it",
+        "https://www.kayak.co.jp",
+        "https://www.kayak.co.kr",
+        "https://www.kayak.com.mx",
+        "https://www.kayak.nl",
+        "https://www.kayak.no",
+        "https://www.kayak.pl",
+        "https://www.kayak.pt",
+        "https://www.kayak.se",
+        "https://www.kayak.sg",
+        "https://www.kayak.com.tr"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.kayak.ae"
+        },
+        "AU": {
+          "home": "https://www.kayak.com.au"
+        },
+        "BR": {
+          "home": "https://www.kayak.com.br"
+        },
+        "CH": {
+          "home": "https://www.kayak.ch"
+        },
+        "DE": {
+          "home": "https://www.kayak.de"
+        },
+        "DK": {
+          "home": "https://www.kayak.dk"
+        },
+        "ES": {
+          "home": "https://www.kayak.es"
+        },
+        "FR": {
+          "home": "https://www.kayak.fr"
+        },
+        "GB": {
+          "home": "https://www.kayak.co.uk"
+        },
+        "HK": {
+          "home": "https://www.kayak.com.hk"
+        },
+        "IE": {
+          "home": "https://www.kayak.ie"
+        },
+        "IN": {
+          "home": "https://www.kayak.co.in"
+        },
+        "IT": {
+          "home": "https://www.kayak.it"
+        },
+        "JP": {
+          "home": "https://www.kayak.co.jp"
+        },
+        "KR": {
+          "home": "https://www.kayak.co.kr"
+        },
+        "MX": {
+          "home": "https://www.kayak.com.mx"
+        },
+        "NL": {
+          "home": "https://www.kayak.nl"
+        },
+        "NO": {
+          "home": "https://www.kayak.no"
+        },
+        "PL": {
+          "home": "https://www.kayak.pl"
+        },
+        "PT": {
+          "home": "https://www.kayak.pt"
+        },
+        "SE": {
+          "home": "https://www.kayak.se"
+        },
+        "SG": {
+          "home": "https://www.kayak.sg"
+        },
+        "TR": {
+          "home": "https://www.kayak.com.tr"
+        }
+      },
       "category": "travel",
       "aliases": [
         "kayak travel"
@@ -18693,6 +20231,58 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://read.amazon.com/kindle-library",
+      "addresses": [
+        "https://read.amazon.com.au",
+        "https://ler.amazon.com.br",
+        "https://read.amazon.ca",
+        "https://lesen.amazon.de",
+        "https://leer.amazon.es",
+        "https://lire.amazon.fr",
+        "https://read.amazon.co.uk",
+        "https://read.amazon.in",
+        "https://leggi.amazon.it",
+        "https://read.amazon.co.jp",
+        "https://leer.amazon.com.mx",
+        "https://lezen.amazon.nl"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://read.amazon.com.au"
+        },
+        "BR": {
+          "home": "https://ler.amazon.com.br"
+        },
+        "CA": {
+          "home": "https://read.amazon.ca"
+        },
+        "DE": {
+          "home": "https://lesen.amazon.de"
+        },
+        "ES": {
+          "home": "https://leer.amazon.es"
+        },
+        "FR": {
+          "home": "https://lire.amazon.fr"
+        },
+        "GB": {
+          "home": "https://read.amazon.co.uk"
+        },
+        "IN": {
+          "home": "https://read.amazon.in"
+        },
+        "IT": {
+          "home": "https://leggi.amazon.it"
+        },
+        "JP": {
+          "home": "https://read.amazon.co.jp"
+        },
+        "MX": {
+          "home": "https://leer.amazon.com.mx"
+        },
+        "NL": {
+          "home": "https://lezen.amazon.nl"
+        }
+      },
       "category": "entertainment",
       "aliases": [
         "kindle cloud reader",
@@ -19235,6 +20825,27 @@
       "interfaces": [],
       "home": "https://www.landsend.com",
       "signIn": "https://www.landsend.com/co/account/login",
+      "addresses": [
+        "https://www.landsend.at",
+        "https://www.landsend.de",
+        "https://www.landsend.fr",
+        "https://www.landsend.co.uk"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.landsend.at"
+        },
+        "DE": {
+          "home": "https://www.landsend.de"
+        },
+        "FR": {
+          "home": "https://www.landsend.fr"
+        },
+        "GB": {
+          "home": "https://www.landsend.co.uk",
+          "signIn": "https://www.landsend.co.uk/Account"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "landsend"
@@ -19893,6 +21504,18 @@
       "interfaces": [],
       "home": "https://www.llbean.com",
       "signIn": "https://www.llbean.com/webapp/wcs/stores/servlet/LogonForm?storeId=1&catalogId=1&langId=-1&nav=gn-hp",
+      "addresses": [
+        "https://www.llbean.ca",
+        "https://www.llbean.co.jp"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.llbean.ca"
+        },
+        "JP": {
+          "home": "https://www.llbean.co.jp"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "llbean",
@@ -20265,6 +21888,53 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://shop.lululemon.com",
+      "addresses": [
+        "https://www.lululemon.com.au",
+        "https://www.lululemon.de",
+        "https://www.lululemon.es",
+        "https://www.lululemon.fr",
+        "https://www.lululemon.com.hk",
+        "https://www.lululemon.co.kr",
+        "https://www.lululemon.mx",
+        "https://www.lululemon.co.nz",
+        "https://www.lululemon.com.tr"
+      ],
+      "countries": {
+        "AU": {
+          "home": "https://www.lululemon.com.au",
+          "signIn": "https://www.lululemon.com.au/en-au/account/login"
+        },
+        "DE": {
+          "home": "https://www.lululemon.de",
+          "signIn": "https://www.lululemon.de/de-de/login"
+        },
+        "ES": {
+          "home": "https://www.lululemon.es",
+          "signIn": "https://www.lululemon.es/es-es/login"
+        },
+        "FR": {
+          "home": "https://www.lululemon.fr",
+          "signIn": "https://www.lululemon.fr/fr-fr/login"
+        },
+        "HK": {
+          "home": "https://www.lululemon.com.hk"
+        },
+        "KR": {
+          "home": "https://www.lululemon.co.kr",
+          "signIn": "https://www.lululemon.co.kr/ko-kr/login"
+        },
+        "MX": {
+          "home": "https://www.lululemon.mx",
+          "signIn": "https://www.lululemon.mx/es-mx/login"
+        },
+        "NZ": {
+          "home": "https://www.lululemon.co.nz"
+        },
+        "TR": {
+          "home": "https://www.lululemon.com.tr",
+          "signIn": "https://www.lululemon.com.tr/login"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 61,
@@ -22451,6 +24121,110 @@
       "interfaces": [],
       "home": "https://www.myheritage.com",
       "signIn": "https://www.myheritage.com/login",
+      "addresses": [
+        "https://www.myheritage.at",
+        "https://www.myheritage.com.br",
+        "https://www.myheritage.ch",
+        "https://www.myheritage.cz",
+        "https://www.myheritage.de",
+        "https://www.myheritage.dk",
+        "https://www.myheritage.es",
+        "https://www.myheritage.fi",
+        "https://www.myheritage.fr",
+        "https://www.myheritage.ie",
+        "https://www.myheritage.co.in",
+        "https://www.myheritage.it",
+        "https://www.myheritage.jp",
+        "https://www.myheritage.co.kr",
+        "https://www.myheritage.nl",
+        "https://www.myheritage.no",
+        "https://www.myheritage.pl",
+        "https://www.myheritage.com.pt",
+        "https://www.myheritage.se",
+        "https://www.myheritage.com.tr"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.myheritage.at",
+          "signIn": "https://www.myheritage.at/login"
+        },
+        "BR": {
+          "home": "https://www.myheritage.com.br",
+          "signIn": "https://www.myheritage.com.br/login"
+        },
+        "CH": {
+          "home": "https://www.myheritage.ch",
+          "signIn": "https://www.myheritage.ch/login"
+        },
+        "CZ": {
+          "home": "https://www.myheritage.cz",
+          "signIn": "https://www.myheritage.cz/login"
+        },
+        "DE": {
+          "home": "https://www.myheritage.de",
+          "signIn": "https://www.myheritage.de/login"
+        },
+        "DK": {
+          "home": "https://www.myheritage.dk",
+          "signIn": "https://www.myheritage.dk/login"
+        },
+        "ES": {
+          "home": "https://www.myheritage.es",
+          "signIn": "https://www.myheritage.es/login"
+        },
+        "FI": {
+          "home": "https://www.myheritage.fi",
+          "signIn": "https://www.myheritage.fi/login"
+        },
+        "FR": {
+          "home": "https://www.myheritage.fr",
+          "signIn": "https://www.myheritage.fr/login"
+        },
+        "IE": {
+          "home": "https://www.myheritage.ie",
+          "signIn": "https://www.myheritage.ie/login"
+        },
+        "IN": {
+          "home": "https://www.myheritage.co.in",
+          "signIn": "https://www.myheritage.co.in/login"
+        },
+        "IT": {
+          "home": "https://www.myheritage.it",
+          "signIn": "https://www.myheritage.it/login"
+        },
+        "JP": {
+          "home": "https://www.myheritage.jp",
+          "signIn": "https://www.myheritage.jp/login"
+        },
+        "KR": {
+          "home": "https://www.myheritage.co.kr",
+          "signIn": "https://www.myheritage.co.kr/login"
+        },
+        "NL": {
+          "home": "https://www.myheritage.nl",
+          "signIn": "https://www.myheritage.nl/login"
+        },
+        "NO": {
+          "home": "https://www.myheritage.no",
+          "signIn": "https://www.myheritage.no/login"
+        },
+        "PL": {
+          "home": "https://www.myheritage.pl",
+          "signIn": "https://www.myheritage.pl/login"
+        },
+        "PT": {
+          "home": "https://www.myheritage.com.pt",
+          "signIn": "https://www.myheritage.com.pt/login"
+        },
+        "SE": {
+          "home": "https://www.myheritage.se",
+          "signIn": "https://www.myheritage.se/login"
+        },
+        "TR": {
+          "home": "https://www.myheritage.com.tr",
+          "signIn": "https://www.myheritage.com.tr/login"
+        }
+      },
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -23093,6 +24867,25 @@
       "interfaces": [],
       "home": "https://nextdoor.com/",
       "signIn": "https://nextdoor.com/login/",
+      "addresses": [
+        "https://nextdoor.de",
+        "https://nextdoor.co.uk",
+        "https://nextdoor.nl"
+      ],
+      "countries": {
+        "DE": {
+          "home": "https://nextdoor.de",
+          "signIn": "https://nextdoor.de/login/"
+        },
+        "GB": {
+          "home": "https://nextdoor.co.uk",
+          "signIn": "https://nextdoor.co.uk/login/"
+        },
+        "NL": {
+          "home": "https://nextdoor.nl",
+          "signIn": "https://nextdoor.nl/login/"
+        }
+      },
       "category": "social",
       "tier": "listed",
       "rank": 19,
@@ -24478,6 +26271,66 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.opentable.com",
+      "addresses": [
+        "https://www.opentable.ae",
+        "https://www.opentable.com.au",
+        "https://www.opentable.ca",
+        "https://www.opentable.de",
+        "https://www.opentable.es",
+        "https://www.opentable.fr",
+        "https://www.opentable.co.uk",
+        "https://www.opentable.hk",
+        "https://www.opentable.ie",
+        "https://www.opentable.it",
+        "https://www.opentable.jp",
+        "https://www.opentable.com.mx",
+        "https://www.opentable.nl",
+        "https://www.opentable.sg"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.opentable.ae"
+        },
+        "AU": {
+          "home": "https://www.opentable.com.au"
+        },
+        "CA": {
+          "home": "https://www.opentable.ca"
+        },
+        "DE": {
+          "home": "https://www.opentable.de"
+        },
+        "ES": {
+          "home": "https://www.opentable.es"
+        },
+        "FR": {
+          "home": "https://www.opentable.fr"
+        },
+        "GB": {
+          "home": "https://www.opentable.co.uk"
+        },
+        "HK": {
+          "home": "https://www.opentable.hk"
+        },
+        "IE": {
+          "home": "https://www.opentable.ie"
+        },
+        "IT": {
+          "home": "https://www.opentable.it"
+        },
+        "JP": {
+          "home": "https://www.opentable.jp"
+        },
+        "MX": {
+          "home": "https://www.opentable.com.mx"
+        },
+        "NL": {
+          "home": "https://www.opentable.nl"
+        },
+        "SG": {
+          "home": "https://www.opentable.sg"
+        }
+      },
       "category": "food",
       "tier": "listed",
       "rank": 42,
@@ -25862,6 +27715,15 @@
       "interfaces": [],
       "home": "https://www.petsmart.com",
       "signIn": "https://www.petsmart.com/account/",
+      "addresses": [
+        "https://www.petsmart.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.petsmart.ca",
+          "signIn": "https://www.petsmart.ca/account/"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 39,
@@ -26327,6 +28189,20 @@
       "interfaces": [],
       "home": "https://www.planetfitness.com",
       "signIn": "https://www.planetfitness.com/my-account/profile",
+      "addresses": [
+        "https://www.planetfitness.ca",
+        "https://www.planetfitness.mx"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.planetfitness.ca",
+          "signIn": "https://www.planetfitness.ca/my-account/profile"
+        },
+        "MX": {
+          "home": "https://www.planetfitness.mx",
+          "signIn": "https://www.planetfitness.mx/my-account/profile"
+        }
+      },
       "category": "life",
       "aliases": [
         "pf"
@@ -26784,6 +28660,15 @@
       "interfaces": [],
       "home": "https://poshmark.com",
       "signIn": "https://poshmark.com/login",
+      "addresses": [
+        "https://poshmark.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://poshmark.ca",
+          "signIn": "https://poshmark.ca/login"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 76,
@@ -28162,6 +30047,14 @@
       "interfaces": [],
       "home": "https://www.rakuten.com",
       "signIn": "https://www.rakuten.com/account",
+      "addresses": [
+        "https://www.rakuten.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.rakuten.ca"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "rakuten rewards",
@@ -28486,6 +30379,15 @@
       "interfaces": [],
       "home": "https://www.redfin.com",
       "signIn": "https://www.redfin.com/myredfin",
+      "addresses": [
+        "https://www.redfin.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.redfin.ca",
+          "signIn": "https://www.redfin.ca/myredfin"
+        }
+      },
       "category": "home",
       "tier": "listed",
       "rank": 24,
@@ -31088,6 +32990,15 @@
       "interfaces": [],
       "home": "https://www.siriusxm.com",
       "signIn": "https://care.siriusxm.com/accountcenter/login",
+      "addresses": [
+        "https://www.siriusxm.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.siriusxm.ca",
+          "signIn": "https://care.siriusxm.ca/accountcenter/login"
+        }
+      },
       "category": "entertainment",
       "aliases": [
         "sirius",
@@ -31112,6 +33023,110 @@
       "interfaces": [],
       "home": "https://www.sixt.com",
       "signIn": "https://www.sixt.com/account/",
+      "addresses": [
+        "https://www.sixt.ae",
+        "https://www.sixt.at",
+        "https://www.sixt.com.au",
+        "https://www.sixt.be",
+        "https://www.sixt.com.br",
+        "https://www.sixt.ca",
+        "https://www.sixt.ch",
+        "https://www.sixt.de",
+        "https://www.sixt.dk",
+        "https://www.sixt.es",
+        "https://www.sixt.fi",
+        "https://www.sixt.fr",
+        "https://www.sixt.co.uk",
+        "https://www.sixt.ie",
+        "https://www.sixt.it",
+        "https://www.sixt.jp",
+        "https://www.sixt.co.kr",
+        "https://www.sixt.com.mx",
+        "https://www.sixt.nl",
+        "https://www.sixt.no",
+        "https://www.sixt.nz",
+        "https://www.sixt.pl",
+        "https://www.sixt.pt",
+        "https://www.sixt.se",
+        "https://www.sixt.com.sg"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.sixt.ae"
+        },
+        "AT": {
+          "home": "https://www.sixt.at"
+        },
+        "AU": {
+          "home": "https://www.sixt.com.au"
+        },
+        "BE": {
+          "home": "https://www.sixt.be"
+        },
+        "BR": {
+          "home": "https://www.sixt.com.br"
+        },
+        "CA": {
+          "home": "https://www.sixt.ca"
+        },
+        "CH": {
+          "home": "https://www.sixt.ch"
+        },
+        "DE": {
+          "home": "https://www.sixt.de"
+        },
+        "DK": {
+          "home": "https://www.sixt.dk"
+        },
+        "ES": {
+          "home": "https://www.sixt.es"
+        },
+        "FI": {
+          "home": "https://www.sixt.fi"
+        },
+        "FR": {
+          "home": "https://www.sixt.fr"
+        },
+        "GB": {
+          "home": "https://www.sixt.co.uk"
+        },
+        "IE": {
+          "home": "https://www.sixt.ie"
+        },
+        "IT": {
+          "home": "https://www.sixt.it"
+        },
+        "JP": {
+          "home": "https://www.sixt.jp"
+        },
+        "KR": {
+          "home": "https://www.sixt.co.kr"
+        },
+        "MX": {
+          "home": "https://www.sixt.com.mx"
+        },
+        "NL": {
+          "home": "https://www.sixt.nl"
+        },
+        "NO": {
+          "home": "https://www.sixt.no"
+        },
+        "NZ": {
+          "home": "https://www.sixt.nz"
+        },
+        "PL": {
+          "home": "https://www.sixt.pl"
+        },
+        "PT": {
+          "home": "https://www.sixt.pt"
+        },
+        "SE": {
+          "home": "https://www.sixt.se"
+        },
+        "SG": {
+          "home": "https://www.sixt.com.sg"
+        }
+      },
       "category": "travel",
       "tier": "listed",
       "examples": [
@@ -31131,6 +33146,130 @@
       "interfaces": [],
       "home": "https://www.skechers.com",
       "signIn": "https://www.skechers.com/login/",
+      "addresses": [
+        "https://www.skechers.at",
+        "https://www.skechers.com.au",
+        "https://www.skechers.be",
+        "https://www.skechers.ca",
+        "https://www.skechers.ch",
+        "https://www.skechers.cz",
+        "https://www.skechers.de",
+        "https://skechers.dk",
+        "https://www.skechers.es",
+        "https://skechers.fi",
+        "https://www.skechers.fr",
+        "https://www.skechers.co.uk",
+        "https://www.skechers.com.hk",
+        "https://www.skechers.ie",
+        "https://www.skechers.in",
+        "https://www.skechers.it",
+        "https://www.skechers.jp",
+        "https://www.skechers.com.mx",
+        "https://www.skechers.nl",
+        "https://skechers.no",
+        "https://www.skechers.co.nz",
+        "https://www.skechers.pl",
+        "https://www.skechers.pt",
+        "https://skechers.se",
+        "https://www.skechers.com.sg",
+        "https://www.skechers.com.tr"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.skechers.at",
+          "signIn": "https://www.skechers.at/login/"
+        },
+        "AU": {
+          "home": "https://www.skechers.com.au"
+        },
+        "BE": {
+          "home": "https://www.skechers.be",
+          "signIn": "https://www.skechers.be/login/"
+        },
+        "CA": {
+          "home": "https://www.skechers.ca"
+        },
+        "CH": {
+          "home": "https://www.skechers.ch",
+          "signIn": "https://www.skechers.ch/login/"
+        },
+        "CZ": {
+          "home": "https://www.skechers.cz",
+          "signIn": "https://www.skechers.cz/login/"
+        },
+        "DE": {
+          "home": "https://www.skechers.de",
+          "signIn": "https://www.skechers.de/login/"
+        },
+        "DK": {
+          "home": "https://skechers.dk"
+        },
+        "ES": {
+          "home": "https://www.skechers.es",
+          "signIn": "https://www.skechers.es/login/"
+        },
+        "FI": {
+          "home": "https://skechers.fi"
+        },
+        "FR": {
+          "home": "https://www.skechers.fr",
+          "signIn": "https://www.skechers.fr/login/"
+        },
+        "GB": {
+          "home": "https://www.skechers.co.uk",
+          "signIn": "https://www.skechers.co.uk/login/"
+        },
+        "HK": {
+          "home": "https://www.skechers.com.hk",
+          "signIn": "https://www.skechers.com.hk/account/login"
+        },
+        "IE": {
+          "home": "https://www.skechers.ie",
+          "signIn": "https://www.skechers.ie/login/"
+        },
+        "IN": {
+          "home": "https://www.skechers.in",
+          "signIn": "https://www.skechers.in/login/"
+        },
+        "IT": {
+          "home": "https://www.skechers.it",
+          "signIn": "https://www.skechers.it/login/"
+        },
+        "JP": {
+          "home": "https://www.skechers.jp",
+          "signIn": "https://www.skechers.jp/login/"
+        },
+        "MX": {
+          "home": "https://www.skechers.com.mx"
+        },
+        "NL": {
+          "home": "https://www.skechers.nl",
+          "signIn": "https://www.skechers.nl/login/"
+        },
+        "NO": {
+          "home": "https://skechers.no"
+        },
+        "NZ": {
+          "home": "https://www.skechers.co.nz"
+        },
+        "PL": {
+          "home": "https://www.skechers.pl",
+          "signIn": "https://www.skechers.pl/login/"
+        },
+        "PT": {
+          "home": "https://www.skechers.pt",
+          "signIn": "https://www.skechers.pt/login/"
+        },
+        "SE": {
+          "home": "https://skechers.se"
+        },
+        "SG": {
+          "home": "https://www.skechers.com.sg"
+        },
+        "TR": {
+          "home": "https://www.skechers.com.tr"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 63,
@@ -31339,6 +33478,145 @@
       "interfaces": [],
       "home": "https://www.skyscanner.com",
       "signIn": "https://www.skyscanner.com/profile",
+      "addresses": [
+        "https://www.skyscanner.ae",
+        "https://www.skyscanner.at",
+        "https://www.skyscanner.com.au",
+        "https://www.skyscanner.com.br",
+        "https://www.skyscanner.ca",
+        "https://www.skyscanner.ch",
+        "https://www.skyscanner.cz",
+        "https://www.skyscanner.de",
+        "https://www.skyscanner.dk",
+        "https://www.skyscanner.es",
+        "https://www.skyscanner.fi",
+        "https://www.skyscanner.fr",
+        "https://www.skyscanner.com.hk",
+        "https://www.skyscanner.ie",
+        "https://www.skyscanner.co.in",
+        "https://www.skyscanner.it",
+        "https://www.skyscanner.jp",
+        "https://www.skyscanner.co.kr",
+        "https://www.skyscanner.nl",
+        "https://www.skyscanner.no",
+        "https://www.skyscanner.co.nz",
+        "https://www.skyscanner.pl",
+        "https://www.skyscanner.pt",
+        "https://www.skyscanner.se",
+        "https://www.skyscanner.com.sg",
+        "https://www.skyscanner.com.tr",
+        "https://www.skyscanner.co.za"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.skyscanner.ae",
+          "signIn": "https://www.skyscanner.ae/profile"
+        },
+        "AT": {
+          "home": "https://www.skyscanner.at",
+          "signIn": "https://www.skyscanner.at/profile"
+        },
+        "AU": {
+          "home": "https://www.skyscanner.com.au",
+          "signIn": "https://www.skyscanner.com.au/profile"
+        },
+        "BR": {
+          "home": "https://www.skyscanner.com.br",
+          "signIn": "https://www.skyscanner.com.br/profile"
+        },
+        "CA": {
+          "home": "https://www.skyscanner.ca",
+          "signIn": "https://www.skyscanner.ca/profile"
+        },
+        "CH": {
+          "home": "https://www.skyscanner.ch",
+          "signIn": "https://www.skyscanner.ch/profile"
+        },
+        "CZ": {
+          "home": "https://www.skyscanner.cz",
+          "signIn": "https://www.skyscanner.cz/profile"
+        },
+        "DE": {
+          "home": "https://www.skyscanner.de",
+          "signIn": "https://www.skyscanner.de/profile"
+        },
+        "DK": {
+          "home": "https://www.skyscanner.dk",
+          "signIn": "https://www.skyscanner.dk/profile"
+        },
+        "ES": {
+          "home": "https://www.skyscanner.es",
+          "signIn": "https://www.skyscanner.es/profile"
+        },
+        "FI": {
+          "home": "https://www.skyscanner.fi",
+          "signIn": "https://www.skyscanner.fi/profile"
+        },
+        "FR": {
+          "home": "https://www.skyscanner.fr",
+          "signIn": "https://www.skyscanner.fr/profile"
+        },
+        "HK": {
+          "home": "https://www.skyscanner.com.hk",
+          "signIn": "https://www.skyscanner.com.hk/profile"
+        },
+        "IE": {
+          "home": "https://www.skyscanner.ie",
+          "signIn": "https://www.skyscanner.ie/profile"
+        },
+        "IN": {
+          "home": "https://www.skyscanner.co.in",
+          "signIn": "https://www.skyscanner.co.in/profile"
+        },
+        "IT": {
+          "home": "https://www.skyscanner.it",
+          "signIn": "https://www.skyscanner.it/profile"
+        },
+        "JP": {
+          "home": "https://www.skyscanner.jp",
+          "signIn": "https://www.skyscanner.jp/profile"
+        },
+        "KR": {
+          "home": "https://www.skyscanner.co.kr",
+          "signIn": "https://www.skyscanner.co.kr/profile"
+        },
+        "NL": {
+          "home": "https://www.skyscanner.nl",
+          "signIn": "https://www.skyscanner.nl/profile"
+        },
+        "NO": {
+          "home": "https://www.skyscanner.no",
+          "signIn": "https://www.skyscanner.no/profile"
+        },
+        "NZ": {
+          "home": "https://www.skyscanner.co.nz",
+          "signIn": "https://www.skyscanner.co.nz/profile"
+        },
+        "PL": {
+          "home": "https://www.skyscanner.pl",
+          "signIn": "https://www.skyscanner.pl/profile"
+        },
+        "PT": {
+          "home": "https://www.skyscanner.pt",
+          "signIn": "https://www.skyscanner.pt/profile"
+        },
+        "SE": {
+          "home": "https://www.skyscanner.se",
+          "signIn": "https://www.skyscanner.se/profile"
+        },
+        "SG": {
+          "home": "https://www.skyscanner.com.sg",
+          "signIn": "https://www.skyscanner.com.sg/profile"
+        },
+        "TR": {
+          "home": "https://www.skyscanner.com.tr",
+          "signIn": "https://www.skyscanner.com.tr/profile"
+        },
+        "ZA": {
+          "home": "https://www.skyscanner.co.za",
+          "signIn": "https://www.skyscanner.co.za/profile"
+        }
+      },
       "category": "travel",
       "tier": "listed",
       "examples": [
@@ -32727,6 +35005,14 @@
       "interfaces": [],
       "home": "https://www.staples.com",
       "signIn": "https://www.staples.com/grs/rewards/sr/loyaltycenter",
+      "addresses": [
+        "https://www.staples.ca"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.staples.ca"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 33,
@@ -33835,6 +36121,45 @@
       "interfaces": [],
       "home": "https://www.taskrabbit.com/dashboard",
       "signIn": "https://www.taskrabbit.com/login",
+      "addresses": [
+        "https://www.taskrabbit.ca",
+        "https://www.taskrabbit.de",
+        "https://www.taskrabbit.es",
+        "https://www.taskrabbit.fr",
+        "https://www.taskrabbit.co.uk",
+        "https://www.taskrabbit.it",
+        "https://www.taskrabbit.pt"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.taskrabbit.ca",
+          "signIn": "https://www.taskrabbit.ca/login"
+        },
+        "DE": {
+          "home": "https://www.taskrabbit.de",
+          "signIn": "https://www.taskrabbit.de/login"
+        },
+        "ES": {
+          "home": "https://www.taskrabbit.es",
+          "signIn": "https://www.taskrabbit.es/login"
+        },
+        "FR": {
+          "home": "https://www.taskrabbit.fr",
+          "signIn": "https://www.taskrabbit.fr/login"
+        },
+        "GB": {
+          "home": "https://www.taskrabbit.co.uk",
+          "signIn": "https://www.taskrabbit.co.uk/login"
+        },
+        "IT": {
+          "home": "https://www.taskrabbit.it",
+          "signIn": "https://www.taskrabbit.it/login"
+        },
+        "PT": {
+          "home": "https://www.taskrabbit.pt",
+          "signIn": "https://www.taskrabbit.pt/login"
+        }
+      },
       "category": "life",
       "tier": "listed",
       "examples": [
@@ -35568,6 +37893,122 @@
       "interfaces": [],
       "home": "https://www.ticketmaster.com",
       "signIn": "https://my.ticketmaster.com/account",
+      "addresses": [
+        "https://www.ticketmaster.ae",
+        "https://www.ticketmaster.at",
+        "https://www.ticketmaster.com.au",
+        "https://www.ticketmaster.be",
+        "https://www.ticketmaster.com.br",
+        "https://www.ticketmaster.ca",
+        "https://www.ticketmaster.ch",
+        "https://www.ticketmaster.cz",
+        "https://www.ticketmaster.de",
+        "https://www.ticketmaster.dk",
+        "https://www.ticketmaster.es",
+        "https://www.ticketmaster.fi",
+        "https://www.ticketmaster.fr",
+        "https://www.ticketmaster.co.uk",
+        "https://www.ticketmaster.ie",
+        "https://www.ticketmaster.it",
+        "https://www.ticketmaster.com.mx",
+        "https://www.ticketmaster.nl",
+        "https://www.ticketmaster.no",
+        "https://www.ticketmaster.co.nz",
+        "https://www.ticketmaster.pl",
+        "https://www.ticketmaster.se",
+        "https://www.ticketmaster.co.za"
+      ],
+      "countries": {
+        "AE": {
+          "home": "https://www.ticketmaster.ae",
+          "signIn": "https://my.ticketmaster.ae/account"
+        },
+        "AT": {
+          "home": "https://www.ticketmaster.at",
+          "signIn": "https://my.ticketmaster.at/account"
+        },
+        "AU": {
+          "home": "https://www.ticketmaster.com.au",
+          "signIn": "https://my.ticketmaster.com.au/account"
+        },
+        "BE": {
+          "home": "https://www.ticketmaster.be",
+          "signIn": "https://my.ticketmaster.be/account"
+        },
+        "BR": {
+          "home": "https://www.ticketmaster.com.br"
+        },
+        "CA": {
+          "home": "https://www.ticketmaster.ca",
+          "signIn": "https://my.ticketmaster.ca/account"
+        },
+        "CH": {
+          "home": "https://www.ticketmaster.ch",
+          "signIn": "https://my.ticketmaster.ch/account"
+        },
+        "CZ": {
+          "home": "https://www.ticketmaster.cz",
+          "signIn": "https://my.ticketmaster.cz/account"
+        },
+        "DE": {
+          "home": "https://www.ticketmaster.de",
+          "signIn": "https://my.ticketmaster.de/account"
+        },
+        "DK": {
+          "home": "https://www.ticketmaster.dk",
+          "signIn": "https://my.ticketmaster.dk/account"
+        },
+        "ES": {
+          "home": "https://www.ticketmaster.es",
+          "signIn": "https://my.ticketmaster.es/account"
+        },
+        "FI": {
+          "home": "https://www.ticketmaster.fi",
+          "signIn": "https://my.ticketmaster.fi/account"
+        },
+        "FR": {
+          "home": "https://www.ticketmaster.fr",
+          "signIn": "https://my.ticketmaster.fr/account"
+        },
+        "GB": {
+          "home": "https://www.ticketmaster.co.uk",
+          "signIn": "https://my.ticketmaster.co.uk/account"
+        },
+        "IE": {
+          "home": "https://www.ticketmaster.ie",
+          "signIn": "https://my.ticketmaster.ie/account"
+        },
+        "IT": {
+          "home": "https://www.ticketmaster.it"
+        },
+        "MX": {
+          "home": "https://www.ticketmaster.com.mx"
+        },
+        "NL": {
+          "home": "https://www.ticketmaster.nl",
+          "signIn": "https://my.ticketmaster.nl/account"
+        },
+        "NO": {
+          "home": "https://www.ticketmaster.no",
+          "signIn": "https://my.ticketmaster.no/account"
+        },
+        "NZ": {
+          "home": "https://www.ticketmaster.co.nz",
+          "signIn": "https://my.ticketmaster.co.nz/account"
+        },
+        "PL": {
+          "home": "https://www.ticketmaster.pl",
+          "signIn": "https://my.ticketmaster.pl/account"
+        },
+        "SE": {
+          "home": "https://www.ticketmaster.se",
+          "signIn": "https://my.ticketmaster.se/account"
+        },
+        "ZA": {
+          "home": "https://www.ticketmaster.co.za",
+          "signIn": "https://my.ticketmaster.co.za/account"
+        }
+      },
       "category": "entertainment",
       "aliases": [
         "ticket master"
@@ -36335,6 +38776,19 @@
       "interfaces": [],
       "home": "https://www.transunion.com",
       "signIn": "https://members.transunion.com/login",
+      "addresses": [
+        "https://www.transunion.ca",
+        "https://www.transunion.co.uk"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.transunion.ca",
+          "signIn": "https://members.transunion.ca/tucan_en/login.page"
+        },
+        "GB": {
+          "home": "https://www.transunion.co.uk"
+        }
+      },
       "category": "money",
       "aliases": [
         "trans union"
@@ -36457,6 +38911,110 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.tripadvisor.com",
+      "addresses": [
+        "https://www.tripadvisor.at",
+        "https://www.tripadvisor.com.au",
+        "https://www.tripadvisor.be",
+        "https://www.tripadvisor.com.br",
+        "https://www.tripadvisor.ca",
+        "https://www.tripadvisor.ch",
+        "https://www.tripadvisor.de",
+        "https://www.tripadvisor.dk",
+        "https://www.tripadvisor.es",
+        "https://www.tripadvisor.fr",
+        "https://www.tripadvisor.co.uk",
+        "https://www.tripadvisor.com.hk",
+        "https://www.tripadvisor.ie",
+        "https://www.tripadvisor.in",
+        "https://www.tripadvisor.it",
+        "https://www.tripadvisor.jp",
+        "https://www.tripadvisor.co.kr",
+        "https://www.tripadvisor.com.mx",
+        "https://www.tripadvisor.nl",
+        "https://www.tripadvisor.co.nz",
+        "https://www.tripadvisor.pt",
+        "https://www.tripadvisor.se",
+        "https://www.tripadvisor.com.sg",
+        "https://www.tripadvisor.com.tr",
+        "https://www.tripadvisor.co.za"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.tripadvisor.at"
+        },
+        "AU": {
+          "home": "https://www.tripadvisor.com.au"
+        },
+        "BE": {
+          "home": "https://www.tripadvisor.be"
+        },
+        "BR": {
+          "home": "https://www.tripadvisor.com.br"
+        },
+        "CA": {
+          "home": "https://www.tripadvisor.ca"
+        },
+        "CH": {
+          "home": "https://www.tripadvisor.ch"
+        },
+        "DE": {
+          "home": "https://www.tripadvisor.de"
+        },
+        "DK": {
+          "home": "https://www.tripadvisor.dk"
+        },
+        "ES": {
+          "home": "https://www.tripadvisor.es"
+        },
+        "FR": {
+          "home": "https://www.tripadvisor.fr"
+        },
+        "GB": {
+          "home": "https://www.tripadvisor.co.uk"
+        },
+        "HK": {
+          "home": "https://www.tripadvisor.com.hk"
+        },
+        "IE": {
+          "home": "https://www.tripadvisor.ie"
+        },
+        "IN": {
+          "home": "https://www.tripadvisor.in"
+        },
+        "IT": {
+          "home": "https://www.tripadvisor.it"
+        },
+        "JP": {
+          "home": "https://www.tripadvisor.jp"
+        },
+        "KR": {
+          "home": "https://www.tripadvisor.co.kr"
+        },
+        "MX": {
+          "home": "https://www.tripadvisor.com.mx"
+        },
+        "NL": {
+          "home": "https://www.tripadvisor.nl"
+        },
+        "NZ": {
+          "home": "https://www.tripadvisor.co.nz"
+        },
+        "PT": {
+          "home": "https://www.tripadvisor.pt"
+        },
+        "SE": {
+          "home": "https://www.tripadvisor.se"
+        },
+        "SG": {
+          "home": "https://www.tripadvisor.com.sg"
+        },
+        "TR": {
+          "home": "https://www.tripadvisor.com.tr"
+        },
+        "ZA": {
+          "home": "https://www.tripadvisor.co.za"
+        }
+      },
       "category": "travel",
       "tier": "listed",
       "rank": 13,
@@ -37999,6 +40557,14 @@
       "interfaces": [],
       "home": "https://www.victoriassecret.com",
       "signIn": "https://www.victoriassecret.com/account/signin",
+      "addresses": [
+        "https://www.victoriassecret.co.uk"
+      ],
+      "countries": {
+        "GB": {
+          "home": "https://www.victoriassecret.co.uk"
+        }
+      },
       "category": "shopping",
       "aliases": [
         "victoria's secret",
@@ -38064,6 +40630,74 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://www.vinted.com",
+      "addresses": [
+        "https://www.vinted.at",
+        "https://www.vinted.com.au",
+        "https://www.vinted.be",
+        "https://www.vinted.cz",
+        "https://www.vinted.de",
+        "https://www.vinted.dk",
+        "https://www.vinted.es",
+        "https://www.vinted.fi",
+        "https://www.vinted.fr",
+        "https://www.vinted.co.uk",
+        "https://www.vinted.ie",
+        "https://www.vinted.it",
+        "https://www.vinted.nl",
+        "https://www.vinted.pl",
+        "https://www.vinted.pt",
+        "https://www.vinted.se"
+      ],
+      "countries": {
+        "AT": {
+          "home": "https://www.vinted.at"
+        },
+        "AU": {
+          "home": "https://www.vinted.com.au"
+        },
+        "BE": {
+          "home": "https://www.vinted.be"
+        },
+        "CZ": {
+          "home": "https://www.vinted.cz"
+        },
+        "DE": {
+          "home": "https://www.vinted.de"
+        },
+        "DK": {
+          "home": "https://www.vinted.dk"
+        },
+        "ES": {
+          "home": "https://www.vinted.es"
+        },
+        "FI": {
+          "home": "https://www.vinted.fi"
+        },
+        "FR": {
+          "home": "https://www.vinted.fr"
+        },
+        "GB": {
+          "home": "https://www.vinted.co.uk"
+        },
+        "IE": {
+          "home": "https://www.vinted.ie"
+        },
+        "IT": {
+          "home": "https://www.vinted.it"
+        },
+        "NL": {
+          "home": "https://www.vinted.nl"
+        },
+        "PL": {
+          "home": "https://www.vinted.pl"
+        },
+        "PT": {
+          "home": "https://www.vinted.pt"
+        },
+        "SE": {
+          "home": "https://www.vinted.se"
+        }
+      },
       "category": "shopping",
       "tier": "listed",
       "rank": 78,
@@ -38371,7 +41005,19 @@
         "When does my order arrive?",
         "What did I buy last month?"
       ],
-      "signIn": "https://www.walmart.com/account/login"
+      "signIn": "https://www.walmart.com/account/login",
+      "addresses": [
+        "https://www.walmart.ca",
+        "https://www.walmart.com.mx"
+      ],
+      "countries": {
+        "CA": {
+          "home": "https://www.walmart.ca"
+        },
+        "MX": {
+          "home": "https://www.walmart.com.mx"
+        }
+      }
     },
     {
       "slug": "walt-disney-world",

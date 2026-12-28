@@ -29,9 +29,10 @@ const AWAY_AFTER_MS = ms("1 hour");
  * rollover, which is neither necessary (a whole day can pass inside one date)
  * nor sufficient (a session running through midnight crosses one in minutes).
  *
- * Measured only against messages the user actually sent. A task finishing wakes
- * the chat with a `user` message of its own, and counting those would
- * report three minutes of silence across a night where the user said nothing.
+ * Measured only against messages the user actually sent and question cards they
+ * answered. A task finishing wakes the chat with a `user` message of its own,
+ * and counting those would report three minutes of silence across a night where
+ * the user said nothing.
  *
  * Returns undefined when the user has not written in this chat before, and
  * on every message inside the window.
@@ -51,7 +52,9 @@ export function detectMessageGap({
 }): SessionMessagePart.Type | undefined {
   // ulid sorts oldest to newest, and the store makes no ordering promise.
   const previous = alphabetical(
-    history.filter(isFromUser),
+    history.filter(
+      (message) => isFromUser(message) || isQuestionAnswer(message),
+    ),
     (message) => message.id,
   ).at(-1);
   if (!previous) {
@@ -94,5 +97,12 @@ export function isFromUser(message: SessionMessage.WithParts) {
         (part.type === "text" && part.text.trim().length > 0) ||
         part.type === "data-attachments",
     )
+  );
+}
+
+function isQuestionAnswer(message: SessionMessage.WithParts) {
+  return (
+    message.role === "user" &&
+    message.parts.some((part) => part.type === "data-questionAnswer")
   );
 }

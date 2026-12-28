@@ -113,6 +113,32 @@ async function chatWith(
   };
 }
 
+// The Mac's own program, which only a Mac has.
+describe.runIf(process.platform === "darwin")(
+  "the shortcuts command beside the connected Shortcuts app",
+  () => {
+    it("points to the app's tools, unless Settings never allows Shortcuts", async () => {
+      const chat = await chatWith("mac-app-shortcuts-command", "shortcuts");
+      const connected = await chat.exec("shortcuts list");
+      expect(connected.result.exitCode).toBe(1);
+      expect(connected.result.stderr).toMatchInlineSnapshot(`
+        "shortcuts: refused: Shortcuts is connected, so use its tools and don't ask again: \`instrument app tools shortcuts\` lists them. Only work they can't do, like handing over a file, needs \`shortcuts\` itself: ask for Shortcuts with ask_permission then.
+        "
+      `);
+
+      await updatePermissionSettings((rules) => ({
+        ...rules,
+        apps: [{ addedAt: new Date(), level: "never", name: "Shortcuts" }],
+      }));
+      const never = await chat.exec("shortcuts list");
+      expect(never.result.stderr).toMatchInlineSnapshot(`
+        "shortcuts: refused: Shortcuts is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.
+        "
+      `);
+    }, 30_000);
+  },
+);
+
 describe("a call to a Mac app", () => {
   it("is refused once Settings marks the app Not allowed", async () => {
     const chat = await chatWith("mac-app-never", "apple-reminders");

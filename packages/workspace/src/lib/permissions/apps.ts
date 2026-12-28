@@ -91,11 +91,14 @@ export interface AppService {
 export const REACHABLE_APPS: readonly {
   app: MacApp;
   programs: readonly string[];
+  /** The Mac apps' server with tools for it, which do the programs' work once the person connects it. */
+  server: string;
   services: readonly AppService[];
 }[] = [
   {
     app: { bundleId: "com.apple.shortcuts", name: "Shortcuts" },
     programs: ["/usr/bin/shortcuts"],
+    server: "shortcuts",
     // `shortcuts list` asks siriactionsd over VoiceShortcuts' service, and
     // without it fails with "Couldn't communicate with a helper application".
     // The daemon's own service, its runner, and the runner process

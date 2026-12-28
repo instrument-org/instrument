@@ -4,7 +4,10 @@ import os from "node:os";
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import { ranWithoutSignIn } from "../../model-text/commands/command-sign-in-model-text";
+import {
+  ranWithoutSignIn,
+  toolsInstead,
+} from "../../model-text/commands/command-sign-in-model-text";
 import { appCommandGate } from "../apps/command-gate";
 import {
   type CommandSignIn,
@@ -13,7 +16,12 @@ import {
   readCommandToken,
 } from "../apps/command-sign-ins";
 import { type Asker } from "../chat/asks";
-import { appRefusal, type MacApp, REACHABLE_APPS } from "../permissions/apps";
+import {
+  appLevel,
+  appRefusal,
+  type MacApp,
+  REACHABLE_APPS,
+} from "../permissions/apps";
 import { shellSpelledOutput } from "../filter-shell-output";
 import {
   isProgramOnDisk,
@@ -215,7 +223,8 @@ async function signInRun(
   }
   const program = await programTakingSignIn(signIn, hostPath);
   const gate = program && (await appCommandGate(signIn.command));
-  if (!gate) {
+  // `connectedAs` is for a program that acts through a Mac app, which has no sign-in.
+  if (!gate || "connectedAs" in gate) {
     return undefined;
   }
   if ("refusal" in gate) {
@@ -287,9 +296,13 @@ function createPathProgramCommand(
     const app = await programApp(hostPath);
     const refused = app && (await appRefusal(chatId, app, asker));
     if (refused) {
+      const instead =
+        gate && "connectedAs" in gate && (await appLevel(chatId, app)) === "ask"
+          ? toolsInstead(programName, app.name, gate.connectedAs)
+          : undefined;
       return {
         exitCode: 1,
-        stderr: `${name}: refused: ${refused}\n`,
+        stderr: `${name}: refused: ${instead ?? refused}\n`,
         stdout: "",
       };
     }

@@ -939,6 +939,31 @@ function mailAnswer(script: string): RunResult {
   }
 }
 
+/** The person's shortcuts, one of them for lights only a shortcut reaches. */
+const SHORTCUTS = [
+  { actions: 3, id: "5B1E0A52", name: "Living Room Lights Off" },
+  { actions: 2, id: "9C44D7F0", name: "Living Room Lights On" },
+  { actions: 6, id: "E20B6A13", name: "Weekly Backup" },
+].map((each) => ({ ...each, takesInput: false }));
+
+function shortcutsAnswer(script: string, values: string[]) {
+  const [first = ""] = values;
+  if (!script.includes("run shortcut id")) {
+    const found = SHORTCUTS.filter(({ name: title }) =>
+      title.toLowerCase().includes(first.toLowerCase()),
+    );
+    return ok(JSON.stringify({ shortcuts: found, total: found.length }));
+  }
+  const shortcut = SHORTCUTS.find(({ id }) => id === first);
+  return shortcut === undefined
+    ? {
+        exitCode: 1,
+        stderr: `execution error: There is no shortcut with the id "${first}". (1000)`,
+        stdout: "",
+      }
+    : ok(JSON.stringify({ output: [], ran: shortcut.name }));
+}
+
 /** What one of Music's scripts would print: a song playing, or paused once asked to. */
 function musicAnswer(script: string, values: string[]): RunResult {
   if (script === MUSIC_SCRIPTS.addToPlaylist) {
@@ -1101,7 +1126,9 @@ const server = createMacAppServer(app, {
         ? musicAnswer(script, values)
         : app.server === "apple-mail"
           ? mailAnswer(script)
-          : notesAnswer(script, values),
+          : app.server === "shortcuts"
+            ? shortcutsAnswer(script, values)
+            : notesAnswer(script, values),
     );
   },
 });

@@ -1,0 +1,81 @@
+{
+  "slug": "shortcuts",
+  "name": "Shortcuts",
+  "tagline": "The shortcuts you made on this Mac.",
+  "benefit": "find and run your shortcuts",
+  "examples": [
+    "Which shortcuts do I have?",
+    "Run my Good Night shortcut",
+    "Which of my shortcuts could help with this?"
+  ],
+  "description": "The Mac's own Shortcuts app: the person's shortcuts, which can work in the Home app and in any other app that has Shortcuts actions. macOS asks once before Instrument controls Shortcuts.",
+  "domain": "apple.com",
+  "authMethods": [
+    {
+      "type": "automation",
+      "label": "Shortcuts on this Mac",
+      "note": "No sign-in: the Shortcuts app has the shortcuts, and macOS asks once whether Instrument may control it."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "app-scripts",
+      "name": "Shortcuts",
+      "bundleId": "com.apple.shortcuts.events",
+      "limits": "It lists the person's shortcuts and runs one, handing it text and answering with what it gives back, which is nothing unless it ends in a Stop and Output action. A file it gives back can't be read; one it saves to a folder can. It can't make, change or delete a shortcut, or show what one does before it runs. A shortcut does whatever it was made to do, in any app. One that asks something waits for the person at the Mac, and macOS may ask them about an app the first time a shortcut uses it. Lights, locks and scenes in the Home app are reached only by a shortcut the person made for them.",
+      "scripts": [
+        {
+          "name": "list_shortcuts",
+          "description": "The person's shortcuts, each with its id, name, folder, how many actions it has and whether it takes input.",
+          "readOnly": true,
+          "args": [
+            {
+              "description": "Only those whose name has this text.",
+              "name": "query",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "Only those in the folder with this name.",
+              "name": "folder",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The most to answer, 100 where left out.",
+              "name": "limit",
+              "optional": true,
+              "type": "number"
+            }
+          ],
+          "script": "scripts/list_shortcuts.applescript"
+        },
+        {
+          "name": "run_shortcut",
+          "description": "Run a shortcut and wait for it to finish. Only its name says what it does, so run one the person asked for or agreed to. `output` has what it gave back, empty for one that gives nothing.",
+          "readOnly": false,
+          "args": [
+            {
+              "description": "The shortcut's id, as list_shortcuts gives it.",
+              "name": "id",
+              "type": "string"
+            },
+            {
+              "description": "Text to hand it, for one that takes input.",
+              "name": "input",
+              "optional": true,
+              "type": "string"
+            }
+          ],
+          "script": "scripts/run_shortcut.applescript"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.apple.shortcuts"],
+  "docsUrl": "https://support.apple.com/guide/shortcuts-mac/welcome/mac",
+  "category": "tasks",
+  "aliases": ["apple shortcuts", "siri shortcuts"],
+  "family": "apple",
+  "tier": "listed"
+}

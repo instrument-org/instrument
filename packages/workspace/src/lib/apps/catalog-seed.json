@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-27T17:57:23.000Z",
-  "entriesHash": "c8cfcabbcd732845",
+  "revision": "2026-12-28T13:33:50.000Z",
+  "entriesHash": "60af61298e1ad073",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -33948,25 +33948,6 @@
         "Which files did I upload this week?",
         "How much storage do I have left?",
         "What have I shared?"
-      ]
-    },
-    {
-      "slug": "tesla",
-      "name": "Tesla",
-      "tagline": "Vehicles, orders, and service.",
-      "benefit": "check your order status and service history",
-      "description": "Tesla's account for owners and buyers. A signed-in person has their vehicles, orders and deliveries, service history, and charging and subscription details. Reached on the web: the user signs in to tesla.com in Instrument's browser.",
-      "domain": "tesla.com",
-      "authMethods": [],
-      "interfaces": [],
-      "home": "https://www.tesla.com",
-      "category": "cars",
-      "tier": "listed",
-      "rank": 17,
-      "examples": [
-        "What's the status of my order?",
-        "What service have I had done?",
-        "What Tesla products do I own?"
       ]
     },
     {

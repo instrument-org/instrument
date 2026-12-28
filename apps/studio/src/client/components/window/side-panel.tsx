@@ -1640,7 +1640,7 @@ function ScheduledSection({
   ];
   const computers = useQueries({
     queries: devices.map((device) =>
-      rpcClient.workspace.chats.scheduleComputer.queryOptions({
+      rpcClient.workspace.chats.computer.queryOptions({
         input: { device },
       }),
     ),

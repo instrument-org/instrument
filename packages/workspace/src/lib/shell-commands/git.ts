@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import { recordUsedPath } from "./command-runs";
 import { type ChatId } from "../../schemas/chat-id";
 import { type AskAppCommandGate } from "../apps/command-gate";
 import { gitSignIn } from "../apps/git-sign-in";
@@ -284,6 +285,7 @@ export function createGitCommand({
       );
     }
 
+    recordUsedPath(folderOf(resolvedArgs, hostCwd));
     const signIn = talksToRemote(args)
       ? await gitSignIn(askAppCommandGate)
       : undefined;
@@ -549,6 +551,17 @@ function findSubcommand(args: string[]) {
     }
   }
   return;
+}
+
+/** The folder git works from: `hostCwd`, moved by each `-C` before the subcommand. */
+function folderOf(args: string[], hostCwd: string): string {
+  const before = args.slice(0, findSubcommand(args)?.index);
+  return before.reduce((folder, arg, index) => {
+    const value = before[index + 1];
+    return arg === "-C" && value !== undefined
+      ? path.resolve(folder, value)
+      : folder;
+  }, hostCwd);
 }
 
 function isBlockedConfigKey(key: string): boolean {

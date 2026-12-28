@@ -77,6 +77,7 @@ import { FEEDBACK_OFFER_EVALS } from "./feedback-offers";
 import { FILES_FENCE_EVALS } from "./files-fence";
 import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
+import { REPO_INSTRUCTIONS_EVALS } from "./repo-instructions";
 import { HIDDEN_ERRORS_EVALS } from "./hidden-errors";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
@@ -226,6 +227,7 @@ export const EVALS = [
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
   ...HIDDEN_ERRORS_EVALS,
+  ...REPO_INSTRUCTIONS_EVALS,
   ...ATTACHED_PHOTOS_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,

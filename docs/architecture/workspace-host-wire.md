@@ -346,6 +346,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.byId` | call |
 | `workspace.chats.cardEdit` | call |
 | `workspace.chats.changeSchedule` | call |
+| `workspace.chats.computer` | call |
 | `workspace.chats.declineSignIn` | call |
 | `workspace.chats.ensure` | call |
 | `workspace.chats.errorsForAgent` | call |
@@ -382,7 +383,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.retitle` | call |
 | `workspace.chats.runHere` | call |
 | `workspace.chats.runScheduleNow` | call |
-| `workspace.chats.scheduleComputer` | call |
 | `workspace.chats.sendPrompt` | call |
 | `workspace.chats.session` | call |
 | `workspace.chats.setComputer` | call |

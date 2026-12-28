@@ -263,7 +263,6 @@ export function overSide({
       isOff: false,
       landing: zone
         ? {
-            ...(zone.isAtEdge ? { isAtEdge: true } : {}),
             group,
             ...(zone.kind === "join" && zone.isLone ? { isLone: true } : {}),
             kind: "side",

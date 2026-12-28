@@ -1273,6 +1273,12 @@ export namespace SessionMessageDataPart {
     device: DeviceIdSchema,
     files: z.array(
       z.object({
+        /**
+         * Set as the chat is read for the screen, never stored: `device` is
+         * another computer and has the copy, which `copy` then leaves out
+         * (`withCopiesHere`).
+         */
+        away: z.boolean().optional(),
         /** Where the copy is, on `device`; absent for a file too big to keep. */
         copy: AbsolutePathSchema.optional(),
         /** For a `restored` version, the number of the version it put back. */

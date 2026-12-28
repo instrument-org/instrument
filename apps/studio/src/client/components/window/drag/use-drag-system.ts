@@ -31,6 +31,7 @@ import {
   type GroupTabLanding,
   groupOfWholeKey,
   type IncomingTab,
+  tabUpOfSideKey,
 } from "@/shared/tabs";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -47,7 +48,9 @@ import {
 } from "../tab-carry-view";
 import {
   groupTabStanding,
+  heldSideOf,
   holdsOnly,
+  splitSideStanding,
   useLetGoOfWholeGroup,
   wholeGroupStanding,
 } from "../tab-drag";
@@ -59,6 +62,7 @@ import {
   sideOf,
   tabsIn,
   upTabsIn,
+  type WindowTabs,
 } from "@/shared/window/tab-model";
 import {
   newScreenId,
@@ -73,6 +77,7 @@ import {
   opensOf,
   tabsOfHeldGroup,
 } from "./held-tabs";
+import { liftedSideAtom } from "./held-side";
 import { outcomeOf } from "./letting-go";
 import { carriesFiles, whenUnheard } from "./native-drag";
 import { keptAs } from "./use-bookmarks-drag";
@@ -81,7 +86,6 @@ import {
   type Carry,
   endFromElsewhere,
   followNative,
-  dragPoint,
   followNativeNowhere,
   dragAtom,
   followRemote,
@@ -395,14 +399,6 @@ function useLander(
         }
         return;
       }
-      case "window": {
-        groups.moveToNewWindow(
-          groups.make({ fill, isShownHere: false }),
-          openGroups,
-          { ...dragPoint },
-        );
-        return;
-      }
       default: {
         return;
       }
@@ -605,11 +601,12 @@ function inWindow({ x, y }: Point): Point {
 /**
  * What main carries past the window's edges: a group's tab from the first
  * movement, so its picture is ready when the tab leaves the window, and a
- * whole group once its row does. Off the window the tab's strip closes up
- * behind it and the tab beside it comes up, as if it had gone, and its
- * picture goes with the pointer; let go in the open it is a group of its
- * own in a window of its own, and over another window it lands where that
- * window says. A window's only tab, or only group, takes its window along.
+ * whole group, or a split's side by its gripper, once the pointer does. Off
+ * the window the tab's strip closes up behind it and the tab beside it comes
+ * up, as if it had gone, and its picture goes with the pointer; let go in the
+ * open it is a group of its own in a window of its own, and over another
+ * window it lands where that window says. A window's only tab, or only
+ * group, takes its window along.
  */
 function useCarrier() {
   const store = useStore();
@@ -852,7 +849,85 @@ function useCarrier() {
     return carry;
   };
 
+  /** A split's side, whose place is held open until it is let go, with the picture it already rides as (`liftSide`). */
+  const carrySide = (
+    held: Extract<Held, { kind: "side" }>,
+    grab: Point,
+  ): Carry => {
+    let starting: Promise<boolean> | undefined;
+    const start = async (move: PointerEvent) => {
+      const moving = splitSideStanding(store.get(windowTabsAtom), held);
+      const lifted = store.get(liftedSideAtom);
+      if (!moving || lifted?.held !== held) {
+        return false;
+      }
+      const { card, picture, pressedAt } = lifted;
+      await rpcClient.window.startTabCarry.call({
+        grab: inWindow({ x: move.clientX, y: move.clientY }),
+        isOffRow: true,
+        isOnlyTab: false,
+        moving,
+        page: {
+          height: card.height,
+          width: card.width,
+          x: card.left,
+          y: card.top,
+        },
+        pointInTab: grab.x,
+        ...(picture === null
+          ? {}
+          : {
+              taken: {
+                hold: {
+                  x: pressedAt.x / card.width,
+                  y: pressedAt.y / card.height,
+                },
+                image: picture,
+              },
+            }),
+      });
+      return true;
+    };
+    return {
+      cancel: () => {
+        void starting
+          ?.then((started) =>
+            started
+              ? rpcClient.window.endTabCarry.call({ canceled: true })
+              : undefined,
+          )
+          .catch(() => undefined);
+      },
+      followsPointer: false,
+      move: (move, isOff) => {
+        if (isOff && !starting) {
+          starting = start(move);
+        }
+        if (starting) {
+          void rpcClient.window.noteTabCarry
+            .call({ isOffRow: isOff, x: move.screenX, y: move.screenY })
+            .catch(() => {
+              // The next move says where it is again.
+            });
+        }
+      },
+      release: async (up) => {
+        const started = await starting?.catch(() => false);
+        if (started !== true) {
+          return "stays";
+        }
+        const end = await rpcClient.window.endTabCarry
+          .call({ canceled: false, point: { x: up.screenX, y: up.screenY } })
+          .catch(() => ({ kind: "none" as const }));
+        return end.kind === "none" ? "stays" : "gone";
+      },
+    };
+  };
+
   return (held: Held, event: PointerEvent, grab: Point): Carry | undefined => {
+    if (held.kind === "side") {
+      return carrySide(held, grab);
+    }
     if (held.kind === "tab") {
       return carryTab(held, event, grab);
     }
@@ -863,16 +938,17 @@ function useCarrier() {
   };
 }
 
-/** Another window's tab, or whole group, as this window holds it. */
-function remoteHeldOf(
-  view: IncomingTab,
-  tabs: readonly WindowTab[],
-): Held | undefined {
+/** Another window's tab, split's side, or whole group, as this window holds it. */
+function remoteHeldOf(view: IncomingTab, state: WindowTabs): Held | undefined {
   const whole = groupOfWholeKey(view.tab.id);
   if (whole !== undefined) {
     return { group: whole, height: ROW_GAP_PX, kind: "group" };
   }
-  const tab = tabs.find((each) => each.id === view.tab.id);
+  const tabUp = tabUpOfSideKey(view.tab.id);
+  if (tabUp !== undefined) {
+    return heldSideOf(state, tabUp);
+  }
+  const tab = state.tabs.find((each) => each.id === view.tab.id);
   if (tab?.group === undefined) {
     return undefined;
   }
@@ -933,7 +1009,7 @@ function useRemoteDrags() {
   useLayoutEffect(() => {
     const held =
       view.kind === "incoming"
-        ? remoteHeldOf(view, store.get(windowTabsAtom).tabs)
+        ? remoteHeldOf(view, store.get(windowTabsAtom))
         : undefined;
     if (view.kind !== "incoming" || !held) {
       followRemote(undefined, () => undefined);

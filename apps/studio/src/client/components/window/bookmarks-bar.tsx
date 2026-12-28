@@ -249,7 +249,7 @@ function Bar({
               // The `bookmarks` container: Apps, Chats and Files are their
               // marks alone in a narrow bar, so the bookmarks and the
               // chevron for the rest keep some room.
-              "@container/bookmarks flex h-8 shrink-0 items-center gap-1 px-1.5",
+              "@container/bookmarks window-controls flex h-8 shrink-0 items-center gap-1 px-1.5",
               !bleeds && "border-b border-border bg-background",
             )}
             ref={bar}

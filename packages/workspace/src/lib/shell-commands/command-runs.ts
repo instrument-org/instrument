@@ -67,6 +67,9 @@ type RunKey = Pick<
 /** Distinct rows one call keeps; a pathological script's further ones are dropped. */
 export const MAX_COMMAND_RUN_ROWS = 64;
 
+/** Distinct used paths one call keeps; a loop over thousands adds no more. */
+const MAX_USED_PATHS = 64;
+
 /** The status of a producer its reader stopped early (`pipe-stage.ts`), which is not a failure. */
 const CUT_OFF_STATUS = 141;
 
@@ -94,6 +97,8 @@ function keyOf(run: RunKey): string {
 export class CommandRuns {
   private readonly local = new Map<string, CommandRun>();
   private remote: CommandRun[] = [];
+  private readonly localPaths = new Set<string>();
+  private remotePaths: readonly string[] = [];
 
   /** Told when a distinct row is first recorded, which a count never is. */
   constructor(private readonly onNewRow?: () => void) {}
@@ -136,9 +141,22 @@ export class CommandRuns {
     row.refused = withRefusals(row.refused, refusals);
   }
 
-  /** The bash worker's rows for this call, replacing what it reported before. */
-  setRemote(rows: CommandRun[]): void {
+  /** The call used `hostPath`, a path on this computer (`recordUsedPath`). */
+  recordPath(hostPath: string): void {
+    if (this.localPaths.size < MAX_USED_PATHS) {
+      this.localPaths.add(hostPath);
+    }
+  }
+
+  /** The paths the call used, folders and files. */
+  usedPaths(): string[] {
+    return [...new Set([...this.remotePaths, ...this.localPaths])];
+  }
+
+  /** The bash worker's rows and used paths for this call, replacing what it reported before. */
+  setRemote(rows: CommandRun[], usedPaths: readonly string[]): void {
     this.remote = rows;
+    this.remotePaths = usedPaths;
   }
 
   rows(): CommandRun[] {
@@ -185,6 +203,14 @@ export function currentCommandRuns(): CommandRuns | undefined {
 
 export function recordCommandRun(run: RunKey): void {
   runsStorage.getStore()?.record(run);
+}
+
+/**
+ * The calling bash call used `hostPath`, a path on this computer: a program
+ * started in that folder, or a command was handed that path to open.
+ */
+export function recordUsedPath(hostPath: string): void {
+  runsStorage.getStore()?.recordPath(hostPath);
 }
 
 /** One of the app's commands, running. */

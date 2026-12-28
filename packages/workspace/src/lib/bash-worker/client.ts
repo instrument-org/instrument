@@ -449,7 +449,9 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "ran": {
-      instance.pending.get(message.id)?.commandRuns?.setRemote(message.rows);
+      instance.pending
+        .get(message.id)
+        ?.commandRuns?.setRemote(message.rows, message.usedPaths);
       return;
     }
     case "result": {

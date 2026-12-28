@@ -4101,3 +4101,54 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   > :last-child:not(:first-child) {
   display: none;
 }
+
+/* While another window has the keyboard (`useMarkInactiveWindow`), the
+   window's controls fade: the sidebar, the side panel, the tabs behind and the
+   toolbars (`window-controls`). What the window is showing keeps its strength,
+   so it can be read from another window: the tab up, its group's row, the
+   address, and everything under them. Only ink fades, so a mark in a color of
+   its own (a chat waiting on the person, an unread dot, a site's icon) stands
+   out as before. */
+:root {
+  --full-foreground: var(--foreground);
+  --full-muted-foreground: var(--muted-foreground);
+  --full-faint-foreground: var(--faint-foreground);
+}
+
+[data-window-inactive]
+  :is(
+    .window-controls,
+    nav[aria-label="Tab groups"],
+    aside[aria-label="Side Panel"]
+  ) {
+  --foreground: color-mix(in oklab, var(--full-foreground) 72%, transparent);
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--full-muted-foreground) 72%,
+    transparent
+  );
+  --faint-foreground: color-mix(
+    in oklab,
+    var(--full-faint-foreground) 72%,
+    transparent
+  );
+  color: var(--foreground);
+}
+
+[data-window-inactive]
+  :is(
+    [role="tab"][aria-selected="true"],
+    [data-address-field],
+    nav[aria-label="Tab groups"] [data-up]
+  ) {
+  --foreground: var(--full-foreground);
+  --muted-foreground: var(--full-muted-foreground);
+  --faint-foreground: var(--full-faint-foreground);
+  color: var(--foreground);
+}
+
+/* The group up, its card laid flat and gray. */
+[data-window-inactive] nav[aria-label="Tab groups"] [data-up] {
+  background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+  box-shadow: none;
+}

@@ -229,6 +229,19 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(remote.exitCode).toBe(onMain.exitCode);
   });
 
+  it("reports the folder a program started in", async () => {
+    const runs = new CommandRuns();
+    const bashOptions = options();
+    const result = await withCommandRuns(runs, () =>
+      remoteBash(bashOptions).exec(
+        "mkdir -p beds && cd beds && node -e 0 && pwd",
+      ),
+    );
+    expect(runs.usedPaths().map((used) => shellPath(used))).toContain(
+      result.stdout.trim(),
+    );
+  });
+
   it("records what answered each command, in the worker and on main", async () => {
     const runs = new CommandRuns();
     await withCommandRuns(runs, () =>

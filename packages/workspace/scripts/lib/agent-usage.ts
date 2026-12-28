@@ -83,6 +83,7 @@ const RESULT_NOTES = [
   "jobsEnded",
   "pageAfter",
   "pageDownloads",
+  "repoInstructions",
   "screenshot",
   "tabPlace",
   "unshownRefusals",

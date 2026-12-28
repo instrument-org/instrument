@@ -23,7 +23,7 @@ import {
 import { documentsNotSearched } from "../../model-text/commands/documents-command";
 import { DOCUMENT_KINDS, extensionOf } from "../document-text/kinds";
 import { quoted } from "../office-text/phrases";
-import { recordRefusals } from "./command-runs";
+import { recordRefusals, recordUsedPath } from "./command-runs";
 import { kindsOf } from "./documents";
 // oxlint-disable-next-line studio/native-command-helper -- execShim lists the documents a search passed over and is never piped anything
 import { binaryStdout, execShim, mapStreams, shimOutput } from "./exec-shim";
@@ -398,6 +398,9 @@ function bridgePathArgs(
         refused.push(at);
         continue;
       }
+      if (skippable.has(at)) {
+        recordUsedPath(hostPathOf(resolved));
+      }
       // The shell's `/tmp` on Windows is no path of the program's. A word
       // that may be the pattern stays as written.
       bridged.push(...(skippable.has(at) ? hostPathArgs([arg]) : [arg]));
@@ -418,6 +421,9 @@ function bridgePathArgs(
     if (hostPath === null) {
       const error = `${RG_COMMAND.name}: ${arg}: path is not accessible`;
       return { error, refusals: [error] };
+    }
+    if (skippable.has(at)) {
+      recordUsedPath(hostPath);
     }
     bridged.push(`${prefix}${hostPath}`);
   }

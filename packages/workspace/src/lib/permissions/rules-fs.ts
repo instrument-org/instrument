@@ -40,6 +40,7 @@ import { PERMISSION_LEVEL_WORDS } from "../screen-words";
 import { TOOL_NAMES } from "../../tools/name";
 import { PERMISSIONS_UNREAD, PERMISSIONS_UNREAD_WHY } from "./permissions-file";
 import { placePaths } from "./places";
+import { recordUsedPath } from "../shell-commands/command-runs";
 
 /**
  * What the agent reads when the rules keep it from a path, naming the folder
@@ -662,9 +663,13 @@ export function rulesFs({
           if (key === "rm") {
             await checkNothingKeptWithin("write", key, String(args[0]));
           }
-          return macosRefused(String(args[0]), () => call(...args), {
-            isRead: reads.has(key),
-          });
+          const answered = await macosRefused(
+            String(args[0]),
+            () => call(...args),
+            { isRead: reads.has(key) },
+          );
+          recordUsedPath(given(String(args[0])));
+          return answered;
         };
       }
       if (key === "cp" || key === "mv" || key === "link" || key === "symlink") {

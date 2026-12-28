@@ -18,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 
-import { ChatBox, ChatBoxHead } from "./chat-box";
+import { ChatBox, ChatBoxLineWithActions } from "./chat-box";
 import { ComposerDock } from "./composer-dock";
 import { useAsks } from "./permission-asks";
 import { Button } from "./ui/button";
@@ -113,9 +113,8 @@ export function NotificationsOffer({
       {({ id }) => (
         <div className="pb-2">
           <ChatBox isWide role="status">
-            <ChatBoxHead
-              className="items-center"
-              end={
+            <ChatBoxLineWithActions
+              actions={
                 <>
                   <Button
                     onClick={turnDown}

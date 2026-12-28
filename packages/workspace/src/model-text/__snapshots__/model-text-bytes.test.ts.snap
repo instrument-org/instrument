@@ -2530,6 +2530,8 @@ exports[`the exported text constants > project 1`] = `{}`;
 
 exports[`the exported text constants > questionAnswer 1`] = `{}`;
 
+exports[`the exported text constants > repoInstructions 1`] = `{}`;
+
 exports[`the exported text constants > runCheckInstructions 1`] = `
 {
   "RUN_CHECK_INSTRUCTIONS": "An AI agent just finished a scheduled run of a chat, with nobody watching. Read its last reply and say how the run ended.

@@ -24,12 +24,7 @@ import { appTabCommand, INBOX_HREF } from "@/shared/window/app-tab-ops";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
 import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
-import {
-  appTabsAtom,
-  groupOfHref,
-  openInNewWindow,
-  openInNewWindowAt,
-} from "./app-tabs";
+import { appTabsAtom, groupOfHref, openInNewWindow } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
 import {
   groupReturnAtom,
@@ -895,20 +890,12 @@ export function useTabGroupActions() {
    * this window's list once the new one lists it, so it is never listed
    * nowhere.
    */
-  const moveToNewWindow = (
-    group: string,
-    list: readonly TabGroup[],
-    /** Where it was let go past the window's edge, in the page's px. */
-    at?: { x: number; y: number },
-  ) => {
-    const href = groupHref(group);
-    void (at ? openInNewWindowAt(at, href) : openInNewWindow(href)).then(
-      (opened) => {
-        if (opened) {
-          letGo(group, list);
-        }
-      },
-    );
+  const moveToNewWindow = (group: string, list: readonly TabGroup[]) => {
+    void openInNewWindow(groupHref(group)).then((opened) => {
+      if (opened) {
+        letGo(group, list);
+      }
+    });
   };
 
   /**

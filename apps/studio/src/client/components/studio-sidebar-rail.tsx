@@ -17,6 +17,7 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -358,8 +359,15 @@ export function StudioSidebarRail({
     layoutWidth.set(isOverlay ? 0 : shownWidth);
     panelWidth.set(shownWidth);
     panelX.set(0);
+    // On the element as well, which motion writes only on the next frame: a
+    // side opening in this same commit reads what is left for the pages.
+    if (containerRef.current && !isOverlay) {
+      containerRef.current.style.width = `${shownWidth}px`;
+    }
   });
-  useEffect(() => {
+  // Before the frame is drawn, so a split opening beside the rail and the
+  // width the rail gives up for it are one change.
+  useLayoutEffect(() => {
     fitWidth();
   }, [bounds.max, bounds.min]);
 
@@ -499,27 +507,28 @@ export function StudioSidebarRail({
           min={bounds.min}
           onReset={() => {
             stopWidthAnimations();
+            const width = clampWidth(bounds.initial);
             const releasePages = holdPagesThroughSlide({
               container: containerRef.current,
               layoutWidth,
-              room: bounds.initial,
+              room: width,
               side,
             });
             const roomSlide = animate(
               layoutWidth,
-              bounds.initial,
+              width,
               RAIL_SLIDE_TRANSITION,
             );
             // Tracked like the slide's own, so a drag that starts while this
             // is still springing takes the values back from it.
             widthAnimationsRef.current = [
-              animate(panelWidth, bounds.initial, RAIL_SLIDE_TRANSITION),
+              animate(panelWidth, width, RAIL_SLIDE_TRANSITION),
               roomSlide,
             ];
             endRoomSlideRef.current = landRoomSlide({
               layoutWidth,
               releasePages,
-              room: bounds.initial,
+              room: width,
               roomSlide,
             });
             writtenWidthRef.current = bounds.initial;
@@ -534,6 +543,11 @@ export function StudioSidebarRail({
             // cancel carries zeroed coordinates.
             const finalWidth = clampWidth(panelWidth.get());
             applyWidth(finalWidth);
+            // Let go where it was pressed, as when pulled against its cap, it
+            // keeps the stored width the cap holds it under.
+            if (finalWidth === shownWidth) {
+              return;
+            }
             writtenWidthRef.current = finalWidth;
             setStoredWidth(finalWidth);
           }}

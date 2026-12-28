@@ -122,10 +122,9 @@ export function onPages(point: Point, pages: readonly Rect[]): Point {
 }
 
 /**
- * How far in from a group's outer edge the pointer arms a split for
- * content, or joins the side at that edge of a group of two: the outer edge
- * alone, so whatever the page takes itself (a folder in Files, a message
- * box, a site) keeps the rest of it.
+ * How far in from a lone side's outer edge the pointer arms a split for
+ * content: the outer edge alone, so whatever the page takes itself (a folder
+ * in Files, a message box, a site) keeps the rest of it.
  */
 export const EDGE_PX = 24;
 
@@ -133,7 +132,7 @@ export const EDGE_PX = 24;
 const EDGE_KEEP_PX = 40;
 
 /**
- * How far in from a group's outer edge a piece of the window (a tab, a
+ * How far in from a lone side's outer edge a piece of the window (a tab, a
  * bookmark, a whole group) arms a split: no page's middle takes one, so the
  * deeper edge takes nothing from the page.
  */
@@ -206,28 +205,26 @@ export function edgeAt({
 /**
  * What a side's page does with something held over it at a point: make a
  * side of its own of one half of a group of one side (`split`), that half
- * lit; or join a side, the side lit (`join`). `isAtEdge` says the pointer is
- * at the group's outer edge.
+ * lit; or join a side, the side lit (`join`).
  *
- * - At a group's outer edge (`edgeAt`, and the margin past it, which
- *   `onPages` brings onto the page), a lone side splits at that end, and of
- *   two sides the side at that end takes it. Nothing for a side's only tab
- *   splitting its own side, for a tab already on the side at that edge, for
- *   a whole group over two sides, or at the end `waits`.
+ * - At a lone side's outer edge (`edgeAt`, and the margin past it, which
+ *   `onPages` brings onto the page), it splits at that end. Nothing for its
+ *   only tab, which would leave no side behind, or at the end `waits`. The
+ *   edges of two sides are like the rest of their pages, since a group has
+ *   no third side to make.
  * - Anywhere else on the pages, content joins the side under the pointer,
  *   and a tab or a whole group lands nowhere, since a piece of the window is
  *   never something a page takes.
  */
 export type SideZone =
   | {
-      isAtEdge?: true;
       /** Joining the group's only side, as a new tab of it. */
       isLone?: true;
       kind: "join";
       lit: Rect;
       side: 0 | 1;
     }
-  | { isAtEdge?: true; kind: "split"; lit: Rect; side: 0 | 1 };
+  | { kind: "split"; lit: Rect; side: 0 | 1 };
 
 export function sideZoneAt({
   armed,
@@ -253,15 +250,13 @@ export function sideZoneAt({
   if (!rect) {
     return undefined;
   }
-  const reached = edgeAt({ armed, held, keep, point, sides });
-  const edge = reached === waits ? undefined : reached;
   if (sides.length === 1) {
-    if (edge !== undefined) {
+    const edge = edgeAt({ armed, held, keep, point, sides });
+    if (edge !== undefined && edge !== waits) {
       // A side's only tab makes no side of its own side.
       return held.kind === "tab" && held.side === 0 && held.isAlone === true
         ? undefined
         : {
-            isAtEdge: true,
             kind: "split",
             lit: halfOf(rect, edge),
             side: edge,
@@ -269,15 +264,6 @@ export function sideZoneAt({
     }
     return held.kind === "content"
       ? { isLone: true, kind: "join", lit: rect, side: 0 }
-      : undefined;
-  }
-  if (held.kind === "group") {
-    return undefined;
-  }
-  if (edge !== undefined) {
-    const page = sides[edge];
-    return page && !(held.kind === "tab" && held.side === edge)
-      ? { isAtEdge: true, kind: "join", lit: page, side: edge }
       : undefined;
   }
   return held.kind === "content"

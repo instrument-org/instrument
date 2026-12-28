@@ -147,6 +147,19 @@ export function groupOfWholeKey(key: string): string | undefined {
     : undefined;
 }
 
+/** The prefix of the key a split's side is carried under, which no tab's key has. */
+const SPLIT_SIDE = "side:";
+
+/** The key a split's side is carried under between windows, by the tab up on it. */
+export function splitSideKey(tabUp: string): string {
+  return `${SPLIT_SIDE}${tabUp}`;
+}
+
+/** The tab up on the split's side a carried key names, if it names one. */
+export function tabUpOfSideKey(key: string): string | undefined {
+  return key.startsWith(SPLIT_SIDE) ? key.slice(SPLIT_SIDE.length) : undefined;
+}
+
 /**
  * Where in a window's sidebar a tab group lands: just before one listed
  * group, or else just after another, among the pinned rows or the rest, in
@@ -162,8 +175,8 @@ const SidebarPlaceSchema = z.object({
 export type SidebarPlace = z.output<typeof SidebarPlaceSchema>;
 
 /**
- * Where a tab group's tab, or a whole group (`wholeGroupKey`), let go over a
- * window lands there: among the tabs of a side of the group it shows, at a
+ * Where a tab group's tab, a split's side (`splitSideKey`) or a whole group
+ * (`wholeGroupKey`), let go over a window lands there: among the tabs of a side of the group it shows, at a
  * place (the end when none is named); on a side's page, as that side's last
  * tab or as a side of its own (`split`); in a group its sidebar lists; or as
  * a group of its own, at a place in the sidebar (`at`, the top when none is

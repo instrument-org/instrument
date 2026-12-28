@@ -26,6 +26,16 @@ const SHOWN_CHARS = 80;
 /** Commands whose status 1 is an answer (no match, a difference), not a failure. */
 const ANSWERS_WITH_ONE = new Set(["cmp", "diff", "grep", "rg", "which"]);
 
+/** Whether a run ended in failure, rather than with a status that is its answer. */
+export function runFailed(
+  run: CommandRun,
+): run is CommandRun & { exitCode: number } {
+  return (
+    run.exitCode !== undefined &&
+    !(run.exitCode === 1 && ANSWERS_WITH_ONE.has(run.name))
+  );
+}
+
 /**
  * The failures among a call's runs whose error its output does not show, as
  * after `2>/dev/null` or a redirect to a file. A failure that wrote nothing to
@@ -40,11 +50,7 @@ export function hiddenErrors(
 ): { failed: HiddenError[]; more: number } {
   const failed = new Map<string, HiddenError>();
   for (const run of runs) {
-    if (
-      run.exitCode === undefined ||
-      run.name === AGENT_BROWSER_COMMAND.name ||
-      (run.exitCode === 1 && ANSWERS_WITH_ONE.has(run.name))
-    ) {
+    if (!runFailed(run) || run.name === AGENT_BROWSER_COMMAND.name) {
       continue;
     }
     const error = errorLines(run)

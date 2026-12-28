@@ -45,7 +45,7 @@ const CLOCK_MS = 30_000;
  */
 function useOtherComputer(device: string | undefined): string | undefined {
   const { data } = useQuery(
-    rpcClient.workspace.chats.scheduleComputer.queryOptions({
+    rpcClient.workspace.chats.computer.queryOptions({
       input: device === undefined ? skipToken : { device },
     }),
   );

@@ -637,6 +637,11 @@ export function WindowShell({
                     setSidebarOpen(false);
                   }}
                   panelClassName="border-r-0 bg-transparent"
+                  sides={
+                    groupUp === undefined
+                      ? 1
+                      : windowTabs.layoutOf(groupUp).sides.length
+                  }
                   widthAtom={sidebarWidthAtom}
                 >
                   {/* The sidebar's History lists the window's closed tabs and

@@ -7,7 +7,6 @@ import { type Held } from "./types";
 const LIT = { height: 600, left: 0, top: 0, width: 800 };
 const JOIN: SideZone = { kind: "join", lit: LIT, side: 0 };
 const EDGE: SideZone = {
-  isAtEdge: true,
   kind: "split",
   lit: LIT,
   side: 1,

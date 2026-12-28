@@ -49,7 +49,7 @@ const state = vi.hoisted(() => ({
 /** What a query route answers: the computer, login and preferences from `state`, the rest nothing. */
 function answerOf(route: string): unknown {
   switch (route) {
-    case "workspace.chats.scheduleComputer": {
+    case "workspace.chats.computer": {
       return state.computer;
     }
     case "preferences.openAtLogin": {

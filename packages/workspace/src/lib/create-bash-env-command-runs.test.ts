@@ -332,7 +332,7 @@ describe("CommandRuns", () => {
       { count: 3, name: "cat", source: "builtin" },
       { count: 1, name: "jobs", source: "instrument" },
     ];
-    runs.setRemote(remote);
+    runs.setRemote(remote, []);
     expect(runs.rows()).toEqual([
       { count: 3, name: "cat", source: "builtin" },
       { count: 2, name: "jobs", source: "instrument" },
@@ -345,9 +345,10 @@ describe("CommandRuns", () => {
     runs.record(find);
     runs.record(find);
     runs.recordFailure(find, 2, "no such file");
-    runs.setRemote([
-      { ...find, count: 1, exitCode: 1, failed: 1, stderr: "denied" },
-    ]);
+    runs.setRemote(
+      [{ ...find, count: 1, exitCode: 1, failed: 1, stderr: "denied" }],
+      [],
+    );
     expect(runs.rows()).toEqual([
       { ...find, count: 3, exitCode: 2, failed: 2, stderr: "no such file" },
     ]);

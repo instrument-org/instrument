@@ -221,11 +221,13 @@ export type RowGestures = {
 };
 // The selection: the app's accent, solid, with the row's text in white over
 // it, the way the Finder fills one with the system's. A key folder's mark is
-// the accent too, so it turns white with the text.
+// the accent too, so it turns white with the text. In a window without the
+// keyboard it is gray with the row's own text, as the Finder's is.
 export const SELECTED_ROW_CLASSNAME =
-  "bg-brand-500 text-white [&_[data-key-mark]]:brightness-0 [&_[data-key-mark]]:invert";
+  "bg-brand-500 text-white in-data-window-inactive:bg-foreground/12 in-data-window-inactive:text-foreground [&_[data-key-mark]]:brightness-0 [&_[data-key-mark]]:invert in-data-window-inactive:[&_[data-key-mark]]:filter-none";
 // What reads as secondary on a row (dates, sizes, the chevron), over the
 // selection or off it.
-export const SELECTED_ROW_SECONDARY_CLASSNAME = "text-white/80";
+export const SELECTED_ROW_SECONDARY_CLASSNAME =
+  "text-white/80 in-data-window-inactive:text-muted-foreground";
 // What a context menu is open on: outlined, not selected.
 export const MENU_TARGET_CLASSNAME = "ring-2 ring-brand-500 ring-inset";

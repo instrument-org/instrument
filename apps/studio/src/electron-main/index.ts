@@ -46,6 +46,7 @@ import {
   isStagedUpdateInstallable,
 } from "@/electron-main/lib/update";
 import { createApplicationMenu } from "@/electron-main/menus";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { finishPlacingLeftovers } from "@/electron-main/rpc/routes/files";
 import {
   checkRecentVersionBump,
@@ -600,11 +601,13 @@ async function bootstrapPrimaryInstance() {
   noteInFront(BrowserWindow.getFocusedWindow() !== null);
   app.on("browser-window-focus", () => {
     noteInFront(true);
+    publisher.publish("window.state-changed", null);
   });
   app.on("browser-window-blur", () => {
     // After the focus moving to another of the app's windows lands.
     setTimeout(() => {
       noteInFront(BrowserWindow.getFocusedWindow() !== null);
+      publisher.publish("window.state-changed", null);
     });
   });
   if (!app.isPackaged || APP_FLAVOR.kind === "preview") {

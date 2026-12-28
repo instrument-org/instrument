@@ -243,7 +243,7 @@ function SuggestApps({
   }
   return (
     <ChatLine icon={<ShapesIcon />}>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
         <span>
           {send.isError ? (
             "Couldn’t send your suggestion"

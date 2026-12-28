@@ -1,3 +1,7 @@
+import {
+  stripInlineMarkdown,
+  stripMarkdown,
+} from "@instrument-org/shared/strip-markdown";
 import { displayLocale } from "@/client/lib/display-locale";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { MarkdownCodeBlock } from "@/client/components/code-block";
@@ -174,7 +178,7 @@ export function AppInspector({
                       setFilters({});
                       setPicked(undefined);
                     }}
-                    title={tool.description}
+                    title={stripMarkdown(tool.description)}
                     type="button"
                   >
                     {labelOf(tool)}
@@ -684,7 +688,9 @@ function ToolSheet({ appName, tool }: { appName: string; tool: Tool }) {
                     </span>
                   </dt>
                   <dd className="min-w-0 text-[13px] leading-5">
-                    {param.description}
+                    {param.description === undefined
+                      ? null
+                      : stripInlineMarkdown(param.description)}
                     {param.enum?.length ? (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {param.enum.map((value) => (

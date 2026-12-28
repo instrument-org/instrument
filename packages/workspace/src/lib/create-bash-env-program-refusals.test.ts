@@ -18,6 +18,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
 import { updatePermissionSettings } from "./permissions/rules";
 import { usePlaces } from "../test/helpers/use-places";
 import { type WorkspaceServices } from "./workspace-services";
@@ -93,7 +94,9 @@ afterEach(async () => {
 describe.runIf(heardHere)("a native program Seatbelt refused", () => {
   async function run(command: string) {
     const bash = await createBashEnv({ chatId, services, sessionId });
-    return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
+    return withCommandRuns(new CommandRuns(), () =>
+      bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
+    );
   }
 
   const told = () =>
@@ -118,6 +121,38 @@ describe.runIf(heardHere)("a native program Seatbelt refused", () => {
       expect(result.stderr).toContain(told());
     },
   );
+
+  it("is told what to ask for when the script went on and ended well", async () => {
+    const result = await run(`${readInAsked(1, { named: true })}; echo done`);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("done");
+    expect(result.stderr).toContain(told());
+  });
+
+  // The log alone has the path here, as above.
+  it(
+    "is told what to ask for when a redirect dropped its error",
+    { retry: 2 },
+    async () => {
+      const result = await run(
+        `${readInAsked(1, { named: false })} 2>/dev/null; echo done`,
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toContain(told());
+    },
+  );
+
+  it("is told nothing of what another program got past", async () => {
+    const result = await run(
+      `${readInAsked(0, { named: false })}; tar -tf missing.tar; echo done`,
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toContain("missing.tar");
+    expect(result.stderr).not.toContain("needs the person's yes");
+  });
 
   it("is told nothing when it got past the refusal", async () => {
     const result = await run(readInAsked(0, { named: true }));

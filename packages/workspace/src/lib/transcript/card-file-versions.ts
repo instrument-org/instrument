@@ -1,17 +1,19 @@
+import { type DeviceId } from "../../schemas/device-id";
 import { type StoreId } from "../../schemas/store-id";
 import { type TranscriptMessage } from "./transcript-message";
 
 /**
  * How a reply's card draws one file it handed over: from the copy its turn
- * kept (`copy`), when a later turn changed the file, or as the file is now,
- * with word that it changed since (`changedSince`) when that copy is on
- * another computer or was never made; and by its number, once the chat has
- * a second version of the file. A file no later turn changed and with one
- * version is drawn as it is now and has no entry.
+ * kept (`copy`), when a later turn changed the file; as the file is now; or,
+ * when a later turn changed it and the copy is not on this computer
+ * (`isHere` false), without its contents, naming the computer that has them
+ * (`awayOn`), if one does. And by its number, once the chat has a second
+ * version of the file. A file no later turn changed and with one version is
+ * drawn as it is now and has no entry.
  */
 export type CardFileVersion =
-  | { changedSince: false; copy?: string; number?: number }
-  | { changedSince: true; number?: number };
+  | { copy?: string; isHere: true; number?: number }
+  | { awayOn?: DeviceId; isHere: false; number?: number };
 
 /**
  * Each message's files that its card draws other than as they are now, or
@@ -58,12 +60,16 @@ export function cardFileVersions(
         files.set(
           file.path,
           !isChanged
-            ? { changedSince: false, ...(number !== undefined && { number }) }
+            ? { isHere: true, ...(number !== undefined && { number }) }
             : file.copy === undefined
-              ? { changedSince: true, ...(number !== undefined && { number }) }
+              ? {
+                  isHere: false,
+                  ...(file.away && { awayOn: part.data.device }),
+                  ...(number !== undefined && { number }),
+                }
               : {
-                  changedSince: false,
                   copy: file.copy,
+                  isHere: true,
                   ...(number !== undefined && { number }),
                 },
         );

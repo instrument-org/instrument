@@ -500,9 +500,14 @@ async function runExec({
   runs.set(id, controller);
   // Sent as each new row appears, so a command that moves to the background
   // reports what it started before it finishes.
-  const commandRuns: CommandRuns = new CommandRuns(() => {
-    post({ id, rows: commandRuns.rows(), type: "ran" });
-  });
+  const reportRuns = () =>
+    post({
+      id,
+      rows: commandRuns.rows(),
+      type: "ran",
+      usedPaths: commandRuns.usedPaths(),
+    });
+  const commandRuns: CommandRuns = new CommandRuns(reportRuns);
   // One workspace per process on main, so the latest places are the only ones.
   installPlaces(workerPlaces(config));
   installProgramsWithoutSandbox({
@@ -546,10 +551,10 @@ async function runExec({
         : await spillLargeOutput(result, (output) =>
             writeOwnWorkFile(spillTo, output),
           );
-    post({ id, rows: commandRuns.rows(), type: "ran" });
+    reportRuns();
     post({ id, result: toWireResult(sent), type: "result" });
   } catch (error) {
-    post({ id, rows: commandRuns.rows(), type: "ran" });
+    reportRuns();
     post({ error: toWireError(error), id, type: "error" });
   } finally {
     runs.delete(id);

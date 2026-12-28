@@ -275,8 +275,7 @@ function isInside(folder: string, file: string): boolean {
 /**
  * The messages with every kept copy left out that is not on this computer:
  * one another computer made, since a copy is only on the computer that made
- * it, and one the trim has since removed. A card shows such a file as it is
- * now, and says it changed since.
+ * it, marked `away`, and one the trim has since removed.
  */
 export function withCopiesHere(
   messages: SessionMessage.WithParts[],
@@ -299,9 +298,13 @@ export function withCopiesHere(
                   data: {
                     ...part.data,
                     files: part.data.files.map(({ copy, ...file }) =>
-                      isHere(part.data.device, copy) && copy !== undefined
-                        ? { ...file, copy }
-                        : file,
+                      copy === undefined
+                        ? file
+                        : isHere(part.data.device, copy)
+                          ? { ...file, copy }
+                          : part.data.device === here
+                            ? file
+                            : { ...file, away: true },
                     ),
                   },
                 }

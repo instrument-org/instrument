@@ -13,7 +13,7 @@ Every limit on what a tool puts in front of the model is a size in characters or
 | `read_file` text | 50 KB, 2000 lines, and 2000 of a line over 50 KB | bytes and code units | [read-file.ts](../../packages/workspace/src/tools/read-file.ts) |
 | Inlined skill body | 40,000 | UTF-16 code units | [skills.ts](../../packages/workspace/src/lib/skills.ts) |
 | Skill catalog | 8,000 | UTF-16 code units | [skill-catalog.ts](../../packages/workspace/src/lib/skill-catalog.ts) |
-| Project instructions | 20,000 | UTF-16 code units | [constants.ts](../../packages/workspace/src/constants.ts) |
+| Workspace, project and repository instructions | 40,000 | UTF-16 code units | [instructions-in-context.ts](../../packages/workspace/src/lib/instructions-in-context.ts) |
 
 Two of the six already disagree on the unit: `bash` and `read_file` cap bytes, the rest cap `String.length`. Both existing comments justify the choice the same way, that no tokenizer is right for every provider we run against and roughly four characters to the token is close enough to size a budget by. The skill catalog comment goes further and says to switch to a token budget once model metadata carries a context length.
 

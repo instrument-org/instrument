@@ -31,6 +31,22 @@ export function keepsOffScreen() {
   );
 }
 
+/**
+ * Whether a window has the keyboard, in its own page, in a web page it shows
+ * or in a window of its own over it, such as an extension's popup. The page's
+ * `document.hasFocus()` is false while a web page in it has the keyboard. A
+ * window held off screen never has it, and is shown as one that does.
+ */
+export function hasKeyboard(
+  window: Pick<BrowserWindow, "getChildWindows" | "isFocused">,
+) {
+  return (
+    keepsOffScreen() ||
+    window.isFocused() ||
+    window.getChildWindows().some((child) => child.isFocused())
+  );
+}
+
 /** What this module asks of a window, so a test can hand it a stand-in. */
 type ScreenWindow = Pick<
   BrowserWindow,

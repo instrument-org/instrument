@@ -228,13 +228,13 @@ describe.runIf(logStreams)("a refusal on this Mac", () => {
       other.close();
 
       expect(result?.exitCode).toBe(1);
-      expect(refusals.refused).toEqual([
+      expect(refusals.refused()).toEqual([
         {
           operation: "file-read-data",
           path: path.join(closed, "settings.toml"),
         },
       ]);
-      expect(other.refused).toHaveLength(1);
+      expect(other.refused()).toHaveLength(1);
     },
   );
 
@@ -264,7 +264,7 @@ describe.runIf(logStreams)("a refusal on this Mac", () => {
       refusals.close();
 
       expect(result.stderr).toContain("EPERM");
-      expect(refusals.refused).toEqual([
+      expect(refusals.refused()).toEqual([
         { operation: "file-read-data", path: settings },
       ]);
     },

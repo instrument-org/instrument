@@ -28,7 +28,7 @@ function said(zone: ReturnType<typeof sideZoneAt>) {
   if (!zone) {
     return "none";
   }
-  return `${zone.kind} ${String(zone.side)}${zone.isAtEdge ? " at the edge" : ""}${zone.kind === "join" && zone.isLone ? " as a new tab" : ""}`;
+  return `${zone.kind} ${String(zone.side)}${zone.kind === "join" && zone.isLone ? " as a new tab" : ""}`;
 }
 
 describe("a side's page under something held", () => {
@@ -58,7 +58,7 @@ describe("a side's page under something held", () => {
     ]);
     expect(table.join("\n")).toMatchInlineSnapshot(`
       "content:
-        101 → split 0 at the edge
+        101 → split 0
         124 → join 0 as a new tab
         195 → join 0 as a new tab
         196 → join 0 as a new tab
@@ -66,37 +66,37 @@ describe("a side's page under something held", () => {
         903 → join 0 as a new tab
         904 → join 0 as a new tab
         975 → join 0 as a new tab
-        976 → split 1 at the edge
+        976 → split 1
       a tab from elsewhere:
-        101 → split 0 at the edge
-        124 → split 0 at the edge
-        195 → split 0 at the edge
+        101 → split 0
+        124 → split 0
+        195 → split 0
         196 → none
         550 → none
         903 → none
-        904 → split 1 at the edge
-        975 → split 1 at the edge
-        976 → split 1 at the edge
+        904 → split 1
+        975 → split 1
+        976 → split 1
       its own tab:
-        101 → split 0 at the edge
-        124 → split 0 at the edge
-        195 → split 0 at the edge
+        101 → split 0
+        124 → split 0
+        195 → split 0
         196 → none
         550 → none
         903 → none
-        904 → split 1 at the edge
-        975 → split 1 at the edge
-        976 → split 1 at the edge
+        904 → split 1
+        975 → split 1
+        976 → split 1
       a whole group:
-        101 → split 0 at the edge
-        124 → split 0 at the edge
-        195 → split 0 at the edge
+        101 → split 0
+        124 → split 0
+        195 → split 0
         196 → none
         550 → none
         903 → none
-        904 → split 1 at the edge
-        975 → split 1 at the edge
-        976 → split 1 at the edge"
+        904 → split 1
+        975 → split 1
+        976 → split 1"
     `);
   });
 
@@ -105,7 +105,6 @@ describe("a side's page under something held", () => {
       sideZoneAt({ held: CONTENT, point: { x: 990, y: 300 }, sides: [page] }),
     ).toMatchInlineSnapshot(`
       {
-        "isAtEdge": true,
         "kind": "split",
         "lit": {
           "height": 600,
@@ -138,10 +137,8 @@ describe("a side's page under something held", () => {
         ),
       );
     }
-    expect(500 + zones.indexOf("split 1 at the edge") * 4).toBe(
-      1000 - PIECE_EDGE_PX,
-    );
-    expect(new Set(zones)).toEqual(new Set(["none", "split 1 at the edge"]));
+    expect(500 + zones.indexOf("split 1") * 4).toBe(1000 - PIECE_EDGE_PX);
+    expect(new Set(zones)).toEqual(new Set(["none", "split 1"]));
   });
 
   it.each([
@@ -154,7 +151,7 @@ describe("a side's page under something held", () => {
         said(sideZoneAt({ armed, held, point: { x, y: 120 }, sides: [page] }));
       expect([at(kept), at(kept, 1), at(kept, 0), at(kept - 1, 1)]).toEqual([
         middle,
-        "split 1 at the edge",
+        "split 1",
         middle,
         middle,
       ]);
@@ -167,10 +164,10 @@ describe("a side's page under something held", () => {
         sideZoneAt({ held: GROUP, point: { x, y: 300 }, sides: [page], waits }),
       );
     expect([at(150), at(150, 0), at(150, 1), at(990, 0)]).toEqual([
-      "split 0 at the edge",
+      "split 0",
       "none",
-      "split 0 at the edge",
-      "split 1 at the edge",
+      "split 0",
+      "split 1",
     ]);
   });
 
@@ -183,20 +180,8 @@ describe("a side's page under something held", () => {
       700,
       "none",
     ],
-    [
-      "a tab at the other side's edge",
-      { kind: "tab", side: 0 },
-      990,
-      "join 1 at the edge",
-    ],
-    [
-      "a tab 90px in from the other side's edge",
-      { kind: "tab", side: 0 },
-      910,
-      "join 1 at the edge",
-    ],
-    ["content 90px in from the right side's edge", CONTENT, 910, "join 1"],
-    ["a tab at its own side's edge", { kind: "tab", side: 0 }, 110, "none"],
+    ["a tab at the other side's edge", { kind: "tab", side: 0 }, 990, "none"],
+    ["content at the right side's edge", CONTENT, 990, "join 1"],
     ["a whole group anywhere", GROUP, 990, "none"],
     ["content in the gutter", CONTENT, 544, "none"],
   ] satisfies [string, HeldInGroup, number, string][])(

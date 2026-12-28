@@ -14,7 +14,6 @@ import {
   retryDownload,
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
-import { passCommandMenuChordToPage } from "@/electron-main/menus/app-window";
 import { menuAnswerFor } from "@/electron-main/menus/menu-chord";
 import { configureGuestSession } from "@/electron-main/browser-view/guest-session";
 import {
@@ -755,7 +754,7 @@ const page = {
   passCommandMenuChord: base
     .input(z.object({ pageId: z.number() }))
     .handler(({ input }) => {
-      passCommandMenuChordToPage(input.pageId);
+      getBrowserViewManager().passCommandMenuChord(input.pageId);
     }),
   /** Opens a web page's source in a tab after it, by its guest's contents id. */
   viewSource: base

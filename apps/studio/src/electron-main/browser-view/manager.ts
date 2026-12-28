@@ -50,6 +50,7 @@ import { noop, sleep, throttle } from "radashi";
 
 import { isDrivenInstance } from "../windows/on-screen";
 import {
+  passCommandMenuChordToPage,
   runGuestCommandMenuChord,
   runGuestChordAheadOfPage,
 } from "../menus/app-window";
@@ -379,6 +380,8 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     device: DeviceEmulation | null,
   ) => void;
+  /** Presses the Command Menu's chord in a page, by its guest's contents id, for the page's own use. */
+  passCommandMenuChord: (guestId: number) => void;
   // Record renderer-reported DOM focus/blur on a guest's `<webview>` element,
   // which is what tells a person taking the guest from focus the agent's own
   // command caused. `webContents.isFocused()` is unreliable for `<webview>`
@@ -3012,6 +3015,15 @@ function createBrowserViewManager(): BrowserViewManager {
           );
         }
       }
+    },
+    passCommandMenuChord: (guestId) => {
+      const entry = guests.entryOf(guestId);
+      if (entry) {
+        // The chord that opened the menu may still hold the page's keys for
+        // the window, which would take this one too.
+        keysForWindow.returned(entry.targetId);
+      }
+      passCommandMenuChordToPage(guestId);
     },
     setEmulatedDevice,
     setGuestFocus,

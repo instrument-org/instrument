@@ -530,14 +530,13 @@ function sideShows(tab: WindowTab | undefined): SideShows {
 
 /**
  * A group's sides' pages as a place to land, by one rule (`pageLandingOf`):
- * the group's outer edge, and only that, makes a side of a lone side's end,
- * or of two sides takes it into the side there (`sideZoneAt`), nothing
- * shown before the pointer is there;
+ * a lone side's outer edge, and only that, makes a side at that end
+ * (`sideZoneAt`), nothing shown before the pointer is there;
  * content goes to whatever in the page takes it (a composer, a field, a web
  * page, a folder in Files); a new tab nobody has written in turns into
  * files or a link; and content anywhere else joins the side under the
  * pointer, shown on that side's tab bar (`lastTabRowOf`). A tab, a bookmark
- * or a whole group from this window lands nowhere on a page but its edge,
+ * or a whole group from this window lands nowhere on a page but a lone one's edge,
  * which reaches deeper for them
  * (`edgeAt`), a place nowhere on a page at all, and a whole group that
  * came free of the sidebar inside an edge waits until the pointer has been
@@ -621,7 +620,7 @@ export function useSidePagesTarget({
             const slot = openSlot();
             const zone = sideZoneAt({
               armed:
-                was?.kind === "side" && was.group === group && was.isAtEdge
+                was?.kind === "side" && was.group === group && was.split
                   ? was.side
                   : undefined,
               held: heldIn,

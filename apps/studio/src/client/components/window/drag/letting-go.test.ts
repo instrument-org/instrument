@@ -103,7 +103,6 @@ const LANDINGS: Record<string, Landing | undefined> = {
   "strip line": { group: "g1", index: 1, kind: "strip", line: LIT, side: 0 },
   "strip tab": { group: "g1", kind: "replace", lit: LIT, side: 0, tab: "t1" },
   "left edge, one side": {
-    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -111,7 +110,6 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: true,
   },
   "right edge, one side": {
-    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -127,14 +125,6 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: false,
   },
   "right side of two": {
-    group: "g1",
-    kind: "side",
-    lit: LIT,
-    side: 1,
-    split: false,
-  },
-  "right edge, two sides": {
-    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -216,7 +206,6 @@ describe("outcomeOf", () => {
         right edge, one side → move · "Move to the right"
         middle, one side → nothing
         right side of two → move · "Move here"
-        right edge, two sides → move · "Move here"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -240,7 +229,6 @@ describe("outcomeOf", () => {
         right edge, one side → move · "Open on the right"
         middle, one side → nothing
         right side of two → move · "Open in a new tab"
-        right edge, two sides → move · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -264,7 +252,6 @@ describe("outcomeOf", () => {
         right edge, one side → move · "Open on the right"
         middle, one side → nothing
         right side of two → move · "Open in a new tab"
-        right edge, two sides → move · "Open in a new tab"
         other side of the split → move · "Swap sides"
         new tab's page → nothing
         page's middle, held link → nothing
@@ -288,7 +275,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
         right side of two → open · "Open in a new tab"
-        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
@@ -312,7 +298,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
         right side of two → open · "Open in a new tab"
-        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
@@ -336,7 +321,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
         right side of two → open · "Open in a new tab"
-        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
@@ -360,7 +344,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
@@ -384,7 +367,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open 2 tabs here"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -408,7 +390,6 @@ describe("outcomeOf", () => {
         right edge, one side → nothing
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → nothing
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -432,7 +413,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
@@ -456,7 +436,6 @@ describe("outcomeOf", () => {
         right edge, one side → nothing
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → nothing
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -480,7 +459,6 @@ describe("outcomeOf", () => {
         right edge, one side → nothing
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → nothing
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -504,7 +482,6 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open

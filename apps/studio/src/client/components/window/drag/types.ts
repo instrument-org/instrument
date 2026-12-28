@@ -147,8 +147,6 @@ export type Landing =
     }
   | {
       group: string;
-      /** Whether the pointer is at the group's outer edge. */
-      isAtEdge?: true;
       /** Joining the group's only side, as a new tab of it. */
       isLone?: true;
       /**
@@ -267,7 +265,7 @@ export function isBookmark(held: Held): boolean {
 }
 
 /**
- * What opens as tabs from a strip or a page's outer edge and nowhere else
+ * What opens as tabs from a strip or a lone page's outer edge and nowhere else
  * on a page: a bookmark of the bar, a shortcut from its start, or a folder
  * of the bar, as its bookmarks.
  */

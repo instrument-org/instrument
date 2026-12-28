@@ -32,7 +32,7 @@ import {
  *
  * A bookmark, a shortcut at the bar's start or in the side panel, or a
  * place held is a piece of the window, as a tab is, which no page's content
- * takes: a bookmark or a shortcut opens as a tab from a strip, a page's
+ * takes: a bookmark or a shortcut opens as a tab from a strip, a lone page's
  * outer edge, or a page's middle as a new tab in front, with no line, and a
  * place of Files' own sidebar from a strip alone.
  *
@@ -125,17 +125,14 @@ export function outcomeOf(
     }
     case "side": {
       // A place of Files' own sidebar opens as a tab from a strip alone,
-      // and a bookmark or a shortcut from a strip, a page's outer edge, or
-      // a page's middle, which only the pointer says.
+      // and a bookmark or a shortcut from a strip, a lone page's outer edge,
+      // or a page's middle, which only the pointer says.
       if (landing.isMiddle) {
         return opensAsBookmark(held) && held.kind === "link"
           ? goes(undefined)
           : nothing;
       }
-      if (
-        isPageOwnPlace(held) ||
-        (opensAsBookmark(held) && !landing.isAtEdge)
-      ) {
+      if (isPageOwnPlace(held) || (opensAsBookmark(held) && !landing.split)) {
         return nothing;
       }
       if (landing.isLone && isOwnTab) {

@@ -1,4 +1,4 @@
-import { ChatBox, ChatBoxHead } from "@/client/components/chat-box";
+import { ChatBox, ChatBoxLineWithActions } from "@/client/components/chat-box";
 import { ProjectLead } from "@/client/components/toast-leads";
 import { Button } from "@/client/components/ui/button";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
@@ -171,9 +171,8 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
               isWide
               role="group"
             >
-              <ChatBoxHead
-                className="items-center"
-                end={
+              <ChatBoxLineWithActions
+                actions={
                   <>
                     <Button onClick={accept} size="compact" variant="secondary">
                       {verb}

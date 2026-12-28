@@ -75,6 +75,29 @@ export function ChatBoxHead({
   );
 }
 
+/**
+ * A box of one line, its buttons (`size="compact"`) beside its title. Where
+ * they don't fit beside the whole title, they go under it at the right.
+ */
+export function ChatBoxLineWithActions({
+  actions,
+  icon,
+  title,
+}: {
+  actions: ReactNode;
+  icon: ReactNode;
+  title: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+      <ChatBoxHead className="flex-auto" icon={icon} title={title} />
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        {actions}
+      </div>
+    </div>
+  );
+}
+
 /** The 20px place a box's icon stands in, so the words beside it line up from box to box. */
 export function ChatBoxIcon({ children }: { children: ReactNode }) {
   return (

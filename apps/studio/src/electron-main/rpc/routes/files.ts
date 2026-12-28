@@ -605,8 +605,15 @@ const copyToClipboard = base
     z.object({
       /** Files' Cut: a paste there moves them while they are what was last copied. */
       isCut: z.boolean().optional(),
-      /** What to call a single file the app keeps under a name of its own, such as an older version. */
-      name: z.string().refine(isUsableName).optional(),
+      /**
+       * What to call a single file the app keeps under a name of its own, such
+       * as an older version. It may be a dotfile's: it is the file's own name,
+       * not one a person is giving it.
+       */
+      name: z
+        .string()
+        .refine((name) => isUsableName(name.replace(/^\./, "")))
+        .optional(),
       paths: z.array(HostPathSchema).min(1).max(1000),
     }),
   )

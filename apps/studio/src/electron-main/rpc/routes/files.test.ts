@@ -842,6 +842,19 @@ it("copies a file kept under another name by its own", async () => {
   ).toBe("third");
 });
 
+it("copies an older version of a file whose name starts with a dot", async () => {
+  clipboardState.written.length = 0;
+  const kept = path.join(dir, "v1");
+  await fs.writeFile(kept, "dist");
+  const copyAs = (name: string) =>
+    call(files.copyToClipboard, { name, paths: [kept] }, options);
+  await copyAs(".gitignore");
+  expect(clipboardState.written[0]?.["text/plain"]).toBe(".gitignore");
+  for (const name of [".", "..", "../v2", "./v2"]) {
+    await expect(copyAs(name)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }
+});
+
 it("leaves the clipboard as it was for a file that has gone", async () => {
   clipboardState.written.length = 0;
   await expect(

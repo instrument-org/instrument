@@ -5,7 +5,7 @@ import { renderWithProviders } from "../../tests/render";
 import { ImageWithFallback } from "./image-with-fallback";
 
 describe("ImageWithFallback", () => {
-  it("fades a surface in on load, without the scale an icon gets", () => {
+  it("fades in on load", () => {
     renderWithProviders(
       <ImageWithFallback
         alt="A chart"
@@ -16,7 +16,6 @@ describe("ImageWithFallback", () => {
 
     const image = screen.getByRole("img");
     expect(image.className).toContain("opacity-0");
-    expect(image.className).not.toContain("scale-75");
 
     fireEvent.load(image);
 

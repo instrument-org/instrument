@@ -33,8 +33,8 @@ export function droppedFileHref({ hostPath, isFolder }: DroppedFile) {
 }
 
 /**
- * What a tab held goes with a message as, let go on its box: the file or
- * the folder it shows, by its path, or a web page's link. Nothing for any
+ * What a tab held by its address field goes with a message as, let go on
+ * its box: the file or the folder it shows, by its path, or a web page's link. Nothing for any
  * other tab (a chat's goes as its chip, `chatOfHeld`), or for a tab of
  * another window, which this one does not have.
  */

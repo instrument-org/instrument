@@ -24,8 +24,8 @@ import {
  *   or past it, leaves Favorites, as Finder's sidebar lets go of one.
  * - `attach`: a place goes with the message in a composer's box, as its
  *   folder dragged from Files' listing does; a chat goes as its chip, and
- *   a file, folder or web page's tab as its file, folder or link, the tab
- *   staying where it is.
+ *   a file, folder or web page dragged by its tab's address field as its
+ *   file, folder or link, the tab staying where it is.
  *
  * Let go where nothing takes it, a bookmark stays where it is kept, as in a
  * browser's bar.

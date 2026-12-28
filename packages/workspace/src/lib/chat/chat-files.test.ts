@@ -165,3 +165,33 @@ it("says which computer has a file, or that it is gone, and leaves both out of s
       .map((file) => path.basename(file.hostPath)),
   ).toEqual(["beds.csv"]);
 });
+
+it("puts files under the folder of theirs that has several, and not under one everything is in", async () => {
+  const beds = path.join(filesDir, "Beds");
+  await fs.mkdir(path.join(beds, "photos"), { recursive: true });
+  for (const name of ["plan.md", "photos/north.png"]) {
+    await fs.writeFile(path.join(beds, name), name);
+  }
+  await handsOver(
+    path.join(beds, "plan.md"),
+    path.join(beds, "photos", "north.png"),
+    path.join(filesDir, "order.md"),
+    path.join(filesDir, "beds.csv"),
+  );
+
+  const { made } = await filesOfChat(workspace, chatId);
+
+  expect(
+    Object.fromEntries(
+      made.map((file) => [
+        path.basename(file.path),
+        file.folder && path.basename(file.folder),
+      ]),
+    ),
+  ).toEqual({
+    "beds.csv": undefined,
+    "north.png": "Beds",
+    "order.md": undefined,
+    "plan.md": "Beds",
+  });
+});

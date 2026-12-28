@@ -1,3 +1,6 @@
+import { cloudFolderOf } from "@instrument-org/shared";
+import os from "node:os";
+import nodePath from "node:path";
 import { parallel } from "radashi";
 import { z } from "zod";
 
@@ -6,7 +9,14 @@ import { type AbsolutePath } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { cacheByChatGeneration } from "../chat-generation";
 import { pathExists } from "../path-exists";
-import { sessionOfChat } from "../record-folders";
+import { chatAttachmentsDir, getDownloadsDir } from "../chat-dir-utils";
+import { chatDir, sessionOfChat } from "../record-folders";
+import { workDir } from "../work-dir";
+import { workspacePlaces } from "../workspace-places";
+import { foldersOfFiles } from "./file-folders";
+import { projectFolderPaths } from "./folder-reach";
+import { outputFolderPath } from "./output-folder";
+import { projectPrimaryFolders } from "./projects";
 import {
   computersHolding,
   resolveWorkspaceFilePaths,
@@ -24,6 +34,8 @@ const ChatFileSchema = z.object({
   at: z.number(),
   /** The computer that has it, by name, where it is in a folder only that computer has. */
   computer: z.string().optional(),
+  /** The folder it goes under with others of the chat's files (`foldersOfFiles`), as the chat writes it. */
+  folder: z.string().optional(),
   /** Where it is on this computer; null where the path has no place here. */
   hostPath: z.string().nullable(),
   /** Whether there is a file or folder there now. */
@@ -37,6 +49,10 @@ const ChatFileSchema = z.object({
 });
 
 export const ChatFilesSchema = z.object({
+  /** The web pages the replies linked to by name, the newest first. */
+  links: z
+    .object({ at: z.number(), name: z.string(), url: z.string() })
+    .array(),
   /** What the replies handed over, the newest first. */
   made: ChatFileSchema.array(),
   /** What the person sent, the newest first, but for what the replies handed back. */
@@ -52,7 +68,7 @@ export async function filesOfChat(
 ): Promise<z.output<typeof ChatFilesSchema>> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
-    return { made: [], sent: [] };
+    return { links: [], made: [], sent: [] };
   }
   const digest = await chatDigest(workspace, chatId, sessionId);
   if (!digest) {
@@ -60,14 +76,20 @@ export async function filesOfChat(
   }
   const { made, sent } = digest.files;
   const located = await locate(chatId, [...made, ...sent]);
+  const folders = foldersOfFiles(
+    [...located].map(([path, { hostPath }]) => ({ hostPath, path })),
+    await generalFolders(chatId),
+  );
   const placed = (files: readonly NamedFile[]) =>
-    files.map(
-      (file): ChatFile => ({
+    files.map((file): ChatFile => {
+      const folder = folders.get(file.path);
+      return {
         ...file,
         ...(located.get(file.path) ?? { hostPath: null, isHere: false }),
-      }),
-    );
-  return { made: placed(made), sent: placed(sent) };
+        ...(folder !== undefined && { folder }),
+      };
+    });
+  return { links: digest.links, made: placed(made), sent: placed(sent) };
 }
 
 /**
@@ -123,6 +145,35 @@ export async function filesHandedOver(
     },
   );
   return perChat.flat().toSorted((a, b) => b.repliedAt - a.repliedAt);
+}
+
+/**
+ * Whether a folder is one things of every kind are in, so that being in it
+ * says nothing about a file: the home folder, the workspace and what is
+ * straight in either (Documents, Files), a cloud drive's own folder, a
+ * project's, the chat's work folder and where its attachments and finished
+ * work go, and every folder above one of these.
+ */
+async function generalFolders(
+  chatId: ChatId,
+): Promise<(dir: string) => boolean> {
+  const { rootDir } = workspacePlaces();
+  const home = os.homedir();
+  const roots = [
+    home,
+    rootDir,
+    workDir(chatId),
+    getDownloadsDir(workDir(chatId)),
+    chatAttachmentsDir(chatDir(chatId)),
+    outputFolderPath(),
+    ...(await projectFolderPaths(chatId)).paths,
+    ...(await projectPrimaryFolders()).values(),
+  ];
+  return (dir) =>
+    dir === nodePath.dirname(dir) ||
+    [home, rootDir].includes(nodePath.dirname(dir)) ||
+    cloudFolderOf(dir)?.below.length === 0 ||
+    roots.some((root) => root === dir || root.startsWith(dir + nodePath.sep));
 }
 
 /** Where each path is on this computer now, or which computer has it. */

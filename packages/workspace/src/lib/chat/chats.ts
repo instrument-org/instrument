@@ -45,6 +45,7 @@ import { listChildTasks } from "./children";
 import { deviceAskStates } from "./tasks-elsewhere";
 import { latestStepIn } from "./step-label";
 import { type NamedFiles, namedFiles } from "./named-files";
+import { type ReplyLink, replyLinks } from "./reply-links";
 import { taskBoxLine } from "./task-box-line";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
@@ -648,6 +649,8 @@ interface ChatDigest {
   lastUserMessageAt?: number;
   /** The files its messages show (`namedFiles`). */
   files: NamedFiles;
+  /** The web pages its replies linked to. */
+  links: ReplyLink[];
   messageCount: number;
   /** Whether the chat's last turn ended in an error with nothing said after it. */
   failed: boolean;
@@ -928,6 +931,7 @@ export function chatDigest(
       ? kept({
           ...digestOf(session.value, messages.value, stop.value, turns),
           files: await namedFiles(chatId, messages.value),
+          links: replyLinks(messages.value),
           ...(openTurn && { openTurn }),
           tasks,
           asks: askStates({
@@ -968,7 +972,7 @@ function digestOf(
   /** The session's newest stop, whatever came after it. */
   stop: { at: Date; by: Stopper } | undefined,
   turns: readonly SessionTurn[],
-): Omit<ChatDigest, "asks" | "files" | "tasks"> {
+): Omit<ChatDigest, "asks" | "files" | "links" | "tasks"> {
   // Every chat is listed: the first thing the user sent opens it, whether
   // words, files, or an ask marked on a file.
   const root = messages.find(

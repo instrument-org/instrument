@@ -11,7 +11,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   renderWithDefaultStore,
@@ -19,6 +19,7 @@ import {
 } from "../../../tests/render";
 import {
   forgetQuestionCardDraftsAtom,
+  PICK_SHOWN_MS,
   QuestionCard,
   ToolChoose,
 } from "./tool-choose";
@@ -275,7 +276,21 @@ describe("QuestionCard of an ask", () => {
   });
 });
 
+/** Past a pick being shown and the moment after it when no click is taken. */
+const settleCard = () => {
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+};
+
 describe("QuestionCard with one question", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const open = () => {
     const onAnswer = vi.fn();
     renderWithProviders(
@@ -313,15 +328,20 @@ describe("QuestionCard with one question", () => {
     );
   });
 
-  it("sends a click on a choice at once, with no note to go through", () => {
+  it("shows a pick for a moment, then sends it, with nothing to review", () => {
     const onAnswer = open();
     expect(screen.getByRole("button", { name: "Send" })).toHaveProperty(
       "disabled",
       true,
     );
-    expect(screen.queryByRole("button", { name: "Add a note" })).toBeNull();
 
     fireEvent.click(screen.getByRole("radio", { name: "Vue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "React" }));
+    expect(
+      screen.getByRole("radio", { name: "Vue" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(onAnswer).not.toHaveBeenCalled();
+    settleCard();
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
       replies: [{ picked: ["Vue"] }],
     });
@@ -369,6 +389,13 @@ describe("QuestionCard with one question", () => {
 });
 
 describe("QuestionCard with several questions", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const SEVERAL: ChooseQuestion[] = [
     {
       choices: [
@@ -407,26 +434,38 @@ describe("QuestionCard with several questions", () => {
     return { container, onAnswer, onShow };
   };
 
-  it("moves on with each pick, counts several picks, and sends every answer from the last", () => {
+  const press = (role: string, name: RegExp | string) => {
+    fireEvent.click(screen.getByRole(role, { name }));
+    settleCard();
+  };
+
+  it("moves on with each pick, counts several picks, and lists every answer before it sends", () => {
     const { container, onAnswer, onShow } = open();
     expect(onShow()).toBe("Which team size?");
     expect(container.textContent).toContain("1 of 3");
 
-    fireEvent.click(screen.getByRole("radio", { name: /10 agents/ }));
+    press("radio", /10 agents/);
     expect(onShow()).toBe("Annual or monthly?");
-    expect(onAnswer).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    press("button", "Skip");
     expect(onShow()).toBe("Which competitors?");
     expect(container.textContent).not.toContain("picked");
 
-    // Several picks only tick boxes, so the person moves on with the arrow.
-    fireEvent.click(screen.getByRole("checkbox", { name: "Zendesk" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Freshdesk" }));
+    // Several picks only tick boxes, so the person moves on with the button.
+    press("checkbox", "Zendesk");
+    press("checkbox", "Freshdesk");
     expect(container.textContent).toContain("2 picked");
-    expect(onAnswer).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    press("button", "Next");
 
+    expect(onShow()).toBe("Review your answers");
+    const rows = within(screen.getByRole("group")).getAllByRole("button");
+    expect(rows.map((row) => spoken(row))).toEqual([
+      "Which team size?10 agents",
+      "Annual or monthly?Skipped",
+      "Which competitors?ZendeskFreshdesk",
+    ]);
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    press("button", "Send");
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
       replies: [
         { picked: ["10 agents"] },
@@ -436,10 +475,27 @@ describe("QuestionCard with several questions", () => {
     });
   });
 
+  it("answers one question with a double click, on the pick or on Skip", () => {
+    const { onShow } = open();
+    fireEvent.click(screen.getByRole("radio", { name: /10 agents/ }));
+    act(() => {
+      vi.advanceTimersByTime(PICK_SHOWN_MS + 50);
+    });
+    expect(onShow()).toBe("Annual or monthly?");
+    fireEvent.click(screen.getByRole("radio", { name: "Monthly" }));
+    settleCard();
+    expect(onShow()).toBe("Annual or monthly?");
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    settleCard();
+    expect(onShow()).toBe("Which competitors?");
+  });
+
   it("goes back a question with the arrow, keeping its answer, and the next pick goes to the one still waiting", () => {
     const { onAnswer, onShow } = open();
-    fireEvent.click(screen.getByRole("radio", { name: /25 agents/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Previous question" }));
+    press("radio", /25 agents/);
+    press("button", "Previous question");
 
     expect(onShow()).toBe("Which team size?");
     expect(
@@ -448,22 +504,29 @@ describe("QuestionCard with several questions", () => {
         .getAttribute("aria-checked"),
     ).toBe("true");
 
-    fireEvent.click(screen.getByRole("radio", { name: /10 agents/ }));
+    press("radio", /10 agents/);
     expect(onShow()).toBe("Annual or monthly?");
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
-  it("skips a question without sending the choice ticked on it", () => {
-    const { onAnswer } = open();
-    fireEvent.click(screen.getByRole("radio", { name: /25 agents/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Zendesk" }));
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  it("goes back to an answer pressed on the review, and returns there with the new one", () => {
+    const { onAnswer, onShow } = open();
+    press("radio", /25 agents/);
+    press("button", "Skip");
+    press("checkbox", "Zendesk");
+    // Skipping drops the choice ticked.
+    press("button", "Skip");
+
+    press("button", /Annual or monthly/);
+    expect(onShow()).toBe("Annual or monthly?");
+    press("radio", "Annual");
+    expect(onShow()).toBe("Review your answers");
+    press("button", "Send");
 
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
       replies: [
         { picked: ["25 agents"] },
-        { skipped: true },
+        { picked: ["Annual"] },
         { skipped: true },
       ],
     });

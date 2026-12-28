@@ -31,6 +31,13 @@ const SEVERAL: ChooseQuestion[] = [
   },
 ];
 
+/** Past the slide to another step, and the moment after it when no key or click is taken. */
+const slid = async (container: HTMLElement) => {
+  await Promise.all(
+    container.getAnimations({ subtree: true }).map((each) => each.finished),
+  );
+};
+
 it("fits the card to the question on show, with the arrows staying where they were", async () => {
   // Sitting on the reply box, as the card does in a chat, it grows upward.
   const screen = await renderInBrowser(
@@ -60,14 +67,17 @@ it("fits the card to the question on show, with the arrows staying where they we
   expect(typed).toBeGreaterThan(short);
 
   await next.click();
-  expect(next.element().getBoundingClientRect().top).toBe(nextTop);
+  // Still while the card slides, not only once it has.
+  expect(next.element().getBoundingClientRect().top).toBeCloseTo(nextTop, 0);
   await next.click();
   await expect.element(screen.getByText("Any pets?")).toBeVisible();
+  await slid(screen.container);
   expect(height()).toBeLessThan(short);
   expect(next.element().getBoundingClientRect().top).toBe(nextTop);
 
   await previous.click();
   await previous.click();
+  await slid(screen.container);
   expect(height()).toBe(typed);
 });
 
@@ -95,8 +105,10 @@ it("sends the choice the keyboard is on with Enter", async () => {
     .focus();
 
   await userEvent.keyboard("{Tab}{Tab}{Enter}");
-  expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
-    replies: [{ picked: ["Freshdesk"] }],
+  await vi.waitFor(() => {
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
+      replies: [{ picked: ["Freshdesk"] }],
+    });
   });
 });
 
@@ -217,7 +229,7 @@ it("moves the keyboard on to the next step's first choice as a pick answers a st
   expect(document.activeElement?.textContent).toContain("Hiking");
 });
 
-it("answers every step from the keyboard, sending with the last", async () => {
+it("answers every step from the keyboard, sending from the review", async () => {
   const onAnswer = vi.fn();
   const screen = await renderInBrowser(
     <QuestionCard onAnswer={onAnswer} questions={SEVERAL} status="open" />,
@@ -227,10 +239,29 @@ it("answers every step from the keyboard, sending with the last", async () => {
     .element()
     .focus();
 
-  await userEvent.keyboard("{Enter}");
-  await userEvent.keyboard("{Tab}{Enter}");
+  // Each Return is pressed until it is taken: one that lands as a step slides
+  // in is ignored.
+  const answersWith = async (keys: string, next: string) => {
+    await vi.waitFor(async () => {
+      await userEvent.keyboard(keys);
+      await expect
+        .element(screen.getByText(next), { timeout: 500 })
+        .toBeVisible();
+    }, 5000);
+  };
+  await answersWith("{Enter}", "What does a good weekend look like?");
+  screen
+    .getByRole("radio", { name: /Reading/ })
+    .element()
+    .focus();
+  await answersWith("{Enter}", "Any pets?");
+  await answersWith("{Enter}", "Review your answers");
   expect(onAnswer).not.toHaveBeenCalled();
-  await userEvent.keyboard("{Enter}");
+  expect(document.activeElement?.textContent).toContain("Send");
+  await vi.waitFor(async () => {
+    await userEvent.keyboard("{Enter}");
+    expect(onAnswer).toHaveBeenCalled();
+  });
 
   expect(onAnswer).toHaveBeenCalledWith({
     replies: [

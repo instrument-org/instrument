@@ -29,6 +29,7 @@ import {
   useState,
 } from "react";
 import { atom, useSetAtom } from "jotai";
+import { useReducedMotion } from "motion/react";
 import { z } from "zod";
 import { toast } from "@/client/lib/toast";
 import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
@@ -61,6 +62,7 @@ import { Markdown } from "../markdown";
 import { lookAtAtom } from "../window/look-at";
 import { LookedAtContent } from "../window/looked-at-content";
 import { SessionMarkdown } from "../session-markdown";
+import { FOLD_TRANSITION } from "../transcript/card-motion";
 import { ToolCardEmpty } from "./tool-card";
 
 /** The answer to a card: a reply to each of its questions, and a note. */
@@ -72,6 +74,19 @@ type Choice = ChooseQuestion["choices"][number];
 
 /** How long the pointer rests on a choice before the detail area follows it. */
 const DETAIL_HOVER_REST_MS = 150;
+
+/** How long a pick shows on its question before the card moves on or sends. */
+export const PICK_SHOWN_MS = 320;
+
+/**
+ * How long a card takes no answer after it moves to another step: the second
+ * click of a double click, and a click meant for the step before, would answer
+ * a question not read yet.
+ */
+const STEP_GUARD_MS = 340;
+
+/** How far a step slides in, from the side it is on. */
+const STEP_SLIDE_PX = 72;
 
 /** The longest label Quick Look's title shows whole in a narrow window. */
 const LOOK_TITLE_CHARS = 40;
@@ -133,12 +148,13 @@ function isSettled(draft: Draft) {
  * While `open`, it shows one question at a time, as tall as that question
  * needs, with where it is among several ("2 of 4") and a way back and forward
  * beside the buttons under it. A click on a choice of a question of one answer
- * is that answer: the card moves on to the next question still waiting, or
- * sends once none is. A question of several answers counts its picks and moves
- * on with its button. Every question has a row for the person's own words,
- * Skip, which drops whatever was picked or typed there, and the button, which
- * waits until the question has an answer: Next while another question still
- * waits, Send once none does. A question whose choices carry `detail` shows it
+ * is that answer: the pick shows for a moment, then the card slides on to the
+ * next question still waiting. Once none is, a card of several lists every
+ * answer to go back to or send, and a card of one sends. A question of several
+ * answers counts its picks and moves on with its button. Every question has a
+ * row for the person's own words, Skip, which drops whatever was picked or
+ * typed there, and the button, which waits until the question has an answer.
+ * A question whose choices carry `detail` shows it
  * beside the choices at every width, for the choice the keyboard is on or the
  * pointer rests on.
  *
@@ -198,8 +214,25 @@ export function QuestionCard({
       typeof change === "function" ? change(kept ?? []) : change,
     );
   };
-  const [step, setStep] = useState(0);
+  const isSeveral = questions.length > 1;
+  const isAllSettled = questions.every((_, index) =>
+    isSettled(drafts[index] ?? EMPTY_DRAFT),
+  );
+  // One past the last question is the review of a card of several.
+  const [step, setStep] = useState(
+    isSeveral && isAllSettled ? questions.length : 0,
+  );
+  const isReview = step === questions.length;
+  // A pick just made, shown on its question before the card moves on.
+  const [isShowingPick, setIsShowingPick] = useState(false);
+  // The pointer has not moved since the step came up under it, so the row it
+  // is over is not one it was put on.
+  const [isPointerResting, setIsPointerResting] = useState(false);
+  const guardedUntil = useRef(0);
   const cardRef = useRef<HTMLDivElement>(null);
+  const stepRef = useRef<HTMLDivElement>(null);
+  const heightBefore = useRef<number>(undefined);
+  const isReduced = useReducedMotion();
 
   const isOpen = status === "open" && sending === undefined;
   const draftAt = (index: number) => drafts[index] ?? EMPTY_DRAFT;
@@ -254,6 +287,32 @@ export function QuestionCard({
       tellShown(step);
     }
   }, [isOpen, step]);
+  const slideIn = useEffectEvent((from: number) => {
+    const shown = stepRef.current;
+    if (!shown || !heightBefore.current || isReduced === true) {
+      return;
+    }
+    const timing = {
+      duration: FOLD_TRANSITION.duration * 1000,
+      easing: `cubic-bezier(${FOLD_TRANSITION.ease.join(", ")})`,
+    };
+    // Clipped above and below alone, since the rows reach past its sides.
+    const clipPath = "inset(0 -0.875rem)";
+    shown.animate(
+      [
+        { clipPath, height: `${String(heightBefore.current)}px` },
+        { clipPath, height: `${String(shown.offsetHeight)}px` },
+      ],
+      timing,
+    );
+    shown.firstElementChild?.animate(
+      [
+        { opacity: 0, transform: `translateX(${String(from)}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      timing,
+    );
+  });
   // Moving between steps hides the one the keyboard was in, so it goes on to
   // the step on show rather than falling out of the card.
   const shownStep = useRef(step);
@@ -261,7 +320,9 @@ export function QuestionCard({
     if (shownStep.current === step) {
       return;
     }
+    const from = step > shownStep.current ? STEP_SLIDE_PX : -STEP_SLIDE_PX;
     shownStep.current = step;
+    slideIn(from);
     const card = cardRef.current;
     const focused = document.activeElement;
     if (
@@ -273,6 +334,62 @@ export function QuestionCard({
       focusDockedCard(card);
     }
   }, [step]);
+
+  // Answering waits for dictated words, so they go with it.
+  const isHolding = isDictating(ownDictation.phase);
+
+  const goTo = (to: number) => {
+    heightBefore.current = stepRef.current?.offsetHeight;
+    guardedUntil.current = performance.now() + STEP_GUARD_MS;
+    setIsPointerResting(true);
+    setStep(to);
+  };
+  const send = (settled: Draft[]) => {
+    if (!isHolding) {
+      onAnswer({
+        replies: questions.map((_, index) =>
+          replyOf(settled[index] ?? EMPTY_DRAFT),
+        ),
+      });
+    }
+  };
+  /**
+   * Leaves the question on show for the next still waiting, or once none is,
+   * for the review of a card of several. A card of one sends.
+   */
+  const moveOn = (settled: Draft[]) => {
+    const isWaiting = (index: number) =>
+      !isSettled(settled[index] ?? EMPTY_DRAFT);
+    const later = questions.findIndex(
+      (_, index) => index > step && isWaiting(index),
+    );
+    const to =
+      later === -1
+        ? questions.findIndex((_, index) => isWaiting(index))
+        : later;
+    if (to !== -1) {
+      goTo(to);
+    } else if (isSeveral) {
+      goTo(questions.length);
+    } else {
+      send(settled);
+    }
+  };
+  const endShowingPick = useEffectEvent(() => {
+    setIsShowingPick(false);
+    moveOn(drafts);
+  });
+  useEffect(() => {
+    if (!isShowingPick || !isOpen) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      endShowingPick();
+    }, PICK_SHOWN_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isOpen, isShowingPick]);
 
   if (!isOpen) {
     return (
@@ -287,37 +404,23 @@ export function QuestionCard({
     );
   }
 
-  // Answering waits for dictated words, so they go with it.
-  const isHolding = isDictating(ownDictation.phase);
-  const isSeveral = questions.length > 1;
   const current = draftAt(step);
   const question = questions[step];
+  const isGuarded = () =>
+    isShowingPick || performance.now() < guardedUntil.current;
 
-  /**
-   * Settles the question on show with `draft`, then moves on to the next
-   * question still waiting, or sends every answer once none is.
-   */
+  /** Settles the question on show with `draft`. */
   const settle = (draft: Draft) => {
     const next = questions.map((_, index) =>
       index === step ? draft : draftAt(index),
     );
     setDrafts(next);
-    const waiting = questions.findIndex(
-      (_, index) => index > step && !isSettled(next[index] ?? EMPTY_DRAFT),
-    );
-    const earlier = questions.findIndex(
-      (_, index) => !isSettled(next[index] ?? EMPTY_DRAFT),
-    );
-    const to = waiting === -1 ? earlier : waiting;
-    if (to !== -1) {
-      setStep(to);
-      return;
-    }
-    if (!isHolding) {
-      onAnswer({ replies: next.map(replyOf) });
-    }
+    return next;
   };
   const pick = (label: string) => {
+    if (isGuarded()) {
+      return;
+    }
     if (question?.multiSelect) {
       setDrafts(
         questions.map((_, index) => {
@@ -336,54 +439,96 @@ export function QuestionCard({
       return;
     }
     settle({ own: "", picked: [label], skipped: false });
+    setIsShowingPick(true);
   };
-  const submitOwn = () => {
-    if (hasReply(current)) {
-      settle(current);
+  const submit = () => {
+    if (hasReply(current) && !isGuarded()) {
+      moveOn(settle(current));
     }
   };
   const skip = () => {
-    settle({ ...EMPTY_DRAFT, skipped: true });
+    if (!isGuarded()) {
+      moveOn(settle({ ...EMPTY_DRAFT, skipped: true }));
+    }
   };
   const pickedCount =
     current.picked.length + (current.own.trim() === "" ? 0 : 1);
   const isAnswered = hasReply(current);
-  const sends = questions.every(
-    (_, index) => index === step || isSettled(draftAt(index)),
-  );
+  const lastStep = questions.length - (isSeveral && isAllSettled ? 0 : 1);
 
   return (
     <ChatBox
       className="group/question @container/question short:py-2"
+      data-pointer-resting={isPointerResting || undefined}
+      data-showing-pick={isShowingPick || undefined}
       isWide={isWide}
+      onKeyDown={(event) => {
+        // A Return held down would go on to answer what comes up next.
+        if (event.repeat && event.key === "Enter") {
+          event.preventDefault();
+        }
+      }}
+      onPointerMove={(event) => {
+        if (event.movementX !== 0 || event.movementY !== 0) {
+          setIsPointerResting(false);
+        }
+      }}
       ref={cardRef}
     >
-      <ChatBoxHead
-        end={place}
-        icon={<QuestionIcon />}
-        title={<p>{question?.question}</p>}
-      />
+      <div ref={stepRef}>
+        <div
+          className={cn(
+            isShowingPick &&
+              isSeveral &&
+              "animate-out delay-200 duration-120 fill-mode-forwards fade-out-0 slide-out-to-left-18 motion-reduce:animate-none",
+          )}
+        >
+          <ChatBoxHead
+            end={place}
+            icon={<QuestionIcon />}
+            title={
+              <p>{isReview ? "Review your answers" : question?.question}</p>
+            }
+          />
 
-      {/* From the card's own edge, so each choice's number stands under the
+          {/* From the card's own edge, so each choice's number stands under the
           icon and its words under the title. */}
-      <ChatBoxBody className="mt-2.5 ml-0 short:mt-1">
-        {/* Every step stays mounted, so going back to one finds it as it was
+          <ChatBoxBody className="mt-2.5 ml-0 short:mt-1">
+            {/* Every step stays mounted, so going back to one finds it as it was
             left, and only the one on show takes any room. */}
-        {questions.map((each, index) => (
-          <div hidden={index !== step} inert={index !== step} key={index}>
-            <QuestionStep
-              dictation={index === ownAt ? ownDictation : undefined}
-              draft={draftAt(index)}
-              onOwn={(own) => {
-                typeOwnAt(index, own);
-              }}
-              onPick={pick}
-              onSubmitOwn={submitOwn}
-              question={each}
-            />
-          </div>
-        ))}
-      </ChatBoxBody>
+            {questions.map((each, index) => (
+              <div hidden={index !== step} inert={index !== step} key={index}>
+                <QuestionStep
+                  dictation={index === ownAt ? ownDictation : undefined}
+                  draft={draftAt(index)}
+                  onOwn={(own) => {
+                    typeOwnAt(index, own);
+                  }}
+                  onPick={pick}
+                  onSubmitOwn={submit}
+                  question={each}
+                />
+              </div>
+            ))}
+            {isReview ? (
+              <ChoiceList isBesideDetail={false} role="group">
+                {questions.map((each, index) => (
+                  <ReviewRow
+                    draft={draftAt(index)}
+                    key={index}
+                    onOpen={() => {
+                      if (!isGuarded()) {
+                        goTo(index);
+                      }
+                    }}
+                    question={each}
+                  />
+                ))}
+              </ChoiceList>
+            ) : null}
+          </ChatBoxBody>
+        </div>
+      </div>
 
       <ChatBoxActions
         className="short:mt-1"
@@ -397,30 +542,34 @@ export function QuestionCard({
                 <Button
                   aria-label="Previous question"
                   className="size-6"
-                  disabled={step === 0}
+                  disabled={step === 0 || isShowingPick}
                   onClick={() => {
-                    setStep((at) => Math.max(0, at - 1));
+                    goTo(step - 1);
                   }}
                   size="icon"
                   variant="ghost-muted"
                 >
                   <CaretLeftIcon className="size-3.5" />
                 </Button>
-                <span>
-                  {`${String(step + 1)} of ${String(questions.length)}`}
-                </span>
-                <Button
-                  aria-label="Next question"
-                  className="size-6"
-                  disabled={step === questions.length - 1}
-                  onClick={() => {
-                    setStep((at) => Math.min(questions.length - 1, at + 1));
-                  }}
-                  size="icon"
-                  variant="ghost-muted"
-                >
-                  <CaretRightIcon className="size-3.5" />
-                </Button>
+                {isReview ? null : (
+                  <span>
+                    {`${String(step + 1)} of ${String(questions.length)}`}
+                  </span>
+                )}
+                {isReview ? null : (
+                  <Button
+                    aria-label="Next question"
+                    className="size-6"
+                    disabled={step === lastStep || isShowingPick}
+                    onClick={() => {
+                      goTo(step + 1);
+                    }}
+                    size="icon"
+                    variant="ghost-muted"
+                  >
+                    <CaretRightIcon className="size-3.5" />
+                  </Button>
+                )}
               </span>
             ) : null}
             {question?.multiSelect && pickedCount > 0 ? (
@@ -429,34 +578,90 @@ export function QuestionCard({
           </div>
         }
       >
+        {isReview ? null : (
+          <Button
+            disabled={isHolding}
+            onClick={skip}
+            size="compact"
+            variant="ghost-muted"
+          >
+            {QUESTION_SKIP}
+          </Button>
+        )}
         <Button
-          disabled={isHolding}
-          onClick={skip}
-          size="compact"
-          variant="ghost-muted"
-        >
-          {QUESTION_SKIP}
-        </Button>
-        <Button
-          disabled={isHolding || !isAnswered}
+          // The review opens with the keyboard on Send.
+          data-card-home={isReview ? "" : undefined}
+          disabled={isHolding || isShowingPick || !(isReview || isAnswered)}
           onClick={() => {
-            settle(current);
+            if (!isReview) {
+              submit();
+            } else if (!isGuarded()) {
+              send(drafts);
+            }
           }}
           size="compact"
           variant="brand"
         >
-          {sends ? "Send" : "Next"}
-          {/* Return presses it from the person's own answer alone; on a
-              choice it picks that choice. */}
+          {isReview || !isSeveral ? "Send" : "Next"}
+          {/* Return presses it from the person's own answer and on the review;
+              on a choice it picks that choice. */}
           <span
             aria-hidden
-            className="hidden group-has-[textarea:focus]/question:contents"
+            className="hidden group-has-[:is(textarea,[data-card-home]:not([data-choice])):focus]/question:contents"
           >
             <ShortcutKeys accelerator="Enter" />
           </span>
         </Button>
       </ChatBoxActions>
     </ChatBox>
+  );
+}
+
+/** One answer on the review, under its question; pressing it goes back to that question. */
+function ReviewRow({
+  draft,
+  onOpen,
+  question,
+}: {
+  draft: Draft;
+  onOpen: () => void;
+  question: ChooseQuestion;
+}) {
+  const own = draft.own.trim();
+  return (
+    <button
+      className={cn(rowClassName(false), "flex-col gap-0.5")}
+      onClick={onOpen}
+      type="button"
+    >
+      <span className="pl-7.5 text-xs text-faint-foreground">
+        {question.question || question.header}
+      </span>
+      {hasReply(draft) ? (
+        question.choices.map((choice, index) =>
+          draft.picked.includes(choice.label) ? (
+            <span className="flex items-start gap-2.5" key={index}>
+              <NumberKey isPicked>{index + 1}</NumberKey>
+              <span className="min-w-0 flex-1 text-foreground">
+                {choice.label}
+              </span>
+            </span>
+          ) : null,
+        )
+      ) : (
+        <span className="pl-7.5">Skipped</span>
+      )}
+      {own && !draft.skipped ? (
+        <span className="flex items-start gap-2.5">
+          <NumberKey isPicked>
+            <PencilSimpleIcon className="size-3" />
+          </NumberKey>
+          <span className="line-clamp-3 min-w-0 flex-1 text-foreground">
+            {own}
+          </span>
+        </span>
+      ) : null}
+    </button>
   );
 }
 
@@ -1192,7 +1397,7 @@ function NumberKey({
         numberClassName,
         "rounded-[5px] font-medium",
         isPicked
-          ? "bg-brand-600 text-brand-foreground"
+          ? "bg-brand-600 text-brand-foreground group-data-showing-pick/question:animate-in group-data-showing-pick/question:duration-200 group-data-showing-pick/question:zoom-in-75 motion-reduce:animate-none"
           : "bg-foreground/5 text-muted-foreground inset-ring inset-ring-foreground/10",
       )}
     >
@@ -1227,6 +1432,6 @@ function rowClassName(isSelected: boolean) {
     "flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60 short:py-1",
     isSelected
       ? "bg-foreground/6 text-foreground"
-      : "text-muted-foreground hover:bg-foreground/3 hover:text-foreground focus-visible:bg-foreground/3 focus-visible:text-foreground",
+      : "text-muted-foreground transition-opacity group-data-showing-pick/question:opacity-35 hover:bg-foreground/3 hover:text-foreground group-data-pointer-resting/question:hover:bg-transparent group-data-pointer-resting/question:hover:text-muted-foreground focus-visible:bg-foreground/3 focus-visible:text-foreground",
   );
 }

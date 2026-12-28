@@ -89,7 +89,7 @@ From the moment the provider takes the request, the call is drawn as a space the
 
 Nothing about the space is recorded. The call's output has the shape, file and model, the note has what came of it, and this computer's list of jobs (`videosInTheMaking`) has when it was asked for and, for the moment before the chat is told, its outcome. A call stopped or cut off gets a space only once that list or a note knows its video. On another computer, which has no list, the space says where the video is being made, and after a day, or where nothing knows of the video, it is "Video unavailable". The running line leaves out a video whose space is in the chat's last reply, and pressing it for one further up goes to the space.
 
-A question card's numbers are labels, not shortcuts: a typed "2" is sent as a message, which the model reads against the card, so the reply box takes no keys for a card and a reply starting with a number goes through. An answered card stays whole in the transcript, each question over its answer.
+A question card's numbers are labels, not shortcuts: a typed "2" is sent as a message, which the model reads against the card, so the reply box takes no keys for a card and a reply starting with a number goes through. A pick shows on its question for a moment before the card moves on, and the card takes no answer until the next step has come in, so a double click answers one question. A card of several questions ends on a review of every answer, where pressing one goes back to it and Send sends them all; a card of one sends on the pick. An answered card stays whole in the transcript, each question over its answer.
 
 ## Checking a change
 

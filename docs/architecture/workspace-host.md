@@ -90,6 +90,8 @@ When a run ends:
 - The next run goes on with an ask the person settled since the app launched (`launchedAt`) and the run ended before telling the chat, such as an app they had just connected: the chat's turn starts as it would have. One settled before the launch only leaves a note ([`drive-asks.ts`](../../packages/workspace/src/lib/chat/drive-asks.ts)).
 - After an end that cut off its run (`CUT_OFF`: a crash, or a kill from outside the app such as Force Quit or the system ending it for memory, outside the quit), each chat the facts last had at work (by `Chat.working`, so a chat waiting on a question while a task of its works counts) gets the notification its settling would have, saying it was interrupted (`notifyTurnsCutOff`): no settle comes for a turn cut off, and the run that could be asked has ended.
 
+[`host-ends.test.ts`](../../apps/studio/src/electron-main/lib/host-ends.test.ts) kills a host in a process of its own at each step of a person's send, a scheduled run and an app sign-in, and reads what the person has once the next run is up. Add a step there when one of the three gains one.
+
 ## Quit
 
 The quit stops the host stage by stage, each stage bounded by its own deadline, so a host that does not answer holds up none of what follows (`workspaceQuitStages` in [`quit-workspace.ts`](../../apps/studio/src/electron-main/lib/quit-workspace.ts)):

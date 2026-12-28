@@ -6,6 +6,7 @@ export type StubReply =
       hold?: string;
       input?: Record<string, unknown>;
       paceMs?: number;
+      said?: string;
       text?: string;
       tool?: string;
       tools?: { input?: Record<string, unknown>; tool: string }[];
@@ -33,7 +34,11 @@ export function streamOf(reply: StubReply, id?: string, callIdOf?: (index: numbe
 
 export function startModelStub(
   replies?: StubReply[],
-  options?: { paceMs?: number; scripts?: Record<string, StubReply[]> },
+  options?: {
+    paceMs?: number;
+    scripts?: Record<string, StubReply[]>;
+    sideScripts?: Record<string, StubReply[]>;
+  },
 ): Promise<ModelStub>;
 
 export function registerStub(

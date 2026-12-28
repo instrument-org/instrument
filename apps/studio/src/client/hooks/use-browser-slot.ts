@@ -62,8 +62,15 @@ export function guestClipOf(slot: Element): ClipBox | undefined {
   return seen;
 }
 
-/** Measures each slot showing its page, wherever the slot is now. */
-const slotMeasures = new Set<() => void>();
+/** Each slot showing its page: measured wherever it is now, or followed afresh from there. */
+const shownSlots = new Set<{ follow: () => void; measure: () => void }>();
+
+/** Places every page over its slot now, after a slot jumped where the observers it follows may miss it. */
+export function placeSlotsAgain() {
+  for (const { follow } of shownSlots) {
+    follow();
+  }
+}
 
 /**
  * Places every page over its slot on each frame of an animation that moves
@@ -72,7 +79,7 @@ const slotMeasures = new Set<() => void>();
  */
 export function followSlotsThrough(animation: Animation) {
   const placeAll = () => {
-    for (const measure of slotMeasures) {
+    for (const { measure } of shownSlots) {
       measure();
     }
   };
@@ -277,9 +284,10 @@ export function useBrowserSlot({
       }
     });
     observer.observe(slot);
-    slotMeasures.add(measure);
     hasSize = sizeOf();
     follow();
+    const shown = { follow, measure };
+    shownSlots.add(shown);
     const onScroll = (event: Event) => {
       if (event.target instanceof Node && event.target.contains(slot)) {
         measure();
@@ -305,7 +313,7 @@ export function useBrowserSlot({
     return () => {
       placeAgainRef.current = undefined;
       observer.disconnect();
-      slotMeasures.delete(measure);
+      shownSlots.delete(shown);
       stopWatchingPointer();
       stopFollowing();
       document.removeEventListener("scroll", onScroll, { capture: true });

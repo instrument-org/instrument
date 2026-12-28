@@ -229,7 +229,7 @@ async function barOf(window: BrowserWindow) {
 }
 
 /** The window as it stands, or a part of it in its CSS px, as an address an image can load. */
-async function pictureOf(from: BrowserWindow, part?: Bounds) {
+export async function pictureOf(from: BrowserWindow, part?: Bounds) {
   if (from.isDestroyed()) {
     return null;
   }

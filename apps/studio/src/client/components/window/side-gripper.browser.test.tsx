@@ -122,7 +122,7 @@ it("carries all of a side's tabs by its gripper, to the other side and into a gr
   expect(up()).toBe(other);
 });
 
-it("shows the sides swapped while one is held over the other, where letting go leaves them", async () => {
+it("moves the other side into the held side's place while it is held over it, where letting go leaves them", async () => {
   await renderAppWindow();
   runWindowCommand("newChat");
   await settled();
@@ -139,33 +139,33 @@ it("shows the sides swapped while one is held over the other, where letting go l
   const rightAtRest = await standsAt(right?.up);
   expect(leftAtRest[1]).not.toBe(rightAtRest[1]);
   const overLeft = middleOf("[data-group-up] [data-group-side]", 0);
+  const overRight = middleOf("[data-group-up] [data-group-side]", 1);
+  const slot = () => {
+    const rect = document
+      .querySelector("[data-side-slot]")
+      ?.getBoundingClientRect();
+    return rect && [Math.round(rect.left), Math.round(rect.width)];
+  };
 
   await holdSide(1, overLeft, { kind: "swap", side: 0 });
-  await settled();
+  // The place left for the side held is where the other one was.
+  await expect.poll(slot).toEqual([leftAtRest[0], rightAtRest[1]]);
   const leftSwapped = await standsAt(left?.up);
-  const rightSwapped = await standsAt(right?.up);
-  expect(rightSwapped).toEqual([leftAtRest[0], rightAtRest[1]]);
-  // The side held stands under the pointer, and the swap holds.
-  pointer(window, "pointermove", { x: overLeft.x + 1, y: overLeft.y });
-  await settled();
-  expect(currentDrag()?.landing).toMatchObject({ kind: "swap", side: 0 });
+  expect(leftSwapped[0]).toBeGreaterThan(leftAtRest[0] ?? NaN);
+
+  // Over its own place, the other goes back to where it was.
+  pointer(window, "pointermove", overRight);
+  await expect.poll(slot).toEqual(rightAtRest);
+  expect(await standsAt(left?.up)).toEqual(leftAtRest);
+
+  pointer(window, "pointermove", overLeft);
+  await expect.poll(slot).toEqual([leftAtRest[0], rightAtRest[1]]);
   pointer(window, "pointerup", overLeft);
   await settled();
   expect(sidesOf(split)).toEqual([right, left]);
+  expect(slot()).toBeUndefined();
   expect(await standsAt(left?.up)).toEqual(leftSwapped);
-  expect(await standsAt(right?.up)).toEqual(rightSwapped);
-
-  // Taken back over its own place, nothing is swapped.
-  const own = middleOf("[data-group-up] [data-side-gripper]", 0);
-  await holdSide(0, middleOf("[data-group-up] [data-group-side]", 1), {
-    kind: "swap",
-    side: 1,
-  });
-  pointer(window, "pointermove", { x: own.x, y: own.y + 40 });
-  await expect.poll(() => currentDrag()?.landing).toBeUndefined();
-  pointer(window, "pointerup", own);
-  await settled();
-  expect(await standsAt(right?.up)).toEqual(rightSwapped);
+  expect(await standsAt(right?.up)).toEqual([leftAtRest[0], rightAtRest[1]]);
 });
 
 it("opens a menu at a click on the gripper, which swaps the sides or moves the side to a new group", async () => {

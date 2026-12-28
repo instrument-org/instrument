@@ -10,6 +10,7 @@ import {
 } from "@/shared/window/tab-model";
 import { useWindowTabs } from "../window-tabs";
 import { pageLandingOf, type SideShows, type UnderPoint } from "./accepts";
+import { liftedSideAtom, liftSide } from "./held-side";
 import { heldKeysOf, heldTabsOf } from "./held-tabs";
 import {
   edgeAt,
@@ -50,8 +51,8 @@ const HEAD_LINE_PX = 2;
 /**
  * Where a split's side held lands: anywhere over the other side's place it
  * trades places with it, and over its own it stays put. Read from where the
- * sides are laid out, not where they are shown, since they show the trade
- * while it is held there (`useSideTrade`).
+ * sides are laid out, not where they are shown, since the other
+ * side shows in this one's place while it is held there (`useSideGlide`).
  */
 function swapLandingOf(
   held: Extract<Held, { kind: "side" }>,
@@ -75,10 +76,31 @@ function swapLandingOf(
   return side === held.side ? undefined : { group, kind: "swap", side };
 }
 
-/** Whether a group's sides show swapped, one held over the other's place. */
-export function useSidesTraded(group: string) {
+/**
+ * The side of a group lifted out of its place, held by its gripper or on its
+ * way back, and whether the other side shows in that place, this one being
+ * held over its own.
+ */
+export function useLiftedSide(
+  group: string,
+  layout: GroupLayout,
+): undefined | { isOverOther: boolean; side: 0 | 1 } {
   const landing = useAtomValue(dragAtom)?.landing;
-  return landing?.kind === "swap" && landing.group === group;
+  const lifted = useAtomValue(liftedSideAtom);
+  if (
+    lifted?.held.group !== group ||
+    lifted.tab === undefined ||
+    (lifted.phase !== "lifted" && lifted.phase !== "returning")
+  ) {
+    return undefined;
+  }
+  const side = sideIndexOf(layout, lifted.tab);
+  return side === undefined
+    ? undefined
+    : {
+        isOverOther: landing?.kind === "swap" && landing.group === group,
+        side,
+      };
 }
 
 /** The part of a rect inside another, if any. */
@@ -667,5 +689,12 @@ export function pressSideGripper(
   event: React.PointerEvent<HTMLElement>,
   { group, side }: { group: string; side: 0 | 1 },
 ) {
-  pressToHold(event, () => ({ group, kind: "side", side }));
+  const card = event.currentTarget.closest<HTMLElement>("[data-group-side]");
+  pressToHold(event, (pressedAt) => {
+    const held = { group, kind: "side", side } as const;
+    if (card) {
+      liftSide(held, card, pressedAt);
+    }
+    return held;
+  });
 }

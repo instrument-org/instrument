@@ -168,7 +168,7 @@ export type Landing =
       side: 0 | 1;
       split: boolean;
     }
-  /** The side a side held trades places with, which the sides show while it is held there (`useSidesTraded`). */
+  /** The side a side held trades places with, which shows in its place while it is held there (`useLiftedSide`). */
   | { group: string; kind: "swap"; side: 0 | 1 }
   | {
       /** Where among Favorites' rows it stands, from the top. */

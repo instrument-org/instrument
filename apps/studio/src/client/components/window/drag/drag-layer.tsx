@@ -17,6 +17,7 @@ import { useTabTitle } from "../tab-title";
 import { type TabGroup } from "../tab-groups";
 import { useWindowTabs } from "../window-tabs";
 import { ownLinkInAir } from "./content-drag";
+import { liftedSideAtom, ridesAsPicture } from "./held-side";
 import { heldTabsOf, tabsOfHeldSide } from "./held-tabs";
 import { type Rect } from "./landing";
 import { type Drag, dragAtom, dragPoint, useDragFrame } from "./session";
@@ -197,6 +198,7 @@ function AtPointer({
   projects: readonly Project[];
 }) {
   const { layoutOf } = useWindowTabs();
+  const lifted = useAtomValue(liftedSideAtom);
   const ref = useRef<HTMLDivElement>(null);
   const mode = useRef<string>(undefined);
   const gliding = useRef<number>(undefined);
@@ -212,8 +214,15 @@ function AtPointer({
   // window main shows its picture. The system's drag shows its own, so
   // under it goes only the line; this window's own link shows none
   // (`startLinkDrag`), so it rides here as a piece of the window does.
+  // A split's side rides as a picture of itself over the split
+  // (`SidePicture`), and as a chip elsewhere, once that picture is taken.
+  const isPicture =
+    held.kind === "side" &&
+    (lifted?.phase === "taking" || ridesAsPicture(lifted, landing));
   const isShown =
-    !drag.isOff && !(landing?.kind === "strip" && landing.line === undefined);
+    !isPicture &&
+    !drag.isOff &&
+    !(landing?.kind === "strip" && landing.line === undefined);
   const isOwnLink = drag.input === "native" && ownLinkInAir() !== undefined;
   const isNative = drag.input === "native" && !isOwnLink;
   const isDocked = isGroup && landing?.kind === "sidebar";

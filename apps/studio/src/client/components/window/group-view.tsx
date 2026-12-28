@@ -100,8 +100,8 @@ import { TabRowControl } from "./tab-location-row";
 import {
   pressSideGripper,
   pressSideTab,
+  useLiftedSide,
   useSidePagesTarget,
-  useSidesTraded,
   useSideStrip,
   useStripLandsHere,
   useStripTarget,
@@ -111,7 +111,7 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { ShellContext, useShell } from "./shell-context";
 import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
-import { useSideTrade } from "./use-side-trade";
+import { useSideGlide } from "./use-side-glide";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
@@ -478,19 +478,29 @@ function GroupSides({
     const left = leftWidthAt(share, room);
     return at === 0 ? left : room - left;
   };
-  // One side held over the other shows them swapped, where letting go puts
+  // A side held by its gripper is out of its place, and the other shows in
+  // that place while it is held over the other's own, as letting go leaves
   // them.
-  const isTraded = useSidesTraded(group) && hasGutter;
-  const farLeft = {
-    own: widthAt(0) + WINDOW_CARD_GAP,
-    traded: widthAt(1) + WINDOW_CARD_GAP,
-  };
-  useSideTrade({
-    isTraded,
-    keys: isUp && hasGutter ? motionSides.keys : [],
-    lefts: { own: [0, farLeft.own], traded: [farLeft.traded, 0] },
-    onTop: layout.focused,
+  const liftedSide = useLiftedSide(group, layout);
+  const lifted = isUp && hasGutter ? liftedSide : undefined;
+  const isTraded = lifted?.isOverOther === true;
+  /** Where a side stands in the row, from its left, as laid out or traded with the other. */
+  const leftOf = (at: 0 | 1, traded: boolean) =>
+    (at === 0) === traded ? widthAt(at === 0 ? 1 : 0) + WINDOW_CARD_GAP : 0;
+  const staying = lifted && (lifted.side === 0 ? 1 : 0);
+  const stayingKey =
+    staying === undefined ? undefined : motionSides.keys[staying];
+  useSideGlide({
     row: rowRef,
+    stays:
+      staying === undefined || stayingKey === undefined
+        ? undefined
+        : {
+            at: staying,
+            key: stayingKey,
+            laidOutAt: leftOf(staying, false),
+            showsAt: leftOf(staying, isTraded),
+          },
   });
   // The sides as drawn, in their places, with a side closing still in its
   // place as it shrinks away.
@@ -784,8 +794,20 @@ function GroupSides({
       data-guest-clip=""
       ref={scrollerRef}
     >
+      {lifted && (
+        // The place left for the side held, where letting go puts it.
+        <div
+          className="absolute inset-y-0.5 ml-0.5 rounded-pane bg-foreground/[0.03]"
+          data-side-slot=""
+          style={{
+            left: leftOf(lifted.side, isTraded),
+            width: widthAt(lifted.side),
+          }}
+        />
+      )}
       <div
-        className="flex h-full"
+        // Over the slot, which the other side glides across.
+        className={cn("flex h-full", lifted && "relative")}
         data-group-sides=""
         ref={rowRef}
         style={{
@@ -843,12 +865,12 @@ function GroupSides({
               }}
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
-              tradedBy={
-                isTraded
-                  ? each.at === 0
-                    ? farLeft.traded
-                    : -farLeft.own
-                  : undefined
+              translate={
+                each.at === lifted?.side
+                  ? OUT_OF_SIGHT
+                  : isTraded
+                    ? `${leftOf(each.at, true) - leftOf(each.at, false)}px`
+                    : undefined
               }
             >
               {each.leaving || each.side === undefined ? (
@@ -977,6 +999,9 @@ function GroupSides({
   );
 }
 
+/** A side held by its gripper, moved off the row's left, where the row cuts it and its page and scrolls no further. */
+const OUT_OF_SIGHT = "-200vw";
+
 /** A side's card fills its place, one object so the card is handed the same one each time. */
 const SIDE_FILLS_PLACE: CSSProperties = { flex: "1 1 0px" };
 
@@ -1034,7 +1059,7 @@ function SideMotion({
   onEnd,
   opensFrom,
   to,
-  tradedBy,
+  translate,
 }: {
   /** Its place at a width in px, as CSS, or the place beside one taking the rest (`SIDE_PLACE_FIXED`). */
   fixedPlace: { basis: string } | "rest" | undefined;
@@ -1050,8 +1075,8 @@ function SideMotion({
   /** The end of the row the side opens from and closes into. */
   opensFrom: "end" | "start";
   to: SidePlace;
-  /** How far it stands from its place while shown in the other side's, in px. */
-  tradedBy: number | undefined;
+  /** How far it shows from its place, as CSS, while a side is held. */
+  translate: string | undefined;
 }) {
   // A side opening is drawn where it lands, so no animation ends its move:
   // it lands the frame after.
@@ -1086,7 +1111,7 @@ function SideMotion({
         ...(fixedPlace === undefined || fixedPlace === "rest"
           ? {}
           : { "--fixed-basis": fixedPlace.basis }),
-        ...(tradedBy === undefined ? {} : { translate: `${tradedBy}px` }),
+        ...(translate === undefined ? {} : { translate }),
         minWidth:
           isMoving || glides
             ? 0

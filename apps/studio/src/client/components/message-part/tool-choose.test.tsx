@@ -364,6 +364,17 @@ describe("QuestionCard with one question", () => {
     fireEvent.click(screen.getByRole("button", { name }));
     expect(onAnswer).toHaveBeenCalledWith({ replies: [{ skipped: true }] });
   });
+
+  it("closes without sending the words typed", () => {
+    const onAnswer = open();
+    fireEvent.change(screen.getByLabelText("Your own answer"), {
+      target: { value: "Svelte" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
+      replies: [{ skipped: true }],
+    });
+  });
 });
 
 describe("QuestionCard with several questions", () => {
@@ -451,17 +462,16 @@ describe("QuestionCard with several questions", () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
-  it("closes with every question not answered yet skipped", () => {
-    const { onAnswer } = open();
+  it("closes with every question skipped, one answered earlier and one ticked included", () => {
+    const { onAnswer, onShow } = open();
     fireEvent.click(screen.getByRole("radio", { name: /25 agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(onShow()).toBe("Which competitors?");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Zendesk" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
-    expect(onAnswer).toHaveBeenCalledWith({
-      replies: [
-        { picked: ["25 agents"] },
-        { skipped: true },
-        { skipped: true },
-      ],
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({
+      replies: [{ skipped: true }, { skipped: true }, { skipped: true }],
     });
   });
 });

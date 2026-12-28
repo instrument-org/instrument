@@ -129,7 +129,7 @@ function isSettled(draft: Draft) {
  *
  * While `open`, it shows one question at a time under a header with the
  * question, where it is among several ("2 of 4") with a way back and
- * forward, and a close that skips every question not answered yet. A click
+ * forward, and a close that skips every question, answered or not. A click
  * on a choice of a question of one answer is that answer: the card moves on
  * to the next question still waiting, or sends once none is. A question of
  * several answers counts its picks and moves on with its button. Every
@@ -314,17 +314,12 @@ export function QuestionCard({
       onAnswer({ replies: next.map(replyOf) });
     }
   };
-  /** Skips every question not answered yet, sending the answers given. */
+  /** Skips every question: whatever was picked or typed is never sent. */
   const close = () => {
     if (isHolding) {
       return;
     }
-    onAnswer({
-      replies: questions.map((_, index) => {
-        const draft = draftAt(index);
-        return replyOf(hasReply(draft) ? draft : { ...draft, skipped: true });
-      }),
-    });
+    onAnswer({ replies: questions.map(() => ({ skipped: true })) });
   };
 
   const pick = (label: string) => {

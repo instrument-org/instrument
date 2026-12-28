@@ -245,8 +245,13 @@ export function HoldMarks({
             align="end"
             className="w-64 p-1"
             maxHeight="20rem"
+            // The list itself, with no ring on its first file. Left on nothing,
+            // the keyboard would go to the page or composer behind.
             onOpenAutoFocus={(event) => {
               event.preventDefault();
+              if (event.currentTarget instanceof HTMLElement) {
+                event.currentTarget.focus({ preventScroll: true });
+              }
             }}
           >
             <div className="flex max-h-full flex-col overflow-y-auto scroll-fade-y">

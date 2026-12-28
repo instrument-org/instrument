@@ -33,6 +33,7 @@ import {
   tellWindowKeyboardLeft,
 } from "@/client/lib/keyboard-loan";
 import {
+  dialogInFront,
   isOnSideWithoutKeyboard,
   isShown,
   keyboardSide,
@@ -166,9 +167,17 @@ export function focusHomeIn(part: HTMLElement) {
 /**
  * Puts the keyboard in a home, by its own way or at its target, and takes
  * any caret left elsewhere away. Whether the home had anything to take it,
- * and it was taken.
+ * and it was taken. A home behind an open dialog takes nothing, and a
+ * keyboard on nothing goes to the dialog.
  */
 function putKeyboardIn(home: HTMLElement): boolean {
+  const dialog = dialogInFront();
+  if (dialog && !dialog.contains(home)) {
+    if (isKeyboardNowhere()) {
+      focusQuietly(dialog);
+    }
+    return false;
+  }
   const way = homeFocus.get(home);
   const target = way ? null : targetIn(home);
   if (!way && !target) {

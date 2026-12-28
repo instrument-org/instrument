@@ -11,6 +11,7 @@ import {
   tellWindowKeyboardLeft,
 } from "@/client/lib/keyboard-loan";
 import {
+  dialogInFront,
   isPageOnSideWithoutKeyboard,
   keyboardSide,
   pageOfSide,
@@ -180,8 +181,8 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   const lapses = keyboardHeirs.get(targetId);
   keyboardSends.delete(targetId);
   keyboardHeirs.delete(targetId);
-  // A page on the side without the keyboard never takes it.
-  if (isPageOnSideWithoutKeyboard(targetId)) {
+  // A page on the side without the keyboard, or behind a dialog, never takes it.
+  if (isPageOnSideWithoutKeyboard(targetId) || dialogInFront() !== null) {
     return;
   }
   if (sent !== undefined && Date.now() <= sent) {

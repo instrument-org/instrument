@@ -17,7 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/client/components/ui/select";
+import { HoldMarks } from "@/client/components/window/hold-marks";
 import { renderInBrowser } from "@/tests/render-browser";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -114,13 +116,37 @@ it.each([
       </Select>
     ),
   },
+  {
+    name: "a chat's files past the ones that fit",
+    open: () => document.querySelector('[data-slot="popover-content"]'),
+    overlay: (
+      <HoldMarks
+        appsBySlug={new Map()}
+        chatId={ChatIdSchema.parse("garden-plan")}
+        holds={{
+          apps: [],
+          files: [
+            "a.md",
+            "b.csv",
+            "c.pdf",
+            "d.png",
+            "e.html",
+            "f.txt",
+            "g.docx",
+          ],
+          sites: [],
+        }}
+        namedFiles
+      />
+    ),
+  },
 ])("leaves $name open with the keyboard in it", async ({ open, overlay }) => {
   await renderInBrowser(<Screen>{overlay}</Screen>);
   document.querySelector<HTMLElement>('[role="option"]')?.focus();
   const trigger =
     document.querySelector<HTMLElement>('[aria-label="Open"]') ??
-    [...document.querySelectorAll<HTMLElement>("button")].find(
-      (button) => button.textContent === "Open",
+    [...document.querySelectorAll<HTMLElement>("button")].find((button) =>
+      /^(Open|\+\d+)$/.test(button.textContent),
     );
   if (!trigger) {
     throw new Error("fixture missing");

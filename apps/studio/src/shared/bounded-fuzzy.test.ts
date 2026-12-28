@@ -8,6 +8,12 @@ function matches(haystack: string[], needle: string) {
   return fuzzy.filter(haystack, needle) ?? [];
 }
 
+/**
+ * With no bound on the terms, a search timed here runs past ten seconds;
+ * with it, about 20 ms, or 100 on a busy CI runner.
+ */
+const AT_ONCE_MS = 1000;
+
 describe("boundedFuzzy", () => {
   it("answers a pasted path against a page at a sibling path at once", () => {
     const pasted =
@@ -16,14 +22,14 @@ describe("boundedFuzzy", () => {
       "file:///private/tmp/claude-501/-Users-mac-user-code-instrument-instrument/81958524-3483-444d-8e0e-15d7926e6b62/scratchpad/report.html";
     const started = performance.now();
     expect(matches([sibling, `${pasted}notes.md`], pasted)).toEqual([1]);
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(performance.now() - started).toBeLessThan(AT_ONCE_MS);
   });
 
   it("answers many short terms against a long entry at once", () => {
     const started = performance.now();
     expect(matches(["a".repeat(300)], `${"a ".repeat(12)}z`)).toEqual([]);
     expect(matches(["a".repeat(300)], "a a z")).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(performance.now() - started).toBeLessThan(AT_ONCE_MS);
   });
 
   it.each([

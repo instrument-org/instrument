@@ -9,6 +9,11 @@ vi.mock("electron", () => ({
   app: { getPath: () => dir.window, getVersion: () => "1" },
   screen: {},
 }));
+// The log's file is written a beat later, in that folder as it is removed.
+vi.mock("@/electron-main/lib/electron-logger", () => {
+  const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+  return { createScopedLogger: () => logger, logger };
+});
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceWindowDir: () => dir.window,
 }));

@@ -395,8 +395,8 @@ it("follows the pointer only once it rests on a choice, and the keyboard at once
     .element()
     .focus();
   await expect
-    .poll(() => shown().querySelector("[data-restated]")?.textContent)
-    .toBe("A short write-up with the numbers in it");
+    .poll(() => shown().textContent)
+    .toBe("3One-page summaryA short write-up with the numbers in it");
 });
 
 it("starts a detail's code unwrapped, so its indentation reads as written", async () => {
@@ -435,16 +435,22 @@ it("drops a choice the pointer only crosses before it rests", async () => {
 });
 
 it.each([800, 420])(
-  "stands the detail against the choice on show in a card %i px wide",
+  "sets a detail's name level with the first choice's label, at the panel's top, in a card %i px wide",
   async (width) => {
-    const { area, screen } = await renderDetail(width);
-    const row = screen
-      .getByRole("radio", { name: /Table/ })
-      .element()
-      .getBoundingClientRect();
-    const detail = area().getBoundingClientRect();
-    expect(detail.left).toBeCloseTo(row.right, 0);
-    expect(detail.top).toBeCloseTo(row.top, 0);
+    const { area, screen, shown } = await renderDetail(width);
+    const row = screen.getByRole("radio", { name: /Table/ }).element();
+    expect(area().getBoundingClientRect().top).toBeCloseTo(
+      row.getBoundingClientRect().top,
+      0,
+    );
+    const middleOfName = (within: Element) => {
+      const named = [...within.querySelectorAll("span")].find(
+        (each) => each.textContent === "Table",
+      )!;
+      const box = named.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    expect(middleOfName(shown())).toBeCloseTo(middleOfName(row), 0);
   },
 );
 
@@ -461,32 +467,6 @@ it("leaves the same room at both sides of a card's choices and detail", async ()
     row.left - card.left,
     0,
   );
-});
-
-it("sets a detail's first line level with the first choice's label", async () => {
-  const { screen, shown } = await renderDetail(800);
-  const middle = (element: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const box = range.getBoundingClientRect();
-    return box.top + box.height / 2;
-  };
-  const label = middle(screen.getByText("Table", { exact: true }).element());
-  await expect.poll(() => shown().querySelector("th")).not.toBeNull();
-  expect(Math.abs(middle(shown().querySelector("th")!) - label)).toBeLessThan(
-    1,
-  );
-
-  screen
-    .getByRole("radio", { name: /One-page summary/ })
-    .element()
-    .focus();
-  await expect
-    .poll(() => shown().querySelector("[data-restated]"))
-    .not.toBeNull();
-  expect(
-    Math.abs(middle(shown().querySelector("[data-restated]")!) - label),
-  ).toBeLessThan(1);
 });
 
 it("keeps a narrow chat's detail the same height with the pointer on it", async () => {

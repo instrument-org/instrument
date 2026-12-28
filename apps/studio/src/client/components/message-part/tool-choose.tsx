@@ -458,7 +458,7 @@ export function QuestionCard({
 
   return (
     <ChatBox
-      className="group/question relative @container/question short:py-2"
+      className="group/question @container/question relative short:py-2"
       data-pointer-resting={isPointerResting || undefined}
       data-showing-pick={isShowingPick || undefined}
       isWide={isWide}
@@ -667,9 +667,9 @@ function ReviewRow({
 /**
  * One question while the card is open: its choices and a row for the
  * person's own words, and, when any choice carries detail, the area that
- * shows it beside them. The choice on show runs into that area in one shade,
- * so the area reads as that choice's, and the pointer reaches it straight
- * across without crossing another choice.
+ * shows it beside them, headed by the number and name of the choice on show,
+ * whose row has the area's shade. No other row has one, so a picked choice
+ * shows by its number and its mark alone.
  */
 function QuestionStep({
   dictation,
@@ -718,7 +718,6 @@ function QuestionStep({
             aria-description={hasDetail ? choice.description : undefined}
             className={cn(
               rowClassName(isSelected),
-              hasDetail && "rounded-r-none",
               hasDetail && isSelected && "bg-transparent",
               isShown &&
                 "bg-(--question-shade) text-foreground hover:bg-(--question-shade) focus-visible:bg-(--question-shade)",
@@ -832,11 +831,12 @@ function QuestionStep({
     return choices;
   }
   return (
-    <div className="question-beside flex" ref={besideRef}>
+    <div className="question-beside flex gap-2.5" ref={besideRef}>
       <div className="w-[43%] shrink-0 @2xl/question:w-[46%]">{choices}</div>
       <DetailArea
         choices={question.choices}
         isCut={isCut}
+        picked={draft.picked}
         shown={shownChoice}
       />
     </div>
@@ -884,10 +884,10 @@ function useIsCut(shown: number) {
 }
 
 /**
- * What the choice on show means: its description, where the card is too
- * narrow for one under each choice, and its detail as Markdown, scrolling
- * under it. A choice with no detail has its description alone, or its label
- * without one, so the area never stands empty.
+ * What the choice on show means: its number and name, its description, where
+ * the card is too narrow for one under each choice, and its detail as
+ * Markdown, scrolling under them. A choice with no detail has its description
+ * at every width.
  *
  * With more than fits (`isCut`), a button in its corner opens the whole of it
  * in Quick Look, and so does a press anywhere on the area that isn't on a
@@ -902,10 +902,13 @@ function useIsCut(shown: number) {
 function DetailArea({
   choices,
   isCut,
+  picked,
   shown,
 }: {
   choices: Choice[];
   isCut: boolean;
+  /** The labels of the choices picked. */
+  picked: string[];
   shown: Choice;
 }) {
   const lookId = useId();
@@ -920,7 +923,6 @@ function DetailArea({
     <div
       className={cn(
         "question-detail relative -mr-1.5 min-h-16 min-w-0 flex-1 rounded-lg bg-(--question-shade)",
-        shown === choices[0] && "rounded-tl-none",
         isCut && "cursor-pointer",
       )}
       data-detail=""
@@ -942,12 +944,21 @@ function DetailArea({
       >
         {choices.map((each, index) => (
           <div className="flex flex-col" key={index}>
-            <DetailContent choice={each} />
+            <DetailContent
+              choice={each}
+              isPicked={picked.includes(each.label)}
+              number={index + 1}
+            />
           </div>
         ))}
       </div>
       <div className="absolute inset-0 flex flex-col" data-detail-shown="">
-        <DetailContent choice={shown} key={choices.indexOf(shown)} />
+        <DetailContent
+          choice={shown}
+          isPicked={picked.includes(shown.label)}
+          key={choices.indexOf(shown)}
+          number={choices.indexOf(shown) + 1}
+        />
       </div>
       {isCut ? (
         <Button
@@ -976,47 +987,51 @@ function DetailArea({
 }
 
 /**
- * A choice's description over its detail. The description's line ends clear
- * of the corner the open button stands in, and a detail with no such line
- * over it keeps clear of it itself. The first line is level with the first
- * choice's label.
+ * A choice's number and name over its description and detail. The name is
+ * level with the first choice's label, and its line ends clear of the corner
+ * the open button stands in.
  */
-function DetailContent({ choice }: { choice: Choice }) {
-  if (!choice.detail) {
-    return (
-      <p
-        className="overflow-y-auto scroll-fade-y pt-1.75 pr-8 pb-2 pl-3 text-xs leading-4.5 text-muted-foreground"
-        data-may-cut=""
-        data-restated=""
-      >
-        {choice.description ?? choice.label}
-      </p>
-    );
-  }
+function DetailContent({
+  choice,
+  isPicked,
+  number,
+}: {
+  choice: Choice;
+  isPicked: boolean;
+  number: number;
+}) {
   return (
     <>
+      <div className="flex shrink-0 items-start gap-2 pt-1.5 pr-8 pb-1 pl-3 text-[13px] leading-5 font-medium">
+        <NumberKey isPicked={isPicked}>{number}</NumberKey>
+        <span className="min-w-0 truncate">{choice.label}</span>
+      </div>
       {choice.description ? (
         <p
-          className="mt-1.75 mr-8 mb-1 ml-3 line-clamp-2 shrink-0 text-xs leading-4.5 text-muted-foreground @2xl/question:hidden"
+          className={cn(
+            "px-3 text-xs leading-4.5 text-muted-foreground",
+            choice.detail
+              ? "mb-1 line-clamp-2 shrink-0 @2xl/question:hidden"
+              : "overflow-y-auto scroll-fade-y pb-2",
+          )}
           data-may-cut=""
         >
           {choice.description}
         </p>
       ) : null}
-      <div
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto scroll-fade-y pb-2 pl-3 @2xl/question:pt-1.5 @2xl/question:pr-8",
-          choice.description ? "pr-3" : "pt-1.5 pr-8",
-        )}
-        data-may-cut=""
-      >
-        <CodeBlockWrapContext value={false}>
-          <SessionMarkdown
-            className="text-[13px] leading-5"
-            markdown={choice.detail}
-          />
-        </CodeBlockWrapContext>
-      </div>
+      {choice.detail ? (
+        <div
+          className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-3 pb-2"
+          data-may-cut=""
+        >
+          <CodeBlockWrapContext value={false}>
+            <SessionMarkdown
+              className="text-[13px] leading-5"
+              markdown={choice.detail}
+            />
+          </CodeBlockWrapContext>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -1036,7 +1051,7 @@ function ChoiceList({
   role,
 }: {
   children: ReactNode;
-  /** Whether the rows end at the detail area, which the one on show runs into. */
+  /** Whether the rows end short of the detail area rather than at the card's edge. */
   isBesideDetail: boolean;
   role: "group" | "radiogroup";
 }) {

@@ -558,17 +558,18 @@ describe("QuestionCard detail", () => {
     expect(container.querySelector("[data-detail]")).toBeNull();
   });
 
-  it("shows the first choice's detail, then the one the keyboard moves to, with the description of a choice that has none", () => {
+  it("shows the first choice's name and detail, then those of the one the keyboard moves to, with the description of a choice that has none", () => {
     const { container } = renderWithProviders(
       <QuestionCard onAnswer={vi.fn()} questions={LAYOUT} status="open" />,
     );
     const area = () => container.querySelector("[data-detail-shown]");
     expect(area()?.querySelector("table")).not.toBeNull();
+    expect(area()?.textContent).toMatch(/^1Table/);
 
     fireEvent.focus(screen.getByRole("radio", { name: /One-page summary/ }));
     expect(area()?.querySelector("table")).toBeNull();
-    expect(area()?.querySelector("[data-restated]")?.textContent).toBe(
-      "A short write-up with the numbers in it",
+    expect(area()?.textContent).toBe(
+      "2One-page summaryA short write-up with the numbers in it",
     );
   });
 });

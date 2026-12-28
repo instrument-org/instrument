@@ -251,6 +251,14 @@ jobs:
           sudo apt-get install -y xvfb
           Xvfb :99 -screen 0 1024x768x24 > /dev/null 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      # The app runs a chat's native commands only inside bubblewrap on Linux,
+      # which its `.deb` depends on and opens AppArmor's rule for. Not every
+      # runner's Ubuntu has it, and the build smoke tested here isn't installed.
+      - if: runner.os == 'Linux'
+        name: Let bubblewrap make its sandbox
+        run: |
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - if: runner.os == 'Linux'
         name: Start a keyring
         # A person's desktop has one, and without it the app saves no provider's

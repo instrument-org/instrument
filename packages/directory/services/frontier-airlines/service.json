@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.flyfrontier.com",
+  "signIn": "https://booking.flyfrontier.com/FrontierMiles/Profile",
   "category": "travel",
   "aliases": ["frontier"],
   "tier": "listed",

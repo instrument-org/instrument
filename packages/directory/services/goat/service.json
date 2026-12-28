@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.goat.com",
+  "signIn": "https://www.goat.com/login",
   "category": "shopping",
   "tier": "listed",
   "examples": [

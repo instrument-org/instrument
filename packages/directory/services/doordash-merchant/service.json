@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://merchant-portal.doordash.com",
+  "signIn": "https://merchants.doordash.com/en-us/login",
   "category": "stores",
   "aliases": ["doordash merchant", "doordash for merchants"],
   "tier": "listed",

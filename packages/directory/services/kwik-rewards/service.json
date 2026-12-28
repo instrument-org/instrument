@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.kwikrewards.com",
+  "signIn": "https://www.kwikrewards.com/kwik-rewards/login",
   "category": "food",
   "aliases": ["kwik trip", "kwik star"],
   "tier": "listed",

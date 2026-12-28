@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.safeway.com",
+  "signIn": "https://www.safeway.com/account/sign-in.html",
   "category": "food",
   "tier": "listed",
   "rank": 16,

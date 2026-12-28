@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://archive.org",
+  "signIn": "https://archive.org/login",
   "category": "entertainment",
   "aliases": ["archive", "wayback machine"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.audible.com",
+  "signIn": "https://www.audible.com/library/titles",
   "category": "entertainment",
   "tier": "listed",
   "rank": 189,

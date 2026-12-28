@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.flightaware.com",
+  "signIn": "https://www.flightaware.com/account/login/",
   "category": "travel",
   "tier": "listed",
   "rank": 51,

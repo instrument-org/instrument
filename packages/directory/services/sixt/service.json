@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sixt.com",
+  "signIn": "https://www.sixt.com/account/",
   "category": "travel",
   "tier": "listed",
   "examples": [

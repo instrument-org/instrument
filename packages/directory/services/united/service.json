@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.united.com",
+  "signIn": "https://www.united.com/en/us/united-mileageplus-signin/",
   "category": "travel",
   "aliases": ["united", "mileageplus"],
   "tier": "listed",

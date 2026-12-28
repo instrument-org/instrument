@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.barclaysus.com",
+  "signIn": "https://cards.barclaycardus.com/",
   "category": "money",
   "aliases": ["barclaycard"],
   "tier": "listed",

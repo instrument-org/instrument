@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.fubo.tv",
+  "signIn": "https://www.fubo.tv/signin",
   "category": "entertainment",
   "aliases": ["fubo", "fubotv"],
   "tier": "listed",

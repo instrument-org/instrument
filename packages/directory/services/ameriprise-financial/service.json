@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ameriprise.com",
+  "signIn": "https://www.ameriprise.com/client-login",
   "category": "money",
   "aliases": ["ameriprise"],
   "tier": "listed",

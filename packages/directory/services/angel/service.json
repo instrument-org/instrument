@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.angel.com",
+  "signIn": "https://www.angel.com/account",
   "category": "entertainment",
   "aliases": ["angel studios", "angel guild"],
   "tier": "listed",

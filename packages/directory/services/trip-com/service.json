@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.trip.com",
+  "signIn": "https://us.trip.com/account/signin",
   "category": "travel",
   "aliases": ["trip.com", "ctrip"],
   "tier": "listed",

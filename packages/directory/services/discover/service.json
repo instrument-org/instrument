@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.discover.com",
+  "signIn": "https://www.discover.com/login/",
   "category": "money",
   "tier": "listed",
   "rank": 37,

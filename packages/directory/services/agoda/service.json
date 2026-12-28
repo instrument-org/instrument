@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.agoda.com",
+  "signIn": "https://www.agoda.com/account/signin.html",
   "category": "travel",
   "tier": "listed",
   "rank": 34,

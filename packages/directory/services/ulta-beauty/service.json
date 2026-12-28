@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ulta.com",
+  "signIn": "https://www.ulta.com/account/rewards",
   "category": "shopping",
   "aliases": ["ulta"],
   "tier": "listed",

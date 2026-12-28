@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.transunion.com",
+  "signIn": "https://members.transunion.com/login",
   "category": "money",
   "aliases": ["trans union"],
   "tier": "listed",

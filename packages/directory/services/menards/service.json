@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.menards.com",
+  "signIn": "https://www.menards.com/main/login.html",
   "category": "shopping",
   "tier": "listed",
   "rank": 25,

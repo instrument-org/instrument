@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.petsmart.com",
+  "signIn": "https://www.petsmart.com/account/",
   "category": "shopping",
   "tier": "listed",
   "rank": 39,

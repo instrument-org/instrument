@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.iq.com",
+  "signIn": "https://www.iq.com/login",
   "category": "entertainment",
   "aliases": ["iqiyi"],
   "tier": "listed",

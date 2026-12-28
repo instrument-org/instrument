@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hoopladigital.com",
+  "signIn": "https://www.hoopladigital.com/login",
   "category": "entertainment",
   "aliases": ["hoopla digital"],
   "tier": "listed",

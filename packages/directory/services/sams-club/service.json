@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.samsclub.com",
+  "signIn": "https://www.samsclub.com/login",
   "category": "shopping",
   "aliases": ["sams", "sam's"],
   "tier": "listed",

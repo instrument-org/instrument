@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://tasks.google.com/",
+  "signIn": "https://tasks.google.com/tasks/",
   "category": "tasks",
   "family": "google",
   "tier": "listed",

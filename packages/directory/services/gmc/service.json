@@ -8,12 +8,13 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.gmc.com",
+  "signIn": "https://www.gmc.com/myaccount/overview",
   "category": "cars",
   "tier": "listed",
   "rank": 21,
   "examples": [
     "What vehicles do I own?",
-    "When is my next service due?",
+    "When was my last service?",
     "Do I have any open recalls?"
   ]
 }

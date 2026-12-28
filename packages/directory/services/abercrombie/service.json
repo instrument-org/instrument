@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.abercrombie.com",
+  "signIn": "https://www.abercrombie.com/shop/UserAccountView",
   "category": "shopping",
   "aliases": ["abercrombie", "a&f"],
   "tier": "listed",

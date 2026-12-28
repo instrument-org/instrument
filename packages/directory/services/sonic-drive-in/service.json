@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sonicdrivein.com",
+  "signIn": "https://www.sonicdrivein.com/create-account/?signin=true",
   "category": "food",
   "aliases": ["sonic"],
   "tier": "listed",

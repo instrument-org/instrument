@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://luma.com",
+  "signIn": "https://luma.com/signin",
   "category": "life",
   "aliases": ["lu.ma"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hp.com",
+  "signIn": "https://account.hp.com/us/en/devices",
   "category": "shopping",
   "tier": "listed",
   "rank": 30,

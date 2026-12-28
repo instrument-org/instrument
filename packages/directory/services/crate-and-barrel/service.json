@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.crateandbarrel.com",
+  "signIn": "https://www.crateandbarrel.com/account/login",
   "category": "shopping",
   "aliases": ["crate and barrel"],
   "tier": "listed",

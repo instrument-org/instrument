@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.rocketmortgage.com",
+  "signIn": "https://dashboard.rocketmortgage.com/",
   "category": "money",
   "tier": "listed",
   "rank": 75,

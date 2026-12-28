@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://gamebanana.com",
+  "signIn": "https://gamebanana.com/members/account/login",
   "category": "games",
   "tier": "listed",
   "rank": 27,

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://flow.google.com/",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https://flow.google.com/",
   "category": "design",
   "family": "google",
   "tier": "listed",

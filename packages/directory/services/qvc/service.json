@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.qvc.com",
+  "signIn": "https://www.qvc.com/myaccount/my-account.html",
   "category": "shopping",
   "tier": "listed",
   "rank": 94,

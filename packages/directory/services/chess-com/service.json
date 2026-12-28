@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.chess.com",
+  "signIn": "https://www.chess.com/login",
   "category": "games",
   "aliases": ["chesscom"],
   "tier": "listed",

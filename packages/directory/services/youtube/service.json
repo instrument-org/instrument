@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.youtube.com",
+  "signIn": "https://www.youtube.com/account",
   "category": "entertainment",
   "family": "google",
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.popeyes.com/",
+  "signIn": "https://www.popeyes.com/signin",
   "category": "food",
   "tier": "listed",
   "rank": 24,

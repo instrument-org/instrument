@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hilton.com",
+  "signIn": "https://www.hilton.com/en/hilton-honors/login/",
   "category": "travel",
   "aliases": ["hilton honors"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://tv.apple.com",
+  "signIn": "https://tv.apple.com/login",
   "category": "entertainment",
   "aliases": ["apple tv+", "apple tv plus"],
   "tier": "listed",

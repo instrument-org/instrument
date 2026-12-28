@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.citizensbank.com",
+  "signIn": "https://www.citizensbankonline.com/olb-root/login",
   "category": "money",
   "aliases": ["citizens"],
   "tier": "listed",

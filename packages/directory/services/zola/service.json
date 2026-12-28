@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.zola.com",
+  "signIn": "https://www.zola.com/account/login",
   "category": "life",
   "tier": "listed",
   "rank": 19,

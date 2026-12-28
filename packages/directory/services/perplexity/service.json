@@ -13,6 +13,7 @@
   "interfaces": [],
   "macBundleIds": ["ai.perplexity.macv3"],
   "home": "https://www.perplexity.ai",
+  "signIn": "https://www.perplexity.ai/library",
   "category": "ai",
   "aliases": ["pplx"],
   "tier": "listed",

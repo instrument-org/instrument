@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sephora.com",
+  "signIn": "https://www.sephora.com/profile/MyAccount",
   "category": "shopping",
   "aliases": ["beauty insider"],
   "tier": "listed",

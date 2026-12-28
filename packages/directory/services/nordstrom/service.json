@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nordstrom.com",
+  "signIn": "https://www.nordstrom.com/signin",
   "category": "shopping",
   "aliases": ["nordy club"],
   "tier": "listed",

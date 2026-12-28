@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://spothero.com",
+  "signIn": "https://spothero.com/login",
   "category": "home",
   "tier": "listed",
   "rank": 37,

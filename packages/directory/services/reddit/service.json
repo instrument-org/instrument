@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.reddit.com/",
+  "signIn": "https://www.reddit.com/login/",
   "category": "social",
   "aliases": ["subreddit"],
   "tier": "listed",

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.publix.com",
+  "signIn": "https://www.publix.com/login",
   "category": "food",
   "tier": "listed",
   "rank": 15,

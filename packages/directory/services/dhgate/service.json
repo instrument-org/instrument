@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.dhgate.com",
+  "signIn": "https://www.dhgate.com/signin",
   "category": "shopping",
   "tier": "listed",
   "examples": [

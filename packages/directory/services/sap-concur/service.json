@@ -9,6 +9,7 @@
   "description": "SAP Concur is the expense and travel service many employers use. A signed-in employee has their expense reports and their status, receipts, company card charges, and trips booked through Concur Travel. Reached on the web: the user signs in to concursolutions.com in Instrument's browser.",
   "domain": "concursolutions.com",
   "home": "https://www.concursolutions.com",
+  "signIn": "https://www.concursolutions.com/nui/signin",
   "category": "money",
   "aliases": ["concur"],
   "examples": [

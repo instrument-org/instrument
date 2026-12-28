@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.hellofresh.com",
+  "signIn": "https://www.hellofresh.com/login",
   "category": "food",
   "tier": "listed",
   "rank": 21,

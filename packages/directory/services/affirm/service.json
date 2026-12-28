@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.affirm.com",
+  "signIn": "https://www.affirm.com/user/signin",
   "category": "money",
   "tier": "listed",
   "rank": 44,

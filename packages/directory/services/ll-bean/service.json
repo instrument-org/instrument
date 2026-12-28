@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.llbean.com",
+  "signIn": "https://www.llbean.com/webapp/wcs/stores/servlet/LogonForm?storeId=1&catalogId=1&langId=-1&nav=gn-hp",
   "category": "shopping",
   "aliases": ["llbean", "ll bean"],
   "tier": "listed",

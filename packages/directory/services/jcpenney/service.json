@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.jcpenney.com",
+  "signIn": "https://www.jcpenney.com/account/dashboard",
   "category": "shopping",
   "aliases": ["jc penney", "jcp"],
   "tier": "listed",

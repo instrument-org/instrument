@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://vix.com",
+  "signIn": "https://vix.com/es-es/iniciar-sesion",
   "category": "entertainment",
   "tier": "listed",
   "examples": ["Which ViX plan am I on?", "When does ViX Premium renew?"]

@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.espn.com",
+  "signIn": "https://www.espn.com/login",
   "category": "entertainment",
   "tier": "listed",
   "rank": 35,

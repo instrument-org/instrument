@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://lichess.org",
+  "signIn": "https://lichess.org/login",
   "category": "games",
   "aliases": ["lichess.org"],
   "tier": "listed",

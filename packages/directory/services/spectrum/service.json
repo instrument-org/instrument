@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.spectrum.net",
+  "signIn": "https://www.spectrum.net/account-summary",
   "category": "home",
   "aliases": ["charter spectrum", "spectrum internet"],
   "tier": "listed",

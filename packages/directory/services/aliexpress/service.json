@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.aliexpress.com",
+  "signIn": "https://www.aliexpress.com/p/order/index.html",
   "category": "shopping",
   "tier": "listed",
   "rank": 21,

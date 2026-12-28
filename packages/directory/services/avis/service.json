@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.avis.com",
+  "signIn": "https://www.avis.com/en/avis-preferred/login",
   "category": "travel",
   "aliases": ["avis rent a car", "avis preferred"],
   "tier": "listed",

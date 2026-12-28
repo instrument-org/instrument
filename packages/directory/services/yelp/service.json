@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.yelp.com",
+  "signIn": "https://www.yelp.com/login",
   "category": "food",
   "tier": "listed",
   "rank": 41,

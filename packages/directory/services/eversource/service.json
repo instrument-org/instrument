@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.eversource.com",
+  "signIn": "https://www.eversource.com/cg/customer/accountoverview",
   "category": "home",
   "tier": "listed",
   "rank": 45,

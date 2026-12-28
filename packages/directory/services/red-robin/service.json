@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.redrobin.com",
+  "signIn": "https://www.redrobin.com/account/login",
   "category": "food",
   "tier": "listed",
   "rank": 40,

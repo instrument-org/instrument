@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.ancestry.com",
+  "signIn": "https://www.ancestry.com/account/signin",
   "category": "life",
   "aliases": ["ancestry.com"],
   "tier": "listed",

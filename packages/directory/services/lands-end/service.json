@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.landsend.com",
+  "signIn": "https://www.landsend.com/co/account/login",
   "category": "shopping",
   "aliases": ["landsend"],
   "tier": "listed",

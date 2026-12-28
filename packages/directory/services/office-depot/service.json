@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.officedepot.com",
+  "signIn": "https://www.officedepot.com/account/loginAccountDisplay.do",
   "category": "shopping",
   "aliases": ["officemax"],
   "tier": "listed",

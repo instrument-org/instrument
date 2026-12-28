@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.att.com",
+  "signIn": "https://www.att.com/my/",
   "category": "home",
   "aliases": ["at&t", "att wireless"],
   "tier": "listed",

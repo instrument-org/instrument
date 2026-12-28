@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.choicehotels.com",
+  "signIn": "https://www.choicehotels.com/choice-privileges/account",
   "category": "travel",
   "aliases": ["choice privileges"],
   "tier": "listed",

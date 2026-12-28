@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.iheart.com",
+  "signIn": "https://account.iheart.com/login",
   "category": "entertainment",
   "aliases": ["iheartradio"],
   "tier": "listed",

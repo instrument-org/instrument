@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://order.qdoba.com",
+  "signIn": "https://order.qdoba.com/account/login",
   "category": "food",
   "tier": "listed",
   "examples": [

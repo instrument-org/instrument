@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nytimes.com",
+  "signIn": "https://www.nytimes.com/account",
   "category": "entertainment",
   "aliases": ["nyt", "new york times", "nyt cooking", "new york times cooking"],
   "tier": "listed",

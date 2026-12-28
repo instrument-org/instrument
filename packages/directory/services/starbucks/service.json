@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.starbucks.com",
+  "signIn": "https://www.starbucks.com/account/signin",
   "category": "food",
   "tier": "listed",
   "rank": 22,

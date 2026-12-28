@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.nfhsnetwork.com",
+  "signIn": "https://www.nfhsnetwork.com/users/sign_in",
   "category": "entertainment",
   "aliases": ["nfhs"],
   "tier": "listed",

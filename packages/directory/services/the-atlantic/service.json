@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.theatlantic.com/",
+  "signIn": "https://accounts.theatlantic.com/login/",
   "category": "entertainment",
   "aliases": ["atlantic"],
   "tier": "listed",

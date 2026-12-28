@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.imdb.com",
+  "signIn": "https://www.imdb.com/registration/signin",
   "category": "entertainment",
   "tier": "listed",
   "rank": 32,

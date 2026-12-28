@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.acehardware.com",
+  "signIn": "https://www.acehardware.com/user/login",
   "category": "shopping",
   "aliases": ["ace"],
   "tier": "listed",

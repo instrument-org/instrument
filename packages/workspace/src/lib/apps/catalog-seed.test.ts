@@ -41,7 +41,7 @@ describe("the Apps page's categories", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "ai": "ChatGPT, Gemini, Claude, Grok, Microsoft Copilot, Meta AI, Muse, Perplexity, NotebookLM",
+        "ai": "ChatGPT, Gemini, Claude, Grok, Microsoft Copilot, Meta AI, Muse, Perplexity, Gemini Notebook",
         "automation": "Zapier, Make, IFTTT, n8n, Power Automate, RemotePC, TeamViewer, Workato",
         "calendar": "Google Calendar, Calendly, Zoom, Google Meet, Granola, Webex, Apple Calendar, Fathom, Fireflies",
         "cars": "CarGurus, Autotrader, Cars.com, CarMax, Carvana, Ford, Toyota, Chevrolet, Honda Owners",

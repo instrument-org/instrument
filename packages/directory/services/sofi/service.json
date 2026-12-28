@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.sofi.com",
+  "signIn": "https://www.sofi.com/member-home/",
   "category": "money",
   "tier": "listed",
   "rank": 25,

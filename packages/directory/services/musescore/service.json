@@ -8,6 +8,7 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://musescore.com",
+  "signIn": "https://musescore.com/user/login",
   "category": "entertainment",
   "tier": "listed",
   "rank": 67,

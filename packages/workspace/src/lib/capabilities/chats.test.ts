@@ -1519,6 +1519,31 @@ describe("instrument chats schedule", () => {
     expect((await chatById(workspace, own.chatId))?.schedule).toBeUndefined();
   });
 
+  it("shows the schedule for a bare list, set or not", async () => {
+    const none = await one("instrument chats schedule list");
+    expect(none.exitCode).toBe(0);
+    expect(none.stdout).toContain("This chat has no schedule.");
+    await one(`instrument chats schedule "Every day at 8:00 AM" '${rule}'`);
+    const shown = await one("instrument chats schedule list");
+    expect(shown.stdout).toMatch(/^Every day at 8:00 AM\n/);
+    expect(shown.changes).toEqual([]);
+  });
+
+  it("takes a bare pause, resume or stop as its flag", async () => {
+    await one(`instrument chats schedule "Every day at 8:00 AM" '${rule}'`);
+    await one("instrument chats schedule pause");
+    expect((await chatById(workspace, own.chatId))?.schedule).toMatchObject({
+      name: "Every day at 8:00 AM",
+      paused: true,
+    });
+    await one("instrument chats schedule resume");
+    expect((await chatById(workspace, own.chatId))?.schedule?.paused).toBe(
+      false,
+    );
+    await one("instrument chats schedule stop");
+    expect((await chatById(workspace, own.chatId))?.schedule).toBeUndefined();
+  });
+
   it("says why a rule is refused", async () => {
     const often = await one(
       `instrument chats schedule "Every 10 minutes" '${JSON.stringify({

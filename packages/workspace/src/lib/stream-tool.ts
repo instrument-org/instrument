@@ -4,6 +4,7 @@ import { type ExecuteError } from "../lib/execute-error";
 import { isAsyncIterable } from "../lib/is-async-iterable";
 import { type AnyAgentTool } from "../tools/types";
 import { withTurnContext } from "./turn-context";
+import { type WorkspaceServices } from "./workspace-services";
 
 type ExecuteOptions = Parameters<AnyAgentTool["execute"]>[0];
 type ExecuteResult = Result<unknown, ExecuteError>;
@@ -11,9 +12,11 @@ type ExecuteResult = Result<unknown, ExecuteError>;
 export async function* streamTool({
   execute,
   options,
+  services,
 }: {
   execute: AnyAgentTool["execute"];
   options: ExecuteOptions;
+  services: WorkspaceServices;
 }): AsyncGenerator<
   | { output: ExecuteResult; type: "final" }
   | { output: ExecuteResult; type: "preliminary" }
@@ -27,7 +30,7 @@ export async function* streamTool({
       { id: options.chatId, sessionId: options.sessionId },
       callback,
     );
-  const result = inTurn(() => execute(options));
+  const result = inTurn(() => execute(options, services));
 
   if (isAsyncIterable(result)) {
     let lastOutput: ExecuteResult | undefined;

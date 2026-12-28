@@ -57,7 +57,7 @@ beforeAll(async () => {
       },
     }),
   );
-  startTellingAppOfChats();
+  startTellingAppOfChats(createMockServices());
 });
 
 afterEach(() => {

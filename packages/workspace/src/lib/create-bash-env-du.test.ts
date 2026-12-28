@@ -12,6 +12,7 @@ import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * `du` walks the real directories behind the mounts in a worker thread rather
@@ -29,6 +30,7 @@ let chatRoot: string;
 let homeDir: string;
 let wideDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string, { chat = false } = {}) {
   const attach = (name: string, folder: string) => ({
@@ -47,6 +49,7 @@ async function run(command: string, { chat = false } = {}) {
       Wide: attach("Wide", wideDir),
     },
     role: chat ? "chat" : "task",
+    services,
     sessionId,
     chatId,
   });
@@ -84,7 +87,9 @@ beforeAll(async () => {
     );
   }
 
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // Windows takes most of a minute to write the wide folder.
 }, 120_000);
 

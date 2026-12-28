@@ -14,6 +14,7 @@ import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { runTool } from "../test/helpers/run-tool";
 import { AskPermission } from "./ask-permission";
+import { type ChatId } from "../schemas/chat-id";
 
 const model = createMockAIGatewayModel();
 // A home of its own, with the folders a Mac's has, so every computer the
@@ -77,7 +78,7 @@ function inHome(value: unknown): unknown {
 
 /** A chat with its own session started, whose log its cards are written to. */
 async function chatNamed(name: string) {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name), { model });
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse(name), { model });
   const sessionId = sessionOfChat(chatId);
   if (sessionId === undefined) {
     throw new Error("expected the chat's session");
@@ -90,7 +91,7 @@ async function chatNamed(name: string) {
 }
 
 async function ask(
-  chatId: ReturnType<typeof createMockChatConfig>,
+  chatId: ChatId,
   kind: "app" | "folder",
   target: string,
   partId = StoreId.newPartId(),
@@ -213,7 +214,7 @@ describe("ask_permission", () => {
   });
 
   it("raises no card for a folder the chat already has", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("ask-permission-granted"),
       { model },
     );
@@ -229,7 +230,7 @@ describe("ask_permission", () => {
   });
 
   it("refuses an app this computer does not have", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("ask-permission-app"),
       {
         model,
@@ -258,7 +259,7 @@ describe("ask_permission", () => {
   it.runIf(process.platform === "darwin")(
     "sends one of the Mac apps in Apps to its app",
     async () => {
-      const chatId = createMockChatConfig(
+      const { chatId } = createMockChatConfig(
         ChatIdSchema.parse("ask-permission-messages"),
         { model },
       );

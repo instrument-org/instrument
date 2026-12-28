@@ -64,6 +64,9 @@ import { ChatIdSchema } from "../src/schemas/chat-id";
 import { CLT_SHIM_NAMES, SAFE_SHIM_INVOCATIONS } from "./lib/clt-shims";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
 import { installReporter } from "../src/lib/reporter";
+import { areasOfConfig } from "../src/test/helpers/areas-of-config";
+import { createMockServices } from "../src/test/helpers/mock-services";
+import { type WorkspaceServices } from "../src/lib/workspace-services";
 
 const MODES = ["shadow", "sandboxed"] as const;
 type Mode = (typeof MODES)[number];
@@ -162,10 +165,17 @@ async function installerReachableOutside() {
  * shell starts cannot ask for the installer, whatever its environment.
  * Returns the failures.
  */
-async function probeBoundary(installerReachable: boolean) {
+async function probeBoundary({
+  installerReachable,
+  services,
+}: {
+  installerReachable: boolean;
+  services: WorkspaceServices;
+}) {
   const { chatId, sessionId } = await placeAuditChat();
   const bash = await createBashEnv({
     chatId,
+    services,
     sessionId,
   });
   let failed = 0;
@@ -488,11 +498,12 @@ for (const mode of args.modes) {
   });
   process.env.PATH = `${binDir}${path.delimiter}${originalPath}`;
 
-  setWorkspaceConfig({
+  const config = {
     ...createStubWorkspaceConfig({ tasksDir: path.join(root, "tasks") }),
     pnpmBinPath,
     uvBinPath,
-  });
+  };
+  setWorkspaceConfig(config);
   installReporter(() => undefined);
   await fs.mkdir(path.join(root, "tasks"), { recursive: true });
   await loadChatIndex();
@@ -556,7 +567,10 @@ for (const mode of args.modes) {
     }
     // Read after the install's report, so the stubs this probe reaches on
     // purpose are not counted against EXPECTED_SHIMS.
-    failures += await probeBoundary(outside.reachable);
+    failures += await probeBoundary({
+      installerReachable: outside.reachable,
+      services: createMockServices(areasOfConfig(config)),
+    });
 
     const reached = (await readShimLog(logPath)).filter(
       ({ installer }) => installer === "0",

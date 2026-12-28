@@ -80,7 +80,7 @@ async function chatWith(
   server: string,
   more: Partial<ReturnType<typeof getWorkspaceConfig>> = {},
 ) {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+  const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     // The stand-in answers for the helper, which is only named here.
@@ -103,6 +103,7 @@ async function chatWith(
       const bash = await createLocalBashEnv({
         chatId,
         role: "chat",
+        services,
         sessionId,
       });
       const asks: string[] = [];

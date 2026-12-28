@@ -8,6 +8,7 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the `process.env writes` part of the local just-bash patch
@@ -25,12 +26,15 @@ const KEY = "INSTRUMENT_ENV_WRITE_TEST";
 
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "bash-env-write-"));
   const chatRoot = path.join(tmpDir, "tasks", "test");
   await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterEach(async () => {
@@ -42,7 +46,7 @@ describe("process.env while a command runs", () => {
   it("lets code outside the script assign a variable that already exists", async () => {
     process.env[KEY] = "before";
     const realEnv = process.env;
-    const bash = await createBashEnv({ sessionId, chatId });
+    const bash = await createBashEnv({ services, sessionId, chatId });
     const running = bash.exec("sleep 0.5", {
       signal: AbortSignal.timeout(30_000),
     });

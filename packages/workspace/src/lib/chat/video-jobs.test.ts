@@ -38,6 +38,8 @@ import {
   videosInTheMaking,
 } from "./video-jobs";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { type WorkspaceServices } from "../workspace-services";
 
 // The turn a wake starts is the machine's, which records what it was sent.
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -69,6 +71,7 @@ let configs: AIGatewayProviderConfig.Type[] = [];
 let chatId: ChatId;
 let jobsFile: string;
 let sent = 0;
+let services: WorkspaceServices;
 
 beforeEach(async () => {
   start.mockReset().mockResolvedValue({ requestId: "job-1" });
@@ -86,13 +89,13 @@ beforeEach(async () => {
       path.join(root.path, "machine"),
     ),
   });
-  setWorkspaceRef(
-    recordingWorkspace({
-      onCall: () => {
-        sent += 1;
-      },
-    }),
-  );
+  const workspaceRef = recordingWorkspace({
+    onCall: () => {
+      sent += 1;
+    },
+  });
+  setWorkspaceRef(workspaceRef);
+  services = createMockServices({ workspace: workspaceRef });
   chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatModel(
@@ -107,7 +110,7 @@ beforeEach(async () => {
 
 /** Goes on with what the file holds, as a launch does, without its waits and with fewer tries. */
 function launch(checkMs = () => 0, wakeMs = 5) {
-  return startVideoJobs({ checkMs, tries: 3, wakeMs });
+  return startVideoJobs(services, { checkMs, tries: 3, wakeMs });
 }
 
 async function kept(): Promise<Record<string, unknown>> {
@@ -116,14 +119,18 @@ async function kept(): Promise<Record<string, unknown>> {
 
 async function ask(filePath = "clip") {
   const partId = StoreId.newPartId();
-  const result = await runTool(GenerateVideo, {
-    chatId,
-    input: { explanation: "Film the harbor", filePath, prompt: "A harbor" },
-    model,
-    partId,
-    sessionId: sessionOfChat(chatId)!,
-    signal: AbortSignal.timeout(30_000),
-  });
+  const result = await runTool(
+    GenerateVideo,
+    {
+      chatId,
+      input: { explanation: "Film the harbor", filePath, prompt: "A harbor" },
+      model,
+      partId,
+      sessionId: sessionOfChat(chatId)!,
+      signal: AbortSignal.timeout(30_000),
+    },
+    services,
+  );
   return { output: result._unsafeUnwrap(), partId };
 }
 
@@ -320,7 +327,7 @@ describe("a video whose call ran out of time", () => {
     const clock = new SimulatedClock();
     const actor = createActor(executeToolCallMachine, {
       clock,
-      input: { chatId, model, part, sessionId },
+      input: { chatId, model, part, services, sessionId },
     });
     actor.start();
     return { actor, clock, part };

@@ -7,7 +7,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { ChatWrites } from "../chat-writes";
 import { renderSteps, sessionSteps, trajectorySince } from "./steps";
 
-const chatId = createMockChatConfig(ChatIdSchema.parse("steps-outline"));
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("steps-outline"));
 
 const at = (seconds: number) =>
   new Date(Date.UTC(2026, 8, 11, 18, 30, seconds));

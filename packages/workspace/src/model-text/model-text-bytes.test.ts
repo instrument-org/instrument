@@ -105,6 +105,7 @@ import { initializeTestChat } from "../test/helpers/initialize-test-chat";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * The bytes the model reads, pinned whole: the system prompt, the session's
@@ -330,11 +331,14 @@ describe.skipIf(WINDOWS)("the context message", () => {
   async function rendered(model = createMockAIGatewayModel()) {
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) throw new Error("missing chat session");
-    const messages = await instrumentAgent.getMessages({
-      chatId,
-      model,
-      sessionId,
-    });
+    const messages = await instrumentAgent.getMessages(
+      {
+        chatId,
+        model,
+        sessionId,
+      },
+      createMockServices(),
+    );
     return messages.map((message) =>
       message.parts
         .flatMap((part) => (part.type === "text" ? [part.text] : []))

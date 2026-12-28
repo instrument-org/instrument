@@ -33,7 +33,7 @@ describe("bash attaches the agent-browser skill", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-browser-skill-"));
     const chatRoot = path.join(root, "tasks", `01k${"abs".padEnd(23, "0")}`);
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-    chatId = createMockChatConfigForDir(chatRoot, { model });
+    chatId = createMockChatConfigForDir(chatRoot, { model }).chatId;
     sessionId = StoreId.newSessionId();
   });
 

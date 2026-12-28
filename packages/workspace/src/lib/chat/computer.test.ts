@@ -80,7 +80,9 @@ describe("accessIn", () => {
 });
 
 describe("listComputerFolder", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("computer-listing"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("computer-listing"),
+  );
   let folder: string | undefined;
 
   afterEach(async () => {
@@ -340,7 +342,9 @@ describe("listComputerFolder", () => {
 // The app's own data, which Studio rules on (`refused-files.ts`), stood in
 // for by one folder and one file beside it.
 describe("the app's own data", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("computer-closed"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("computer-closed"),
+  );
   let folder = "";
   const at = (...names: string[]) => path.join(folder, ...names);
 
@@ -415,7 +419,9 @@ describe("the app's own data", () => {
 });
 
 describe("describeComputerFiles", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("computer-describe"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("computer-describe"),
+  );
   let folder: string | undefined;
 
   afterEach(async () => {

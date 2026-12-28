@@ -20,6 +20,7 @@ import { shellPath } from "../workspace-fs-layout";
 import { workspaceLayout } from "../workspace-layout";
 import { type ChatIdSchema } from "../../schemas/chat-id";
 import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 const model = createMockAIGatewayModel();
 const sessionId = StoreId.newSessionId();
@@ -28,6 +29,7 @@ let tmpDir: string;
 let chatRoot: string;
 let attachedDir: string;
 let chatId: ReturnType<typeof ChatIdSchema.parse>;
+let services: WorkspaceServices;
 
 async function run(command: string, attach: boolean | string = false) {
   const mountName = typeof attach === "string" ? attach : "Docs";
@@ -41,6 +43,7 @@ async function run(command: string, attach: boolean | string = false) {
           },
         }
       : undefined,
+    services,
     sessionId,
     chatId,
   });
@@ -60,7 +63,12 @@ beforeEach(async () => {
   );
   await fs.writeFile(path.join(attachedDir, "note.md"), "NEEDLE attached\n");
 
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
 });
 
 afterEach(async () => {
@@ -254,6 +262,7 @@ describe("rg command in a chat", () => {
     await fs.writeFile(path.join(recordFolder, "chat.db"), "NEEDLE sentinel\n");
     const bash = await createBashEnv({
       role: "chat",
+      services,
       sessionId: StoreId.newSessionId(),
       chatId: made,
     });

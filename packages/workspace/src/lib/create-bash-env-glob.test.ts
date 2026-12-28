@@ -9,6 +9,7 @@ import { ChatDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the just-bash patch for a glob after a quoted directory. Unpatched,
@@ -24,9 +25,10 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function sandboxed(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   const result = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });
@@ -50,7 +52,9 @@ beforeAll(async () => {
   await fs.writeFile(path.join(chatRoot, "a.txt"), "a");
   await fs.writeFile(path.join(chatRoot, "b.txt"), "b");
   await fs.writeFile(path.join(chatRoot, "sub (1) [a]", "c.md"), "c");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterAll(async () => {

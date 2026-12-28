@@ -51,9 +51,12 @@ function mockSubprocess(outcome: Promise<MockExecResult>, all: string) {
 
 describe("executeToolCallMachine", () => {
   const model = createMockAIGatewayModel();
-  const taskConfig = createMockChatConfig(ChatIdSchema.parse("test"), {
-    model,
-  });
+  const { chatId: taskConfig, services } = createMockChatConfig(
+    ChatIdSchema.parse("test"),
+    {
+      model,
+    },
+  );
   // A session of each case's own: the chat's records are folded in memory for
   // the whole file, so a session two cases shared would carry the first
   // case's calls into the second.
@@ -136,6 +139,7 @@ describe("executeToolCallMachine", () => {
       input: {
         model,
         part,
+        services,
         sessionId,
         chatId: taskConfig,
       },

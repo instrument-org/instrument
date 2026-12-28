@@ -1,4 +1,3 @@
-import { type Workspace } from "../workspace";
 import { startAppEvents } from "../apps/events";
 import { setWorkspaceRef } from "../workspace-ref";
 import { askActionsFor } from "./ask-actions";
@@ -19,6 +18,7 @@ import { startAwakeClock } from "../awake-clock";
 import { getToolByType } from "../../tools/all";
 import { report } from "../reporter";
 import { startTellingAppOfChats } from "../tell-app-of-chats";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * Everything a chat needs from the process that owns the workspace
@@ -42,33 +42,33 @@ import { startTellingAppOfChats } from "../tell-app-of-chats";
  * itself, so a test that builds a machine does not also start a subscriber
  * it never stops.
  */
-export function attachChats(workspaceRef: Workspace): void {
-  setWorkspaceRef(workspaceRef);
+export function attachChats(services: WorkspaceServices): void {
+  setWorkspaceRef(services.workspace);
   startAwakeClock();
   // Each tool's own wait, read here since the tools reach back into the
   // wake through the `task` command. The part's input is typed as every
   // tool's at once, as the tool-call machine reads it.
-  startChatWake(workspaceRef, {
-    askActions: askActionsFor(workspaceRef),
+  startChatWake(services, {
+    askActions: askActionsFor(services),
     callWaitMs: (part, chatId) =>
       getToolByType(part.type).timeoutMs({
         chatId,
         input: part.input as never,
       }),
   });
-  startJobWake(workspaceRef);
-  startAppEvents(workspaceRef);
-  startSignInWake(workspaceRef);
-  startVideoJobs().catch(report);
-  startAskDriver(workspaceRef);
+  startJobWake(services);
+  startAppEvents(services);
+  startSignInWake(services);
+  startVideoJobs(services).catch(report);
+  startAskDriver(services);
   startChatSettle();
-  startChatRetitle();
-  startNextMessageSuggestions();
-  startRatingCards();
-  startWorkSummaries();
-  startHandedFileOpens();
+  startChatRetitle(services);
+  startNextMessageSuggestions(services);
+  startRatingCards(services);
+  startWorkSummaries(services);
+  startHandedFileOpens(services);
   startChatUnreadOnSettle();
-  startTellingAppOfChats();
-  startWorkDirReap(workspaceRef);
-  startChatListFile();
+  startTellingAppOfChats(services);
+  startWorkDirReap(services.workspace);
+  startChatListFile(services);
 }

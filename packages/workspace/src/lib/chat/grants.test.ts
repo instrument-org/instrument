@@ -18,7 +18,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "chat-grants-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("grants-test")),
-  );
+  ).chatId;
   await fs.mkdir(chatDir(chatId), { recursive: true });
   // The grants live in this computer's permission settings now, so each case
   // needs a machine folder of its own as much as a chat folder of its own.

@@ -84,6 +84,7 @@ import { timeNoticeDue } from "./time-check";
 import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
 import { workspacePlaces } from "./workspace-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * The session with a verdict for `model` on its rollover boundary, recorded
@@ -485,6 +486,7 @@ export async function prepareModelMessages({
   model,
   onNote,
   onRead,
+  services,
   sessionId,
   signal,
   chatId,
@@ -501,6 +503,7 @@ export async function prepareModelMessages({
    * after a summary that took a while to write.
    */
   onRead?: (ids: ReadonlySet<StoreId.Message>) => void;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -766,6 +769,7 @@ export async function prepareModelMessages({
     history,
     model,
     rolledOverAfterMessageId,
+    services,
     sessionId,
   });
   if (baselineResult.isErr()) {
@@ -837,6 +841,7 @@ export async function prepareModelMessages({
       model,
       onNote,
       onRead,
+      services,
       sessionId,
       signal,
       summarize,
@@ -984,6 +989,7 @@ export async function prepareModelMessages({
         model,
         onNote,
         onRead,
+        services,
         sessionId,
         signal,
       });

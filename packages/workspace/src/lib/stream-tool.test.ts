@@ -11,6 +11,7 @@ import {
   getTurnContext,
   type TurnId,
 } from "./turn-context";
+import { createMockServices } from "../test/helpers/mock-services";
 
 const model = createMockAIGatewayModel();
 const chatId = ChatIdSchema.parse("stream-tool");
@@ -47,6 +48,7 @@ describe("streamTool", () => {
         return ok({});
       },
       options: makeOptions(sessionId),
+      services: createMockServices(),
     })) {
       types.push(type);
     }
@@ -73,6 +75,7 @@ describe("streamTool", () => {
         }
       },
       options: makeOptions(sessionId),
+      services: createMockServices(),
     })) {
       types.push(type);
     }
@@ -103,6 +106,7 @@ describe("streamTool", () => {
         }
       },
       options: makeOptions(sessionId),
+      services: createMockServices(),
     })) {
       expect(type).toBe("preliminary");
       break;
@@ -122,6 +126,7 @@ describe("streamTool", () => {
         return ok({});
       },
       options: makeOptions(StoreId.newSessionId()),
+      services: createMockServices(),
     })) {
       types.push(type);
     }

@@ -100,6 +100,7 @@ import {
 import { workspaceLayout } from "../workspace-layout";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -152,7 +153,7 @@ const roots: string[] = [];
  * under the root, so each test gets one.
  */
 const freshChat = async () => {
-  const chatId = createMockChatConfig(
+  const { chatId } = createMockChatConfig(
     ChatIdSchema.parse(`chats-${Date.now()}-${(counter += 1)}`),
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "chats-root-"));
@@ -1691,7 +1692,7 @@ describe("listChats", () => {
       await chatFor(sessionId),
       partId,
       { event: "connected", name: "Reminders", slug: "apple-reminders" },
-      {} as Workspace,
+      createMockServices({ workspace: {} as Workspace }),
     );
     expect((await listChats())[0]?.status).toBe("idle");
 
@@ -2922,7 +2923,7 @@ describe("startChatListFile", () => {
       phoneFound = resolve;
     });
     const writes = fileWrites();
-    startChatListFile({
+    startChatListFile(createMockServices(), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
@@ -2960,7 +2961,7 @@ describe("startChatListFile", () => {
       };
     const controller = new AbortController();
     const writes = fileWrites();
-    startChatListFile({
+    startChatListFile(createMockServices(), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       writeAfterMs: 10,
@@ -3005,7 +3006,7 @@ describe("startChatListFile", () => {
       ).chats[0]?.starred;
     const controller = new AbortController();
     const writes = fileWrites();
-    startChatListFile({
+    startChatListFile(createMockServices(), {
       onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,

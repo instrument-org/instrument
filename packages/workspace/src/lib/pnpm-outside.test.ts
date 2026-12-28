@@ -586,7 +586,7 @@ describe("outsidePnpmEnv", () => {
 });
 
 describe("outsidePlan", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("pnpm-outside"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("pnpm-outside"));
   let work: string;
 
   beforeEach(() => {
@@ -657,7 +657,9 @@ describe("outsidePlan", () => {
 });
 
 describe("installOutside", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("pnpm-outside-run"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("pnpm-outside-run"),
+  );
   let project: string;
   let store: string;
 

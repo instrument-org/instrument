@@ -1406,7 +1406,10 @@ describe("permissions.answer", () => {
         await on(phone, () => answer(chatId, card.id, "declined"));
         const sentBefore = sent.length;
         await owner().catchUp(chatId);
-        await driveAsks(chatId, context().workspaceRef);
+        await driveAsks(
+          chatId,
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         expect(ran).toEqual([]);
         expect(notesSince(sentBefore)).toEqual([
           expect.objectContaining({ answer: "declined", kind: "admin" }),
@@ -1435,7 +1438,10 @@ describe("permissions.answer", () => {
         await on(phone, () => answer(chatId, card.id, "without-admin"));
         const sentBefore = sent.length;
         await owner().catchUp(chatId);
-        await driveAsks(chatId, context().workspaceRef);
+        await driveAsks(
+          chatId,
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         expect(ran).toEqual([]);
         expect(notesSince(sentBefore)).toEqual([
           {
@@ -1493,7 +1499,9 @@ describe("permissions.answer", () => {
           },
         }));
         const sentBefore = sent.length;
-        await driveOwedAsks(context().workspaceRef);
+        await driveOwedAsks(
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         expect(ran).toEqual([]);
         expect(notesSince(sentBefore)).toEqual([
           expect.objectContaining({ run: { is: "unknown" } }),
@@ -1516,7 +1524,10 @@ describe("permissions.answer", () => {
       const sentBefore = sent.length;
       // The owner hears both arrive.
       await owner().catchUp(chatId);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(await chatGrants(chatId)).toEqual([
         expect.objectContaining({ path: pantry }),
@@ -1545,7 +1556,10 @@ describe("permissions.answer", () => {
       await on(phone, () => answer(chatId, card?.id ?? "", "always"));
       const sentBefore = sent.length;
       await owner().catchUp(chatId);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(wokenSince(sentBefore)).toEqual([
         { answer: ["allowed"], sessionId: own },
@@ -1625,7 +1639,10 @@ describe("permissions.answer", () => {
         await on(phone, () => answer(chatId, card.id, "allowed"));
 
         await owner().catchUp(chatId);
-        await driveAsks(chatId, context().workspaceRef);
+        await driveAsks(
+          chatId,
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         macos.look = undefined;
 
         expect(await on(phone, () => openAsks(chatId))).toEqual([
@@ -1676,7 +1693,10 @@ describe("permissions.answer", () => {
       expect(await chatGrants(chatId)).toEqual([]);
       const sentBefore = sent.length;
 
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(await chatGrants(chatId)).toEqual([
         expect.objectContaining({ path: pantry }),
@@ -1702,7 +1722,10 @@ describe("permissions.answer", () => {
       await on(phone, () => answer(chatId, card?.id ?? "", "always"));
       await owner().catchUp(chatId);
 
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       const [after] = await on(phone, () => openAsks(chatId));
       expect(after).toMatchObject({
@@ -1713,7 +1736,10 @@ describe("permissions.answer", () => {
       // Answered again, the next answer is taken.
       await on(phone, () => answer(chatId, card?.id ?? "", "declined"));
       await owner().catchUp(chatId);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
       expect(await openAsks(chatId)).toEqual([]);
     });
 
@@ -1742,7 +1768,10 @@ describe("permissions.answer", () => {
         "record.changed",
         ({ id, kind }) => {
           if (id === chatId && kind === "session") {
-            driveAsks(chatId, context().workspaceRef).catch(() => undefined);
+            driveAsks(
+              chatId,
+              createMockServices({ workspace: context().workspaceRef }),
+            ).catch(() => undefined);
           }
         },
       );
@@ -1794,7 +1823,10 @@ describe("permissions.answer", () => {
       const passed = await raise();
       const sentBefore = sent.length;
       await closePassedCheck(chatId, passed);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
       expect(await openAsks(chatId)).toEqual([]);
       expect(await outcomeOf(passed.id)).toMatchObject({
         outcome: { data: { answer: "allowed", checkPassed: true } },
@@ -1872,7 +1904,9 @@ describe("permissions.answer", () => {
 
       // What a launch does: drive every chat something is owed on.
       await owner().catchUp(chatId);
-      await driveOwedAsks(context().workspaceRef);
+      await driveOwedAsks(
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(await chatGrants(chatId)).toEqual([]);
       expect(wokenSince(sentBefore).filter(ours)).toEqual([]);
@@ -1895,7 +1929,10 @@ describe("permissions.answer", () => {
         "record.changed",
         ({ id, kind }) => {
           if (id === chatId && kind === "session") {
-            driveAsks(chatId, context().workspaceRef).catch(() => undefined);
+            driveAsks(
+              chatId,
+              createMockServices({ workspace: context().workspaceRef }),
+            ).catch(() => undefined);
           }
         },
       );
@@ -1903,13 +1940,19 @@ describe("permissions.answer", () => {
         const sentBefore = sent.length;
         await on(stale, () => answer(chatId, card.id, "allowed"));
         await owner().catchUp(chatId);
-        await driveAsks(chatId, context().workspaceRef);
+        await driveAsks(
+          chatId,
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         expect(await chatGrants(chatId)).toEqual([]);
         expect(wokenSince(sentBefore)).toEqual([]);
 
         await on(fresh, () => answer(chatId, card.id, "allowed"));
         await owner().catchUp(chatId);
-        await driveAsks(chatId, context().workspaceRef);
+        await driveAsks(
+          chatId,
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         expect(await chatGrants(chatId)).toEqual([
           expect.objectContaining({ path: pantry }),
         ]);
@@ -1943,7 +1986,9 @@ describe("permissions.answer", () => {
       }));
       const sentBefore = sent.length;
 
-      await driveOwedAsks(context().workspaceRef);
+      await driveOwedAsks(
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(await chatGrants(chatId)).toEqual([
         expect.objectContaining({ path: pantry }),
@@ -1969,7 +2014,10 @@ describe("permissions.answer", () => {
       const phone = await computer("Alex's iPhone");
       await on(phone, () => answer(chatId, card.id, "allowed"));
       await owner().catchUp(chatId);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
       const sentBefore = sent.length;
       // What a crash after the note left: the ask not marked woken.
       await changeAsk(chatId, card.id, ({ ask }) =>
@@ -1978,7 +2026,10 @@ describe("permissions.answer", () => {
           : undefined,
       );
 
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(wokenSince(sentBefore)).toEqual([]);
       const notes = (await owner().read(chatId)).chat.sessions
@@ -2038,7 +2089,10 @@ describe("permissions.answer", () => {
       };
       const sentBefore = sent.length;
       try {
-        const driving = driveAsks(chatId, context().workspaceRef);
+        const driving = driveAsks(
+          chatId,
+          createMockServices({ workspace: context().workspaceRef }),
+        );
         await vi.waitFor(() => {
           expect(waiting).toBe(true);
         });
@@ -2081,7 +2135,9 @@ describe("permissions.answer", () => {
       }));
       const sentBefore = sent.length;
 
-      await driveOwedAsks(context().workspaceRef);
+      await driveOwedAsks(
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       expect(sent.slice(sentBefore)).toEqual([]);
       const notes = (await owner().read(chatId)).chat.sessions
@@ -2100,7 +2156,10 @@ describe("permissions.answer", () => {
       const sentBefore = sent.length;
 
       await owner().catchUp(chatId);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
 
       const session = (await owner().read(chatId)).chat.sessions.find(
         ({ id }) => id === sessionOfChat(chatId),
@@ -2139,7 +2198,10 @@ describe("permissions.answer", () => {
       expect(await on(laptop, () => openAsks(chatId))).toEqual([]);
       const sentBefore = sent.length;
       await owner().catchUp(chatId);
-      await driveAsks(chatId, context().workspaceRef);
+      await driveAsks(
+        chatId,
+        createMockServices({ workspace: context().workspaceRef }),
+      );
       expect(await openAsks(chatId)).toEqual([]);
       expect(await chatGrants(chatId)).toEqual([]);
       expect(wokenSince(sentBefore)).toEqual([]);

@@ -200,7 +200,7 @@ describe("a Mac app the directory has scripts for", () => {
     more: Partial<ReturnType<typeof getWorkspaceConfig>> = {},
   ) {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
-    const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+    const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       macAppsServer: standIn.launch,
@@ -219,6 +219,7 @@ describe("a Mac app the directory has scripts for", () => {
         const bash = await createLocalBashEnv({
           chatId,
           role: "chat",
+          services,
           sessionId,
         });
         const asks: string[] = [];

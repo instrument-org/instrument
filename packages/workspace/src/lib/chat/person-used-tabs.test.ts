@@ -55,7 +55,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "person-used-tabs-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("person-used-tabs-test")),
-  );
+  ).chatId;
   captured = [];
   window.closes = [];
   window.pages = [];

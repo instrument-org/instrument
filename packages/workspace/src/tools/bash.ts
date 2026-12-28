@@ -502,15 +502,10 @@ const bashCapability = defineCapability({
   surfaces: {
     tool: {
       description: () => createBashDescription(),
-      async execute({
-        input,
-        messageId,
-        model,
-        partId,
-        sessionId,
-        signal,
-        chatId,
-      }) {
+      async execute(
+        { input, messageId, model, partId, sessionId, signal, chatId },
+        services,
+      ) {
         if (input.admin === true) {
           return ok(
             await askToRunAsAdmin({
@@ -568,6 +563,7 @@ const bashCapability = defineCapability({
           // ceiling. Measured from here rather than from the race below, which only
           // makes it return sooner than it strictly has to.
           remainingYieldMs: () => yieldMs - (performance.now() - startedAt),
+          services,
           sessionId,
           chatId,
           model: model.canonicalId,

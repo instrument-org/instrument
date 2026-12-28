@@ -20,7 +20,7 @@ beforeEach(() => {
 
 describe("runPnpmCommand", () => {
   it("runs the app's pnpm with the args and the append-only reporter", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
     await runPnpmCommand({ args: ["install"], chatId });
 
     const [passedChatId, pnpmBin, cliArgs, execaOpts] =
@@ -35,7 +35,7 @@ describe("runPnpmCommand", () => {
   });
 
   it("sets pnpm_config_loglevel=error when pnpmLogLevel is error", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
     await runPnpmCommand({ args: ["dlx", "x"], pnpmLogLevel: "error", chatId });
 
     expect(vi.mocked(execaNodeForChat).mock.lastCall?.[3].env).toMatchObject({
@@ -44,7 +44,7 @@ describe("runPnpmCommand", () => {
   });
 
   it("fails a program stopped for printing too much, and drops the prefix", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
     vi.mocked(execaNodeForChat).mockResolvedValue({
       exitCode: 0,
       isMaxBuffer: true,
@@ -59,7 +59,7 @@ describe("runPnpmCommand", () => {
 
   // A package script that calls `npx` finds it by name, in the app's bin folder.
   it("writes the app's npx into bin/ before pnpm starts", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
     const { bin } = runtimeLayout(workspacePlaces().runtimeDir);
     fs.rmSync(bin, { force: true, recursive: true });
     await runPnpmCommand({ args: ["run", "build"], chatId });
@@ -72,7 +72,9 @@ describe("runPnpmCommand", () => {
   });
 
   it("holds pnpm outside a shell call to the chat's reach", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("skill-install"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("skill-install"),
+    );
     const config = getWorkspaceConfig();
     setWorkspaceConfig({ ...config, nativeSandbox: true });
     try {

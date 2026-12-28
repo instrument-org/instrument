@@ -8,6 +8,7 @@ import { chatModelURI } from "../chat-settings";
 import { readModelWindow } from "../model-window";
 import { type CommandShell } from "./argv";
 import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceServices } from "../workspace-services";
 import { statReached } from "../reached-fs";
 import {
   type ReachedPath,
@@ -44,6 +45,7 @@ export interface CapabilityScope {
    * browser.
    */
   runBrowser?: (call: BrowserCall) => Promise<CommandEnd>;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }
 
@@ -210,6 +212,7 @@ export function capabilityContexts(
     remainingYieldMs = () => Number.POSITIVE_INFINITY,
     role,
     runBrowser,
+    services,
     sessionId,
   }: CapabilityScope,
   surface: CapabilityContext["surface"],
@@ -256,6 +259,7 @@ export function capabilityContexts(
     ...(readShellFile === undefined ? {} : { readShellFile }),
     remainingYieldMs,
     role,
+    services,
     sessionId,
     ...(shell === undefined
       ? {}

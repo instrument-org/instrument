@@ -21,7 +21,6 @@ import {
 } from "../../chat/wake";
 import { closeAsksOf } from "../../chat/asks";
 import { openAsksOf } from "../../chat/open-asks";
-import { getWorkspaceRef } from "../../workspace-ref";
 import { listComputers } from "../../computers";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { type CapabilityContext, defineCapability } from "../define";
@@ -156,7 +155,7 @@ async function stopOne(
   const turn = isWorking(task.chatId, task.id)
     ? await stopTurn(task, context)
     : (await openAsksOf(task.chatId, task.id)).length > 0
-      ? await stopWaiting(task)
+      ? await stopWaiting(task, context)
       : `${task.handle} is not running.\n`;
   if (all) {
     return `${turn}${await stopBackground(task)}`;
@@ -242,16 +241,16 @@ async function stopBackground(task: ChatTask, wanted?: string) {
  * it off its cards, so an answer cannot wake it, and marks it stopped by the
  * chat, as the person's Stop of such a task does for them.
  */
-async function stopWaiting(task: ChatTask) {
+async function stopWaiting(task: ChatTask, { services }: CapabilityContext) {
   await closeAsksOf(task.chatId, task.id);
-  await noteTaskStoppedOnCard(task.chatId, task.id, getWorkspaceRef(), "agent");
+  await noteTaskStoppedOnCard(task.chatId, task.id, services, "agent");
   return `Stopped ${task.handle}, which was waiting on the person's answer to a card; an answer no longer wakes it. \`instrument task send\` gives it the next thing to do.\n`;
 }
 
 /** Ends a working task's turn, and says whether it went idle in time. */
 async function stopTurn(task: ChatTask, context: CapabilityContext) {
   // The wake would report the turn this ends as a finish; it is not news.
-  getWorkspaceRef().stopSessions({
+  context.services.workspace.stopSessions({
     id: task.chatId,
     notice: { by: "agent", wakesChat: false },
     reason: "chat",
@@ -265,7 +264,7 @@ async function stopTurn(task: ChatTask, context: CapabilityContext) {
   );
   const stopped = await waitForIdle(task, timeoutMs);
   if (!stopped) {
-    wakeChatOnceStopped(task, getWorkspaceRef());
+    wakeChatOnceStopped(task, context.services);
   }
   const head = stopped
     ? `Stopped ${task.handle}. Its turn ended where it was; \`instrument task send\` gives it the next thing to do.\n`

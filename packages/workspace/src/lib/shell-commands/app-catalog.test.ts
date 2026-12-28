@@ -24,6 +24,7 @@ import {
 } from "../truncate-buffer";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("app-catalog-task");
 
@@ -31,6 +32,7 @@ async function catalog(...words: string[]) {
   const result = await createAppCommand({
     chatId,
     role: "chat",
+    services: createMockServices(),
     sessionId: StoreId.newSessionId(),
   }).execute(
     ["catalog", ...words],

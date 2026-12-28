@@ -35,10 +35,12 @@ import {
 } from "./stub";
 import { openStepFacts, recordAppCall } from "../transcript/step-facts";
 import { workspacePlaces } from "../workspace-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const scope: CapabilityScope = {
   chatId: ChatIdSchema.parse("capabilities-test"),
   role: "task",
+  services: createMockServices(),
   sessionId: StoreId.newSessionId(),
 };
 
@@ -617,7 +619,11 @@ describe("the registry", () => {
     expect(
       Object.fromEntries(
         CAPABILITIES.flatMap((capability) => {
-          const refused = unavailableReason(capability, "task");
+          const refused = unavailableReason(
+            capability,
+            "task",
+            createMockServices(),
+          );
           return refused === undefined ? [] : [[capability.name, refused]];
         }),
       ),

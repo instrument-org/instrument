@@ -16,6 +16,7 @@ import {
 } from "../setup-changes";
 import { withTurnContext } from "../turn-context";
 import { createAppCommand } from "./app";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /**
  * Each `app` command that rewrites an app credits the turn with it, so the
@@ -39,6 +40,7 @@ describe("app commands and the turn's setup changes", () => {
     const result = await createAppCommand({
       chatId,
       role: "chat",
+      services: createMockServices(),
       sessionId,
     }).execute(
       args,

@@ -19,6 +19,7 @@ import {
 import { withTurnContext } from "../turn-context";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // No session has a live agent here.
 vi.mock(import("../workspace-ref"), () => ({
@@ -60,7 +61,11 @@ afterEach(() => {
 async function turn(...commands: string[]) {
   const key = { id: own.chatId, sessionId: own.sessionId };
   beginSetupChangeTracking(key);
-  const bash = await createLocalBashEnv({ ...own, role: "chat" });
+  const bash = await createLocalBashEnv({
+    ...own,
+    role: "chat",
+    services: createMockServices(),
+  });
   for (const command of commands) {
     const result = await withTurnContext(key, () => bash.exec(command));
     expect(result.stderr).toBe("");
@@ -149,7 +154,11 @@ describe("a turn's memory changes", () => {
   });
 
   it("asks for a slug to name a new memory", async () => {
-    const bash = await createLocalBashEnv({ ...own, role: "chat" });
+    const bash = await createLocalBashEnv({
+      ...own,
+      role: "chat",
+      services: createMockServices(),
+    });
     const { stderr } = await withTurnContext(
       { id: own.chatId, sessionId: own.sessionId },
       () => bash.exec("instrument memory save 'My allergies' 'Peanuts.'"),

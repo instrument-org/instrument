@@ -438,6 +438,7 @@ export class Workspace {
         },
         queuedMessages: message ? [message] : [],
         runRequested,
+        services: this.services,
         savedMessageIds: saved && message ? [message.id] : [],
         sessionId,
         chatId,

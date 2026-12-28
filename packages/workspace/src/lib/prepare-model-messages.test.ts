@@ -52,6 +52,7 @@ import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
 import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 // Half of an emoji: the code unit left behind when text is cut mid-character.
 // A provider handed one rejects the whole request, so nothing may carry it out.
@@ -110,6 +111,7 @@ const HOSTILE_TOOL_CALL_ID = StoreId.ToolCallSchema.parse("call/01:abc.def");
 describe("prepareModelMessages", () => {
   let sessionId: StoreId.Session;
   let chatId: ReturnType<typeof ChatIdSchema.parse>;
+  let services: WorkspaceServices;
   let contextMessages: SessionMessage.ContextWithParts[];
   let getMessages: Mock<AnyAgent["getMessages"]>;
   let agent: AnyAgent;
@@ -324,6 +326,7 @@ describe("prepareModelMessages", () => {
     const result = await prepareModelMessages({
       agent,
       model,
+      services,
       sessionId,
       signal: AbortSignal.timeout(30_000),
       chatId,
@@ -333,9 +336,9 @@ describe("prepareModelMessages", () => {
 
   beforeEach(async () => {
     sessionId = StoreId.newSessionId();
-    chatId = createMockChatConfig(ChatIdSchema.parse("mock"), {
+    ({ chatId, services } = createMockChatConfig(ChatIdSchema.parse("mock"), {
       model: anthropicModel,
-    });
+    }));
     contextMessages = [contextMessage(new Date(), "You are a helpful agent.")];
     getMessages = vi.fn<AnyAgent["getMessages"]>(() =>
       Promise.resolve(contextMessages),
@@ -996,6 +999,7 @@ describe("prepareModelMessages", () => {
           agent,
           chatId,
           model: anthropicModel,
+          services,
           sessionId,
           signal: AbortSignal.timeout(30_000),
         });
@@ -1720,6 +1724,7 @@ describe("prepareModelMessages", () => {
           chatId,
           model: smallWindowModel,
           readOnly: true,
+          services,
           sessionId,
           signal: AbortSignal.timeout(30_000),
         });
@@ -2371,6 +2376,7 @@ describe("prepareModelMessages", () => {
           agent,
           chatId,
           model,
+          services,
           sessionId,
           signal: AbortSignal.timeout(30_000),
           summarize,
@@ -2861,6 +2867,7 @@ describe("prepareModelMessages", () => {
             agent,
             chatId,
             model: steppedModel,
+            services,
             sessionId,
             signal: AbortSignal.timeout(30_000),
           });
@@ -3005,6 +3012,7 @@ describe("prepareModelMessages", () => {
           agent,
           chatId,
           model: steppedModel,
+          services,
           sessionId,
           signal: stop.signal,
           summarize,

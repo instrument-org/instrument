@@ -14,6 +14,7 @@ import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 import { workspaceLayout } from "./workspace-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * A chat whose rules hold a folder spelled without a drive (`/tmp`), which
@@ -34,6 +35,7 @@ let devicesDir: string;
 
 async function run(command: string) {
   const bash = await createBashEnv({
+    services: createMockServices(),
     sessionId: StoreId.newSessionId(),
     chatId,
   });

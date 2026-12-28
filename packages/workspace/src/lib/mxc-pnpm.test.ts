@@ -10,6 +10,7 @@ import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * pnpm in a chat's shell with MXC holding its native commands, on Windows
@@ -38,9 +39,10 @@ const PNPM_BIN = path.join(
 const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   const result = await bash.exec(command, {
     signal: AbortSignal.timeout(300_000),
   });
@@ -55,7 +57,9 @@ beforeAll(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "mxc-pnpm-"));
   const chatRoot = path.join(tmpDir, "chats", "mxc");
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   usePlaces({
     // Electron runs pnpm as Node in the app; node itself does here.
     pnpmBinPath: AbsolutePathSchema.parse(PNPM_BIN),

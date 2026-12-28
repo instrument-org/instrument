@@ -265,7 +265,7 @@ describe("refreshPythonBaseIfDue", () => {
   });
 
   it("switches to a changed set, keeps the one it replaced, and removes any older", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("python-base-switch"),
     );
     const pth = path.join(
@@ -360,7 +360,7 @@ describe("refreshPythonBaseIfDue", () => {
 
 describe("linkPythonBase", () => {
   it("names the base in the chat's virtualenv once it is installed", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("python-base"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("python-base"));
     const sitePackages =
       process.platform === "win32"
         ? path.join(workVenvDir(chatId), "Lib", "site-packages")
@@ -413,7 +413,7 @@ describe("linkPythonBase", () => {
   it.skipIf(process.platform === "win32")(
     "replaces a link at its .pth rather than writing through it",
     async () => {
-      const chatId = createMockChatConfig(
+      const { chatId } = createMockChatConfig(
         ChatIdSchema.parse("python-base-link"),
       );
       const sitePackages = path.join(

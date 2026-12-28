@@ -346,7 +346,7 @@ describe("sessionMachine", () => {
       providerConfigId,
     });
 
-    const testTaskConfig = createMockChatConfig(
+    const { chatId: testTaskConfig, services } = createMockChatConfig(
       ChatIdSchema.parse(chatFolder),
       {
         aiSDKModel: aiSDKModel ?? mockLanguageModel,
@@ -382,6 +382,7 @@ describe("sessionMachine", () => {
         queuedMessages,
         runRequested,
         savedMessageIds: [],
+        services,
         sessionId,
         chatId: testTaskConfig,
       },

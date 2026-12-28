@@ -3,43 +3,52 @@ import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import type { InternalToolName } from "../tools/all";
 import type { AnyAgentTool } from "../tools/types";
 
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 
 export interface Agent<T extends AgentTools> {
   agentTools: T;
-  getMessages: ({
-    sessionId,
-    chatId,
-    model,
-  }: {
-    sessionId: StoreId.Session;
-    chatId: ChatId;
-    /** The model the request writing the baseline runs on. */
-    model: AIGatewayModel.Type;
-  }) =>
+  getMessages: (
+    options: {
+      sessionId: StoreId.Session;
+      chatId: ChatId;
+      /** The model the request writing the baseline runs on. */
+      model: AIGatewayModel.Type;
+    },
+    services: WorkspaceServices,
+  ) =>
     | Promise<SessionMessage.ContextWithParts[]>
     | SessionMessage.ContextWithParts[];
   getTools: () => Promise<AnyAgentTool[]>;
   name: AgentName;
-  onFinish: (options: {
-    model: AIGatewayModel.Type;
-    parentMessageId: StoreId.Message;
-    sessionId: StoreId.Session;
-    signal: AbortSignal;
-    chatId: ChatId;
-  }) => Promise<void>;
-  onStart: (options: {
-    sessionId: StoreId.Session;
-    signal: AbortSignal;
-    chatId: ChatId;
-  }) => Promise<void>;
-  shouldContinue: (options: {
-    chatId: ChatId;
-    messages: SessionMessage.WithParts[];
-    sessionId: StoreId.Session;
-  }) => Promise<boolean>;
+  onFinish: (
+    options: {
+      model: AIGatewayModel.Type;
+      parentMessageId: StoreId.Message;
+      sessionId: StoreId.Session;
+      signal: AbortSignal;
+      chatId: ChatId;
+    },
+    services: WorkspaceServices,
+  ) => Promise<void>;
+  onStart: (
+    options: {
+      sessionId: StoreId.Session;
+      signal: AbortSignal;
+      chatId: ChatId;
+    },
+    services: WorkspaceServices,
+  ) => Promise<void>;
+  shouldContinue: (
+    options: {
+      chatId: ChatId;
+      messages: SessionMessage.WithParts[];
+      sessionId: StoreId.Session;
+    },
+    services: WorkspaceServices,
+  ) => Promise<boolean>;
   /**
    * The system prompt `getMessages` puts in the baseline. Built from code
    * alone, never from the task or the computer, so it reads the same in every

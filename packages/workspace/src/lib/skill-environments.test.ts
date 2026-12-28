@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { SKILLS_FOLDER_NAME } from "../constants";
-import { ChatIdSchema } from "../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { withTempDir } from "../test/helpers/temp-dir";
@@ -63,11 +63,13 @@ const PYTHON_SKILL = {
   "uv.lock": "version = 1\n",
 };
 
-let chatId: ReturnType<typeof createMockChatConfig>;
+let chatId: ChatId;
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  chatId = createMockChatConfig(ChatIdSchema.parse("skill-environments"));
+  chatId = createMockChatConfig(
+    ChatIdSchema.parse("skill-environments"),
+  ).chatId;
   usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(root.path, "workspace")),
     runtimeDir: AbsolutePathSchema.parse(path.join(root.path, "runtime")),

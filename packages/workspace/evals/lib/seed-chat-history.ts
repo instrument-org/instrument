@@ -17,6 +17,7 @@ import { type SessionMessage } from "../../src/schemas/session/message";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 export interface SeededTurn {
   /** What the person typed. */
@@ -67,6 +68,7 @@ export async function seedChatHistory({
   chatId,
   modelURI,
   rolloverEvery,
+  services,
   sessionId,
   summary,
   turns,
@@ -75,6 +77,7 @@ export async function seedChatHistory({
   modelURI: AIGatewayModelURI.Type;
   /** A rollover after every this many turns; none when absent. */
   rolloverEvery?: number;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   /** The summary each rollover is drawn with, by the turn it follows. */
   summary: (turn: number) => string;
@@ -85,6 +88,7 @@ export async function seedChatHistory({
       chatId,
       modelURI,
       prompt: turn.ask,
+      services,
       sessionId,
       ...(turn.viewing ? { viewing: turn.viewing } : {}),
     });

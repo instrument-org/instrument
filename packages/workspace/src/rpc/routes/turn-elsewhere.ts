@@ -118,7 +118,7 @@ const runHereRoute = base
       return {
         ran: await runAskedTurnHere({
           chatId: input.id,
-          workspaceRef: context.workspaceRef,
+          services: context.services,
         }),
       };
     } catch (error) {
@@ -164,7 +164,7 @@ const moveRoute = base
         chatId: input.id,
         device: input.device,
         ...(input.model ? { model: input.model } : {}),
-        stopHere: () => stopTurnAndTasksHere(input.id, context.workspaceRef),
+        stopHere: () => stopTurnAndTasksHere(input.id, context.services),
       });
       if (moved && input.device === workspacePlaces().deviceId) {
         answerAsksSoon(input.id);

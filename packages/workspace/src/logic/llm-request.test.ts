@@ -236,7 +236,7 @@ describe("llmRequestLogic", () => {
     // A chat of this case's own: every case writes into the same session, and
     // a chat's records are read back whole, so a shared chat would hand a case
     // the one before it as well.
-    const taskConfig = createMockChatConfigForDir(
+    const { chatId: taskConfig, services } = createMockChatConfigForDir(
       path.join(chatsDir, `mock-${++chats}`),
       {
         aiSDKModel: mockLanguageModel,
@@ -292,6 +292,7 @@ describe("llmRequestLogic", () => {
               self: {
                 send: vi.fn(() => onChunkReceived?.()),
               } as unknown as AnyActorRef,
+              services,
               sessionId,
               stepCount: 1,
               stop: requestStop.signal,
@@ -2079,7 +2080,7 @@ describe("llmRequestLogic", () => {
       fails: "answers" | "throws" = "answers",
       arrange?: () => void,
     ) {
-      const chatId = createMockChatConfigForDir(
+      const { chatId, services } = createMockChatConfigForDir(
         path.join(chatsDir, `mock-${++chats}`),
         {
           aiSDKModel: new MockLanguageModelV4(),
@@ -2125,6 +2126,7 @@ describe("llmRequestLogic", () => {
           chatId,
           model: createMockAIGatewayModel(),
           self: { send: vi.fn() } as unknown as AnyActorRef,
+          services,
           sessionId,
           stepCount: 1,
           stop: new AbortController().signal,

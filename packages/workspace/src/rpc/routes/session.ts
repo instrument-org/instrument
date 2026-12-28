@@ -137,7 +137,7 @@ const stop = base
   .handler(async ({ context, input }) => {
     const { takenBack } = await stopChat(input.id, {
       captureException: report,
-      workspaceRef: context.workspaceRef,
+      services: context.services,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
       ...(input.takeBack ? { takeBack: true } : {}),
     });
@@ -316,7 +316,7 @@ const giveBack = base
         type: "data-pageTakeover",
       },
       sessionId,
-      workspaceRef: context.workspaceRef,
+      services: context.services,
     });
   });
 
@@ -366,7 +366,7 @@ const continueAfterClose = base
         type: "data-pageTakeover",
       },
       sessionId,
-      workspaceRef: context.workspaceRef,
+      services: context.services,
     });
   });
 
@@ -505,6 +505,7 @@ const contextBreakdown = base
       chatId: id,
       ...(fallbackModel && { fallbackModel }),
       model: models.model,
+      services: context.services,
       sessionId,
       signal: signal ?? AbortSignal.timeout(30_000),
     });
@@ -536,6 +537,7 @@ const contextText = base
         chatId: id,
         ...(fallbackModel && { fallbackModel }),
         model: models.model,
+        services: context.services,
         sessionId,
         signal: signal ?? AbortSignal.timeout(30_000),
         target,

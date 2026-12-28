@@ -15,6 +15,7 @@ import { ChatReads } from "./chat-reads";
 import { createWriteQueue } from "./create-write-queue";
 import { settleDraftsAfterTurn } from "./drafts/under-way";
 import { isScheduledRunUnderWay } from "./schedule/runs-under-way";
+import { type WorkspaceServices } from "./workspace-services";
 
 /** The addresses written on their own in `text`, with no words of their own, each once. */
 export function bareLinksIn(text: string): string[] {
@@ -36,7 +37,7 @@ export function bareLinksIn(text: string): string[] {
  * never waits on another's reads. A read that fails is logged and left out:
  * the rest is still told.
  */
-export function startTellingAppOfChats(): void {
+export function startTellingAppOfChats(_services: WorkspaceServices): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     void tellTurnEnded({
       chatId: id,

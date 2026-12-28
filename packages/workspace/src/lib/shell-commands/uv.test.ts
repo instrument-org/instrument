@@ -33,7 +33,7 @@ const mockCtx = createCommandContext({
 });
 
 describe("createUvCommand", () => {
-  const chatId = createMockChatConfigForDir(
+  const { chatId } = createMockChatConfigForDir(
     `${MOCK_WORKSPACE_DIRS.chats}/uv-denylist`,
   );
 
@@ -48,7 +48,9 @@ describe("createUvCommand", () => {
 });
 
 describe("projectVenv", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("uv-project-venv"));
+  const { chatId } = createMockChatConfig(
+    ChatIdSchema.parse("uv-project-venv"),
+  );
   const project = path.join(workDir(chatId), "app");
   const sub = path.join(project, "src");
   mkdirSync(sub, { recursive: true });
@@ -89,7 +91,7 @@ describe.skipIf(process.platform === "win32")("createUvxCommand", () => {
     const stub = path.join(mkdtempSync(path.join(tmpdir(), "uvx-")), "uv");
     writeFileSync(stub, '#!/bin/sh\necho "$@"\n');
     chmodSync(stub, 0o755);
-    const chatId = createMockChatConfigForDir(
+    const { chatId } = createMockChatConfigForDir(
       `${MOCK_WORKSPACE_DIRS.chats}/uvx`,
     );
     usePlaces({
@@ -109,7 +111,7 @@ describe.skipIf(process.platform === "win32")("createUvxCommand", () => {
     const stub = path.join(mkdtempSync(path.join(tmpdir(), "uvx-")), "uv");
     writeFileSync(stub, '#!/bin/sh\necho "$ELECTRON_RUN_AS_NODE"\n');
     chmodSync(stub, 0o755);
-    const chatId = createMockChatConfigForDir(
+    const { chatId } = createMockChatConfigForDir(
       `${MOCK_WORKSPACE_DIRS.chats}/uvx-node`,
     );
     usePlaces({
@@ -148,7 +150,7 @@ describe.skipIf(!runSmoke)("uv python/pip integration", () => {
       "uvsmoke",
     );
     mkdirSync(path.join(chatDir, "work"), { recursive: true });
-    const chatId = createMockChatConfigForDir(chatDir);
+    const { chatId } = createMockChatConfigForDir(chatDir);
     usePlaces({
       uvBinPath: AbsolutePathSchema.parse(uvBin),
       runtimeDir: AbsolutePathSchema.parse(

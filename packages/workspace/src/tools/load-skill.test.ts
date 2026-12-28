@@ -151,7 +151,7 @@ function createTaskConfigWithDirs() {
   // Point the singleton's tasksDir at dir's parent so chatDir(id) ===
   // dir, then also override the skill sources and the runtime folder the
   // shipped skills are prepared in.
-  const id = createMockChatConfigForDir(dir, { model });
+  const { chatId: id } = createMockChatConfigForDir(dir, { model });
   usePlaces({
     registryDir: AbsolutePathSchema.parse(registryDir),
     runtimeDir: AbsolutePathSchema.parse(path.join(tmpDir, "runtime")),

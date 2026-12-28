@@ -445,10 +445,10 @@ const unreadChatRoute = base
 const archiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     return await whenChat(input.id, async (chatId) => {
       const wasArchived = (await chatById(chatId))?.archived === true;
-      const { archived } = await archiveChatAndTabs(chatId);
+      const { archived } = await archiveChatAndTabs(chatId, context.services);
       if (archived && !wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
       }
@@ -539,8 +539,11 @@ const undoChatChangesRoute = base
     }),
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
-  .handler(async ({ input }) => {
-    const { undoneChanges, ...outcome } = await undoChatChanges(input.changes);
+  .handler(async ({ context, input }) => {
+    const { undoneChanges, ...outcome } = await undoChatChanges(
+      input.changes,
+      context.services,
+    );
     // Recorded before the card is marked, which can fail with the chats
     // already back.
     if (undoneChanges.length > 0) {
@@ -1223,7 +1226,7 @@ const declineSignInRoute = base
   .input(z.object({ askId: z.string(), id: ChatIdSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    await declineSignInAsk(input.id, input.askId, context.workspaceRef);
+    await declineSignInAsk(input.id, input.askId, context.services);
   });
 
 /**
@@ -1247,7 +1250,7 @@ const answerQuestionRoute = base
       input.id,
       input.askId,
       input.answer,
-      context.workspaceRef,
+      context.services,
     );
   });
 

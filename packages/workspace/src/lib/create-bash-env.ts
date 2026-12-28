@@ -206,6 +206,8 @@ import { keepOriginal } from "./chat/turn-originals";
 import { WINDOW_ID } from "../schemas/window-id";
 import { type KeepOriginal } from "./original-keeping-fs";
 import { appExecPath } from "./app-exec-path";
+import { type WorkspaceServices } from "./workspace-services";
+import { type AvailabilityServices } from "./capabilities/define";
 
 /**
  * Lines, records, and JSON values one command may hold, against just-bash's
@@ -806,6 +808,7 @@ export interface BashEnvOptions {
    */
   callPartId?: StoreId.Part;
   remainingYieldMs?: () => number;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   chatId: ChatId;
   /**
@@ -870,7 +873,7 @@ function describedCommandNames(): string[] {
  * the tool definition stays the same on every computer.
  * Empty when there are none.
  */
-export function computerCommandsText(): string {
+export function computerCommandsText(services: AvailabilityServices): string {
   const listed = new Set(describedCommandNames());
   const added = [
     ...new Set(
@@ -883,14 +886,14 @@ export function computerCommandsText(): string {
     added.length > 0
       ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
       : "",
-    unavailableReason(printersList, "chat") === undefined
+    unavailableReason(printersList, "chat", services) === undefined
       ? PRINTERS_COMMAND.computerLine
       : "",
-    unavailableReason(locationGet, "chat") === undefined
+    unavailableReason(locationGet, "chat", services) === undefined
       ? LOCATION_COMMAND.computerLine
       : "",
     SCHEDULED_CHATS_LINE,
-    unavailableReason(computersList, "chat") === undefined
+    unavailableReason(computersList, "chat", services) === undefined
       ? COMPUTERS_COMMAND.computerLine
       : "",
   ]
@@ -1014,6 +1017,27 @@ export async function createBashEnv(
     : await createLocalBashEnv(options);
 }
 
+/** A shell on the host's thread, whose commands run there on the services. */
+interface HostShell {
+  /** Answers what a script's `instrument` asks, where not the services' own. */
+  answerScript?: ChannelAnswer;
+  /** Read already, for a shell built from another's options. */
+  projects?: ShellProjects;
+  services: WorkspaceServices;
+  standIn?: undefined;
+}
+
+/** A shell in the bash worker, which has none of the services. */
+interface WorkerShell {
+  /** Answers what a script's `instrument` asks on the main thread, where credentials are. */
+  answerScript: ChannelAnswer;
+  /** The projects as main read them: the worker has no projects store. */
+  projects: ShellProjects;
+  services?: undefined;
+  /** Stands in for each of `MAIN_THREAD_COMMANDS`. */
+  standIn: (name: string) => Command;
+}
+
 export async function createLocalBashEnv({
   folders,
   callPartId,
@@ -1028,17 +1052,8 @@ export async function createLocalBashEnv({
   model,
   answerScript,
   projects: given,
-}: BashEnvOptions & {
-  /**
-   * Answers what a script's `instrument` asks; the bash worker sets one
-   * that answers on the main thread, where credentials are.
-   */
-  answerScript?: ChannelAnswer;
-  /** Replaces each of `MAIN_THREAD_COMMANDS`; set by the bash worker. */
-  standIn?: (name: string) => Command;
-  /** The projects as main read them; set by the bash worker, which has no projects store. */
-  projects?: ShellProjects;
-}) {
+  services,
+}: Omit<BashEnvOptions, "services"> & (HostShell | WorkerShell)) {
   const projects = given ?? (await shellProjects(chatId));
   // Read as they stand when the shell is made, which is once per bash call.
   const rules = await chatRules({
@@ -1093,7 +1108,7 @@ export async function createLocalBashEnv({
   // built at the first one, as the bash worker's commands of the main thread
   // do: this one is in the middle of the script's own command.
   let browserShell: Promise<BashRunner> | undefined;
-  const scope: CapabilityScope = {
+  const scopeOf = (hostServices: WorkspaceServices): CapabilityScope => ({
     chatId,
     layout,
     ...(model === undefined ? {} : { model }),
@@ -1111,53 +1126,66 @@ export async function createLocalBashEnv({
           projects,
           remainingYieldMs,
           role,
+          services: hostServices,
           sessionId,
         })),
     ),
+    services: hostServices,
     sessionId,
-  };
+  });
   const nativeCommands = customCommandDefs().map((cmd) =>
     cmd.factory({
-      answerScript: answerScript ?? answerChannel(scope),
+      answerScript:
+        services === undefined
+          ? answerScript
+          : (answerScript ?? answerChannel(scopeOf(services))),
       chatId,
       layout,
     }),
   );
-  const instrumentCommand = createInstrumentCommand({
-    subcommands: [
-      { ...ACTIVITY_COMMAND, command: createActivityCommand(scope) },
-      {
-        ...APP_COMMAND,
-        command: createAppCommand(scope),
-      },
-      { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
-      { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
-      { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
-      { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
-      { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },
-      { ...CHATS_COMMAND, command: createChatsCommand(scope) },
-      { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
-      {
-        ...MEMORY_COMMAND,
-        command: createMemoryCommand(scope),
-      },
-      {
-        ...WINDOW_COMMAND,
-        command: createWindowCommand(scope),
-      },
-      { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
-      { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
-      { ...TASK_COMMAND, command: createTaskCommand(scope) },
-    ]
-      // A command with nothing this role may run (a task's `computers`) is left
-      // out of the listing, and says why when it is called anyway.
-      .map((each) => ({
-        ...each,
-        listed: commandRefusal(each.word, role) === undefined,
-      }))
-      .toSorted((a, b) => a.word.localeCompare(b.word)),
-  });
-  const specializedCommands = [instrumentCommand, ...nativeCommands];
+  const instrumentCommandOf = (hostServices: WorkspaceServices) => {
+    const scope = scopeOf(hostServices);
+    return createInstrumentCommand({
+      subcommands: [
+        { ...ACTIVITY_COMMAND, command: createActivityCommand(scope) },
+        {
+          ...APP_COMMAND,
+          command: createAppCommand(scope),
+        },
+        { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
+        { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
+        { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
+        { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
+        { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },
+        { ...CHATS_COMMAND, command: createChatsCommand(scope) },
+        { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
+        {
+          ...MEMORY_COMMAND,
+          command: createMemoryCommand(scope),
+        },
+        {
+          ...WINDOW_COMMAND,
+          command: createWindowCommand(scope),
+        },
+        { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
+        { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
+        { ...TASK_COMMAND, command: createTaskCommand(scope) },
+      ]
+        // A command with nothing this role may run (a task's `computers`) is left
+        // out of the listing, and says why when it is called anyway.
+        .map((each) => ({
+          ...each,
+          listed: commandRefusal(each.word, role, hostServices) === undefined,
+        }))
+        .toSorted((a, b) => a.word.localeCompare(b.word)),
+    });
+  };
+  // One of `MAIN_THREAD_COMMANDS`: itself where the services are, a stand-in
+  // in the bash worker.
+  const mainThreadCommand = (
+    name: string,
+    create: (services: WorkspaceServices) => Command,
+  ) => (services === undefined ? standIn(name) : create(services));
   const routes = nativeTextRoutes();
   const runSource = (name: string): CommandRun["source"] => {
     const route = routes.find((each) => each.name === name);
@@ -1175,13 +1203,16 @@ export async function createLocalBashEnv({
     customCommands: [
       // The tabs the chat or task holds, opening its own behind whatever the
       // user has up.
-      createAgentBrowserCommand({
-        callPartId,
-        chatId,
-        layout,
-        role,
-        sessionId,
-      }),
+      mainThreadCommand(AGENT_BROWSER_COMMAND.name, (hostServices) =>
+        createAgentBrowserCommand({
+          callPartId,
+          chatId,
+          layout,
+          role,
+          services: hostServices,
+          sessionId,
+        }),
+      ),
       // Registered after the bundled commands, which is what lets it shadow
       // just-bash's own `rg`. The built-in is a TypeScript reimplementation;
       // the real binary is orders of magnitude faster on a large tree and does
@@ -1193,17 +1224,20 @@ export async function createLocalBashEnv({
       ...routes.map((route) =>
         createNativeTextCommand(route, { chatId, layout }),
       ),
-      ...specializedCommands,
+      mainThreadCommand(INSTRUMENT_COMMAND.name, instrumentCommandOf),
+      ...nativeCommands,
       // After the bundled commands so these shadow just-bash's own `kill` and
       // `wait`, which act on host pids this sandbox deliberately cannot name.
       ...SESSION_COMMAND_DEFS.map((cmd) =>
-        cmd.factory({ remainingYieldMs, sessionId }),
+        mainThreadCommand(cmd.name, () =>
+          cmd.factory({ remainingYieldMs, sessionId }),
+        ),
       ),
       createWhichCommand(chatId),
     ].map((command) =>
       // A stand-in's run is recorded on the main thread, where it runs.
       standIn && MAIN_THREAD_COMMANDS.has(command.name)
-        ? standIn(command.name)
+        ? command
         : recordingRuns(command, runSource(command.name)),
     ),
     cwd: layout.chat.shellRoot,

@@ -30,7 +30,7 @@ describe("ensureVenv", () => {
       stdout: "",
     });
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("cold-python"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("cold-python"));
 
     await expect(
       ensureVenv({ chatId, venv: workVenvDir(chatId) }),
@@ -48,7 +48,9 @@ describe("ensureVenv", () => {
       output: "download failed",
     });
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("python-offline"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("python-offline"),
+    );
 
     await expect(
       ensureVenv({ chatId, venv: workVenvDir(chatId) }),
@@ -69,7 +71,9 @@ describe("ensureVenv", () => {
       stdout: "",
     });
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("incomplete-venv"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("incomplete-venv"),
+    );
 
     await expect(
       ensureVenv({ chatId, venv: workVenvDir(chatId) }),
@@ -96,7 +100,7 @@ describe("ensureVenv", () => {
       stdout: "",
     });
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("moved-python"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("moved-python"));
 
     await expect(
       ensureVenv({ chatId, venv: workVenvDir(chatId) }),
@@ -119,7 +123,7 @@ describe("ensureVenv", () => {
       .mockReturnValueOnce(true);
     vi.mocked(readFileSync).mockReturnValueOnce("home = /runtime/python/bin\n");
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("usable-venv"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("usable-venv"));
 
     await expect(
       ensureVenv({ chatId, venv: workVenvDir(chatId) }),
@@ -139,7 +143,7 @@ describe("ensureVenv", () => {
         }),
     );
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("venv-race"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("venv-race"));
     const firstSignal = new AbortController();
     const secondSignal = new AbortController();
     const first = ensureVenv({
@@ -183,7 +187,9 @@ describe("venvToInstallInto", () => {
       stdout: "",
     });
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("first-install"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("first-install"),
+    );
 
     await expect(
       venvToInstallInto({
@@ -206,7 +212,7 @@ describe("pythonToRun", () => {
       path: "/runtime/python/cpython-3.12/bin/python3.12",
     });
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("no-venv"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("no-venv"));
 
     await expect(
       pythonToRun({

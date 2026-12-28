@@ -17,6 +17,7 @@ import { DEVICE_A, DEVICE_B } from "../records/test-records";
 import { stopChat } from "./stop-chat";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // A workspace with no session of any chat running in this process.
 const workspaceRef = recordingWorkspace();
@@ -74,7 +75,7 @@ describe("stopChat of a chat with tasks asked of other computers", () => {
     expect(answer.isOk()).toBe(true);
     await stopChat(chatId, {
       captureException: () => {},
-      workspaceRef,
+      services: createMockServices({ workspace: workspaceRef }),
     });
 
     const states = (

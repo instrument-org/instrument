@@ -35,6 +35,7 @@ import { taskEventModelNote } from "../../model-text/notes/task-event-model-text
 import { type WakePart } from "../chat/wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const runSend = capabilityRunner("task", "send");
 const runStop = capabilityRunner("task", "stop");
@@ -67,13 +68,13 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value(),
 }));
 
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
+    sent.events.push(event);
+  },
+});
 vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({
-      onCall: (event) => {
-        sent.events.push(event);
-      },
-    }),
+  getWorkspaceRef: () => workspaceRef,
   setWorkspaceRef: vi.fn(),
 }));
 
@@ -96,6 +97,7 @@ beforeEach(async () => {
     chatId: CHAT_ID,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
+    services: createMockServices({ workspace: workspaceRef }),
     sessionId: StoreId.newSessionId(),
   };
   working.value = () => true;

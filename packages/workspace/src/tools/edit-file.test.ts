@@ -13,7 +13,7 @@ import { runTool } from "../test/helpers/run-tool";
 import { TOOLS } from "./all";
 
 const model = createMockAIGatewayModel();
-const chatId = createMockChatConfig(ChatIdSchema.parse("test"), {
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"), {
   model,
 });
 

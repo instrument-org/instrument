@@ -9,6 +9,7 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the record and command limits `createBashEnv` raises above
@@ -26,12 +27,15 @@ const LINES = 120_000;
 let tmpDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "bash-large-input-"));
   chatRoot = path.join(tmpDir, "tasks", "test");
   await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterEach(async () => {
@@ -56,7 +60,7 @@ describe("large inputs", () => {
   ])(
     "%s gets through every line",
     async (_name, command, expected) => {
-      const bash = await createBashEnv({ sessionId, chatId });
+      const bash = await createBashEnv({ services, sessionId, chatId });
       const result = await bash.exec(command, {
         signal: AbortSignal.timeout(60_000),
       });
@@ -73,7 +77,7 @@ describe("large inputs", () => {
     for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 131 + 7) & 255;
     await fs.writeFile(path.join(chatRoot, "work", "big.bin"), bytes);
     const expected = createHash("sha256").update(bytes).digest("hex");
-    const bash = await createBashEnv({ sessionId, chatId });
+    const bash = await createBashEnv({ services, sessionId, chatId });
 
     const result = await bash.exec(
       "sha256sum < work/big.bin; cat work/big.bin | gzip -c | gzip -dc | sha256sum",

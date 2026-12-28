@@ -5,6 +5,8 @@ import { type ExecuteError } from "../../lib/execute-error";
 import { streamTool } from "../../lib/stream-tool";
 import { StoreId } from "../../schemas/store-id";
 import { type AgentTool, type AnyAgentTool } from "../../tools/types";
+import { type WorkspaceServices } from "../../lib/workspace-services";
+import { createMockServices } from "./mock-services";
 
 type ExecuteOptions<T extends AnyAgentTool> = Parameters<T["execute"]>[0];
 type ExecuteOutput<T extends AnyAgentTool> =
@@ -12,6 +14,7 @@ type ExecuteOutput<T extends AnyAgentTool> =
     ? Result<output<O>, ExecuteError>
     : never;
 
+/** The tool's final output, run with `services`, by default none of them given. */
 export async function runTool<T extends AnyAgentTool>(
   tool: T,
   options: Omit<ExecuteOptions<T>, "messageId" | "partId" | "sessionId"> & {
@@ -19,6 +22,7 @@ export async function runTool<T extends AnyAgentTool>(
     partId?: StoreId.Part;
     sessionId?: StoreId.Session;
   },
+  services: WorkspaceServices = createMockServices(),
 ): Promise<ExecuteOutput<T>> {
   const executeOptions = {
     messageId: StoreId.newMessageId(),
@@ -29,6 +33,7 @@ export async function runTool<T extends AnyAgentTool>(
   for await (const { output: result, type } of streamTool({
     execute: tool.execute,
     options: executeOptions,
+    services,
   })) {
     if (type === "final") {
       return result as ExecuteOutput<T>;

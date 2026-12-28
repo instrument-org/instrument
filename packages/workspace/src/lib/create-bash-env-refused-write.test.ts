@@ -15,6 +15,7 @@ import { createBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the local patch to just-bash's redirections: a redirect into a place
@@ -31,9 +32,10 @@ let outside: string;
 let closed: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ sessionId, chatId });
+  const bash = await createBashEnv({ services, sessionId, chatId });
   const result = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });
@@ -55,7 +57,9 @@ beforeAll(async () => {
   await fs.mkdir(path.join(tmpDir, "outside"), { recursive: true });
   await fs.mkdir(path.join(tmpDir, "closed"), { recursive: true });
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // Settings live in the workspace's root, which the mock chats share across
   // test files, so this file keeps its own.
   usePlaces({

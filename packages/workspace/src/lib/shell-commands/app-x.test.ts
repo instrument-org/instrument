@@ -17,6 +17,7 @@ import { chatDir } from "../record-folders";
 import { type Role } from "../capabilities/define";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const { getXSearchModel } = vi.hoisted(() => ({ getXSearchModel: vi.fn() }));
 
@@ -152,6 +153,7 @@ async function app(args: string[], role: Role = "chat") {
   return createAppCommand({
     chatId,
     role,
+    services: createMockServices(),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -529,6 +531,7 @@ describe("the X tools in a script", () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
       chatId,
+      services: createMockServices(),
       sessionId: StoreId.newSessionId(),
     });
 

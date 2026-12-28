@@ -3081,7 +3081,7 @@ async function standInForTasks(
         sessionId: child.id,
         title: child.title,
       },
-      services.workspace,
+      services,
     );
   }
 }

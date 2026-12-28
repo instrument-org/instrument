@@ -12,6 +12,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { withShellOutputSink } from "./shell-commands/output-sink";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A native program's stdout reaching a redirect, a builtin, or another
@@ -45,9 +46,10 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -76,7 +78,9 @@ beforeAll(async () => {
     path.join(chatRoot, "secret.txt"),
     "https://sam:hunter2@example.com\nuser\n",
   );
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   const { uutilsDir: _, ...config } = getWorkspaceConfig();
   setWorkspaceConfig(
     vendored

@@ -24,6 +24,7 @@ import {
   NO_VIDEO_MODEL_TEXT,
 } from "../model-text/context/environment-model-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { createMockServices } from "../test/helpers/mock-services";
 
 const MAC: Environment = {
   computer: "macOS (darwin 25.6.0)",
@@ -152,15 +153,17 @@ describe("currentEnvironment", () => {
   // What the image model takes depends on the setting on this computer, so it
   // is told here rather than in the tool's definition.
   it("names the image model Settings picks and what it takes", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("env-image"));
+    const { chatId, services } = createMockChatConfig(
+      ChatIdSchema.parse("env-image"),
+    );
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       getAIProviderConfigs: () => [],
       imageModelURI: undefined,
     });
-    expect((await currentEnvironment(chatId)).imageOptions).toBe(
-      NO_IMAGE_MODEL_TEXT,
-    );
+    expect(
+      (await currentEnvironment(chatId, undefined, services)).imageOptions,
+    ).toBe(NO_IMAGE_MODEL_TEXT);
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       getAIProviderConfigs: () => [
@@ -178,7 +181,7 @@ describe("currentEnvironment", () => {
           ),
         ),
     });
-    expect((await currentEnvironment(chatId)).imageOptions)
+    expect((await currentEnvironment(chatId, undefined, services)).imageOptions)
       .toMatchInlineSnapshot(`
       "The image model is GPT Image 2.6 Sunburst on OpenAI, which the user picks at [Image model](instrument://settings/image-model).
       The selected image model takes:
@@ -264,23 +267,32 @@ describe("the video options where the models come from a provider's catalog", ()
     );
 
     // Never read: what the app knows of the model stands in.
-    const first = await currentEnvironment();
+    const first = await currentEnvironment(
+      undefined,
+      undefined,
+      createMockServices(),
+    );
     expect(first.videoOptions).toContain("- duration: 1 to 15 seconds");
 
     // The read that send started is there for the next one.
     answer(catalog([4, 8]));
     await vi.waitFor(() => expect(lists.size).toBe(1));
-    expect((await currentEnvironment()).videoOptions).toContain(
-      "- duration: 4, 8 seconds",
-    );
+    expect(
+      (await currentEnvironment(undefined, undefined, createMockServices()))
+        .videoOptions,
+    ).toContain("- duration: 4, 8 seconds");
   });
 
   it("stay as a chat was told them while the list is not read yet", async () => {
     connect();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(catalog([4, 8])));
-    await currentEnvironment();
+    await currentEnvironment(undefined, undefined, createMockServices());
     const told = await vi.waitFor(async () => {
-      const environment = await currentEnvironment();
+      const environment = await currentEnvironment(
+        undefined,
+        undefined,
+        createMockServices(),
+      );
       expect(environment.videoOptions).toContain("4, 8 seconds");
       return environment;
     });
@@ -291,16 +303,23 @@ describe("the video options where the models come from a provider's catalog", ()
       vi.fn(() => new Promise<Response>(() => {})),
     );
     expect(
-      environmentChange(told, await currentEnvironment(undefined, told)),
+      environmentChange(
+        told,
+        await currentEnvironment(undefined, told, createMockServices()),
+      ),
     ).toBeUndefined();
     // What it was told of another model says nothing about this one.
     expect(
       environmentChange(
         { ...told, videoOptions: NO_VIDEO_MODEL_TEXT },
-        await currentEnvironment(undefined, {
-          ...told,
-          videoOptions: NO_VIDEO_MODEL_TEXT,
-        }),
+        await currentEnvironment(
+          undefined,
+          {
+            ...told,
+            videoOptions: NO_VIDEO_MODEL_TEXT,
+          },
+          createMockServices(),
+        ),
       )?.videoOptions,
     ).toContain("Grok Imagine Video 1.5 on OpenRouter");
   });
@@ -391,14 +410,14 @@ describe("detectEnvironmentChange", () => {
   async function detect(
     history: (here: Environment) => SessionMessage.WithParts[],
   ) {
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse(`environment-${++chats}`),
     );
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
       id: sessionId,
     });
-    const here = await currentEnvironment();
+    const here = await currentEnvironment(undefined, undefined, services);
     for (const message of history(here)) {
       await ChatWrites.saveMessageWithParts(message, chatId);
     }
@@ -406,6 +425,7 @@ describe("detectEnvironmentChange", () => {
       history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
       chatId,
       messageId: StoreId.newMessageId(),
+      services,
       sessionId,
     });
     return { here, part: result };

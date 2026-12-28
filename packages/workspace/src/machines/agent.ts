@@ -45,6 +45,7 @@ import {
 } from "../lib/output-limit-run";
 import { report } from "../lib/reporter";
 import { getWorkspaceConfig } from "../lib/workspace-config";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { llmRequestLogic } from "../logic/llm-request";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -246,17 +247,21 @@ export const agentMachine = setup({
         agent: AnyAgent;
         model: AIGatewayModel.Type;
         parentMessageId: StoreId.Message;
+        services: WorkspaceServices;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
     >(async ({ input, signal }) => {
-      await input.agent.onFinish({
-        model: input.model,
-        parentMessageId: input.parentMessageId,
-        sessionId: input.sessionId,
-        signal,
-        chatId: input.chatId,
-      });
+      await input.agent.onFinish(
+        {
+          model: input.model,
+          parentMessageId: input.parentMessageId,
+          sessionId: input.sessionId,
+          signal,
+          chatId: input.chatId,
+        },
+        input.services,
+      );
     }),
 
     onStart: fromPromise<
@@ -264,6 +269,7 @@ export const agentMachine = setup({
       {
         agent: AnyAgent;
         parentMessageId: StoreId.Message;
+        services: WorkspaceServices;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
@@ -274,11 +280,14 @@ export const agentMachine = setup({
       if (began.isErr()) {
         throw new Error(began.error.message);
       }
-      return input.agent.onStart({
-        sessionId: input.sessionId,
-        signal,
-        chatId: input.chatId,
-      });
+      return input.agent.onStart(
+        {
+          sessionId: input.sessionId,
+          signal,
+          chatId: input.chatId,
+        },
+        input.services,
+      );
     }),
 
     saveOutputLimitMessage: fromPromise<
@@ -413,6 +422,7 @@ export const agentMachine = setup({
       ShouldContinueResult,
       {
         agent: AnyAgent;
+        services: WorkspaceServices;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
@@ -446,11 +456,14 @@ export const agentMachine = setup({
       }
 
       return {
-        continue: await input.agent.shouldContinue({
-          chatId: input.chatId,
-          messages,
-          sessionId: input.sessionId,
-        }),
+        continue: await input.agent.shouldContinue(
+          {
+            chatId: input.chatId,
+            messages,
+            sessionId: input.sessionId,
+          },
+          input.services,
+        ),
         outputLimitContinuations: 0,
       };
     }),
@@ -502,6 +515,7 @@ export const agentMachine = setup({
       runningToolCallActorIds: ToolCallActorId[];
       /** Steering messages the sender wrote to the store on arrival. */
       savedSteerIds: StoreId.Message[];
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       /** Failed attempts the computer slept through or just before, which spend none of `maxAttemptCount`. */
       sleptAttemptCount: number;
@@ -532,6 +546,7 @@ export const agentMachine = setup({
       model: AIGatewayModel.Type;
       parentMessageId: StoreId.Message;
       parentRef: ParentActorRef;
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       chatId: ChatId;
     },
@@ -549,6 +564,7 @@ export const agentMachine = setup({
     outputLimitContinuations: 0,
     parentMessageId: input.parentMessageId,
     parentRef: input.parentRef,
+    services: input.services,
     partsLeftBehind: false,
     refusedForSize: false,
     requestedAt: 0,
@@ -646,6 +662,7 @@ export const agentMachine = setup({
             input: {
               model: context.model,
               part,
+              services: context.services,
               sessionId: context.sessionId,
               chatId: context.chatId,
             },
@@ -764,6 +781,7 @@ export const agentMachine = setup({
               agent: context.agent,
               model: context.model,
               parentMessageId: context.parentMessageId,
+              services: context.services,
               sessionId: context.sessionId,
               chatId: context.chatId,
             }),
@@ -798,6 +816,7 @@ export const agentMachine = setup({
           agent: context.agent,
           model: context.model,
           self,
+          services: context.services,
           sessionId: context.sessionId,
           stepCount: context.stepCount,
           stop: context.requestStop?.signal,
@@ -1006,6 +1025,7 @@ export const agentMachine = setup({
       invoke: {
         input: ({ context }) => ({
           agent: context.agent,
+          services: context.services,
           sessionId: context.sessionId,
           chatId: context.chatId,
         }),
@@ -1152,6 +1172,7 @@ export const agentMachine = setup({
         input: ({ context }) => ({
           agent: context.agent,
           parentMessageId: context.parentMessageId,
+          services: context.services,
           sessionId: context.sessionId,
           chatId: context.chatId,
         }),

@@ -39,6 +39,7 @@ import {
 import { enqueueWake, hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /** How long a wake waits for more news, which a case that needs one still waiting lengthens. */
 const wait = vi.hoisted(() => ({ ms: 20 }));
@@ -113,7 +114,9 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
+  startChatWake(createMockServices({ workspace: workspaceRef }), {
+    askActions: askActionsFor(createMockServices({ workspace: workspaceRef })),
+  });
 });
 
 /** A chat someone has written in, with one task. */
@@ -485,12 +488,22 @@ describe("a chat nobody has written in", () => {
   it("hears nothing from its task until someone writes in it", async () => {
     const { chatId, taskSession } = await chatNobodyWroteIn();
 
-    await noteTaskStoppedOnCard(chatId, taskSession, workspaceRef, "person");
+    await noteTaskStoppedOnCard(
+      chatId,
+      taskSession,
+      createMockServices({ workspace: workspaceRef }),
+      "person",
+    );
     expect(await notesIn(chatId)).toEqual([]);
     expect(hasWakeOnItsWay(chatId)).toBe(false);
 
     await writtenIn(chatId);
-    await noteTaskStoppedOnCard(chatId, taskSession, workspaceRef, "person");
+    await noteTaskStoppedOnCard(
+      chatId,
+      taskSession,
+      createMockServices({ workspace: workspaceRef }),
+      "person",
+    );
     expect(await notesIn(chatId)).toHaveLength(1);
   });
 });
@@ -769,7 +782,11 @@ describe("a task whose turn ended on a card", () => {
     onTestFinished(() => {
       wait.ms = 20;
     });
-    wakeChatWithTaskEvent(chatId, stalled(taskSession), workspaceRef);
+    wakeChatWithTaskEvent(
+      chatId,
+      stalled(taskSession),
+      createMockServices({ workspace: workspaceRef }),
+    );
     await askedByTask(chatId, taskSession, "folder", "/Users/me/Pantry");
     publisher.publish("session.done", { id: chatId, sessionId: taskSession });
     await partsIn(chatId, 1);
@@ -777,12 +794,24 @@ describe("a task whose turn ended on a card", () => {
       expect(hasWakeOnItsWay(chatId)).toBe(false);
     });
 
-    wakeChatWithTaskEvent(chatId, stalled(taskSession), workspaceRef);
-    wakeChatWithTaskEvent(chatId, stalled(other), workspaceRef);
+    wakeChatWithTaskEvent(
+      chatId,
+      stalled(taskSession),
+      createMockServices({ workspace: workspaceRef }),
+    );
+    wakeChatWithTaskEvent(
+      chatId,
+      stalled(other),
+      createMockServices({ workspace: workspaceRef }),
+    );
     publisher.publish("session.done", { id: chatId, sessionId: taskSession });
     await partsIn(chatId, 2);
     wait.ms = 20;
-    wakeChatWithTaskEvent(chatId, stalled(other), workspaceRef);
+    wakeChatWithTaskEvent(
+      chatId,
+      stalled(other),
+      createMockServices({ workspace: workspaceRef }),
+    );
     await vi.waitFor(() => {
       expect(wakesOf(chatId)).toMatchObject([{ sessionId: other }]);
     });
@@ -834,7 +863,7 @@ describe("a wake on its way", () => {
         data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
         type: "data-permissionAnswer",
       },
-      workspaceRef,
+      createMockServices({ workspace: workspaceRef }),
       chatId,
       [sessionId],
     );
@@ -876,7 +905,7 @@ describe("a wake whose news goes stale while it waits", () => {
       key: "jobs",
       part: () => undefined,
       stillNews: () => isNews,
-      workspaceRef,
+      services: createMockServices({ workspace: workspaceRef }),
     });
     isNews = false;
     await dropped;
@@ -917,7 +946,7 @@ describe("a wake whose chat's model cannot be found", () => {
           },
           type: "data-permissionAnswer",
         },
-        workspaceRef,
+        createMockServices({ workspace: workspaceRef }),
         chatId,
         [sessionId],
       ),
@@ -1013,7 +1042,7 @@ describe("a wake whose chat's settings name no model", () => {
         data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
         type: "data-permissionAnswer",
       },
-      workspaceRef,
+      createMockServices({ workspace: workspaceRef }),
       chatId,
       [sessionId],
     );
@@ -1105,10 +1134,26 @@ describe("a task's finish", () => {
       tokens: 0,
     });
 
-    wakeChatWithTaskEvent(chatId, event(taskSession, "done"), workspaceRef);
-    wakeChatWithTaskEvent(chatId, event(other, "overdue"), workspaceRef);
-    wakeChatWithTaskEvent(chatId, event(taskSession, "overdue"), workspaceRef);
-    wakeChatWithTaskEvent(chatId, event(other, "done"), workspaceRef);
+    wakeChatWithTaskEvent(
+      chatId,
+      event(taskSession, "done"),
+      createMockServices({ workspace: workspaceRef }),
+    );
+    wakeChatWithTaskEvent(
+      chatId,
+      event(other, "overdue"),
+      createMockServices({ workspace: workspaceRef }),
+    );
+    wakeChatWithTaskEvent(
+      chatId,
+      event(taskSession, "overdue"),
+      createMockServices({ workspace: workspaceRef }),
+    );
+    wakeChatWithTaskEvent(
+      chatId,
+      event(other, "done"),
+      createMockServices({ workspace: workspaceRef }),
+    );
 
     await vi.waitFor(() => {
       expect(wakesOf(chatId)).toHaveLength(2);

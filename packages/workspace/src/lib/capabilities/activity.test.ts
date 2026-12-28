@@ -26,6 +26,7 @@ import {
 } from "../local-records/held-copies";
 import { closeWorkspaceDb } from "../workspace-db";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("activity-test");
 const HOME = "/Users/mac-user";
@@ -46,6 +47,7 @@ async function activity(...args: string[]) {
   const command = createActivityCommand({
     chatId,
     role: "task",
+    services: createMockServices(),
     sessionId: StoreId.newSessionId(),
   });
   return command.execute(

@@ -17,7 +17,7 @@ import { runTool } from "../test/helpers/run-tool";
 import { WebFetch } from "./web-fetch";
 
 const model = createMockAIGatewayModel();
-const chatId = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
   model,
 });
 

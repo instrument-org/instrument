@@ -16,6 +16,7 @@ import {
   withCommandRuns,
 } from "./shell-commands/command-runs";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * What a bash call records as having answered each command
@@ -47,6 +48,7 @@ const SCRIPT = [
 const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 function configure(config: { outside?: boolean; uutilsDir?: string }) {
   const {
@@ -72,7 +74,7 @@ function configure(config: { outside?: boolean; uutilsDir?: string }) {
  */
 async function runsOf(command: string) {
   const runs = new CommandRuns();
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   const result = await withCommandRuns(runs, () =>
     bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
   );
@@ -93,7 +95,9 @@ beforeAll(async () => {
   const chatRoot = path.join(tmpDir, "chats", "command-runs");
   await fs.mkdir(chatRoot, { recursive: true });
   await fs.writeFile(path.join(chatRoot, "a"), "b\na\n");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterAll(async () => {
@@ -376,7 +380,7 @@ it.each([
   ["f() { cat a; }; f", ["cat", "f"]],
   ["[[ -f a ]] && (( 1 )) && echo a", ["echo"]],
 ])("names the commands in %s", async (command, commands) => {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   const { metadata } = await bash.exec(command, {
     signal: AbortSignal.timeout(30_000),
   });

@@ -811,6 +811,7 @@ async function bootWorkspace(rootDir: string) {
 async function openChat(
   prompt: string,
   uri: string,
+  services: WorkspaceServices,
   { withRecipeTab = false }: { withRecipeTab?: boolean } = {},
 ) {
   const sessionId = StoreId.newSessionId();
@@ -818,6 +819,7 @@ async function openChat(
   const sent = await newMessage({
     modelURI: AIGatewayModelURI.Schema.parse(uri),
     prompt,
+    services,
     sessionId,
     chatId,
   });
@@ -848,20 +850,20 @@ async function main() {
     const { services, workspaceConfig } = await bootWorkspace(rootDir);
     write(`${c.dim}Workspace :${c.reset} ${rootDir}\n`);
     for (const seed of SEEDS) {
-      const { chatId } = await openChat(seed.ask, uri);
+      const { chatId } = await openChat(seed.ask, uri, services);
       await renameChat(chatId, seed.title);
     }
     const model = await modelFor(uri, services);
     const seeded = new Set(SEEDS.map((seed) => nameKey(seed.title)));
     const context: CaseContext = {
-      ask: (prompt, options) => openChat(prompt, uri, options),
+      ask: (prompt, options) => openChat(prompt, uri, services, options),
       model,
       seed: async (prompt, title) => {
         if (seeded.has(nameKey(title))) {
           return;
         }
         seeded.add(nameKey(title));
-        const { chatId } = await openChat(prompt, uri);
+        const { chatId } = await openChat(prompt, uri, services);
         await renameChat(chatId, title);
       },
       // What the chat may not be called: every seeded title.

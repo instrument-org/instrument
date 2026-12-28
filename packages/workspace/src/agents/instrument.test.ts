@@ -23,6 +23,7 @@ import {
 } from "../test/helpers/mock-chat-config";
 import { TOOL_NAMES } from "../tools/name";
 import { instrumentAgent, shouldContinueAfterHandingOff } from "./instrument";
+import { createMockServices } from "../test/helpers/mock-services";
 
 const sessionId = StoreId.newSessionId();
 const createdAt = new Date("2026-01-01T00:00:00.000Z");
@@ -529,13 +530,16 @@ describe("instrumentAgent.onFinish", () => {
 
     // A stop goes from the step straight to the turn's end, past
     // `shouldContinue`.
-    await instrumentAgent.onFinish({
-      chatId,
-      model,
-      parentMessageId: ask.id,
-      sessionId,
-      signal: new AbortController().signal,
-    });
+    await instrumentAgent.onFinish(
+      {
+        chatId,
+        model,
+        parentMessageId: ask.id,
+        sessionId,
+        signal: new AbortController().signal,
+      },
+      createMockServices(),
+    );
 
     const transcript = (
       await ChatReads.transcript({ chatId, sessionId })

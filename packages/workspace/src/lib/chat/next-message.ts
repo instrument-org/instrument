@@ -34,6 +34,7 @@ import { type Chat, chatIsWorking } from "./chats";
 import { suggestsNextMessage } from "../settings/suggest-next-message";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { openAsksUntil } from "./open-asks";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * The instruction the suggestions are asked with, after the chat's own
@@ -216,7 +217,7 @@ function noteNoSuggestions(chatId: ChatId, why: string) {
  * plain. Kept in memory on this computer, as what it shows at the moment, and
  * written into its `chat-list.json` for a phone (`nextMessagesOfRow`).
  */
-export function startNextMessageSuggestions(): void {
+export function startNextMessageSuggestions(services: WorkspaceServices): void {
   // Turned off, the standing suggestions go; on again, they are back.
   void (async () => {
     for await (const _ of publisher.subscribe("setting.changed")) {
@@ -241,7 +242,7 @@ export function startNextMessageSuggestions(): void {
         continue;
       }
       // Not awaited: one chat's call never holds another's.
-      void suggestOnSettle(settle, token).catch((error: unknown) => {
+      void suggestOnSettle(settle, token, services).catch((error: unknown) => {
         report(error, { area: "next-message" });
       });
     }
@@ -257,6 +258,7 @@ async function suggestOnSettle(
     sessionId: StoreId.Session;
   },
   token: symbol,
+  services: WorkspaceServices,
 ): Promise<void> {
   if (!(await maySeeSuggestions(chatId))) {
     noteNoSuggestions(chatId, "no window shows the chat, and no phone does");
@@ -295,6 +297,7 @@ async function suggestOnSettle(
     // A request about to roll over or clear is one the cache no longer
     // serves, and recording either is the next turn's to do.
     readOnly: true,
+    services,
     sessionId,
     signal,
   });
@@ -319,7 +322,10 @@ async function suggestOnSettle(
   // is keyed on, and nothing here runs one.
   const tools: ToolSet = {};
   for (const tool of await instrumentAgent.getTools()) {
-    tools[tool.name as string] = await tool.aiSDKTool({ chatId, model });
+    tools[tool.name as string] = await tool.aiSDKTool(
+      { chatId, model },
+      services,
+    );
   }
   // The turn's own request, so its cache serves all but the instruction,
   // asked beside the chat so the answer is never part of it. Anthropic's

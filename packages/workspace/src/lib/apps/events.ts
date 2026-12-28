@@ -1,4 +1,4 @@
-import { type Workspace } from "../workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { publisher } from "../../rpc/publisher";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { thisDevice } from "../chat/asks";
@@ -29,13 +29,13 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * chat hears of on the next message the person writes there, or its next
  * scheduled run: those only take the rows with nothing left to answer off the cards (`dropGoneRows`).
  */
-export function startAppEvents(workspaceRef: Workspace): void {
+export function startAppEvents(services: WorkspaceServices): void {
   void (async () => {
     for await (const event of publisher.subscribe("app.event")) {
       try {
         await (event.event === "disconnected" || event.event === "removed"
-          ? dropGoneRows(event, workspaceRef)
-          : settleSignIns(event, workspaceRef));
+          ? dropGoneRows(event, services)
+          : settleSignIns(event, services));
       } catch (error) {
         report(error);
       }
@@ -46,9 +46,9 @@ export function startAppEvents(workspaceRef: Workspace): void {
 /** Brings every card of this computer's with the event's app on a row up to date with it. */
 async function settleSignIns(
   event: AppEventLine,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
-  await refreshCards((row) => row.slug === event.slug, event, workspaceRef);
+  await refreshCards((row) => row.slug === event.slug, event, services);
 }
 
 /**
@@ -61,14 +61,14 @@ async function settleSignIns(
  */
 async function dropGoneRows(
   { event, slug }: AppEventLine,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   await refreshCards(
     (row) =>
       (row.slug === slug || splitWay(row.slug).app === slug) &&
       (event === "removed" || row.hosts !== undefined),
     undefined,
-    workspaceRef,
+    services,
   );
 }
 
@@ -76,7 +76,7 @@ async function dropGoneRows(
 async function refreshCards(
   isRow: (row: CardRowAsk) => boolean,
   event: AppEventLine | undefined,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   for (const chatId of listChatIds()) {
     const cards = (await chatAskStatesOf(chatId)).filter(
@@ -87,10 +87,10 @@ async function refreshCards(
         ask.apps.some(isRow),
     );
     for (const { ask } of cards) {
-      await refreshSignIn(chatId, ask.id, event, workspaceRef);
+      await refreshSignIn(chatId, ask.id, event, services);
     }
     if (cards.length > 0) {
-      await driveAsks(chatId, workspaceRef);
+      await driveAsks(chatId, services);
     }
   }
 }

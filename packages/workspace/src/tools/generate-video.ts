@@ -28,6 +28,7 @@ import {
 } from "../model-text/context/environment-model-text";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
+import { type WorkspaceServices } from "../lib/workspace-services";
 
 const INPUT_PARAMS = {
   aspectRatio: "aspectRatio",
@@ -116,8 +117,8 @@ const generateVideoCapability = defineCapability({
 
         The lengths, shapes and resolutions the selected video model takes are in your system information, or in the latest note that changed them.
       `,
-      execute: ({ chatId, input, partId, sessionId, signal }) =>
-        startVideo({ chatId, input, partId, sessionId, signal }),
+      execute: ({ chatId, input, partId, sessionId, signal }, services) =>
+        startVideo({ chatId, input, partId, services, sessionId, signal }),
       name: "generate_video",
       output: OutputSchema,
       readOnly: false,
@@ -138,12 +139,14 @@ async function startVideo({
   chatId,
   input,
   partId,
+  services,
   sessionId,
   signal,
 }: {
   chatId: ChatId;
   input: z.output<typeof InputSchema> & { explanation?: string };
   partId: StoreId.Part;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
 }) {
@@ -220,27 +223,30 @@ async function startVideo({
   if (signal.aborted) {
     return executeError("The video was stopped before it was asked for.");
   }
-  const asked = await askForVideo({
-    id: partId,
-    job: {
-      chatId,
-      label: input.explanation?.trim() || path.posix.basename(shown),
-      path: { resolved, shown },
-      sessionId,
+  const asked = await askForVideo(
+    {
+      id: partId,
+      job: {
+        chatId,
+        label: input.explanation?.trim() || path.posix.basename(shown),
+        path: { resolved, shown },
+        sessionId,
+      },
+      request: {
+        prompt: input.prompt,
+        settings,
+        ...(picture && {
+          startImage: {
+            data: picture.bytes,
+            mediaType: picture.mediaType,
+            size: picture.size,
+          },
+        }),
+      },
+      selected: selected.value,
     },
-    request: {
-      prompt: input.prompt,
-      settings,
-      ...(picture && {
-        startImage: {
-          data: picture.bytes,
-          mediaType: picture.mediaType,
-          size: picture.size,
-        },
-      }),
-    },
-    selected: selected.value,
-  });
+    services,
+  );
   if (asked.isErr()) {
     const { message, status } = asked.error;
     return ok<Output>({

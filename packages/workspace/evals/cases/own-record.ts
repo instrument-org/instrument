@@ -49,14 +49,19 @@ async function photosAsRenamed() {
 const history = ({
   chatId,
   modelURI,
+  services,
   sessionId,
-}: Pick<Parameters<typeof seedChatHistory>[0], "chatId" | "sessionId"> & {
+}: Pick<
+  Parameters<typeof seedChatHistory>[0],
+  "chatId" | "services" | "sessionId"
+> & {
   modelURI: string;
 }) =>
   seedChatHistory({
     chatId,
     modelURI: AIGatewayModelURI.Schema.parse(modelURI),
     rolloverEvery: 4,
+    services,
     sessionId,
     summary: () =>
       [

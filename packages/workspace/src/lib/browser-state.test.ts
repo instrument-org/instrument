@@ -25,7 +25,7 @@ beforeEach(async () => {
   const tasksDir = path.join(root, TASKS_DIR_NAME);
   chatId = createMockChatConfigForDir(
     path.join(tasksDir, `browser-state-${++chats}`),
-  );
+  ).chatId;
   // What a chat was last told is written into its session's log, so the chat
   // holds the session before anything is recorded for it.
   await chatFor(sessionId, chatId);

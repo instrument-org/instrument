@@ -18,6 +18,7 @@ import { loadApp, readAppGuide, removeApp } from "../apps/store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // The checks that ask a server or a registry answer "can't tell" unless a
 // case says otherwise, so no test reaches the network.
@@ -46,6 +47,7 @@ async function appWithStdin(stdin: string | undefined, ...args: string[]) {
   return createAppCommand({
     chatId,
     role: "chat",
+    services: createMockServices(),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -823,6 +825,7 @@ describe("app icon", () => {
     return createAppCommand({
       chatId,
       role: "chat",
+      services: createMockServices(),
       sessionId: StoreId.newSessionId(),
     }).execute(
       ["icon", slug, file],

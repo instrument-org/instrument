@@ -22,7 +22,7 @@ let root: string;
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "task-record-test-"));
   const tasksDir = path.join(root, TASKS_DIR_NAME);
-  chatId = createMockChatConfigForDir(path.join(tasksDir, id));
+  chatId = createMockChatConfigForDir(path.join(tasksDir, id)).chatId;
   await fs.mkdir(chatDir(chatId), { recursive: true });
 });
 

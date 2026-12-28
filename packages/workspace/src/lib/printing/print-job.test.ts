@@ -78,7 +78,9 @@ describe("sendPrint on Windows", () => {
     bytes: Uint8Array,
     print: Printing["printSilently"],
   ) {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("print-windows"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("print-windows"),
+    );
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       printing: {
@@ -142,7 +144,7 @@ describe("sendPrint on Windows", () => {
 // job, after the agent had time to put a link at it.
 describe.skipIf(process.platform === "win32")("reachedPrintFile", () => {
   it("answers the file where it is, and refuses one linked into a closed folder", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("print-link"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("print-link"));
     const folder = workDir(chatId);
     const closed = path.join(MOCK_WORKSPACE_DIRS.machine, "print-closed");
     await mkdir(folder, { recursive: true });

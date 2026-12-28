@@ -43,6 +43,7 @@ import {
   copyDraftFolders,
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
+import { type WorkspaceServices } from "./workspace-services";
 
 export async function newMessage({
   asks,
@@ -58,6 +59,7 @@ export async function newMessage({
   modelURI,
   picked,
   prompt,
+  services,
   sessionId,
   chatId,
   suggestions,
@@ -100,6 +102,7 @@ export async function newMessage({
    */
   picked?: SessionMessageDataPart.PickedFiles;
   prompt: string;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   chatId: ChatId;
   /** The next messages suggested when it was sent, and the one pressed; see the suggestions part. */
@@ -350,7 +353,13 @@ export async function newMessage({
   const isChat = sessionRole(chatId, sessionId) === "chat";
   if (!elsewhere) {
     parts.push(
-      ...(await computerNoteParts({ chatId, fromChat, history, ...at })),
+      ...(await computerNoteParts({
+        chatId,
+        fromChat,
+        history,
+        services,
+        ...at,
+      })),
     );
   }
 
@@ -400,6 +409,7 @@ export async function computerNotesMessage({
   asked,
   chatId,
   movedFrom,
+  services,
   turnAsk,
 }: {
   /** The person's message the turn answers. */
@@ -407,6 +417,7 @@ export async function computerNotesMessage({
   chatId: ChatId;
   /** The computer that was on the message before this one. */
   movedFrom?: SessionMessageDataPart.MovedFromDataPart | undefined;
+  services: WorkspaceServices;
   /** The turn ask the notes run the turn for, recorded on them. */
   turnAsk?: string;
 }): Promise<SessionMessage.UserWithParts> {
@@ -426,7 +437,13 @@ export async function computerNotesMessage({
   const parts = [
     ...(await instructionsParts(at)),
     ...(mentions ? [mentions] : []),
-    ...(await computerNoteParts({ asked, chatId, history, ...at })),
+    ...(await computerNoteParts({
+      asked,
+      chatId,
+      history,
+      services,
+      ...at,
+    })),
     ...(movedFrom
       ? [
           {
@@ -461,6 +478,7 @@ async function computerNoteParts({
   fromChat,
   history,
   messageId,
+  services,
   sessionId,
 }: {
   /**
@@ -473,6 +491,7 @@ async function computerNoteParts({
   fromChat?: SessionMessageDataPart.FromChatDataPart;
   history: SessionHistory;
   messageId: StoreId.Message;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type[]> {
   const parts: SessionMessagePart.Type[] = [];
@@ -602,6 +621,7 @@ async function computerNoteParts({
       createdAt,
       history,
       messageId,
+      services,
       sessionId,
     })),
   );

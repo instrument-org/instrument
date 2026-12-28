@@ -10,6 +10,7 @@ import { defineCapability } from "../capabilities/define";
 import { dispatch } from "../capabilities/dispatch";
 import { ChatWrites } from "../chat-writes";
 import { appCallOf, openStepFacts, settleStepFacts } from "./step-facts";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 describe("appCallOf", () => {
   it.each([
@@ -71,7 +72,13 @@ describe("a script's images", () => {
       step,
     });
     const script = capabilityContexts(
-      { chatId, partId: step, role: "chat", sessionId },
+      {
+        chatId,
+        partId: step,
+        role: "chat",
+        services: createMockServices(),
+        sessionId,
+      },
       "script",
     )();
     for (const call of [

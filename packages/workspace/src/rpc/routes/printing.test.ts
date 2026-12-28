@@ -233,7 +233,10 @@ describe("the print card", () => {
         : undefined,
     );
 
-    await driveAsks(chatId, context().workspaceRef);
+    await driveAsks(
+      chatId,
+      createMockServices({ workspace: context().workspaceRef }),
+    );
 
     expect(printer.sent).toEqual([]);
     expect(printAnswersSince(before)[0]?.result).toBe("interrupted");

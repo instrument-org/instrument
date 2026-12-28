@@ -29,7 +29,7 @@ import { shellPath } from "../lib/shell-path";
 import { WriteFile } from "./write-file";
 
 const model = createMockAIGatewayModel();
-const chatId = createMockChatConfig(ChatIdSchema.parse("test"), {
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"), {
   model,
 });
 

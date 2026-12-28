@@ -82,7 +82,7 @@ describe("readHandoffNotes", () => {
   async function aChat() {
     const dir = path.join(tasksParentDir, "task-1");
     await fs.mkdir(dir, { recursive: true });
-    const chatId = createMockChatConfigForDir(dir);
+    const { chatId } = createMockChatConfigForDir(dir);
     const session = sessionOfChat(chatId);
     if (session === undefined) {
       throw new Error("the chat has no session");

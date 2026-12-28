@@ -27,7 +27,7 @@ async function mockExeca() {
 }
 
 describe("ffmpegCommand", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
   const command = createFfmpegCommand(chatId, chatLayout(chatId));
 
   afterEach(() => {

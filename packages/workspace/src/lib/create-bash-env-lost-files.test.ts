@@ -13,6 +13,7 @@ import {
 } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * Guards the lost files part of the local patch to just-bash: `mv`, `cp`, `rm`
@@ -22,6 +23,7 @@ import { shellPath } from "./workspace-fs-layout";
 let tmpDir: string;
 let docs: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
@@ -33,6 +35,7 @@ async function run(command: string) {
         path: AbsolutePathSchema.parse(docs),
       },
     },
+    services,
     sessionId: StoreId.newSessionId(),
   });
   const { exitCode, stderr, stdout } = await bash.exec(
@@ -70,7 +73,9 @@ beforeEach(async () => {
   const chatRoot = path.join(tmpDir, "chats", "test");
   await fs.mkdir(docs);
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   knowChat(chatId);
 });
 

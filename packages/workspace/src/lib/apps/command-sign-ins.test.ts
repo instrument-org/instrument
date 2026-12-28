@@ -22,6 +22,7 @@ import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
+import { type WorkspaceServices } from "../workspace-services";
 
 const TOKEN = "made-up-token-0123";
 const sessionId = StoreId.newSessionId();
@@ -33,6 +34,7 @@ let tmpDir: string;
 let home: string;
 let binDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 /**
  * Stands in for `gh`: its token is in a folder a chat's commands may not
@@ -54,7 +56,7 @@ exit 0
 }
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -93,7 +95,9 @@ beforeEach(async () => {
   for (const name of [...gh.ownVariables, ...stripe.ownVariables]) {
     vi.stubEnv(name, undefined);
   }
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     apps: createMemoryAppsConfig(),

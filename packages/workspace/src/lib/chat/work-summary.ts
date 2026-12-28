@@ -24,6 +24,7 @@ import { type ActivityRow, type Turn, turnsOf } from "../transcript/turns-of";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
+import { type WorkspaceServices } from "../workspace-services";
 
 const WORK_SUMMARY_INSTRUCTION = `This message is from ${APP_NAME}, not the person, and they will not see it. Don't reply to them or use any tool.
 
@@ -317,7 +318,7 @@ async function summarize({
  * Worked row says how long the work took, so a call that fails costs the
  * person nothing. One session's call never holds another's.
  */
-export function startWorkSummaries(): void {
+export function startWorkSummaries(_services: WorkspaceServices): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     if (notice) {
       return;

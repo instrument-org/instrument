@@ -11,6 +11,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A folder granted at a name that leads through a link (`/var/folders/...`
@@ -19,6 +20,7 @@ import { shellPath } from "./workspace-fs-layout";
  */
 let base: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeEach(async () => {
   base = await fs.realpath(
@@ -28,9 +30,12 @@ beforeEach(async () => {
   await fs.symlink(path.join(base, "real"), path.join(base, "link"));
   const chatRoot = path.join(base, "tasks", "test");
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), {
-    model: createMockAIGatewayModel(),
-  });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model: createMockAIGatewayModel(),
+    },
+  ));
 });
 
 afterEach(async () => {
@@ -49,6 +54,7 @@ describe.skipIf(process.platform === "win32")(
             path: ChatDirSchema.parse(path.join(base, "link", "Documents")),
           },
         },
+        services,
         sessionId: StoreId.newSessionId(),
         chatId,
       });

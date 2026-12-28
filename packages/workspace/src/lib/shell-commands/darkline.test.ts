@@ -16,7 +16,7 @@ const mockCtx = createCommandContext({
 
 describe("darkline", () => {
   const command = createDarklineCommand(
-    createMockChatConfig(ChatIdSchema.parse("test")),
+    createMockChatConfig(ChatIdSchema.parse("test")).chatId,
   );
 
   afterEach(() => {

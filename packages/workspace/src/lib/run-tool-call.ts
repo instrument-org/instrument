@@ -9,16 +9,19 @@ import { getCurrentDate } from "./get-current-date";
 import { isStorageFullError } from "./is-storage-full-error";
 import { streamTool } from "./stream-tool";
 import { getWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
 
 export async function runToolCall({
   model,
   part,
+  services,
   sessionId,
   signal,
   chatId,
 }: {
   model: AIGatewayModel.Type;
   part: SessionMessagePart.ToolPartInputAvailable;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -54,6 +57,7 @@ export async function runToolCall({
         signal,
         chatId,
       },
+      services,
     })) {
       if (signal.aborted) {
         return;

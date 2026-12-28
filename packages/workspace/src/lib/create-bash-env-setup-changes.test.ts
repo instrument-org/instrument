@@ -12,6 +12,7 @@ import { createBashEnv } from "./create-bash-env";
 import { beginSetupChangeTracking, consumeSetupChanges } from "./setup-changes";
 import { withTurnContext } from "./turn-context";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * What a program the agent ran changed in the person's setup, read off the
@@ -24,11 +25,12 @@ let tmpDir: string;
 let binDir: string;
 let skillsDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let originalPath: string | undefined;
 
 async function changesOf(command: string) {
   const turn = { id: chatId, sessionId };
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   beginSetupChangeTracking(turn);
   const result = await withTurnContext(turn, () =>
     bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
@@ -56,7 +58,9 @@ beforeAll(async () => {
   );
   originalPath = process.env.PATH;
   process.env.PATH = `${binDir}${path.delimiter}${originalPath ?? ""}`;
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   usePlaces({
     rootDir: WorkspaceDirSchema.parse(tmpDir),
   });

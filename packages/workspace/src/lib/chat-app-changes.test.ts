@@ -59,7 +59,7 @@ function baseline(
 
 describe("detectChatAppChanges", () => {
   it("tells this computer's connections whole on the first message here, then nothing", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("app-other-computer"),
     );
     const sessionId = StoreId.newSessionId();
@@ -126,7 +126,9 @@ describe("detectChatAppChanges", () => {
 
   it("tells a further connection of an app made mid-chat once, as its own", async () => {
     onTestFinished(forgetApps);
-    const chatId = createMockChatConfig(ChatIdSchema.parse("app-further-way"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("app-further-way"),
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
@@ -247,7 +249,9 @@ describe("detectChatAppChanges", () => {
 
 describe("appWakeNote", () => {
   it("tells every change since the session was last told, beside the answer", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("app-wake-note"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("app-wake-note"),
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),
@@ -305,7 +309,9 @@ describe("appWakeNote", () => {
   });
 
   it("still tells an app disconnected meanwhile, beside an answer about its key at a further address", async () => {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("app-wake-hosts"));
+    const { chatId } = createMockChatConfig(
+      ChatIdSchema.parse("app-wake-hosts"),
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(),

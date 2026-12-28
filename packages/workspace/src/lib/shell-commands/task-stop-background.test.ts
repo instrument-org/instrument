@@ -22,6 +22,7 @@ import { capabilityRunner } from "../../test/helpers/run-capability";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const runLog = capabilityRunner("task", "log");
 const runStop = capabilityRunner("task", "stop");
@@ -35,17 +36,13 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value,
 }));
 
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({
-      onCall: (event) => {
-        sent.events.push(event);
-        // A stopped session goes idle.
-        working.value = false;
-      },
-    }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
+    sent.events.push(event);
+    // A stopped session goes idle.
+    working.value = false;
+  },
+});
 
 // The chat the tasks were started in, a fresh one per test: a store handle is
 // kept per record id, and each test's workspace is a folder of its own.
@@ -69,6 +66,7 @@ beforeEach(async () => {
     chatId: CHAT_ID,
     remainingYieldMs: () => 0,
     role: "chat",
+    services: createMockServices({ workspace: workspaceRef }),
     sessionId: StoreId.newSessionId(),
   };
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "task-stop-background-"));

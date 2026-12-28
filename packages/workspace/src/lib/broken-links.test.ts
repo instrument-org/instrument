@@ -47,7 +47,7 @@ describe("brokenLinksIn", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "broken-links-"));
     await writeWorkspaceRecord(root);
     chatRoot = path.join(root, "work", "links-chat");
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
     const systemSkills = path.join(root, "system-skills");
     usePlaces({
       registryDir: AbsolutePathSchema.parse(path.join(root, "registry")),

@@ -32,7 +32,7 @@ describe("runUvCommand", () => {
       stdout: "",
     } as never);
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("missing-uv"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("missing-uv"));
     const result = await runUvCommand({ args: ["--version"], chatId });
 
     expect(result).toMatchObject({
@@ -49,7 +49,7 @@ describe("runUvCommand", () => {
       stdout: "",
     } as never);
 
-    const chatId = createMockChatConfig(ChatIdSchema.parse("other-python"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("other-python"));
     const result = await runUvCommand({
       args: ["venv", "--python", "3.11"],
       chatId,
@@ -65,7 +65,7 @@ describe("runUvCommand", () => {
       exitCode: 0,
       stdout: "",
     } as never);
-    const chatId = createMockChatConfig(ChatIdSchema.parse("uv-reach"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("uv-reach"));
     const config = getWorkspaceConfig();
     setWorkspaceConfig({ ...config, nativeSandbox: true });
     try {

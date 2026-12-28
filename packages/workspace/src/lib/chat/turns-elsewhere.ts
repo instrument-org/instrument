@@ -19,7 +19,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { type Stopper } from "../../schemas/stop-notice";
-import { type Workspace } from "../workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
@@ -828,8 +828,8 @@ export async function runTurnForMessage({
   message,
   model,
   notes: written,
+  services,
   turnAsk,
-  workspaceRef,
 }: {
   chatId: ChatId;
   /** What was chosen for the model with it, when anything was. */
@@ -838,9 +838,9 @@ export async function runTurnForMessage({
   model: AIGatewayModel.Type;
   /** The notes a run cut off before its turn started wrote, which start it now. */
   notes?: SessionMessage.UserWithParts | undefined;
+  services: WorkspaceServices;
   /** The turn ask it runs for, which its notes name. */
   turnAsk?: string;
-  workspaceRef: Workspace;
 }): Promise<void> {
   const sessionId = message.metadata.sessionId;
   StoreId.noteMessageRead(message.id);
@@ -859,6 +859,7 @@ export async function runTurnForMessage({
     (await computerNotesMessage({
       asked: message,
       chatId,
+      services,
       ...(turnAsk
         ? { movedFrom: await movedFrom(chatId, sessionId, turnAsk), turnAsk }
         : {}),
@@ -869,7 +870,7 @@ export async function runTurnForMessage({
       throw saved.error;
     }
   }
-  workspaceRef.addMessage({
+  services.workspace.addMessage({
     id: chatId,
     message: notes,
     model,
@@ -980,22 +981,22 @@ const runsHereInOrder = createWriteQueue();
  */
 export async function runAskedTurnHere({
   chatId,
-  workspaceRef,
+  services,
 }: {
   chatId: ChatId;
-  workspaceRef: Workspace;
+  services: WorkspaceServices;
 }): Promise<boolean> {
   return await runsHereInOrder(chatId, () =>
-    runAskedTurnHereNow({ chatId, workspaceRef }),
+    runAskedTurnHereNow({ chatId, services }),
   );
 }
 
 async function runAskedTurnHereNow({
   chatId,
-  workspaceRef,
+  services,
 }: {
   chatId: ChatId;
-  workspaceRef: Workspace;
+  services: WorkspaceServices;
 }): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
   const newest = await newestTurnAskFromHere(chatId);
@@ -1049,8 +1050,8 @@ async function runAskedTurnHereNow({
     ...(newest.ask.turn.choice ? { choice: newest.ask.turn.choice } : {}),
     message,
     model,
+    services,
     turnAsk,
-    workspaceRef,
   });
   return true;
 }

@@ -20,7 +20,7 @@ const RUN: WakePart = {
 
 /** A chat told of its computer and an empty memory, and the message a wake of it starts a turn with. */
 async function told(name: string) {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+  const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
   const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
   await writeBaseline(chatId, sessionId, {
     apps: {
@@ -33,7 +33,7 @@ async function told(name: string) {
   });
   const wake = async (part: WakePart) => {
     const message = await saveNote(chatId, sessionId, part, {
-      withLayout: true,
+      services,
     });
     return { message, types: message.parts.map(({ type }) => type) };
   };

@@ -1,4 +1,3 @@
-import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -12,6 +11,7 @@ import { isUnmadeVideo, videoOfferKey } from "../unmade-video";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { enqueueWake } from "./wake-queue";
+import { type WorkspaceServices } from "../workspace-services";
 
 /** The session an image or a video was asked for in. */
 export interface MediaSession {
@@ -175,7 +175,7 @@ async function stillWants(
 async function wakeWaiting(
   media: Media,
   forSession: MediaSession | undefined,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ) {
   const pressed = forSession && keyOf(forSession);
   const asked = new Map(waiting[media]);
@@ -195,7 +195,7 @@ async function wakeWaiting(
         await enqueueWake({
           ...session,
           part: { data: { waitedFor: media }, type: "data-signedIn" },
-          workspaceRef,
+          services,
         });
       } catch (error) {
         report(error);
@@ -208,17 +208,17 @@ async function wakeWaiting(
  * Wakes the sessions waiting on a sign-in to Instrument for an image, or on a
  * provider that makes videos, once the person connects one.
  */
-export function startSignInWake(workspaceRef: Workspace): void {
+export function startSignInWake(services: WorkspaceServices): void {
   void (async () => {
     for await (const { forImage } of publisher.subscribe("account.signedIn")) {
-      await wakeWaiting("image", forImage, workspaceRef);
+      await wakeWaiting("image", forImage, services);
     }
   })();
   void (async () => {
     for await (const { forSession } of publisher.subscribe(
       "videoProvider.connected",
     )) {
-      await wakeWaiting("video", forSession, workspaceRef);
+      await wakeWaiting("video", forSession, services);
     }
   })();
 }

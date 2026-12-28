@@ -9,6 +9,7 @@ import { detectEnvironmentChange } from "./environment";
 import { detectFolderChanges } from "./folder-changes";
 import { type SessionHistory } from "./records/fold";
 import { createSetupNewsPart } from "./setup-news";
+import { type AvailabilityServices } from "./capabilities/define";
 
 /**
  * What changed since the session was last told, for the message that starts
@@ -22,12 +23,14 @@ export async function changesSinceTold({
   createdAt,
   history,
   messageId,
+  services,
   sessionId,
 }: {
   chatId: ChatId;
   createdAt: Date;
   history: SessionHistory;
   messageId: StoreId.Message;
+  services: AvailabilityServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type[]> {
   const parts: (SessionMessagePart.Type | undefined)[] = [];
@@ -40,7 +43,7 @@ export async function changesSinceTold({
   // The session context names the computer it started on and is never
   // rewritten, so a chat that moved to another computer, or whose computer
   // changed under it, is told here instead.
-  parts.push(await detectEnvironmentChange({ chatId, ...at }));
+  parts.push(await detectEnvironmentChange({ chatId, services, ...at }));
 
   if (sessionRole(chatId, sessionId) === "chat") {
     // What the agent remembers about the user, told once and again only when

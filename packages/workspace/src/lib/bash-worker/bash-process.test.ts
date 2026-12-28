@@ -20,6 +20,7 @@ import {
 } from "./client";
 import { installReporter } from "../reporter";
 import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 // What differs from the thread `bash-worker.test.ts` runs: the shell in a
 // process of its own, as Studio runs it. It compiles from source under tsx,
@@ -30,6 +31,7 @@ const captureException = vi.fn();
 const started: ReturnType<typeof createTsxBashProcess>[] = [];
 let root: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 const zoneBefore = process.env.TZ;
 
 /**
@@ -65,7 +67,7 @@ beforeAll(async () => {
     `01k${"process".padEnd(23, "0")}`,
   );
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(chatRoot);
+  ({ chatId, services } = createMockChatConfigForDir(chatRoot));
   usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
     workFoldersDir: AbsolutePathSchema.parse(path.join(root, "work")),
@@ -94,7 +96,7 @@ afterAll(async () => {
 });
 
 function shell() {
-  const options = { chatId, sessionId: StoreId.newSessionId() };
+  const options = { chatId, services, sessionId: StoreId.newSessionId() };
   return createRemoteBash(options, () => createLocalBashEnv(options));
 }
 

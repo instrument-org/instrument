@@ -19,6 +19,7 @@ import {
   xargsRunsParallel,
 } from "./shell-commands/native-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * The GNU text commands the bundled uutils answer
@@ -41,9 +42,10 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let chatRoot: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -64,7 +66,9 @@ beforeAll(async () => {
   await fs.writeFile(path.join(chatRoot, "dupes.txt"), "a\na\nb\n");
   await fs.writeFile(path.join(chatRoot, "a.txt"), "one\ntwo\n");
   await fs.writeFile(path.join(chatRoot, "b.txt"), "one\n2\n");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
 });
 
 afterAll(async () => {

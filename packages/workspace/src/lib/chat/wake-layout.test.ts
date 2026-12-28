@@ -46,7 +46,7 @@ afterEach(() => {
 
 /** A note that starts a turn in a chat, as the kinds of its parts, with `answer` for the app's tabs. */
 async function wake(name: string, answer: Parameters<typeof answerTabs>[0]) {
-  const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+  const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
   stopWindow = answerTabs(answer);
   const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
   const message = await saveNote(
@@ -64,7 +64,7 @@ async function wake(name: string, answer: Parameters<typeof answerTabs>[0]) {
       },
       type: "data-taskEvent",
     },
-    { withLayout: true },
+    { services },
   );
   return message.parts.map((part) => part.type);
 }

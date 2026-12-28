@@ -14,6 +14,7 @@ import {
 
 import { type AnyAgent } from "../agents/types";
 import { createAssignEventError } from "../lib/assign-event-error";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { MID_TURN_NOTE } from "../lib/chat/mid-turn";
@@ -174,6 +175,7 @@ export const sessionMachine = setup({
             model: context.model,
             parentMessageId,
             parentRef: self,
+            services: context.services,
             sessionId: context.sessionId,
             chatId: context.chatId,
           },
@@ -355,6 +357,7 @@ export const sessionMachine = setup({
       runRequested: boolean;
       /** Queued messages the sender wrote to the store on arrival; see `addMessage`. */
       savedMessageIds: StoreId.Message[];
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       /** Whose stop ended a turn of this session; goes out with `session.done`. */
       stopNotice?: StopNotice;
@@ -383,6 +386,7 @@ export const sessionMachine = setup({
       runRequested?: boolean;
       /** Those of `queuedMessages` the sender wrote to the store on arrival. */
       savedMessageIds: StoreId.Message[];
+      services: WorkspaceServices;
       sessionId: StoreId.Session;
       chatId: ChatId;
     },
@@ -413,6 +417,7 @@ export const sessionMachine = setup({
       queuedMessages: input.queuedMessages,
       runRequested: input.runRequested ?? false,
       savedMessageIds: input.savedMessageIds,
+      services: input.services,
       sessionId: input.sessionId,
       subscription,
       chatId: input.chatId,

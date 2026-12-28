@@ -21,6 +21,7 @@ import { modelWindow } from "./model-window";
 import { prepareModelMessages } from "./prepare-model-messages";
 import { createRandom } from "./records/seeded-random";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * Random conversations driven through the real `prepareModelMessages` and
@@ -407,7 +408,7 @@ class Driver {
     this.check = check;
     this.chatId = createMockChatConfig(ChatIdSchema.parse(name), {
       model: MODELS.small,
-    });
+    }).chatId;
     this.chat = {
       assistantsAtRollover: undefined,
       countAtClearing: undefined,
@@ -758,6 +759,7 @@ class Driver {
       agent: this.agent,
       chatId: this.chatId,
       model,
+      services: createMockServices(),
       sessionId: this.focus.id,
       signal: AbortSignal.timeout(30_000),
       summarize:

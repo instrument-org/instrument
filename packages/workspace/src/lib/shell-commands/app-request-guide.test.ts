@@ -40,6 +40,7 @@ import {
 import { capabilityContexts } from "../capabilities/context";
 import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // A request's address check resolves the host, so the suite answers DNS.
 vi.mock("node:dns/promises", () => ({
@@ -177,6 +178,7 @@ describe("app request and the app's guide", () => {
         ...(layout && { layout }),
         model,
         role: "chat",
+        services: createMockServices(),
         sessionId: session,
       }).execute(
         args,
@@ -623,7 +625,10 @@ describe("app request and the app's guide", () => {
       dispatch(
         "apps.request",
         { app: first, method: "GET", path: "/me" },
-        capabilityContexts({ chatId, role: "task", sessionId }, surface)(),
+        capabilityContexts(
+          { chatId, role: "task", services: createMockServices(), sessionId },
+          surface,
+        )(),
       );
 
     const script = await ask("script");
@@ -704,7 +709,10 @@ describe("app request and the app's guide", () => {
     const answer = await dispatch(
       "apps.request",
       { app: first, method: "GET", path: "/me" },
-      capabilityContexts({ chatId, role: "task", sessionId }, "script")(),
+      capabilityContexts(
+        { chatId, role: "task", services: createMockServices(), sessionId },
+        "script",
+      )(),
     );
 
     const message = "error" in answer ? answer.error.message : "";
@@ -729,7 +737,10 @@ describe("app request and the app's guide", () => {
     const answer = await dispatch(
       "apps.request",
       { app: slug, method: "GET", path: "/plots/90" },
-      capabilityContexts({ chatId, role: "chat", sessionId }, "script")(),
+      capabilityContexts(
+        { chatId, role: "chat", services: createMockServices(), sessionId },
+        "script",
+      )(),
     );
 
     expect("error" in answer && answer.error).toMatchObject({

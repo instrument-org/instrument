@@ -110,7 +110,7 @@ describe("recordMessageChanged", () => {
 describe("the record writer on the feed", () => {
   it("says a state write moved the state", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "record-changes-"));
-    const chatId = createMockChatConfigForDir(
+    const { chatId } = createMockChatConfigForDir(
       path.join(root, TASKS_DIR_NAME, "record-changes-task"),
     );
     await fs.mkdir(chatDir(chatId), { recursive: true });

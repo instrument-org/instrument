@@ -44,7 +44,7 @@ beforeEach(() => {});
 const lastPnpmArgs = () => vi.mocked(execaNodeForChat).mock.lastCall?.[2];
 
 describe("createPnpmCommand", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
   const command = createPnpmCommand(chatId, chatLayout(chatId));
 
   it("adds a package in a folder with no manifest, where pnpm makes one", async () => {

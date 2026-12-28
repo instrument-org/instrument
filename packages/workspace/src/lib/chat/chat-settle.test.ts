@@ -25,6 +25,7 @@ import { noteTasksInterruptedByQuit, startChatWake, wakeAskers } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
@@ -92,7 +93,9 @@ beforeAll(() => {
   });
   setWorkspaceRef(workspaceRef);
   startChatSettle();
-  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
+  startChatWake(createMockServices({ workspace: workspaceRef }), {
+    askActions: askActionsFor(createMockServices({ workspace: workspaceRef })),
+  });
   startChatUnreadOnSettle();
   publisher.subscribe("chat.settled", (settle) => {
     settles.push(settle);
@@ -311,7 +314,7 @@ describe("a chat that settles with nothing new in it", () => {
           },
           type: "data-permissionAnswer",
         },
-        workspaceRef,
+        createMockServices({ workspace: workspaceRef }),
         chatId,
         [taskSession],
       ),

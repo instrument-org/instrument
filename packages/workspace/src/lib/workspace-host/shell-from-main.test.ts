@@ -26,6 +26,7 @@ import { workspaceLayout } from "../workspace-layout";
 import { type MainClient } from "./main-contract";
 import { acceptShellPort, shellsFromMain } from "./shell-from-main";
 import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 // The shell compiles from source under tsx, which takes seconds the first
 // time.
@@ -45,6 +46,7 @@ let grantAtOnce = true;
 const runsAsked: number[] = [];
 let root: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 /**
  * Main as the host reaches it, with only the shell served: each start runs
@@ -91,7 +93,7 @@ const main: Pick<MainClient, "shell"> = {
 };
 
 function remoteBash() {
-  const options = { chatId, sessionId: StoreId.newSessionId() };
+  const options = { chatId, services, sessionId: StoreId.newSessionId() };
   return createRemoteBash(options, () => createLocalBashEnv(options));
 }
 
@@ -110,7 +112,7 @@ beforeAll(async () => {
     `01k${"shell".padEnd(23, "0")}`,
   );
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(chatRoot);
+  ({ chatId, services } = createMockChatConfigForDir(chatRoot));
   usePlaces({
     chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
     rootDir: WorkspaceDirSchema.parse(root),

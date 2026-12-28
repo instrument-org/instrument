@@ -23,6 +23,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { BOOKMARKS_NOT_READ } from "../../model-text/commands/bookmarks-command";
 import { createBookmarksCommand } from "./bookmarks";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const chatId = ChatIdSchema.parse("bookmarks-command-chat");
 const turn = { id: chatId, sessionId: StoreId.newSessionId() };
@@ -158,6 +159,7 @@ function run(options: { role?: "chat" | "task" }, ...args: string[]) {
     chatId,
     layout,
     role: options.role ?? "chat",
+    services: createMockServices(),
     sessionId: turn.sessionId,
   }).execute(
     args,

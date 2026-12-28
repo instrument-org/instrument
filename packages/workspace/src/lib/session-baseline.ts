@@ -10,6 +10,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { ChatWrites } from "./chat-writes";
 import { isFromUser } from "./message-gap";
 import { type SessionHistory } from "./records/fold";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A session's baseline is its system prompt and context message: the front of
@@ -181,6 +182,7 @@ export async function sessionBaseline({
   history,
   model,
   rolledOverAfterMessageId,
+  services,
   sessionId,
 }: {
   agent: AnyAgent;
@@ -188,6 +190,7 @@ export async function sessionBaseline({
   history: Pick<SessionHistory, "inherited" | "messages" | "own">;
   model: AIGatewayModel.Type;
   rolledOverAfterMessageId: StoreId.Message | undefined;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }) {
   const baseline = baselineInForce(history);
@@ -213,15 +216,15 @@ export async function sessionBaseline({
     }
   }
 
-  const written = (await agent.getMessages({ chatId, model, sessionId })).map(
-    (message) => ({
-      ...message,
-      metadata: {
-        ...message.metadata,
-        contextVersion: SESSION_CONTEXT_VERSION,
-      },
-    }),
-  );
+  const written = (
+    await agent.getMessages({ chatId, model, sessionId }, services)
+  ).map((message) => ({
+    ...message,
+    metadata: {
+      ...message.metadata,
+      contextVersion: SESSION_CONTEXT_VERSION,
+    },
+  }));
   const saved = Result.combine(
     await Promise.all(
       written.map((message) =>

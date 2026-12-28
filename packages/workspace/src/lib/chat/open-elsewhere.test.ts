@@ -42,6 +42,7 @@ import { workspacePlaces } from "../workspace-places";
 import { askTurnStopElsewhere, turnElsewhere } from "./turns-elsewhere";
 import { enqueueWake } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /**
  * A chat another of the person's computers is partway through a turn of,
@@ -137,6 +138,7 @@ async function modelReads(): Promise<string> {
     } as unknown as AnyAgent,
     chatId,
     model: createMockAIGatewayModel(),
+    services: createMockServices(),
     sessionId,
     signal: new AbortController().signal,
   });
@@ -490,7 +492,7 @@ describe("a turn that computer's app crashed in", () => {
     await enqueueWake({
       chatId,
       part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
-      workspaceRef,
+      services: createMockServices({ workspace: workspaceRef }),
     });
 
     expect(startedHere()).toHaveLength(1);
@@ -775,7 +777,7 @@ describe("a wake here", () => {
     enqueueWake({
       chatId,
       part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
-      workspaceRef,
+      services: createMockServices({ workspace: workspaceRef }),
     });
   const noted = () =>
     vi.waitFor(async () => {

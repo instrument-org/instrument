@@ -6,6 +6,7 @@ import { getWorkspaceRef } from "../../workspace-ref";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../../schemas/session/message-data-part";
 import { chatModel } from "./model-choice";
+import { type WorkspaceServices } from "../../workspace-services";
 
 /**
  * Puts the chat's message into a task, as words from the chat rather than
@@ -20,6 +21,7 @@ export async function deliver({
   context,
   interrupt = false,
   prompt,
+  services,
   task,
 }: {
   answer?: SessionMessageDataPart.FromChatDataPart["answer"];
@@ -27,6 +29,7 @@ export async function deliver({
   context: { chatId: ChatId };
   interrupt?: boolean;
   prompt: string;
+  services: WorkspaceServices;
   task: ChatTask;
 }) {
   const { model, modelURI } = await chatModel(command, context);
@@ -35,6 +38,7 @@ export async function deliver({
     fromChat: { ...(answer && { answer }), kind: "message", text: prompt },
     modelURI,
     prompt: "",
+    services,
     sessionId,
     chatId: task.chatId,
   });

@@ -17,6 +17,7 @@ import {
   waitForConnection,
 } from "./sign-in-wake";
 import { enqueueWake } from "./wake-queue";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock(import("./wake-queue"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -80,7 +81,7 @@ beforeAll(() => {
       new Map([...histories.values()].flat().map(({ id }) => [id, writtenOn])),
     ),
   );
-  startSignInWake({} as Workspace);
+  startSignInWake(createMockServices({ workspace: {} as Workspace }));
 });
 
 beforeEach(() => {

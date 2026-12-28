@@ -151,6 +151,7 @@ import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
+import { type WorkspaceServices } from "../workspace-services";
 
 const AGENT_BROWSER_SKILL_NAME = "agent-browser";
 
@@ -1156,6 +1157,7 @@ export function createAgentBrowserCommand({
   layout: WorkspaceFsLayout;
   /** Whether a chat or a task runs it, which says who asks for an app's sign-in. */
   role?: Role;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
 }) {
   const runCommand = async (

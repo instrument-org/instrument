@@ -15,6 +15,7 @@ import { settleChatTitle } from "./chats";
 import { lastAssistantTextIn } from "./reply-excerpt";
 import { textForMessage } from "../text-for-message";
 import { type ChatId } from "../../schemas/chat-id";
+import { type WorkspaceServices } from "../workspace-services";
 
 /** How much of the latest reply the title call reads. */
 const REPLY_MAX = 600;
@@ -149,7 +150,7 @@ export async function retitleChat({
  * still working (a hand-off, a task's report while another runs) waits for
  * the one that settles it.
  */
-export function startChatRetitle(): void {
+export function startChatRetitle(_services: WorkspaceServices): void {
   void (async () => {
     for await (const payload of publisher.subscribe("chat.settled")) {
       try {

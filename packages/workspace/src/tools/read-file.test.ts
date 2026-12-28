@@ -49,7 +49,9 @@ cpSync(
   { recursive: true },
 );
 
-const chatId = createMockChatConfigForDir(fixturesPath, { model });
+const { chatId, services } = createMockChatConfigForDir(fixturesPath, {
+  model,
+});
 
 // A folder granted to the chat: another copy, outside the home folder, which a
 // chat reaches too and which would own a path in the repository's fixtures
@@ -458,10 +460,13 @@ describe("ReadFile", () => {
 
   it("tells the model which media it can read", async () => {
     const mediaLine = async (features: AIGatewayModel.ModelFeatures[]) => {
-      const tool = await ReadFile.aiSDKTool({
-        model: createMockAIGatewayModel({ features }),
-        chatId,
-      });
+      const tool = await ReadFile.aiSDKTool(
+        {
+          model: createMockAIGatewayModel({ features }),
+          chatId,
+        },
+        services,
+      );
       const description =
         typeof tool.description === "string" ? tool.description : "";
       return description

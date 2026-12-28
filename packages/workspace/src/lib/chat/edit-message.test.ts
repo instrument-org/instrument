@@ -16,6 +16,7 @@ import {
   recordingWorkspace,
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /** The sessions the edit is told are running. */
 const working = new Set<StoreId.Session>();
@@ -218,6 +219,7 @@ describe("editing a message", () => {
           "openai/gpt-5?provider=openai&providerConfigId=test",
         ),
         prompt: "again",
+        services: createMockServices(),
         sessionId,
         ...(without ? { without } : {}),
       });

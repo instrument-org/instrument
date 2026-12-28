@@ -90,10 +90,13 @@ async function replyFollowedByAReader() {
     provider: OUR_PROVIDER_CONFIG.type,
   });
   const sessionId = StoreId.newSessionId();
-  const chatId = createMockChatConfigForDir(path.join(dir, "chat"), {
-    aiSDKModel,
-    model,
-  });
+  const { chatId, services } = createMockChatConfigForDir(
+    path.join(dir, "chat"),
+    {
+      aiSDKModel,
+      model,
+    },
+  );
   await ChatWrites.startSession(chatId, {
     createdAt: new Date(),
     id: sessionId,
@@ -107,6 +110,7 @@ async function replyFollowedByAReader() {
       context: {
         hasStarted: true,
         services: createMockServices({
+          ...services,
           workspace: recordingWorkspace(),
         }),
         workspaceConfig: getWorkspaceConfig(),
@@ -148,6 +152,7 @@ async function replyFollowedByAReader() {
               chatId,
               model,
               self: { send: vi.fn() } as unknown as AnyActorRef,
+              services,
               sessionId,
               stepCount: 1,
             }),
@@ -236,7 +241,9 @@ it("hands a reader a reply's words as they arrive, and settles them in the same 
 
 it("says which message brought changed instructions as it is sent", async () => {
   const sessionId = StoreId.newSessionId();
-  const chatId = createMockChatConfigForDir(path.join(dir, "chat"));
+  const { chatId, services } = createMockChatConfigForDir(
+    path.join(dir, "chat"),
+  );
   await ChatWrites.startSession(chatId, {
     createdAt: new Date(),
     id: sessionId,
@@ -277,6 +284,7 @@ it("says which message brought changed instructions as it is sent", async () => 
       context: {
         hasStarted: true,
         services: createMockServices({
+          ...services,
           workspace: recordingWorkspace(),
         }),
         workspaceConfig: getWorkspaceConfig(),

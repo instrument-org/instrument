@@ -104,12 +104,13 @@ describe("osascript", () => {
   });
 
   it("refuses AppleScript the agent writes, and names the apps that reach the Mac's own", async () => {
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse("osascript-refused"),
     );
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
       chatId,
+      services,
       sessionId: StoreId.newSessionId(),
     });
     const result = await bash.exec(
@@ -136,11 +137,12 @@ describe("instrument", () => {
   });
 
   async function shell(name: string, role: "chat" | "task") {
-    const chatId = createMockChatConfig(ChatIdSchema.parse(name));
+    const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
     await mkdir(chatDir(chatId), { recursive: true });
     return createLocalBashEnv({
       chatId,
       role,
+      services,
       sessionId: StoreId.newSessionId(),
     });
   }
@@ -188,7 +190,7 @@ describe("instrument", () => {
   // its own for them, on a Mac with the helper as anywhere.
   it("lists no Mac app commands on macOS", async () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
-    const chatId = createMockChatConfig(
+    const { chatId, services } = createMockChatConfig(
       ChatIdSchema.parse("instrument-mac-apps"),
     );
     await mkdir(chatDir(chatId), { recursive: true });
@@ -201,6 +203,7 @@ describe("instrument", () => {
       const bash = await createLocalBashEnv({
         chatId,
         role: "task",
+        services,
         sessionId: StoreId.newSessionId(),
       });
       const listed = (await bash.exec("instrument")).stdout

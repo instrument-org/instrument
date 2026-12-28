@@ -26,6 +26,7 @@ import {
   startedSignIn,
 } from "../../test/helpers/memory-sign-in-pages";
 import { loadApp, readAppGuide, writeApp } from "./store";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const MICROSOFT_CLIENT_ID = "eb827d4c-f05a-4857-be47-496124fa5c50";
 const LOOPBACK = "http://127.0.0.1:49200/auth/callback/app";
@@ -415,6 +416,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
           {
             chatId: ChatIdSchema.parse("api-oauth-request"),
             role,
+            services: createMockServices(),
             sessionId: StoreId.newSessionId(),
           },
           "script",

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { instrumentAgent } from "../agents/instrument";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * The tool definitions a request carries, serialized as a provider sends
@@ -24,7 +25,10 @@ async function serializedTools(
   return JSON.stringify(
     await Promise.all(
       tools.map(async (tool) => {
-        const built = await tool.aiSDKTool({ chatId, model });
+        const built = await tool.aiSDKTool(
+          { chatId, model },
+          createMockServices(),
+        );
         return {
           description: built.description,
           inputSchema: await asSchema(built.inputSchema).jsonSchema,

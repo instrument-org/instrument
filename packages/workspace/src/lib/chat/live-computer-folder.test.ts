@@ -10,7 +10,9 @@ import { type ComputerFolder, type ComputerFolderEvent } from "./computer";
 import { applyFolderPatch } from "./computer-folder-patch";
 import { liveComputerFolder } from "./live-computer-folder";
 
-const chatId = createMockChatConfig(ChatIdSchema.parse("live-computer-folder"));
+const { chatId } = createMockChatConfig(
+  ChatIdSchema.parse("live-computer-folder"),
+);
 
 /** Long enough that a test's change is heard by the watch, not found by the check. */
 const QUIET = {

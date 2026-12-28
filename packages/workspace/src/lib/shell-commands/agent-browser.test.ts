@@ -70,6 +70,7 @@ import {
   AFTER_ACTION_PAUSE_ARGS,
 } from "./agent-browser-loading";
 import { NETWORK_IDLE_GAVE_UP, namedWaitGaveUp } from "./agent-browser-wait";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock("execa");
 vi.mock("node:child_process", async (importOriginal) => {
@@ -87,6 +88,7 @@ function commandFor(chatId: ChatId, sessionId: StoreId.Session) {
       createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services: createMockServices(),
         sessionId,
       }).execute(args, ctx),
   };
@@ -1538,6 +1540,7 @@ describe("agent-browser routing", () => {
         createAgentBrowserCommand({
           chatId,
           layout: await sessionLayout({ chatId, sessionId }),
+          services: createMockServices(),
           sessionId,
         }),
       ],
@@ -1632,6 +1635,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services: createMockServices(),
         sessionId,
       });
       return (args: string[]) => call.execute(args, commandCtx);
@@ -1716,6 +1720,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services: createMockServices(),
         sessionId,
       });
 
@@ -1746,6 +1751,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
+        services: createMockServices(),
         sessionId,
       });
 
@@ -2114,7 +2120,12 @@ describe("agent-browser routing", () => {
     return sessionLayout({ chatId, sessionId }).then((layout) =>
       new Bash({
         customCommands: [
-          createAgentBrowserCommand({ chatId, layout, sessionId }),
+          createAgentBrowserCommand({
+            chatId,
+            layout,
+            services: createMockServices(),
+            sessionId,
+          }),
         ],
         cwd: commandCtx.cwd,
         fs: commandCtx.fs,

@@ -105,7 +105,7 @@ export const instrumentAgent = setupAgent({
   ]),
   name: "instrument",
 }).create(({ name }) => ({
-  getMessages: async ({ sessionId, chatId, model }) => {
+  getMessages: async ({ sessionId, chatId, model }, services) => {
     const now = getCurrentDate();
 
     const systemMessage = createSystemMessage({
@@ -124,7 +124,7 @@ export const instrumentAgent = setupAgent({
           })
         : NO_FOLDERS_TEXT;
 
-    const environment = await currentEnvironment(chatId);
+    const environment = await currentEnvironment(chatId, undefined, services);
     const userMessage = createContextMessage({
       agentName: name,
       environment,

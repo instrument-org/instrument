@@ -160,8 +160,8 @@ export type FromWorker =
 
 export type ToWorker =
   | {
-      /** The shell to build, less `remainingYieldMs`, which only `fg` reads, on the host. */
-      bashEnv: Omit<BashEnvOptions, "remainingYieldMs">;
+      /** The shell to build, less what only the host's own commands use: `remainingYieldMs`, which `fg` reads, and the services. */
+      bashEnv: Omit<BashEnvOptions, "remainingYieldMs" | "services">;
       command: string;
       config: WorkerConfig;
       execOptions: Omit<ExecOptions, "signal">;

@@ -20,6 +20,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { startChatListFile } from "./chat-list-file";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock("./live-chat-list", () => ({
   liveChatList: vi.fn(async function* () {
@@ -70,7 +71,7 @@ const file = () =>
 it("reads no chat on a workspace no phone has used", async () => {
   says(device, "darwin");
 
-  startChatListFile({ signal: stop.signal });
+  startChatListFile(createMockServices(), { signal: stop.signal });
   await new Promise((resolve) => setTimeout(resolve, 50));
 
   expect(liveChatList).not.toHaveBeenCalled();
@@ -81,7 +82,7 @@ it("follows the list and writes the file once a phone has used it", async () => 
   says(device, "darwin");
   says(newDeviceId(), "ios");
 
-  startChatListFile({ signal: stop.signal });
+  startChatListFile(createMockServices(), { signal: stop.signal });
 
   await vi.waitFor(() => {
     expect(fs.existsSync(file())).toBe(true);
@@ -155,7 +156,7 @@ describe("how long a move waits", () => {
         }
       }
     });
-    startChatListFile({
+    startChatListFile(createMockServices(), {
       signal: stop.signal,
       whenPhone: () => Promise.resolve(true),
     });

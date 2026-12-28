@@ -43,7 +43,7 @@ vi.mock(import("../skill-environments"), () => ({
 const realFs = new InMemoryFs();
 
 describe("python", () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("test"));
   const layout = chatLayout(chatId);
   const command = createPythonCommand(chatId, layout);
   const chatRoot = layout.chat.shellRoot;

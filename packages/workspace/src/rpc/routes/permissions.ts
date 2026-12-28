@@ -395,7 +395,7 @@ const answer = base
       input.id,
       input.askId,
       input.decision,
-      context.workspaceRef,
+      context.services,
       input.home,
       input.never,
     );
@@ -412,7 +412,7 @@ const retry = base
   .input(z.object({ askId: z.string(), id: ChatIdSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    await retryAsk(input.id, input.askId, context.workspaceRef);
+    await retryAsk(input.id, input.askId, context.services);
   });
 
 /**
@@ -439,7 +439,7 @@ const allowThroughProtectionRoute = base
       ...new Set([...(ask.programs ?? []), appExecPath()]),
     ]);
     if (outcome === "allowed") {
-      await retryAsk(input.id, input.askId, context.workspaceRef);
+      await retryAsk(input.id, input.askId, context.services);
     }
     return { outcome };
   });
@@ -467,7 +467,7 @@ const declineAll = base
     const picks = states.filter((state) => state.ask.kind === "pick");
     await Promise.all([
       ...asks.map(({ ask }) =>
-        answerAsk(input.id, ask.id, "declined", context.workspaceRef),
+        answerAsk(input.id, ask.id, "declined", context.services),
       ),
       ...picks.map(({ ask }) => dismissAsk(input.id, ask.id)),
     ]);

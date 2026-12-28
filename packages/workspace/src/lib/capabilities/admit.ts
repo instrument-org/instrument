@@ -1,4 +1,4 @@
-import { type Role, type Where } from "./define";
+import { type AvailabilityServices, type Role, type Where } from "./define";
 
 /**
  * Why a capability is not there for a call, in the words the call is
@@ -9,6 +9,7 @@ import { type Role, type Where } from "./define";
 export function unavailableReason(
   { name, where }: { name: string; where?: Where },
   role: Role,
+  services: AvailabilityServices,
 ): string | undefined {
   if (where?.roles?.includes(role) === false) {
     return (
@@ -18,7 +19,7 @@ export function unavailableReason(
   }
   if (
     where?.platforms?.includes(process.platform) === false ||
-    where?.available?.() === false
+    where?.available?.(services) === false
   ) {
     return `${name} is not available on this computer.`;
   }

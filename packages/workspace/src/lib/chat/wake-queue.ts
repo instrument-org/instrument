@@ -3,7 +3,6 @@ import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -26,6 +25,7 @@ import { layoutNow } from "./window-tab";
 import { isWorking } from "./activity";
 import { openQuestions } from "./open-asks";
 import { turnsElsewhereOver } from "./open-elsewhere";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * The parts the app writes that start a session's turn: all it authors but
@@ -83,11 +83,12 @@ export interface Wake {
    * over holds the wake until that turn's end, and it waits again from there.
    */
   restingOnly?: boolean;
+  /** What the turn is started on, and what its note reads the tabs, the apps and the computer from. */
+  services: WorkspaceServices;
   /** The session to wake: a task's, else the chat's own. */
   sessionId?: StoreId.Session;
   /** Whether it still has news to start a turn with while it waits; counted as on its way only then. */
   stillNews?: () => boolean;
-  workspaceRef: Workspace;
 }
 
 /** A wake waiting under its key: out its debounce, or for its session's turn to end. */
@@ -370,7 +371,7 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
   try {
     const modelRead = await readChatModelURI(chatId);
     const message = await saveNote(chatId, sessionId, part, {
-      withLayout: true,
+      services: wake.services,
     });
     // Looked up after the note is written, so a model the chat cannot resolve
     // still leaves the news in the conversation, where the user's next
@@ -388,7 +389,7 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     if (await stoppedSince(message, chatId, sessionId)) {
       return;
     }
-    wake.workspaceRef.addMessage({
+    wake.services.workspace.addMessage({
       id: chatId,
       message,
       model,
@@ -431,11 +432,16 @@ export async function saveNote(
   chatId: ChatId,
   sessionId: StoreId.Session,
   part: WakePart,
-  { withLayout = false }: { withLayout?: boolean } = {},
+  {
+    services,
+  }: {
+    /** Given by a wake, whose note also carries the chat's tabs and a run's changes. */
+    services?: WorkspaceServices;
+  } = {},
 ): Promise<SessionMessage.UserWithParts> {
   const createdAt = new Date();
   const messageId = StoreId.newMessageId();
-  const history = withLayout
+  const history = services
     ? await ChatReads.history({ chatId, sessionId }).match(
         (stored) => stored,
         (error) => {
@@ -472,12 +478,13 @@ export async function saveNote(
         }),
       ),
       // Best-effort: a run starts whether or not these can be read.
-      ...(history && startsRun
+      ...(services && history && startsRun
         ? await changesSinceTold({
             chatId,
             createdAt,
             history,
             messageId,
+            services,
             sessionId,
           }).catch((error: unknown) => {
             report(error);

@@ -25,6 +25,7 @@ import { createMemoryAppsConfig } from "./memory-config";
 import { setUpCommand } from "./set-up";
 import { loadApp } from "./store";
 import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 const TOKEN = "made-up-token-0123";
 const gh = commandSignIn("gh")!;
@@ -53,9 +54,10 @@ exit 128
 let tmpDir: string;
 let binDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
 }
 
@@ -94,7 +96,9 @@ beforeEach(async () => {
   await writeGh(TOKEN);
   vi.stubEnv("HOME", home);
   vi.stubEnv("PATH", `${binDir}${path.delimiter}${process.env.PATH ?? ""}`);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     apps: createMemoryAppsConfig(),

@@ -58,7 +58,7 @@ export async function writeChat(
   dir: string,
   write: (store: WrappedStorage) => Promise<void>,
 ): Promise<ChatId> {
-  const chat = createMockChatConfigForDir(dir);
+  const { chatId: chat } = createMockChatConfigForDir(dir);
   await fs.mkdir(dir, { recursive: true });
   await withChatDb(path.join(dir, "chat.db"), async (store) => {
     (

@@ -131,7 +131,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "tab-cap-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("tab-cap-test")),
-  );
+  ).chatId;
   await fs.mkdir(chatDir(chatId), { recursive: true });
 });
 

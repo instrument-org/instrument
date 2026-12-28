@@ -63,6 +63,7 @@ export const taskSend = defineCapability({
       context: ctx,
       interrupt: now,
       prompt,
+      services: ctx.services,
       task,
     });
     recordHandOff({ kind: "sent", messageId: sent.id, sessionId: task.id });

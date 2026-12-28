@@ -12,7 +12,7 @@ const HOUR = 60 * 60 * 1000;
 
 describe("detectMessageGap", () => {
   async function setup() {
-    const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
+    const { chatId } = createMockChatConfig(ChatIdSchema.parse("mock"));
     const sessionId = StoreId.newSessionId();
 
     await ChatWrites.startSession(chatId, {

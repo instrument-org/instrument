@@ -619,7 +619,7 @@ describe("withRecordedClearing", () => {
 describe("saveClearedResults", () => {
   it("writes nothing through a link in the chat's work folder", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "clearing-"));
-    const chatId = createMockChatConfigForDir(
+    const { chatId } = createMockChatConfigForDir(
       path.join(root, "work", "2026-11-30-clearing"),
     );
     const reported: unknown[] = [];

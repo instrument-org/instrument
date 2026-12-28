@@ -11,6 +11,7 @@ import { forgetChatFolders } from "../record-folders";
 import { stopChat } from "./stop-chat";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const workspaceRef = recordingWorkspace();
 
@@ -43,7 +44,7 @@ describe("stopChat when tasks on other computers can't be read", () => {
       await expect(
         stopChat(chatId, {
           captureException: (error) => captured.push(error),
-          workspaceRef,
+          services: createMockServices({ workspace: workspaceRef }),
         }),
       ).resolves.not.toThrow();
       // The task asks and the chat's own turn asked elsewhere.

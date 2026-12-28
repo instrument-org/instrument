@@ -29,6 +29,7 @@ import { shellPath } from "../shell-path";
 import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // No session has a live agent here.
 vi.mock(import("../workspace-ref"), () => ({
@@ -70,7 +71,11 @@ afterEach(() => {
 async function turn(...commands: string[]) {
   const key = { id: own.chatId, sessionId: own.sessionId };
   beginSetupChangeTracking(key);
-  const bash = await createLocalBashEnv({ ...own, role: "chat" });
+  const bash = await createLocalBashEnv({
+    ...own,
+    role: "chat",
+    services: createMockServices(),
+  });
   const results = [];
   for (const command of commands) {
     results.push(await withTurnContext(key, () => bash.exec(command)));

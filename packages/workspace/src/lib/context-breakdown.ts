@@ -19,6 +19,7 @@ import {
   estimatedTokensOf,
   renderedOutput,
 } from "./tool-result-clearing";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * What the session's next request is made of, for the context ring's
@@ -189,6 +190,7 @@ type Inputs = {
    */
   fallbackModel?: AIGatewayModel.Type;
   model: AIGatewayModel.Type;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
 };
@@ -339,6 +341,7 @@ async function requestPieces({
   chatId,
   fallbackModel,
   model,
+  services,
   sessionId,
   signal,
 }: Inputs): Promise<
@@ -366,6 +369,7 @@ async function requestPieces({
         );
       },
       readOnly: true,
+      services,
       sessionId,
       signal,
     });
@@ -421,7 +425,7 @@ async function requestPieces({
   pieces.push({
     files: 0,
     kind: "tools",
-    text: await toolDefinitions(agent, chatId, model),
+    text: await toolDefinitions(agent, chatId, model, services),
   });
   return { pieces, turns };
 }
@@ -582,11 +586,12 @@ async function toolDefinitions(
   agent: AnyAgent,
   chatId: ChatId,
   model: AIGatewayModel.Type,
+  services: WorkspaceServices,
 ): Promise<string> {
   const tools = await agent.getTools();
   const definitions = await Promise.all(
     tools.map(async (tool) => {
-      const built = await tool.aiSDKTool({ chatId, model });
+      const built = await tool.aiSDKTool({ chatId, model }, services);
       const inputSchema: unknown = await asSchema(built.inputSchema).jsonSchema;
       // Typed loosely on the agent's tool list.
       const name: unknown = tool.name;

@@ -38,6 +38,7 @@ import {
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
+import { type AvailabilityServices } from "./capabilities/define";
 
 /**
  * The computer this process runs on, as a session's model is told it.
@@ -54,14 +55,15 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  * read is no news to it.
  */
 export async function currentEnvironment(
-  _chatId?: ChatId,
-  told?: Environment,
+  _chatId: ChatId | undefined,
+  told: Environment | undefined,
+  services: AvailabilityServices,
 ): Promise<Environment> {
   // Imported when asked: the shell's module reaches this one through the
   // commands that send a task a message.
   const { computerCommandsText } = await import("./create-bash-env");
   return {
-    commands: computerCommandsText(),
+    commands: computerCommandsText(services),
     computer: await getSystemInfo(),
     homeFolder: shellPath(os.homedir()),
     imageOptions: await imageOptions(told?.imageOptions),
@@ -235,19 +237,24 @@ export async function detectEnvironmentChange({
   chatId,
   history,
   messageId,
+  services,
   sessionId,
 }: {
   chatId: ChatId;
   /** The session's history the note is worked out from; see `newMessage`. */
   history: SessionHistory;
   messageId: StoreId.Message;
+  services: AvailabilityServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   const told = lastToldEnvironment(history);
   const change =
     told === undefined
       ? undefined
-      : environmentChange(told, await currentEnvironment(chatId, told));
+      : environmentChange(
+          told,
+          await currentEnvironment(chatId, told, services),
+        );
   if (change === undefined) {
     return undefined;
   }

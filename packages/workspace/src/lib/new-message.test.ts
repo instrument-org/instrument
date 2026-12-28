@@ -18,6 +18,7 @@ import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { computerNotesMessage, newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
 import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
+import { createMockServices } from "../test/helpers/mock-services";
 
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -34,6 +35,7 @@ it("tells the agent a card to run a command as administrator is still up", async
         chatId,
         modelURI,
         prompt: "What does this do?",
+        services: createMockServices(),
         sessionId,
       })
     )._unsafeUnwrap();
@@ -72,6 +74,7 @@ it.each([
         chatId,
         modelURI,
         prompt: "Add a summary",
+        services: createMockServices(),
         sessionId,
         suggestions,
       })
@@ -113,6 +116,7 @@ it("sends files chosen on a card as copies, grants nothing, and says which card"
       modelURI,
       picked: { ask: "part-1", card: "pick", of: "files" },
       prompt: "",
+      services: createMockServices(),
       sessionId,
     })
   )._unsafeUnwrap();
@@ -150,7 +154,13 @@ it("tells memory on a chat's message and never on a task's", async () => {
   });
   try {
     const asked = (
-      await newMessage({ chatId, modelURI, prompt: "Hello", sessionId })
+      await newMessage({
+        chatId,
+        modelURI,
+        prompt: "Hello",
+        services: createMockServices(),
+        sessionId,
+      })
     )._unsafeUnwrap();
     if (!asked || !("role" in asked)) throw new Error("expected a message");
     (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
@@ -176,6 +186,7 @@ it("tells memory on a chat's message and never on a task's", async () => {
         fromChat: { kind: "assignment", text: "Convert the recipe." },
         modelURI,
         prompt: "",
+        services: createMockServices(),
         sessionId: taskSessionId,
       })
     )._unsafeUnwrap();
@@ -229,6 +240,7 @@ it("writes a local send's parts in the same order with the same data", async () 
       ],
       modelURI,
       prompt: "Summarize these with [$writing](skill:writing)",
+      services: createMockServices(),
       sessionId,
       suggestions: { lines: ["Make it shorter"] },
       viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
@@ -404,6 +416,7 @@ it("writes only what the person chose for another computer, which adds its own n
       ],
       modelURI,
       prompt: "Summarize these",
+      services: createMockServices(),
       sessionId,
       viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
     })
@@ -422,7 +435,11 @@ it("writes only what the person chose for another computer, which adds its own n
   expect(await chatGrants(chatId)).toEqual([]);
 
   await ChatWrites.saveMessageWithParts(message, chatId);
-  const after = await computerNotesMessage({ asked: message, chatId });
+  const after = await computerNotesMessage({
+    asked: message,
+    chatId,
+    services: createMockServices(),
+  });
   expect(after.parts.map(({ type }) => type)).toContain("data-memory");
   expect(after.parts.map(({ type }) => type)).not.toContain("text");
 });
@@ -439,6 +456,7 @@ it("carries the chats and pages put on a message to the computer that runs it", 
       elsewhere: true,
       modelURI,
       prompt: "Compare these",
+      services: createMockServices(),
       sessionId,
       viewing: {
         attached: [
@@ -513,7 +531,11 @@ it("measures the gap on another computer's notes from the message before the per
   const asked = said(new Date(), "Summarize the notes");
   await ChatWrites.saveMessageWithParts(asked, chatId);
 
-  const notes = await computerNotesMessage({ asked, chatId });
+  const notes = await computerNotesMessage({
+    asked,
+    chatId,
+    services: createMockServices(),
+  });
 
   expect(
     notes.parts.find((part) => part.type === "data-messageGap")?.data,

@@ -21,6 +21,7 @@ import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
 import { hiddenErrors } from "./shell-commands/hidden-errors";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * A read the rules refuse says `Permission denied`, the way a builtin prints
@@ -39,6 +40,7 @@ let docs: string;
 let elsewhere: string;
 let closed: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeAll(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "permission-denied-"));
@@ -54,7 +56,9 @@ beforeAll(async () => {
   await fs.mkdir(closed);
   await fs.mkdir(path.join(docs, "asks"));
   await fs.writeFile(path.join(closed, "asked.txt"), "secret\n");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // Settings live in the workspace's machine folder, which the app hands the
   // bash worker with the rest of the config, so the worker's cases fail if
   // it reads them anywhere else. The mock chats share their workspace across
@@ -104,6 +108,7 @@ function options(): BashEnvOptions {
         path: ChatDirSchema.parse(docs),
       },
     },
+    services,
     sessionId: StoreId.newSessionId(),
     chatId,
   };

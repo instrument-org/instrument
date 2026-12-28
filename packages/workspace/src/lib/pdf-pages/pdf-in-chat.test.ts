@@ -3,7 +3,7 @@ import { type ModelMessage } from "ai";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { type AnyAgent } from "../../agents/types";
-import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
@@ -42,7 +42,7 @@ const agent: AnyAgent = {
 
 /** A chat that reads PDFs one after another, each reply's size counted. */
 async function readingChat(name: string) {
-  const chatId: ChatId = createMockChatConfig(ChatIdSchema.parse(name));
+  const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
   const sessionId = StoreId.newSessionId();
   const createdAt = new Date();
   (
@@ -76,7 +76,14 @@ async function readingChat(name: string) {
   const request = async (model: AIGatewayModel.Type) =>
     sizeOf(
       (
-        await prepareModelMessages({ agent, chatId, model, sessionId, signal })
+        await prepareModelMessages({
+          agent,
+          chatId,
+          model,
+          services,
+          sessionId,
+          signal,
+        })
       )._unsafeUnwrap(),
     );
 

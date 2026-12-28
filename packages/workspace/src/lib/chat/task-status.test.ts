@@ -17,7 +17,7 @@ let counter = 0;
 const freshChat = () =>
   createMockChatConfig(
     ChatIdSchema.parse(`status-${Date.now()}-${(counter += 1)}`),
-  );
+  ).chatId;
 
 interface PartIds {
   messageId: StoreId.Message;

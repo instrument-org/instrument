@@ -17,6 +17,7 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { createBashEnv } from "../create-bash-env";
 import { updatePermissionSettings } from "../permissions/rules";
 import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * Every command that hands a path to a program on the disk, each naming a
@@ -75,6 +76,7 @@ let tmpDir: string;
 let docs: string;
 let closed: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 async function run(command: string) {
   const bash = await createBashEnv({
@@ -85,6 +87,7 @@ async function run(command: string) {
         path: ChatDirSchema.parse(docs),
       },
     },
+    services,
     sessionId,
     chatId,
   });
@@ -102,7 +105,12 @@ beforeEach(async () => {
   await fs.mkdir(closed, { recursive: true });
   await fs.writeFile(path.join(closed, "secret.txt"), "NEEDLE closed\n");
   await fs.writeFile(path.join(docs, "note.md"), "NEEDLE in Docs\n");
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model,
+    },
+  ));
   // The rules live in the workspace's machine folder, which the mock chats
   // share across test files, so this file keeps a workspace of its own.
   usePlaces({

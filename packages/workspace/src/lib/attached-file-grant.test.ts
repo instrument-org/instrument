@@ -24,6 +24,7 @@ import {
   shellPath,
 } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * A file the person attaches is open to the chat where it is on disk, as a
@@ -101,6 +102,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Tighten this up.",
+      services: createMockServices(),
       sessionId,
     });
 
@@ -299,6 +301,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
+      services: createMockServices(),
       sessionId,
     });
 
@@ -352,6 +355,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
+      services: createMockServices(),
       sessionId,
     });
 

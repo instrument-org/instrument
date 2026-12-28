@@ -55,7 +55,7 @@ beforeEach(async () => {
       specificationVersion: "v4",
     } as never,
     model,
-  });
+  }).chatId;
 });
 
 const make = async (filePath: string) =>

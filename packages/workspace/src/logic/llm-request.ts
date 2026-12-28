@@ -70,6 +70,7 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { TOOL_NAMES, ToolNameSchema } from "../tools/name";
 import { StreamDegeneration } from "./stream-degeneration";
+import { type WorkspaceServices } from "../lib/workspace-services";
 
 // A call's input arrives as fragments of JSON, and each one is parsed over
 // the whole text so far for the window to draw the call as it is typed, so
@@ -84,6 +85,7 @@ interface LLMRequestInput {
   agent: AnyAgent;
   model: AIGatewayModel.Type;
   self: ActorRef<AnyMachineSnapshot, { type: "llmRequest.chunkReceived" }>;
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   stepCount: number;
   /**
@@ -292,10 +294,10 @@ export const llmRequestLogic = fromPromise<
 
   const tools: ToolSet = {};
   for (const tool of agentTools) {
-    tools[tool.name as string] = await tool.aiSDKTool({
-      model: input.model,
-      chatId: input.chatId,
-    });
+    tools[tool.name as string] = await tool.aiSDKTool(
+      { model: input.model, chatId: input.chatId },
+      input.services,
+    );
   }
 
   let read: ReadonlySet<StoreId.Message> | undefined;
@@ -312,6 +314,7 @@ export const llmRequestLogic = fromPromise<
       read = ids;
       assistantMessage.id = StoreId.newMessageId();
     },
+    services: input.services,
     sessionId: input.sessionId,
     signal,
     chatId: input.chatId,

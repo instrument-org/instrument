@@ -33,7 +33,7 @@ vi.mock(import("./client"), async (importOriginal) => {
 const startWorker = (options: WorkerOptions) =>
   new Worker(new URL("worker.ts", import.meta.url), options);
 
-const chatId = createMockChatConfig(ChatIdSchema.parse("watcher-callers"));
+const { chatId } = createMockChatConfig(ChatIdSchema.parse("watcher-callers"));
 
 let dir: string;
 let opened = 0;

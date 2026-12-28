@@ -14,6 +14,7 @@ import { report } from "../reporter";
 import { sessionRole } from "./children";
 import { actOnTabs } from "./act-on-tabs";
 import { tablessPagesOf } from "./window-tab";
+import { type WorkspaceServices } from "../workspace-services";
 
 /**
  * The files a reply hands over that open beside the chat as the turn ends,
@@ -206,7 +207,7 @@ export async function openHandedFile({
  * and opens what its reply handed over (`openHandedFile`). Nothing that
  * reads a chat reaches here: only the live end of a turn does.
  */
-export function startHandedFileOpens(): void {
+export function startHandedFileOpens(_services: WorkspaceServices): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     void openHandedFile({
       chatId: id,

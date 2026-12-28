@@ -44,6 +44,7 @@ async function shell(command: string) {
   const bash = await createLocalBashEnv({
     chatId,
     folders: await folderReach(chatId),
+    services: createMockServices(),
     sessionId: StoreId.newSessionId(),
   });
   const { stderr, stdout } = await bash.exec(command);

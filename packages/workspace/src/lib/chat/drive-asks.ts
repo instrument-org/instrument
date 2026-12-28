@@ -2,7 +2,7 @@ import { isFreshAsk } from "@instrument-org/shared";
 import nodePath from "node:path";
 import { ORPCError } from "@orpc/server";
 
-import { type Workspace } from "../workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { publisher } from "../../rpc/publisher";
 import {
   type AnswerRef,
@@ -132,17 +132,17 @@ const looks = new Map<string, Promise<void>>();
  */
 export async function driveAsks(
   chatId: ChatId,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const started: Promise<void>[] = [];
-  await pass(chatId, workspaceRef, started);
+  await pass(chatId, services, started);
   await Promise.all(started);
 }
 
 /** One pass over the chat's asks, after any other pass of the chat's. */
 function pass(
   chatId: ChatId,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   started: Promise<void>[],
 ): Promise<void> {
   return passes(chatId, async () => {
@@ -154,7 +154,7 @@ function pass(
       let moved = false;
       for (const state of own) {
         try {
-          moved = (await step(chatId, state, workspaceRef, started)) || moved;
+          moved = (await step(chatId, state, services, started)) || moved;
         } catch (error) {
           report(error);
         }
@@ -170,7 +170,7 @@ function pass(
 async function step(
   chatId: ChatId,
   state: AskState,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   started: Promise<void>[],
 ): Promise<boolean> {
   const { ask, askers, live, pending } = state;
@@ -185,7 +185,7 @@ async function step(
           ? { ...now.ask, stage: { ...now.ask.stage, woken: true } }
           : undefined,
       );
-    const { delivering } = await wake(chatId, state, workspaceRef);
+    const { delivering } = await wake(chatId, state, services);
     if (delivering) {
       // Written woken once it has been delivered or dropped; one that
       // failed is woken by a later pass.
@@ -280,7 +280,7 @@ async function step(
         await appChanged(slug, { event: "declined", ...asked });
       }
     }
-    return refreshSignIn(chatId, ask.id, undefined, workspaceRef);
+    return refreshSignIn(chatId, ask.id, undefined, services);
   }
   if (
     stage.is === "waiting" &&
@@ -322,7 +322,7 @@ async function step(
         answer,
       );
     }
-    started.push(startPrint(chatId, ask, answer, workspaceRef));
+    started.push(startPrint(chatId, ask, answer, services));
     return false;
   }
   if (stage.is === "taken" && ask.kind === "permission") {
@@ -334,7 +334,7 @@ async function step(
     ) {
       return false;
     }
-    const carried = await carryOut(chatId, ask, answer, workspaceRef);
+    const carried = await carryOut(chatId, ask, answer, services);
     if (carried) {
       started.push(carried.look);
     }
@@ -403,7 +403,7 @@ async function carryOut(
   chatId: ChatId,
   ask: PermissionAskRecord,
   answer: AnswerRef & { decision: PermissionDecision },
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<{ look: Promise<void> } | undefined> {
   const data = {
     kind: ask.on,
@@ -503,7 +503,7 @@ async function carryOut(
     return undefined;
   }
   if (ask.on === "admin") {
-    return { look: startAdminRun(chatId, ask, answer, workspaceRef) };
+    return { look: startAdminRun(chatId, ask, answer, services) };
   }
   const home = "home" in answer && answer.home === true;
   // Another device can answer always, not knowing this computer's sign-in
@@ -517,7 +517,7 @@ async function carryOut(
   }
   // Wrapped, so awaiting the carrying out does not wait for the look.
   return {
-    look: startLook(chatId, ask, decision, workspaceRef, home),
+    look: startLook(chatId, ask, decision, services, home),
   };
 }
 
@@ -633,7 +633,7 @@ function startLook(
   chatId: ChatId,
   ask: PermissionAskRecord,
   decision: "allowed" | "always",
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   /** The yes was to the whole home folder, given on a card for one file in it. */
   home = false,
 ): Promise<void> {
@@ -722,7 +722,7 @@ function startLook(
   });
   looks.set(ask.id, look);
   // The look's outcome is woken by the pass after it.
-  return look.then(() => driveAsks(chatId, workspaceRef));
+  return look.then(() => driveAsks(chatId, services));
 }
 
 /**
@@ -735,7 +735,7 @@ function startAdminRun(
   chatId: ChatId,
   ask: PermissionAskRecord,
   answer: AnswerRef,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -772,7 +772,7 @@ function startAdminRun(
     looks.delete(ask.id);
   });
   looks.set(ask.id, run);
-  return run.then(() => driveAsks(chatId, workspaceRef));
+  return run.then(() => driveAsks(chatId, services));
 }
 
 /** What a print card closes with. */
@@ -797,7 +797,7 @@ function startPrint(
   chatId: ChatId,
   ask: PrintAskRecord,
   answer: Extract<Taken, { kind: "print" }>,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -873,7 +873,7 @@ function startPrint(
     looks.delete(ask.id);
   });
   looks.set(ask.id, run);
-  return run.then(() => driveAsks(chatId, workspaceRef));
+  return run.then(() => driveAsks(chatId, services));
 }
 
 /** What a run as administrator closes its ask with: a canceled prompt is a no. */
@@ -908,7 +908,7 @@ const setWakes = new Map<string, Promise<void>>();
 async function wake(
   chatId: ChatId,
   { ask, askers }: AskState,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<{ delivering?: Promise<void> }> {
   const { stage } = ask;
   if (stage.is !== "closed" || stage.outcome.kind === "left") {
@@ -947,7 +947,7 @@ async function wake(
     }
     if (stage.outcome.kind === "sign-in") {
       const { events, notOnCard, signIns } = stage.outcome;
-      await wakeChatForApp(events, workspaceRef, chatId, {
+      await wakeChatForApp(events, services, chatId, {
         ask: ask.id,
         ...(notOnCard && { notOnCard }),
         // A task another computer asked for starts no turn in the chat
@@ -979,7 +979,7 @@ async function wake(
         part,
         restingOnly: true,
         sessionId: asker.sessionId,
-        workspaceRef,
+        services,
       });
       if (setKey !== undefined) {
         const key = setKey;
@@ -995,7 +995,7 @@ async function wake(
         chatId,
         part,
         sessionId: asker.sessionId,
-        workspaceRef,
+        services,
       });
     }
   }
@@ -1097,7 +1097,7 @@ export async function refreshSignIn(
   chatId: ChatId,
   askId: string,
   event: AppEventLine | undefined,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   { quiet = false }: { quiet?: boolean } = {},
 ): Promise<boolean> {
   const state = (await chatAskStates(chatId)).find(
@@ -1147,7 +1147,7 @@ export async function refreshSignIn(
     if (answer?.event === "failed") {
       await wakeChatForApp(
         [answer],
-        workspaceRef,
+        services,
         chatId,
         card ? { signIns: progress } : {},
       );
@@ -1231,7 +1231,7 @@ async function connectedEvent(
 export async function declineSignInAsk(
   chatId: ChatId,
   askId: string,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1243,7 +1243,7 @@ export async function declineSignInAsk(
   }
   await appendAnswer(chatId, askId, { decision: "declined", kind: "sign-in" });
   if (state.ask.device === thisDevice()) {
-    await driveAsks(chatId, workspaceRef);
+    await driveAsks(chatId, services);
   }
 }
 
@@ -1291,7 +1291,7 @@ export async function answerQuestionAsk(
   chatId: ChatId,
   askId: string,
   answer: SessionMessageDataPart.QuestionCardAnswer,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1309,7 +1309,7 @@ export async function answerQuestionAsk(
   }
   await appendAnswer(chatId, askId, { answer, kind: "question" });
   if (state.ask.device === thisDevice()) {
-    await driveAsks(chatId, workspaceRef);
+    await driveAsks(chatId, services);
   }
 }
 
@@ -1326,7 +1326,7 @@ export async function answerPrintAsk(
     decision: "declined" | "in-dialog" | "print";
     settings?: PrintSettings;
   },
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1347,7 +1347,7 @@ export async function answerPrintAsk(
     });
   }
   await appendAnswer(chatId, askId, { kind: "print", ...given });
-  driveAsks(chatId, workspaceRef).catch(report);
+  driveAsks(chatId, services).catch(report);
 }
 
 /**
@@ -1357,7 +1357,7 @@ export async function answerPrintAsk(
  */
 export async function answerPrintedFile(
   file: AbsolutePath,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   // As a card's file is kept: with every link on its way followed.
   const printed = canonicalizeThroughMissing(file) ?? file;
@@ -1376,7 +1376,7 @@ export async function answerPrintedFile(
             chatId,
             ask.id,
             { decision: "in-dialog" },
-            workspaceRef,
+            services,
           );
         }
       }
@@ -1443,7 +1443,7 @@ export async function answerAsk(
   chatId: ChatId,
   askId: string,
   decision: PermissionDecision,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   /** A yes to the whole home folder, on a card asking for one file in it. */
   home = false,
   /** A no for every chat on this computer, from the card's remember box. */
@@ -1552,12 +1552,12 @@ export async function answerAsk(
         kind: "permission",
         ...(never && { never: true }),
       });
-  await driveAsks(chatId, workspaceRef);
+  await driveAsks(chatId, services);
   // A yes joining one already under way waits for its look, and its wake.
   const running = yes ? looks.get(askId) : undefined;
   if (running) {
     await running;
-    await driveAsks(chatId, workspaceRef);
+    await driveAsks(chatId, services);
   }
   const failed = (await chatAskStates(chatId)).find(
     (now) => now.ask.id === askId,
@@ -1581,13 +1581,13 @@ export async function answerAsk(
 export async function retryAsk(
   chatId: ChatId,
   askId: string,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   const ask = await ownWaitingAsk(chatId, askId);
   if (ask.stage.is !== "waiting") {
     return;
   }
-  await startLook(chatId, ask, ask.stage.allowed, workspaceRef);
+  await startLook(chatId, ask, ask.stage.allowed, services);
 }
 
 /** One of this computer's permission asks waiting on the system, which only it can act on. */
@@ -1621,9 +1621,9 @@ export async function ownWaitingAsk(
  * and once per chat at launch for what was left part-way or answered
  * while it was off (which, no longer fresh, is not taken).
  */
-export function startAskDriver(workspaceRef: Workspace): void {
+export function startAskDriver(services: WorkspaceServices): void {
   const drive = (chatId: ChatId) => {
-    driveAsks(chatId, workspaceRef).catch(report);
+    driveAsks(chatId, services).catch(report);
   };
   publisher.subscribe("record.changed", ({ id, kind }) => {
     if (kind === "session") {
@@ -1634,7 +1634,7 @@ export function startAskDriver(workspaceRef: Workspace): void {
   publisher.subscribe("session.done", ({ id, sessionId }) => {
     releaseQuestions(id, sessionId).catch(report);
   });
-  driveOwedAsks(workspaceRef).catch(report);
+  driveOwedAsks(services).catch(report);
 }
 
 /**
@@ -1646,7 +1646,9 @@ export function startAskDriver(workspaceRef: Workspace): void {
  * against its apps' connections first, since one the app quit while
  * finishing is connected with no event left to settle its card.
  */
-export async function driveOwedAsks(workspaceRef: Workspace): Promise<void> {
+export async function driveOwedAsks(
+  services: WorkspaceServices,
+): Promise<void> {
   for (const chatId of listChatIds()) {
     try {
       const states = (await chatAskStatesOf(chatId)).filter(
@@ -1673,7 +1675,7 @@ export async function driveOwedAsks(workspaceRef: Workspace): Promise<void> {
           ask.stage.is !== "taken"
         ) {
           refreshed =
-            (await refreshSignIn(chatId, ask.id, undefined, workspaceRef, {
+            (await refreshSignIn(chatId, ask.id, undefined, services, {
               quiet: true,
             })) || refreshed;
         }
@@ -1690,7 +1692,7 @@ export async function driveOwedAsks(workspaceRef: Workspace): Promise<void> {
             ask.stage.is === "waiting"),
       );
       if (owed || refreshed) {
-        await driveAsks(chatId, workspaceRef);
+        await driveAsks(chatId, services);
       }
     } catch (error) {
       report(error);

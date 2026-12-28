@@ -12,6 +12,7 @@ import { AbsolutePathSchema, ChatDirSchema } from "../schemas/paths";
 import { runtimeLayout } from "./runtime-dir";
 import { workspacePlaces } from "./workspace-places";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 // The uutils Studio's postinstall vendors, so the text commands are programs.
 const UUTILS_DIR = path.resolve(
@@ -38,10 +39,11 @@ const sessionId = StoreId.newSessionId();
 let tmpDir: string;
 let closedFile: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 const secret = randomUUID();
 
 async function run(command: string) {
-  const bash = await createBashEnv({ chatId, sessionId });
+  const bash = await createBashEnv({ chatId, services, sessionId });
   return bash.exec(command, { signal: AbortSignal.timeout(60_000) });
 }
 
@@ -68,7 +70,9 @@ beforeAll(async () => {
   );
   await fs.mkdir(path.dirname(closedFile), { recursive: true });
   await fs.writeFile(closedFile, secret);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   usePlaces({
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });

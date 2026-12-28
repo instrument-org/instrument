@@ -56,6 +56,7 @@ import {
 } from "../../test/helpers/recording-workspace";
 import { saveNote } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -566,7 +567,9 @@ describe("a turn asked of this computer", () => {
     // A failed turn is written without the actor.
     const workspaceRef = {} as unknown as Workspace;
 
-    await askActionsFor(workspaceRef).failTurn(chat.chatId, chat.sessionId, {
+    await askActionsFor(
+      createMockServices({ workspace: workspaceRef }),
+    ).failTurn(chat.chatId, chat.sessionId, {
       ask,
       message: chat.messageId,
     });
@@ -604,7 +607,9 @@ describe("a turn asked of this computer", () => {
     // The model is read without the actor.
     const workspaceRef = {} as unknown as Workspace;
 
-    const { turnModel } = askActionsFor(workspaceRef);
+    const { turnModel } = askActionsFor(
+      createMockServices({ workspace: workspaceRef }),
+    );
     expect(await turnModel(undefined)).toBe(RUNNABLE);
     // This computer has no connection that lists it.
     expect(await turnModel(SONNET)).toBe(RUNNABLE);
@@ -643,7 +648,7 @@ describe("a turn asked of this computer", () => {
       chatId: chat.chatId,
       message,
       model: RUNNABLE,
-      workspaceRef,
+      services: createMockServices({ workspace: workspaceRef }),
     });
 
     const [woken] = sent;
@@ -779,7 +784,7 @@ describe("a stop naming the message whose turn it stops", () => {
       onCall: (event) => sent.push(event),
     }); // all a stop asks of the actor
 
-    await askActionsFor(workspaceRef).stop(
+    await askActionsFor(createMockServices({ workspace: workspaceRef })).stop(
       chat.chatId,
       chat.sessionId,
       "person",
@@ -1024,9 +1029,12 @@ describe("a turn this computer asked of another", () => {
       onCall: (event) => sent.push(event),
     });
 
-    expect(await runAskedTurnHere({ chatId: chat.chatId, workspaceRef })).toBe(
-      true,
-    );
+    expect(
+      await runAskedTurnHere({
+        chatId: chat.chatId,
+        services: createMockServices({ workspace: workspaceRef }),
+      }),
+    ).toBe(true);
 
     // This computer's own ask of it stands after the one taken back.
     expect(await answers(chat)).toMatchObject([
@@ -1057,8 +1065,14 @@ describe("a turn this computer asked of another", () => {
     });
 
     const ran = await Promise.all([
-      runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),
-      runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),
+      runAskedTurnHere({
+        chatId: chat.chatId,
+        services: createMockServices({ workspace: workspaceRef }),
+      }),
+      runAskedTurnHere({
+        chatId: chat.chatId,
+        services: createMockServices({ workspace: workspaceRef }),
+      }),
     ]);
 
     expect(ran).toEqual([true, false]);

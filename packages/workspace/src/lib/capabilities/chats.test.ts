@@ -51,6 +51,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -75,21 +76,17 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
     }),
 }));
 // No session has a live agent here.
-vi.mock(import("../workspace-ref"), () => ({
-  getWorkspaceRef: () =>
-    recordingWorkspace({
-      state: { sessionRefsByChatId: { get: () => [] } },
-      onCall: (event) => {
-        sent.value.push(event);
-        if (event.type === "stopSessions") {
-          running.value = running.value.filter(
-            (task) => task.chat !== sessionOfChat(event.value.id),
-          );
-        }
-      },
-    }),
-  setWorkspaceRef: vi.fn(),
-}));
+const workspaceRef = recordingWorkspace({
+  state: { sessionRefsByChatId: { get: () => [] } },
+  onCall: (event) => {
+    sent.value.push(event);
+    if (event.type === "stopSessions") {
+      running.value = running.value.filter(
+        (task) => task.chat !== sessionOfChat(event.value.id),
+      );
+    }
+  },
+});
 // Closing a chat's tabs asks the window, which a test has none of.
 vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -241,7 +238,11 @@ async function turn(...commands: string[]) {
   const key = { id: own.chatId, sessionId: own.sessionId };
   beginSetupChangeTracking(key);
   beginChatChangeTracking(key);
-  const bash = await createLocalBashEnv({ ...own, role: "chat" });
+  const bash = await createLocalBashEnv({
+    ...own,
+    role: "chat",
+    services: createMockServices({ workspace: workspaceRef }),
+  });
   const results = [];
   for (const command of commands) {
     results.push(await withTurnContext(key, () => bash.exec(command)));
@@ -743,6 +744,7 @@ describe("instrument chats history", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
+      services: createMockServices({ workspace: workspaceRef }),
       sessionId: StoreId.newSessionId(),
     });
     const listed = await bash.exec("instrument chats history lisbon");
@@ -1014,7 +1016,12 @@ describe("instrument chats mark-read and mark-unread", () => {
     expect((await one("instrument chats mark-read --all")).stdout).toContain(
       "groceries",
     );
-    expect(await undoChatChanges(changes)).toMatchObject({
+    expect(
+      await undoChatChanges(
+        changes,
+        createMockServices({ workspace: workspaceRef }),
+      ),
+    ).toMatchObject({
       skipped: 1,
       undone: 2,
     });
@@ -1214,6 +1221,7 @@ describe("a task's instrument chats", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
+      services: createMockServices({ workspace: workspaceRef }),
       sessionId: StoreId.newSessionId(),
     });
     const refused = await bash.exec("instrument chats archive lisbon");
@@ -1236,7 +1244,12 @@ describe("undoChatChanges", () => {
       "instrument chats archive groceries",
       "instrument chats project Travel lisbon",
     );
-    expect(await undoChatChanges(changes)).toMatchObject({
+    expect(
+      await undoChatChanges(
+        changes,
+        createMockServices({ workspace: workspaceRef }),
+      ),
+    ).toMatchObject({
       skipped: 0,
       undone: 3,
     });
@@ -1260,7 +1273,12 @@ describe("undoChatChanges", () => {
       "instrument chats rename porto Porto, in the end",
       "instrument chats unarchive groceries",
     );
-    expect(await undoChatChanges(changes)).toEqual({
+    expect(
+      await undoChatChanges(
+        changes,
+        createMockServices({ workspace: workspaceRef }),
+      ),
+    ).toEqual({
       skipped: 2,
       undone: 1,
       undoneChanges: [
@@ -1289,6 +1307,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
           "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
         ),
         prompt: "Hello",
+        services: createMockServices({ workspace: workspaceRef }),
       })
     )._unsafeUnwrap();
     if (!message || !("role" in message)) throw new Error("expected a message");
@@ -1306,7 +1325,12 @@ describe("a chat filed under a project on a folder of the user's", () => {
    */
   async function shell() {
     const { folders } = await chatReach(own.chatId);
-    return createLocalBashEnv({ ...own, folders, role: "chat" });
+    return createLocalBashEnv({
+      ...own,
+      folders,
+      role: "chat",
+      services: createMockServices({ workspace: workspaceRef }),
+    });
   }
 
   it("reaches the folder outside the workspace, and keeps working once it is gone, mid-run included", async () => {
@@ -1385,7 +1409,12 @@ describe("instrument chats schedule", () => {
     expect(set.changes).toEqual([
       { after: schedule, before: null, chat: own.chatId, field: "schedule" },
     ]);
-    expect(await undoChatChanges(set.changes)).toEqual({
+    expect(
+      await undoChatChanges(
+        set.changes,
+        createMockServices({ workspace: workspaceRef }),
+      ),
+    ).toEqual({
       skipped: 0,
       undone: 1,
       undoneChanges: [

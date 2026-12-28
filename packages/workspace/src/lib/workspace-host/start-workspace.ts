@@ -59,13 +59,10 @@ export async function startWorkspace(
   } catch (error) {
     throw new Error("Failed to create workspace", { cause: error });
   }
-  attachChats(workspace);
+  const { services } = workspace;
+  attachChats(services);
   workspace.start();
   void modelPicks.settle();
   void suggestNextMessage.settle();
-  return {
-    services: workspace.services,
-    workspaceConfig,
-    workspaceRef: workspace,
-  };
+  return { services, workspaceConfig, workspaceRef: workspace };
 }

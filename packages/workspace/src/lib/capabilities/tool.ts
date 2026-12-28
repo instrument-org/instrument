@@ -97,19 +97,19 @@ export function modelTool<
     });
 
   const agentTool: AnyAgentTool = {
-    aiSDKTool: async ({ chatId, model }) =>
+    aiSDKTool: async ({ chatId, model }, services) =>
       built(
         await (typeof spec.description === "function"
-          ? spec.description({ chatId, model })
+          ? spec.description({ chatId, model }, services)
           : spec.description),
         toolInputSchemaForLLM(inputSchema),
       ),
     description: spec.description,
-    execute: (call) => {
+    execute: (call, services) => {
       const role = sessionRole(call.chatId, call.sessionId) ?? "task";
-      const refused = unavailableReason(capability, role);
+      const refused = unavailableReason(capability, role, services);
       if (refused === undefined) {
-        return spec.execute(call);
+        return spec.execute(call, services);
       }
       if (refusedForRole(capability, role)) {
         noteRoleRefusal(call.sessionId, spec.name);

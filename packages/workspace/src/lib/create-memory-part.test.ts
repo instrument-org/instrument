@@ -32,7 +32,7 @@ beforeEach(async () => {
   const dir = path.join(root, TASKS_DIR_NAME, `memory-part-${++chats}`);
   await fs.mkdir(dir, { recursive: true });
   await writeWorkspaceRecord(root);
-  chatId = createMockChatConfigForDir(dir);
+  chatId = createMockChatConfigForDir(dir).chatId;
   usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });

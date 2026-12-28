@@ -11,12 +11,15 @@ import { buildReportWorkspaceConfig } from "../evals/utils";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { instrumentAgent } from "../src/agents/instrument";
 import { installReporter } from "../src/lib/reporter";
+import { areasOfConfig } from "../src/test/helpers/areas-of-config";
+import { createMockServices } from "../src/test/helpers/mock-services";
 
 // The bash tool builds its description from the running workspace (mount paths,
 // which commands exist), so a config has to be in place before it is read.
-setWorkspaceConfig(
-  buildReportWorkspaceConfig(path.join(os.tmpdir(), "chat-request-dump")),
+const config = buildReportWorkspaceConfig(
+  path.join(os.tmpdir(), "chat-request-dump"),
 );
+setWorkspaceConfig(config);
 installReporter(() => undefined);
 
 /**
@@ -39,10 +42,13 @@ const tools = await Promise.all(
     function: {
       description:
         typeof agentTool.description === "function"
-          ? await agentTool.description({
-              model: undefined as never,
-              chatId: undefined as never,
-            })
+          ? await agentTool.description(
+              {
+                model: undefined as never,
+                chatId: undefined as never,
+              },
+              createMockServices(areasOfConfig(config)),
+            )
           : agentTool.description,
       name: agentTool.name,
       parameters: z.toJSONSchema(agentTool.inputSchema, { io: "input" }),

@@ -72,7 +72,7 @@ const ctxIn = (cwd: string) =>
 
 describe("createGitCommand arg policy", () => {
   const chatDir = path.join(MOCK_WORKSPACE_DIRS.chats, "git-policy");
-  const chatId = createMockChatConfigForDir(chatDir);
+  const { chatId } = createMockChatConfigForDir(chatDir);
   const layout = chatLayout(chatId);
   const command = createGitCommand({ layout, chatId });
   const mockCtx = ctxIn(layout.chat.shellRoot);
@@ -225,7 +225,7 @@ describe("createGitCommand", () => {
     "git-smoke",
   );
   mkdirSync(dir, { recursive: true });
-  const smokeChatId = createMockChatConfigForDir(dir);
+  const { chatId: smokeChatId } = createMockChatConfigForDir(dir);
   const smokeLayout = chatLayout(smokeChatId);
   const command = createGitCommand({
     layout: smokeLayout,
@@ -441,7 +441,7 @@ describe("createGitCommand over folder mounts", () => {
   let inChat: ReturnType<typeof ctxIn>;
 
   beforeAll(async () => {
-    const mountedChatId = createMockChatConfigForDir(chatRoot);
+    const { chatId: mountedChatId } = createMockChatConfigForDir(chatRoot);
     const layout = chatLayout(mountedChatId, {
       repo: {
         access: "read-only",

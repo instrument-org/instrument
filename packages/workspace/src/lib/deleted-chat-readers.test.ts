@@ -149,7 +149,7 @@ beforeAll(async () => {
     ),
   });
   setWorkspaceRef(workspaceRef);
-  startAppEvents(workspaceRef);
+  startAppEvents(createMockServices({ workspace: workspaceRef }));
   context = {
     hasStarted: true,
     services: createMockServices({ workspace: workspaceRef }),
@@ -550,14 +550,17 @@ describe("a deleted chat", () => {
     [
       "chat/organize",
       async ({ id, title }) =>
-        undoChatChanges([
-          {
-            after: (await chatById(id))?.title ?? title,
-            before: title,
-            chat: id,
-            field: "title",
-          },
-        ]).then(({ undone }) => undone),
+        undoChatChanges(
+          [
+            {
+              after: (await chatById(id))?.title ?? title,
+              before: title,
+              chat: id,
+              field: "title",
+            },
+          ],
+          createMockServices(),
+        ).then(({ undone }) => undone),
     ],
     ["chat/children", ({ id }) => listChildTasks(id)],
     ["chat/children (role)", ({ id, session }) => sessionRole(id, session)],
@@ -577,6 +580,7 @@ describe("a deleted chat", () => {
           chatId: id,
           modelURI: model,
           prompt: "And the lids?",
+          services: createMockServices(),
           sessionId: session,
         }),
     ],
@@ -635,7 +639,7 @@ describe("a deleted chat", () => {
         toBoth(({ id }) =>
           wakeChatForApp(
             [{ event: "connected", name: "Jam Swap", slug: APP }],
-            workspaceRef,
+            createMockServices({ workspace: workspaceRef }),
             id,
             { quiet: true },
           ),
@@ -650,7 +654,7 @@ describe("a deleted chat", () => {
             chatId: id,
             debounceMs: 0,
             part: { data: { events: [] }, type: "data-taskEvent" },
-            workspaceRef,
+            services: createMockServices({ workspace: workspaceRef }),
           });
           return Promise.resolve();
         }),
@@ -663,10 +667,17 @@ describe("a deleted chat", () => {
           return Promise.resolve();
         }),
     ],
-    ["chat/drive-asks (at launch)", () => driveOwedAsks(workspaceRef)],
+    [
+      "chat/drive-asks (at launch)",
+      () => driveOwedAsks(createMockServices({ workspace: workspaceRef })),
+    ],
     [
       "chat/drive-asks (a file printed)",
-      () => answerPrintedFile(AbsolutePathSchema.parse(PRINTED), workspaceRef),
+      () =>
+        answerPrintedFile(
+          AbsolutePathSchema.parse(PRINTED),
+          createMockServices({ workspace: workspaceRef }),
+        ),
     ],
     [
       "apps/events",
@@ -686,7 +697,7 @@ describe("a deleted chat", () => {
           path.join(rootDir, "machine", "video-jobs.json"),
           JSON.stringify(Object.fromEntries([deleted, kept].map(madeVideoOf))),
         );
-        await startVideoJobs({
+        await startVideoJobs(createMockServices(), {
           checkMs: () => 0,
           tries: 1,
           wakeMs: 0,

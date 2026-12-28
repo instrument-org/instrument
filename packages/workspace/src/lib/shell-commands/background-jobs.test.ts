@@ -50,7 +50,7 @@ function makeEnv() {
   let chatId!: ChatId;
   async function setup() {
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
     await fs.writeFile(
       path.join(chatRoot, "work", "tick.js"),
       'setInterval(() => console.log("tick"), 100);\n',

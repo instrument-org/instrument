@@ -10,6 +10,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { type BaseInputSchema } from "../../tools/base";
 import { type ToolName } from "../../tools/types";
 import { type ExecuteError } from "../execute-error";
+import { type WorkspaceServices } from "../workspace-services";
 import {
   type ReachedPath,
   type WorkspaceFsLayout,
@@ -78,6 +79,8 @@ export interface CapabilityContext {
   /** What is left of the bash call's yield window, for work that waits. */
   remainingYieldMs: () => number;
   role: Role;
+  /** What the workspace runs on; the gate and the work hand each area to what uses it. */
+  services: WorkspaceServices;
   sessionId: StoreId.Session;
   /**
    * What is at a path the command line names, resolved from the shell's
@@ -282,10 +285,13 @@ export interface ToolSpec<
 > {
   name: Name;
   description:
-    | ((options: {
-        chatId: ChatId;
-        model: AIGatewayModel.Type;
-      }) => Promise<string> | string)
+    | ((
+        options: {
+          chatId: ChatId;
+          model: AIGatewayModel.Type;
+        },
+        services: WorkspaceServices,
+      ) => Promise<string> | string)
     | string;
   /**
    * What a call records on its part. Sessions on disk keep every shape it
@@ -298,6 +304,7 @@ export interface ToolSpec<
   /** The call itself; a generator's every yield is shown as it comes, its last kept. */
   execute(
     call: ToolCall<Input>,
+    services: WorkspaceServices,
   ):
     | AsyncGenerator<ToolResult<z.output<Stored>>>
     | Promise<ToolResult<z.output<Stored>>>;
@@ -309,9 +316,15 @@ export interface ToolSpec<
   }): ToolResultPart["output"];
 }
 
+/** The services that say what this computer has: `Where.available` reads no other. */
+export type AvailabilityServices = Pick<
+  WorkspaceServices,
+  "personData" | "preferences" | "printing"
+>;
+
 /** Where a capability exists: the platforms, the roles, and a build check. */
 export interface Where {
-  available?: () => boolean;
+  available?: (services: AvailabilityServices) => boolean;
   platforms?: readonly NodeJS.Platform[];
   roles?: readonly Role[];
   /**

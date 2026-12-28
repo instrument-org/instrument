@@ -32,6 +32,7 @@ import { transcriptMessage } from "./transcript/transcript-message";
 import { turnsOf } from "./transcript/turns-of";
 import { cutOffAtOutputLimit, turnNoteFor } from "./turn-note";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createMockServices } from "../test/helpers/mock-services";
 
 // No session is alive in a test, which the chat's row reads from the machine.
 vi.mock(import("./workspace-ref"), () => ({
@@ -335,6 +336,7 @@ describe("a message whose only other part is a request's note", () => {
             agent: sent,
             chatId,
             model,
+            services: createMockServices(),
             sessionId,
             signal: AbortSignal.timeout(30_000),
           })

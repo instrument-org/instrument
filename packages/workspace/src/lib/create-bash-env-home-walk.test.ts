@@ -15,6 +15,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * The one agent's shell walks the home folder at the chat's budget and its
@@ -28,6 +29,7 @@ const WIDE_FILES = 21_000;
 
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 function shell() {
   return createBashEnv({
@@ -38,6 +40,7 @@ function shell() {
         path: ChatDirSchema.parse(path.join(tmpDir, "Home")),
       },
     },
+    services,
     sessionId,
     chatId,
   });
@@ -69,7 +72,9 @@ beforeAll(async () => {
       ),
     );
   }
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   // The home folder holds this computer's folder for the app, which is what
   // marks it as home.
   usePlaces({

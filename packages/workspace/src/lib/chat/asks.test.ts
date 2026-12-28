@@ -40,7 +40,7 @@ mkdirSync(path.join(home, "Documents"));
 writeFileSync(path.join(home, "notes.md"), "");
 
 it("names the folder to ask for, and raises no card itself", async () => {
-  const chatId = createMockChatConfig(ChatIdSchema.parse("asks-test"));
+  const { chatId } = createMockChatConfig(ChatIdSchema.parse("asks-test"));
   const rules = {
     ...rulesFor({ home, settings }),
     asker: { chatId, sessionId: StoreId.newSessionId() },

@@ -16,7 +16,7 @@ vi.mock("./chat-writes", () => ({ ChatWrites: { setting: vi.fn() } }));
 const mockGetSession = vi.mocked(ChatReads.session);
 const mockSetting = vi.mocked(ChatWrites.setting);
 
-const chatId = createMockChatConfigForDir("/tmp/instrument-test-task");
+const { chatId } = createMockChatConfigForDir("/tmp/instrument-test-task");
 const sessionId = StoreId.newSessionId();
 
 function storedSession(title: string): Session.Type {

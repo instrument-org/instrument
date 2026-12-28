@@ -2,7 +2,6 @@ import ms from "ms";
 import { sort, unique } from "radashi";
 
 import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
-import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { ChatWrites } from "../chat-writes";
 import { type Ask } from "../../schemas/chat-state";
@@ -106,6 +105,7 @@ import {
   watchedTurnAsks,
 } from "./turns-elsewhere";
 import { watchForSleep } from "./wake-hold";
+import { type WorkspaceServices } from "../workspace-services";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -133,9 +133,9 @@ const stalls = stallWatch();
 export function wakeChatWithTaskEvent(
   chatId: ChatId,
   event: TaskEvent,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ) {
-  schedule(chatId, event, workspaceRef);
+  schedule(chatId, event, services);
 }
 
 /** Answers a chat's asks of this computer in turn with the arrivals', once the app started it. */
@@ -156,7 +156,7 @@ export function answerAsksSoon(chatId: ChatId): void {
  * current one if it is not, the same as anything the user types.
  */
 export function startChatWake(
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   {
     askActions,
     callWaitMs,
@@ -201,7 +201,7 @@ export function startChatWake(
         : undefined;
     const endedAt = getCurrentDate();
     previous = previous
-      .then(() => onSessionDone({ ...payload, endedAt }, workspaceRef))
+      .then(() => onSessionDone({ ...payload, endedAt }, services))
       .catch((error: unknown) => {
         report(error);
       })
@@ -228,7 +228,7 @@ export function startChatWake(
           return;
         }
         await answerAsksHere(chatId, actions);
-        await tellOfAsks(chatId, workspaceRef);
+        await tellOfAsks(chatId, services);
         const sessionId = sessionOfChat(chatId);
         if (sessionId && (await askedTurnEnded(chatId))) {
           publisher.publish("turn.endedElsewhere", { id: chatId, sessionId });
@@ -264,14 +264,14 @@ export function startChatWake(
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
   const timer = setInterval(() => {
-    checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
+    checkStalls(services, callWaitMs).catch((error: unknown) => {
       report(error);
     });
     // An ask another computer has not started is news only with time, so
     // the clock checks the asks this process has seen.
     for (const chatId of watchedAsks()) {
       previous = previous
-        .then(() => tellOfAsks(chatId, workspaceRef))
+        .then(() => tellOfAsks(chatId, services))
         .catch((error: unknown) => {
           report(error);
         });
@@ -308,7 +308,7 @@ export function startChatWake(
  */
 export async function wakeChatForApp(
   events: SessionMessageDataPart.AppEventDataPart["events"],
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   asked: ChatId,
   {
     ask,
@@ -351,7 +351,7 @@ export async function wakeChatForApp(
     await saveNote(asked, sessionId, part);
     return;
   }
-  await enqueueWake({ chatId: asked, part, sessionId, workspaceRef });
+  await enqueueWake({ chatId: asked, part, sessionId, services });
 }
 
 /**
@@ -366,13 +366,13 @@ export async function wakeAskers(
     WakePart,
     { type: "data-permissionAnswer" | "data-questionAnswer" }
   >,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   chatId: ChatId,
   askingSessionIds: StoreId.Session[],
 ): Promise<void> {
   await Promise.all(
     askingSessionIds.map((sessionId) =>
-      enqueueWake({ chatId, part, sessionId, workspaceRef }),
+      enqueueWake({ chatId, part, sessionId, services }),
     ),
   );
 }
@@ -674,7 +674,7 @@ async function reportedHere(tasks: ChatTask[]): Promise<ChatTask[]> {
  */
 async function tellOfAsks(
   chatId: ChatId,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): Promise<void> {
   for (const news of await newsOfAsks(chatId)) {
     if (news.kind === "ended") {
@@ -686,7 +686,7 @@ async function tellOfAsks(
       };
       await onSessionDone(
         { id: chatId, sessionId: news.sessionId, ...(notice && { notice }) },
-        workspaceRef,
+        services,
       );
     } else if (news.quiet) {
       const chatSessionId = sessionOfChat(chatId);
@@ -697,13 +697,13 @@ async function tellOfAsks(
         });
       }
     } else {
-      schedule(chatId, news.event, workspaceRef);
+      schedule(chatId, news.event, services);
     }
   }
 }
 
 async function checkStalls(
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   callWaitMs: CallWaitMs | undefined,
 ) {
   const now = Date.now();
@@ -749,11 +749,7 @@ async function checkStalls(
     }
     // Since the stall began or was last reported, so a sleep is named once.
     const slept = sleepsBetween(due.since, now);
-    schedule(
-      chatId,
-      slept.length > 0 ? { ...event, slept } : event,
-      workspaceRef,
-    );
+    schedule(chatId, slept.length > 0 ? { ...event, slept } : event, services);
   }
 }
 
@@ -770,7 +766,7 @@ async function onSessionDone(
     notice?: StopNotice;
     sessionId: StoreId.Session;
   },
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ) {
   // Only a chat is woken, by a task of its own.
   const chatId = resolveChat(id);
@@ -831,7 +827,7 @@ async function onSessionDone(
     if (box && box.stillWorking.length === 0 && box.earlier.length > 0) {
       // The rest of its box is through, and nothing else will wake the chat
       // for what they found.
-      schedule(chatId, event, workspaceRef, { earlier: box.earlier });
+      schedule(chatId, event, services, { earlier: box.earlier });
     } else if (chatSessionId !== undefined) {
       await saveNote(chatId, chatSessionId, {
         data: { events: [event] },
@@ -840,7 +836,7 @@ async function onSessionDone(
     }
     return;
   }
-  await tellOfEnd(chatId, event, workspaceRef, {
+  await tellOfEnd(chatId, event, services, {
     onFolderCard:
       cards.length > 0 &&
       event.needs?.length === cards.length &&
@@ -947,7 +943,7 @@ async function endedEvent(
 async function tellOfEnd(
   chatId: ChatId,
   event: TaskEvent,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   { onFolderCard }: { onFolderCard: boolean },
 ): Promise<void> {
   const chatSessionId = sessionOfChat(chatId);
@@ -965,7 +961,7 @@ async function tellOfEnd(
       ? !isLast || earlier.length === 0
       : !isLast && !event.needs?.length);
   if (!canWait || chatSessionId === undefined) {
-    schedule(chatId, event, workspaceRef, box);
+    schedule(chatId, event, services, box);
     return;
   }
   await saveNote(chatId, chatSessionId, {
@@ -1131,7 +1127,7 @@ export function cardNamed(card: Ask): string {
 export async function noteTaskStoppedOnCard(
   chatId: ChatId,
   sessionId: StoreId.Session,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   by: Extract<Stopper, "agent" | "person">,
   { wholeChat = false }: { wholeChat?: boolean } = {},
 ): Promise<void> {
@@ -1145,7 +1141,7 @@ export async function noteTaskStoppedOnCard(
       },
       sessionId,
     },
-    workspaceRef,
+    services,
   );
 }
 
@@ -1156,7 +1152,7 @@ export async function noteTaskStoppedOnCard(
  */
 export function wakeChatOnceStopped(
   task: ChatTask,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
 ): void {
   const tell = () =>
     schedule(
@@ -1168,7 +1164,7 @@ export function wakeChatOnceStopped(
         status: "done",
         title: task.title,
       },
-      workspaceRef,
+      services,
     );
   if (!isWorking(task.chatId, task.id)) {
     tell();
@@ -1207,7 +1203,7 @@ function dropWaitingStall(chatId: ChatId, sessionId: StoreId.Session) {
 function schedule(
   chatId: ChatId,
   event: TaskEvent,
-  workspaceRef: Workspace,
+  services: WorkspaceServices,
   box: Pick<
     SessionMessageDataPart.TaskEventDataPart,
     "earlier" | "stillWorking"
@@ -1219,7 +1215,7 @@ function schedule(
     key: TASKS_WAKE_KEY,
     merge: mergeTaskEvents,
     part: { data: { ...box, events: [event] }, type: "data-taskEvent" },
-    workspaceRef,
+    services,
   });
 }
 

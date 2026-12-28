@@ -54,7 +54,7 @@ import { transcriptMessage } from "../transcript/transcript-message";
 import { turnsOf } from "../transcript/turns-of";
 import { shellPath } from "../shell-path";
 import { formatAge } from "../shell-commands/task-list-output";
-import { getWorkspaceRef } from "../workspace-ref";
+import { type WorkspaceServices } from "../workspace-services";
 import { report } from "../reporter";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
@@ -725,7 +725,10 @@ function markCapability({
   did: string;
   field: "archived" | "starred" | "unread";
   /** Whether the mark was set, or what else setting it did, said after the line. */
-  mark: (chatId: ChatId) => Promise<boolean | { also: readonly string[] }>;
+  mark: (
+    chatId: ChatId,
+    services: WorkspaceServices,
+  ) => Promise<boolean | { also: readonly string[] }>;
   /** Why the chat running the command is left as it is, where marking it would end the turn marking it. */
   notThisChat?: string;
   summary: string;
@@ -753,7 +756,7 @@ function markCapability({
           if (chat[field] === to) {
             return `${chat.id} was ${already}: ${chat.title}`;
           }
-          const marked = await mark(chat.id);
+          const marked = await mark(chat.id, ctx.services);
           if (!marked) {
             return { couldNot: `${word}: ${chat.id} could not be changed.` };
           }
@@ -798,7 +801,8 @@ export const chatsArchive = markCapability({
   already: "already archived",
   did: "Archived",
   field: "archived",
-  mark: async (chatId) => archivedAlso(await archiveChatAndTabs(chatId)),
+  mark: async (chatId, services) =>
+    archivedAlso(await archiveChatAndTabs(chatId, services)),
   notThisChat:
     "is this chat, which archiving would stop mid-turn; the user archives it.",
   summary:
@@ -861,7 +865,7 @@ export const chatsStop = defineCapability({
       }
       await stopChat(chat.id, {
         captureException: report,
-        workspaceRef: getWorkspaceRef(),
+        services: ctx.services,
       });
       stopped.push(chat.id);
       return `Stopped ${chat.id}: ${chat.title}`;

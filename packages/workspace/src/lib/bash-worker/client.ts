@@ -177,6 +177,7 @@ function scriptAnswer(
           : { partId: options.callPartId }),
         role,
         runBrowser: browserThrough(mainBash),
+        services: options.services,
         sessionId: options.sessionId,
       }),
     );
@@ -255,7 +256,7 @@ export function createRemoteBash(
         try {
           const chatId = resolveChat(options.chatId);
           instance.post({
-            bashEnv: omit(options, ["remainingYieldMs"]),
+            bashEnv: omit(options, ["remainingYieldMs", "services"]),
             command,
             config: {
               ...pick(workspacePlaces(), WORKER_CONFIG_KEYS),

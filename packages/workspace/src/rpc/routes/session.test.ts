@@ -87,9 +87,9 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startJobWake(workspaceRef);
-  startChatWake(workspaceRef, {
-    askActions: askActionsFor(workspaceRef),
+  startJobWake(createMockServices({ workspace: workspaceRef }));
+  startChatWake(createMockServices({ workspace: workspaceRef }), {
+    askActions: askActionsFor(createMockServices({ workspace: workspaceRef })),
   });
 });
 

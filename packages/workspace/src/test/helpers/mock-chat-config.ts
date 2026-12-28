@@ -42,6 +42,9 @@ import { forgetChat, placeChat } from "../../lib/record-folders";
 import { StoreId } from "../../schemas/store-id";
 import { newDeviceId } from "../../lib/records/device-id";
 import { installReporter } from "../../lib/reporter";
+import { type WorkspaceServices } from "../../lib/workspace-services";
+import { areasOfConfig } from "./areas-of-config";
+import { createMockServices } from "./mock-services";
 
 const MOCK_WORKSPACE_DIR = path.join(MOCK_WORKSPACE_ROOT, "workspace");
 // Outside the workspace, as this computer's folder for it is.
@@ -71,6 +74,11 @@ const mockProviderConfigs = new Map<
   ReturnType<typeof AIGatewayProviderConfig.Schema.parse>
 >();
 
+/**
+ * Publishes a config for a test of the chat `id` and puts the chat in the
+ * folder index. Answers the chat and the services the config is built of,
+ * with no workspace among them.
+ */
 export function createMockChatConfig(
   id: ChatId,
   options: {
@@ -93,7 +101,7 @@ export function createMockChatConfig(
     webSearch?: WebSearchClient;
     webSearchModel?: AISDKWebSearchModelResult;
   } = {},
-) {
+): { chatId: ChatId; services: WorkspaceServices } {
   const model = options.model ?? createMockAIGatewayModel();
 
   const config = AIGatewayProviderConfig.Schema.parse({
@@ -173,7 +181,10 @@ export function createMockChatConfig(
     knowChat(id);
   }
 
-  return id;
+  return {
+    chatId: id,
+    services: createMockServices(areasOfConfig(workspaceConfig)),
+  };
 }
 
 /**
@@ -204,9 +215,9 @@ function mockSessionOf(id: ChatId): StoreId.Session {
 export function createMockChatConfigForDir(
   dir: string,
   options: Parameters<typeof createMockChatConfig>[1] = {},
-): ChatId {
+): ReturnType<typeof createMockChatConfig> {
   const id = ChatIdSchema.parse(path.basename(dir));
-  createMockChatConfig(id, { ...options, unplaced: true });
+  const mock = createMockChatConfig(id, { ...options, unplaced: true });
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     chatsDir: AbsolutePathSchema.parse(path.dirname(dir)),
@@ -215,7 +226,7 @@ export function createMockChatConfigForDir(
   if (!options.unplaced) {
     knowChat(id);
   }
-  return id;
+  return mock;
 }
 
 export { createStubBrowserConfig } from "./stub-browser-config";

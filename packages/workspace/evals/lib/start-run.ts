@@ -133,6 +133,7 @@ export async function startRun(
     await seedChatHistory({
       chatId,
       modelURI: uri,
+      services,
       sessionId,
       summary: () => "",
       turns: [{ ask: prompt, ...startsOnRun.answered }],
@@ -142,7 +143,7 @@ export async function startRun(
     await enqueueWake({
       chatId,
       part: { data: startsOnRun.run, type: "data-scheduledRun" },
-      workspaceRef: services.workspace,
+      services,
     });
     return { id: chatId, sessionId };
   }
@@ -152,6 +153,7 @@ export async function startRun(
     folders,
     modelURI: uri,
     prompt,
+    services,
     sessionId,
     chatId,
     ...(guideStep ? { guideStep } : {}),
@@ -182,7 +184,7 @@ export async function startRun(
     (await setChatModel(chatId, uri))._unsafeUnwrap();
     (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
     for (const each of [startsTask].flat()) {
-      await startTaskForChat(chatId, sessionId, each, model);
+      await startTaskForChat(chatId, sessionId, each, model, services);
     }
     return { id: chatId, sessionId };
   }

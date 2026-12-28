@@ -76,10 +76,13 @@ describe("llmRequestLogic stopped while the provider holds the request", () => {
       providerConfigId: OUR_PROVIDER_CONFIG.id,
       providerId: "anthropic/claude-sonnet-4.5",
     });
-    const chatId = createMockChatConfig(ChatIdSchema.parse("stop-queued"), {
-      catalog: [model],
-      model,
-    });
+    const { chatId, services } = createMockChatConfig(
+      ChatIdSchema.parse("stop-queued"),
+      {
+        catalog: [model],
+        model,
+      },
+    );
     const sessionId = StoreId.newSessionId();
     await ChatWrites.startSession(chatId, {
       createdAt: new Date(0),
@@ -130,6 +133,7 @@ describe("llmRequestLogic stopped while the provider holds the request", () => {
             setTimeout(() => stop.abort("manual"), 50);
           }),
         } as unknown as AnyActorRef,
+        services, // the request only sends to it
         sessionId,
         stepCount: 1,
         stop: stop.signal,

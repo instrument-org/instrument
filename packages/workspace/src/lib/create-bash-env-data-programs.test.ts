@@ -14,6 +14,7 @@ import { createBashEnv } from "./create-bash-env";
 import { nativeTextRoutes, routeProgram } from "./shell-commands/native-text";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
+import { type WorkspaceServices } from "./workspace-services";
 
 /** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. */
 
@@ -26,12 +27,14 @@ let tmpDir: string;
 /** Outside every folder the chat reaches: read on macOS and Linux, never written. */
 let outside: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let server: http.Server;
 let url: string;
 
 async function run(command: string) {
   const bash = await createBashEnv({
     chatId,
+    services,
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
@@ -45,7 +48,9 @@ beforeAll(async () => {
   await fs.mkdir(outside);
   const chatRoot = path.join(tmpDir, "chats", "data-programs");
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   server = http.createServer((req, res) => {
     res.statusCode = req.url === "/missing" ? 404 : 200;
     if (req.method === "POST") {

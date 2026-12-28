@@ -33,6 +33,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatReads } from "../chat-reads";
 import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { createAppCommand } from "./app";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /**
  * What a request or a tool call says when the app has nothing connected that
@@ -239,7 +240,12 @@ async function inChat(role: "chat" | "task") {
       return asked?.state === "failure" ? asked.message : undefined;
     },
     run: (args: string[], stdin?: string) =>
-      createAppCommand({ chatId, role, sessionId }).execute(
+      createAppCommand({
+        chatId,
+        role,
+        services: createMockServices(),
+        sessionId,
+      }).execute(
         args,
         createCommandContext({
           cwd: "/Users/me/chat",

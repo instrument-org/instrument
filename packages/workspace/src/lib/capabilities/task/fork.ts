@@ -29,6 +29,7 @@ import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { CapabilityFailure, defineCapability } from "../define";
 import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
+import { type WorkspaceServices } from "../../workspace-services";
 
 /**
  * `instrument task new`: starts a task, which is always a fork of the chat.
@@ -125,6 +126,7 @@ export const taskNew = defineCapability({
         jobs.length > 0
           ? `${directive}\n\nStill running in the background, and yours now under the same ids: ${jobs.join(", ")}. Wait on them with \`fg\` rather than starting them again.`
           : directive,
+      services: ctx.services,
     });
     noteJobsHandedTo(chatSessionId, jobs, task.handle);
     recordHandOff({ kind: "created", sessionId: task.id });
@@ -237,6 +239,7 @@ export async function startAskedTask(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
   ask: TaskAsk,
+  services: WorkspaceServices,
 ): Promise<ChatTask> {
   const { model, modelURI } = await askedTaskModel(chatId);
   return startFork({
@@ -248,6 +251,7 @@ export async function startAskedTask(
     model,
     modelURI,
     name: ask.title,
+    services,
   });
 }
 
@@ -324,6 +328,7 @@ async function startFork({
   modelURI,
   name,
   onSession,
+  services,
 }: {
   /** The ask another computer wrote for it, whose session, handle and fork point it takes. */
   asked?: Pick<TaskAsk, "forkedAt" | "handle" | "id">;
@@ -338,6 +343,7 @@ async function startFork({
   name: string;
   /** Called with the task's session before its first turn starts. */
   onSession?: (sessionId: StoreId.Session) => void;
+  services: WorkspaceServices;
 }): Promise<ChatTask> {
   const chatSession = await ChatReads.session({
     chatId,
@@ -384,6 +390,7 @@ async function startFork({
     },
     modelURI,
     prompt: "",
+    services,
     sessionId,
     chatId,
   });

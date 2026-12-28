@@ -71,6 +71,9 @@ import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { installReporter } from "../src/lib/reporter";
+import { areasOfConfig } from "../src/test/helpers/areas-of-config";
+import { createMockServices } from "../src/test/helpers/mock-services";
+import { type WorkspaceConfig } from "../src/types";
 
 function parseArgs(argv: string[]) {
   const attach: {
@@ -179,7 +182,7 @@ const uvBinPath = AbsolutePathSchema.parse(
   ),
 );
 
-setWorkspaceConfig({
+const config: WorkspaceConfig = {
   apps: createMemoryAppsConfig(),
   appVersion: "0.0.0-repl",
   browser: createStubBrowserConfig(),
@@ -248,7 +251,8 @@ setWorkspaceConfig({
   workFoldersDir: AbsolutePathSchema.parse(workFoldersDir),
   userDataDir: AbsolutePathSchema.parse(machineDir),
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
-});
+};
+setWorkspaceConfig(config);
 installReporter(() => undefined);
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
@@ -308,6 +312,7 @@ if (args.pythonBase) {
 const bash = await createBashEnv({
   folders,
   loadedSkillDir: args.skill ? await loadSkill(args.skill) : undefined,
+  services: createMockServices(areasOfConfig(config)),
   sessionId,
   chatId,
 });

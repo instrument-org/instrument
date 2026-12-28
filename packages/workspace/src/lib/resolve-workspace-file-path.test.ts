@@ -39,7 +39,7 @@ describe("resolveWorkspaceFilePath", () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "resolve-workspace-path-"));
     chatRoot = path.join(root, "tasks", "resolve-path-task");
     photosRoot = path.join(root, "Photos");
-    chatId = createMockChatConfigForDir(chatRoot);
+    chatId = createMockChatConfigForDir(chatRoot).chatId;
 
     await fs.mkdir(chatRoot, { recursive: true });
     await fs.mkdir(photosRoot);

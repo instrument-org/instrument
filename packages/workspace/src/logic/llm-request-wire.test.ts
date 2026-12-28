@@ -674,10 +674,13 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
   describe.each(TARGETS)("$name", (target) => {
     it.each(Object.keys(SCENARIOS))("%s", async (scenario) => {
       const model = modelFor(target);
-      const chatId = createMockChatConfig(ChatIdSchema.parse("wire"), {
-        catalog: [model],
-        model,
-      });
+      const { chatId, services } = createMockChatConfig(
+        ChatIdSchema.parse("wire"),
+        {
+          catalog: [model],
+          model,
+        },
+      );
       const sessionId = StoreId.newSessionId();
       await ChatWrites.startSession(chatId, {
         createdAt: new Date(0),
@@ -731,6 +734,7 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
           },
           model,
           self: { send: vi.fn() } as unknown as AnyActorRef,
+          services,
           sessionId,
           stepCount: 1,
           chatId,

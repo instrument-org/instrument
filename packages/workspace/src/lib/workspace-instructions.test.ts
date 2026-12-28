@@ -32,6 +32,7 @@ import { placeholderOf } from "./workspace-files";
 import { readWorkspaceInstructions } from "./workspace-instructions";
 import { installReporter } from "./reporter";
 import { usePlaces } from "../test/helpers/use-places";
+import { createMockServices } from "../test/helpers/mock-services";
 
 let root: string;
 let file: string;
@@ -66,7 +67,13 @@ afterEach(async () => {
 
 async function send(to = sessionId) {
   const message = (
-    await newMessage({ chatId, modelURI, prompt: "Hello", sessionId: to })
+    await newMessage({
+      chatId,
+      modelURI,
+      prompt: "Hello",
+      services: createMockServices(),
+      sessionId: to,
+    })
   )._unsafeUnwrap();
   if (!message || !("role" in message)) throw new Error("expected a message");
   (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();

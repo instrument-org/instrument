@@ -15,7 +15,11 @@ import {
   type ParsedArgs,
 } from "./argv";
 import { type CapabilityScope, capabilityContexts } from "./context";
-import { type Capability, type Role } from "./define";
+import {
+  type AvailabilityServices,
+  type Capability,
+  type Role,
+} from "./define";
 import { dispatch } from "./dispatch";
 import { CAPABILITIES } from "./registry";
 
@@ -668,7 +672,7 @@ export function generatedCommand(
   },
   registry: readonly Capability[] = CAPABILITIES,
 ): Command {
-  const refused = commandRefusal(word, scope.role, registry);
+  const refused = commandRefusal(word, scope.role, scope.services, registry);
   if (refused !== undefined) {
     const forRole = registry.some(
       (capability) =>
@@ -695,7 +699,8 @@ export function generatedCommand(
       cliSubcommands(
         word,
         registry.filter(
-          (capability) => capability.where?.available?.() !== false,
+          (capability) =>
+            capability.where?.available?.(scope.services) !== false,
         ),
       ).usage,
     );
@@ -775,11 +780,12 @@ export function runSubcommand(
 export function commandRefusal(
   word: string,
   role: Role,
+  services: AvailabilityServices,
   registry: readonly Capability[] = CAPABILITIES,
 ): string | undefined {
   const reasons = registry
     .filter((capability) => capability.surfaces.cli?.words[0] === word)
-    .map((capability) => unavailableReason(capability, role));
+    .map((capability) => unavailableReason(capability, role, services));
   return reasons.length > 0 && reasons.every((reason) => reason !== undefined)
     ? reasons[0]
     : undefined;

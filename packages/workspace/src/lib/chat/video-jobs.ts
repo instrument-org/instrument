@@ -31,11 +31,11 @@ import {
   selectedModelWords,
 } from "../select-media-model";
 import { sessionToolFs, type ToolFs } from "../tool-fs";
-import { getWorkspaceRef } from "../workspace-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { enqueueWake, type WakePart } from "./wake-queue";
+import { type WorkspaceServices } from "../workspace-services";
 
 /*
  * The videos being made. A provider makes one as a job of its own that takes
@@ -151,6 +151,7 @@ export function videosInTheMaking(chatId: ChatId): VideoInTheMaking[] {
  * provider, which nothing here can tell, so the chat is told that.
  */
 export async function startVideoJobs(
+  services: WorkspaceServices,
   options: Partial<typeof PACE> = {},
 ): Promise<void> {
   pace = { ...PACE, ...options };
@@ -181,7 +182,7 @@ export async function startVideoJobs(
       });
     }
     publisher.publish("videoJobs.changed", { id: job.data.chatId });
-    follow(id.data, 0);
+    follow(id.data, 0, services);
   }
 }
 
@@ -191,8 +192,9 @@ export async function startVideoJobs(
  */
 export async function askForVideo(
   asked: Ask,
+  services: WorkspaceServices,
 ): Promise<Result<void, VideoRequestError>> {
-  const answer = ask(asked);
+  const answer = ask(asked, services);
   asking.add(answer);
   try {
     return await answer;
@@ -216,12 +218,10 @@ interface Ask {
   selected: SelectedVideoModel;
 }
 
-async function ask({
-  id,
-  job,
-  request,
-  selected: { config, model },
-}: Ask): Promise<Result<void, VideoRequestError>> {
+async function ask(
+  { id, job, request, selected: { config, model } }: Ask,
+  services: WorkspaceServices,
+): Promise<Result<void, VideoRequestError>> {
   const unanswered: Job = {
     ...job,
     askedAt: Date.now(),
@@ -260,31 +260,42 @@ async function ask({
   // Followed whether or not this is kept: the provider is making it.
   await keep(id, asked).catch(report);
   publisher.publish("videoJobs.changed", { id: job.chatId });
-  follow(id, pace.checkMs(0));
+  follow(id, pace.checkMs(0), services);
   return ok(undefined);
 }
 
-function follow(id: StoreId.Part, afterMs: number) {
+function follow(
+  id: StoreId.Part,
+  afterMs: number,
+  services: WorkspaceServices,
+) {
   setTimeout(() => {
-    void step(id).catch((error: unknown) => {
+    void step(id, services).catch((error: unknown) => {
       report(error);
-      followAgain(id);
+      followAgain(id, services);
     });
   }, afterMs).unref();
 }
 
-function followAgain(id: StoreId.Part) {
+function followAgain(id: StoreId.Part, services: WorkspaceServices) {
   const job = jobs.get(id);
   if (job) {
     // Further apart the longer it goes wrong, which gives a disk time to be cleared.
     const checkMs = pace.checkMs(Date.now() - job.askedAt);
     const times = 1 + (wentWrong.get(id) ?? 0);
-    follow(id, Math.max(checkMs, Math.min(checkMs * times, SLOWEST_CHECK_MS)));
+    follow(
+      id,
+      Math.max(checkMs, Math.min(checkMs * times, SLOWEST_CHECK_MS)),
+      services,
+    );
   }
 }
 
 /** Takes a job one step on: asked after, or what came of it told to its chat. */
-async function step(id: StoreId.Part): Promise<void> {
+async function step(
+  id: StoreId.Part,
+  services: WorkspaceServices,
+): Promise<void> {
   const job = jobs.get(id);
   if (!job) {
     return;
@@ -292,7 +303,7 @@ async function step(id: StoreId.Part): Promise<void> {
   if (!resolveChat(job.chatId)) {
     // Deleted, which can be undone for as long as the file is still there.
     if (Date.now() - job.askedAt < GIVE_UP_MS) {
-      followAgain(id);
+      followAgain(id, services);
     } else {
       await forget(id);
     }
@@ -300,7 +311,7 @@ async function step(id: StoreId.Part): Promise<void> {
   }
   const outcome = job.outcome ?? (await outcomeOf(id, job));
   if (outcome === undefined) {
-    followAgain(id);
+    followAgain(id, services);
     return;
   }
   if (job.outcome === undefined) {
@@ -313,14 +324,14 @@ async function step(id: StoreId.Part): Promise<void> {
       key: "videos",
       merge: together,
       part: { data: { videos: [outcome] }, type: "data-videoEvent" },
-      workspaceRef: getWorkspaceRef(),
+      services,
     });
   }
   // The note is what the chat keeps, so the job goes only once it is there.
   if (await isTold(id, job)) {
     await forget(id);
   } else {
-    followAgain(id);
+    followAgain(id, services);
   }
 }
 

@@ -1,5 +1,5 @@
 import { publisher } from "../../rpc/publisher";
-import { type Workspace } from "../workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatIsWorking, listChats } from "../chat/chats";
@@ -30,16 +30,16 @@ let starting: Promise<void> | undefined;
 export function startScheduler({
   cutOff,
   deviceId,
-  workspaceRef,
+  services,
 }: {
   cutOff: readonly RunUnderWay[];
   deviceId: DeviceId;
-  workspaceRef: Workspace;
+  services: WorkspaceServices;
 }): Promise<void> {
   if (starting) {
     return starting;
   }
-  scheduler ??= followedScheduler({ deviceId, workspaceRef });
+  scheduler ??= followedScheduler({ deviceId, services });
   starting = scheduler.start(cutOff).catch((error: unknown) => {
     starting = undefined;
     throw error;
@@ -50,10 +50,10 @@ export function startScheduler({
 /** This computer's scheduler, which hears each chat change and settle for as long as the workspace runs. */
 function followedScheduler({
   deviceId,
-  workspaceRef,
+  services,
 }: {
   deviceId: DeviceId;
-  workspaceRef: Workspace;
+  services: WorkspaceServices;
 }): Scheduler {
   const log = (message: string) => {
     console.info(`[schedules] ${message}`);
@@ -70,13 +70,14 @@ function followedScheduler({
     deviceId,
     holdAwake: noteRunUnderWay,
     interrupt: (chatId) => {
-      workspaceRef.stopSessions({
+      services.workspace.stopSessions({
         id: chatId,
         notice: { by: "app", wakesChat: false },
       });
     },
     isDarkWake: async () => (await readDarkWake()) === true,
-    isTrashed: (chatId) => workspaceRef.chatsBeingTrashed.includes(chatId),
+    isTrashed: (chatId) =>
+      services.workspace.chatsBeingTrashed.includes(chatId),
     isWorking: chatIsWorking,
     lastRunDue: lastScheduledRunDue,
     lastRunPart: lastScheduledRunPart,
@@ -115,7 +116,7 @@ function followedScheduler({
       enqueueWake({
         chatId,
         part: { data: part, type: "data-scheduledRun" },
-        workspaceRef,
+        services,
       }),
     verdict: async (chatId, isCutOff) =>
       (await scheduledRunVerdict(chatId, { cutOff: isCutOff }))?.verdict,

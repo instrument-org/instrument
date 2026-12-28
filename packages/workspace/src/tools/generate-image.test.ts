@@ -14,6 +14,7 @@ import { withTempDir } from "../test/helpers/temp-dir";
 import { capabilityContexts } from "../lib/capabilities/context";
 import { StoreId } from "../schemas/store-id";
 import { GenerateImage, generateImageCapability } from "./generate-image";
+import { type WorkspaceServices } from "../lib/workspace-services";
 
 // 1x1 transparent PNG
 const PNG_BASE64 =
@@ -44,6 +45,7 @@ const model = createMockAIGatewayModel();
 const root = withTempDir("generate-image");
 
 let chatId: ChatId;
+let services: WorkspaceServices;
 let photosDir: string;
 
 beforeEach(async () => {
@@ -52,10 +54,10 @@ beforeEach(async () => {
   await fs.mkdir(photosDir, { recursive: true });
   await fs.mkdir(chatDir, { recursive: true });
 
-  chatId = createMockChatConfigForDir(chatDir, {
+  ({ chatId, services } = createMockChatConfigForDir(chatDir, {
     imageModel: mockImageModel,
     model,
-  });
+  }));
   await grantFolder({ chatId, path: photosDir, source: "attached" });
 });
 
@@ -306,7 +308,9 @@ describe("GenerateImage with nothing that makes images", () => {
     const claude = createMockAIGatewayModel({ provider: "claude-account" });
     const chatDir = path.join(root.path, "tasks", "claude");
     await fs.mkdir(chatDir, { recursive: true });
-    const claudeChat = createMockChatConfigForDir(chatDir, { model: claude });
+    const { chatId: claudeChat } = createMockChatConfigForDir(chatDir, {
+      model: claude,
+    });
     const input = {
       explanation: "make the header",
       filePath: "header",
@@ -378,7 +382,7 @@ describe("instrument.images.generate", () => {
     });
     const script = {
       ...capabilityContexts(
-        { chatId, role: "chat", sessionId: StoreId.newSessionId() },
+        { chatId, role: "chat", services, sessionId: StoreId.newSessionId() },
         "script",
       )(),
       callingModel: () => Promise.resolve(model),

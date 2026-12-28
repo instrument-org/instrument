@@ -10,11 +10,12 @@ import {
 } from "../../lib/workspace-config";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { createMockServices } from "../../test/helpers/mock-services";
 import { type WorkspaceRPCContext } from "../base";
 import { computer } from "./computer";
 
-const chatId = createMockChatConfig(ChatIdSchema.parse("computer-route"));
+const { chatId, services } = createMockChatConfig(
+  ChatIdSchema.parse("computer-route"),
+);
 
 let tmpDir: string;
 
@@ -30,7 +31,7 @@ afterAll(async () => {
 function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
-    services: createMockServices(),
+    services,
     workspaceConfig: getWorkspaceConfig(),
     // The listing never reads the workspace, so the cast spares the test
     // starting a workspace it would not use.

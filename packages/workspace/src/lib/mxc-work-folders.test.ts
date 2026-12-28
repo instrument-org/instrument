@@ -17,6 +17,7 @@ import { workspacePlaces } from "./workspace-places";
 import { homeDataLayout } from "./workspace-layout";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 // What Studio's postinstall vendors: the uutils, so the text commands are
 // programs, and uv, which runs `python`.
@@ -45,6 +46,7 @@ const secret = randomUUID();
 const tag = `mxc-${process.pid}`;
 let tmpDir: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let work: string;
 let sibling: string;
 let otherWorkspace: string;
@@ -62,6 +64,7 @@ async function run(command: string, cwd?: string) {
         path: AbsolutePathSchema.parse(os.homedir()),
       },
     },
+    services,
     sessionId,
   });
   return bash.exec(cwd ? `cd '${shellPath(cwd)}' && ${command}` : command, {
@@ -82,7 +85,9 @@ beforeAll(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "mxc-work-"));
   const records = path.join(tmpDir, "chats", "2026-10-18-mxc-chat");
   await fs.mkdir(records, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(records));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(records),
+  ));
   const workFolders = mxcTestWorkFoldersDir();
   if (workFolders === undefined) {
     throw new Error("INSTRUMENT_TEST_MXC_EXEC is not set");

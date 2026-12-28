@@ -32,7 +32,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "workspace-index-test-"));
   chatId = createMockChatConfigForDir(
     path.join(root, TASKS_DIR_NAME, "2026-10-01-indexed-task"),
-  );
+  ).chatId;
   databaseFile = path.join(root, "machine", "workspace.db");
   usePlaces({
     workspaceDbFile: AbsolutePathSchema.parse(databaseFile),

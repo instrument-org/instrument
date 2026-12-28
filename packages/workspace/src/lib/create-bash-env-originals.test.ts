@@ -21,6 +21,7 @@ import { withTurnContext } from "./turn-context";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /**
  * What the shell's own commands replace, kept for the turn's Undo by the
@@ -31,6 +32,7 @@ let tmpDir: string;
 let docs: string;
 let restoreTemp: () => void;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let notes: string;
 let sessionId: StoreId.Session;
 
@@ -45,6 +47,7 @@ async function run(command: string) {
         path: AbsolutePathSchema.parse(docs),
       },
     },
+    services,
     sessionId,
   });
   return withTurnContext(turn, () =>
@@ -70,7 +73,9 @@ beforeAll(async () => {
   docs = path.join(tmpDir, "docs");
   await fs.mkdir(chatRoot, { recursive: true });
   await fs.mkdir(docs);
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   usePlaces({
     rootDir: WorkspaceDirSchema.parse(tmpDir),
   });

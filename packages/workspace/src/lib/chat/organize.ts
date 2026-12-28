@@ -15,7 +15,7 @@ import {
   setChatStarred,
   unarchiveChat,
 } from "./chats";
-import { getWorkspaceRef } from "../workspace-ref";
+import { type WorkspaceServices } from "../workspace-services";
 import { report } from "../reporter";
 import { stopChat, whatStopEnds } from "./stop-chat";
 import { closeChatTabs } from "./tab-cap";
@@ -39,12 +39,13 @@ export type ArchivedChat = {
  */
 export async function archiveChatAndTabs(
   chatId: ChatId,
+  services: WorkspaceServices,
 ): Promise<ArchivedChat> {
   const ends = await whatStopEnds(chatId);
   if (ends.working || ends.asks > 0) {
     await stopChat(chatId, {
       captureException: report,
-      workspaceRef: getWorkspaceRef(),
+      services,
     });
   }
   const archived = await archiveChat(chatId);
@@ -63,7 +64,10 @@ export async function archiveChatAndTabs(
  * that no longer holds what the change set: the person, or another device,
  * has changed it since, and theirs stands. Answers how many went back.
  */
-export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
+export async function undoChatChanges(
+  changes: readonly ChatChange[],
+  services: WorkspaceServices,
+): Promise<{
   skipped: number;
   undone: number;
   /** The changes that went back. */
@@ -71,7 +75,7 @@ export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
 }> {
   const undoneChanges: ChatChange[] = [];
   for (const change of changes) {
-    if (await undoChatChange(change)) {
+    if (await undoChatChange(change, services)) {
       undoneChanges.push(change);
     }
   }
@@ -82,7 +86,10 @@ export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
   };
 }
 
-async function undoChatChange(change: ChatChange): Promise<boolean> {
+async function undoChatChange(
+  change: ChatChange,
+  services: WorkspaceServices,
+): Promise<boolean> {
   const chatId = resolveChat(change.chat);
   if (!chatId) {
     return false;
@@ -102,7 +109,7 @@ async function undoChatChange(change: ChatChange): Promise<boolean> {
         return false;
       }
       return change.before
-        ? (await archiveChatAndTabs(chatId)).archived
+        ? (await archiveChatAndTabs(chatId, services)).archived
         : unarchiveChat(chatId);
     }
     case "starred": {

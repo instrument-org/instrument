@@ -6,6 +6,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
+import { createMockServices } from "./mock-services";
 
 /**
  * A session's history written the way a turn writes it, for tests of what a
@@ -21,7 +22,11 @@ export async function writeBaseline(
 ): Promise<void> {
   const message = createContextMessage({
     agentName: "instrument",
-    environment: await currentEnvironment(chatId),
+    environment: await currentEnvironment(
+      chatId,
+      undefined,
+      createMockServices(),
+    ),
     now: new Date(),
     sessionId,
     textParts: ["The baseline."],

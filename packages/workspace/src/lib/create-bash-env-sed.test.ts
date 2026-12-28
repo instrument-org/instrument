@@ -15,6 +15,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+import { type WorkspaceServices } from "./workspace-services";
 
 /** `sed` as GNU sed, which edits copies in the system's temp folder. */
 
@@ -22,11 +23,13 @@ let tmpDir: string;
 /** Outside every folder the chat reaches: read on macOS and Linux, never written. */
 let outside: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 let restoreTemp: () => void;
 
 async function run(command: string) {
   const bash = await createBashEnv({
     chatId,
+    services,
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
@@ -46,7 +49,9 @@ beforeAll(async () => {
   const chatRoot = path.join(tmpDir, "chats", "sed");
   await fs.mkdir(outside);
   await fs.mkdir(chatRoot, { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+  ));
   usePlaces({
     uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR),
   });

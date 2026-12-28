@@ -50,6 +50,7 @@ import { createRemoteBash, setBashWorkerFactory } from "./client";
 import { fromWireError, type FromWorker, toWireError } from "./protocol";
 import { spyOnReports } from "../../test/helpers/report-spy";
 import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspaceServices } from "../workspace-services";
 
 // The worker compiles from source under tsx, which takes seconds the first
 // time; the shared worker is warm for every test after the first.
@@ -58,6 +59,7 @@ const WORKER_TIMEOUT_MS = 60_000;
 const workers: Worker[] = [];
 let root: string;
 let chatId: ChatId;
+let services: WorkspaceServices;
 
 beforeAll(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-worker-"));
@@ -73,7 +75,7 @@ beforeAll(async () => {
     path.join(chatRoot, logFileName(session, DEVICE_A)),
     recordLine(header(0, { device: DEVICE_A, id: session })),
   );
-  chatId = createMockChatConfigForDir(chatRoot);
+  ({ chatId, services } = createMockChatConfigForDir(chatRoot));
   // Each chat works in a folder of its own in the machine folder, apart from
   // its records, as the app keeps them.
   usePlaces({
@@ -141,7 +143,7 @@ function nextTreePid() {
 }
 
 function options(): BashEnvOptions {
-  return { sessionId: StoreId.newSessionId(), chatId };
+  return { services, sessionId: StoreId.newSessionId(), chatId };
 }
 
 /** Answers a script's `instrument` with what it was called with, or refuses `no.*`. */
@@ -209,6 +211,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(
       await remoteBash({
         chatId: made,
+        services,
         sessionId: StoreId.newSessionId(),
       }).exec('echo "$INSTRUMENT_PROJECT"'),
     ).toMatchObject({ exitCode: 0, stdout: `${shellPath(site)}\n` });
@@ -393,6 +396,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     await fs.writeFile(path.join(dir, "work", "here.txt"), "inside the chat\n");
 
     const result = await remoteBash({
+      services,
       sessionId: StoreId.newSessionId(),
       chatId: made,
     }).exec("cat work/here.txt");
@@ -413,6 +417,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     }
 
     const result = await remoteBash({
+      services,
       sessionId: StoreId.newSessionId(),
       chatId: made,
     }).exec("cat work/here.txt");
@@ -425,7 +430,11 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     for (const folder of folders) {
       await fs.writeFile(path.join(folder, "said.txt"), "here\n");
     }
-    const bash = remoteBash({ sessionId: StoreId.newSessionId(), chatId });
+    const bash = remoteBash({
+      services,
+      sessionId: StoreId.newSessionId(),
+      chatId,
+    });
     const read = () =>
       Promise.all(
         folders.map(async (folder) => {
@@ -469,6 +478,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       });
       const bashOptions: BashEnvOptions = {
         role: "chat",
+        services,
         sessionId: StoreId.newSessionId(),
         chatId: recordChat,
       };

@@ -97,7 +97,7 @@ const answer = base
         decision: input.decision,
         ...(input.settings ? { settings: input.settings } : {}),
       },
-      context.workspaceRef,
+      context.services,
     );
   });
 
@@ -106,7 +106,7 @@ const printedFile = base
   .input(z.object({ file: AbsolutePathSchema }))
   .output(z.void())
   .handler(async ({ context, input }) => {
-    await answerPrintedFile(input.file, context.workspaceRef);
+    await answerPrintedFile(input.file, context.services);
   });
 
 /** Cancel Printing, while the card's job prints. */

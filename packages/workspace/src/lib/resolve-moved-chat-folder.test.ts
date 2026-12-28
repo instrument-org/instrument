@@ -14,6 +14,7 @@ import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * Earlier builds kept each chat's work in `Chats/<title>/`, which a launch
@@ -51,7 +52,11 @@ async function chatTold(told: string): Promise<ChatId> {
         agentName: "instrument",
         createdAt,
         environment: {
-          ...(await currentEnvironment(chatId)),
+          ...(await currentEnvironment(
+            chatId,
+            undefined,
+            createMockServices(),
+          )),
           outputFolder: shellPath(path.join(rootDir, "Chats", told)),
         },
         realRole: "user",

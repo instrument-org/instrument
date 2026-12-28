@@ -19,6 +19,8 @@ import {
   installProxyDispatcher,
   type ProxyRoute,
 } from "./system-proxy";
+import { type WorkspaceServices } from "./workspace-services";
+import { type ChatId } from "../schemas/chat-id";
 
 // The shell's `curl` runs in the bash worker, which asks main for each
 // origin's route. Main's routes here name a local proxy for every origin but
@@ -30,7 +32,8 @@ const WORKER_TIMEOUT_MS = 60_000;
 
 const workers: Worker[] = [];
 let tmpDir: string;
-let chatId: ReturnType<typeof createMockChatConfigForDir>;
+let chatId: ChatId;
+let services: WorkspaceServices;
 let proxy: http.Server;
 /** The request lines the proxy was sent, `GET http://host/path`. */
 const proxied: string[] = [];
@@ -67,9 +70,12 @@ beforeAll(async () => {
   const chatRoot = path.join(tmpDir, "tasks", "test");
   await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
   await fs.mkdir(path.join(chatRoot, ".instrument"), { recursive: true });
-  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), {
-    model: createMockAIGatewayModel(),
-  });
+  ({ chatId, services } = createMockChatConfigForDir(
+    ChatDirSchema.parse(chatRoot),
+    {
+      model: createMockAIGatewayModel(),
+    },
+  ));
   setBashWorkerFactory((options) => {
     const worker = createTsxBashWorker(options);
     workers.push(worker);
@@ -84,7 +90,7 @@ afterAll(async () => {
 });
 
 function runInWorker(command: string) {
-  const options = { chatId, sessionId: StoreId.newSessionId() };
+  const options = { chatId, services, sessionId: StoreId.newSessionId() };
   return createRemoteBash(
     options,
     () => createLocalBashEnv(options),

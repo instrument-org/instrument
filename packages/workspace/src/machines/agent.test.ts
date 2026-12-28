@@ -30,10 +30,16 @@ import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
 import { agentMachine, type ShouldContinueResult } from "./agent";
 import { executeToolCallMachine } from "./execute-tool-call";
 import { llmRequestLogic } from "../logic/llm-request";
+import { createMockServices } from "../test/helpers/mock-services";
 
 describe("agentMachine", () => {
   const model = createMockAIGatewayModel();
-  const chatId = createMockChatConfig(ChatIdSchema.parse("test"), { model });
+  const { chatId, services } = createMockChatConfig(
+    ChatIdSchema.parse("test"),
+    {
+      model,
+    },
+  );
   const sessionId = StoreId.newSessionId();
   const messageId = StoreId.newMessageId();
   const createdAt = new Date("2025-01-01T00:00:00.000Z");
@@ -103,6 +109,7 @@ describe("agentMachine", () => {
           model,
           parentMessageId: messageId,
           parentRef: { send: noop } as unknown as AnyActorRef,
+          services,
           sessionId,
           chatId,
         },
@@ -129,6 +136,7 @@ describe("agentMachine", () => {
       model,
       parentRef: { send: noop } as unknown as AnyActorRef,
       chatId,
+      services: createMockServices(),
       ...ids,
     };
   }
@@ -1138,6 +1146,7 @@ describe("agentMachine", () => {
         input: {
           ...createAgentInput({ parentMessageId: messageId, sessionId }),
           parentRef: parent as unknown as AnyActorRef,
+          services,
         },
       },
     );
@@ -1181,6 +1190,7 @@ describe("agentMachine", () => {
         input: {
           ...createAgentInput({ parentMessageId: messageId, sessionId }),
           parentRef: parent as unknown as AnyActorRef,
+          services,
         },
       },
     );
@@ -1283,6 +1293,7 @@ describe("agentMachine", () => {
           ...createAgentInput({ parentMessageId: messageId, sessionId }),
           llmRequestChunkTimeoutMs: 20,
           parentRef: parent as unknown as AnyActorRef,
+          services,
         },
       },
     );

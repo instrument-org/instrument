@@ -23,7 +23,7 @@ export const schedules = {
       startScheduler({
         cutOff: input.cutOff,
         deviceId: input.deviceId,
-        workspaceRef: context.workspaceRef,
+        services: context.services,
       }),
     ),
 };

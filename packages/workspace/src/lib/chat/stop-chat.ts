@@ -1,7 +1,7 @@
 import { stopRunningProcesses } from "../background-processes";
 import { sessionOfChat } from "../record-folders";
 import { forgetDraft, letGoOfDraft } from "../drafts/under-way";
-import { type Workspace } from "../workspace";
+import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { type WorkspaceConfig } from "../../types";
@@ -58,15 +58,15 @@ export async function stopChat(
   {
     captureException,
     onlyHere = false,
+    services,
     sessionId,
     takeBack = false,
-    workspaceRef,
   }: Pick<WorkspaceConfig, "captureException"> & {
     /** Leaves the chat's own turn alone where another computer runs it, as when that one took it over. */
     onlyHere?: boolean;
+    services: WorkspaceServices;
     sessionId?: StoreId.Session;
     takeBack?: boolean;
-    workspaceRef: Workspace;
   },
 ): Promise<{ takenBack?: TakenBack }> {
   // When the user pressed Stop, on the clock a message is dated by, and
@@ -156,7 +156,7 @@ export async function stopChat(
   const whenDone = takeWhenDone({
     chatId,
     ...(sessionId ? { sessionId } : {}),
-    workspaceRef,
+    workspaceRef: services.workspace,
   });
   const whenDoneDrafts = whenDone.flatMap(({ fromDraft }) =>
     fromDraft === undefined ? [] : [fromDraft],
@@ -173,7 +173,7 @@ export async function stopChat(
   // the chat as a note that starts no turn, so its agent does not wait on a
   // task nobody is running; the chat's own session tells it nothing, since
   // only a task reports to its chat.
-  workspaceRef.stopSessions({
+  services.workspace.stopSessions({
     id: chatId,
     notice: {
       by: "person",
@@ -202,7 +202,7 @@ export async function stopChat(
   // Not waited on, as a turn's end is not: its note waits out the
   // processes the stop ends.
   for (const task of waitingOnCard) {
-    noteTaskStoppedOnCard(chatId, task, workspaceRef, "person", {
+    noteTaskStoppedOnCard(chatId, task, services, "person", {
       wholeChat: sessionId === undefined,
     }).catch(captureException);
   }

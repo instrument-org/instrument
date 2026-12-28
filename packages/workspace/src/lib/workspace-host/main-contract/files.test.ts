@@ -34,10 +34,10 @@ afterEach(() => {
 });
 
 /**
- * The workspace config the host builds from main's `config`, served over a
+ * The services the host builds from main's `config`, served over a
  * node MessageChannel, with the host's copy of main's state.
  */
-function hostConfigOf(
+function hostServicesOf(
   config: WorkspaceConfig,
   start: Partial<FromMain["start"]> = {},
 ) {
@@ -136,7 +136,7 @@ describe("the cloud checks the host answers itself", () => {
       const link = path.join(dir, "elsewhere");
       // A junction on Windows, which needs no privilege; a link elsewhere.
       fs.symlinkSync(iCloud, link, "junction");
-      const { host, state } = hostConfigOf(
+      const { host, state } = hostServicesOf(
         mainConfig({ cloudServiceOf: () => undefined }),
       );
       // Main sends its folders with their links resolved, and the file's own
@@ -164,7 +164,7 @@ describe("the cloud checks the host answers itself", () => {
   );
 
   it("leaves out the cloud checks main has none of", () => {
-    const { host } = hostConfigOf(mainConfig({}));
+    const { host } = hostServicesOf(mainConfig({}));
 
     expect(host.files.cloudServiceOf).toBeUndefined();
     expect(host.files.isDataless).toBeUndefined();
@@ -216,7 +216,7 @@ describe("whether a file is refused, in the host", () => {
     const keys = made(dir, "app data", "keys");
     const shown = made(dir, "app data", "workspaces", "Home");
     const asked: string[] = [];
-    const { host } = hostConfigOf(
+    const { host } = hostServicesOf(
       mainConfig({
         isRefusedFile: (hostPath) => {
           asked.push(hostPath);
@@ -243,7 +243,7 @@ describe("whether a file is refused, in the host", () => {
   });
 
   it("refuses nothing where main started it with no rule", () => {
-    const { host } = hostConfigOf(
+    const { host } = hostServicesOf(
       mainConfig({ isRefusedFile: () => Promise.resolve(true) }),
     );
 
@@ -289,7 +289,7 @@ describe("the Finder's answers and download requests, in the host", () => {
       };`,
     );
     const asked: string[] = [];
-    const { host } = hostConfigOf(mainAsked(asked), {
+    const { host } = hostServicesOf(mainAsked(asked), {
       nativeModulePath: module,
     });
 
@@ -309,7 +309,7 @@ describe("the Finder's answers and download requests, in the host", () => {
 
   it("answers as main does with no module and no launcher", async () => {
     const asked: string[] = [];
-    const { host } = hostConfigOf(mainAsked(asked));
+    const { host } = hostServicesOf(mainAsked(asked));
 
     expect(await host.files.finderEntries?.(dir)).toEqual([]);
     expect(await host.files.macosPromptOnScreen?.()).toBe(false);
@@ -329,7 +329,7 @@ describe("the Finder's answers and download requests, in the host", () => {
       fs.writeFileSync(launcher, `#!/bin/sh\necho "$@" > "${said}"\n`);
       fs.chmodSync(launcher, 0o755);
       const asked: string[] = [];
-      const { host } = hostConfigOf(mainAsked(asked), {
+      const { host } = hostServicesOf(mainAsked(asked), {
         downloader: launcher,
       });
 
@@ -348,7 +348,7 @@ describe("the file and Trash calls the host makes through main", () => {
     const trash = made(dir, "Trash");
     const file = path.join(made(dir, "notes"), "list.md");
     fs.writeFileSync(file, "milk");
-    const { host } = hostConfigOf(
+    const { host } = hostServicesOf(
       mainConfig({
         putBackFromTrash: async (id) => {
           const [from, to] = id.split("\n");
@@ -377,7 +377,7 @@ describe("the file and Trash calls the host makes through main", () => {
 
   it("reaches each file function main has, and leaves out those it has not", async () => {
     const iconed: string[] = [];
-    const { host } = hostConfigOf(
+    const { host } = hostServicesOf(
       mainConfig({
         ensureOutputFolderIcon: (folder) => {
           iconed.push(folder);

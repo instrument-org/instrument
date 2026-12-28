@@ -95,7 +95,7 @@ function makeConfig() {
 }
 
 /**
- * The host's config from main over a node MessageChannel, read from `state`
+ * The host's services from main over a node MessageChannel, read from `state`
  * (a copy of its own where not given).
  */
 function linked(

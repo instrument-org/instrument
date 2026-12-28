@@ -113,7 +113,7 @@ function makeConfig() {
   };
 }
 
-/** The host's config from main over a node MessageChannel, with its copy of main's state. */
+/** The host's services from main over a node MessageChannel, with its copy of main's state. */
 function linked(
   config: WorkspaceConfig,
   start = {

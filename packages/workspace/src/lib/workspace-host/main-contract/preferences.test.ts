@@ -30,10 +30,10 @@ afterEach(() => {
 });
 
 /**
- * The workspace config the host builds from main's `config`, served over a
+ * The services the host builds from main's `config`, served over a
  * node MessageChannel, with the host's copy of main's state.
  */
-function hostConfigOf(config: WorkspaceConfig) {
+function hostServicesOf(config: WorkspaceConfig) {
   const channel = new MessageChannel();
   channels.push(channel);
   serveOnPort(
@@ -88,7 +88,7 @@ describe("the person's settings and flags the host reaches through main", () => 
       mayKeepHistory: () => keepsHistory,
       programsWithoutSandbox: () => withoutSandbox,
     });
-    const { host, processWide, state } = hostConfigOf(main);
+    const { host, processWide, state } = hostServicesOf(main);
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(true);
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
@@ -106,7 +106,7 @@ describe("the person's settings and flags the host reaches through main", () => 
   });
 
   it("answers a choice main's config leaves out as not read", () => {
-    const { host, processWide } = hostConfigOf(mainConfig({}));
+    const { host, processWide } = hostServicesOf(mainConfig({}));
 
     expect(host.preferences.isFeatureOn?.("guides")).toBe(false);
     expect(host.preferences.mayOfferFeedback?.()).toBe("not read");
@@ -125,7 +125,7 @@ describe("the person's settings and flags the host reaches through main", () => 
       value: { label: "100%", value: "1" },
     };
     const set: [string, string][] = [];
-    const { host } = hostConfigOf(
+    const { host } = hostServicesOf(
       mainConfig({
         appSettings: {
           list: () => Promise.resolve([zoom]),

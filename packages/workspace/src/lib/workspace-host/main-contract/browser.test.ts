@@ -148,7 +148,7 @@ function makeConfig() {
   return { browser, config, guest, listeners, send, told };
 }
 
-/** The host's config from main over a node MessageChannel, with its copy of main's state. */
+/** The host's browser, reaching main's over a node MessageChannel, with its copy of main's state. */
 function linked(config: WorkspaceConfig, { hasWindow = true } = {}) {
   const channel = new MessageChannel();
   channels.push(channel);
@@ -364,7 +364,6 @@ describe("the in-app browser across a port", () => {
     const { config, guest, send, told } = makeConfig();
     const { host } = linked(config);
     const sent: unknown[] = [];
-    const captured: unknown[] = [];
     const session = openTargetSession({
       onDetach: vi.fn(),
       readLayout: () =>
@@ -398,7 +397,6 @@ describe("the in-app browser across a port", () => {
     await expect
       .poll(() => told)
       .toContainEqual({ setAgentFileRoots: [targetId, null] });
-    expect(captured).toEqual([]);
   });
 
   it("leaves out what main's browser has only with a window", () => {

@@ -168,7 +168,7 @@ it("moves the other side into the held side's place while it is held over it, wh
   expect(await standsAt(right?.up)).toEqual([leftAtRest[0], rightAtRest[1]]);
 });
 
-it("opens a menu at a click on the gripper, which swaps the sides or moves the side to a new group", async () => {
+it("opens a menu at a click or a right-click on the gripper, which swaps the sides or moves the side to a new group", async () => {
   await renderAppWindow();
   runWindowCommand("newChat");
   await settled();
@@ -178,9 +178,14 @@ it("opens a menu at a click on the gripper, which swaps the sides or moves the s
   runWindowCommand("newTab");
   await settled();
   const [left, right] = sidesOf(split);
-  const pick = async (nth: 0 | 1, name: string) => {
+  const pick = async (
+    nth: 0 | 1,
+    name: string,
+    button: "left" | "right" = "left",
+  ) => {
     await userEvent.click(
       page.getByRole("button", { name: "Move side" }).nth(nth),
+      { button },
     );
     await userEvent.click(page.getByRole("menuitem", { name }));
     await settled();
@@ -189,7 +194,7 @@ it("opens a menu at a click on the gripper, which swaps the sides or moves the s
   await pick(1, "Swap Sides");
   expect(sidesOf(split)).toEqual([right, left]);
 
-  await pick(0, "Move to New Tab Group");
+  await pick(0, "Move to New Tab Group", "right");
   expect(sidesOf(split)).toEqual([left]);
   expect(up()).not.toBe(split);
   expect(sidesOf(up())).toEqual([right]);

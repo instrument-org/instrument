@@ -1815,7 +1815,7 @@ const SideCard = memo(function SideCard({
   );
 });
 
-/** The dots before a split side's ×, which hold all of its tabs as one to drag, and open a menu when clicked. */
+/** The dots before a split side's ×, which hold all of its tabs as one to drag, and open a menu when clicked, with either button. */
 function SideGripper({
   group,
   onMoveToNewGroup,
@@ -1841,6 +1841,10 @@ function SideGripper({
             )}
             data-side-gripper=""
             onClick={() => {
+              setIsOpen(!isOpen);
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
               setIsOpen(!isOpen);
             }}
             onMouseDown={(event) => {

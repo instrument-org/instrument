@@ -5,12 +5,17 @@ import { actionLog } from "../../actions/log";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { createMockServices } from "../../../test/helpers/mock-services";
+import {
+  forgetRecordedActions,
+  RECORDED_HISTORY,
+  recordActions,
+} from "../../../test/helpers/recorded-actions";
 
 function activity() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({
-      personData: {},
+      personData: RECORDED_HISTORY,
       workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     }),
     workspaceConfig: getWorkspaceConfig(),
@@ -22,10 +27,31 @@ function activity() {
 }
 
 beforeEach(() => {
-  actionLog().clear();
+  forgetRecordedActions();
 });
 
 describe("the action log main reaches through the host", () => {
+  it("is read together with the app's history, in either order", async () => {
+    const at = Date.parse("2026-11-05T14:30:00Z");
+    recordActions([
+      [at, { kind: "folder", path: "/Users/mac-user/Taxes" }],
+      [at + 1000, { kind: "page", url: "https://irs.gov/" }],
+    ]);
+    const log = activity();
+    const folder = { kind: "folder" };
+    const page = { kind: "page", url: "https://irs.gov/" };
+
+    expect(await log.readActions({ since: 0 })).toMatchObject([folder, page]);
+    expect(
+      await log.readActionsNewestFirst({
+        limit: 10,
+        since: 0,
+        skip: 0,
+        until: at + 2000,
+      }),
+    ).toMatchObject({ actions: [page, folder] });
+  });
+
   it("clears the kinds main picked, a capped line by the kind it left out", async () => {
     const log = activity();
     expect(

@@ -199,6 +199,23 @@ describe("workspace.computer.list", () => {
     };
     expect(await list(folder)).toEqual(["folder Projects alias"]);
     expect(await list(path.join(alias, "inner"))).toEqual(["file notes.md"]);
+
+    const context = createContext(files);
+    expect(await call(computer.locate, { path: alias }, { context })).toEqual({
+      kind: "folder",
+      path: target,
+    });
+    const events = await call(
+      computer.live.list,
+      { id: chatId, path: folder },
+      { context },
+    );
+    expect(await events.next()).toMatchObject({
+      value: {
+        folder: { entries: [{ kind: "folder", name: "Projects alias" }] },
+      },
+    });
+    await events.return?.();
   });
 
   // Windows ignores a folder's POSIX mode bits, so 0o000 shuts nothing there.

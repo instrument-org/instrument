@@ -9,7 +9,7 @@ import {
   type SignInDestinationOrLink,
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
-import { formatRelativeTime } from "@/client/lib/relative-time";
+import { useRelativeTime } from "@/client/hooks/use-relative-time";
 import { osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import {
@@ -250,7 +250,7 @@ function Website({
 }) {
   const { thisComputer } = osConventions();
   const site = app.connection?.site;
-  const when = site ? formatRelativeTime(new Date(site.at), Date.now()) : "";
+  const when = useRelativeTime(new Date(site?.at ?? 0));
   const signedIn = `Signed in on ${thisComputer}${
     site?.state === "signed-in"
       ? ` · ${site.by === "chat" ? `checked ${when}` : when}`

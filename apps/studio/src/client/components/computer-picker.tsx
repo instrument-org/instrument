@@ -15,7 +15,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
-import { getSharedNow } from "@/client/lib/relative-time";
+import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -545,6 +545,7 @@ export function ComputerMenu({
   on: string;
   onReturnFocus: () => void;
 }) {
+  const now = useMinuteClock().getTime();
   return (
     <DropdownMenuContent
       align="start"
@@ -560,9 +561,7 @@ export function ComputerMenu({
         const isOn = device.device === on;
         const onlyHere = isOn ? undefined : move?.onlyHere;
         const newModel = isOn ? undefined : move?.newModelOn(device);
-        const line = device.thisDevice
-          ? device.name
-          : deviceLine(device, getSharedNow());
+        const line = device.thisDevice ? device.name : deviceLine(device, now);
         return (
           <DropdownMenuCheckboxItem
             checked={isOn}

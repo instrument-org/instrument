@@ -130,7 +130,7 @@ import {
 } from "../computer-picker";
 import { type WorkspaceDevice } from "../settings/computers-section";
 import {
-  isAsleepAWhile,
+  useAsleepAWhile,
   keptHereBy,
   onlyHereName,
   onlyHereNote,
@@ -139,7 +139,6 @@ import {
   useTurnElsewhere,
 } from "../transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { getSharedNow } from "@/client/lib/relative-time";
 import { ModelPicker } from "../model-picker";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
@@ -991,7 +990,7 @@ export function ChatConversation({
     (device) => device.device === turnElsewhere?.device,
   );
   const elsewhereName = lineNameOf(turnElsewhere?.device ?? "", computerChoice);
-  const isElsewhereAsleep = isAsleepAWhile(elsewhereComputer, getSharedNow());
+  const isElsewhereAsleep = useAsleepAWhile(elsewhereComputer);
   // The message under way, which a pick in the computer menu moves.
   const runsOnNow =
     turnElsewhere?.status === "waiting" ||

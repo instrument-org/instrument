@@ -25,8 +25,8 @@ export function useBuiltInPageOpener({
   // a split. A
   // group the person added a tab or a side to is theirs, so the page opens
   // apart from it. It goes back to the group it was opened from, as Back or
-  // closing it. Settings asked for with no part named opens at General and
-  // leaves a tab of it where it stands. The Projects page is only ever the
+  // closing it. Settings asked for with no part named opens at General, a
+  // tab of it already open included. The Projects page is only ever the
   // group the sidebar's Projects row stands for (`showProjects`).
   const openBuiltInApart = useEffectEvent((href: string) => {
     if (matchScreen(href).kind === "projects") {

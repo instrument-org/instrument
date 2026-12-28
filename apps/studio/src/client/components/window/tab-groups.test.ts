@@ -79,7 +79,7 @@ it("lists a group by its own tabs, however many other groups there are", () => {
 });
 
 // A tab already showing what an address asks for walks only to a part the
-// address names: a bare address leaves it where the person left it.
+// address names, or back to the start for the bare address of Settings or Help.
 describe("asksElsewhereThan", () => {
   it.each([
     [
@@ -88,12 +88,14 @@ describe("asksElsewhereThan", () => {
       "/settings/general",
       true,
     ],
+    ["Settings with no part named", "/settings", "/settings/permissions", true],
     [
-      "Settings with no part named",
+      "Settings with no part named, over a search",
       "/settings",
-      "/settings/permissions",
-      false,
+      "/settings/general?q=theme",
+      true,
     ],
+    ["Settings at its start", "/settings", "/settings/general", false],
     ["the part it is at", "/settings/general", "/settings/general", false],
     ["the debug landing page", "/debug", "/debug/billing", false],
     ["Help itself", "/help", "/help/about", true],

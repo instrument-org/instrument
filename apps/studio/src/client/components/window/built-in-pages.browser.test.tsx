@@ -48,6 +48,26 @@ it("opens a built-in page as a tab of the group up, and only Settings and Help a
   expect(settings).not.toBe(help);
   expect(hrefsIn(settings)).toEqual(["/settings/general"]);
 
+  // Asked for again from another group, with a part of it left up, Settings
+  // comes back at its start.
+  requestSettings({ tab: "Permissions" });
+  await settled();
+  expect(hrefsIn(settings)).toEqual(["/settings/permissions"]);
+  openBuiltInPage("/help");
+  await settled();
+  expect(up()).toBe(help);
+  requestSettings({});
+  await settled();
+  expect(up()).toBe(settings);
+  expect(hrefsIn(settings)).toEqual(["/settings/general"]);
+  // Asked for once more where it is up.
+  requestSettings({ tab: "Permissions" });
+  await settled();
+  requestSettings({});
+  await settled();
+  expect(up()).toBe(settings);
+  expect(hrefsIn(settings)).toEqual(["/settings/general"]);
+
   // A blank new tab up takes the page in place.
   runWindowCommand("newChat");
   await settled();

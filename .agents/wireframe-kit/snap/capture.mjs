@@ -478,6 +478,19 @@ export const STATES = {
       await wait(700);
     },
   },
+  "settings-permissions-location": {
+    about: "Settings open on Permissions, scrolled to its foot: the Location section, with Approximate location set to Ask first.",
+    themes: ["light"],
+    run: async (h) => {
+      await h.go(`/chats/${h.chats.pricing}`, 900);
+      await h.app.openModal("settings");
+      await wait(700);
+      await h.app.eval(`[...document.querySelectorAll('button, a')].find((e) => e.textContent.trim() === "Permissions").click()`);
+      await wait(900);
+      await h.app.eval(`document.querySelector('[data-setting="location"]').scrollIntoView({ block: "center" })`);
+      await wait(300);
+    },
+  },
   "tg-new-tab": {
     about: "Tab groups: a new group just made with ⌘N, up above the pricing chat's group in the sidebar. The new tab as it ships: back, forward and reload off, + at the toolbar's end, the Instrument mark, \"How can I help?\" and the composer (+, Project, Auto), nothing typed, and the side panel at the window's right: Apps with Add an app, Chats, and Files (Browse files, the files opened lately, Downloads, Documents), with no Bookmarks section while there are none.",
     themes: ["light", "dark"],

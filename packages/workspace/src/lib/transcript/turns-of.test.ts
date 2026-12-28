@@ -2388,6 +2388,53 @@ describe("the work card", () => {
     expect(turns[0]?.live?.kind).toBe("thinking");
   });
 
+  describe("a wake that lands while a reply's request is out", () => {
+    const wake = () =>
+      message("user", (id) => [
+        {
+          data: { changes: [] },
+          metadata: meta(id),
+          type: "data-layoutChanges",
+        } as unknown as SessionMessagePart.Type,
+      ]);
+    const open = (build: (id: StoreId.Message) => SessionMessagePart.Type[]) =>
+      message("assistant", build, { finishedAt: undefined });
+
+    it("stays in the turn between its words and its next call", () => {
+      const turns = turnsOf(
+        [typed("One"), open((id) => [said(id, "Checking now.")]), wake()],
+        { isRunning: true },
+      );
+      expect(waitingOf(turns)).toEqual(["working"]);
+    });
+
+    it("leaves a message sent before it queued", () => {
+      const turns = turnsOf(
+        [typed("One"), open(() => []), typed("Also this"), wake()],
+        { isRunning: true },
+      );
+      expect(waitingOf(turns)).toEqual(["working", "queued"]);
+    });
+
+    it("leaves the thought going on open to read", () => {
+      const thinking = open((id) => [
+        {
+          metadata: meta(id),
+          state: "streaming",
+          text: "Let me think.",
+          type: "reasoning",
+        } as SessionMessagePart.Type,
+      ]);
+      const [turn] = turnsOf([typed("One"), thinking, wake()], {
+        isRunning: true,
+      });
+      expect(turn?.live).toMatchObject({
+        kind: "thinking",
+        thought: { tool: "reasoning" },
+      });
+    });
+  });
+
   it("puts the agent on the first message when nothing above it is going, the rest queued", () => {
     const finished = message("assistant", (id) => [
       call(id, "bash", { command: "sleep 9" }, { exitCode: 0 }),

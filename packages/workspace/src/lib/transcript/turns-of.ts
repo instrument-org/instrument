@@ -667,12 +667,12 @@ function isReplyOpen(slice: readonly TranscriptMessage[]): boolean {
   return reply !== undefined && reply.metadata.finishedAt === undefined;
 }
 
-/** A turn of one message the person sent that the agent has not read. */
+/** A turn of one message the person sent that the agent has not read, and any wakes since. */
 function isUnreadMessage(slice: readonly TranscriptMessage[] | undefined) {
   const [message] = slice ?? [];
   return (
-    slice?.length === 1 &&
-    message?.role === "user" &&
+    message !== undefined &&
+    slice?.every((each) => each.role === "user") === true &&
     opensTurn(message) &&
     !joinedMidTurn(message)
   );
@@ -842,7 +842,12 @@ function startsScheduledRun(message: TranscriptMessage): boolean {
 /** Whether the newest of a turn's messages ended with words the agent finished saying. */
 function endedInWords(slice: readonly TranscriptMessage[]): boolean {
   const last = slice.findLast((message) => message.role === "assistant");
-  if (!last || last !== slice.at(-1) || isStillGoing(last)) {
+  if (
+    !last ||
+    last !== slice.at(-1) ||
+    isReplyOpen(slice) ||
+    isStillGoing(last)
+  ) {
     return false;
   }
   const said = last.parts.findLast(
@@ -2007,11 +2012,16 @@ function liveOf(
   };
 }
 
-/** The thought the last message ends on, when no words or call have followed it. */
+/**
+ * The thought the last message ends on, when no words or call have followed
+ * it. A wake that lands while the reply is unfinished does not end it.
+ */
 function thoughtGoingOn(
   body: readonly TranscriptMessage[],
 ): StepPart | undefined {
-  const last = body.at(-1);
+  const last = isReplyOpen(body)
+    ? body.findLast((message) => message.role === "assistant")
+    : body.at(-1);
   if (last?.role !== "assistant") {
     return undefined;
   }

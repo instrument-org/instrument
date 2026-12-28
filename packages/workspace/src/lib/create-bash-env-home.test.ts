@@ -11,9 +11,10 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { hostPathOf, shellPath } from "./workspace-fs-layout";
 import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
+import { workspacePlaces } from "./workspace-places";
 
 /**
  * `~` in the shell is the home the rules hold, so a path the agent spells
@@ -52,10 +53,9 @@ beforeAll(async () => {
   // The system's own temp folders, which hold this test's planted home. Held
   // by MXC, a program starts through uutils, as in the app, which gives it
   // back the temp folder Windows takes from it.
-  const { tempFolders: _tests, ...system } = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...system,
-    ...(system.mxcExecPath && {
+  usePlaces({
+    tempFolders: undefined,
+    ...(workspacePlaces().mxcExecPath && {
       uutilsDir: AbsolutePathSchema.parse(
         path.resolve(
           import.meta.dirname,

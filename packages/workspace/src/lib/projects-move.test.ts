@@ -19,14 +19,13 @@ import {
   convertProjectsToProjectFiles,
   moveProjectsToFolder,
 } from "./projects-move";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspaceLayout } from "./workspace-layout";
 
 let root: string;
 /** Where builds before projects were out in the open hid them, `.instrument/topics/`. */
 const hiddenDir = () => workspaceLayout(root).topicsDir;
 const folder = () => path.join(root, PROJECTS_FOLDER_NAME);
-const previous = getWorkspaceConfig();
 
 /** A project as the build before this one wrote it: two files, both hidden. */
 async function writeOldProject(
@@ -59,15 +58,13 @@ function projectFile(name: string): Promise<string> {
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "projects-move-test-"));
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });
 });
 
 afterEach(async () => {
-  setWorkspaceConfig(previous);
   await fs.rm(root, { force: true, recursive: true });
 });
 

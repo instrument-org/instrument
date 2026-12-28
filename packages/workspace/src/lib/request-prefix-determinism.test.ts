@@ -18,7 +18,6 @@ import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { type ToolName } from "../tools/types";
-import { type WorkspaceConfig } from "../types";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
 import { usableContextTokens } from "./context-budget";
@@ -28,8 +27,8 @@ import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
 import { chatDir, forgetChatFolders } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { newDeviceId } from "./records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
-import { workspacePlaces } from "./workspace-places";
+import { workspacePlaces, type WorkspacePlaces } from "./workspace-places";
+import { useOnlyPlaces } from "../test/helpers/use-places";
 import { workspaceLayout } from "./workspace-layout";
 import { writeUploadedAttachments } from "./write-uploaded-attachments";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
@@ -56,10 +55,10 @@ const sessionId = StoreId.newSessionId();
 const model = createMockAIGatewayModel({ contextLength: 200_000 });
 
 interface Computer {
-  config: WorkspaceConfig;
   home: string;
   platform: NodeJS.Platform;
   models: ModelAccess;
+  places: WorkspacePlaces;
   /** The window the provider reported for the model, if it did. */
   reportedWindow?: number;
   root: string;
@@ -70,7 +69,7 @@ interface Rendered {
   tools: string;
 }
 
-const base = getWorkspaceConfig();
+const base = workspacePlaces();
 const originalPlatform = process.platform;
 let records: ChatRecords | undefined;
 let models: ModelAccess = NO_MODELS;
@@ -87,13 +86,13 @@ const renders: Record<"edited" | "first" | "moved", Rendered> = {
 function computer(
   root: string,
   machine: string,
-  rest: Omit<Computer, "config" | "models" | "root"> & {
+  rest: Omit<Computer, "models" | "places" | "root"> & {
     providers: AIGatewayProviderConfig.Type[];
   },
 ): Computer {
   const layout = workspaceLayout(root);
   return {
-    config: {
+    places: {
       ...base,
       chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
       legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
@@ -119,7 +118,7 @@ function computer(
 
 /** Puts `computer` in place as a freshly started app would find it. */
 function boot(on: Computer) {
-  setWorkspaceConfig(on.config);
+  useOnlyPlaces(on.places);
   models = on.models;
   vi.spyOn(os, "homedir").mockReturnValue(on.home);
   Object.defineProperty(process, "platform", {
@@ -543,7 +542,6 @@ afterAll(async () => {
     value: originalPlatform,
   });
   vi.restoreAllMocks();
-  setWorkspaceConfig(base);
   forgetChatFolders();
   for (const root of [rootA, rootB, machineA, machineB]) {
     await fs.rm(root, { force: true, recursive: true });

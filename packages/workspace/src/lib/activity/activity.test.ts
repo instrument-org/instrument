@@ -19,7 +19,7 @@ import {
   settleRecordsCopies,
 } from "../local-records/held-copies";
 import { DeviceIdSchema } from "../records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { closeWorkspaceDb } from "../workspace-db";
 import { lineOf, rowOf } from "./log-file";
 import { activityTelemetry } from "./record";
@@ -39,12 +39,10 @@ const NEWEST_FIRST = { column: "startedAt", direction: "desc" } as const;
 const DEVICE = DeviceIdSchema.parse("dev_A1B2C3D4");
 
 let dir: string;
-const original = getWorkspaceConfig();
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "activity-test-"));
-  setWorkspaceConfig({
-    ...original,
+  usePlaces({
     deviceId: DEVICE,
     rootDir: WorkspaceDirSchema.parse(dir),
     workspaceDbFile: AbsolutePathSchema.parse(path.join(dir, "workspace.db")),
@@ -57,7 +55,6 @@ afterEach(async () => {
   await settleRecordsCopies();
   closeRecordsCopies();
   closeWorkspaceDb();
-  setWorkspaceConfig(original);
   await fs.rm(dir, { force: true, recursive: true });
 });
 

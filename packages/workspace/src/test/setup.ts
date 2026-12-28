@@ -1,18 +1,11 @@
-// The package root re-exports the gateway's Hono app and every model-fetching
-// path with it, which is around a second of module evaluation per test file --
-// paid once for each of them, since every file gets its own module registry.
-// This subpath is a leaf, so the setup every test file loads stays cheap.
-import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
 import "../../scripts/lib/temporal-global";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll } from "vitest";
 
-import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import { installProcessWide } from "../lib/process-wide";
 import { installReporter } from "../lib/reporter";
-import { createEventStream } from "../lib/event-stream";
 import { readChatIndexOnFirstUse } from "../lib/chat-index-first-use";
 import {
   mxcTestConfig,
@@ -23,13 +16,11 @@ import { PERSON_ALLOWS } from "./helpers/person-allows";
 import { MOCK_WORKSPACE_ROOT } from "./helpers/mock-workspace-root";
 import { refuseRealBrowsers } from "./helpers/refuse-real-browsers";
 import { refuseOverOpenDatabasesLikeWindows } from "./helpers/windows-file-locks";
-import { setWorkspaceConfig } from "../lib/workspace-config";
 import { writeWorkspaceRecord } from "./helpers/workspace-record";
 import { workspaceLayout } from "../lib/workspace-layout";
+import { installPlaces } from "../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
-import { unavailableWebSearchClient } from "../schemas/web-search";
 import { newDeviceId } from "../lib/records/device-id";
-import { type BrowserEvent, type WorkspaceConfig } from "../types";
 
 // A worker in the forks pool outlives its run when the run is killed (a hook's
 // deadline, a shell timeout, Ctrl-C), and one in a test that never settles
@@ -58,53 +49,21 @@ const noop = () => {
   return;
 };
 
-// Install a workspace config for every test, the way startWorkspace does
-// at boot in production, and with it the places, which throw when read before
-// they are installed. Tests that need specific paths override it
-// (createMockChatConfig). Keep this setup free of runtime imports from
-// `../types`, which would preload `store-id` before `vi.mock(import("ulid"))`
-// runs in snapshot tests.
-// Each test points the config at chats folders of its own, which no launch
+// Every test has places, which throw when read before they are installed, and
+// what the whole process does alike, as startWorkspace installs them. A test
+// that needs specific paths sets them (usePlaces, createMockChatConfig). Keep
+// this setup free of runtime imports from `../types`, which would preload
+// `store-id` before `vi.mock(import("ulid"))` runs in snapshot tests.
+// Each test points its places at chats folders of its own, which no launch
 // has read the chat index of.
 readChatIndexOnFirstUse();
 installReporter(noop);
-const setupConfig: WorkspaceConfig = {
-  apps: createMemoryAppsConfig(),
+installPlaces({
   appVersion: "0.0.0-test",
-  browser: {
-    hasNoWindow: false,
-    guestCost: () => null,
-    isGuestAsleep: () => false,
-    personInputAt: () => undefined,
-    isGuestBusy: () => false,
-    isGuestEdited: () => false,
-    isGuestPopup: () => false,
-    discardTarget: () => Promise.resolve(),
-    contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
-    tabSound: () => Promise.resolve({ state: "silent" }),
-    tabsWithSoundNews: () => [],
-    takeTabSoundNews: () => Promise.resolve([]),
-    getTargetMeta: () => null,
-    getTargetAddress: (): string | undefined => {
-      // No guest is ever live here, so there is no address to report.
-      return;
-    },
-    // No guest is ever live here, so there is no address to report.
-    getLoadedDocumentUrl: () => Promise.resolve(undefined),
-    listTargets: () => Promise.resolve([]),
-    whenTargetDestroyed: () => new Promise(noop),
-    sendCommand: () => Promise.resolve({}),
-    setAgentFileRoots: () => Promise.resolve(),
-    sleepGuest: noop,
-    events: (_targetId, signal) =>
-      Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
-  },
-  captureException: noop,
+  chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
   deviceId: newDeviceId(),
-  getAIProviderConfigs: () => [],
-  modelCache: noopModelCache,
+  legacyTasksDir: WorkspaceDirSchema.parse(tasksDir),
   nodeExecEnv: {},
-  ...PERSON_ALLOWS,
   pnpmBinPath: AbsolutePathSchema.parse("/usr/bin/pnpm"),
   registryDir: AbsolutePathSchema.parse(path.join(rootDir, "registry")),
   rootDir: WorkspaceDirSchema.parse(rootDir),
@@ -112,25 +71,18 @@ const setupConfig: WorkspaceConfig = {
   systemSkillsDir: AbsolutePathSchema.parse(
     path.join(rootDir, "system-skills"),
   ),
-  chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
-  legacyTasksDir: WorkspaceDirSchema.parse(tasksDir),
   tempFolders: [],
-  // Gone from where it was, as the Trash leaves it.
-  trashItem: (target) =>
-    fs.promises.rm(target, { force: true, recursive: true }),
-  uvBinPath: AbsolutePathSchema.parse("/usr/bin/uv"),
-  webSearch: unavailableWebSearchClient,
-  workFoldersDir: AbsolutePathSchema.parse(path.join(machineDir, "work")),
   userDataDir: AbsolutePathSchema.parse(machineDir),
+  uvBinPath: AbsolutePathSchema.parse("/usr/bin/uv"),
+  workFoldersDir: AbsolutePathSchema.parse(path.join(machineDir, "work")),
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
   ...mxcTestConfig(),
-};
-setWorkspaceConfig(setupConfig);
-installProcessWide({ files: setupConfig, preferences: setupConfig });
+});
+installProcessWide({ files: {}, preferences: PERSON_ALLOWS });
 
 // A chat is written through its records, so every test has them, in its own
 // temporary chats folder, the way the workspace puts them in place as it
-// opens. `chatDir` is read per write, so a test that points the config at
+// opens. `chatDir` is read per write, so a test that points its places at
 // another folder is followed there. Nothing is synced: nothing here has to
 // survive a power cut.
 // Imported in a hook rather than at the top of this file: the records reach

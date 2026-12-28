@@ -16,7 +16,7 @@ import {
 import { DEVICE_FILE_NAME } from "../records/device-file";
 import { newDeviceId } from "../records/device-id";
 import { spyOnReports } from "../../test/helpers/report-spy";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { startChatListFile } from "./chat-list-file";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
@@ -34,15 +34,13 @@ vi.mock(import("../json-record-file"), async (importOriginal) => {
 });
 
 const services = createMockServices({ workspace: recordingWorkspace() });
-const previous = getWorkspaceConfig();
 const device = newDeviceId();
 let root: string;
 let stop: AbortController;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "chat-list-file-"));
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     deviceId: device,
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -53,7 +51,6 @@ beforeEach(() => {
 afterEach(() => {
   stop.abort();
   closeRecordsCopies();
-  setWorkspaceConfig(previous);
   fs.rmSync(root, { force: true, recursive: true });
 });
 

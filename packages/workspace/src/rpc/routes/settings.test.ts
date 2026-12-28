@@ -14,10 +14,7 @@ import { appSettings } from "../../lib/setting-changes";
 import { saveSetting } from "../../lib/settings/settings-store";
 import { loadSuggestNextMessage } from "../../lib/settings/suggest-next-message";
 import { closeHeldStores, heldStore } from "../../lib/synced-store/held-stores";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { writesSettled } from "../../lib/writes-under-way";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -32,7 +29,6 @@ vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
 }));
 
 const NAME = "suggest-next-message";
-const previous = getWorkspaceConfig();
 const root = withTempDir("settings-routes");
 
 /** Has the workspace start, as a new run of its host does. */
@@ -47,8 +43,7 @@ const context = (): WorkspaceRPCContext => ({
 beforeEach(async () => {
   vi.mocked(recordAction).mockClear();
   const machineDir = path.join(root.path, "machine");
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root.path),
     workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
   });
@@ -68,7 +63,6 @@ afterEach(async () => {
   stop();
   await writesSettled();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
 });
 
 const follow = () =>

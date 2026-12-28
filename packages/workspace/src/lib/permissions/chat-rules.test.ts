@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { execa } from "execa";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import {
@@ -26,7 +26,7 @@ import {
   wrapNativeCommand,
 } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
@@ -232,15 +232,9 @@ describe.runIf(seatbeltAvailable())(
 // file tool in it is refused the folder, and told why, while another chat
 // still asks.
 describe("chatRules", () => {
-  const config = getWorkspaceConfig();
-  afterEach(() => {
-    setWorkspaceConfig(config);
-  });
-
   it("closes a folder the person said Not now to, in that chat only", async () => {
     const rootDir = mkdtempSync(path.join(os.tmpdir(), "chat-rules-denied-"));
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       rootDir: WorkspaceDirSchema.parse(rootDir),
       workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
     });

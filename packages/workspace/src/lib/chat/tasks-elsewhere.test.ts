@@ -16,7 +16,7 @@ import { ChatWrites } from "../chat-writes";
 import { chatDir, forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { workspacePlaces } from "../workspace-places";
 import {
   type AskActions,
@@ -147,8 +147,7 @@ describe("asks this computer made", () => {
 
   beforeEach(async () => {
     rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "tasks-elsewhere-"));
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
       rootDir: WorkspaceDirSchema.parse(rootDir),
     });

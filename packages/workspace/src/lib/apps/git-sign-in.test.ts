@@ -17,7 +17,6 @@ import { forgetApps } from "../../test/helpers/seed-app";
 import { createBashEnv } from "../create-bash-env";
 import { gitBinaryPath, gitSubprocessEnv } from "../git";
 import { bwrapAvailable, seatbeltAvailable } from "../native-sandbox";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appCommandGate } from "./command-gate";
 import { commandSignIn } from "./command-sign-ins";
 import { type AppConnection } from "./connection";
@@ -30,7 +29,6 @@ import { type WorkspaceServices } from "../workspace-services";
 const TOKEN = "made-up-token-0123";
 const gh = commandSignIn("gh")!;
 const sessionId = StoreId.newSessionId();
-const previous = getWorkspaceConfig();
 const standIn = vi.hoisted(() => ({ git: undefined as string | undefined }));
 
 vi.mock(import("../git"), async (importOriginal) => {
@@ -99,8 +97,7 @@ beforeEach(async () => {
   ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(chatRoot),
   ));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     nativeSandbox: true,
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
@@ -110,7 +107,6 @@ beforeEach(async () => {
 afterEach(async () => {
   standIn.git = undefined;
   await forgetApps();
-  setWorkspaceConfig(previous);
   vi.unstubAllEnvs();
   await fs.rm(tmpDir, { force: true, recursive: true });
 });

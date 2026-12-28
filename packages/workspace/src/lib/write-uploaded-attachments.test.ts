@@ -12,7 +12,6 @@ import {
   WorkspaceDirSchema,
 } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { workspaceHostPath } from "./workspace-relative-path";
 import {
@@ -34,11 +33,6 @@ let recordDir: ChatDir;
 /** The message each case attaches its files to. */
 let messageId: StoreId.Message;
 let outsideDir: string;
-const held = getWorkspaceConfig();
-
-afterEach(() => {
-  setWorkspaceConfig(held);
-});
 
 beforeEach(async () => {
   root = await fs.mkdtemp(

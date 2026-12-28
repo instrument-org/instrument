@@ -30,7 +30,7 @@ import { setChatModel } from "../chat-settings";
 import { sessionOfChat } from "../record-folders";
 import { scheduledRunVerdict } from "../schedule/run-verdict";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import {
   startVideoJobs,
   videoRequestsAnswered,
@@ -82,8 +82,7 @@ beforeEach(async () => {
   configs = [GROK];
   sent = 0;
   jobsFile = path.join(root.path, "machine", "video-jobs.json");
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root.path, "chats")),
     rootDir: WorkspaceDirSchema.parse(root.path),
     workFoldersDir: AbsolutePathSchema.parse(path.join(root.path, "work")),

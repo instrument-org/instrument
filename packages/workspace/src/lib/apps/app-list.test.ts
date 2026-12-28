@@ -9,13 +9,13 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { type WorkspaceConfig } from "../../types";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
+import { type WorkspacePlaces } from "../workspace-places";
 import { appStandingsOn, readAppList } from "./app-list";
 import { recordConnection } from "./connection";
 import { pictureVersion, setAppIcon } from "./icon";
@@ -28,18 +28,13 @@ let apps: WorkspaceAppsConfig;
 const STUDIO = DeviceIdSchema.parse("dev_4H8N2P6R");
 const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
 
-const previous = getWorkspaceConfig();
-
 function configure({
   directoryIconsDir,
   ...given
 }: Pick<WorkspaceAppsConfig, "appUse" | "macIconStyle"> &
-  Pick<WorkspaceConfig, "directoryIconsDir"> = {}) {
+  Pick<WorkspacePlaces, "directoryIconsDir"> = {}) {
   apps = { ...createMemoryAppsConfig(), ...given };
-  setWorkspaceConfig({
-    ...previous,
-    ...(directoryIconsDir && { directoryIconsDir }),
-  });
+  usePlaces({ directoryIconsDir });
 }
 
 beforeEach(() => {
@@ -53,7 +48,6 @@ afterEach(async () => {
       fs.rm(path.join(devicesDir, device), { force: true, recursive: true }),
     ),
   );
-  setWorkspaceConfig(previous);
   await forgetApps();
 });
 

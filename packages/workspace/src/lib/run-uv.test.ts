@@ -12,7 +12,7 @@ import {
 } from "./run-uv";
 import { runtimeLayout } from "./runtime-dir";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 
 vi.mock("execa");
@@ -66,13 +66,8 @@ describe("runUvCommand", () => {
       stdout: "",
     } as never);
     const { chatId } = createMockChatConfig(ChatIdSchema.parse("uv-reach"));
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, nativeSandbox: true });
-    try {
-      await runUvCommand({ args: ["pip", "list"], chatId });
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    usePlaces({ nativeSandbox: true });
+    await runUvCommand({ args: ["pip", "list"], chatId });
     const reach = vi.mocked(wrapNativeCommand).mock.lastCall?.[2];
     expect(reach?.readWrite).toContain(workDir(chatId));
   });
@@ -143,12 +138,12 @@ describe("ensureManagedPython", () => {
 });
 
 describe("foundManagedPython", () => {
-  /** `run-uv` as a thread that has asked uv nothing reads it, with this thread's config. */
+  /** `run-uv` as a thread that has asked uv nothing reads it, with this thread's places. */
   const onAnotherThread = async () => {
-    const config = getWorkspaceConfig();
+    const places = workspacePlaces();
     vi.resetModules();
-    const fresh = await import("./workspace-config");
-    fresh.setWorkspaceConfig(config);
+    const fresh = await import("./workspace-places");
+    fresh.installPlaces(places);
     return import("./run-uv");
   };
   const layout = () => runtimeLayout(workspacePlaces().runtimeDir);

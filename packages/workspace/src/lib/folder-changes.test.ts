@@ -16,7 +16,6 @@ import { reachOf } from "./permissions/rules";
 import { newDeviceId } from "./records/device-id";
 import { detectFolderChanges } from "./folder-changes";
 import { sessionOfChat } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 import { initializeTestChat } from "../test/helpers/initialize-test-chat";
@@ -201,9 +200,8 @@ describe("a chat continued on a second computer", () => {
 
     // The second computer reads the same records with a permission file of
     // its own, which grants nothing.
-    const first = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...first,
+    const first = workspacePlaces();
+    usePlaces({
       deviceId: newDeviceId(),
       workspaceMachineDir: AbsolutePathSchema.parse(
         path.join(rootDir, "second-machine"),
@@ -222,7 +220,7 @@ describe("a chat continued on a second computer", () => {
     ).toBe("ask");
 
     // Back on the first computer, its grant still holds and nothing changed.
-    setWorkspaceConfig(first);
+    usePlaces(first);
     expect(await detect()).toBeUndefined();
     expect(
       reachOf(

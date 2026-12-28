@@ -18,7 +18,6 @@ import { onAgentNews } from "../agent-news";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import {
@@ -60,10 +59,9 @@ beforeEach(async () => {
   roots.push(root);
   // A test that keeps the workspace apart from the Instrument folder sets
   // `outputDir` itself; every other one finds `Projects/` in the workspace.
-  const { outputDir: _outputDir, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+    outputDir: undefined,
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });

@@ -14,8 +14,8 @@ import { createBashEnv } from "./create-bash-env";
 import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
 import { SEVEN_ZIP_PATH } from "./seven-zip";
 import { withShellOutputSink } from "./shell-commands/output-sink";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * Adjacent native stages joined by OS pipes (`shell-commands/pipe-stage.ts`).
@@ -67,17 +67,12 @@ beforeAll(async () => {
   ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(chatRoot),
   ));
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(
-    vendored
-      ? { ...config, uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR) }
-      : config,
-  );
+  if (vendored) {
+    usePlaces({ uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR) });
+  }
 });
 
 afterAll(async () => {
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(config);
   await removeChatsDir(tmpDir);
 });
 

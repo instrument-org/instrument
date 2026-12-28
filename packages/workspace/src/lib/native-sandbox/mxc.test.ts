@@ -11,7 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { type Disk, liveDisk } from "./disk";
 import { mxcPolicyFor } from "./mxc";
@@ -25,7 +25,7 @@ import {
 } from "./index";
 import { reachOf, type Rule } from "../permissions/rules";
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 
 const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mxc-policy-")));
 afterAll(() => rmSync(base, { force: true, recursive: true }));
@@ -856,17 +856,13 @@ describe("launchNative", () => {
     const uutils = path.join(base, "uutils");
     const coreutils = path.join(uutils, "coreutils.exe");
     const temp = "C:\\Users\\sam\\AppData\\Local\\Temp";
-    let config: ReturnType<typeof getWorkspaceConfig>;
     beforeAll(() => {
       mkdirSync(uutils, { recursive: true });
       writeFileSync(coreutils, "");
-      config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
-        uutilsDir: AbsolutePathSchema.parse(uutils),
-      });
     });
-    afterAll(() => setWorkspaceConfig(config));
+    beforeEach(() => {
+      usePlaces({ uutilsDir: AbsolutePathSchema.parse(uutils) });
+    });
 
     function commandLine(
       argv: string[],

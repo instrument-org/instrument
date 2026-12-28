@@ -20,7 +20,6 @@ import { ChatWrites } from "../chat-writes";
 import { updatePermissionSettings } from "../permissions/rules";
 import { DeviceIdSchema } from "../records/device-id";
 import { createActivityCommand } from "../shell-commands/activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { PERSON_ALLOWS } from "../../test/helpers/person-allows";
 import { type PreferenceReads } from "../settings/preference-reads";
 import {
@@ -210,7 +209,6 @@ describe("instrument activity", () => {
         },
       ],
     ]);
-    const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
@@ -261,7 +259,6 @@ describe("instrument activity", () => {
         ...settings,
         chats: {},
       }));
-      setWorkspaceConfig(original);
     }
   });
 
@@ -270,7 +267,6 @@ describe("instrument activity", () => {
       [ago(25), { kind: "folder", path: `${HOME}/Taxes` }],
       [ago(5), { kind: "screen", name: "Settings › Models" }],
     ]);
-    const original = getWorkspaceConfig();
     const roof = ChatIdSchema.parse("roof-quotes");
     createMockChatConfig(roof);
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "activity-requests-"));
@@ -330,7 +326,6 @@ describe("instrument activity", () => {
       await settleRecordsCopies();
       closeRecordsCopies();
       closeWorkspaceDb();
-      setWorkspaceConfig(original);
       await fs.rm(dir, { force: true, recursive: true });
     }
   });

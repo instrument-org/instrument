@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { type WorkspaceConfig } from "../../types";
+import { type ModelAccess } from "./model-access";
 import {
   chatGPTAccountsStatus,
   loadChatGPTAccounts,
@@ -39,7 +39,7 @@ it.each([
   "keeps the $type accounts beside one this build can't read, and signs out of that one too",
   async ({ accounts, load, signOut }) => {
     let json = JSON.stringify({ registrations: { newer, ours: readable } });
-    const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+    const keyFiles: NonNullable<ModelAccess["keyFiles"]> = {
       canSave: () => Promise.resolve(true),
       read: () => Promise.resolve({ json, kind: "read" }),
       write: (_name, next) => {

@@ -31,7 +31,7 @@ import { installMacosAccess } from "../permissions/macos-access";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { createMemoryAppsConfig } from "./memory-config";
 import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
@@ -50,7 +50,6 @@ const PHOTOS = { bundleId: "com.apple.Photos", name: "Photos" };
 
 let scratch: string;
 let standIn: ReturnType<typeof macAppsStandIn>;
-let config: ReturnType<typeof getWorkspaceConfig>;
 let apps: WorkspaceAppsConfig;
 
 beforeAll(async () => {
@@ -62,13 +61,11 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  config = getWorkspaceConfig();
-  ({ apps } = config);
+  apps = createMemoryAppsConfig();
   standIn = macAppsStandIn(path.join(scratch, String(Date.now())));
 });
 
 afterEach(() => {
-  setWorkspaceConfig(config);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -76,7 +73,7 @@ afterEach(() => {
 /**
  * A chat with the Mac apps' stand-in server for the workspace and `server`
  * connected, and what `exec` answers in its shell, with the cards its
- * commands raised. The chat's config is a workspace of its own, so the app
+ * commands raised. The chat's places are a workspace of its own, so the app
  * is connected once it is made.
  */
 async function chatWith(
@@ -86,8 +83,7 @@ async function chatWith(
 ) {
   const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
   ({ apps } = services);
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     // The stand-in answers for the helper, which is only named here.
     macHelperBinPath: AbsolutePathSchema.parse("/app/bin/instrument-mac"),
     macAppsServer: standIn.launch,

@@ -56,7 +56,6 @@ import {
 } from "../records/take-arrivals";
 import { listChatIds } from "./chat-records";
 import { createMemoryAppsConfig } from "../apps/memory-config";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { type ChatActivity } from "./activity";
 import { appUseInChats } from "./app-use";
@@ -2855,10 +2854,8 @@ describe("liveChatRows", () => {
   // words that were never written.
   it("keeps no digest of a reply still arriving", async () => {
     const chatId = await freshChat();
-    const config = getWorkspaceConfig();
     const places = workspacePlaces();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       workspaceDbFile: AbsolutePathSchema.parse(
         path.join(places.rootDir, "machine", "workspace.db"),
       ),
@@ -3047,12 +3044,10 @@ describe.skipIf(process.platform === "win32")(
   () => {
     it("lists chats, opens one and reads its image from this computer's copy, main never waiting", async () => {
       const placeholder = await freshChat();
-      const config = getWorkspaceConfig();
       const places = workspacePlaces();
       const machineDir = places.workspaceMachineDir;
       // Where the app reads a chat from: this computer's copy of the records.
-      setWorkspaceConfig({
-        ...config,
+      usePlaces({
         chatsDir: AbsolutePathSchema.parse(
           localRecordsLayout(machineDir).chatsDir,
         ),

@@ -26,7 +26,6 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { withTurnContext } from "./turn-context";
 import { rulesFor, type Rule } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createWalkBudget } from "./walk-budget";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -394,9 +393,7 @@ describe("buildBashFs", () => {
     // which is under the home folder there.
     it("keeps a deleted chat's records and work folder from the agent, and no other chat's", async () => {
       const home = path.join(tmpDir, "home");
-      const before = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...before,
+      usePlaces({
         chatsDir: AbsolutePathSchema.parse(path.join(tmpDir, "chats")),
         workFoldersDir: AbsolutePathSchema.parse(
           path.join(homeDataLayout(home).workDir, "workspace"),
@@ -440,7 +437,6 @@ describe("buildBashFs", () => {
 
         expect(read).toEqual([kept, kept, "", ""]);
       } finally {
-        setWorkspaceConfig(before);
         forgetChatFolders();
       }
     });
@@ -799,7 +795,6 @@ describe("buildBashFs skills mount", () => {
 
 describe("effectiveFolderAccess", () => {
   let tmpDir: string;
-  let previousConfig: ReturnType<typeof getWorkspaceConfig>;
 
   // This computer's folder for the app, and a workspace in a folder the
   // person picked, in their Documents.
@@ -812,9 +807,7 @@ describe("effectiveFolderAccess", () => {
       recursive: true,
     });
     await fs.mkdir(path.join(tmpDir, "elsewhere"));
-    previousConfig = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...previousConfig,
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(
         workspaceLayout(path.join(tmpDir, "Documents", "picked")).chatsDir,
       ),
@@ -826,7 +819,6 @@ describe("effectiveFolderAccess", () => {
   });
 
   afterEach(async () => {
-    setWorkspaceConfig(previousConfig);
     await fs.rm(tmpDir, { force: true, recursive: true });
   });
 

@@ -17,11 +17,10 @@ import {
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { AbsolutePathSchema } from "../../schemas/paths";
-import { type WorkspaceConfig } from "../../types";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { workspacePlaces } from "../workspace-places";
+import { workspacePlaces, type WorkspacePlaces } from "../workspace-places";
+import { useOnlyPlaces } from "../../test/helpers/use-places";
 import { appEventOf } from "./changed";
 import { forgetAccount, nameAppAccount, recordSiteSeen } from "./connection";
 import { buildAppsContextText } from "./context";
@@ -43,7 +42,6 @@ import { NO_MODELS } from "../../test/helpers/no-models";
 const slug = AppSlugSchema.parse("teamchat");
 let server: http.Server;
 let origin = "";
-const previous = getWorkspaceConfig();
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
 const places = workspacePlaces();
 
@@ -133,14 +131,14 @@ afterAll(() => {
 
 const browser = memorySignInPages();
 
-/** Goes on as the computer `on.config` is of, with the apps it has, once it has what the last one wrote. */
+/** Goes on as the computer `on.places` is of, with the apps it has, once it has what the last one wrote. */
 async function goOnAs(on: {
   apps: WorkspaceAppsConfig;
-  config: WorkspaceConfig;
+  places: WorkspacePlaces;
 }) {
   await settleRecordsCopies();
   apps = on.apps;
-  setWorkspaceConfig(on.config);
+  useOnlyPlaces(on.places);
   await (await appsStore()).caughtUp();
 }
 
@@ -159,8 +157,8 @@ async function onComputer() {
       ...createMemoryAppsConfig(),
       oauth: memoryOAuth(browser.pages, store),
     },
-    config: {
-      ...previous,
+    places: {
+      ...places,
       deviceId,
       workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     },
@@ -196,7 +194,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await settleRecordsCopies();
   await closeHeldStores();
-  await goOnAs({ apps: createMemoryAppsConfig(), config: previous });
+  await goOnAs({ apps: createMemoryAppsConfig(), places });
   await forgetApps();
 });
 
@@ -223,7 +221,7 @@ describe("the account an app is signed in as", () => {
   it("is each computer's own", async () => {
     await onComputer();
     await signIn("work");
-    const first = { apps, config: getWorkspaceConfig() };
+    const first = { apps, places: workspacePlaces() };
     await nameAppAccount(apps, slug, "Acme workspace");
 
     await onComputer();

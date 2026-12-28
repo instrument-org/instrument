@@ -28,7 +28,7 @@ import {
   isChatDeleted,
   loadChatIndex,
 } from "../record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { ChatRecords } from "./chat-records";
 import { DeviceIdSchema } from "./device-id";
 import { parseRecordFileName } from "./file-names";
@@ -128,7 +128,6 @@ function actionsFor() {
 let saved: ReturnType<typeof writingChatRecords>;
 let computer: ChatRecords;
 let rootDir: string;
-let savedConfig: ReturnType<typeof getWorkspaceConfig>;
 
 beforeAll(() => {
   saved = writingChatRecords();
@@ -148,9 +147,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "phone-fixtures-"));
-  savedConfig = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...savedConfig,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     deviceId: COMPUTER,
     rootDir: WorkspaceDirSchema.parse(rootDir),
@@ -159,7 +156,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig(savedConfig);
   forgetChatFolders();
   await fs.rm(rootDir, { force: true, recursive: true });
 });

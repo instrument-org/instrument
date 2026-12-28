@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SKILLS_FOLDER_NAME } from "../constants";
 import { WorkspaceDirSchema } from "../schemas/paths";
 import { moveSkillsToFolder } from "./skills-move";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspaceLayout } from "./workspace-layout";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 
@@ -14,7 +14,6 @@ let root: string;
 /** Where every build until this one hid them, `.instrument/skills/`. */
 const hiddenDir = () => workspaceLayout(root).skillsDir;
 const folder = () => path.join(root, SKILLS_FOLDER_NAME);
-const previous = getWorkspaceConfig();
 
 async function writeSkill(dir: string, name: string): Promise<void> {
   await fs.mkdir(path.join(dir, name), { recursive: true });
@@ -26,11 +25,10 @@ async function writeSkill(dir: string, name: string): Promise<void> {
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "skills-move-test-"));
-  setWorkspaceConfig({ ...previous, rootDir: WorkspaceDirSchema.parse(root) });
+  usePlaces({ rootDir: WorkspaceDirSchema.parse(root) });
 });
 
 afterEach(async () => {
-  setWorkspaceConfig(previous);
   await fs.rm(root, { force: true, recursive: true });
 });
 

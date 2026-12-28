@@ -22,7 +22,7 @@ import {
   setSuggestsNextMessage,
 } from "../settings/suggest-next-message";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { workspacePlaces } from "../workspace-places";
 import { writesSettled } from "../writes-under-way";
 import { startChatListFile } from "./chat-list-file";
@@ -66,7 +66,6 @@ const services = createMockServices({
   models: NO_MODELS,
   workspace: recordingWorkspace(),
 });
-const previous = getWorkspaceConfig();
 let root: string;
 let stop: AbortController;
 let stopSetting: () => void;
@@ -79,8 +78,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "next-message-"));
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
@@ -101,7 +99,6 @@ afterEach(async () => {
   stopSetting();
   await writesSettled();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
   fs.rmSync(root, { force: true, recursive: true });
 });
 

@@ -22,7 +22,7 @@ import {
   TRUNCATE_TAIL_BYTES,
   truncateMiddle,
 } from "../truncate-buffer";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { createAppCommand } from "./app";
 import { createMockServices } from "../../test/helpers/mock-services";
 
@@ -86,29 +86,17 @@ describe("app catalog", () => {
       "set up: none: Instrument has no way into Notes in this build",
     ],
   ])("sets %s up as the build allows (%o)", async (slug, has, line) => {
-    const config = getWorkspaceConfig();
-    const {
-      macAppsServer: _server,
-      macHelperBinPath: _helper,
-      ...without
-    } = config;
-    setWorkspaceConfig({
-      ...without,
-      ...("helper" in has && {
-        macHelperBinPath: AbsolutePathSchema.parse("/app/bin/instrument-mac"),
-      }),
-      ...("server" in has && {
-        macAppsServer: {
-          args: ["/app/mac-apps.js"],
-          command: "/app/Instrument",
-        },
-      }),
+    usePlaces({
+      macAppsServer:
+        "server" in has
+          ? { args: ["/app/mac-apps.js"], command: "/app/Instrument" }
+          : undefined,
+      macHelperBinPath:
+        "helper" in has
+          ? AbsolutePathSchema.parse("/app/bin/instrument-mac")
+          : undefined,
     });
-    try {
-      expect(await catalogOnMac(slug)).toContain(line);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(await catalogOnMac(slug)).toContain(line);
   });
 
   // A password manager is the user's extension in the browser: no line
@@ -425,18 +413,12 @@ describe("app catalog", () => {
   });
 
   it("reaches Gmail on the web until its sign-in client is verified, even on a Mac", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       macAppsServer: { args: ["/app/mac-apps.js"], command: "/app/Instrument" },
     });
-    try {
-      expect(await catalogOnMac("gmail")).toContain(
-        "By hand: instrument app new gmail --name 'Gmail' --web https://mail.google.com",
-      );
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(await catalogOnMac("gmail")).toContain(
+      "By hand: instrument app new gmail --name 'Gmail' --web https://mail.google.com",
+    );
   });
 
   // A query names a service, so an entry that is the thing asked for comes

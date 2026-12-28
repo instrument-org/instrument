@@ -9,7 +9,7 @@ import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { MAC_APPS } from "./mac-apps/apps";
 import { createBashDescription, createLocalBashEnv } from "./create-bash-env";
 import { chatDir } from "./record-folders";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 
 describe("createBashDescription", () => {
@@ -194,35 +194,29 @@ describe("instrument", () => {
       ChatIdSchema.parse("instrument-mac-apps"),
     );
     await mkdir(chatDir(chatId), { recursive: true });
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       macHelperBinPath: AbsolutePathSchema.parse("/app/bin/instrument-mac"),
     });
-    try {
-      const bash = await createLocalBashEnv({
-        chatId,
-        role: "task",
-        services,
-        sessionId: StoreId.newSessionId(),
-      });
-      const listed = (await bash.exec("instrument")).stdout
-        .split("\n")
-        .flatMap((line) => /^ {2}(\S+) /.exec(line)?.[1] ?? []);
-      expect(listed).toEqual([
-        "activity",
-        "app",
-        "bookmarks",
-        "chats",
-        "memory",
-        "projects",
-        "settings",
-        "task",
-        "window",
-      ]);
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    const bash = await createLocalBashEnv({
+      chatId,
+      role: "task",
+      services,
+      sessionId: StoreId.newSessionId(),
+    });
+    const listed = (await bash.exec("instrument")).stdout
+      .split("\n")
+      .flatMap((line) => /^ {2}(\S+) /.exec(line)?.[1] ?? []);
+    expect(listed).toEqual([
+      "activity",
+      "app",
+      "bookmarks",
+      "chats",
+      "memory",
+      "projects",
+      "settings",
+      "task",
+      "window",
+    ]);
   });
 
   it("gives a task reading forms of `memory`, `window` and `task`, and says the rest is the chat's", async () => {

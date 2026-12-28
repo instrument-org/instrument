@@ -7,17 +7,15 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { DEVICE_B } from "../records/test-records";
 import { closeHeldStores, heldStore } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { saveSetting, settingIn, settingsStore } from "./settings-store";
 
-const previous = getWorkspaceConfig();
 const root = withTempDir("settings-store");
 
 beforeEach(() => {
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root.path),
     workspaceMachineDir: AbsolutePathSchema.parse(
       path.join(root.path, "machine"),
@@ -27,7 +25,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   await closeHeldStores();
-  setWorkspaceConfig(previous);
 });
 
 const NAME = "suggest-next-message";

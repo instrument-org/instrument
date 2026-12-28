@@ -35,8 +35,8 @@ import { reachOf, type Rule } from "../permissions/rules";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
+import { usePlaces } from "../../test/helpers/use-places";
 
 // The rules below hold a made-up home, which nothing on this disk lets the
 // account change; whether it could is the system's answer, set per test.
@@ -1375,16 +1375,13 @@ describe.runIf(seatbeltAvailable())("the Seatbelt launcher", () => {
   ]);
 
   function withLauncher(launcher: string | undefined) {
-    const { seatbeltHelperPath: _, ...config } = getWorkspaceConfig();
-    setWorkspaceConfig(
-      launcher === undefined
-        ? config
-        : { ...config, seatbeltHelperPath: AbsolutePathSchema.parse(launcher) },
-    );
+    usePlaces({
+      seatbeltHelperPath:
+        launcher === undefined ? undefined : AbsolutePathSchema.parse(launcher),
+    });
   }
 
   afterAll(() => {
-    withLauncher(undefined);
     rmSync(home, { force: true, recursive: true });
   });
 

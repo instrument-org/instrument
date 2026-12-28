@@ -1,7 +1,6 @@
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import {
   installPlaces,
   workspacePlaces,
@@ -32,18 +31,6 @@ describe("workspacePlaces", () => {
     expect(() => fresh.workspacePlaces()).toThrow(
       "The workspace was asked for before it started",
     );
-  });
-
-  it("answers what the published config has of them", () => {
-    installPlaces({
-      ...workspacePlaces(),
-      outputDir: workspacePlaces().rootDir,
-    });
-
-    setWorkspaceConfig({ ...getWorkspaceConfig(), appVersion: "9.9.9" });
-
-    expect(workspacePlaces().appVersion).toBe("9.9.9");
-    expect(workspacePlaces().outputDir).toBeUndefined();
   });
 });
 

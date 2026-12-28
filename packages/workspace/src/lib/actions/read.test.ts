@@ -13,7 +13,6 @@ import {
 } from "../../test/helpers/recorded-actions";
 import { ChatWrites } from "../chat-writes";
 import { updatePermissionSettings } from "../permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { actionLog, actionsDir } from "./log";
 import { keepAnswersOf, readActions, readActionsNewestFirst } from "./read";
@@ -116,7 +115,6 @@ describe("readActions", () => {
 
 describe("the permissions the person answered", () => {
   it("are read from each chat's grants and refusals, naming the chat by its title", async () => {
-    const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
@@ -192,14 +190,12 @@ describe("the permissions the person answered", () => {
         ...settings,
         chats: {},
       }));
-      setWorkspaceConfig(original);
     }
   });
 });
 
 describe("the permissions the log keeps", () => {
   it("keeps a chat's answer once its grant is gone, and lists an answer both keep once", async () => {
-    const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
@@ -259,7 +255,6 @@ describe("the permissions the log keeps", () => {
         ...settings,
         chats: {},
       }));
-      setWorkspaceConfig(original);
     }
   });
 });

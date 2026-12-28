@@ -2,10 +2,11 @@ import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { type KeyFileRead } from "../../types";
+import { type ModelAccess } from "./model-access";
 import { keyStore } from "./key-store";
 
-type KeyFiles = NonNullable<WorkspaceConfig["keyFiles"]>;
+type KeyFiles = NonNullable<ModelAccess["keyFiles"]>;
 
 /** A store over a file main reads and writes as `files` says. */
 function storeOver(files: Partial<KeyFiles>) {

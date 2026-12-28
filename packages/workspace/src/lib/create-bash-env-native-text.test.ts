@@ -18,8 +18,8 @@ import {
   xargsNamingItsProgram,
   xargsRunsParallel,
 } from "./shell-commands/native-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * The GNU text commands the bundled uutils answer
@@ -50,12 +50,9 @@ async function run(command: string) {
 }
 
 function withUutils(dir: string | undefined) {
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(
-    dir === undefined
-      ? config
-      : { ...config, uutilsDir: AbsolutePathSchema.parse(dir) },
-  );
+  usePlaces({
+    uutilsDir: dir === undefined ? undefined : AbsolutePathSchema.parse(dir),
+  });
 }
 
 beforeAll(async () => {

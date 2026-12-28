@@ -8,7 +8,7 @@ import { WorkspaceDirSchema } from "../../schemas/paths";
 import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import { settleRecordsCopies } from "../local-records/held-copies";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { workspaceLayout } from "../workspace-layout";
 import { moveMemoriesToFolder } from "./move";
 import { listMemories, memoryDir, saveMemory } from "./store";
@@ -17,13 +17,11 @@ let root: string;
 /** Where every build until this one hid them, `.instrument/memory/`. */
 const hiddenDir = () => workspaceLayout(root).memoryDir;
 const folder = () => path.join(root, MEMORY_FOLDER_NAME);
-const previous = getWorkspaceConfig();
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "memory-move-test-"));
   await writeWorkspaceRecord(root);
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(root),
   });
 });
@@ -34,7 +32,6 @@ afterEach(async () => {
   // which Windows then refuses as not empty.
   await settleRecordsCopies();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
   await fs.rm(root, { force: true, recursive: true });
 });
 

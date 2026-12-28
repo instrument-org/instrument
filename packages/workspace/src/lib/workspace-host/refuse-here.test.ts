@@ -1,19 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { workspacePlaces } from "../workspace-places";
 
 /**
  * The workspace's modules as main loads them, afresh and with the tests'
- * config set: what main reaches of the workspace until it says the
+ * places installed: what main reaches of the workspace until it says the
  * workspace runs in its host process.
  */
 async function mainsModules() {
   vi.resetModules();
-  const config = await import("../workspace-config");
-  config.setWorkspaceConfig(getWorkspaceConfig());
+  const places = await import("../workspace-places");
+  places.installPlaces(workspacePlaces());
   const modules = {
-    ...config,
-    ...(await import("../workspace-places")),
+    ...places,
     ...(await import("../records/chat-records")),
     ...(await import("../synced-store/held-stores")),
   };
@@ -47,17 +46,6 @@ it("refuses the workspace's synced stores once main says the workspace runs in i
 
   expect(() => main.heldStore("projects")).toThrow(
     "The workspace's synced stores are held in its host process",
-  );
-});
-
-it("refuses the workspace's config once main says the workspace runs in its host process", async () => {
-  const main = await mainsModules();
-  expect(main.getWorkspaceConfig()).toBeDefined();
-
-  main.refuseWorkspaceConfigHere();
-
-  expect(() => main.getWorkspaceConfig()).toThrow(
-    "The workspace's config is read in its host process",
   );
 });
 

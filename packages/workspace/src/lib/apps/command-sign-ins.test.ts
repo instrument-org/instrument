@@ -15,7 +15,7 @@ import { forgetApps } from "../../test/helpers/seed-app";
 import { createBashEnv } from "../create-bash-env";
 import { bwrapAvailable, seatbeltAvailable } from "../native-sandbox";
 import { updatePermissionSettings } from "../permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { commandSignIn, commandStanding } from "./command-sign-ins";
 import { type AppConnection } from "./connection";
 import { setUpCommand } from "./set-up";
@@ -25,7 +25,6 @@ import { type WorkspaceServices } from "../workspace-services";
 
 const TOKEN = "made-up-token-0123";
 const sessionId = StoreId.newSessionId();
-const previous = getWorkspaceConfig();
 const gh = commandSignIn("gh")!;
 const stripe = commandSignIn("stripe")!;
 
@@ -97,8 +96,7 @@ beforeEach(async () => {
   ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(chatRoot),
   ));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     nativeSandbox: true,
     rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
@@ -117,7 +115,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await forgetApps();
-  setWorkspaceConfig(previous);
   vi.unstubAllEnvs();
   await fs.rm(tmpDir, { force: true, recursive: true });
 });

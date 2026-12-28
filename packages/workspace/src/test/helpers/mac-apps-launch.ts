@@ -9,7 +9,7 @@ import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { recordConnection } from "../../lib/apps/connection";
 import { AppManifestSchema, AppSlugSchema } from "../../lib/apps/manifest";
 import { guideSkeleton, loadApp, writeApp } from "../../lib/apps/store";
-import { type WorkspaceConfig } from "../../types";
+import { type WorkspacePlaces } from "../../lib/workspace-places";
 
 const require = createRequire(import.meta.url);
 
@@ -65,7 +65,7 @@ export function macAppsStandIn(
         stateFile,
       ],
       command: process.execPath,
-    } satisfies NonNullable<WorkspaceConfig["macAppsServer"]>,
+    } satisfies NonNullable<WorkspacePlaces["macAppsServer"]>,
     refuse,
   };
 }

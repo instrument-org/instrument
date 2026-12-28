@@ -88,10 +88,6 @@ import * as timeNotice from "./request/time-notice";
 import * as turnNotes from "./request/turn-notes";
 import * as videoEvent from "./notes/video-event-model-text";
 import * as viewContext from "./notes/view-context-model-text";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import * as workspaceInstructions from "./notes/workspace-instructions-model-text";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { DeviceIdSchema } from "../schemas/device-id";
@@ -308,7 +304,6 @@ describe.skipIf(WINDOWS)("the system prompt", () => {
 describe.skipIf(WINDOWS)("the context message", () => {
   const chatId = ChatIdSchema.parse("model-text-bytes");
   let root = "";
-  const base = getWorkspaceConfig();
 
   beforeEach(async () => {
     process.env.TZ = "America/Los_Angeles";
@@ -326,7 +321,6 @@ describe.skipIf(WINDOWS)("the context message", () => {
   });
 
   afterEach(async () => {
-    setWorkspaceConfig(base);
     state.folders = true;
     state.pythonReady = true;
     vi.restoreAllMocks();

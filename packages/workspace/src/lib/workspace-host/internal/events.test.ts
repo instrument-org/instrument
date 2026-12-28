@@ -4,7 +4,7 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { recordChanged } from "../../record-changes";
 import { loadModelPicks } from "../../settings/model-picks";
-import { getWorkspaceConfig } from "../../workspace-config";
+import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { createMockServices } from "../../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
@@ -68,7 +68,7 @@ describe("the events main hears from the host", () => {
   });
 
   it("ends a stream once main's signal aborts", async () => {
-    await loadModelPicks(getWorkspaceConfig());
+    await loadModelPicks(workspacePlaces());
     const controller = new AbortController();
     const words = await events().agent(undefined, {
       signal: controller.signal,

@@ -114,13 +114,13 @@ vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
 // clock: the app's keeps the folder and clock it first started with.
 vi.mock(import("../actions/log"), async (importOriginal) => {
   const actual = await importOriginal();
-  const config = await import("../workspace-config");
+  const places = await import("../workspace-places");
   const logs = new Map<string, InstanceType<typeof actual.ActionLog>>();
   return {
     ...actual,
     actionLog: () => {
       const dir = actual.actionsDir(
-        config.getWorkspaceConfig().workspaceMachineDir,
+        places.workspacePlaces().workspaceMachineDir,
       );
       const log =
         logs.get(dir) ?? new actual.ActionLog(dir, { now: () => Date.now() });

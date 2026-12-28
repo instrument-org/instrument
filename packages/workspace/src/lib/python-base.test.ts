@@ -369,6 +369,7 @@ describe("linkPythonBase", () => {
     const pth = path.join(sitePackages, "_instrument_python_base.pth");
 
     rmSync(pth, { force: true });
+    rmSync(root(), { force: true, recursive: true });
     await linkPythonBase(workVenvDir(chatId), chatId);
     expect(existsSync(pth)).toBe(false);
     expect(pythonBaseText()).toBeUndefined();

@@ -15,6 +15,8 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { usePlaces } from "../test/helpers/use-places";
+import { AbsolutePathSchema } from "../schemas/paths";
 import { runTool } from "../test/helpers/run-tool";
 import { BashTool } from "./bash";
 import { notePageDownload } from "../lib/chat/page-downloads";
@@ -77,6 +79,12 @@ let tasksDir: string;
 let counter = 0;
 beforeAll(async () => {
   tasksDir = await fs.mkdtemp(path.join(os.tmpdir(), "bg-e2e-"));
+  // The tests run at once, and one that ends sets the places back to these:
+  // every chat's folders stay where the others have them.
+  usePlaces({
+    chatsDir: AbsolutePathSchema.parse(tasksDir),
+    workFoldersDir: AbsolutePathSchema.parse(tasksDir),
+  });
 });
 afterAll(async () => {
   await removeChatsDir(tasksDir);

@@ -31,7 +31,8 @@ import { installMacosAccess } from "../permissions/macos-access";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
+import { createMemoryAppsConfig } from "./memory-config";
 import {
   applyServedAppCatalog,
   builtInAppCatalogRevision,
@@ -163,7 +164,6 @@ describe("a served directory", () => {
 describe("a Mac app the directory has scripts for", () => {
   let scratch: string;
   let standIn: ReturnType<typeof macAppsStandIn>;
-  let config: ReturnType<typeof getWorkspaceConfig>;
   let apps: WorkspaceAppsConfig;
 
   beforeAll(async () => {
@@ -175,8 +175,7 @@ describe("a Mac app the directory has scripts for", () => {
   });
 
   beforeEach(() => {
-    config = getWorkspaceConfig();
-    ({ apps } = config);
+    apps = createMemoryAppsConfig();
     standIn = macAppsStandIn(path.join(scratch, String(Date.now())), [
       {
         bundleId: TICKMARK.bundleId,
@@ -189,7 +188,6 @@ describe("a Mac app the directory has scripts for", () => {
   });
 
   afterEach(() => {
-    setWorkspaceConfig(config);
     registerInstalledApps(undefined);
     vi.unstubAllGlobals();
   });
@@ -205,8 +203,7 @@ describe("a Mac app the directory has scripts for", () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
     const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
     ({ apps } = services);
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    usePlaces({
       macAppsServer: standIn.launch,
     });
     onTestFinished(installMacosAccess(access));

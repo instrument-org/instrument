@@ -21,10 +21,6 @@ import path from "node:path";
 
 import { TASKS_DIR_NAME } from "../../constants";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
 import { workspaceLayout } from "../../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -32,7 +28,6 @@ import {
   unavailableWebSearchClient,
   type WebSearchClient,
 } from "../../schemas/web-search";
-import { type WorkspaceConfig } from "../../types";
 import { createMockAIGatewayModel } from "./mock-ai-gateway-model";
 import { mxcTestConfig } from "./mxc-test-config";
 import { createStubBrowserConfig } from "./stub-browser-config";
@@ -44,9 +39,9 @@ import { newDeviceId } from "../../lib/records/device-id";
 import { installProcessWide } from "../../lib/process-wide";
 import { installReporter } from "../../lib/reporter";
 import { type WorkspaceServices } from "../../lib/workspace-services";
-import { areasOfConfig } from "./areas-of-config";
 import { createMockServices } from "./mock-services";
 import { recordingWorkspace } from "./recording-workspace";
+import { useOnlyPlaces, usePlaces } from "./use-places";
 
 const MOCK_WORKSPACE_DIR = path.join(MOCK_WORKSPACE_ROOT, "workspace");
 // Outside the workspace, as this computer's folder for it is.
@@ -67,7 +62,7 @@ export const MOCK_WORKSPACE_DIRS = {
   work: path.join(MOCK_WORKSPACE_MACHINE_DIR, "work"),
 } as const;
 
-// Provider configs registered by createMockChatConfig. The singleton's
+// Provider configs registered by createMockChatConfig. Its services'
 // getAIProviderConfigs returns all of them so a test running two sessions with
 // distinct models (distinct providerConfigIds) resolves each to its own model
 // override. Configs are keyed by id so same-id mocks overwrite.
@@ -77,9 +72,10 @@ const mockProviderConfigs = new Map<
 >();
 
 /**
- * Publishes a config for a test of the chat `id` and puts the chat in the
- * folder index. Answers the chat and the services the config is built of,
- * with no workspace among them.
+ * Gives a test of the chat `id` its places, back as they were once the
+ * test ends (`usePlaces`), and what the
+ * whole process does alike, and puts the chat in the folder index. Answers
+ * the chat and the services to hand the code under test.
  */
 export function createMockChatConfig(
   id: ChatId,
@@ -138,23 +134,10 @@ export function createMockChatConfig(
     )[TEST_WEB_SEARCH_MODEL_OVERRIDE_KEY] = options.webSearchModel;
   }
 
-  const workspaceConfig: WorkspaceConfig = {
-    apps: createMemoryAppsConfig(),
+  useOnlyPlaces({
     appVersion: "0.0.0-test",
-    browser: createStubBrowserConfig(),
-    captureException: (...args: unknown[]) => {
-      console.error("captureException", args);
-    },
     deviceId: newDeviceId(),
-    ...(options.isPlatformSearchForEveryModel && {
-      isPlatformSearchForEveryModel: options.isPlatformSearchForEveryModel,
-    }),
-    getAIProviderConfigs: () => [...mockProviderConfigs.values()],
-    modelCache: options.catalog
-      ? { ...noopModelCache, read: () => options.catalog }
-      : noopModelCache,
     nodeExecEnv: {},
-    ...PERSON_ALLOWS,
     pnpmBinPath: AbsolutePathSchema.parse(path.resolve("/tmp/pnpm")),
     registryDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.registry),
     chatsDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.chats),
@@ -163,35 +146,48 @@ export function createMockChatConfig(
     systemSkillsDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.systemSkills),
     legacyTasksDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.chats),
     tempFolders: [],
-    // Gone from where it was, as the Trash leaves it.
-    trashItem: (target) => fs.rm(target, { force: true, recursive: true }),
     uvBinPath: AbsolutePathSchema.parse(path.resolve("/tmp/uv")),
-    webSearch: options.webSearch ?? unavailableWebSearchClient,
     workFoldersDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.work),
     userDataDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.machine),
     workspaceMachineDir: AbsolutePathSchema.parse(MOCK_WORKSPACE_DIRS.machine),
     ...mxcTestConfig(),
-  };
+  });
 
-  // Register this model's provider config and mirror production, where the
-  // process that runs the workspace publishes its config as the process
-  // singleton read by getWorkspaceConfig() and installs its reporter and what
-  // the whole process does alike.
   mockProviderConfigs.set(config.id, config);
-  setWorkspaceConfig(workspaceConfig);
-  installProcessWide({ files: workspaceConfig, preferences: workspaceConfig });
-  installReporter(workspaceConfig.captureException);
+  const services = createMockServices({
+    apps: createMemoryAppsConfig(),
+    browser: createStubBrowserConfig(),
+    files: {},
+    hosted: {
+      isPlatformSearchForEveryModel: options.isPlatformSearchForEveryModel,
+      webSearch: options.webSearch ?? unavailableWebSearchClient,
+    },
+    models: {
+      getAIProviderConfigs: () => [...mockProviderConfigs.values()],
+      modelCache: options.catalog
+        ? { ...noopModelCache, read: () => options.catalog }
+        : noopModelCache,
+    },
+    personData: {},
+    preferences: PERSON_ALLOWS,
+    printing: undefined,
+    tabHost: {},
+    trash: {
+      // Gone from where it was, as the Trash leaves it.
+      trashItem: (target) => fs.rm(target, { force: true, recursive: true }),
+    },
+    workspace: recordingWorkspace(),
+  });
+  // As the process that runs the workspace does when it starts.
+  installProcessWide(services);
+  installReporter((...args: unknown[]) => {
+    console.error("captureException", args);
+  });
   if (!options.unplaced) {
     knowChat(id);
   }
 
-  return {
-    chatId: id,
-    services: createMockServices({
-      ...areasOfConfig(workspaceConfig),
-      workspace: recordingWorkspace(),
-    }),
-  };
+  return { chatId: id, services };
 }
 
 /**
@@ -216,7 +212,7 @@ function mockSessionOf(id: ChatId): StoreId.Session {
 }
 
 // Returns a chat id whose record folder (chatDir) and work folder (workDir)
-// both resolve to `dir`, by pointing the singleton's chatsDir and
+// both resolve to `dir`, by pointing the places' chatsDir and
 // workFoldersDir at its parent. The dir's basename must be a valid id. A test
 // of what lies apart between the two sets them apart itself.
 export function createMockChatConfigForDir(
@@ -225,8 +221,7 @@ export function createMockChatConfigForDir(
 ): ReturnType<typeof createMockChatConfig> {
   const id = ChatIdSchema.parse(path.basename(dir));
   const mock = createMockChatConfig(id, { ...options, unplaced: true });
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.dirname(dir)),
     workFoldersDir: AbsolutePathSchema.parse(path.dirname(dir)),
   });

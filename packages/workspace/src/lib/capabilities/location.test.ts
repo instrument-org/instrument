@@ -13,7 +13,7 @@ import {
   answerLocationInChat,
   setLocationLevel,
 } from "../permissions/location";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { type CapabilityContext } from "./define";
 import { LOCATION_ASK_TARGET, locationGet } from "./location";
 
@@ -46,8 +46,7 @@ beforeEach(() => {
   lookUp.mockClear();
   vi.mocked(recordAsk).mockClear();
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "location-command-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
   });

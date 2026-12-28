@@ -15,7 +15,7 @@ import {
   resolveWorkspaceFilePaths,
 } from "./resolve-workspace-file-path";
 import { AbsolutePathSchema } from "../schemas/paths";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 
 // A chat that ran on another computer and is read on this one: its messages
@@ -38,10 +38,8 @@ async function movedToFiles(name: string, chat: ChatId, file: string) {
 
 beforeEach(() => {
   // A workspace the person picked, which is where finished work goes.
-  const config = getWorkspaceConfig();
   const places = workspacePlaces();
-  setWorkspaceConfig({
-    ...config,
+  usePlaces({
     outputDir: AbsolutePathSchema.parse(places.rootDir),
   });
 });

@@ -30,7 +30,6 @@ import { recordChanged } from "./record-changes";
 import { noteRunUnderWay } from "./schedule/runs-under-way";
 import { forgetTab, noteTabCommand } from "./tab-activity";
 import { startTellingAppOfChats } from "./tell-app-of-chats";
-import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices } from "../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
@@ -57,7 +56,7 @@ const workspace = recordingWorkspace({
 });
 
 beforeAll(async () => {
-  await loadModelPicks(getWorkspaceConfig());
+  await loadModelPicks(workspacePlaces());
   startTellingAppOfChats(createMockServices({ workspace }));
 });
 

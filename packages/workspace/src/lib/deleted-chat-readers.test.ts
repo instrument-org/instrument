@@ -84,7 +84,7 @@ import {
   settleRecordsCopies,
 } from "./local-records/held-copies";
 import { closeWorkspaceDb } from "./workspace-db";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { STUB_TRASH } from "../test/helpers/stub-trash";
@@ -150,8 +150,7 @@ let context: WorkspaceRPCContext;
 
 beforeAll(async () => {
   rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "deleted-chat-readers-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workFoldersDir: AbsolutePathSchema.parse(path.join(rootDir, "work", "w")),

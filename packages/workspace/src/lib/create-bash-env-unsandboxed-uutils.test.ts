@@ -19,7 +19,6 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { wrapNativeCommand } from "./native-sandbox";
 import { nativeTextRoutes } from "./shell-commands/native-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { usePlaces } from "../test/helpers/use-places";
 import { type WorkspaceServices } from "./workspace-services";
 
@@ -110,13 +109,6 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  const {
-    nativeSandbox: _,
-    uutilsDir: __,
-    uutilsOutsideSandbox: ___,
-    ...config
-  } = getWorkspaceConfig();
-  setWorkspaceConfig(config);
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
 

@@ -1,7 +1,8 @@
 import { withResolvers } from "radashi";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { type KeyFileRead } from "../../types";
+import { type ModelAccess } from "./model-access";
 import { writesSettled } from "../writes-under-way";
 import { KEYS_NOT_WRITTEN } from "./key-store";
 import {
@@ -25,7 +26,7 @@ function sealedFile(saved?: unknown) {
     text: saved === undefined ? undefined : JSON.stringify(saved),
     writes: 0,
   };
-  const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+  const keyFiles: NonNullable<ModelAccess["keyFiles"]> = {
     canSave: () => Promise.resolve(true),
     read: (): Promise<KeyFileRead> =>
       Promise.resolve(

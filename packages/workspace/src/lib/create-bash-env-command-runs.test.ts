@@ -15,8 +15,8 @@ import {
   MAX_COMMAND_RUN_ROWS,
   withCommandRuns,
 } from "./shell-commands/command-runs";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * What a bash call records as having answered each command
@@ -51,19 +51,12 @@ let chatId: ChatId;
 let services: WorkspaceServices;
 
 function configure(config: { outside?: boolean; uutilsDir?: string }) {
-  const {
-    uutilsDir: _,
-    uutilsOutsideSandbox: __,
-    ...rest
-  } = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...rest,
-    ...(config.uutilsDir === undefined
-      ? {}
-      : { uutilsDir: AbsolutePathSchema.parse(config.uutilsDir) }),
-    ...(config.outside === undefined
-      ? {}
-      : { uutilsOutsideSandbox: config.outside }),
+  usePlaces({
+    uutilsDir:
+      config.uutilsDir === undefined
+        ? undefined
+        : AbsolutePathSchema.parse(config.uutilsDir),
+    uutilsOutsideSandbox: config.outside,
   });
 }
 

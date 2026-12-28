@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { type WorkspaceConfig } from "../../types";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { loadModelPicks, modelPicks } from "../settings/model-picks";
 import { DEVICE_B } from "../records/test-records";
@@ -623,7 +622,7 @@ describe("what moves the default model", () => {
   /** A key file main can't read, then one it can, as another program lets go of it. */
   const heldKeyFile = () => {
     let isHeld = true;
-    const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+    const keyFiles: NonNullable<ModelAccess["keyFiles"]> = {
       canSave: () => Promise.resolve(true),
       read: () =>
         isHeld

@@ -9,7 +9,7 @@ import { execaNodeForChat } from "./execa-node-for-chat";
 import { runPnpmCommand } from "./run-pnpm";
 import { runtimeLayout } from "./runtime-dir";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 
 vi.mock(import("./execa-node-for-chat"));
@@ -75,14 +75,9 @@ describe("runPnpmCommand", () => {
     const { chatId } = createMockChatConfig(
       ChatIdSchema.parse("skill-install"),
     );
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, nativeSandbox: true });
-    try {
-      await runPnpmCommand({ args: ["install"], chatId });
-      const reach = vi.mocked(execaNodeForChat).mock.lastCall?.[5];
-      expect(reach?.readWrite).toContain(workDir(chatId));
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    usePlaces({ nativeSandbox: true });
+    await runPnpmCommand({ args: ["install"], chatId });
+    const reach = vi.mocked(execaNodeForChat).mock.lastCall?.[5];
+    expect(reach?.readWrite).toContain(workDir(chatId));
   });
 });

@@ -12,7 +12,7 @@ import {
   closeRecordsCopies,
   localDevicesDir,
 } from "./local-records/held-copies";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 
@@ -26,10 +26,8 @@ describe("a path in a chat's folder under Chats/", () => {
   let rootDir: string;
 
   beforeEach(async () => {
-    const config = getWorkspaceConfig();
     const places = workspacePlaces();
-    setWorkspaceConfig({
-      ...config,
+    usePlaces({
       outputDir: AbsolutePathSchema.parse(places.rootDir),
     });
     rootDir = places.rootDir;

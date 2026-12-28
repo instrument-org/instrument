@@ -11,7 +11,6 @@ import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { useSystemTemp } from "../test/helpers/system-temp";
 import { createBashEnv } from "./create-bash-env";
 import { nativeTextRoutes } from "./shell-commands/native-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
@@ -60,8 +59,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   restoreTemp();
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(config);
   await removeChatsDir(tmpDir);
 });
 

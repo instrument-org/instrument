@@ -11,7 +11,7 @@ import { currentEnvironment } from "./environment";
 import { sessionOfChat } from "./record-folders";
 import { recordChatFolderMoves } from "./chats-folder/folder-moves";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { workspacePlaces } from "./workspace-places";
 import { shellPath } from "./workspace-fs-layout";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
@@ -28,11 +28,9 @@ let rootDir: string;
 
 beforeEach(() => {
   // A workspace the person picked, which is where finished work goes.
-  const config = getWorkspaceConfig();
   const places = workspacePlaces();
   rootDir = places.rootDir;
-  setWorkspaceConfig({
-    ...config,
+  usePlaces({
     outputDir: AbsolutePathSchema.parse(places.rootDir),
   });
 });

@@ -11,8 +11,8 @@ import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { withShellOutputSink } from "./shell-commands/output-sink";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceServices } from "./workspace-services";
+import { usePlaces } from "../test/helpers/use-places";
 
 /**
  * A native program's stdout reaching a redirect, a builtin, or another
@@ -81,17 +81,12 @@ beforeAll(async () => {
   ({ chatId, services } = createMockChatConfigForDir(
     ChatDirSchema.parse(chatRoot),
   ));
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(
-    vendored
-      ? { ...config, uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR) }
-      : config,
-  );
+  if (vendored) {
+    usePlaces({ uutilsDir: AbsolutePathSchema.parse(UUTILS_DIR) });
+  }
 });
 
 afterAll(async () => {
-  const { uutilsDir: _, ...config } = getWorkspaceConfig();
-  setWorkspaceConfig(config);
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
 

@@ -45,7 +45,7 @@ import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { nativeReachFor } from "./permissions/chat-rules";
 import { ruleRefusal } from "./permissions/rules-fs";
 import { reachOf, type Rules, rulesFor } from "./permissions/rules";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { usePlaces } from "../test/helpers/use-places";
 import { toolFs } from "./tool-fs";
 import {
   buildBashFs,
@@ -89,12 +89,10 @@ const nativeSandboxed = process.platform !== "win32";
 /** A session's handoff notes on one device, in its chat's `notes/`. */
 const NOTES = "ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
 const DELETED_CHAT = ChatIdSchema.parse("2026-10-13-deleted");
-const previous = getWorkspaceConfig();
 const sessionId = StoreId.newSessionId();
 const homes: string[] = [];
 
 afterAll(() => {
-  setWorkspaceConfig(previous);
   for (const home of homes) {
     rmSync(home, { force: true, recursive: true });
   }
@@ -199,23 +197,19 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
 
 type Paths = ReturnType<typeof homeShaped>;
 
-/** The workspace config for the app laid down in `paths`. */
+/** Gives the workspace the places of the app laid down in `paths`. */
 function useApp(paths: Paths) {
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     chatsDir: AbsolutePathSchema.parse(paths.data.chatsDir),
     userDataDir: AbsolutePathSchema.parse(paths.userData),
     // A folder the person picked is where their finished work goes too,
-    // which the app says through the config. Spelled from this account's
-    // home, as every path in the config is, so the output place carries it
-    // over to the planted home the way it carries every fixed place.
-    ...(paths.pickedIn === undefined
-      ? {}
-      : {
-          outputDir: AbsolutePathSchema.parse(
-            path.join(os.homedir(), paths.pickedIn),
-          ),
-        }),
+    // which the app says through the places. Spelled from this account's
+    // home, as every one of them is, so the output place carries it over to
+    // the planted home the way it carries every fixed place.
+    outputDir:
+      paths.pickedIn === undefined
+        ? undefined
+        : AbsolutePathSchema.parse(path.join(os.homedir(), paths.pickedIn)),
     rootDir: WorkspaceDirSchema.parse(paths.workspace),
     runtimeDir: AbsolutePathSchema.parse(paths.runtime),
     tempFolders: [],
@@ -547,7 +541,7 @@ function reachedInsideAppData(rules: Rules, paths: Paths): string[] {
 describe.each(SHAPES)("the app's data $name", (shape) => {
   const paths = homeShaped(shape.appFiles, shape.workspace);
   // Set as the cases are collected, since each builds its layout from the
-  // config then, and again before each runs.
+  // places then, and again before each runs.
   useApp(paths);
   beforeEach(() => {
     useApp(paths);

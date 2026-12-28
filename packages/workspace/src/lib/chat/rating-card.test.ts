@@ -19,7 +19,7 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { usePlaces } from "../../test/helpers/use-places";
 import { addCardIfDue, RATING_CARD_GAP_MS, ratingCardDue } from "./rating-card";
 
 const NOW = new Date("2026-11-05T15:00:00Z");
@@ -160,12 +160,10 @@ describe("ratingCardDue", () => {
 
 describe("addCardIfDue", () => {
   let root: string;
-  const original = getWorkspaceConfig();
 
   beforeAll(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "rating-card-"));
-    setWorkspaceConfig({
-      ...original,
+    usePlaces({
       chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
       rootDir: WorkspaceDirSchema.parse(root),
       workspaceMachineDir: AbsolutePathSchema.parse(root),

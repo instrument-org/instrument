@@ -9,6 +9,24 @@
   "interfaces": [],
   "home": "https://my.equifax.com/membercenter/",
   "signIn": "https://my.equifax.com/membercenter/#/login",
+  "addresses": [
+    "https://www.equifax.com.au",
+    "https://www.equifax.ca",
+    "https://www.equifax.co.uk"
+  ],
+  "countries": {
+    "AU": {
+      "home": "https://www.equifax.com.au"
+    },
+    "CA": {
+      "home": "https://www.equifax.ca",
+      "signIn": "https://my.equifax.ca/login"
+    },
+    "GB": {
+      "home": "https://www.equifax.co.uk",
+      "signIn": "https://my.equifax.co.uk/"
+    }
+  },
   "category": "money",
   "tier": "listed",
   "rank": 69,

@@ -9,6 +9,35 @@
   "interfaces": [],
   "home": "https://www.ancestry.com",
   "signIn": "https://www.ancestry.com/account/signin",
+  "addresses": [
+    "https://www.ancestry.com.au",
+    "https://www.ancestry.ca",
+    "https://www.ancestry.de",
+    "https://www.ancestry.fr",
+    "https://www.ancestry.co.uk",
+    "https://www.ancestry.se"
+  ],
+  "countries": {
+    "AU": {
+      "home": "https://www.ancestry.com.au"
+    },
+    "CA": {
+      "home": "https://www.ancestry.ca"
+    },
+    "DE": {
+      "home": "https://www.ancestry.de",
+      "signIn": "https://www.ancestry.de/account/signin"
+    },
+    "FR": {
+      "home": "https://www.ancestry.fr"
+    },
+    "GB": {
+      "home": "https://www.ancestry.co.uk"
+    },
+    "SE": {
+      "home": "https://www.ancestry.se"
+    }
+  },
   "category": "life",
   "aliases": ["ancestry.com"],
   "tier": "listed",

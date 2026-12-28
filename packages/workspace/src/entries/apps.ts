@@ -11,6 +11,7 @@ export {
   getAppCatalog,
   isDesktopAppOnly,
   isOfferedOn,
+  setAppCatalogCountry,
 } from "../lib/apps/catalog";
 export {
   catalogEntryLocalServer,

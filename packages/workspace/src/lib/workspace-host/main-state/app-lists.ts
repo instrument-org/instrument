@@ -3,6 +3,11 @@ import { type WorkspaceAppsConfig } from "../../../types";
 /** What main has that a list of apps is made with, for the host to read synchronously. */
 export interface AppListsState {
   appLists: {
+    /**
+     * The country the directory's services are listed for, by its two-letter
+     * code (`setAppCatalogCountry`); none where the computer names none.
+     */
+    country?: string;
     /** How macOS styles its apps' icons now (`WorkspaceAppsConfig.macIconStyle`). */
     macIconStyle?: string;
     /** How much each app is used, by slug (`WorkspaceAppsConfig.appUse`). */

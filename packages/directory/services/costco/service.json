@@ -16,5 +16,59 @@
     "What did I spend at Costco this year?",
     "When does my membership renew?"
   ],
-  "signIn": "https://www.costco.com/LogonForm"
+  "signIn": "https://www.costco.com/LogonForm",
+  "addresses": [
+    "https://www.costco.com.au",
+    "https://www.costco.ca",
+    "https://www.costco.es",
+    "https://www.costco.fr",
+    "https://www.costco.co.uk",
+    "https://www.costco.co.jp",
+    "https://www.costco.co.kr",
+    "https://www.costco.com.mx",
+    "https://www.costco.co.nz",
+    "https://www.costco.se"
+  ],
+  "countries": {
+    "AU": {
+      "home": "https://www.costco.com.au",
+      "signIn": "https://www.costco.com.au/login"
+    },
+    "CA": {
+      "home": "https://www.costco.ca",
+      "signIn": "https://www.costco.ca/LogonForm"
+    },
+    "ES": {
+      "home": "https://www.costco.es",
+      "signIn": "https://www.costco.es/login"
+    },
+    "FR": {
+      "home": "https://www.costco.fr",
+      "signIn": "https://www.costco.fr/login"
+    },
+    "GB": {
+      "home": "https://www.costco.co.uk",
+      "signIn": "https://www.costco.co.uk/login"
+    },
+    "JP": {
+      "home": "https://www.costco.co.jp",
+      "signIn": "https://www.costco.co.jp/login"
+    },
+    "KR": {
+      "home": "https://www.costco.co.kr",
+      "signIn": "https://www.costco.co.kr/login"
+    },
+    "MX": {
+      "home": "https://www.costco.com.mx",
+      "signIn": "https://www.costco.com.mx/login"
+    },
+    "NZ": {
+      "home": "https://www.costco.co.nz",
+      "signIn": "https://www.costco.co.nz/login"
+    },
+    "SE": {
+      "home": "https://www.costco.se",
+      "signIn": "https://www.costco.se/login"
+    }
+  }
 }

@@ -138,7 +138,13 @@ import {
 } from "./guest-security";
 import { guestCost } from "./guest-cost";
 import { configureGuestSession } from "./guest-session";
-import { mayGuestSleep, sleepGuest, wakeGuest } from "./guest-sleep";
+import {
+  mayGuestRest,
+  mayGuestSleep,
+  sleepGuest,
+  wakeGuest,
+} from "./guest-sleep";
+import { createCoveredPages } from "./covered-pages";
 import {
   noteRestored,
   noteTyped,
@@ -544,6 +550,8 @@ export interface BrowserViewManager {
   // Record whether a slot in the window shows a guest or the pool parks it,
   // as the renderer pool reports each change.
   setGuestShown: (targetId: BrowserTargetId, shown: boolean) => void;
+  /** A window's word on whether any of it can be seen: not while minimized or covered. */
+  setWindowInView: (webContentsId: number, inView: boolean) => void;
   // Record whether a window shows a tab's notice of a failed load, the tab
   // being up, as the notice reports.
   setFailureShown: (targetId: BrowserTargetId, shown: boolean) => void;
@@ -770,6 +778,22 @@ function createBrowserViewManager(): BrowserViewManager {
   let hiddenPageChanged:
     | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
     | undefined;
+  /** What a page is in the middle of that keeps it drawing. */
+  const doingOf = (entry: BrowserEntry, guest: WebContents) => ({
+    busy: browser.isGuestBusy(entry.targetId),
+    fullScreen: guests.get(guest.id)?.htmlFullScreen ?? false,
+  });
+  const coveredPages = createCoveredPages({
+    mayRest: (entry) => {
+      const guest = entry.webContents;
+      return (
+        guest !== null &&
+        !guest.isDestroyed() &&
+        mayGuestRest(entry, doingOf(entry, guest))
+      );
+    },
+    pages: () => entries.values(),
+  });
   // The window whose renderer mounts a target, settled on it for good as soon
   // as there is a window to ask.
   const hostIdOf = (entry: BrowserEntry) => {
@@ -2133,6 +2157,7 @@ function createBrowserViewManager(): BrowserViewManager {
       closingHosts.delete(host.id);
       spareChecks.delete(host.id);
       hiddenHosts.delete(host.id);
+      coveredPages.forget(host.id);
       forgetRasterBudget(host.id);
       spares.hostGone(host.id);
       if (frontHost === host) {
@@ -2869,9 +2894,12 @@ function createBrowserViewManager(): BrowserViewManager {
     if (method === "Page.navigate" && frameSession === undefined) {
       notePageSentTo(targetId, (params as { url: string }).url);
     }
-    await readyGuest(targetId, judged, {
-      asleep: SENT_ASLEEP.has(method),
-    });
+    const sentAsleep = SENT_ASLEEP.has(method);
+    const sentTo = entries.get(targetId);
+    if (byAgent && sentTo && !sentAsleep) {
+      sentTo.lastSentByAgentAt = Date.now();
+    }
+    await readyGuest(targetId, judged, { asleep: sentAsleep });
     const dispatch = () =>
       sendCommand({
         byAgent,
@@ -3166,12 +3194,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (!entry || entry.asleep || !guest || guest.isDestroyed()) {
         return;
       }
-      if (
-        !mayGuestSleep(entry, {
-          busy: browser.isGuestBusy(targetId),
-          fullScreen: guests.get(guest.id)?.htmlFullScreen ?? false,
-        })
-      ) {
+      if (!mayGuestSleep(entry, doingOf(entry, guest))) {
         return;
       }
       sleepGuest(entry, guest);
@@ -3751,6 +3774,9 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       zoomPageAlone(guest, factor);
       publishGuestState(guest);
+    },
+    setWindowInView: (webContentsId, inView) => {
+      coveredPages.setInView(webContentsId, inView);
     },
     setGuestShown: (targetId, shown) => {
       const entry = entries.get(targetId);

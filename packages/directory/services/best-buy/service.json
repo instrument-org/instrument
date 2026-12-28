@@ -16,5 +16,11 @@
     "What have I bought this year?",
     "How many rewards points do I have?"
   ],
-  "signIn": "https://www.bestbuy.com/identity/global/signin"
+  "signIn": "https://www.bestbuy.com/identity/global/signin",
+  "addresses": ["https://www.bestbuy.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.bestbuy.ca"
+    }
+  }
 }

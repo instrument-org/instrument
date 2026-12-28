@@ -17,5 +17,14 @@
     "What's on my lists?"
   ],
   "aliases": ["home depot"],
-  "signIn": "https://www.homedepot.com/auth/view/signin"
+  "signIn": "https://www.homedepot.com/auth/view/signin",
+  "addresses": ["https://www.homedepot.ca", "https://www.homedepot.com.mx"],
+  "countries": {
+    "CA": {
+      "home": "https://www.homedepot.ca"
+    },
+    "MX": {
+      "home": "https://www.homedepot.com.mx"
+    }
+  }
 }

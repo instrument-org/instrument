@@ -9,6 +9,115 @@
   "interfaces": [],
   "home": "https://www.eventbrite.com",
   "signIn": "https://www.eventbrite.com/signin",
+  "addresses": [
+    "https://www.eventbrite.at",
+    "https://www.eventbrite.com.au",
+    "https://www.eventbrite.be",
+    "https://www.eventbrite.com.br",
+    "https://www.eventbrite.ca",
+    "https://www.eventbrite.ch",
+    "https://www.eventbrite.de",
+    "https://www.eventbrite.dk",
+    "https://www.eventbrite.es",
+    "https://www.eventbrite.fi",
+    "https://www.eventbrite.fr",
+    "https://www.eventbrite.co.uk",
+    "https://www.eventbrite.hk",
+    "https://www.eventbrite.ie",
+    "https://www.eventbrite.it",
+    "https://www.eventbrite.com.mx",
+    "https://www.eventbrite.nl",
+    "https://www.eventbrite.co.nz",
+    "https://www.eventbrite.pt",
+    "https://www.eventbrite.se",
+    "https://www.eventbrite.sg"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.eventbrite.at",
+      "signIn": "https://www.eventbrite.at/signin"
+    },
+    "AU": {
+      "home": "https://www.eventbrite.com.au",
+      "signIn": "https://www.eventbrite.com.au/signin"
+    },
+    "BE": {
+      "home": "https://www.eventbrite.be",
+      "signIn": "https://www.eventbrite.be/signin"
+    },
+    "BR": {
+      "home": "https://www.eventbrite.com.br",
+      "signIn": "https://www.eventbrite.com.br/signin"
+    },
+    "CA": {
+      "home": "https://www.eventbrite.ca",
+      "signIn": "https://www.eventbrite.ca/signin"
+    },
+    "CH": {
+      "home": "https://www.eventbrite.ch",
+      "signIn": "https://www.eventbrite.ch/signin"
+    },
+    "DE": {
+      "home": "https://www.eventbrite.de",
+      "signIn": "https://www.eventbrite.de/signin"
+    },
+    "DK": {
+      "home": "https://www.eventbrite.dk",
+      "signIn": "https://www.eventbrite.dk/signin"
+    },
+    "ES": {
+      "home": "https://www.eventbrite.es",
+      "signIn": "https://www.eventbrite.es/signin"
+    },
+    "FI": {
+      "home": "https://www.eventbrite.fi",
+      "signIn": "https://www.eventbrite.fi/signin"
+    },
+    "FR": {
+      "home": "https://www.eventbrite.fr",
+      "signIn": "https://www.eventbrite.fr/signin"
+    },
+    "GB": {
+      "home": "https://www.eventbrite.co.uk",
+      "signIn": "https://www.eventbrite.co.uk/signin"
+    },
+    "HK": {
+      "home": "https://www.eventbrite.hk",
+      "signIn": "https://www.eventbrite.hk/signin"
+    },
+    "IE": {
+      "home": "https://www.eventbrite.ie",
+      "signIn": "https://www.eventbrite.ie/signin"
+    },
+    "IT": {
+      "home": "https://www.eventbrite.it",
+      "signIn": "https://www.eventbrite.it/signin"
+    },
+    "MX": {
+      "home": "https://www.eventbrite.com.mx",
+      "signIn": "https://www.eventbrite.com.mx/signin"
+    },
+    "NL": {
+      "home": "https://www.eventbrite.nl",
+      "signIn": "https://www.eventbrite.nl/signin"
+    },
+    "NZ": {
+      "home": "https://www.eventbrite.co.nz",
+      "signIn": "https://www.eventbrite.co.nz/signin"
+    },
+    "PT": {
+      "home": "https://www.eventbrite.pt",
+      "signIn": "https://www.eventbrite.pt/signin"
+    },
+    "SE": {
+      "home": "https://www.eventbrite.se",
+      "signIn": "https://www.eventbrite.se/signin"
+    },
+    "SG": {
+      "home": "https://www.eventbrite.sg",
+      "signIn": "https://www.eventbrite.sg/signin"
+    }
+  },
   "category": "entertainment",
   "tier": "listed",
   "rank": 52,

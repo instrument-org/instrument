@@ -12,11 +12,14 @@ import { stubPlatform } from "../../test/helpers/stub-platform";
 import { macAppWithBundleId } from "../mac-apps/bundled-apps";
 import {
   type AppCatalogEntry,
+  AppCatalogEntrySchema,
+  catalogEntryFinder,
   type AppStep,
   type CatalogInterface,
   getAppCatalog,
   knownAddressAt,
   serviceManifestFields,
+  setAppCatalogCountry,
 } from "./catalog";
 import { isLoopbackHost, isWebAppAddress } from "./app-address";
 import { AppManifestSchema, AppSlugSchema } from "./manifest";
@@ -503,6 +506,91 @@ describe("every directory entry", () => {
           : [],
       ),
     ).toEqual([]);
+  });
+
+  // `getAppCatalog` gives each entry as one country reaches it, so this reads
+  // the document.
+  it("names a country's site the app can open and recognize", () => {
+    expect(
+      seed.entries.flatMap((raw) => {
+        const entry = AppCatalogEntrySchema.parse(raw);
+        const listed = URL.parse(entry.home ?? `https://${entry.domain}`);
+        return Object.entries(entry.countries ?? {}).flatMap(
+          ([country, { home, signIn }]) => {
+            const at = URL.parse(home);
+            const found: string[] = [];
+            if (!isHttps(home) || !isHttps(signIn ?? home)) {
+              found.push("is not on https");
+            }
+            if (
+              at?.host !== listed?.host &&
+              at?.host !== entry.domain &&
+              knownAddressAt(entry, home) === undefined
+            ) {
+              found.push(`is at ${at?.origin}, which addresses leaves out`);
+            }
+            return found.map((what) => `${entry.slug}: ${country} ${what}`);
+          },
+        );
+      }),
+    ).toEqual([]);
+  });
+
+  it("is the same service at an address whatever the computer's country", () => {
+    const abroad = seed.entries
+      .map((raw) => AppCatalogEntrySchema.parse(raw))
+      .filter((entry) => entry.countries !== undefined);
+    const countries = unique(
+      abroad.flatMap((entry) => Object.keys(entry.countries ?? {})),
+    );
+    // A country moves only the services that list it, so only an address on a
+    // site one of them is on can come out as another service.
+    const site = (url: URL) => url.hostname.split(".").slice(-2).join(".");
+    const urlsOf = ({
+      addresses: known = [],
+      domain,
+      home,
+      signIn,
+    }: AppCatalogEntry) =>
+      [`https://${domain}`, home, signIn, ...known].flatMap(
+        (address) => URL.parse(address?.replace("*", "example") ?? "") ?? [],
+      );
+    const sites = new Set(
+      abroad
+        .flatMap((entry) => [
+          ...urlsOf(entry),
+          ...Object.values(entry.countries ?? {}).map(
+            ({ home }) => new URL(home),
+          ),
+        ])
+        .map(site),
+    );
+    const addresses = unique(
+      entries
+        .flatMap(urlsOf)
+        .filter((url) => sites.has(site(url)))
+        .flatMap((url) => [url.href, `${url.origin}/orders`]),
+    );
+    expect(addresses).toContain("https://www.amazon.com/orders");
+    const servicesAt = () => {
+      const entryAt = catalogEntryFinder(getAppCatalog());
+      return addresses.map(
+        (address) => `${address} ${entryAt(new URL(address))?.slug}`,
+      );
+    };
+    const listed = servicesAt();
+    try {
+      expect(
+        countries.flatMap((country) => {
+          setAppCatalogCountry(country);
+          return servicesAt()
+            .filter((found, at) => found !== listed[at])
+            .map((found) => `${country}: ${found}`);
+        }),
+      ).toEqual([]);
+    } finally {
+      setAppCatalogCountry(undefined);
+    }
   });
 
   it("has a slug, domain, addresses and bundle ids the app can use", () => {

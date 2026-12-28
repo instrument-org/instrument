@@ -169,11 +169,13 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `models.videoModelCache.read` | host |
 | `models.videoModelCache.write` | host |
 | `models.videoModelURI` | host |
+| `preferences.acceptLanguage` | mirror |
 | `preferences.isFeatureOn` | mirror |
 | `preferences.mayKeepHistory` | mirror |
 | `preferences.mayOfferFeedback` | mirror |
 | `preferences.mayShareActions` | mirror |
 | `preferences.programsWithoutSandbox` | mirror |
+| `preferences.systemCountry` | mirror |
 | `tabHost.tablessPages.list` | mirror |
 
 ## Host port: main calls the workspace

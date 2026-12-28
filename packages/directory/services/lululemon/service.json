@@ -8,6 +8,53 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://shop.lululemon.com",
+  "addresses": [
+    "https://www.lululemon.com.au",
+    "https://www.lululemon.de",
+    "https://www.lululemon.es",
+    "https://www.lululemon.fr",
+    "https://www.lululemon.com.hk",
+    "https://www.lululemon.co.kr",
+    "https://www.lululemon.mx",
+    "https://www.lululemon.co.nz",
+    "https://www.lululemon.com.tr"
+  ],
+  "countries": {
+    "AU": {
+      "home": "https://www.lululemon.com.au",
+      "signIn": "https://www.lululemon.com.au/en-au/account/login"
+    },
+    "DE": {
+      "home": "https://www.lululemon.de",
+      "signIn": "https://www.lululemon.de/de-de/login"
+    },
+    "ES": {
+      "home": "https://www.lululemon.es",
+      "signIn": "https://www.lululemon.es/es-es/login"
+    },
+    "FR": {
+      "home": "https://www.lululemon.fr",
+      "signIn": "https://www.lululemon.fr/fr-fr/login"
+    },
+    "HK": {
+      "home": "https://www.lululemon.com.hk"
+    },
+    "KR": {
+      "home": "https://www.lululemon.co.kr",
+      "signIn": "https://www.lululemon.co.kr/ko-kr/login"
+    },
+    "MX": {
+      "home": "https://www.lululemon.mx",
+      "signIn": "https://www.lululemon.mx/es-mx/login"
+    },
+    "NZ": {
+      "home": "https://www.lululemon.co.nz"
+    },
+    "TR": {
+      "home": "https://www.lululemon.com.tr",
+      "signIn": "https://www.lululemon.com.tr/login"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "rank": 61,

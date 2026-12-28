@@ -81,9 +81,11 @@ export const WHOLE_APP: {
   },
   preferences: {
     ...PERSON_ALLOWS,
+    acceptLanguage: neverCalled,
     appSettings: { list: neverCalled, set: neverCalled },
     isFeatureOn: () => true,
     programsWithoutSandbox: () => true,
+    systemCountry: () => "US",
   },
   printing: { pdfOfPage: neverCalled, printSilently: neverCalled },
   tabHost: {

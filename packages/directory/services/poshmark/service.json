@@ -9,6 +9,13 @@
   "interfaces": [],
   "home": "https://poshmark.com",
   "signIn": "https://poshmark.com/login",
+  "addresses": ["https://poshmark.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://poshmark.ca",
+      "signIn": "https://poshmark.ca/login"
+    }
+  },
   "category": "shopping",
   "tier": "listed",
   "rank": 76,

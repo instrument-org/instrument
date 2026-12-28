@@ -22,6 +22,7 @@ import {
   isPackageInDirectory,
   searchAppCatalog,
   applyServedAppCatalog,
+  setAppCatalogCountry,
 } from "./catalog";
 import seed from "@instrument-org/directory/catalog-seed.json";
 import { catalogWayIn } from "./way-in";
@@ -57,6 +58,76 @@ describe("catalogEntryForApp", () => {
     expect(
       catalogEntryForApp("notion", { service: "gmail", type: "web" })?.slug,
     ).toBe("gmail");
+  });
+});
+
+describe("a service's own site for a country", () => {
+  const store = {
+    addAccount: "https://www.seedhouse.example/accounts/add",
+    addresses: ["https://www.seedhouse-de.example"],
+    category: "shopping",
+    countries: {
+      DE: {
+        home: "https://www.seedhouse-de.example/konto",
+        signIn: "https://www.seedhouse-de.example/anmelden",
+      },
+      FR: { home: "https://www.seedhouse.example/fr/" },
+    },
+    description: "Sells seeds.",
+    domain: "seedhouse.example",
+    home: "https://www.seedhouse.example/account",
+    interfaces: [],
+    name: "Seedhouse",
+    signIn: "https://www.seedhouse.example/login",
+    slug: "seedhouse",
+    tagline: "Seed orders.",
+    tier: "listed",
+  };
+
+  function reachedFrom(country: string | undefined) {
+    applyServedAppCatalog({ ...seed, entries: [...seed.entries, store] });
+    setAppCatalogCountry(country);
+    return getAppCatalog().find(({ slug }) => slug === "seedhouse");
+  }
+
+  afterEach(() => {
+    setAppCatalogCountry(undefined);
+    resetServedAppCatalog();
+  });
+
+  it("is where a computer set to that country opens and signs in", () => {
+    const entry = reachedFrom("DE");
+    expect(entry).toMatchObject(store.countries.DE);
+    // The other country's page for a second account.
+    expect(entry).not.toHaveProperty("addAccount");
+  });
+
+  it("is signed in to from its home where no sign-in page is named", () => {
+    const entry = reachedFrom("FR");
+    expect(entry?.home).toBe(store.countries.FR.home);
+    expect(entry).not.toHaveProperty("signIn");
+  });
+
+  it.each([undefined, "JP"])("leaves the entry as listed for %s", (country) => {
+    expect(reachedFrom(country)).toMatchObject({
+      addAccount: store.addAccount,
+      home: store.home,
+      signIn: store.signIn,
+    });
+  });
+
+  it("is recognized from any country, as the listed site is", () => {
+    for (const country of ["DE", "JP"]) {
+      reachedFrom(country);
+      for (const host of [
+        "www.seedhouse.example",
+        "www.seedhouse-de.example",
+      ]) {
+        expect(catalogEntryAt(`https://${host}/orders`)?.slug).toBe(
+          "seedhouse",
+        );
+      }
+    }
   });
 });
 

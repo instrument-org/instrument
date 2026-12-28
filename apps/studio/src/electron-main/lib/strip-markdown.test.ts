@@ -13,6 +13,7 @@ const cases: Record<string, string> = {
   image: "![alt text](https://example.com/img.png) caption",
   "inline code": "Run `npm install` then `build`",
   link: "See [the docs](https://example.com/path) here",
+  "link cut short": "Smaller than [Oslo](https://example.com/os...",
   "link to a file with parentheses":
     "Saved [Invoice (1).pdf](</files/Invoice (1).pdf>) for you",
   "link to a page with parentheses":
@@ -30,6 +31,30 @@ const cases: Record<string, string> = {
 };
 
 describe("stripMarkdown", () => {
+  it.each([
+    [
+      "code in a fence",
+      "Use:\n```yaml\n- name: web\n  run: 2*3*4\n```\nDone",
+      "Use:\n- name: web\n  run: 2*3*4\nDone",
+    ],
+    [
+      "a Windows path",
+      String.raw`Saved **it** to C:\_work\_a and \\server\_share`,
+      String.raw`Saved it to C:\_work\_a and \\server\_share`,
+    ],
+    ["an escaped mark", String.raw`Keep snake\_case`, "Keep snake_case"],
+  ])("keeps %s as written", (_case, markdown, plain) => {
+    expect(stripMarkdown(markdown)).toBe(plain);
+  });
+
+  // Each mark once looked to the end of the text for its close: 18 s here.
+  it("strips a long text of marks nothing closes without a stall", () => {
+    const markdown = "a **b c d e f g h\n".repeat(11_000);
+    const started = performance.now();
+    stripMarkdown(markdown);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it("strips markdown to plain text", () => {
     const output = Object.fromEntries(
       Object.entries(cases).map(([name, input]) => [
@@ -42,9 +67,7 @@ describe("stripMarkdown", () => {
         "blockquote": "quoted line
       another",
         "emphasis": "bold and italic and underline",
-        "fenced code block": "
-      const x = 1
-      ",
+        "fenced code block": "const x = 1",
         "headings": "Heading
       Subheading",
         "horizontal rule": "
@@ -52,6 +75,7 @@ describe("stripMarkdown", () => {
         "image": " caption",
         "inline code": "Run npm install then build",
         "link": "See the docs here",
+        "link cut short": "Smaller than Oslo",
         "link to a file with parentheses": "Saved Invoice (1).pdf for you",
         "link to a page with parentheses": "See Mercury now",
         "list markers": "one

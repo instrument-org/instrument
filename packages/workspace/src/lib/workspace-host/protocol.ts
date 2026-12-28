@@ -96,7 +96,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 35;
+export const HOST_PROTOCOL_VERSION = 36;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -1106,11 +1106,13 @@ export const ANSWERED_IN_HOST = {
   "models.videoModelCache.read": "host",
   "models.videoModelCache.write": "host",
   "models.videoModelURI": "host",
+  "preferences.acceptLanguage": "mirror",
   "preferences.isFeatureOn": "mirror",
   "preferences.mayKeepHistory": "mirror",
   "preferences.mayOfferFeedback": "mirror",
   "preferences.mayShareActions": "mirror",
   "preferences.programsWithoutSandbox": "mirror",
+  "preferences.systemCountry": "mirror",
   "tabHost.tablessPages.list": "mirror",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;
 

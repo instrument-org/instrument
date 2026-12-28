@@ -24,13 +24,13 @@ Add `--version <x.y.z[-beta.n]>` to any of them to tag that exact version instea
 
 ## Before you tag
 
-Six checks. Skipping one is how a release ships another agent's work, or fails twelve minutes in.
+Six checks. Skipping one is how a release ships something nobody tried, or fails twelve minutes in.
 
-**1. Other agents are working in this checkout.** `ListAgents`, then message whoever is busy: how long, and is their work shippable. Expect at least one to ask to be tagged around, and honor it. The tag takes HEAD's tree, so uncommitted work stays out on its own and you never touch their files. If an agent lands work in stages, ask it to tell you which commit is a shippable point; you cannot tell a coherent stage from a half-finished one by reading the log.
+**1. Release what is on main.** The person coordinates the sessions and says when to cut. Don't message other sessions to hold, wait, resume or vouch for their work, and don't tag around a commit because its session asks. Everything on main is meant to ship, whichever session landed it: a commit that is large, new or just landed is checked and shipped, and only a failure you have seen keeps one out. The tag takes HEAD's tree, so uncommitted work stays out on its own; never touch another session's files. Read `git log <last tag>..HEAD`, so the notes and the report cover the other sessions' commits too.
 
 **2. Pin the registry.** The script refuses to tag unless `git log HEAD..origin/main` inside `registry/` is empty.
 
-Ask whoever is working in the skills repo whether its main is where they want it, and check that it is green there: a red submodule pin is a red release.
+Check that the skills repo's main is green: a red submodule pin is a red release.
 
 ```bash
 pnpm scripts:update-registry     # moves the pin to the skills repo's pushed main and commits it
@@ -217,4 +217,4 @@ While a stable release is still rolling out, `pnpm --filter @instrument/rollout 
 
 ## Reporting it
 
-Name the sha you verified and where you verified it, and which checks passed and failed. "Tests pass" from the shared checkout is not a claim about the tag. Say plainly what you left out and why, especially any agent's work you tagged around. Then what step 5 found: claims the code no longer bears out, changes the guide doesn't cover, what the person gained that the agent did not, and the questions' tally with every wrong reply, the ones new in this release first.
+Name the sha you verified and where you verified it, and which checks passed and failed. "Tests pass" from the shared checkout is not a claim about the tag. Name anything you left out and the failure that kept it out. Leave out talk of sessions holding or resuming. Then what step 5 found: claims the code no longer bears out, changes the guide doesn't cover, what the person gained that the agent did not, and the questions' tally with every wrong reply, the ones new in this release first.

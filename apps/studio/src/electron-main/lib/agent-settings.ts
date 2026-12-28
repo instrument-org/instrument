@@ -252,6 +252,9 @@ const ACCESS: Record<AgentSettingId, Access> = {
   "share-activity": onOff(() =>
     getWorkspacePreferences().get("shareActionsWithChats"),
   ),
+  "share-region": onOff(() =>
+    getWorkspacePreferences().get("shareRegionWithChats"),
+  ),
   "suggest-apps": onOff(
     () => getWorkspacePreferences().get("suggestApps"),
     (on) => {

@@ -715,6 +715,8 @@ export function initBrowserPool(): () => void {
   void runFocusRestores();
   void runPagePresses();
   window.addEventListener("blur", onHostBlur, { signal });
+  document.addEventListener("visibilitychange", reportInView, { signal });
+  reportInView();
   const stopAskingAfterKeyboard = onKeyboardLentToPage(askAfterKeyboard);
   void runGuestSurfaces();
   void runZoomOutsForAgent();
@@ -2025,6 +2027,17 @@ function reportShown(pooled: PooledWebview, shown: boolean) {
     shown,
     targetId: pooled.targetId,
   });
+}
+
+// Tell main whether any of this window can be seen. A page up in it draws as
+// though it can until main lets it rest.
+function reportInView() {
+  void mainClient.browser.syncWindowInView
+    .call({ inView: !document.hidden })
+    .catch(() => {
+      // Nothing the person did, and a page main hears nothing about goes on
+      // drawing.
+    });
 }
 
 function reportRasterBudget() {

@@ -8,6 +8,110 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.tripadvisor.com",
+  "addresses": [
+    "https://www.tripadvisor.at",
+    "https://www.tripadvisor.com.au",
+    "https://www.tripadvisor.be",
+    "https://www.tripadvisor.com.br",
+    "https://www.tripadvisor.ca",
+    "https://www.tripadvisor.ch",
+    "https://www.tripadvisor.de",
+    "https://www.tripadvisor.dk",
+    "https://www.tripadvisor.es",
+    "https://www.tripadvisor.fr",
+    "https://www.tripadvisor.co.uk",
+    "https://www.tripadvisor.com.hk",
+    "https://www.tripadvisor.ie",
+    "https://www.tripadvisor.in",
+    "https://www.tripadvisor.it",
+    "https://www.tripadvisor.jp",
+    "https://www.tripadvisor.co.kr",
+    "https://www.tripadvisor.com.mx",
+    "https://www.tripadvisor.nl",
+    "https://www.tripadvisor.co.nz",
+    "https://www.tripadvisor.pt",
+    "https://www.tripadvisor.se",
+    "https://www.tripadvisor.com.sg",
+    "https://www.tripadvisor.com.tr",
+    "https://www.tripadvisor.co.za"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.tripadvisor.at"
+    },
+    "AU": {
+      "home": "https://www.tripadvisor.com.au"
+    },
+    "BE": {
+      "home": "https://www.tripadvisor.be"
+    },
+    "BR": {
+      "home": "https://www.tripadvisor.com.br"
+    },
+    "CA": {
+      "home": "https://www.tripadvisor.ca"
+    },
+    "CH": {
+      "home": "https://www.tripadvisor.ch"
+    },
+    "DE": {
+      "home": "https://www.tripadvisor.de"
+    },
+    "DK": {
+      "home": "https://www.tripadvisor.dk"
+    },
+    "ES": {
+      "home": "https://www.tripadvisor.es"
+    },
+    "FR": {
+      "home": "https://www.tripadvisor.fr"
+    },
+    "GB": {
+      "home": "https://www.tripadvisor.co.uk"
+    },
+    "HK": {
+      "home": "https://www.tripadvisor.com.hk"
+    },
+    "IE": {
+      "home": "https://www.tripadvisor.ie"
+    },
+    "IN": {
+      "home": "https://www.tripadvisor.in"
+    },
+    "IT": {
+      "home": "https://www.tripadvisor.it"
+    },
+    "JP": {
+      "home": "https://www.tripadvisor.jp"
+    },
+    "KR": {
+      "home": "https://www.tripadvisor.co.kr"
+    },
+    "MX": {
+      "home": "https://www.tripadvisor.com.mx"
+    },
+    "NL": {
+      "home": "https://www.tripadvisor.nl"
+    },
+    "NZ": {
+      "home": "https://www.tripadvisor.co.nz"
+    },
+    "PT": {
+      "home": "https://www.tripadvisor.pt"
+    },
+    "SE": {
+      "home": "https://www.tripadvisor.se"
+    },
+    "SG": {
+      "home": "https://www.tripadvisor.com.sg"
+    },
+    "TR": {
+      "home": "https://www.tripadvisor.com.tr"
+    },
+    "ZA": {
+      "home": "https://www.tripadvisor.co.za"
+    }
+  },
   "category": "travel",
   "tier": "listed",
   "rank": 13,

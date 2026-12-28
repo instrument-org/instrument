@@ -9,6 +9,12 @@
   "interfaces": [],
   "home": "https://www.rakuten.com",
   "signIn": "https://www.rakuten.com/account",
+  "addresses": ["https://www.rakuten.ca"],
+  "countries": {
+    "CA": {
+      "home": "https://www.rakuten.ca"
+    }
+  },
   "category": "shopping",
   "aliases": ["rakuten rewards", "ebates"],
   "tier": "listed",

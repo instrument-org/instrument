@@ -1515,6 +1515,7 @@ The unfinished work above was being done on Laptop, another of the user's comput
 These facts about the computer changed since the system information above was written, which they supersede:
 - The computer: A test Mac (macOS 27.0)
 - Time zone: Pacific Time
+- Region setting: United States, the country the user set this computer to. Go by it for stores, prices, units and anything else that differs by country, unless they say otherwise; it may not be where they are right now.
 - The user's home folder: \`/Users/mac-user\`
 - Their Files folder (\`$INSTRUMENT_FILES\`): \`/Users/mac-user/Instrument/Files\`
 - The workspace's skills folder (\`$INSTRUMENT_WORKSPACE_SKILLS\`): \`/Users/mac-user/Instrument/Skills\`
@@ -1986,6 +1987,7 @@ For \`generate_image\`: Sizes: 1024x1024.
 For \`generate_video\`: - duration: 3 to 15 seconds
 Current date: Sunday, November 8, 2026 -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
 Time zone: Pacific Time, the computer's and so a fair guide to the region the user is in. This session started at 7:04 AM local time; \`date\` in your shell gives the time now.
+Region setting: United States, the country the user set this computer to. Go by it for stores, prices, units and anything else that differs by country, unless they say otherwise; it may not be where they are right now.
 </system_info>
 
 Model: you run on Mock Model, made by test. The user picked it, served through Test Provider (model id mock-provider-id). You are still Instrument, the agent. Asked what model you are, name the model plainly.
@@ -2227,6 +2229,7 @@ For \`generate_image\`: Sizes: 1024x1024.
 For \`generate_video\`: - duration: 3 to 15 seconds
 Current date: Sunday, November 8, 2026 -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
 Time zone: Pacific Time, the computer's and so a fair guide to the region the user is in. This session started at 7:04 AM local time; \`date\` in your shell gives the time now.
+Region setting: United States, the country the user set this computer to. Go by it for stores, prices, units and anything else that differs by country, unless they say otherwise; it may not be where they are right now.
 </system_info>
 
 Model: you run on Mock Model, made by test. The user picked it, served through Test Provider (model id openrouter). You are still Instrument, the agent. Asked what model you are, name the model plainly.
@@ -2266,6 +2269,7 @@ For \`generate_image\`: Sizes: 1024x1024.
 For \`generate_video\`: - duration: 3 to 15 seconds
 Current date: Sunday, November 8, 2026 -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.
 Time zone: Pacific Time, the computer's and so a fair guide to the region the user is in. This session started at 7:04 AM local time; \`date\` in your shell gives the time now.
+Region setting: United States, the country the user set this computer to. Go by it for stores, prices, units and anything else that differs by country, unless they say otherwise; it may not be where they are right now.
 </system_info>",
   "user": "The user is signed in as mac-user@example.com.",
 }

@@ -348,7 +348,7 @@ it("follows the pointer only once it rests on a choice, and the keyboard at once
     .focus();
   await expect
     .poll(() => shown().querySelector("[data-restated]")?.textContent)
-    .toBe("One-page summaryA short write-up with the numbers in it");
+    .toBe("A short write-up with the numbers in it");
 });
 
 it("starts a detail's code unwrapped, so its indentation reads as written", async () => {
@@ -386,24 +386,17 @@ it("drops a choice the pointer only crosses before it rests", async () => {
   expect(shown().querySelector("table")).not.toBeNull();
 });
 
-it.each([
-  { placed: { beside: true, under: false }, width: 800 },
-  // Beside the choices at this width, code would have a third of the card.
-  { placed: { beside: false, under: true }, width: 620 },
-  { placed: { beside: false, under: true }, width: 420 },
-])(
-  "places the detail by the card's own width, $width px: $placed",
-  async ({ placed, width }) => {
+it.each([800, 420])(
+  "stands the detail against the choice on show in a card %i px wide",
+  async (width) => {
     const { area, screen } = await renderDetail(width);
-    const list = screen
-      .getByRole("radiogroup")
+    const row = screen
+      .getByRole("radio", { name: /Table/ })
       .element()
       .getBoundingClientRect();
     const detail = area().getBoundingClientRect();
-    expect({
-      beside: detail.left >= list.right,
-      under: detail.top >= list.bottom,
-    }).toEqual(placed);
+    expect(detail.left).toBeCloseTo(row.right, 0);
+    expect(detail.top).toBeCloseTo(row.top, 0);
   },
 );
 
@@ -442,7 +435,26 @@ it("keeps the choices still in a narrow chat as the detail changes under them", 
   expect(first.getBoundingClientRect().top).toBe(top);
 });
 
-it("opens a choice's detail in Quick Look, titled with the choice", async () => {
+const LONG_LABEL =
+  "Every app the team signed up for that nobody has opened since the spring";
+
+const CUT: ChooseQuestion = {
+  choices: [
+    {
+      detail: `| App | Seats |\n| --- | --- |\n${Array.from(
+        { length: 14 },
+        (_, index) => `| App ${index + 1} | ${index + 1} |`,
+      ).join("\n")}`,
+      label: "Fourteen apps",
+    },
+    { detail: "One line", label: "Short" },
+    { detail: "One line", label: LONG_LABEL },
+  ],
+  header: "Apps",
+  question: "Which apps should go?",
+};
+
+async function renderCut() {
   const screen = await renderInBrowser(
     <WindowContext
       value={{
@@ -453,18 +465,48 @@ it("opens a choice's detail in Quick Look, titled with the choice", async () => 
         openScreen: vi.fn(),
       }}
     >
-      <div style={{ width: 800 }}>
-        <QuestionCard onAnswer={noop} questions={[LAYOUT]} status="open" />
+      <div style={{ width: 440 }}>
+        <QuestionCard onAnswer={noop} questions={[CUT]} status="open" />
       </div>
       <WindowLook />
     </WindowContext>,
   );
-  await screen.getByRole("button", { name: "Open detail" }).click();
+  const show = (name: string) => {
+    screen.getByRole("radio", { name }).element().focus();
+  };
+  return {
+    open: screen.getByRole("button", { name: "Open detail" }),
+    screen,
+    show,
+  };
+}
 
-  const dialog = screen.getByRole("dialog", { name: "Table" });
-  await expect.element(dialog.getByRole("table")).toBeVisible();
-  await expect.element(dialog.getByText("$45")).toBeVisible();
+it("offers to open a detail only when the card cuts some of the choice off", async () => {
+  const { open, show } = await renderCut();
+  await expect.element(open).toBeVisible();
+  show("Short");
+  await expect.element(open).not.toBeInTheDocument();
+  show(LONG_LABEL);
+  await expect.element(open).toBeVisible();
 });
+
+it.each(["the button", "the detail"])(
+  "opens the whole of a cut detail in Quick Look with a press on %s",
+  async (on) => {
+    const { open, screen } = await renderCut();
+    await expect.element(open).toBeVisible();
+    await (on === "the button"
+      ? open.click()
+      : userEvent.click(
+          document.querySelector("[data-detail-shown] tbody td")!,
+        ));
+
+    const dialog = screen.getByRole("dialog", { name: "Fourteen apps" });
+    await expect
+      .element(dialog.getByText("App 14", { exact: true }))
+      .toBeVisible();
+  },
+);
 
 it("keeps the answered card inline and whole, each question over its choices", async () => {
   const screen = await renderInBrowser(

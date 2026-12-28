@@ -221,6 +221,9 @@
             "src/lib/app-exec-path.ts": {
               "setAppExecPath": "The app's own program, the same for the whole process."
             },
+            "src/lib/apps/catalog.ts": {
+              "setAppCatalogCountry": "The country this computer is set to, which the module's one directory is listed for."
+            },
             "src/lib/apps/step-probes.ts": {
               "registerInstalledApps": "How this computer's installed apps are found, which only the app can ask."
             },

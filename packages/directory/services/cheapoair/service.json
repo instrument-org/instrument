@@ -10,6 +10,12 @@
   "domain": "cheapoair.com",
   "home": "https://www.cheapoair.com",
   "signIn": "https://www.cheapoair.com/profiles/",
+  "addresses": ["https://www.cheapoair.mx"],
+  "countries": {
+    "MX": {
+      "home": "https://www.cheapoair.mx"
+    }
+  },
   "category": "travel",
   "examples": [
     "When is my next trip?",

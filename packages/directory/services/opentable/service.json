@@ -8,6 +8,66 @@
   "authMethods": [],
   "interfaces": [],
   "home": "https://www.opentable.com",
+  "addresses": [
+    "https://www.opentable.ae",
+    "https://www.opentable.com.au",
+    "https://www.opentable.ca",
+    "https://www.opentable.de",
+    "https://www.opentable.es",
+    "https://www.opentable.fr",
+    "https://www.opentable.co.uk",
+    "https://www.opentable.hk",
+    "https://www.opentable.ie",
+    "https://www.opentable.it",
+    "https://www.opentable.jp",
+    "https://www.opentable.com.mx",
+    "https://www.opentable.nl",
+    "https://www.opentable.sg"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.opentable.ae"
+    },
+    "AU": {
+      "home": "https://www.opentable.com.au"
+    },
+    "CA": {
+      "home": "https://www.opentable.ca"
+    },
+    "DE": {
+      "home": "https://www.opentable.de"
+    },
+    "ES": {
+      "home": "https://www.opentable.es"
+    },
+    "FR": {
+      "home": "https://www.opentable.fr"
+    },
+    "GB": {
+      "home": "https://www.opentable.co.uk"
+    },
+    "HK": {
+      "home": "https://www.opentable.hk"
+    },
+    "IE": {
+      "home": "https://www.opentable.ie"
+    },
+    "IT": {
+      "home": "https://www.opentable.it"
+    },
+    "JP": {
+      "home": "https://www.opentable.jp"
+    },
+    "MX": {
+      "home": "https://www.opentable.com.mx"
+    },
+    "NL": {
+      "home": "https://www.opentable.nl"
+    },
+    "SG": {
+      "home": "https://www.opentable.sg"
+    }
+  },
   "category": "food",
   "tier": "listed",
   "rank": 42,

@@ -77,6 +77,7 @@ vi.mock("@/client/rpc/client", async () => {
         syncGuestSurface: done,
         syncHostFocus: done,
         syncRasterBudget: done,
+        syncWindowInView: done,
       },
     }),
   };

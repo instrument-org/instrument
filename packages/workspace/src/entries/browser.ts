@@ -18,7 +18,12 @@ export {
   type PageClocks,
   type PageReads,
 } from "../lib/page-clocks";
-export { type MemoryLevel } from "../lib/page-lifetime";
+export {
+  DRIVEN_SLEEP_AFTER_MS,
+  type MemoryLevel,
+  SLEEP_AFTER_MS,
+  SLEEP_RECHECK_MS,
+} from "../lib/page-lifetime";
 export { type Bitmap } from "../lib/pictures/png";
 export {
   runningScriptAskedFor,

@@ -131,6 +131,9 @@ export const WorkspacePreferencesSchema = z.object({
   // Chats may read what the person did in the app, from the action log in
   // the machine folder; see `PreferenceReads.mayShareActions`.
   shareActionsWithChats: z.boolean().catch(true),
+  // Chats are told the country the computer's region setting names; see
+  // `PreferenceReads.systemCountry`.
+  shareRegionWithChats: z.boolean().catch(true),
   // The bookmarks bar under a web page's address row, in every window,
   // brought out and put away from the View menu or the bar's own menu. Off,
   // it shows on the web's start alone.
@@ -157,7 +160,7 @@ export const WorkspacePreferencesSchema = z.object({
 });
 
 const unread = createUnreadChoices<z.output<typeof WorkspacePreferencesSchema>>(
-  ["keepHistory", "shareActionsWithChats"],
+  ["keepHistory", "shareActionsWithChats", "shareRegionWithChats"],
 );
 
 export const getWorkspacePreferences = defineStore(
@@ -195,7 +198,7 @@ export function isHistoryOff(): boolean {
 
 /** A switch the host acts on, as the person left it, or that it was not read: its file can't be, or no workspace is open. */
 export function workspaceChoice(
-  key: "keepHistory" | "shareActionsWithChats",
+  key: "keepHistory" | "shareActionsWithChats" | "shareRegionWithChats",
 ): PersonChoice {
   try {
     return unread.choice(getWorkspacePreferences(), key);

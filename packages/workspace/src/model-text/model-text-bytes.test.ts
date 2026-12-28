@@ -184,6 +184,7 @@ const ENVIRONMENT: Environment = {
   imageOptions: "Sizes: 1024x1024.",
   outputFolder: "/Users/mac-user/Instrument/Files",
   platform: "darwin",
+  region: "US",
   timeZone: "America/Los_Angeles",
   videoOptions: "- duration: 3 to 15 seconds",
   workspaceSkillsFolder: "/Users/mac-user/Instrument/Skills",

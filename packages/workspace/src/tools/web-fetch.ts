@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CHAT_FOLDER_NAMES, FOLDER_VARIABLES } from "../constants";
 import { absolutePathJoin } from "../lib/absolute-path-join";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { htmlToMarkdown } from "../lib/html-to-markdown/convert";
 import { pageTitle } from "../lib/page-title";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
@@ -114,7 +115,7 @@ export const webFetchCapability = defineCapability({
     url: z.string(),
   }),
   async run(input, ctx) {
-    const page = await fetchPage(input, ctx.signal);
+    const page = await fetchPage(input, ctx.signal, ctx.services.preferences);
     if (!page.ok) {
       throw new CapabilityFailure(page.error);
     }
@@ -143,9 +144,9 @@ export const webFetchCapability = defineCapability({
 
     This is a lightweight, read-only fetch of the page's server-returned HTML, far faster and cheaper than driving a browser, so prefer it whenever you only need to read a page. It does NOT run JavaScript, log in, or interact with the page. Use the browser instead for client-rendered apps, pages behind a login, anything needing clicks/forms/scrolling, visual verification, or sites that block simple fetches. It also does not read binary files: for a PDF or office document, download it into the chat's folder (\`curl -L -o\`) and use the \`${SKILL_NAMES.pdf}\` or \`${SKILL_NAMES.documentToMarkdown}\` skill to read it.
   `,
-      async execute({ input, partId, signal, chatId, sessionId }) {
+      async execute({ input, partId, signal, chatId, sessionId }, services) {
         const startedAt = Date.now();
-        const result = await fetchPage(input, signal);
+        const result = await fetchPage(input, signal, services.preferences);
         if (!result.ok) {
           const connectionDrops = dropsBetween(startedAt, Date.now());
           return ok({
@@ -284,6 +285,7 @@ async function fetchPage(
     url: string;
   },
   signal: AbortSignal | undefined,
+  { acceptLanguage }: Pick<PreferenceReads, "acceptLanguage">,
 ): Promise<FetchTextualResult> {
   const parsedUrl = parseHttpUrl(input.url);
   if (!parsedUrl) {
@@ -295,6 +297,7 @@ async function fetchPage(
   const url = parsedUrl.toString();
   try {
     return await fetchTextual({
+      acceptLanguage: acceptLanguage?.() ?? "en-US,en;q=0.9",
       format: input.format ?? "markdown",
       maxAgeSeconds: input.maxAgeSeconds,
       maxCharacters: input.maxCharacters ?? DEFAULT_TEXT_CHARACTERS,
@@ -411,12 +414,14 @@ function absoluteUrl(
 }
 
 async function fetchTextual({
+  acceptLanguage,
   format,
   maxAgeSeconds,
   maxCharacters,
   signal,
   url,
 }: {
+  acceptLanguage: string;
   format: FetchFormat;
   maxAgeSeconds: number | undefined;
   maxCharacters: number;
@@ -442,7 +447,7 @@ async function fetchTextual({
   }
 
   let fetched = await guardedFetch({
-    headers: requestHeaders(BROWSER_USER_AGENT),
+    headers: requestHeaders(BROWSER_USER_AGENT, acceptLanguage),
     signal,
     url,
   });
@@ -454,7 +459,7 @@ async function fetchTextual({
   ) {
     void fetched.response.body?.cancel();
     fetched = await guardedFetch({
-      headers: requestHeaders(CHALLENGE_USER_AGENT),
+      headers: requestHeaders(CHALLENGE_USER_AGENT, acceptLanguage),
       signal,
       url,
     });
@@ -765,11 +770,14 @@ async function readBoundedText(
   return { ok: true, text: decodeBytes(bytes, charset) };
 }
 
-function requestHeaders(userAgent: string): Record<string, string> {
+function requestHeaders(
+  userAgent: string,
+  acceptLanguage: string,
+): Record<string, string> {
   return {
     Accept:
       "text/markdown;q=1.0, text/html;q=0.9, text/plain;q=0.8, application/json;q=0.8, */*;q=0.1",
-    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Language": acceptLanguage,
     "User-Agent": userAgent,
   };
 }

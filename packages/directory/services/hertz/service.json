@@ -9,6 +9,120 @@
   "interfaces": [],
   "home": "https://www.hertz.com",
   "signIn": "https://www.hertz.com/rentacar/member/login",
+  "addresses": [
+    "https://www.hertz.at",
+    "https://www.hertz.com.au",
+    "https://www.hertz.be",
+    "https://www.hertz.com.br",
+    "https://www.hertz.ch",
+    "https://www.hertz.cz",
+    "https://www.hertz.de",
+    "https://www.hertz.es",
+    "https://www.hertz.fi",
+    "https://www.hertz.fr",
+    "https://www.hertz.co.uk",
+    "https://www.hertz.com.hk",
+    "https://www.hertz.ie",
+    "https://www.hertz.it",
+    "https://www.hertz.co.kr",
+    "https://www.hertz.nl",
+    "https://www.hertz.no",
+    "https://www.hertz.co.nz",
+    "https://www.hertz.pl",
+    "https://www.hertz.pt",
+    "https://www.hertz.se",
+    "https://www.hertz.com.sg"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.hertz.at",
+      "signIn": "https://www.hertz.at/rentacar/member/login"
+    },
+    "AU": {
+      "home": "https://www.hertz.com.au",
+      "signIn": "https://www.hertz.com.au/rentacar/member/login"
+    },
+    "BE": {
+      "home": "https://www.hertz.be",
+      "signIn": "https://www.hertz.be/rentacar/member/login"
+    },
+    "BR": {
+      "home": "https://www.hertz.com.br",
+      "signIn": "https://www.hertz.com.br/rentacar/member/login"
+    },
+    "CH": {
+      "home": "https://www.hertz.ch",
+      "signIn": "https://www.hertz.ch/rentacar/member/login"
+    },
+    "CZ": {
+      "home": "https://www.hertz.cz",
+      "signIn": "https://www.hertz.cz/rentacar/member/login"
+    },
+    "DE": {
+      "home": "https://www.hertz.de",
+      "signIn": "https://www.hertz.de/rentacar/member/login"
+    },
+    "ES": {
+      "home": "https://www.hertz.es",
+      "signIn": "https://www.hertz.es/rentacar/member/login"
+    },
+    "FI": {
+      "home": "https://www.hertz.fi",
+      "signIn": "https://www.hertz.fi/rentacar/member/login"
+    },
+    "FR": {
+      "home": "https://www.hertz.fr",
+      "signIn": "https://www.hertz.fr/rentacar/member/login"
+    },
+    "GB": {
+      "home": "https://www.hertz.co.uk",
+      "signIn": "https://www.hertz.co.uk/rentacar/member/login"
+    },
+    "HK": {
+      "home": "https://www.hertz.com.hk",
+      "signIn": "https://www.hertz.com.hk/rentacar/member/login"
+    },
+    "IE": {
+      "home": "https://www.hertz.ie",
+      "signIn": "https://www.hertz.ie/rentacar/member/login"
+    },
+    "IT": {
+      "home": "https://www.hertz.it",
+      "signIn": "https://www.hertz.it/rentacar/member/login"
+    },
+    "KR": {
+      "home": "https://www.hertz.co.kr",
+      "signIn": "https://www.hertz.co.kr/rentacar/member/login"
+    },
+    "NL": {
+      "home": "https://www.hertz.nl",
+      "signIn": "https://www.hertz.nl/rentacar/member/login"
+    },
+    "NO": {
+      "home": "https://www.hertz.no",
+      "signIn": "https://www.hertz.no/rentacar/member/login"
+    },
+    "NZ": {
+      "home": "https://www.hertz.co.nz",
+      "signIn": "https://www.hertz.co.nz/rentacar/member/login"
+    },
+    "PL": {
+      "home": "https://www.hertz.pl",
+      "signIn": "https://www.hertz.pl/rentacar/member/login"
+    },
+    "PT": {
+      "home": "https://www.hertz.pt",
+      "signIn": "https://www.hertz.pt/rentacar/member/login"
+    },
+    "SE": {
+      "home": "https://www.hertz.se",
+      "signIn": "https://www.hertz.se/rentacar/member/login"
+    },
+    "SG": {
+      "home": "https://www.hertz.com.sg",
+      "signIn": "https://www.hertz.com.sg/rentacar/member/login"
+    }
+  },
   "category": "travel",
   "aliases": ["hertz rental", "gold plus rewards"],
   "tier": "listed",

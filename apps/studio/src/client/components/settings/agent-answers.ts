@@ -87,6 +87,7 @@ export const SETTING_ANSWERS = {
   "secure-storage": NO_SWITCH,
   "send-error-reports": READ_ONLY,
   "share-activity": READ_ONLY,
+  "share-region": READ_ONLY,
   sync: NO_SWITCH,
   "new-skill": {
     not: "starts a chat that writes a skill, which the agent does in any chat",

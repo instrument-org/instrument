@@ -19,6 +19,10 @@ export interface PreferencesState {
     mayOfferFeedback: PersonChoice;
     mayShareActions: PersonChoice;
     programsWithoutSandbox: PersonChoice;
+    /** The person's languages, for `Accept-Language`. */
+    acceptLanguage?: string;
+    /** The country of the computer's region setting, where it names one and chats may be told. */
+    systemCountry?: string;
   };
 }
 
@@ -29,8 +33,12 @@ export interface PreferencesState {
 export function preferencesStateOf(
   preferences: PreferenceReads,
 ): PreferencesState {
+  const acceptLanguage = preferences.acceptLanguage?.();
+  const systemCountry = preferences.systemCountry?.();
   return {
     preferences: {
+      ...(acceptLanguage === undefined ? {} : { acceptLanguage }),
+      ...(systemCountry === undefined ? {} : { systemCountry }),
       features: {
         guides: preferences.isFeatureOn?.("guides") === true,
         other_computers: preferences.isFeatureOn?.("other_computers") === true,
@@ -51,10 +59,12 @@ export function preferencesReads(state: {
 }): Required<Omit<PreferenceReads, "appSettings">> {
   const now = () => state.current().preferences;
   return {
+    acceptLanguage: () => now().acceptLanguage,
     isFeatureOn: (feature) => now().features[feature],
     mayKeepHistory: () => now().mayKeepHistory,
     mayOfferFeedback: () => now().mayOfferFeedback,
     mayShareActions: () => now().mayShareActions,
     programsWithoutSandbox: () => now().programsWithoutSandbox,
+    systemCountry: () => now().systemCountry,
   };
 }

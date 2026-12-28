@@ -9,6 +9,10 @@ vi.mock("@/electron-main/lib/mac-icon-style", () => ({
   macIconStyle: () => mocks.style,
 }));
 
+vi.mock("@/electron-main/lib/system-country", () => ({
+  systemCountry: () => "DE",
+}));
+
 const { publisher } = await import("@/electron-main/rpc/publisher");
 const { appListsState } = await import("./app-lists");
 
@@ -27,7 +31,7 @@ it("tells a new style of Mac apps' icons only once the icons of the last are dro
   stop();
 
   expect(pushed).toEqual([
-    { appLists: { macIconStyle: "Light", use: { notes: 2 } } },
-    { appLists: { macIconStyle: "Dark", use: { notes: 2 } } },
+    { appLists: { country: "DE", macIconStyle: "Light", use: { notes: 2 } } },
+    { appLists: { country: "DE", macIconStyle: "Dark", use: { notes: 2 } } },
   ]);
 });

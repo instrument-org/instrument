@@ -9,6 +9,51 @@
   "interfaces": [],
   "home": "https://www.audible.com",
   "signIn": "https://www.audible.com/library/titles",
+  "addresses": [
+    "https://www.audible.com.au",
+    "https://www.audible.com.br",
+    "https://www.audible.ca",
+    "https://www.audible.de",
+    "https://www.audible.es",
+    "https://www.audible.fr",
+    "https://www.audible.co.uk",
+    "https://www.audible.in",
+    "https://www.audible.it",
+    "https://www.audible.co.jp"
+  ],
+  "countries": {
+    "AU": {
+      "home": "https://www.audible.com.au",
+      "signIn": "https://www.audible.com.au/library/titles"
+    },
+    "BR": {
+      "home": "https://www.audible.com.br"
+    },
+    "CA": {
+      "home": "https://www.audible.ca"
+    },
+    "DE": {
+      "home": "https://www.audible.de"
+    },
+    "ES": {
+      "home": "https://www.audible.es"
+    },
+    "FR": {
+      "home": "https://www.audible.fr"
+    },
+    "GB": {
+      "home": "https://www.audible.co.uk"
+    },
+    "IN": {
+      "home": "https://www.audible.in"
+    },
+    "IT": {
+      "home": "https://www.audible.it"
+    },
+    "JP": {
+      "home": "https://www.audible.co.jp"
+    }
+  },
   "category": "entertainment",
   "tier": "listed",
   "rank": 189,

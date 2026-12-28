@@ -112,6 +112,11 @@ export const AGENT_SETTINGS = {
     detail: `Chats see what the user just did in ${APP_NAME}.`,
     title: "Share recent activity with chats",
   },
+  "share-region": {
+    changeable: false,
+    detail: "Chats are told the country the user's computer is set to.",
+    title: "Share your region with chats",
+  },
   "send-error-reports": {
     changeable: false,
     detail: "Crash and error reports are sent without asking. Chats never are.",

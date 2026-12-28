@@ -17,5 +17,72 @@
     "Which of my listings have sold?",
     "Where are my recent purchases?"
   ],
-  "signIn": "https://signin.ebay.com/"
+  "signIn": "https://signin.ebay.com/",
+  "addresses": [
+    "https://www.ebay.at",
+    "https://www.ebay.com.au",
+    "https://www.ebay.ca",
+    "https://www.ebay.ch",
+    "https://www.ebay.de",
+    "https://www.ebay.es",
+    "https://www.ebay.fr",
+    "https://www.ebay.co.uk",
+    "https://www.ebay.com.hk",
+    "https://www.ebay.ie",
+    "https://www.ebay.it",
+    "https://www.ebay.nl",
+    "https://www.ebay.pl",
+    "https://www.ebay.com.sg"
+  ],
+  "countries": {
+    "AT": {
+      "home": "https://www.ebay.at"
+    },
+    "AU": {
+      "home": "https://www.ebay.com.au",
+      "signIn": "https://signin.ebay.com.au/"
+    },
+    "CA": {
+      "home": "https://www.ebay.ca",
+      "signIn": "https://signin.ebay.ca/"
+    },
+    "CH": {
+      "home": "https://www.ebay.ch"
+    },
+    "DE": {
+      "home": "https://www.ebay.de"
+    },
+    "ES": {
+      "home": "https://www.ebay.es",
+      "signIn": "https://signin.ebay.es/"
+    },
+    "FR": {
+      "home": "https://www.ebay.fr",
+      "signIn": "https://signin.ebay.fr/"
+    },
+    "GB": {
+      "home": "https://www.ebay.co.uk",
+      "signIn": "https://signin.ebay.co.uk/"
+    },
+    "HK": {
+      "home": "https://www.ebay.com.hk"
+    },
+    "IE": {
+      "home": "https://www.ebay.ie",
+      "signIn": "https://signin.ebay.ie/"
+    },
+    "IT": {
+      "home": "https://www.ebay.it",
+      "signIn": "https://signin.ebay.it/"
+    },
+    "NL": {
+      "home": "https://www.ebay.nl"
+    },
+    "PL": {
+      "home": "https://www.ebay.pl"
+    },
+    "SG": {
+      "home": "https://www.ebay.com.sg"
+    }
+  }
 }

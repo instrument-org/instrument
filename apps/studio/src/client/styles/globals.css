@@ -2811,6 +2811,64 @@ code[data-stream-frame=""] {
   }
 }
 
+/* A question card's choices beside the detail of the one on show, which share
+   one shade. Opaque, so a table's held first column covers what scrolls under
+   it, and mixed from the box's own fill (`chat-box`). */
+.question-beside {
+  --question-shade: color-mix(in oklab, var(--foreground) 5%, #ffffff);
+}
+
+.dark .question-beside {
+  --question-shade: color-mix(
+    in oklab,
+    var(--foreground) 10%,
+    var(--background)
+  );
+}
+
+/* A table in that detail is small: rules between its rows alone, and none of
+   its own controls, whose place over the header would stand empty. Quick Look
+   draws it whole, with them. */
+.question-detail {
+  --markdown-surface: var(--question-shade);
+
+  & .markdown-table-row {
+    margin-block: 0;
+  }
+
+  & .markdown-table-row:not(:first-child) {
+    margin-top: 0.75rem;
+  }
+
+  & .markdown-table-toolbar,
+  & .markdown-table-row-copy {
+    display: none;
+  }
+
+  & .markdown-table-frame > table:not([data-stack="options"]) {
+    --table-head-tint: transparent;
+
+    border: 0;
+    border-radius: 0;
+    font-size: 0.78125rem;
+    line-height: 1.125rem;
+
+    & :is(th, td) {
+      padding: 0.1875rem 0.75rem 0.1875rem 0;
+      border-right: 0;
+    }
+
+    & :is(th, td):last-child {
+      padding-inline-end: 0;
+    }
+  }
+
+  /* Its cells are smaller than the ones its fit was estimated from. */
+  & .markdown-table-frame > table[data-narrow="scroll"] {
+    min-width: 100%;
+  }
+}
+
 @layer components {
   /* The app's colors for a Mermaid diagram (`MermaidDiagram`), which pele
    * draws from these variables, so a theme change recolors a drawn diagram

@@ -175,6 +175,7 @@ vi.mock("@/client/rpc/client", async () => {
           },
         },
         syncRasterBudget: done,
+        syncWindowInView: done,
       },
     }),
   };

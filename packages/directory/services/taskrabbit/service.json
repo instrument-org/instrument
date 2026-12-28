@@ -9,6 +9,45 @@
   "interfaces": [],
   "home": "https://www.taskrabbit.com/dashboard",
   "signIn": "https://www.taskrabbit.com/login",
+  "addresses": [
+    "https://www.taskrabbit.ca",
+    "https://www.taskrabbit.de",
+    "https://www.taskrabbit.es",
+    "https://www.taskrabbit.fr",
+    "https://www.taskrabbit.co.uk",
+    "https://www.taskrabbit.it",
+    "https://www.taskrabbit.pt"
+  ],
+  "countries": {
+    "CA": {
+      "home": "https://www.taskrabbit.ca",
+      "signIn": "https://www.taskrabbit.ca/login"
+    },
+    "DE": {
+      "home": "https://www.taskrabbit.de",
+      "signIn": "https://www.taskrabbit.de/login"
+    },
+    "ES": {
+      "home": "https://www.taskrabbit.es",
+      "signIn": "https://www.taskrabbit.es/login"
+    },
+    "FR": {
+      "home": "https://www.taskrabbit.fr",
+      "signIn": "https://www.taskrabbit.fr/login"
+    },
+    "GB": {
+      "home": "https://www.taskrabbit.co.uk",
+      "signIn": "https://www.taskrabbit.co.uk/login"
+    },
+    "IT": {
+      "home": "https://www.taskrabbit.it",
+      "signIn": "https://www.taskrabbit.it/login"
+    },
+    "PT": {
+      "home": "https://www.taskrabbit.pt",
+      "signIn": "https://www.taskrabbit.pt/login"
+    }
+  },
   "category": "life",
   "tier": "listed",
   "examples": [

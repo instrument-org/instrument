@@ -2,6 +2,7 @@ import { type AppListsState } from "@instrument-org/workspace/workspace-host-pro
 
 import { appUse } from "@/electron-main/lib/app-use";
 import { macIconStyle } from "@/electron-main/lib/mac-icon-style";
+import { systemCountry } from "@/electron-main/lib/system-country";
 import { publisher } from "@/electron-main/rpc/publisher";
 
 import { readOnChange } from "./read-on-change";
@@ -12,6 +13,22 @@ import { readOnChange } from "./read-on-change";
  * names it is never answered with one of those.
  */
 let style: string | undefined;
+
+/**
+ * The country the directory's services are listed for, read once as main's
+ * own copy of the directory is (`startAppCatalog`), so the two list the same
+ * sites.
+ */
+let country: string | undefined;
+let isCountryRead = false;
+
+function directoryCountry(): string | undefined {
+  if (!isCountryRead) {
+    country = systemCountry();
+    isCountryRead = true;
+  }
+  return country;
+}
 
 /** What main has that a list of apps is made with, as the host reads it. */
 export const appListsState = readOnChange<AppListsState>({
@@ -31,8 +48,10 @@ export const appListsState = readOnChange<AppListsState>({
   },
   read: () => {
     style ??= macIconStyle();
+    const listedFor = directoryCountry();
     return {
       appLists: {
+        ...(listedFor === undefined ? {} : { country: listedFor }),
         ...(style === undefined ? {} : { macIconStyle: style }),
         use: appUse(),
       },

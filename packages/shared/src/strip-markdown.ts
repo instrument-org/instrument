@@ -3,10 +3,19 @@
 // parser: it drops the common inline and block markers that would otherwise
 // show up as literal symbols, and accepts imperfect output on exotic input.
 export function stripMarkdown(markdown: string): string {
-  // Fenced code blocks: drop the fence lines, keep the code between them.
-  const unfenced = markdown.replaceAll(/^\s*(?:```|~~~)[^\n]*$/gm, "");
+  // Fenced code blocks: drop the fence lines, keep the code between them as
+  // it is.
+  const blocks: string[] = [];
+  const unfenced = markdown
+    .replaceAll(
+      FENCED,
+      (_block, _fence: string, code: string) =>
+        `\uE002${(blocks.push(code.replace(/\n$/, "")) - 1).toString()}\uE003`,
+    )
+    // A fence nothing closes, as in a reply still being written.
+    .replaceAll(/^\s*(?:```|~~~)[^\n]*$/gm, "");
 
-  return keepingLiterals(unfenced, (words) => {
+  const stripped = keepingLiterals(unfenced, (words) => {
     // Images: drop them; their alt text rarely reads well inline.
     let text = words.replaceAll(IMAGE, "");
 
@@ -28,7 +37,13 @@ export function stripMarkdown(markdown: string): string {
 
     return stripLinksAndEmphasis(text);
   });
+  return stripped.replaceAll(
+    /\uE002(\d+)\uE003/g,
+    (whole, index: string) => blocks[Number(index)] ?? whole,
+  );
 }
+
+const FENCED = /^[ \t]*(`{3,}|~{3,})[^\n]*\n((?:[^\n]*\n)*?)[ \t]*\1[ \t]*$/gm;
 
 /** One run of words, such as a table cell, with its inline marks taken off and an image read as its alt text. */
 export function stripInlineMarkdown(markdown: string): string {
@@ -57,18 +72,22 @@ const ENTITIES: Record<string, string> = {
 function stripLinksAndEmphasis(markdown: string): string {
   // Links: keep the visible text, drop the target.
   let text = markdown.replaceAll(LINK, "$1");
+  // One whose target the text was cut in the middle of.
+  text = text.replace(/\[([^[\]]*)\]\([^()\s]*$/, "$1");
   text = text.replaceAll(/<(https?:\/\/[^\s<>]+)>/g, "$1");
 
+  // Each mark looks only so far for the one that closes it: a long text of
+  // marks nothing closes would otherwise take seconds.
   // Bold and strikethrough can run over a line break, though not a blank line.
   text = text.replaceAll(
-    /(\*\*|~~)(?![\s*~])((?:.|\n(?!\s*\n))+?)(?<![\s*~])\1(?![*~])/g,
+    /(\*\*|~~)(?![\s*~])((?:.|\n(?!\s*\n)){1,1000}?)(?<![\s*~])\1(?![*~])/g,
     "$2",
   );
   // Emphasis and strikethrough. Run the asterisk/tilde pass twice for nesting.
-  text = text.replaceAll(/(\*{1,3}|~~)(?!\s)(.+?)(?<!\s[*~]*)\1/g, "$2");
-  text = text.replaceAll(/(\*{1,3}|~~)(?!\s)(.+?)(?<!\s[*~]*)\1/g, "$2");
+  text = text.replaceAll(/(\*{1,3}|~~)(?!\s)(.{1,1000}?)(?<!\s[*~]*)\1/g, "$2");
+  text = text.replaceAll(/(\*{1,3}|~~)(?!\s)(.{1,1000}?)(?<!\s[*~]*)\1/g, "$2");
   // Underscores only when not inside a word, to spare snake_case identifiers.
-  text = text.replaceAll(/\b(_{1,3})(?!\s)(.+?)(?<!\s)\1\b/g, "$2");
+  text = text.replaceAll(/\b(_{1,3})(?!\s)(.{1,1000}?)(?<!\s)\1\b/g, "$2");
 
   return text.replaceAll(
     /&(amp|lt|gt|quot|apos|#39|nbsp);/g,
@@ -76,13 +95,13 @@ function stripLinksAndEmphasis(markdown: string): string {
   );
 }
 
-// A mark written with a backslash to stand for itself, or a run of inline code.
-// Only the marks stripped here, since a Windows path has backslashes too.
+// A Windows path, whose backslashes are its own (`C:\_work`), a mark written
+// with a backslash to stand for itself, or a run of inline code.
 const LITERAL =
-  /\\([*_~`#[\]|]|\$(?=\d))|(?<!`)(`+)(?!`)((?:[^\n]|\n(?!\s*\n))+?)(?<!`)\2(?!`)/g;
+  /(?<![\w\\])(?:[A-Za-z]:\\|\\\\(?=\w))[^\s*`|<>"\]]*|\\([*_~`#[\]|]|\$(?=\d))|(?<!`)(`+)(?!`)((?:[^\n]|\n(?!\s*\n)){1,1000}?)(?<!`)\2(?!`)/g;
 
 /**
- * Runs `strip` with escaped marks and inline code out of its reach, since
+ * Runs `strip` with paths, escaped marks and inline code out of its reach, since
  * what looks like a mark in code (`*.ts`, `__init__.py`) is part of the code.
  * Each stands as its index between two private-use characters meanwhile.
  */

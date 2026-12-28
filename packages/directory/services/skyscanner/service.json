@@ -9,6 +9,145 @@
   "interfaces": [],
   "home": "https://www.skyscanner.com",
   "signIn": "https://www.skyscanner.com/profile",
+  "addresses": [
+    "https://www.skyscanner.ae",
+    "https://www.skyscanner.at",
+    "https://www.skyscanner.com.au",
+    "https://www.skyscanner.com.br",
+    "https://www.skyscanner.ca",
+    "https://www.skyscanner.ch",
+    "https://www.skyscanner.cz",
+    "https://www.skyscanner.de",
+    "https://www.skyscanner.dk",
+    "https://www.skyscanner.es",
+    "https://www.skyscanner.fi",
+    "https://www.skyscanner.fr",
+    "https://www.skyscanner.com.hk",
+    "https://www.skyscanner.ie",
+    "https://www.skyscanner.co.in",
+    "https://www.skyscanner.it",
+    "https://www.skyscanner.jp",
+    "https://www.skyscanner.co.kr",
+    "https://www.skyscanner.nl",
+    "https://www.skyscanner.no",
+    "https://www.skyscanner.co.nz",
+    "https://www.skyscanner.pl",
+    "https://www.skyscanner.pt",
+    "https://www.skyscanner.se",
+    "https://www.skyscanner.com.sg",
+    "https://www.skyscanner.com.tr",
+    "https://www.skyscanner.co.za"
+  ],
+  "countries": {
+    "AE": {
+      "home": "https://www.skyscanner.ae",
+      "signIn": "https://www.skyscanner.ae/profile"
+    },
+    "AT": {
+      "home": "https://www.skyscanner.at",
+      "signIn": "https://www.skyscanner.at/profile"
+    },
+    "AU": {
+      "home": "https://www.skyscanner.com.au",
+      "signIn": "https://www.skyscanner.com.au/profile"
+    },
+    "BR": {
+      "home": "https://www.skyscanner.com.br",
+      "signIn": "https://www.skyscanner.com.br/profile"
+    },
+    "CA": {
+      "home": "https://www.skyscanner.ca",
+      "signIn": "https://www.skyscanner.ca/profile"
+    },
+    "CH": {
+      "home": "https://www.skyscanner.ch",
+      "signIn": "https://www.skyscanner.ch/profile"
+    },
+    "CZ": {
+      "home": "https://www.skyscanner.cz",
+      "signIn": "https://www.skyscanner.cz/profile"
+    },
+    "DE": {
+      "home": "https://www.skyscanner.de",
+      "signIn": "https://www.skyscanner.de/profile"
+    },
+    "DK": {
+      "home": "https://www.skyscanner.dk",
+      "signIn": "https://www.skyscanner.dk/profile"
+    },
+    "ES": {
+      "home": "https://www.skyscanner.es",
+      "signIn": "https://www.skyscanner.es/profile"
+    },
+    "FI": {
+      "home": "https://www.skyscanner.fi",
+      "signIn": "https://www.skyscanner.fi/profile"
+    },
+    "FR": {
+      "home": "https://www.skyscanner.fr",
+      "signIn": "https://www.skyscanner.fr/profile"
+    },
+    "HK": {
+      "home": "https://www.skyscanner.com.hk",
+      "signIn": "https://www.skyscanner.com.hk/profile"
+    },
+    "IE": {
+      "home": "https://www.skyscanner.ie",
+      "signIn": "https://www.skyscanner.ie/profile"
+    },
+    "IN": {
+      "home": "https://www.skyscanner.co.in",
+      "signIn": "https://www.skyscanner.co.in/profile"
+    },
+    "IT": {
+      "home": "https://www.skyscanner.it",
+      "signIn": "https://www.skyscanner.it/profile"
+    },
+    "JP": {
+      "home": "https://www.skyscanner.jp",
+      "signIn": "https://www.skyscanner.jp/profile"
+    },
+    "KR": {
+      "home": "https://www.skyscanner.co.kr",
+      "signIn": "https://www.skyscanner.co.kr/profile"
+    },
+    "NL": {
+      "home": "https://www.skyscanner.nl",
+      "signIn": "https://www.skyscanner.nl/profile"
+    },
+    "NO": {
+      "home": "https://www.skyscanner.no",
+      "signIn": "https://www.skyscanner.no/profile"
+    },
+    "NZ": {
+      "home": "https://www.skyscanner.co.nz",
+      "signIn": "https://www.skyscanner.co.nz/profile"
+    },
+    "PL": {
+      "home": "https://www.skyscanner.pl",
+      "signIn": "https://www.skyscanner.pl/profile"
+    },
+    "PT": {
+      "home": "https://www.skyscanner.pt",
+      "signIn": "https://www.skyscanner.pt/profile"
+    },
+    "SE": {
+      "home": "https://www.skyscanner.se",
+      "signIn": "https://www.skyscanner.se/profile"
+    },
+    "SG": {
+      "home": "https://www.skyscanner.com.sg",
+      "signIn": "https://www.skyscanner.com.sg/profile"
+    },
+    "TR": {
+      "home": "https://www.skyscanner.com.tr",
+      "signIn": "https://www.skyscanner.com.tr/profile"
+    },
+    "ZA": {
+      "home": "https://www.skyscanner.co.za",
+      "signIn": "https://www.skyscanner.co.za/profile"
+    }
+  },
   "category": "travel",
   "tier": "listed",
   "examples": [

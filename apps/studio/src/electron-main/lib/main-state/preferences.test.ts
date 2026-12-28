@@ -20,6 +20,23 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
 vi.mock("@/electron-main/lib/agent-settings", () => ({
   agentSettings: { list: vi.fn(), set: vi.fn() },
 }));
+const system = vi.hoisted(() => ({
+  country: "DE",
+  languages: "de-DE,de;q=0.9",
+}));
+vi.mock("@/electron-main/lib/system-country", () => ({
+  systemCountry: () => system.country,
+}));
+vi.mock("@/electron-main/lib/user-agent", () => ({
+  preferredAcceptLanguage: () => system.languages,
+}));
+const mayChange = vi.hoisted(() => new Set<() => void>());
+vi.mock("./system-settings", () => ({
+  whenSystemSettingsMayChange: (read: () => void) => {
+    mayChange.add(read);
+    return () => mayChange.delete(read);
+  },
+}));
 // The computer's preferences in a folder here, in place of the app's data
 // folder.
 vi.mock("electron-store", async (importOriginal) => {
@@ -71,6 +88,26 @@ describe("main's state of the settings and flags, as the host reads it", () => {
     ]);
   });
 
+  it("tells the computer's country, as it is now, only while the person shares it with chats", () => {
+    const pushed: unknown[] = [];
+    const stop = preferencesState.changes(({ preferences }) => {
+      pushed.push([preferences?.systemCountry, preferences?.acceptLanguage]);
+    });
+
+    system.country = "FR";
+    system.languages = "fr-FR";
+    for (const read of mayChange) {
+      read();
+    }
+    getWorkspacePreferences().set("shareRegionWithChats", false);
+    stop();
+
+    expect(pushed).toEqual([
+      ["FR", "fr-FR"],
+      [undefined, "fr-FR"],
+    ]);
+  });
+
   it("tells the switches of a file it can't read as not read, until each is set", async () => {
     flushStoreWrites();
     const appData = path.join(dir, "app-data");
@@ -90,6 +127,7 @@ describe("main's state of the settings and flags, as the host reads it", () => {
       mayShareActions: "not read",
       programsWithoutSandbox: "not read",
     });
+    expect(now().systemCountry).toBeUndefined();
 
     expect([stores.keepsHistory(), stores.isHistoryOff()]).toEqual([
       false,

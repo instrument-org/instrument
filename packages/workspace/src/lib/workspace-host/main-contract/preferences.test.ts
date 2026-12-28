@@ -66,9 +66,12 @@ describe("the person's settings and flags the host reaches through main", () => 
     const flags = new Set<string>(["guides"]);
     let keepsHistory = false;
     let withoutSandbox = false;
+    let country: string | undefined = "DE";
     const main = standInMain({
       preferences: {
         ...PERSON_NOT_READ,
+        acceptLanguage: () => "de-DE,de;q=0.9",
+        systemCountry: () => country,
         isFeatureOn: (feature) => flags.has(feature),
         mayKeepHistory: () => keepsHistory,
         programsWithoutSandbox: () => withoutSandbox,
@@ -80,15 +83,19 @@ describe("the person's settings and flags the host reaches through main", () => 
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.preferences.mayKeepHistory()).toBe(false);
     expect(host.preferences.programsWithoutSandbox?.()).toBe(false);
+    expect(host.preferences.systemCountry?.()).toBe("DE");
+    expect(host.preferences.acceptLanguage?.()).toBe("de-DE,de;q=0.9");
 
     flags.add("other_computers");
     keepsHistory = true;
     withoutSandbox = true;
+    country = undefined;
     state.update(preferencesStateOf(main.preferences));
 
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(true);
     expect(host.preferences.mayKeepHistory()).toBe(true);
     expect(host.preferences.programsWithoutSandbox?.()).toBe(true);
+    expect(host.preferences.systemCountry?.()).toBeUndefined();
   });
 
   it("answers a choice main leaves out as not read", () => {

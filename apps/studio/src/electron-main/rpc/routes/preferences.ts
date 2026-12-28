@@ -265,6 +265,13 @@ const setShareActionsWithChats = base
     getWorkspacePreferences().set("shareActionsWithChats", input.enabled);
   });
 
+/** Whether chats are told the country the computer is set to. */
+const setShareRegionWithChats = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getWorkspacePreferences().set("shareRegionWithChats", input.enabled);
+  });
+
 const setDeveloperMode = base
   .input(z.object({ enabled: z.boolean() }))
   .handler(({ input }) => {
@@ -438,6 +445,7 @@ export const preferences = {
   setReleaseChannel,
   setKeepHistory,
   setShareActionsWithChats,
+  setShareRegionWithChats,
   setShowBookmarksBar,
   setSearchEngine,
   setSuggestApps,

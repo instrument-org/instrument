@@ -9,6 +9,15 @@
   "interfaces": [],
   "home": "https://www.llbean.com",
   "signIn": "https://www.llbean.com/webapp/wcs/stores/servlet/LogonForm?storeId=1&catalogId=1&langId=-1&nav=gn-hp",
+  "addresses": ["https://www.llbean.ca", "https://www.llbean.co.jp"],
+  "countries": {
+    "CA": {
+      "home": "https://www.llbean.ca"
+    },
+    "JP": {
+      "home": "https://www.llbean.co.jp"
+    }
+  },
   "category": "shopping",
   "aliases": ["llbean", "ll bean"],
   "tier": "listed",

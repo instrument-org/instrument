@@ -164,11 +164,11 @@ export async function addCardIfDue(
 export function startRatingCards({
   preferences,
 }: {
-  preferences: Pick<PreferenceReads, "mayOfferFeedback">;
+  preferences: Pick<PreferenceReads, "mayAskForRating">;
 }): void {
   void (async () => {
     for await (const settle of publisher.subscribe("chat.settled")) {
-      if (settle.by !== undefined || preferences.mayOfferFeedback() !== true) {
+      if (settle.by !== undefined || !preferences.mayAskForRating()) {
         continue;
       }
       try {

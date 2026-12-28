@@ -129,16 +129,17 @@ function isSettled(draft: Draft) {
  * A card of one to four questions, drawn from nothing but what it asks and
  * how it was answered, so it can be drawn without a session behind it.
  *
- * While `open`, it shows one question at a time under a header with the
- * question and where it is among several ("2 of 4") with a way back and
- * forward. A click on a choice of a question of one answer is that answer:
- * the card moves on to the next question still waiting, or sends once none
- * is. A question of several answers counts its picks and moves on with its
- * button. Every question has a row for the person's own words, Skip, which
- * drops whatever was picked or typed there, and the button, which waits until
- * the question has an answer: Next while another question still waits, Send
- * once none does. A question whose choices carry `detail` shows it beside the choices
- * at every width, for the choice the keyboard is on or the pointer rests on.
+ * While `open`, it shows one question at a time, as tall as that question
+ * needs, with where it is among several ("2 of 4") and a way back and forward
+ * beside the buttons under it. A click on a choice of a question of one answer
+ * is that answer: the card moves on to the next question still waiting, or
+ * sends once none is. A question of several answers counts its picks and moves
+ * on with its button. Every question has a row for the person's own words,
+ * Skip, which drops whatever was picked or typed there, and the button, which
+ * waits until the question has an answer: Next while another question still
+ * waits, Send once none does. A question whose choices carry `detail` shows it
+ * beside the choices at every width, for the choice the keyboard is on or the
+ * pointer rests on.
  *
  * `ended` is a card nothing is listening to any more; `closed` is one that
  * was answered or failed, `inReply` one the person answered by writing in
@@ -357,116 +358,74 @@ export function QuestionCard({
       ref={cardRef}
     >
       <ChatBoxHead
-        end={
-          isSeveral ? (
-            <span className="-my-0.5 flex items-center gap-0.5">
-              <Button
-                aria-label="Previous question"
-                className="size-6"
-                disabled={step === 0}
-                onClick={() => {
-                  setStep((at) => Math.max(0, at - 1));
-                }}
-                size="icon"
-                variant="ghost-muted"
-              >
-                <CaretLeftIcon className="size-3.5" />
-              </Button>
-              <span>
-                {`${String(step + 1)} of ${String(questions.length)}`}
-              </span>
-              <Button
-                aria-label="Next question"
-                className="size-6"
-                disabled={step === questions.length - 1}
-                onClick={() => {
-                  setStep((at) => Math.min(questions.length - 1, at + 1));
-                }}
-                size="icon"
-                variant="ghost-muted"
-              >
-                <CaretRightIcon className="size-3.5" />
-              </Button>
-            </span>
-          ) : undefined
-        }
+        end={place}
         icon={<QuestionIcon />}
-        title={
-          isSeveral ? (
-            // Every question's words laid out in the one cell, so the header
-            // keeps the height of the longest as the person moves between them.
-            <div className="grid">
-              {questions.map((each, index) => (
-                <p
-                  aria-hidden={index !== step}
-                  className={cn(
-                    "col-start-1 row-start-1",
-                    index !== step && "invisible",
-                  )}
-                  key={index}
-                >
-                  {each.question}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <p>{question?.question}</p>
-          )
-        }
+        title={<p>{question?.question}</p>}
       />
 
       {/* From the card's own edge, so each choice's number stands under the
           icon and its words under the title. */}
       <ChatBoxBody className="mt-2.5 ml-0 short:mt-1">
-        {isSeveral ? (
-          // Every step is laid out in the one cell and all but the current
-          // one hidden, so the card keeps the height of its tallest step
-          // rather than resizing as the person moves between them.
-          <div className="grid">
-            {questions.map((each, index) => (
-              <div
-                className={cn(
-                  "col-start-1 row-start-1",
-                  index !== step && "invisible",
-                )}
-                inert={index !== step}
-                key={index}
-              >
-                <QuestionStep
-                  dictation={index === ownAt ? ownDictation : undefined}
-                  draft={draftAt(index)}
-                  onOwn={(own) => {
-                    typeOwnAt(index, own);
-                  }}
-                  onPick={pick}
-                  onSubmitOwn={submitOwn}
-                  question={each}
-                />
-              </div>
-            ))}
+        {/* Every step stays mounted, so going back to one finds it as it was
+            left, and only the one on show takes any room. */}
+        {questions.map((each, index) => (
+          <div hidden={index !== step} inert={index !== step} key={index}>
+            <QuestionStep
+              dictation={index === ownAt ? ownDictation : undefined}
+              draft={draftAt(index)}
+              onOwn={(own) => {
+                typeOwnAt(index, own);
+              }}
+              onPick={pick}
+              onSubmitOwn={submitOwn}
+              question={each}
+            />
           </div>
-        ) : question ? (
-          <QuestionStep
-            dictation={ownDictation}
-            draft={current}
-            onOwn={(own) => {
-              typeOwnAt(step, own);
-            }}
-            onPick={pick}
-            onSubmitOwn={submitOwn}
-            question={question}
-          />
-        ) : null}
+        ))}
       </ChatBoxBody>
 
       <ChatBoxActions
         className="short:mt-1"
         start={
-          <span className="text-xs text-faint-foreground tabular-nums">
-            {question?.multiSelect && pickedCount > 0
-              ? `${String(pickedCount)} picked`
-              : (place ?? "")}
-          </span>
+          <div className="flex items-center gap-1.5 text-xs text-faint-foreground tabular-nums">
+            {/* Down here because the card grows upward from the reply box:
+                the arrows stay under the pointer as questions of different
+                heights go by. */}
+            {isSeveral ? (
+              <span className="-ml-1.5 flex items-center gap-0.5">
+                <Button
+                  aria-label="Previous question"
+                  className="size-6"
+                  disabled={step === 0}
+                  onClick={() => {
+                    setStep((at) => Math.max(0, at - 1));
+                  }}
+                  size="icon"
+                  variant="ghost-muted"
+                >
+                  <CaretLeftIcon className="size-3.5" />
+                </Button>
+                <span>
+                  {`${String(step + 1)} of ${String(questions.length)}`}
+                </span>
+                <Button
+                  aria-label="Next question"
+                  className="size-6"
+                  disabled={step === questions.length - 1}
+                  onClick={() => {
+                    setStep((at) => Math.min(questions.length - 1, at + 1));
+                  }}
+                  size="icon"
+                  variant="ghost-muted"
+                >
+                  <CaretRightIcon className="size-3.5" />
+                </Button>
+              </span>
+            ) : null}
+            {question?.multiSelect && pickedCount > 0 ? (
+              <span>{`${String(pickedCount)} picked`}</span>
+            ) : null}
+          </div>
         }
       >
         <Button

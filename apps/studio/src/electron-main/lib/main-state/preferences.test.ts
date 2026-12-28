@@ -20,6 +20,10 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
 vi.mock("@/electron-main/lib/agent-settings", () => ({
   agentSettings: { list: vi.fn(), set: vi.fn() },
 }));
+// The rule for asking how the app is doing, which reads the notices and sends reports.
+vi.mock("@/electron-main/lib/feedback-question", () => ({
+  mayAskForFeedback: () => true,
+}));
 const system = vi.hoisted(() => ({
   country: "DE",
   languages: "de-DE,de;q=0.9",

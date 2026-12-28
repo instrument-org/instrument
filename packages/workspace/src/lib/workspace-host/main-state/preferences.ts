@@ -15,6 +15,7 @@ export interface PreferencesState {
     features: Record<Feature, boolean>;
     /** Whether main has the app's settings (`appSettings`), which the host then reaches through main. */
     hasAppSettings: boolean;
+    mayAskForRating: boolean;
     mayKeepHistory: PersonChoice;
     mayOfferFeedback: PersonChoice;
     mayShareActions: PersonChoice;
@@ -44,6 +45,7 @@ export function preferencesStateOf(
         other_computers: preferences.isFeatureOn?.("other_computers") === true,
       },
       hasAppSettings: preferences.appSettings !== undefined,
+      mayAskForRating: preferences.mayAskForRating(),
       mayKeepHistory: preferences.mayKeepHistory(),
       mayOfferFeedback: preferences.mayOfferFeedback(),
       mayShareActions: preferences.mayShareActions(),
@@ -61,6 +63,7 @@ export function preferencesReads(state: {
   return {
     acceptLanguage: () => now().acceptLanguage,
     isFeatureOn: (feature) => now().features[feature],
+    mayAskForRating: () => now().mayAskForRating,
     mayKeepHistory: () => now().mayKeepHistory,
     mayOfferFeedback: () => now().mayOfferFeedback,
     mayShareActions: () => now().mayShareActions,

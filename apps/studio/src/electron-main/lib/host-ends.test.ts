@@ -422,6 +422,7 @@ function startMain() {
         list: () => Promise.resolve([]),
         set: () => Promise.resolve(),
       },
+      mayAskForRating: () => false,
       mayKeepHistory: () => true,
       mayOfferFeedback: () => false,
       mayShareActions: () => false,

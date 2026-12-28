@@ -126,6 +126,24 @@ export const onlyTimedOut = (messages: (string | undefined)[]) =>
   messages.length > 0 &&
   messages.every((message) => TIMED_OUT.test(message ?? ""));
 
+/** What `scripts/docs.ts` printed, less the problems in files with uncommitted
+ * edits the turn did not make: a doc another session has half written. */
+export function docsProblems(
+  printed: string,
+  edited: string[],
+  uncommitted: string[],
+) {
+  const others = uncommitted.filter((file) => !edited.includes(file));
+  return printed
+    .split("\n")
+    .filter(
+      (line) =>
+        line &&
+        !/^\d+ problem\(s\) in docs\/\.$/.test(line) &&
+        !others.some((file) => line.startsWith(`${file}: `)),
+    );
+}
+
 const opening = (message: string | undefined) =>
   (message ?? "").trim().split("\n").slice(0, 6).join("\n    ");
 
@@ -249,7 +267,15 @@ if (import.meta.main) {
       encoding: "utf8",
     });
     if (docs.status !== 0) {
-      problems.push(`docs/: ${(docs.stderr + docs.stdout).trim()}`);
+      const uncommitted = [
+        ["diff", "--name-only", "HEAD"],
+        ["ls-files", "--others", "--exclude-standard"],
+      ].flatMap((args) =>
+        execFileSync("git", args, { cwd: root, encoding: "utf8" }).split("\n"),
+      );
+      problems.push(
+        ...docsProblems(docs.stderr + docs.stdout, edited, uncommitted),
+      );
     }
   }
 

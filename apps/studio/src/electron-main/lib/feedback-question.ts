@@ -2,7 +2,7 @@ import {
   getNoticesStore,
   type NoticesStore,
 } from "@/electron-main/stores/machine/notices";
-import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
+import { machineChoice } from "@/electron-main/stores/machine/preferences";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   FEEDBACK_FOLLOW_UPS,
@@ -139,17 +139,24 @@ export async function askWhenDue(now = Date.now()): Promise<void> {
 }
 
 /**
+ * Whether the app may ask how it is doing, here or with a chat's rating card:
+ * only in an installed release, while Ask for feedback is on.
+ * FORCE_FEEDBACK_QUESTION=true lets any other run ask on the same schedule, to
+ * work on either card.
+ */
+export function mayAskForFeedback(): boolean {
+  return (
+    (!testSource() || process.env.FORCE_FEEDBACK_QUESTION === "true") &&
+    machineChoice("offerFeedback") === true
+  );
+}
+
+/**
  * Whether the question is up. The What's new card goes first in its place,
  * and once that is closed the question waits for the app to open again.
- * Only an installed release asks; FORCE_FEEDBACK_QUESTION=true lets any other
- * run ask on the same schedule, to work on the card.
  */
 export function isFeedbackQuestionUp(): boolean {
-  if (
-    (testSource() && process.env.FORCE_FEEDBACK_QUESTION !== "true") ||
-    !getMachinePreferences().get("offerFeedback") ||
-    updateCardClosedSinceLaunch()
-  ) {
+  if (!mayAskForFeedback() || updateCardClosedSinceLaunch()) {
     return false;
   }
   return isDue || stateAt(Date.now()).shownOnDay !== undefined;

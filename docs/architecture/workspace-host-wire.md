@@ -171,6 +171,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `models.videoModelURI` | host |
 | `preferences.acceptLanguage` | mirror |
 | `preferences.isFeatureOn` | mirror |
+| `preferences.mayAskForRating` | mirror |
 | `preferences.mayKeepHistory` | mirror |
 | `preferences.mayOfferFeedback` | mirror |
 | `preferences.mayShareActions` | mirror |

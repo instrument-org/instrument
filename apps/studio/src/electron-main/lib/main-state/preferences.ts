@@ -1,4 +1,5 @@
 import { agentSettings } from "@/electron-main/lib/agent-settings";
+import { mayAskForFeedback } from "@/electron-main/lib/feedback-question";
 import { systemCountry } from "@/electron-main/lib/system-country";
 import { preferredAcceptLanguage } from "@/electron-main/lib/user-agent";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -22,6 +23,7 @@ function preferencesNow(): PreferencesState["preferences"] {
     appSettings: agentSettings,
     programsWithoutSandbox: () => machineChoice("runProgramsWithoutSandbox"),
     isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
+    mayAskForRating: mayAskForFeedback,
     mayOfferFeedback: () => machineChoice("offerFeedback"),
     mayShareActions: () => workspaceChoice("shareActionsWithChats"),
     mayKeepHistory: () => workspaceChoice("keepHistory"),

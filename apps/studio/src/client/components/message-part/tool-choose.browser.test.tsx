@@ -31,31 +31,44 @@ const SEVERAL: ChooseQuestion[] = [
   },
 ];
 
-it("shows one step at a time and keeps the card's height as the person moves between them", async () => {
+it("fits the card to the question on show, with the arrows staying where they were", async () => {
+  // Sitting on the reply box, as the card does in a chat, it grows upward.
   const screen = await renderInBrowser(
-    <div style={{ width: 480 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: 600,
+        justifyContent: "flex-end",
+        width: 480,
+      }}
+    >
       <QuestionCard onAnswer={noop} questions={SEVERAL} status="open" />
     </div>,
   );
-  const card = screen.container.firstElementChild;
-  if (!card) {
-    throw new Error("no card rendered");
-  }
-  const heights = [card.getBoundingClientRect().height];
-  for (let at = 1; at < SEVERAL.length; at += 1) {
-    await screen.getByRole("button", { name: "Next question" }).click();
-    heights.push(card.getBoundingClientRect().height);
-  }
+  const next = screen.getByRole("button", { name: "Next question" });
+  const previous = screen.getByRole("button", { name: "Previous question" });
+  const height = () =>
+    screen.container.querySelector(".chat-box")!.getBoundingClientRect().height;
+  const short = height();
+  const nextTop = next.element().getBoundingClientRect().top;
 
-  expect(new Set(heights).size).toBe(1);
+  await screen
+    .getByRole("textbox", { name: "Your own answer" })
+    .fill("One\ntwo\nthree\nfour\nfive\nsix");
+  const typed = height();
+  expect(typed).toBeGreaterThan(short);
+
+  await next.click();
+  expect(next.element().getBoundingClientRect().top).toBe(nextTop);
+  await next.click();
   await expect.element(screen.getByText("Any pets?")).toBeVisible();
-  await expect
-    .element(screen.getByText("What does a good weekend look like?"))
-    .not.toBeVisible();
-  await screen.getByRole("button", { name: "Previous question" }).click();
-  await expect
-    .element(screen.getByText("What does a good weekend look like?"))
-    .toBeVisible();
+  expect(height()).toBeLessThan(short);
+  expect(next.element().getBoundingClientRect().top).toBe(nextTop);
+
+  await previous.click();
+  await previous.click();
+  expect(height()).toBe(typed);
 });
 
 const COMPETITORS: ChooseQuestion = {

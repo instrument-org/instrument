@@ -39,7 +39,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
 vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({ get: () => machine.offerFeedback }),
+  machineChoice: () => machine.offerFeedback,
 }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ warn: vi.fn() }),

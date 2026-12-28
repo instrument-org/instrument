@@ -1,9 +1,11 @@
 import { cn } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
+import { safe } from "@orpc/client";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { type LiftedSide, liftedSideAtom, ridesAsPicture } from "./held-side";
-import { dragAtom, dragPoint, useDragFrame } from "./session";
+import { currentDrag, dragAtom, dragPoint, useDragFrame } from "./session";
 
 /** The box a side's picture is fitted in at the pointer. */
 const PICTURE_PX = { height: 240, width: 300 };
@@ -58,6 +60,46 @@ function Picture({ lifted, picture }: { lifted: LiftedSide; picture: string }) {
   };
   useLayoutEffect(stand);
   useDragFrame(stand);
+
+  // Past the window's edge main shows it, from the first time it goes there.
+  const outside = useRef<{ isOut: boolean; x: number; y: number }>(undefined);
+  useDragFrame(() => {
+    const isOut = currentDrag()?.landing?.kind === "window";
+    const was = outside.current;
+    const point = { x: dragPoint.x, y: dragPoint.y };
+    if (!isOut && !was?.isOut) {
+      return;
+    }
+    outside.current = { isOut, ...point };
+    if (!was) {
+      const { height, left, top, width } = card;
+      void safe(
+        rpcClient.window.startSidePicture.call({
+          card: { height, width, x: left, y: top },
+          hold: { x: pressedAt.x / width, y: pressedAt.y / height },
+          image: picture,
+          point,
+        }),
+      ).then(({ data }) => {
+        setLifted((now) =>
+          now?.held === lifted.held
+            ? { ...now, isCarriedOutside: data === true }
+            : now,
+        );
+      });
+    } else if (was.isOut !== isOut || was.x !== point.x || was.y !== point.y) {
+      void safe(rpcClient.window.noteSidePicture.call(isOut ? { point } : {}));
+    }
+  });
+  // Let go there, the window opening for it has taken the picture by now.
+  useEffect(
+    () => () => {
+      if (outside.current) {
+        void safe(rpcClient.window.endSidePicture.call());
+      }
+    },
+    [],
+  );
 
   const change = useEffectEvent((next: LiftedSide["phase"] | undefined) => {
     setLifted((now) =>

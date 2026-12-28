@@ -215,10 +215,13 @@ function AtPointer({
   // under it goes only the line; this window's own link shows none
   // (`startLinkDrag`), so it rides here as a piece of the window does.
   // A split's side rides as a picture of itself over the split
-  // (`SidePicture`), and as a chip elsewhere, once that picture is taken.
+  // and past the window's edge (`SidePicture`), and as a chip elsewhere,
+  // once that picture is taken.
   const isPicture =
     held.kind === "side" &&
-    (lifted?.phase === "taking" || ridesAsPicture(lifted, landing));
+    (lifted?.phase === "taking" ||
+      ridesAsPicture(lifted, landing) ||
+      (landing?.kind === "window" && lifted?.isCarriedOutside === true));
   const isShown =
     !isPicture &&
     !drag.isOff &&

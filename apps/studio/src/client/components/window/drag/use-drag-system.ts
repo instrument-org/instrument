@@ -81,6 +81,7 @@ import {
   type Carry,
   endFromElsewhere,
   followNative,
+  dragPoint,
   followNativeNowhere,
   followRemote,
   releaseNative,
@@ -397,6 +398,7 @@ function useLander(
         groups.moveToNewWindow(
           groups.make({ fill, isShownHere: false }),
           openGroups,
+          { ...dragPoint },
         );
         return;
       }

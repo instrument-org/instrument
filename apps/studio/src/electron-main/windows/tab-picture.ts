@@ -20,7 +20,7 @@ const GROW_STEP_MS = 8;
 /** The room around the picture for its shadow. */
 const SHADOW_ROOM = 24;
 /**
- * The picture stands centered on the pointer. On Linux it hangs just clear of the
+ * The picture stands centered on the pointer, or held where it was pressed. On Linux it hangs just clear of the
  * point of the pointer: a window of ours under the pointer takes the press's
  * release from the window that took the press, even one that takes no mouse events.
  */
@@ -61,8 +61,19 @@ export interface TabPicture {
  * tab is off its row: its page (`page`, in the window's CSS px), or the whole
  * window for a tab that takes its window along or a whole group. A window of its
  * own, for the length of one drag, that takes neither focus nor the pointer.
+ * One `taken` already is shown as it is, held at the spot in it that was
+ * pressed.
  */
-export function openTabPicture(from: BrowserWindow, page?: Bounds): TabPicture {
+export function openTabPicture(
+  from: BrowserWindow,
+  page?: Bounds,
+  taken?: {
+    /** Where in it the pointer holds it, as parts of its width and height. */
+    hold: Point;
+    /** An address an image can load. */
+    image: string;
+  },
+): TabPicture {
   const { height: fromHeight, width: fromWidth } =
     page ?? from.getContentBounds();
   const scale = Math.min(
@@ -104,7 +115,14 @@ export function openTabPicture(from: BrowserWindow, page?: Bounds): TabPicture {
   const loaded = window
     .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`)
     .catch(() => undefined);
-  const read = pictureOf(from, page).catch(() => null);
+  const read = taken
+    ? Promise.resolve(taken.image)
+    : pictureOf(from, page).catch(() => null);
+  const hold = taken?.hold ?? { x: 0.5, y: 0.5 };
+  const pointerAt = {
+    x: SHADOW_ROOM + (width - SHADOW_ROOM * 2) * hold.x,
+    y: SHADOW_ROOM + (height - SHADOW_ROOM * 2) * hold.y,
+  };
   void read.then((image) =>
     image
       ? loaded.then(() =>
@@ -123,9 +141,9 @@ export function openTabPicture(from: BrowserWindow, page?: Bounds): TabPicture {
       window.setBounds({
         height,
         width,
-        x: Math.round(x - width / 2),
+        x: Math.round(x - pointerAt.x),
         y: Math.round(
-          process.platform === "linux" ? y + BELOW_POINTER_PX : y - height / 2,
+          process.platform === "linux" ? y + BELOW_POINTER_PX : y - pointerAt.y,
         ),
       });
     }

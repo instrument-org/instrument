@@ -16,6 +16,8 @@ export interface LiftedSide {
   /** The side's card where the drag found it, in the window's px. */
   card: Rect;
   held: HeldSide;
+  /** Past the window's edge, main has its picture at the pointer (`startSidePicture`). */
+  isCarriedOutside?: boolean;
   /**
    * - `taking`: its picture is being taken, so it is still in its place.
    * - `lifted`: out of its place, its picture at the pointer.

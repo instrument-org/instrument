@@ -45,6 +45,13 @@ import {
   tabCarryViewOf,
 } from "@/electron-main/windows/tab-carry";
 import {
+  boundsLetGoAt,
+  endSidePicture as endPicture,
+  growSidePictureInto,
+  moveSidePicture,
+  startSidePicture as startPicture,
+} from "@/electron-main/windows/side-picture";
+import {
   GroupTabLandingSchema,
   TabMoveDestinationSchema,
   TabSchema,
@@ -231,17 +238,55 @@ const openNew = base
   .input(
     z
       .object({
+        /** Where something let go past the window's edge opens its window, in the page's px. */
+        at: PointSchema.optional(),
         byAgent: z.boolean().optional(),
         tabs: z.array(TabSchema).optional(),
       })
       .optional(),
   )
-  .handler(
-    ({ input }) =>
-      openNewAppWindow(input?.tabs, {
-        behindOtherApps: input?.byAgent === true,
-      }) !== null,
-  );
+  .handler(({ context, input }) => {
+    const from = senderOf(context.webContentsId);
+    const bounds =
+      input?.at && from ? boundsLetGoAt(from, input.at) : undefined;
+    const opened = openNewAppWindow(input?.tabs, {
+      behindOtherApps: input?.byAgent === true,
+      ...(bounds ? { bounds } : {}),
+    });
+    if (bounds) {
+      void growSidePictureInto(opened, bounds);
+    }
+    return opened !== null;
+  });
+
+/** A split's side held past the window's edge: see `windows/side-picture.ts`. */
+const startSidePicture = base
+  .input(
+    z.object({
+      card: PointSchema.extend({ height: z.number(), width: z.number() }),
+      hold: PointSchema,
+      image: z.string().startsWith("data:image/"),
+      point: PointSchema,
+    }),
+  )
+  .handler(({ context, input }) => {
+    const from = senderOf(context.webContentsId);
+    return from ? startPicture(from, input) : false;
+  });
+const noteSidePicture = base
+  .input(z.object({ point: PointSchema.optional() }))
+  .handler(({ input }) => {
+    moveSidePicture(input.point);
+  });
+const endSidePicture = base.handler(() => {
+  endPicture();
+});
+
+/** The window that asks. */
+function senderOf(webContentsId: number) {
+  const contents = webContents.fromId(webContentsId);
+  return contents ? BrowserWindow.fromWebContents(contents) : null;
+}
 
 /** Whether a window closed lately can come back. */
 const canReopenClosed = base.handler(() => canReopenClosedAppWindow());
@@ -588,6 +633,9 @@ export const window = {
   tabGroupsByWindow,
   pressMenuBar,
   showInOtherWindow,
+  startSidePicture,
+  noteSidePicture,
+  endSidePicture,
   startTabCarry,
   phoneChatListed,
   gettingStartedListed,

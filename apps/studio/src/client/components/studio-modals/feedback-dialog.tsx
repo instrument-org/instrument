@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { displayLocale } from "@/client/lib/display-locale";
 import {
   type AttachedImage,
@@ -194,12 +195,9 @@ function writeupHeading(tag: FeedbackTag | undefined): {
   }
 }
 
-/** A write-up's text as one run of words, its lines and list marks folded, for its card. */
+/** A write-up's text as one run of plain words, for its card. */
 function writeupPreview(text: string) {
-  return text
-    .replace(/\s*\n+\s*(?:[-*]\s+)?/g, " ")
-    .replace(/^#+\s+/, "")
-    .trim();
+  return stripMarkdown(text).replace(/\s+/g, " ").trim();
 }
 
 /** A PNG data URL as a file to attach. */

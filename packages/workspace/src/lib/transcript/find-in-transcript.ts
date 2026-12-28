@@ -1,3 +1,5 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
+
 import { type StoreId } from "../../schemas/store-id";
 import { activityWords } from "./activity-lines";
 import { type TranscriptMessage } from "./transcript-message";
@@ -82,19 +84,11 @@ function turnWords(turn: Turn): { folded: string[]; shown: string[] } {
     const inFold = isFolded && turn.foldedRowIds.has(row.id);
     const words =
       row.kind === "text"
-        ? [withoutMarks(row.part.text)]
+        ? [stripMarkdown(row.part.text)]
         : row.kind === "activity"
           ? activityWords(row, { inFold })
           : [];
     (inFold ? folded : shown).push(...words);
   }
   return { folded, shown };
-}
-
-/** Markdown's marks taken out, roughly as the reply draws without them. */
-function withoutMarks(markdown: string): string {
-  return markdown
-    .replaceAll(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replaceAll(/\*\*|__|~~|`/g, "")
-    .replaceAll(/^ {0,3}(?:#{1,6} +|> ?)/gm, "");
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { INSTRUCTIONS_MAX } from "../../lib/instructions-in-context";
 import {
   projectMentionsModelNote,
   projectModelNote,
@@ -116,7 +117,7 @@ describe("projectModelNote", () => {
   it("cuts long instructions on a paragraph break, naming the project's own file", () => {
     const note = projectModelNote({
       project: {
-        instructions: `${"a".repeat(19_990)}\n\n${"ZZZ ".repeat(30)}`,
+        instructions: `${"a".repeat(INSTRUCTIONS_MAX - 10)}\n\n${"ZZZ ".repeat(30)}`,
         name: "Long",
       },
     });

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { INSTRUCTIONS_MAX } from "./instructions-in-context";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -137,8 +138,12 @@ describe("workspace AGENTS.md", () => {
   });
 
   it.each([
-    ["paragraphs", `${"a".repeat(19_990)}\n\n${"ZZZ ".repeat(30)}`, "ZZZ"],
-    ["one long line", "a".repeat(100_000), "a".repeat(20_001)],
+    [
+      "paragraphs",
+      `${"a".repeat(INSTRUCTIONS_MAX - 10)}\n\n${"ZZZ ".repeat(30)}`,
+      "ZZZ",
+    ],
+    ["one long line", "a".repeat(100_000), "a".repeat(INSTRUCTIONS_MAX + 1)],
   ])(
     "bounds %s before persisting the snapshot and names the full file",
     async (_name, content, omitted) => {
@@ -148,7 +153,7 @@ describe("workspace AGENTS.md", () => {
         (part) => part.type === "data-workspaceInstructions",
       );
       expect(snapshot?.data.instructions?.length).toBeLessThan(
-        20_000 + shellPath(file).length + 100,
+        INSTRUCTIONS_MAX + shellPath(file).length + 100,
       );
       expect(snapshot?.data.instructions).not.toContain(omitted);
       expect(snapshot?.data.instructions).toContain(

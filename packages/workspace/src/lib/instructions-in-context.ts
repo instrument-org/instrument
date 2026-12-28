@@ -6,8 +6,12 @@ import { withoutUnseen } from "@instrument-org/shared";
  * them is named so the rest is a read away.
  */
 
-/** How much of one set of instructions is inlined unless the caller says, the budget a 1.x project had. */
-const INSTRUCTIONS_MAX = 20_000;
+/**
+ * How much of one set of instructions is inlined unless the caller says, in
+ * characters: 10,000 to 13,000 tokens of English, about what other coding
+ * agents allow such a file, whose later rules count as much as its first.
+ */
+export const INSTRUCTIONS_MAX = 40_000;
 
 /**
  * The instructions, trimmed, or nothing where there are none. Characters that

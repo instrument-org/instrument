@@ -12,7 +12,10 @@ import { filedProjectFolder } from "./chat/folder-reach";
 import { effectiveContextLength } from "./effective-context-length";
 import { hostPathWithin } from "./host-path";
 import { readInstructionsFile } from "./instructions-file";
-import { instructionsInContext } from "./instructions-in-context";
+import {
+  INSTRUCTIONS_MAX,
+  instructionsInContext,
+} from "./instructions-in-context";
 import { readModelWindow } from "./model-window";
 import { chatReach } from "./permissions/chat-rules";
 import { reachOf, type Rules } from "./permissions/rules";
@@ -38,9 +41,6 @@ export const RepoInstructionsSchema = z.array(
 );
 
 export type RepoInstructions = z.output<typeof RepoInstructionsSchema>;
-
-/** The most of one repository's instructions inlined, in characters. */
-const REPO_INSTRUCTIONS_MAX = 40_000;
 
 /** The most of the model's window one repository's instructions take. */
 const REPO_INSTRUCTIONS_WINDOW_SHARE = 0.07;
@@ -171,9 +171,9 @@ export async function repoInstructionsToDeliver({
 function maxCharacters(model: AIGatewayModel.Type): number {
   const window = effectiveContextLength(model);
   return window === undefined
-    ? REPO_INSTRUCTIONS_MAX
+    ? INSTRUCTIONS_MAX
     : Math.min(
-        REPO_INSTRUCTIONS_MAX,
+        INSTRUCTIONS_MAX,
         Math.floor(
           (window * REPO_INSTRUCTIONS_WINDOW_SHARE) / estimatedTokensOf(1),
         ),

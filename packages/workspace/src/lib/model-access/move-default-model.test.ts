@@ -1,20 +1,22 @@
 import { AIGatewayModel, AIGatewayModelURI } from "@instrument-org/ai-gateway";
-import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
+import {
+  AIProviderConfigIdSchema,
+  OUR_MODELS,
+  WORKSPACE_MACHINE_ENTRIES,
+} from "@instrument-org/shared";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
-import { loadModelPicks, modelPicks } from "../settings/model-picks";
-import { DEVICE_B } from "../records/test-records";
-import { modelPickKey, saveModelPick } from "../settings/settings-store";
-import { closeHeldStores, heldStore } from "../synced-store/held-stores";
+import { updateJsonRecord } from "../json-record-file";
+import { loadModelPicks, modelPicks, recordIn } from "../settings/model-picks";
+import { closeHeldStores } from "../synced-store/held-stores";
 import { workspacePlaces } from "../workspace-places";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import { connectAccount } from "./account-check";
 import { loadChatGPTAccounts } from "./chatgpt-account";
-import { effectiveDefaultModelURI } from "./default-model";
 import { loadGrokAccounts } from "./grok-account";
 import { setFirstMediaModels } from "./media-model";
 import { startMovingDefaultModel } from "./move-default-model";
@@ -405,84 +407,37 @@ describe("what moves the default model", () => {
     expect(state.reported).toEqual([]);
   });
 
-  describe("with a model picked on another computer", () => {
-    /** Picks one there, once this computer can read it. */
-    const pickedThere = async (uri: string) => {
-      const there = await heldStore("settings", {
-        device: DEVICE_B,
-        rootDir: workspacePlaces().rootDir,
-      });
-      await saveModelPick(there, modelPickKey("chat-model", DEVICE_B), {
-        by: "person",
-        model: uri,
-      });
-      await (await heldStore("settings")).look();
-      await modelPicks().readElsewhere();
-    };
-    /** Starts, and settles once every move that start makes is made. */
-    const startAndMove = async () => {
-      start();
-      readClaude();
-      await moved();
-    };
+  it("fills each kind that has only a model an earlier build kept from another computer, and leaves that in the file", async () => {
+    const file = path.join(
+      workspacePlaces().workspaceMachineDir,
+      WORKSPACE_MACHINE_ENTRIES.agentState,
+    );
+    const followed = { at: 1, model: keyModel.uri };
+    await updateJsonRecord(file, () => ({
+      chatModel: { followed },
+      imageModel: { followed },
+      videoModel: { followed },
+    }));
+    modelPicks().stop();
+    await loadModelPicks(workspacePlaces());
+    state.connected = ["instrument", "openrouter"];
+    hosted = { ...hosted, account: PAID };
 
-    it("starts on it while setup still asks, kept before anything reads the default", async () => {
-      state.connected = ["openrouter"];
-      await pickedThere(keyModel.uri);
-      start({ setupAsks: true });
-      await moved();
-      expect(modelPicks().inUse("chat-model")).toMatchObject({
-        from: "followed",
-        model: keyModel.uri,
-      });
+    start();
+    readClaude();
+    await moved();
+    await setFirstMediaModels(access);
+
+    expect(modelPicks().inUse("chat-model")).toMatchObject({
+      from: "app",
+      model: auto.uri,
     });
-
-    it("stays on it through a start with nothing heard from the platform", async () => {
-      state.connected = ["instrument", "openrouter"];
-      hosted = { ...hosted, account: PAID };
-      await pickedThere(auto.uri);
-      await startAndMove();
-      expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
-
-      modelPicks().stop();
-      await loadModelPicks(workspacePlaces());
-      state.isPlatformSilent = true;
-      hosted = { ...hosted, account: undefined };
-      await startAndMove();
-      expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
+    expect(modelPicks().inUse("image-model")?.from).toBe("app");
+    expect(modelPicks().inUse("video-model")?.from).toBe("app");
+    expect(await recordIn(file)).toMatchObject({
+      chatModel: { app: { model: auto.uri }, followed },
     });
-
-    it("stays on it as the trial that ran it ends", async () => {
-      state.connected = ["instrument", "openrouter"];
-      hosted = { ...hosted, account: { state: "active", tier: "trial" } };
-      await pickedThere(auto.uri);
-      await startAndMove();
-      hosted = { ...hosted, account: TRIAL_ENDED };
-      await startAndMove();
-      expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
-    });
-
-    it("goes back to it once its connection is turned off and on again", async () => {
-      state.connected = ["openrouter", "claude-account"];
-      await pickedThere(keyModel.uri);
-      await startAndMove();
-      state.connected = ["claude-account"];
-      await startAndMove();
-      expect(await effectiveDefaultModelURI(access)).toBe(sonnet.uri);
-      state.connected = ["openrouter", "claude-account"];
-      await startAndMove();
-      expect(await effectiveDefaultModelURI(access)).toBe(keyModel.uri);
-    });
-
-    it("stays on it once one that can't run here is picked there", async () => {
-      state.connected = ["openrouter"];
-      await pickedThere(keyModel.uri);
-      await startAndMove();
-      await pickedThere(sonnet.uri);
-      await startAndMove();
-      expect(await effectiveDefaultModelURI(access)).toBe(keyModel.uri);
-      expect(modelPicks().inUse("chat-model")?.from).toBe("followed");
-    });
+    expect(state.reported).toEqual([]);
   });
 
   it("sets an image and a video model at the start where none is stored", async () => {

@@ -24,7 +24,7 @@ import {
   updateJsonRecord,
 } from "../json-record-file";
 import { deviceHeldIn } from "../launch/launch-device-id";
-import { type DeviceId, DeviceIdSchema } from "../records/device-id";
+import { type DeviceId } from "../records/device-id";
 import { report } from "../reporter";
 import { hasUnreadableCopy } from "../unreadable-copies";
 import { withUnknownFieldsOf } from "../synced-store/synced-record";
@@ -35,7 +35,6 @@ import {
   modelPickIn,
   modelPickKey,
   ModelPickSchema,
-  modelPicksPrefix,
   saveModelPick,
   settingsStore,
 } from "./settings-store";
@@ -76,23 +75,14 @@ const ModelSchema = z.object({
   model: z.string().min(1),
 });
 
-/** A model followed from another computer, as it runs here, and when it was picked there, in ms. */
-const FollowedSchema = ModelSchema.extend({
-  at: z.number(),
-  model: AIGatewayModelURI.Schema,
-});
-export type FollowedModel = z.output<typeof FollowedSchema>;
-
 /** What `agent-state.json` has of one kind of model. */
 const KeptSchema = z.object({
   /** The one the app chose here. */
   app: ModelSchema.optional().catch(undefined),
-  /** The one followed last from another computer, while none of the two here is. */
-  followed: FollowedSchema.optional().catch(undefined),
   /** The one somebody chose here, as the store has it, and when, in ms. */
   own: ModelPickSchema.extend({ at: z.number() }).optional().catch(undefined),
   /**
-   * One used in place of those above, which are left as they are: `until`
+   * One used in place of the two above, which are left as they are: `until`
    * a plan starts, or until the person picks one.
    */
   standIn: z
@@ -114,13 +104,6 @@ interface ModelInUse {
   model: AIGatewayModelURI.Type;
 }
 
-/** A model somebody picked on another of the workspace's computers, and when. */
-interface PickElsewhere {
-  at: Date;
-  device: DeviceId;
-  pick: ModelPick;
-}
-
 /** The workspace the models are of, and where this computer keeps its own of it. */
 interface Place {
   deviceId: DeviceId;
@@ -130,15 +113,14 @@ interface Place {
 
 /**
  * The models this computer uses, one of each kind: a stand-in where there is
- * one, else the one somebody chose here, else the one the app chose here,
- * else the one it follows from another computer.
+ * one, else the one somebody chose here, else the one the app chose here.
  *
  * What somebody chose is in the workspace's `settings` store, under this
  * computer's device id, and kept in `agent-state.json` too, which answers
  * before the store opens and is written to the store again under a new
  * device id. Of the two, the newer stands, so a crash or a failed write
- * between them is put right by the next `settle`. What the app chose, what is
- * followed and a stand-in are in `agent-state.json` alone.
+ * between them is put right by the next `settle`. What the app chose and a
+ * stand-in are in `agent-state.json` alone.
  *
  * A kind `agent-state.json` has no field of is taken once from the file
  * builds before it kept the model in (`takenFrom`), which stays as it is.
@@ -147,15 +129,9 @@ interface Place {
  * is read, or a model is picked, the one the store has is used, or the old
  * file's where only the action log cannot be read.
  *
- * What was picked on the workspace's other computers is only read here
- * (`pickedElsewhere`), for `followedModel` to start a computer with none of
- * its own on. The one it comes to is kept (`follow`).
- *
  * Changes run one at a time, in the order they were asked for.
  */
 class ModelPicks {
-  /** Whether every other computer's picks were read here since the store opened, which then hears of each change to them. */
-  #isElsewhereRead = false;
   #isStopped = false;
   /** Each kind as it is used, one of `#unread` with what the store or the old file has alone. */
   readonly #kept = new Map<ModelKind, KeptModel>();
@@ -165,8 +141,6 @@ class ModelPicks {
   readonly #replaced = new Map<ModelKind, KeptModel>();
   /** The last failure reported, so one that stands is said once. */
   #reported: string | undefined;
-  /** The store, once it is open, as the picks made elsewhere are read from it. */
-  #store: { stop: () => void; synced: SyncedStore } | undefined;
   #timer: NodeJS.Timeout | undefined;
   /** The kinds whose files here were not read yet. */
   readonly #unread = new Set(kinds());
@@ -220,30 +194,6 @@ class ModelPicks {
     });
   }
 
-  /**
-   * Keeps a model followed from another computer as the one in use, while
-   * none of this computer's own is and no later pick is followed. Never
-   * fails: a file here that can't be written gets it from `settle`.
-   */
-  async follow(kind: ModelKind, followed: FollowedModel): Promise<void> {
-    await this.#inTurn(async () => {
-      const from = this.inUse(kind)?.from;
-      const last = this.followed(kind);
-      if (
-        this.isRead(kind) &&
-        (from === undefined || from === "followed") &&
-        (!last || last.at < followed.at)
-      ) {
-        await this.#useThenWrite(kind, { ...this.#kept.get(kind), followed });
-      }
-    });
-  }
-
-  /** The model followed last from another computer, in use or under a stand-in. */
-  followed(kind: ModelKind): FollowedModel | undefined {
-    return this.#kept.get(kind)?.followed;
-  }
-
   isRead(kind: ModelKind): boolean {
     return !this.#unread.has(kind);
   }
@@ -261,11 +211,10 @@ class ModelPicks {
    * Makes a model the one somebody chose here, in the store and then in
    * `agent-state.json`, failing with nothing changed where the store does
    * not have it, or where it had it already and the file can't be written.
-   * It takes the place of a stand-in, of what the app chose and of one
-   * followed. The model already in use stays whoever's it is, with the choice
-   * made for it, but for one followed, which becomes this computer's own.
-   * With `instead`, only while the model in use is still that one. Answers
-   * whether this computer has another model of its own.
+   * It takes the place of a stand-in and of what the app chose. The model
+   * already in use stays whoever's it is, with the choice made for it. With
+   * `instead`, only while the model in use is still that one. Answers whether
+   * another model is in use.
    */
   async pick(
     kind: ModelKind,
@@ -277,7 +226,7 @@ class ModelPicks {
       if (instead && now?.model !== instead.model) {
         return false;
       }
-      if (now?.model === pick.model && now.from !== "followed") {
+      if (now?.model === pick.model) {
         await this.#rechoose(kind, now.from, pick.choice);
         return false;
       }
@@ -291,47 +240,6 @@ class ModelPicks {
   }
 
   /**
-   * What a person, or a sign-in they made, picked on the workspace's other
-   * computers, the newest first: as much of it as is read here, and none
-   * until the store is open.
-   */
-  pickedElsewhere(kind: ModelKind): PickElsewhere[] {
-    const store = this.#store?.synced;
-    const prefix = modelPicksPrefix(kind);
-    return [...(store?.entries(prefix).keys() ?? [])]
-      .flatMap((key) => {
-        const device = DeviceIdSchema.safeParse(key.slice(prefix.length));
-        const at = store?.changedAt(key);
-        const pick = store && modelPickIn(store, key);
-        return device.success &&
-          device.data !== this.#place.deviceId &&
-          at &&
-          typeof pick === "object" &&
-          pick.by !== "unknown"
-          ? [{ at, device: device.data, pick }]
-          : [];
-      })
-      .toSorted((a, b) => b.at.getTime() - a.at.getTime());
-  }
-
-  /**
-   * Settles once every other computer's picks are read here, or the wait
-   * for them (`SyncedStore.caughtUp`) is over. A store that can't be opened
-   * is `settle`'s to report.
-   */
-  async readElsewhere(): Promise<void> {
-    if (this.#isElsewhereRead) {
-      return;
-    }
-    try {
-      await (await this.#openStore()).caughtUp();
-      this.#isElsewhereRead = true;
-    } catch {
-      // What is here by now is what there is to go on.
-    }
-  }
-
-  /**
    * Takes what is still in the old files, brings the store and
    * `agent-state.json` together, and tries again after a while where one of
    * them fails.
@@ -339,13 +247,7 @@ class ModelPicks {
   async settle(): Promise<void> {
     try {
       await this.#inTurn(async () => {
-        await eachOf([
-          () => this.#read(),
-          () => this.#bringTogether(),
-          async () => {
-            await this.#openStore();
-          },
-        ]);
+        await eachOf([() => this.#read(), () => this.#bringTogether()]);
       });
     } catch (error) {
       this.#report(error);
@@ -381,7 +283,6 @@ class ModelPicks {
       ) {
         await this.#choose(kind, replaced.own, {
           app: replaced.app,
-          followed: replaced.followed,
           standIn: next,
         });
       } else {
@@ -398,7 +299,6 @@ class ModelPicks {
   stop(): void {
     this.#isStopped = true;
     clearTimeout(this.#timer);
-    this.#store?.stop();
   }
 
   /**
@@ -488,8 +388,14 @@ class ModelPicks {
       this.#set(kind, next);
       return;
     }
-    // It is saved, since the store has it as the newer.
-    await this.#useThenWrite(kind, next);
+    this.#unwritten.add(kind);
+    this.#set(kind, next);
+    // It is saved, since the store has it as the newer: a file here that
+    // can't be written gets it from `settle`.
+    await this.#write(kind, next).catch((error: unknown) => {
+      this.#report(error);
+      this.#settleLater();
+    });
   }
 
   #file(entry: keyof typeof WORKSPACE_MACHINE_ENTRIES): string {
@@ -512,23 +418,6 @@ class ModelPicks {
   #isThisLaunchOnly(): boolean {
     const { deviceId } = deviceHeldIn(this.#place.userDataDir).read();
     return deviceId !== undefined && deviceId !== this.#place.deviceId;
-  }
-
-  /** Opens the store, and hears from then on what is picked elsewhere. */
-  async #openStore(): Promise<SyncedStore> {
-    const synced = await settingsStore();
-    if (synced !== this.#store?.synced && !this.#isStopped) {
-      this.#store?.stop();
-      this.#isElsewhereRead = false;
-      this.#store = {
-        stop: synced.subscribe((keys) => {
-          this.#sayPickedElsewhere(keys);
-        }),
-        synced,
-      };
-      this.#sayPickedElsewhere(new Set(synced.entries().keys()));
-    }
-    return synced;
   }
 
   /** Reads the kinds not read yet, each on its own, then fails where one could not be. */
@@ -587,22 +476,6 @@ class ModelPicks {
     }
   }
 
-  /** Says a kind changed where one of `keys` is another computer's pick of it and this one has none of its own in use. */
-  #sayPickedElsewhere(keys: ReadonlySet<string>): void {
-    for (const kind of kinds()) {
-      const own = modelPickKey(kind, this.#place.deviceId);
-      const from = this.inUse(kind)?.from;
-      if (
-        (from === undefined || from === "followed") &&
-        [...keys].some(
-          (key) => key !== own && key.startsWith(modelPicksPrefix(kind)),
-        )
-      ) {
-        publisher.publish(KINDS[kind].changed, null);
-      }
-    }
-  }
-
   #settleLater(): void {
     clearTimeout(this.#timer);
     if (!this.#isStopped) {
@@ -624,16 +497,6 @@ class ModelPicks {
     if (!this.#isStopped && !isEqual(this.inUse(kind), before)) {
       publisher.publish(KINDS[kind].changed, null);
     }
-  }
-
-  /** Uses it whether or not the file here can be written, which then gets it from `settle`. */
-  async #useThenWrite(kind: ModelKind, kept: KeptModel): Promise<void> {
-    this.#unwritten.add(kind);
-    this.#set(kind, kept);
-    await this.#write(kind, kept).catch((error: unknown) => {
-      this.#report(error);
-      this.#settleLater();
-    });
   }
 
   /**
@@ -710,12 +573,7 @@ class ModelPicks {
 }
 
 /** The one of `kept` in use: none whose URI this build cannot read. */
-function modelInUse({
-  app,
-  followed,
-  own,
-  standIn,
-}: KeptModel): ModelInUse | undefined {
+function modelInUse({ app, own, standIn }: KeptModel): ModelInUse | undefined {
   const models = [
     {
       from: "standIn" as const,
@@ -723,7 +581,6 @@ function modelInUse({
     },
     { from: "own" as const, of: own },
     { from: "app" as const, of: app },
-    { from: "followed" as const, of: followed },
   ];
   for (const { from, of } of models) {
     const model = AIGatewayModelURI.Schema.safeParse(of?.model);

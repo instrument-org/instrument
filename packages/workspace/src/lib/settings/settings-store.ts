@@ -43,12 +43,7 @@ export type ModelKind = "chat-model" | "image-model" | "video-model";
 
 /** The key of a computer's own model. */
 export function modelPickKey(kind: ModelKind, device: DeviceId): string {
-  return `${modelPicksPrefix(kind)}${device}`;
-}
-
-/** What the key of every computer's model of a kind starts with, before the computer's device id. */
-export function modelPicksPrefix(kind: ModelKind): string {
-  return `${kind}/`;
+  return `${kind}/${device}`;
 }
 
 type SettingName = keyof typeof SETTINGS;

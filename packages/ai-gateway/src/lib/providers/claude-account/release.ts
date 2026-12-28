@@ -97,8 +97,14 @@ function platformKey() {
   if (process.platform !== "linux") {
     return base;
   }
-  // A glibc build reports its runtime version; musl reports none.
+  // A glibc build reports its runtime version; musl reports none. Without
+  // the report's network part, which looks up the name of each of the
+  // computer's addresses and holds the thread a minute where no name server
+  // answers. Node's types leave the setting out.
+  const before: unknown = Reflect.get(process.report, "excludeNetwork");
+  Reflect.set(process.report, "excludeNetwork", true);
   const report: unknown = process.report.getReport();
+  Reflect.set(process.report, "excludeNetwork", before);
   const glibc = JSON.stringify(report).includes('"glibcVersionRuntime"');
   return glibc ? base : `${base}-musl`;
 }

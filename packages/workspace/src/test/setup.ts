@@ -10,6 +10,7 @@ import path from "node:path";
 import { afterAll, beforeAll } from "vitest";
 
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
+import { installProcessWide } from "../lib/process-wide";
 import { installReporter } from "../lib/reporter";
 import { createEventStream } from "../lib/event-stream";
 import { readChatIndexOnFirstUse } from "../lib/chat-index-first-use";
@@ -31,7 +32,7 @@ import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { unavailableWebSearchClient } from "../schemas/web-search";
 import { newDeviceId } from "../lib/records/device-id";
-import { type BrowserEvent } from "../types";
+import { type BrowserEvent, type WorkspaceConfig } from "../types";
 
 // A worker in the forks pool outlives its run when the run is killed (a hook's
 // deadline, a shell timeout, Ctrl-C), and one in a test that never settles
@@ -71,7 +72,7 @@ const noop = () => {
 readChatIndexOnFirstUse();
 // Reports go nowhere until the hook below reports to main over a port.
 installReporter(noop);
-setWorkspaceConfig({
+const setupConfig: WorkspaceConfig = {
   apps: createMemoryAppsConfig(),
   appVersion: "0.0.0-test",
   browser: {
@@ -126,7 +127,9 @@ setWorkspaceConfig({
   userDataDir: AbsolutePathSchema.parse(machineDir),
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
   ...mxcTestConfig(),
-});
+};
+setWorkspaceConfig(setupConfig);
+installProcessWide({ services: { files: setupConfig } });
 
 // A chat is written through its records, so every test has them, in its own
 // temporary chats folder, the way the workspace puts them in place as it
@@ -157,7 +160,9 @@ beforeAll(async () => {
       throw error;
     },
   });
-  setWorkspaceConfig({ ...config, ...fromMain.config });
+  const throughMain = { ...config, ...fromMain.config };
+  setWorkspaceConfig(throughMain);
+  installProcessWide({ services: { files: throughMain } });
   installReporter(fromMain.config.captureException);
   const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
     import("../lib/records/chat-records"),

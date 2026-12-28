@@ -64,6 +64,7 @@ import {
 import { renderUserView } from "./lib/user-view";
 import { StoreId } from "../src/schemas/store-id";
 import { type ChatId } from "../src/schemas/chat-id";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 
 export interface RollupSummary {
@@ -275,6 +276,7 @@ export async function generateReport({
   if (!hasWorkspaceConfig()) {
     setWorkspaceConfig(workspaceConfig);
     installReporter(workspaceConfig.captureException);
+    installProcessWide({ services: { files: workspaceConfig } });
     await loadChatIndex();
   }
   // Every read of a chat goes through the records a workspace puts in place

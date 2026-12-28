@@ -63,6 +63,7 @@ import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { CLT_SHIM_NAMES, SAFE_SHIM_INVOCATIONS } from "./lib/clt-shims";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 import { areasOfConfig } from "../src/test/helpers/areas-of-config";
 import { createMockServices } from "../src/test/helpers/mock-services";
@@ -505,6 +506,7 @@ for (const mode of args.modes) {
   };
   setWorkspaceConfig(config);
   installReporter(() => undefined);
+  installProcessWide({ services: { files: config } });
   await fs.mkdir(path.join(root, "tasks"), { recursive: true });
   await loadChatIndex();
 

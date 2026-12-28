@@ -8,6 +8,7 @@ import { ChatReads } from "../src/lib/chat-reads";
 import { loadChatIndex } from "../src/lib/record-folders";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 
 const workspaceDir = process.argv[2];
@@ -18,13 +19,13 @@ if (!workspaceDir) {
 
 const absoluteWorkspaceDir = path.resolve(workspaceDir);
 
-setWorkspaceConfig(
-  createStubWorkspaceConfig({
-    rootDir: absoluteWorkspaceDir,
-    tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
-  }),
-);
+const workspaceConfig = createStubWorkspaceConfig({
+  rootDir: absoluteWorkspaceDir,
+  tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
+});
+setWorkspaceConfig(workspaceConfig);
 installReporter(() => undefined);
+installProcessWide({ services: { files: workspaceConfig } });
 await loadChatIndex();
 
 const tasks = await getChatInfos({

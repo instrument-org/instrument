@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { type CloudService } from "../schemas/cloud-service";
-import { type WorkspaceConfig } from "../types";
+import { type HostFiles } from "./host-files";
 import { openOwnFileToRead } from "./own-file";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 import { report } from "./reporter";
 import { workspaceLayout } from "./workspace-layout";
+import { WorkspaceNotStartedError } from "./workspace-not-started-error";
 
 /**
  * The way to read the contents of a file under the workspace root.
@@ -189,45 +189,56 @@ export function readWithin<T>(
 
 /**
  * How a file's presence is told: the service syncing the folder a path is in,
- * and whether a file is kept by name only. Main hands the computer's own to
- * the workspace (`WorkspaceConfig`); a test hands its own.
+ * and whether a file is kept by name only. Each process has the computer's
+ * own ({@link installFileChecks}); a test hands its own.
  */
 export type CloudFileChecks = {
   cloudServiceOf: (file: string) => CloudService | undefined;
   isDataless: (file: string, stats: fs.Stats) => boolean;
 };
 
-/** How this process tells of the person's files ({@link setFileChecksHere}). */
-type FilesHere = Pick<
-  WorkspaceConfig,
-  "cloudServiceOf" | "isDataless" | "requestDownload"
+/** What a process tells of the person's files by, and asks for a download with. */
+export type FileChecks = Pick<
+  HostFiles,
+  "cloudServiceOf" | "isDataless" | "isRefusedFile" | "requestDownload"
 >;
 
-/** What this process tells of the person's files without the workspace's config ({@link setFileChecksHere}). */
-let filesHere: FilesHere | undefined;
+let installed: FileChecks | undefined;
 
 /**
- * Says how a process with no workspace config to read them from tells of the
- * person's files, and asks for a download: main, where the workspace runs in
- * its host process, with the checks it hands the workspace.
+ * Installs the checks every look at the person's files in this process goes
+ * by: main's own before it forks the workspace's host, and the host's
+ * (`HostFiles`) as its workspace starts. Answers a function that puts back
+ * the ones installed before, for a test that installs its own.
  */
-export function setFileChecksHere(files: FilesHere): void {
-  filesHere = files;
-}
-
-function filesConfig(): FilesHere | undefined {
-  return filesHere ?? (hasWorkspaceConfig() ? getWorkspaceConfig() : undefined);
+export function installFileChecks(files: FileChecks): () => void {
+  const before = installed;
+  installed = files;
+  return () => {
+    installed = before;
+  };
 }
 
 /**
- * The workspace's checks where a config is set or {@link setFileChecksHere}'s,
- * else none of a synced folder and the block count.
+ * This process's file checks. Throws before they are installed, when a file
+ * the app keeps closed (`isRefusedFile`) could not be told from another.
+ */
+export function fileChecks(): FileChecks {
+  if (!installed) {
+    throw new WorkspaceNotStartedError();
+  }
+  return installed;
+}
+
+/**
+ * This process's checks of where a file is; before they are installed, and
+ * for what they lack, no folder is a synced one and the block count tells.
  */
 export function cloudFileChecksHere(): CloudFileChecks {
-  const config = filesConfig();
   return {
-    cloudServiceOf: config?.cloudServiceOf ?? (() => undefined),
-    isDataless: config?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
+    cloudServiceOf: installed?.cloudServiceOf ?? (() => undefined),
+    isDataless:
+      installed?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
   };
 }
 
@@ -474,7 +485,7 @@ const askedAt = new Map<string, { at: number; ino: number | undefined }>();
  * sends arrives where the last one was.
  */
 export function askForDownload(file: string): void {
-  const requestDownload = filesConfig()?.requestDownload;
+  const requestDownload = installed?.requestDownload;
   const now = Date.now();
   // A stat never downloads a file.
   const ino = fs.statSync(file, { throwIfNoEntry: false })?.ino;

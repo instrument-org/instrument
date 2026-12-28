@@ -70,6 +70,7 @@ import { PERSON_ALLOWS } from "../src/test/helpers/person-allows";
 import { writeWorkspaceRecord } from "../src/test/helpers/workspace-record";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 import { areasOfConfig } from "../src/test/helpers/areas-of-config";
 import { createMockServices } from "../src/test/helpers/mock-services";
@@ -254,6 +255,7 @@ const config: WorkspaceConfig = {
 };
 setWorkspaceConfig(config);
 installReporter(() => undefined);
+installProcessWide({ services: { files: config } });
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
 // it opens, which `instrument chats` reads other chats by.

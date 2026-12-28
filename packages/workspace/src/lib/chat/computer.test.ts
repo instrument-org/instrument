@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { installFileChecks } from "../workspace-files";
 import { shellPath } from "../workspace-fs-layout";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import {
@@ -346,6 +346,7 @@ describe("the app's own data", () => {
     ChatIdSchema.parse("computer-closed"),
   );
   let folder = "";
+  let restoreChecks = () => {};
   const at = (...names: string[]) => path.join(folder, ...names);
 
   beforeEach(async () => {
@@ -356,8 +357,7 @@ describe("the app's own data", () => {
     await fs.writeFile(at("machine", "state.json"), "{}");
     await fs.writeFile(at("machine", "work", "notes.md"), "notes");
     const closed = [at("machine", "keys"), at("machine", "state.json")];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    restoreChecks = installFileChecks({
       isRefusedFile: (hostPath) =>
         Promise.resolve(
           closed.some(
@@ -369,8 +369,7 @@ describe("the app's own data", () => {
   });
 
   afterEach(async () => {
-    const { isRefusedFile: _, ...config } = getWorkspaceConfig();
-    setWorkspaceConfig(config);
+    restoreChecks();
     await fs.rm(folder, { force: true, recursive: true });
   });
 
@@ -460,8 +459,9 @@ describe("describeComputerFiles", () => {
     const here = path.join(folder, "here.pdf");
     await fs.writeFile(kept, "a");
     await fs.writeFile(here, "b");
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, isDataless: (file) => file === kept });
+    const restoreChecks = installFileChecks({
+      isDataless: (file) => file === kept,
+    });
     try {
       const files = await describeComputerFiles({
         chatId,
@@ -472,7 +472,7 @@ describe("describeComputerFiles", () => {
         ["here.pdf", undefined],
       ]);
     } finally {
-      setWorkspaceConfig(config);
+      restoreChecks();
     }
   });
 });

@@ -65,6 +65,7 @@ import {
   type FixtureTask,
   type WorkspaceFixture,
 } from "./workspace-fixture";
+import { installProcessWide } from "../../src/lib/process-wide";
 import { installReporter } from "../../src/lib/reporter";
 
 /**
@@ -152,6 +153,7 @@ export async function seedWorkspace({
   // setting the config installs, rather than taking them as an argument.
   setWorkspaceConfig(workspaceConfig);
   installReporter(workspaceConfig.captureException);
+  installProcessWide({ services: { files: workspaceConfig } });
   await loadChatIndex();
 
   const seeded: SeededTask[] = [];

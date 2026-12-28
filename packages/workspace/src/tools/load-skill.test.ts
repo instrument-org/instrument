@@ -15,6 +15,7 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../lib/workspace-config";
+import { installFileChecks } from "../lib/workspace-files";
 import { workspacePlaces } from "../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -203,8 +204,9 @@ describe("LoadSkill", () => {
       const stuck = stuckFile(path.join(skillsDir, "stuck-skill", "SKILL.md"));
       readLimit.ms = 50;
       const args = baseExecuteArgs();
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({ ...config, cloudServiceOf: () => "icloud-drive" });
+      const restoreChecks = installFileChecks({
+        cloudServiceOf: () => "icloud-drive",
+      });
       try {
         const result = await runTool(LoadSkill, {
           ...args,
@@ -218,7 +220,7 @@ describe("LoadSkill", () => {
         `);
       } finally {
         readLimit.ms = 0;
-        setWorkspaceConfig(config);
+        restoreChecks();
         await stuck.releaseRead();
       }
     },

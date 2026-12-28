@@ -12,10 +12,7 @@ import { type RegionInput } from "../lib/image-preview";
 import { measureImage } from "../lib/render-image";
 import { grantFolder } from "../lib/chat/grants";
 import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
+import { installFileChecks } from "../lib/workspace-files";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
@@ -1388,21 +1385,17 @@ describe("toModelOutput", () => {
 
 describe("a file in a synced folder", () => {
   const coming = path.join(fixturesPath, "synced");
+  const requestDownload = vi.fn(() => Promise.resolve());
   let restore = () => {};
 
   beforeAll(async () => {
     await fs.mkdir(coming, { recursive: true });
     await fs.writeFile(path.join(coming, "kept.md"), "words");
-    const config = getWorkspaceConfig();
-    restore = () => {
-      setWorkspaceConfig(config);
-    };
-    setWorkspaceConfig({
-      ...config,
+    restore = installFileChecks({
       cloudServiceOf: (file) =>
         file.startsWith(coming) ? "icloud-drive" : undefined,
       isDataless: (file) => file === path.join(coming, "kept.md"),
-      requestDownload: vi.fn(() => Promise.resolve()),
+      requestDownload,
     });
   });
 
@@ -1415,9 +1408,7 @@ describe("a file in a synced folder", () => {
     expect(result._unsafeUnwrapErr().message).toBe(
       "File `./synced/kept.md` isn't downloaded to this computer yet. iCloud Drive is downloading it now. Try again shortly.",
     );
-    expect(getWorkspaceConfig().requestDownload).toHaveBeenCalledWith(
-      path.join(coming, "kept.md"),
-    );
+    expect(requestDownload).toHaveBeenCalledWith(path.join(coming, "kept.md"));
   });
 
   it("says a file not there may not have synced yet", async () => {

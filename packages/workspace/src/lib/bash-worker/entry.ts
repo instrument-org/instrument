@@ -49,6 +49,7 @@ import { setWorkspaceConfig } from "../workspace-config";
 import { installPlaces, type WorkspacePlaces } from "../workspace-places";
 import { installReporter } from "../reporter";
 import { writeOwnWorkFile } from "../work-dir";
+import { installFileChecks } from "../workspace-files";
 import { followTimeZone } from "../workspace-host/main-state/time-zone";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
@@ -256,6 +257,9 @@ setPythonEnvironmentBuilder(
 setPythonBaseRefresher(() => {
   post({ type: "python-base-refresh" });
 });
+// A look at a file here says itself how it tells where the file is, so one
+// that asks the process fails rather than take a synced folder for any other.
+installFileChecks(naming("File check", {}));
 
 // The builtin `curl`, where the computer has none of its own, goes through
 // this thread's `fetch` (just-bash hands guarded-fetch the global one while

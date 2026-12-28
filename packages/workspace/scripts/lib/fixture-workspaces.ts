@@ -24,6 +24,7 @@ import { workspacePlaces } from "../../src/lib/workspace-places";
 import { type Workspace } from "../../src/lib/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./stub-workspace-config";
+import { installProcessWide } from "../../src/lib/process-wide";
 import { installReporter } from "../../src/lib/reporter";
 
 export { seedWorkspace } from "./seed-workspace";
@@ -90,6 +91,7 @@ export async function readWorkspace({
   });
   setWorkspaceConfig(config);
   installReporter(config.captureException);
+  installProcessWide({ services: { files: config } });
   setWorkspaceRef(idleWorkspace);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();

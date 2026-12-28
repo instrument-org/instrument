@@ -59,6 +59,7 @@ import {
   fixtureChatSessionPath,
   fixtureSessionPath,
 } from "./lib/workspace-fixture";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 
 const { positionals, values } = parseArgs({
@@ -107,11 +108,13 @@ async function recordTask({
   chatDir: ChatDir;
   taskKey: string;
 }) {
-  setWorkspaceConfig({
+  const workspaceConfig = {
     ...createStubWorkspaceConfig({ tasksDir: path.dirname(chatDir) }),
     chatsDir: AbsolutePathSchema.parse(path.dirname(chatDir)),
-  });
+  };
+  setWorkspaceConfig(workspaceConfig);
   installReporter(() => undefined);
+  installProcessWide({ services: { files: workspaceConfig } });
   await loadChatIndex();
   const id = ChatIdSchema.parse(path.basename(chatDir));
   if (resolveChat(id) === undefined) {
@@ -247,13 +250,13 @@ async function recordChat({
   fixture: string;
 }) {
   const rootDir = workspaceOfRecord(chatDir);
-  setWorkspaceConfig(
-    createStubWorkspaceConfig({
-      rootDir: AbsolutePathSchema.parse(rootDir),
-      tasksDir: AbsolutePathSchema.parse(path.join(rootDir, TASKS_DIR_NAME)),
-    }),
-  );
+  const workspaceConfig = createStubWorkspaceConfig({
+    rootDir: AbsolutePathSchema.parse(rootDir),
+    tasksDir: AbsolutePathSchema.parse(path.join(rootDir, TASKS_DIR_NAME)),
+  });
+  setWorkspaceConfig(workspaceConfig);
   installReporter(() => undefined);
+  installProcessWide({ services: { files: workspaceConfig } });
   // Brings a log still only in the cloud down, which the index passes over.
   await chatSessionIn(chatDir);
   await loadChatIndex();

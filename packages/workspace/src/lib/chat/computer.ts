@@ -11,7 +11,7 @@ import { pathIsWithin } from "../path-is-within";
 import { type ReadRefusal, readRefusalOf } from "../read-refusal";
 import { compareEntries } from "./computer-entry-order";
 import { getWorkspaceConfig } from "../workspace-config";
-import { cloudFileChecksHere } from "../workspace-files";
+import { cloudFileChecksHere, fileChecks } from "../workspace-files";
 import { effectiveFolderAccess, shellPath } from "../workspace-fs-layout";
 import {
   type FinderEntry,
@@ -625,7 +625,7 @@ function expandHomePath(input: string): string {
 
 /** Whether a path is the app's own data, which the person's views keep closed. */
 async function isAppData(hostPath: string): Promise<boolean> {
-  return (await getWorkspaceConfig().isRefusedFile?.(hostPath)) ?? false;
+  return (await fileChecks().isRefusedFile?.(hostPath)) ?? false;
 }
 
 async function exists(hostPath: string) {

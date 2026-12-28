@@ -22,6 +22,7 @@ import {
   saveMemory,
 } from "./store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { installFileChecks } from "../workspace-files";
 import { workspacePlaces } from "../workspace-places";
 import { heldStore } from "../synced-store/held-stores";
 import {
@@ -439,8 +440,9 @@ describe("listMemoriesAtHand", () => {
           return this.name === "pacific-time.md" || isFile.call(this);
         },
       );
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({ ...config, cloudServiceOf: () => "icloud-drive" });
+      const restoreChecks = installFileChecks({
+        cloudServiceOf: () => "icloud-drive",
+      });
       try {
         const listed = await listMemoriesAtHand(dir, { withinMs: 50 });
         expect(listed.memories.map((memory) => memory.name)).toEqual([
@@ -454,7 +456,7 @@ describe("listMemoriesAtHand", () => {
         );
         expect(Date.now() - started).toBeLessThan(50);
       } finally {
-        setWorkspaceConfig(config);
+        restoreChecks();
         vi.restoreAllMocks();
         await stuck.releaseRead();
       }
@@ -464,9 +466,8 @@ describe("listMemoriesAtHand", () => {
   it("asks for a memory iCloud keeps as a placeholder without reading it", async () => {
     await fs.writeFile(path.join(dir, "roofer.md"), "Your roofer is Dave.\n");
     await fs.writeFile(path.join(dir, ".pacific-time.md.icloud"), "bplist00");
-    const config = getWorkspaceConfig();
     const requestDownload = vi.fn(async () => undefined);
-    setWorkspaceConfig({ ...config, requestDownload });
+    const restoreChecks = installFileChecks({ requestDownload });
     try {
       const listed = await listMemoriesAtHand(dir);
       expect(listed.memories.map((memory) => memory.name)).toEqual(["roofer"]);
@@ -475,7 +476,7 @@ describe("listMemoriesAtHand", () => {
         path.join(dir, "pacific-time.md"),
       );
     } finally {
-      setWorkspaceConfig(config);
+      restoreChecks();
     }
   });
 
@@ -494,9 +495,8 @@ describe("listMemoriesAtHand", () => {
         return stats;
       });
       const readFile = vi.spyOn(fs, "readFile");
-      const config = getWorkspaceConfig();
       const requestDownload = vi.fn(async () => undefined);
-      setWorkspaceConfig({ ...config, requestDownload });
+      const restoreChecks = installFileChecks({ requestDownload });
       try {
         expect(await listMemoriesAtHand(dir)).toEqual({
           memories: [],
@@ -507,7 +507,7 @@ describe("listMemoriesAtHand", () => {
         expect(requestDownload).toHaveBeenCalledWith(file);
       } finally {
         vi.restoreAllMocks();
-        setWorkspaceConfig(config);
+        restoreChecks();
       }
     },
   );

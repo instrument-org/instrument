@@ -40,6 +40,7 @@ import { fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
 import { CLOUD_FILE_CHECKS } from "./dataless";
+import { isRefusedFile } from "./refused-files";
 import { requestDownload } from "./mac-native";
 import { fullMainState, pushMainStateChanges } from "./main-state-sources";
 import { followPrivateChats } from "./private-chats-from-host";
@@ -551,9 +552,8 @@ function handleWorkspaceQuit(
  */
 function startHostProcess({ startValues }: { startValues: () => StartValues }) {
   prepareMainForHostProcess({
-    ...CLOUD_FILE_CHECKS,
+    fileChecks: { ...CLOUD_FILE_CHECKS, isRefusedFile, requestDownload },
     outputDir: startValues().outputDir,
-    requestDownload,
   });
   expectHostRuns();
   followPrivateChats();

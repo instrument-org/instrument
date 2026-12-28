@@ -4,6 +4,7 @@ import { loadModelPicks } from "../settings/model-picks";
 import { loadSuggestNextMessage } from "../settings/suggest-next-message";
 import { Workspace } from "../workspace";
 import { setWorkspaceConfig } from "../workspace-config";
+import { installProcessWide } from "../process-wide";
 import { keptDeletions } from "../workspace-index";
 import { type WorkspacePlaces } from "../workspace-places";
 import { type WorkspaceRPCContext } from "../../rpc/base";
@@ -14,7 +15,8 @@ import { type ProcessWide, workspaceConfigOf } from "../config-of-services";
  * process built: its chat index read from the places' chats folder and what
  * it last knew of its own settings from the machine folder, then the places
  * installed and the config built of the same services published as the one
- * `getWorkspaceConfig()` reads, then the workspace on those services, with
+ * `getWorkspaceConfig()` reads, then what the whole process does alike
+ * installed (`installProcessWide`), then the workspace on those services, with
  * the chats attached. The one way the workspace starts: in its host
  * (`boot.ts`), and in the evals and scripts that run it in their own
  * process. `inspect` is xstate's, for
@@ -52,6 +54,7 @@ export async function startWorkspace(
     services: input.services,
   });
   setWorkspaceConfig(workspaceConfig);
+  installProcessWide({ services: input.services });
 
   let workspace: Workspace;
   try {

@@ -31,6 +31,7 @@ import { formatAppTestReport, runAppTest } from "../src/lib/apps/test-app";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 
 const argv = process.argv.slice(2);
@@ -89,6 +90,7 @@ async function main(): Promise<number> {
   });
   setWorkspaceConfig(config);
   installReporter(config.captureException);
+  installProcessWide({ services: { files: config } });
 
   await writeApp({
     guide: "A local MCP server, for checking that it runs.\n",

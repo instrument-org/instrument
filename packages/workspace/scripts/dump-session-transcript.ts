@@ -25,6 +25,7 @@ import { ChatIdSchema } from "../src/schemas/chat-id";
 import { chatFolderInWorkspace } from "./lib/loose-chat-folder";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
 import { workspaceOfRecord } from "./lib/workspace-of-record";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 
 const { positionals, values } = parseArgs({
@@ -81,6 +82,7 @@ const workspaceConfig = createStubWorkspaceConfig({
 });
 setWorkspaceConfig(workspaceConfig);
 installReporter(workspaceConfig.captureException);
+installProcessWide({ services: { files: workspaceConfig } });
 // The index passes over a log still only in the cloud (iCloud Drive), and
 // would then know no chat by this id; reading the named chat's own session
 // brings its log down first.

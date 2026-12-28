@@ -114,8 +114,7 @@
         "src/lib/chat/chat-page-tabs.ts": 1,
         "src/lib/chat/chats.test.ts": 6,
         "src/lib/chat/computer-places.ts": 2,
-        "src/lib/chat/computer.test.ts": 7,
-        "src/lib/chat/computer.ts": 3,
+        "src/lib/chat/computer.ts": 2,
         "src/lib/chat/finder-entries.ts": 1,
         "src/lib/chat/handed-file-open.test.ts": 1,
         "src/lib/chat/handed-file-open.ts": 1,
@@ -167,7 +166,7 @@
         "src/lib/invalid-chat-folders.test.ts": 3,
         "src/lib/local-records/held-copies.ts": 1,
         "src/lib/memory/move.test.ts": 3,
-        "src/lib/memory/store.test.ts": 15,
+        "src/lib/memory/store.test.ts": 6,
         "src/lib/memory/store.ts": 2,
         "src/lib/model-access/account-check.ts": 3,
         "src/lib/model-access/chatgpt-account.ts": 1,
@@ -239,8 +238,6 @@
         "src/lib/working-files.test.ts": 1,
         "src/lib/working-files.ts": 1,
         "src/lib/workspace-db.ts": 1,
-        "src/lib/workspace-files.test.ts": 2,
-        "src/lib/workspace-files.ts": 2,
         "src/lib/workspace-fs-layout.test.ts": 6,
         "src/lib/workspace-host/copier-from-main.test.ts": 1,
         "src/lib/workspace-host/host-router.test.ts": 1,
@@ -319,10 +316,9 @@
         "src/tools/connect-app.ts": 1,
         "src/tools/generate-image.ts": 1,
         "src/tools/generate-video.ts": 1,
-        "src/tools/load-skill.test.ts": 5,
+        "src/tools/load-skill.test.ts": 2,
         "src/tools/offer-feedback.test.ts": 10,
         "src/tools/offer-feedback.ts": 1,
-        "src/tools/read-file.test.ts": 4,
         "src/tools/web-search.ts": 2
       }
     ]
@@ -643,7 +639,7 @@
               "setWorkspaceConfig": "The workspace config, whose readers studio/no-workspace-config-read counts down."
             },
             "src/lib/workspace-files.ts": {
-              "setFileChecksHere": "Main, which has no workspace config, has the checks it hands the host."
+              "installFileChecks": "How this process tells of the person's files, one set of checks per process."
             },
             "src/lib/workspace-host/host-context.ts": {
               "setHostContext": "The workspace this host process started, for the ports that serve it."

@@ -41,6 +41,7 @@ import { PERSON_ALLOWS } from "./person-allows";
 import { forgetChat, placeChat } from "../../lib/record-folders";
 import { StoreId } from "../../schemas/store-id";
 import { newDeviceId } from "../../lib/records/device-id";
+import { installProcessWide } from "../../lib/process-wide";
 import { installReporter } from "../../lib/reporter";
 import { type WorkspaceServices } from "../../lib/workspace-services";
 import { areasOfConfig } from "./areas-of-config";
@@ -173,9 +174,11 @@ export function createMockChatConfig(
 
   // Register this model's provider config and mirror production, where the
   // process that runs the workspace publishes its config as the process
-  // singleton read by getWorkspaceConfig() and installs its reporter.
+  // singleton read by getWorkspaceConfig() and installs its reporter and what
+  // the whole process does alike.
   mockProviderConfigs.set(config.id, config);
   setWorkspaceConfig(workspaceConfig);
+  installProcessWide({ services: { files: workspaceConfig } });
   installReporter(workspaceConfig.captureException);
   if (!options.unplaced) {
     knowChat(id);

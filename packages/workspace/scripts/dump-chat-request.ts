@@ -10,6 +10,7 @@ import * as z from "zod";
 import { buildReportWorkspaceConfig } from "../evals/utils";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { instrumentAgent } from "../src/agents/instrument";
+import { installProcessWide } from "../src/lib/process-wide";
 import { installReporter } from "../src/lib/reporter";
 import { areasOfConfig } from "../src/test/helpers/areas-of-config";
 import { createMockServices } from "../src/test/helpers/mock-services";
@@ -21,6 +22,7 @@ const config = buildReportWorkspaceConfig(
 );
 setWorkspaceConfig(config);
 installReporter(() => undefined);
+installProcessWide({ services: { files: config } });
 
 /**
  * The tool half of what the chat's first turn actually sends.

@@ -1,11 +1,9 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { ChatIdSchema } from "../schemas/chat-id";
 import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
-import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
   CachedReads,
@@ -13,6 +11,7 @@ import {
   filePresence,
   filePresenceSync,
   FileNotAtHand,
+  installFileChecks,
   isWorkspaceThere,
   isWorkspaceThereSync,
   keptByNameOnly,
@@ -24,7 +23,6 @@ import {
   readPromptly,
   readText,
 } from "./workspace-files";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 const dir = withTempDir("workspace-files");
 
@@ -291,9 +289,8 @@ describe("readPromptly", () => {
   });
 
   it("asks for another file's download at a path it asked for a moment ago", async () => {
-    createMockChatConfig(ChatIdSchema.parse("2026-12-01-trip-plans-7k3q"));
     const requestDownload = vi.fn(() => Promise.resolve());
-    setWorkspaceConfig({ ...getWorkspaceConfig(), requestDownload });
+    onTestFinished(installFileChecks({ requestDownload }));
     const file = await write("DRAFT.md", "first");
     const look = () =>
       readPromptly(file, 1000, checksOf("icloud-drive", [file])).catch(

@@ -90,7 +90,7 @@ async function settle(): Promise<void> {
 async function freshMain(
   input: Parameters<
     typeof import("./workspace-host-process").prepareMainForHostProcess
-  >[0] = {},
+  >[0] = { fileChecks: {} },
 ) {
   vi.resetModules();
   const served = await import("./workspace-host-process");
@@ -506,10 +506,12 @@ describe("main's side of each run of the host process", () => {
     fs.writeFileSync(draft, "Plan the trip");
     const requestDownload = vi.fn(() => Promise.resolve());
     const main = await freshMain({
-      cloudServiceOf: () => "icloud-drive",
-      isDataless: (file) => file === draft,
+      fileChecks: {
+        cloudServiceOf: () => "icloud-drive",
+        isDataless: (file) => file === draft,
+        requestDownload,
+      },
       outputDir,
-      requestDownload,
     });
 
     expect(

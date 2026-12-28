@@ -2,7 +2,6 @@ import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
 import { instrumentFolderUnchosen } from "@instrument-org/workspace/launch";
 import {
   fromWireError,
-  type HostFiles,
   refuseChatRecordsHere,
   refuseHeldStoresHere,
   refuseWorkspaceConfigHere,
@@ -13,7 +12,10 @@ import {
   stampInboxSeq,
   throwWireErrors,
 } from "@instrument-org/workspace/workspace-host-main";
-import { setFileChecksHere } from "@instrument-org/workspace/workspace-files";
+import {
+  type FileChecks,
+  installFileChecks,
+} from "@instrument-org/workspace/workspace-files";
 import {
   overPort,
   serveOnPort,
@@ -46,18 +48,17 @@ import { type HostRun } from "./workspace-host-runs";
  * places, comes from the values it hands the workspace for them.
  */
 export function prepareMainForHostProcess({
-  cloudServiceOf,
-  isDataless,
+  fileChecks,
   outputDir,
-  requestDownload,
-}: Pick<HostFiles, "cloudServiceOf" | "isDataless" | "requestDownload"> & {
+}: {
+  fileChecks: FileChecks;
   outputDir?: string;
 }): void {
   refuseChatRecordsHere();
   refuseHeldStoresHere();
   refuseWorkspaceConfigHere();
   refuseWorkspacePlacesHere();
-  setFileChecksHere({ cloudServiceOf, isDataless, requestDownload });
+  installFileChecks(fileChecks);
   setOutputFolderHere(outputDir ?? instrumentFolderUnchosen());
 }
 

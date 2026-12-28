@@ -231,6 +231,24 @@ export interface PageMedia {
 }
 
 /**
+ * What plays in a tab's page out of sight, or was paused there: the one page
+ * the sidebar's card shows and controls.
+ */
+export interface NowPlaying {
+  artist: string;
+  /** The web address of the song's picture, where the page names one. */
+  artwork?: string | undefined;
+  canGoBack: boolean;
+  canGoOn: boolean;
+  isPlaying: boolean;
+  targetId: BrowserTargetId;
+  /** The song's, else the page's. */
+  title: string;
+  /** The page's address. */
+  url: string;
+}
+
+/**
  * Where a tab's page stands with the microphone and camera: what it is
  * using now, the ask waiting on the person, what it was refused and why, and
  * what its site was told.

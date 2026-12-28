@@ -30,6 +30,7 @@ import { contextBridge, ipcRenderer } from "electron";
 
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";
+import { reportPlayer } from "./now-playing";
 import { sizeWindowAsPage } from "./outer-size";
 
 /** Whether this frame is the page's own, not one embedded in it. */
@@ -775,6 +776,7 @@ sizeWindowAsPage();
 reportCapture();
 reportEdits();
 reportPictureInPicture();
+reportPlayer();
 handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();

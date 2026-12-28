@@ -165,6 +165,7 @@ import {
 import { createFailedLoadRetry } from "./failed-load-retry";
 import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
+import { pageShownChanged } from "./now-playing";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   askBeforeClosingPage,
@@ -3095,6 +3096,9 @@ function createBrowserViewManager(): BrowserViewManager {
           if (entry.webContents && !entry.webContents.isDestroyed()) {
             soundShown(entry.webContents);
           }
+        }
+        if (changed && entry.webContents) {
+          pageShownChanged(entry.webContents, shown);
         }
         // Another window showing this tab says so only while this one shows it.
         if (changed) {

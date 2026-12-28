@@ -105,3 +105,29 @@ export const PAGE_DIALOG_CHANNEL = "page-dialog";
  * the navigation up, so a person who chooses to leave goes there.
  */
 export const PAGE_LEAVING_CHANNEL = "page-leaving";
+
+/** What a frame of a page plays that the window can control. */
+export interface PagePlayer {
+  artist: string;
+  /** The web address of the song's picture. */
+  artwork?: string | undefined;
+  /** Whether the site takes Previous Track. */
+  canGoBack: boolean;
+  /** Whether the site takes Next Track. */
+  canGoOn: boolean;
+  isPlaying: boolean;
+  /** Empty where the page names no song. */
+  title: string;
+}
+
+/** What the window's controls ask of a page's player, in the names a site registers them under. */
+export type PagePlayerAction = "nexttrack" | "pause" | "play" | "previoustrack";
+
+/** What a frame of a page plays (`PagePlayer`), or null, from its preload to main, whenever that changes. */
+export const PAGE_PLAYER_CHANNEL = "page-player";
+
+/** A press of the window's controls (`PagePlayerAction`), from main to the frame that plays. */
+export const PAGE_PLAYER_CONTROL_CHANNEL = "page-player:control";
+
+/** Whether the page makes sound, from main to its frames, for a player no document holds. */
+export const PAGE_PLAYER_SOUND_CHANNEL = "page-player:sound";

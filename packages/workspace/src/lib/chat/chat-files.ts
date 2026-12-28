@@ -12,6 +12,7 @@ import {
   resolveWorkspaceFilePaths,
 } from "../resolve-workspace-file-path";
 import { listChatIds } from "./chat-records";
+import { type Workspace } from "../workspace";
 import { chatDigest } from "./chats";
 import { type NamedFile } from "./named-files";
 
@@ -46,13 +47,14 @@ type ChatFile = z.output<typeof ChatFileSchema>;
 
 /** A chat's files, as its row counts them, with where each is now. */
 export async function filesOfChat(
+  workspace: Workspace,
   chatId: ChatId,
 ): Promise<z.output<typeof ChatFilesSchema>> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return { made: [], sent: [] };
   }
-  const digest = await chatDigest(chatId, sessionId);
+  const digest = await chatDigest(workspace, chatId, sessionId);
   if (!digest) {
     throw new Error("The chat's records could not be read");
   }
@@ -86,15 +88,16 @@ export const HandedOverFileSchema = z.object({
  * Every file any chat's replies handed over that is on this computer now,
  * once per chat that did, read from what each chat's row is made from.
  */
-export async function filesHandedOver(): Promise<
-  z.output<typeof HandedOverFileSchema>[]
-> {
+export async function filesHandedOver(
+  workspace: Workspace,
+): Promise<z.output<typeof HandedOverFileSchema>[]> {
   const perChat = await parallel(
     { limit: LOOKUP_LIMIT },
     listChatIds(),
     async (chatId) => {
       const sessionId = sessionOfChat(chatId);
-      const digest = sessionId && (await chatDigest(chatId, sessionId));
+      const digest =
+        sessionId && (await chatDigest(workspace, chatId, sessionId));
       const files = (digest?.files.made ?? [])
         .map((file) => file.path)
         .filter((path) => !path.endsWith("/"));

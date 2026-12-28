@@ -60,13 +60,13 @@ const computersHolding = base
 /** Every chat's files that are on this computer, for a search over them and for the chats one came from. */
 const handedOver = base
   .output(HandedOverFileSchema.array())
-  .handler(() => filesHandedOver());
+  .handler(({ context }) => filesHandedOver(context.services.workspace));
 
 /** What a chat made and was sent, read again as its messages are written. */
 export const liveChatFiles = base
   .input(z.object({ chatId: ChatIdSchema }))
   .output(eventIterator(ChatFilesSchema))
-  .handler(async function* ({ input: { chatId }, signal }) {
+  .handler(async function* ({ context, input: { chatId }, signal }) {
     yield* distinct(
       liveRead({
         changes: [
@@ -76,7 +76,7 @@ export const liveChatFiles = base
             live: false,
           }),
         ],
-        read: () => filesOfChat(chatId),
+        read: () => filesOfChat(context.services.workspace, chatId),
       }),
     );
   });

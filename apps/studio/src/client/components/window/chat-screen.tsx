@@ -9,7 +9,7 @@ import {
   AlertTitle,
 } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
-import { Spinner } from "@/client/components/ui/spinner";
+import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
 import { ChatAbsence } from "@/client/components/window/not-found";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
@@ -37,6 +37,7 @@ import { AskPills } from "./ask-pills";
 import { useGroupTab } from "./group-tab";
 import { trashedHere } from "./chat-actions";
 import { chatListOptions } from "./chat-list-query";
+import { ChatLoadingScreen } from "./chat-loading";
 import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
@@ -147,9 +148,7 @@ export function ChatScreen(props: ChatScreenProps) {
     return isGone ? (
       <ChatAbsence onClose={props.onGone} stage="gone" />
     ) : (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        <Spinner className="size-5" />
-      </div>
+      <ChatLoadingScreen />
     );
   }
   return <ChatScreenOfRecord {...props} sessionId={sessionId} />;
@@ -178,6 +177,13 @@ function ChatScreenOfRecord({
       input: { id: chatId },
     }),
   );
+  // Asked for beside the chat's details, so the conversation, which reads it
+  // once they are in, doesn't wait on one and then the other. Nothing here
+  // reads it, so a streaming reply never draws this whole screen again.
+  useQuery({
+    ...transcriptFeedOptions({ id: chatId, sessionId }),
+    notifyOnChangeProps: [],
+  });
   useChatOpenStep(chatId, "session");
   useChatOpenStep(chatId, "details", {
     isReached: info.data !== undefined,
@@ -236,11 +242,7 @@ function ChatScreenOfRecord({
   // went to, which is the default now, and nothing marked waits on its
   // folders yet.
   if (!info.data && sentPrompt === undefined) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Spinner className="size-5" />
-      </div>
-    );
+    return <ChatLoadingScreen />;
   }
   const modelURI = info.data?.modelURI ?? defaultModelURI;
   // A chat nobody has sent in yet opens on the default model, choice and all.

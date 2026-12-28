@@ -159,7 +159,6 @@ import {
   useMessageScroller,
   useMessageScrollerScrollable,
 } from "../ui/message-scroller";
-import { Spinner } from "../ui/spinner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
 import { useMessageCardEdits } from "@/client/hooks/use-message-card-edits";
@@ -196,6 +195,7 @@ import { ChatSeparatorRow } from "../chat-separator";
 import { setArchived, trashChat } from "../window/chat-actions";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { askChatHead } from "../window/chat-head-requests";
+import { ChatLoading } from "../window/chat-loading";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -2139,12 +2139,7 @@ export function ChatConversation({
                       text={sentPrompt}
                     />
                   ) : isLoadingMessages ? (
-                    <div className="flex animate-in justify-center py-4 opacity-0 duration-150 fade-in-0 [animation-delay:500ms] [animation-fill-mode:forwards]">
-                      <Spinner
-                        className="size-4 text-muted-foreground"
-                        delay={0}
-                      />
-                    </div>
+                    <ChatLoading />
                   ) : messageError ? (
                     <Alert className="mt-4" variant="warning">
                       <AlertTitle>Couldn’t load the messages</AlertTitle>

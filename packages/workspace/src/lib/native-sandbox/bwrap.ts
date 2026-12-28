@@ -114,6 +114,58 @@ export function bwrapAvailable(): boolean {
   return bwrapState() === "works";
 }
 
+/** A folder or file bubblewrap mounts, and what a program may do there. */
+type Entry = {
+  access: "none" | "read" | "write";
+  depth: number;
+  path: string;
+  /** Which of two at one depth mounts over the other, the higher. */
+  rank: number;
+  /** Where `path` leads, which is where it is bound. */
+  real: string;
+};
+
+/**
+ * The folders between a closed place and the writable folder it is in, each
+ * bound writable where it is. A closed place stays closed only where its
+ * rule names it, and renaming a folder above it would carry it out from
+ * under the rule for every later command. The kernel refuses to rename or
+ * remove a folder something is mounted on, but not one with a mount further
+ * in. What is in them can be changed as before, though a move between one
+ * and a folder outside it is one between two mounts, which `mv` makes a copy.
+ */
+function heldInPlace(entries: readonly Entry[]): Entry[] {
+  const bound = new Map(entries.map((entry) => [entry.real, entry]));
+  const held = new Map<string, Entry>();
+  for (const closed of entries) {
+    if (closed.access !== "none") {
+      continue;
+    }
+    const between: string[] = [];
+    let folder = path.dirname(closed.real);
+    while (
+      !bound.has(folder) &&
+      !held.has(folder) &&
+      folder !== path.dirname(folder)
+    ) {
+      between.push(folder);
+      folder = path.dirname(folder);
+    }
+    if (held.has(folder) || bound.get(folder)?.access === "write") {
+      for (const real of between) {
+        held.set(real, {
+          access: "write",
+          depth: depthOf(real),
+          path: real,
+          rank: closed.rank,
+          real,
+        });
+      }
+    }
+  }
+  return [...held.values()];
+}
+
 /**
  * bubblewrap's arguments for the rules: the whole system as it is, the home
  * folder read-only, then each rule's folder bound over it from shallow to
@@ -141,16 +193,9 @@ export function bwrapArgs(
 ): string[] {
   const { home, dangerouslyAllowEveryFolder } = reach.rules;
   const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
-  type Access = "none" | "read" | "write";
-  const entries: {
-    access: Access;
-    depth: number;
-    path: string;
-    rank: number;
-    real: string;
-  }[] = [];
+  const entries: Entry[] = [];
   const added = new Set<string>();
-  const add = (target: string, access: Access, rank: number) => {
+  const add = (target: string, access: Entry["access"], rank: number) => {
     const key = `${access}:${target}`;
     if (!added.has(key)) {
       added.add(key);
@@ -245,7 +290,10 @@ export function bwrapArgs(
     (a, b) => a.depth - b.depth || a.rank - b.rank,
   );
   const lastFor = new Map(sorted.map((entry) => [entry.path, entry]));
-  const ordered = sorted.filter((entry) => lastFor.get(entry.path) === entry);
+  const kept = sorted.filter((entry) => lastFor.get(entry.path) === entry);
+  const ordered = [...kept, ...heldInPlace(kept)].toSorted(
+    (a, b) => a.depth - b.depth || a.rank - b.rank,
+  );
   // A tool's cache or the chat's own folder that is not there yet is made
   // before it is bound, so a first run on a new computer can write it: an
   // unbound folder would stay read-only with the home folder around it. So

@@ -104,10 +104,24 @@ describe.runIf(
     expect(result.stderr).toContain("Permission denied");
   });
 
-  it("keeps a walk from the home folder out of Photos", async () => {
-    const result = await run(`find '${tmpDir}'`);
+  it.each(["find", "ls -R"])(
+    "keeps %s from the home folder out of both",
+    async (command) => {
+      const result = await run(`${command} '${tmpDir}'`);
 
-    expect(result.stdout).toContain(file);
-    expect(result.stdout).not.toContain(library("Photos", "Libraries"));
+      expect(result.stdout).toContain(app);
+      expect(result.stdout).not.toContain("Libraries");
+      expect(result.stdout).not.toContain("iCloud~com~foo");
+    },
+  );
+
+  // The shell's own ls has a card in the chat while macOS asks.
+  it("lists iCloud's app folders for an ls that names them", async () => {
+    const folder = library("Mobile Documents");
+    const result = await run(`ls '${folder}' '${folder}/iCloud~com~foo'`);
+
+    expect(result.stdout).toContain("iCloud~com~foo");
+    expect(result.stdout).toContain("state.json");
+    expect(result.stderr).toBe("");
   });
 });

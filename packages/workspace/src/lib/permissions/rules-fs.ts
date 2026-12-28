@@ -351,6 +351,8 @@ export function closedNote(reach: Reach, shown: string): string {
  */
 export interface Listings {
   count: number;
+  /** Whether the first was in a folder listed to the shell alone. */
+  startedShellListed?: boolean;
 }
 
 /** Whether `mkdir` was asked to make the folders on the way too. */
@@ -617,7 +619,21 @@ export function rulesFs({
           const dir = String(args[0]);
           const named = listings.count === 0;
           listings.count++;
-          check("list", key, dir, named);
+          const shellListed = hostsOf(dir).some(
+            (hostPath) =>
+              reachOf(rules, hostPath, "list").rule?.listed === "shell",
+          );
+          if (named) {
+            listings.startedShellListed = shellListed;
+          }
+          // A walk that comes in from outside is kept out as a program is,
+          // since macOS's prompt over it would have no card.
+          check(
+            shellListed && !listings.startedShellListed ? "read" : "list",
+            key,
+            dir,
+            named,
+          );
           return withoutDeletedChats(
             dir,
             await (named

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
@@ -157,6 +157,19 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
     expect(found.minutes).toBe(16);
     expect(found.map).toBeUndefined();
     expect(mapsOrder.text(found)).not.toContain("files fence");
+  });
+
+  it("reports a map whose answer can't be read, and still answers the order", async () => {
+    const captureException = vi.fn();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), captureException });
+    helperTimes({});
+    const found = await mapsOrder.run(
+      { ...errands, stop: [...errands.stop] },
+      ctx,
+    );
+    expect(found.minutes).toBe(16);
+    expect(found.map).toBeUndefined();
+    expect(captureException).toHaveBeenCalledOnce();
   });
 
   it.each([

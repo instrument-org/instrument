@@ -67,6 +67,11 @@ struct Failure: Error {
   let code: Int32
 }
 
+/// Where the answer goes. Apple's frameworks print there too (MapKit, drawing
+/// some areas), so what anything else prints goes to stderr.
+let answerOutput = FileHandle(fileDescriptor: dup(STDOUT_FILENO))
+dup2(STDERR_FILENO, STDOUT_FILENO)
+
 let store = EKEventStore()
 let contactStore = CNContactStore()
 
@@ -80,8 +85,8 @@ func emit(_ value: Any) {
     let data = try? JSONSerialization.data(
       withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])
   else { fail("could not encode the answer") }
-  FileHandle.standardOutput.write(data)
-  FileHandle.standardOutput.write(Data("\n".utf8))
+  answerOutput.write(data)
+  answerOutput.write(Data("\n".utf8))
 }
 
 /// Asks once, the first time; after that answers from what the user chose.

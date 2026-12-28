@@ -3,6 +3,7 @@ import { z } from "zod";
 import { askMaps, mapsFlags, mapsHelper } from "../maps/ask-maps";
 import { fastestOrder } from "../maps/fastest-order";
 import { workDir } from "../work-dir";
+import { getWorkspaceConfig } from "../workspace-config";
 import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 /** Where the commands are: a Mac, in a build with the helper that asks MapKit. */
@@ -627,8 +628,12 @@ async function orderPicture(
       { ...ctx, signal: AbortSignal.any(signals) },
     );
     return file;
-  } catch {
+  } catch (error) {
     ctx.signal?.throwIfAborted();
+    // Apple turning a map away is expected; an answer that can't be read is a bug.
+    if (error instanceof SyntaxError || error instanceof z.ZodError) {
+      getWorkspaceConfig().captureException(error);
+    }
     return undefined;
   }
 }

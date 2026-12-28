@@ -9,7 +9,7 @@
 - A refusal says what to do next: read the chat's records and do the work here or, where the person asked for that chat itself to be told, open it beside this one and send again, or link it.
 - The sending agent chooses whether the message waits for the other chat's next step or stops the step it is on (`--now`), as with a task.
 - The message carries the chat it came from, for the person ("From" and the chat's title) and for the model. It never counts as the person's words or their consent.
-- A chat takes 30 messages in 5 minutes, the cap a task has, which ends two chats answering each other.
+- A chat that has taken 20 messages from other chats in a day, with the person writing in neither it nor the chat it is sending to, sends no more until they do. Every chat in a loop takes a message a round, so this ends any loop, of two chats or a ring, at any speed, and never holds a chat that only sends. A chat also takes at most 30 messages in 5 minutes, the cap a task has, which only bounds a burst.
 - The message runs on the receiving chat's own model, or the default where none was ever chosen in it.
 
 **Rejected.**

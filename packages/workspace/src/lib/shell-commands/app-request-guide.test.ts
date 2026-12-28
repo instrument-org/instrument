@@ -548,7 +548,9 @@ describe("app request and the app's guide", () => {
   it("hands it over though the session's start listed the app connected", async () => {
     const slug = `guide-${chats}`;
     await connectedApiApp(slug);
-    await writeBaseline(chatId, sessionId, { apps: await currentChatApps() });
+    await writeBaseline(chatId, sessionId, {
+      apps: await currentChatApps(apps),
+    });
 
     expect(await handsOver(slug)).toBe(true);
   });

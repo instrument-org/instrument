@@ -103,7 +103,6 @@ import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
 import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
 import { truncateMiddle } from "../truncate-buffer";
-import { getWorkspaceConfig } from "../workspace-config";
 import {
   accountCalled,
   APP_COMMAND,
@@ -1099,10 +1098,7 @@ export const appsTools = defineCapability({
             )
           : undefined;
       const others = await otherWays(apps, app, ctx.role);
-      const unnamed = accountUnnamed(
-        app,
-        await getWorkspaceConfig().apps.connections.get(app.slug),
-      );
+      const unnamed = accountUnnamed(app, await apps.connections.get(app.slug));
       return {
         app: app.slug,
         ...(guide !== undefined && { guide }),
@@ -1346,13 +1342,15 @@ async function apiReadings(
  * script stopped on one app's guide: a script that uses several reads them all
  * at the first stop rather than one per rerun.
  */
-async function otherApis(slug: string): Promise<AppInfo[]> {
-  const config = getWorkspaceConfig();
-  const [{ apps }, connections] = await Promise.all([
+async function otherApis(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: string,
+): Promise<AppInfo[]> {
+  const [{ apps: present }, connections] = await Promise.all([
     listApps(),
-    config.apps.connections.list(),
+    apps.connections.list(),
   ]);
-  return (await withWays(apps)).filter(
+  return (await withWays(present)).filter(
     (app) =>
       app.slug !== slug &&
       app.manifest.type === "api" &&
@@ -1389,7 +1387,12 @@ export const appsRequest = defineCapability({
     }
     return {
       guides: await apiReadings(
-        [app, ...(ctx.surface === "script" ? await otherApis(app.slug) : [])],
+        [
+          app,
+          ...(ctx.surface === "script"
+            ? await otherApis(ctx.services.apps, app.slug)
+            : []),
+        ],
         ctx,
       ),
       kind: "read-first",
@@ -1893,10 +1896,9 @@ export const appsList = defineCapability({
     invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   }),
   async run(_input, { services }) {
-    const config = getWorkspaceConfig();
     const [{ apps, invalid }, recorded] = await Promise.all([
       listApps(),
-      config.apps.connections.list(),
+      services.apps.connections.list(),
     ]);
     const everyWay = await withWays(apps);
     const waysOf = waysByApp(everyWay);

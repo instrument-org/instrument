@@ -488,6 +488,7 @@ export async function saveNote(
       // Best-effort: a run starts whether or not these can be read.
       ...(services && history && startsRun
         ? await changesSinceTold({
+            apps: services.apps,
             chatId,
             createdAt,
             history,

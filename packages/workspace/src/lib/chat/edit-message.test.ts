@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,6 +18,8 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 /** The sessions the edit is told are running. */
 const working = new Set<StoreId.Session>();
@@ -224,7 +227,7 @@ describe("editing a message", () => {
           "openai/gpt-5?provider=openai&providerConfigId=test",
         ),
         prompt: "again",
-        services: createMockServices({ workspace: workspaceRef }),
+        services: createMockServices({ apps, workspace: workspaceRef }),
         sessionId,
         ...(without ? { without } : {}),
       });

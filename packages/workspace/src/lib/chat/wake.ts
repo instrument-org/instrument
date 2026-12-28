@@ -335,6 +335,7 @@ export async function wakeChatForApp(
     return;
   }
   const note = await appWakeNote({
+    apps: services.apps,
     chatId: asked,
     events,
     notOnCard,

@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -34,6 +35,8 @@ import { installReporter } from "./reporter";
 import { usePlaces } from "../test/helpers/use-places";
 import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const apps = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
 
@@ -74,7 +77,7 @@ async function send(to = sessionId) {
       chatId,
       modelURI,
       prompt: "Hello",
-      services: createMockServices({ workspace }),
+      services: createMockServices({ apps, workspace }),
       sessionId: to,
     })
   )._unsafeUnwrap();

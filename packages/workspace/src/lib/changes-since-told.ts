@@ -10,6 +10,7 @@ import { detectFolderChanges } from "./folder-changes";
 import { type SessionHistory } from "./records/fold";
 import { createSetupNewsPart } from "./setup-news";
 import { type AvailabilityServices } from "./capabilities/define";
+import { type WorkspaceAppsConfig } from "../types";
 
 /**
  * What changed since the session was last told, for the message that starts
@@ -19,6 +20,7 @@ import { type AvailabilityServices } from "./capabilities/define";
  * empty where nothing changed.
  */
 export async function changesSinceTold({
+  apps,
   chatId,
   createdAt,
   history,
@@ -26,6 +28,7 @@ export async function changesSinceTold({
   services,
   sessionId,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   chatId: ChatId;
   createdAt: Date;
   history: SessionHistory;
@@ -56,7 +59,12 @@ export async function changesSinceTold({
 
     // A chat's apps are listed in its session context, written once; one
     // connected, disconnected, or removed since arrives here.
-    parts.push(await detectChatAppChanges(at));
+    parts.push(
+      await detectChatAppChanges({
+        apps,
+        ...at,
+      }),
+    );
   }
 
   // Folders added or removed since the session was last told. Runs after any

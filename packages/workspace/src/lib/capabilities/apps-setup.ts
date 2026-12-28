@@ -126,7 +126,6 @@ import { macAppNamed } from "../mac-apps/bundled-apps";
 import { bundledMacAppHere } from "../apps/mac-app";
 import { formatAppTestReport, runAppTest } from "../apps/test-app";
 import { recordAppGuideHandOff } from "../apps/guide-hand-off";
-import { getWorkspaceConfig } from "../workspace-config";
 import {
   APP_COMMAND,
   APP_SETUP_IS_THE_CHATS,
@@ -719,7 +718,7 @@ async function runAccount(
       ? ` It opens at ${manifest.url}, that account's own address.`
       : "";
   return ok(
-    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(apps, siblings, "before you reply")}\n`,
+    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(apps, app.slug)}${await nameUnnamedToo(apps, siblings, "before you reply")}\n`,
   );
 }
 
@@ -808,12 +807,12 @@ async function changeLook(
 }
 
 /** What naming an account shows of the app's other connections here: that one is signed in as somebody else. */
-async function besideAnotherAccount(slug: AppSlug): Promise<string> {
+async function besideAnotherAccount(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: AppSlug,
+): Promise<string> {
   const app = await requireApp(splitWay(slug).app);
-  return accountsDiffer(
-    await withWays([app]),
-    await getWorkspaceConfig().apps.connections.list(),
-  )
+  return accountsDiffer(await withWays([app]), await apps.connections.list())
     ? ` ${app.name}'s connections are signed in as ${DIFFERENT_ACCOUNTS}.`
     : "";
 }

@@ -131,7 +131,7 @@ export const instrumentAgent = setupAgent({
       now,
       sessionId,
       told: {
-        apps: await currentChatApps(),
+        apps: await currentChatApps(services.apps),
         folders: await grantedFolders(chatId),
         skills: await currentSkills(),
       },
@@ -151,7 +151,7 @@ export const instrumentAgent = setupAgent({
 
     return [systemMessage, userMessage];
   },
-  onFinish: async ({ parentMessageId, sessionId, chatId }) => {
+  onFinish: async ({ parentMessageId, sessionId, chatId }, services) => {
     const chatChanges = consumeChatChanges({ id: chatId, sessionId });
     const settingChanges = consumeSettingChanges({ id: chatId, sessionId });
     const bookmarkChanges = consumeBookmarkChanges({ id: chatId, sessionId });
@@ -250,6 +250,7 @@ export const instrumentAgent = setupAgent({
 
       // Told through this part, so the next message's notes do not repeat it.
       const apps = await appsToldByTurn({
+        apps: services.apps,
         names: changes
           .filter((change) => change.kind === "app")
           .map((change) => change.name),

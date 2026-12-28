@@ -286,7 +286,7 @@ async function suggest(
 ): Promise<
   undefined | { apps: { name: string; site: string }[]; name: string }
 > {
-  const present: { name: string; site: string }[] = [];
+  const suggested: { name: string; site: string }[] = [];
   for (const slug of new Set(slugs)) {
     const loaded = await loadApp(slug);
     if (loaded.isErr()) {
@@ -302,14 +302,14 @@ async function suggest(
       continue;
     }
     await recordSiteSuggested(host);
-    present.push({ name, site: siteOf(host) });
+    suggested.push({ name, site: siteOf(host) });
   }
-  return present.length === 0
+  return suggested.length === 0
     ? undefined
     : {
-        apps: present,
+        apps: suggested,
         name: new Intl.ListFormat("en-GB").format(
-          present.map(({ name }) => name),
+          suggested.map(({ name }) => name),
         ),
       };
 }

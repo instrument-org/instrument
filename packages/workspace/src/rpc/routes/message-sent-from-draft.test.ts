@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { call } from "@orpc/server";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -26,6 +27,8 @@ import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 /** The model each send asked for. */
 const asked = vi.hoisted(() => [] as string[]);
@@ -57,6 +60,7 @@ let rootDir: string;
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   services: createMockServices({
+    apps,
     workspace: {} as WorkspaceRPCContext["workspaceRef"],
   }),
   workspaceConfig: getWorkspaceConfig(),
@@ -130,6 +134,7 @@ function sender(id: ChatId, turns: WorkspaceCall[] = []) {
           context: {
             hasStarted: true,
             services: createMockServices({
+              apps,
               workspace: recordingWorkspace({
                 onCall: (each) => turns.push(each),
               }),

@@ -621,6 +621,7 @@ async function computerNoteParts({
   // Runs after the grants above, so a folder sent with this message is told.
   parts.push(
     ...(await changesSinceTold({
+      apps: services.apps,
       chatId,
       createdAt,
       history,

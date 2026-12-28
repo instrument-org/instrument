@@ -87,7 +87,7 @@ describe("detectChatAppChanges", () => {
     });
     // Told on another computer, where the app is connected; not connected on
     // this one.
-    const here = await currentChatApps();
+    const here = await currentChatApps(apps);
     const there = Object.fromEntries(
       Object.entries(here).map(([slug, app]) => [
         slug,
@@ -98,6 +98,7 @@ describe("detectChatAppChanges", () => {
 
     const detect = async () =>
       detectChatAppChanges({
+        apps,
         history: (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap(),
@@ -151,7 +152,7 @@ describe("detectChatAppChanges", () => {
         url: "https://mcp.asana.com/v2/mcp",
       },
     });
-    const told = await currentChatApps();
+    const told = await currentChatApps(apps);
     // An app with one connection is told as it was before any had more, so
     // the chats told of it hear nothing.
     expect(told["asana"]).not.toHaveProperty("ways");
@@ -177,6 +178,7 @@ describe("detectChatAppChanges", () => {
 
     const detect = async () =>
       detectChatAppChanges({
+        apps,
         history: (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap(),
@@ -288,7 +290,7 @@ describe("appWakeNote", () => {
       updatedAt: 1,
     }));
     await ChatWrites.saveMessageWithParts(
-      baseline(sessionId, await currentChatApps()),
+      baseline(sessionId, await currentChatApps(apps)),
       chatId,
     );
     // Linear is disconnected in Settings, which wakes nobody; then the user
@@ -302,6 +304,7 @@ describe("appWakeNote", () => {
     }));
 
     const note = await appWakeNote({
+      apps,
       chatId,
       events: [{ event: "connected", name: "Notion", slug: "wake-notion" }],
       sessionId,
@@ -342,7 +345,7 @@ describe("appWakeNote", () => {
       updatedAt: 1,
     }));
     await ChatWrites.saveMessageWithParts(
-      baseline(sessionId, await currentChatApps()),
+      baseline(sessionId, await currentChatApps(apps)),
       chatId,
     );
     await apps.connections.remove("wake-linear");
@@ -353,7 +356,12 @@ describe("appWakeNote", () => {
       slug: "wake-linear",
     };
 
-    const note = await appWakeNote({ chatId, events: [answer], sessionId });
+    const note = await appWakeNote({
+      apps,
+      chatId,
+      events: [answer],
+      sessionId,
+    });
 
     expect(note._unsafeUnwrap().events).toEqual([
       answer,

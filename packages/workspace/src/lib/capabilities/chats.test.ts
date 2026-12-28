@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { chatAddressOf } from "@instrument-org/shared";
 import { errAsync } from "neverthrow";
@@ -52,6 +53,8 @@ import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -241,7 +244,7 @@ async function turn(...commands: string[]) {
   const bash = await createLocalBashEnv({
     ...own,
     role: "chat",
-    services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
+    services: createMockServices({ ...NO_APP, apps, workspace: workspaceRef }),
   });
   const results = [];
   for (const command of commands) {
@@ -744,7 +747,11 @@ describe("instrument chats history", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
-      services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
+      services: createMockServices({
+        ...NO_APP,
+        apps,
+        workspace: workspaceRef,
+      }),
       sessionId: StoreId.newSessionId(),
     });
     const listed = await bash.exec("instrument chats history lisbon");
@@ -1023,7 +1030,7 @@ describe("instrument chats mark-read and mark-unread", () => {
     expect(
       await undoChatChanges(
         changes,
-        createMockServices({ workspace: workspaceRef }),
+        createMockServices({ apps, workspace: workspaceRef }),
       ),
     ).toMatchObject({
       skipped: 1,
@@ -1227,7 +1234,11 @@ describe("a task's instrument chats", () => {
     const bash = await createLocalBashEnv({
       chatId: own.chatId,
       role: "task",
-      services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
+      services: createMockServices({
+        ...NO_APP,
+        apps,
+        workspace: workspaceRef,
+      }),
       sessionId: StoreId.newSessionId(),
     });
     const refused = await bash.exec("instrument chats archive lisbon");
@@ -1253,7 +1264,7 @@ describe("undoChatChanges", () => {
     expect(
       await undoChatChanges(
         changes,
-        createMockServices({ workspace: workspaceRef }),
+        createMockServices({ apps, workspace: workspaceRef }),
       ),
     ).toMatchObject({
       skipped: 0,
@@ -1282,7 +1293,7 @@ describe("undoChatChanges", () => {
     expect(
       await undoChatChanges(
         changes,
-        createMockServices({ workspace: workspaceRef }),
+        createMockServices({ apps, workspace: workspaceRef }),
       ),
     ).toEqual({
       skipped: 2,
@@ -1313,7 +1324,11 @@ describe("a chat filed under a project on a folder of the user's", () => {
           "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
         ),
         prompt: "Hello",
-        services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
+        services: createMockServices({
+          ...NO_APP,
+          apps,
+          workspace: workspaceRef,
+        }),
       })
     )._unsafeUnwrap();
     if (!message || !("role" in message)) throw new Error("expected a message");
@@ -1335,7 +1350,11 @@ describe("a chat filed under a project on a folder of the user's", () => {
       ...own,
       folders,
       role: "chat",
-      services: createMockServices({ ...NO_APP, workspace: workspaceRef }),
+      services: createMockServices({
+        ...NO_APP,
+        apps,
+        workspace: workspaceRef,
+      }),
     });
   }
 
@@ -1418,7 +1437,7 @@ describe("instrument chats schedule", () => {
     expect(
       await undoChatChanges(
         set.changes,
-        createMockServices({ workspace: workspaceRef }),
+        createMockServices({ apps, workspace: workspaceRef }),
       ),
     ).toEqual({
       skipped: 0,

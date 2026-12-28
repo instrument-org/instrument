@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { encodeUtf8ToBytes } from "just-bash";
 import fs from "node:fs/promises";
@@ -36,6 +37,8 @@ import { type WakePart } from "../chat/wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 const runSend = capabilityRunner("task", "send");
 const runStop = capabilityRunner("task", "stop");
@@ -93,7 +96,7 @@ beforeEach(async () => {
     chatId: CHAT_ID,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
-    services: createMockServices({ workspace: workspaceRef }),
+    services: createMockServices({ apps, workspace: workspaceRef }),
     sessionId: StoreId.newSessionId(),
   };
   working.value = () => true;

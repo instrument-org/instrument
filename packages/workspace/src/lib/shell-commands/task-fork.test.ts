@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { encodeUtf8ToBytes } from "just-bash";
 import fs from "node:fs/promises";
@@ -32,6 +33,8 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 const runNew = capabilityRunner("task", "new");
 
@@ -112,7 +115,7 @@ beforeEach(async () => {
     partId: callOf(chatMessages).metadata.id,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
-    services: createMockServices({ workspace }),
+    services: createMockServices({ apps, workspace }),
     sessionId: chatSessionId,
   };
   await setChatModel(
@@ -160,7 +163,7 @@ async function request(sessionId: StoreId.Session) {
       await prepareModelMessages({
         agent: instrumentAgent,
         model: createMockAIGatewayModel(chatsModel),
-        services: createMockServices({ workspace }),
+        services: createMockServices({ apps, workspace }),
         sessionId,
         signal: new AbortController().signal,
         chatId: context.chatId,

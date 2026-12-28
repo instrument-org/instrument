@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,6 +27,8 @@ import {
 import { usePlaces } from "../test/helpers/use-places";
 import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+
+const apps = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
 
@@ -105,7 +108,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Tighten this up.",
-      services: createMockServices({ workspace }),
+      services: createMockServices({ apps, workspace }),
       sessionId,
     });
 
@@ -304,7 +307,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
-      services: createMockServices({ workspace }),
+      services: createMockServices({ apps, workspace }),
       sessionId,
     });
 
@@ -358,7 +361,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
-      services: createMockServices({ workspace }),
+      services: createMockServices({ apps, workspace }),
       sessionId,
     });
 

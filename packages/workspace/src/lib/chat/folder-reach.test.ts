@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AbsolutePathSchema } from "../../schemas/paths";
+import { AbsolutePathSchema, ChatDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { WINDOW_ID } from "../../schemas/window-id";
@@ -20,6 +20,7 @@ const world = vi.hoisted(() => ({
 
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
+  chatDir: () => ChatDirSchema.parse(path.resolve(path.sep, "chat-reach")),
   sessionOfChat: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({

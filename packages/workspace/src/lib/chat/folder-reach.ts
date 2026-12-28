@@ -6,6 +6,7 @@ import { AbsolutePathSchema } from "../../schemas/paths";
 import { pathExists } from "../path-exists";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { ChatReads } from "../chat-reads";
+import { indexedByRecords, kept, unkept } from "../workspace-index";
 import { sessionOfChat } from "../record-folders";
 import { chatGrants } from "./grants";
 import { type PlaceId, placePaths } from "../permissions/places";
@@ -130,13 +131,21 @@ export async function filedProject(
   if (!sessionId) {
     return undefined;
   }
-  const session = await ChatReads.chatSession({ chatId, sessionId });
-  const filed = session.isOk() ? session.value.project : undefined;
-  if (filed === undefined) {
-    return undefined;
-  }
-  return filedAs(await listProjects(), filed);
+  const { project } = await projectSettings(chatId, sessionId, async () => {
+    const session = await ChatReads.chatSession({ chatId, sessionId });
+    return session.isOk()
+      ? kept({ project: session.value.project })
+      : unkept({});
+  });
+  return project === undefined
+    ? undefined
+    : filedAs(await listProjects(), project);
 }
+
+/** Each chat's project setting, kept so what a chat reaches is worked out without reading its transcript. */
+const projectSettings = indexedByRecords<{ project?: string | undefined }>(
+  "chat_projects",
+);
 
 /**
  * The primary folder of the project the chat is filed under, which the

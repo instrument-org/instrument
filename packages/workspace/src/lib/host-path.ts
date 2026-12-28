@@ -45,6 +45,11 @@ export function canonicalizeThroughMissing(
   }
 }
 
+/** A path as two are compared: without case where the disk ignores it. */
+function fold(hostPath: string): string {
+  return CASE_INSENSITIVE ? hostPath.toLowerCase() : hostPath;
+}
+
 /**
  * An existing path with every link on it followed, and on Windows with each
  * 8.3 short name (`INSTRU~1`) as the long one, which `realpathSync` leaves as
@@ -94,8 +99,6 @@ function withLongNames(real: string): string {
  * the spelling `hostPath` gave it.
  */
 export function hostPathWithin(root: string, hostPath: string): null | string {
-  const fold = (value: string) =>
-    CASE_INSENSITIVE ? value.toLowerCase() : value;
   const resolved = nodePath.resolve(hostPath);
   const relative = nodePath.relative(
     fold(nodePath.resolve(root)),
@@ -115,6 +118,29 @@ export function hostPathWithin(root: string, hostPath: string): null | string {
   // own spelling rather than the folded one.
   const depth = relative.split(nodePath.sep).length;
   return `/${resolved.split(nodePath.sep).slice(-depth).join("/")}`;
+}
+
+/**
+ * Asks whether a path is one of `roots` or inside one, answering as
+ * `hostPathWithin` does for each, with the roots resolved once for however
+ * many paths are asked about.
+ */
+export function insideAnyOf(
+  roots: readonly string[],
+): (hostPath: string) => boolean {
+  const folders = roots.map((root) => {
+    const folder = fold(nodePath.resolve(root));
+    const prefix = folder.endsWith(nodePath.sep)
+      ? folder
+      : `${folder}${nodePath.sep}`;
+    return { folder, prefix };
+  });
+  return (hostPath) => {
+    const asked = fold(nodePath.resolve(hostPath));
+    return folders.some(
+      ({ folder, prefix }) => asked === folder || asked.startsWith(prefix),
+    );
+  };
 }
 
 /**

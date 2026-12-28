@@ -5,6 +5,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   canonicalizeThroughMissing,
+  hostPathWithin,
+  insideAnyOf,
   namesStream,
   realHostPath,
   withoutShellEscapes,
@@ -153,3 +155,21 @@ describe.skipIf(process.platform === "win32")(
     });
   },
 );
+
+describe("insideAnyOf", () => {
+  const root = path.resolve(path.sep, "Data", "App");
+  it.each([
+    root,
+    path.join(root, "keys"),
+    path.join(root.toLowerCase(), "keys"),
+    `${root}-old`,
+    path.dirname(root),
+    path.join(root, "..", "Other"),
+  ])("answers for %s as hostPathWithin does", (asked) => {
+    for (const roots of [[root], [path.resolve(path.sep)]]) {
+      expect(insideAnyOf(roots)(asked)).toBe(
+        roots.some((each) => hostPathWithin(each, asked) !== null),
+      );
+    }
+  });
+});

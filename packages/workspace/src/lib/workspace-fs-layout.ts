@@ -42,6 +42,7 @@ import { VERSIONS_FOLDERS } from "./chat/versions-folder";
 import {
   canonicalizeThroughMissing,
   hostPathWithin,
+  insideAnyOf,
   realHostPath,
   realRoot,
   throughDriveOf,
@@ -1066,19 +1067,16 @@ function layoutRules(
   // Inside it by name or by where the rule's path really leads: a folder
   // named anywhere that is a link into the app's data opens nothing there.
   // The same for the app's install on Windows, which every chat only reads.
-  const closedRoots = [
-    ...appData.map((closed) => closed.path),
-    ...appInstallFolders(given.home),
-    ...throughDrives.map((closed) => closed.path),
-  ].flatMap((closed) => [closed, realHostPath(closed)]);
-  const outsideAppData = given.rules.filter((rule) => {
-    const real = realHostPath(rule.path);
-    return !closedRoots.some(
-      (closed) =>
-        hostPathWithin(closed, rule.path) !== null ||
-        hostPathWithin(closed, real) !== null,
-    );
-  });
+  const isInAppData = insideAnyOf(
+    [
+      ...appData.map((closed) => closed.path),
+      ...appInstallFolders(given.home),
+      ...throughDrives.map((closed) => closed.path),
+    ].flatMap((closed) => [closed, realHostPath(closed)]),
+  );
+  const outsideAppData = given.rules.filter(
+    (rule) => !isInAppData(rule.path) && !isInAppData(realHostPath(rule.path)),
+  );
   // Each rule names its folder by a path the rules can compare on their own:
   // absolute, and on Windows carrying the drive it is on. The rules resolve
   // every path they compare and do it the first time they are asked, which is

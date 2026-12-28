@@ -5,7 +5,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import {
+  AbsolutePathSchema,
+  ChatDirSchema,
+  WorkspaceDirSchema,
+} from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatReach } from "../permissions/chat-rules";
 import { reachOf } from "../permissions/rules";
@@ -23,6 +27,8 @@ const filed = vi.hoisted(() => ({ project: undefined as string | undefined }));
 
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
+  chatDir: () =>
+    ChatDirSchema.parse(path.resolve(path.sep, "chat-project-reach")),
   sessionOfChat: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({

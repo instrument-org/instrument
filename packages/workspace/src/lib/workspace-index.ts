@@ -28,8 +28,10 @@ export type IndexTable =
   | "app_uses"
   | "chat_digests"
   | "chat_histories"
+  | "chat_projects"
   | "task_hosts"
-  | "task_statuses";
+  | "task_statuses"
+  | "told_environments";
 
 /**
  * Whether each chat is deleted, by its session: what `loadChatIndex` reads
@@ -42,8 +44,10 @@ const TABLES = [
   "app_uses",
   "chat_digests",
   "chat_histories",
+  "chat_projects",
   "task_hosts",
   "task_statuses",
+  "told_environments",
   DELETIONS_TABLE,
 ] as const satisfies (IndexTable | typeof DELETIONS_TABLE)[];
 

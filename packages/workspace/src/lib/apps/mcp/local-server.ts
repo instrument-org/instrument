@@ -15,9 +15,10 @@ import { shellPathReady } from "../../login-shell-path";
 import { programEnv, programSearchPath } from "../../program-search-path";
 import { workspacePlaces } from "../../workspace-places";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
+import { appBundleProgram } from "../app-bundle";
 import { appProgramPath } from "../app-program";
 import { splitWay } from "../app-ways";
-import { appProgramLaunch } from "../catalog";
+import { appBundleFor, appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest, packageName } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
 import { appExecPath } from "../../app-exec-path";
@@ -55,6 +56,9 @@ export function describeLocalLaunch(
   }
   if (manifest.runtime === "app") {
     return `the server that comes with ${name ?? "the app"}`;
+  }
+  if (manifest.runtime === "bundle") {
+    return `${name ?? "the app"}’s own server from ${new URL(manifest.package).host}`;
   }
   const registry = manifest.runtime === "node" ? "npm" : "PyPI";
   const args =
@@ -94,6 +98,9 @@ export async function prepareLocalServer({
   }
   if (manifest.runtime === "app") {
     return appProgramLaunchFor(manifest, slug);
+  }
+  if (manifest.runtime === "bundle") {
+    return appBundleLaunchFor(manifest, slug);
   }
   if (manifest.runtime === "python") {
     return ok({
@@ -175,19 +182,44 @@ async function appProgramLaunchFor(
   if ("error" in program) {
     return err(program.error);
   }
-  const searchPath = programSearchPath();
-  return ok({
-    args: listed.args,
-    command: program.path,
-    // What a program of the person's own apps expects to find, and none
-    // of this app's own settings.
-    env: {
-      HOME: os.homedir(),
-      ...(searchPath ? { PATH: searchPath } : {}),
-      TMPDIR: os.tmpdir(),
-      USER: os.userInfo().username,
-    },
+  return ok({ args: listed.args, command: program.path, env: appServerEnv() });
+}
+
+/**
+ * How a server an installed app's developer ships as a download starts: only
+ * one the directory lists for that app, from the listing's own address and
+ * with its arguments, held to the signature of the installed app
+ * (`appBundleProgram`).
+ */
+async function appBundleLaunchFor(
+  manifest: LocalMcpAppManifest,
+  slug: string,
+): Promise<Result<LocalServerLaunch, string>> {
+  const listed = manifest.macApp && appBundleFor(manifest.macApp);
+  if (!listed) {
+    return err(
+      `The app directory lists no server download for ${manifest.macApp ?? slug}, so nothing is started. Set ${slug} up again from \`${APP_COMMAND.name} catalog\`.`,
+    );
+  }
+  const program = await appBundleProgram({
+    appName: slug,
+    dir: localServerDir(slug),
+    listed,
   });
+  return "error" in program
+    ? err(program.error)
+    : ok({ args: listed.args, command: program.path, env: appServerEnv() });
+}
+
+/** What a program of the person's own apps expects to find, and none of this app's own settings. */
+function appServerEnv(): Record<string, string> {
+  const searchPath = programSearchPath();
+  return {
+    HOME: os.homedir(),
+    ...(searchPath ? { PATH: searchPath } : {}),
+    TMPDIR: os.tmpdir(),
+    USER: os.userInfo().username,
+  };
 }
 
 /** Throw away a local server's installed code, and that of every way of an app, for one being removed. */

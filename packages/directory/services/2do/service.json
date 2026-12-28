@@ -1,0 +1,50 @@
+{
+  "slug": "2do",
+  "name": "2Do",
+  "tagline": "Tasks, projects and lists in 2Do.",
+  "benefit": "find, add and organize your tasks",
+  "examples": [
+    "What’s on my Today list?",
+    "Add a task to renew my passport next week",
+    "Turn these notes into a checklist"
+  ],
+  "description": "2Do on this Mac, worked through its developer’s own MCP server, which runs on this computer: lists, tasks, projects, checklists, sections and tags.",
+  "domain": "2doapp.com",
+  "authMethods": [
+    {
+      "type": "app_bundle",
+      "label": "2Do on this computer",
+      "note": "No sign-in: the 2Do app has what is in it, and its developer’s own server works in the app."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-bundle",
+      "name": "2Do MCP server",
+      "bundleId": "com.guidedways.TodoMac",
+      "teamId": "EKT6323JY3",
+      "bundle": {
+        "url": "https://github.com/BeehiveInnovations/2doapp-mcpb/releases/download/v0.4.1/2do.0.4.1.mcpb",
+        "sha256": "09a0e5d6d5f88b4095c448d7e0baafdd695f4f7ec55755c7dae27718d9ece074",
+        "program": "dist/TwoDoMCPBridge"
+      },
+      "limits": "2Do has to be open and unlocked. Every change takes ids: list_lists, list_sections, list_tags and query_tasks give them. query_tasks includes completed tasks unless include_completed is false. Never retry complete_task on a recurring task: each call moves it on again. delete_task and complete_task take subtasks along by default. Moving a task to another list can change its id. Attachments need 2Do 2026.4.7 or later.",
+      "steps": [
+        {
+          "text": "Install 2Do, and keep it open.",
+          "check": {
+            "app": "com.guidedways.TodoMac"
+          },
+          "action": {
+            "open": "https://www.2doapp.com"
+          },
+          "label": "Get 2Do"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.guidedways.TodoMac"],
+  "docsUrl": "https://www.2doapp.com/docs/macos/mcp",
+  "category": "tasks",
+  "tier": "listed"
+}

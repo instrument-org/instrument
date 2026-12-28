@@ -56,11 +56,14 @@ export function wayOfApp(
             candidate.bundleId === manifest.macApp &&
             candidate.program === manifest.package &&
             appProgramLaunch(manifest.macApp, manifest.package) !== undefined
-          : manifest.runtime === "bundled"
-            ? candidate.format === APP_SCRIPTS_FORMAT &&
-              entry.slug === manifest.package
-            : candidate.format === "mcp-local" &&
-              candidate.package === manifest.package,
+          : manifest.runtime === "bundle"
+            ? candidate.format === "mcp-bundle" &&
+              candidate.bundleId === manifest.macApp
+            : manifest.runtime === "bundled"
+              ? candidate.format === APP_SCRIPTS_FORMAT &&
+                entry.slug === manifest.package
+              : candidate.format === "mcp-local" &&
+                candidate.package === manifest.package,
   );
   const before = (surface?.steps ?? []).filter(
     ({ action }) => !(action !== undefined && "key" in action),

@@ -44,6 +44,7 @@ function wayInReach(way: CatalogWayIn, entry: AppCatalogEntry) {
     case "extension": {
       return { at: way.storeId, id: "extension" };
     }
+    case "app-bundle":
     case "app-program":
     case "app-scripts": {
       return { at: way.bundleId, id: "app" };
@@ -254,8 +255,12 @@ describe("an entry first reached through an app on this computer", () => {
         (entry) =>
           !entry.authMethods.some(
             // A Mac app's scripts are kept from older builds by `automation`,
-            // a server that reads a key by `app_key`.
-            (method) => ["app", "app_key", "automation"].includes(method.type),
+            // a server that reads a key by `app_key`, one that is a download
+            // by `app_bundle`.
+            (method) =>
+              ["app", "app_bundle", "app_key", "automation"].includes(
+                method.type,
+              ),
           ),
       )
       .map((entry) => entry.slug);

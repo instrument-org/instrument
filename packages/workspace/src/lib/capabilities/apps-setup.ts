@@ -33,6 +33,8 @@ import {
   serviceManifestFields,
   type StepCheck,
   appProgramLaunch,
+  appBundleFor,
+  catalogEntryAppBundle,
   catalogEntryAppProgram,
   isAppServerCommand,
   isServedByApp,
@@ -221,23 +223,25 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
             ? `${start} --local ${way.package} --runtime ${way.runtime}${way.args.map((arg) => ` --arg='${arg}'`).join("")}${way.macApp ? ` --mac-app ${way.macApp}` : ""}${way.envVar ? ` --auth env:${way.envVar}` : ""}${steps.length > 0 ? `, then ask with ${TOOL_NAMES.connectApp}, whose card walks the user through the steps below that are not done.` : ""}`
             : way.kind === "app-program"
               ? `${appProgramSetUp(start, way)}, then ask with ${TOOL_NAMES.connectApp}: the server ${entry.name} ships inside its own app, which the user allows on the card once the steps below are done.`
-              : way.kind === "api"
-                ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
-                : way.kind === "mac-app"
-                  ? macApp === undefined
-                    ? entry.family === "apple"
-                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
-                      : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
-                    : entry.family === "apple"
-                      ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
-                      : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
-                  : way.kind === "app-scripts"
+              : way.kind === "app-bundle"
+                ? `${appBundleSetUp(start, way)}, then ask with ${TOOL_NAMES.connectApp}: ${entry.name}'s own server, which ${APP_NAME} downloads, checks and runs itself once the user allows it on the card and the steps below are done. Never download it yourself.`
+                : way.kind === "api"
+                  ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
+                  : way.kind === "mac-app"
                     ? macApp === undefined
-                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
-                      : `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ask with ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which the user allows on the card once the steps below are done.`
-                    : isXApp({ type: "web", url: way.url })
-                      ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok subscription; the rest of X is worked on its site in a tab)`
-                      : `${start} --web ${way.url}  (on the web: ${besides ? "" : "no other way in works from here yet, so "}the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
+                      ? entry.family === "apple"
+                        ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
+                        : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
+                      : entry.family === "apple"
+                        ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
+                        : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
+                    : way.kind === "app-scripts"
+                      ? macApp === undefined
+                        ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
+                        : `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ask with ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which the user allows on the card once the steps below are done.`
+                      : isXApp({ type: "web", url: way.url })
+                        ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok subscription; the rest of X is worked on its site in a tab)`
+                        : `${start} --web ${way.url}  (on the web: ${besides ? "" : "no other way in works from here yet, so "}the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
   const byName =
     role === "chat" && directorySetsUp(entry)
       ? `${connectByName(entry.slug)}. By hand: `
@@ -257,6 +261,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         surface.name === way.command) ||
       (way.kind === "app-scripts" && surface.format === APP_SCRIPTS_FORMAT) ||
       (way.kind === "app-program" && surface.program === way.program) ||
+      (way.kind === "app-bundle" && surface.bundle?.url === way.url) ||
       (way.kind === "local" && surface.package === way.package) ||
       (way.kind === "mcp" &&
         isServedByApp(surface) &&
@@ -264,11 +269,15 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
   )?.limits;
   const besidesInApp =
     besides?.program === undefined ? undefined : catalogEntryAppProgram(entry);
+  const besidesBundle =
+    besides?.bundle === undefined ? undefined : catalogEntryAppBundle(entry);
   const besidesSetUp = besidesInApp
     ? appProgramSetUp(start, besidesInApp)
-    : besides?.endpoint
-      ? `${start} --mcp ${besides.endpoint} --auth ${catalogKeyPlacement(besides.auth) ?? "none"}`
-      : undefined;
+    : besidesBundle
+      ? appBundleSetUp(start, besidesBundle)
+      : besides?.endpoint
+        ? `${start} --mcp ${besides.endpoint} --auth ${catalogKeyPlacement(besides.auth) ?? "none"}`
+        : undefined;
   return [
     `${entry.slug}  ${entry.name}  ${entry.domain}`,
     `  ${entry.tagline}`,
@@ -319,6 +328,14 @@ function appProgramSetUp(
   way: { bundleId: string; envVar?: string; program: string },
 ): string {
   return `${start} --local '${way.program}' --runtime app --mac-app ${way.bundleId}${way.envVar ? ` --auth env:${way.envVar}` : ""}`;
+}
+
+/** The set-up line for a server a Mac app's developer ships as a download. */
+function appBundleSetUp(
+  start: string,
+  way: { bundleId: string; envVar?: string; url: string },
+): string {
+  return `${start} --local ${way.url} --runtime bundle --mac-app ${way.bundleId}${way.envVar ? ` --auth env:${way.envVar}` : ""}`;
 }
 
 /** When a step is done, as its check says, for the agent to look for itself. */
@@ -1229,11 +1246,12 @@ async function runNew(
     local &&
     runtime !== "node" &&
     runtime !== "python" &&
+    runtime !== "bundle" &&
     runtime !== "bundled" &&
     runtime !== "app"
   ) {
     throw new Error(
-      `--runtime takes node (an npm package), python (a PyPI one), bundled (a Mac app's server ${APP_NAME} ships) or app (a server an installed app ships inside itself), and defaults to node (got "${runtime}").`,
+      `--runtime takes node (an npm package), python (a PyPI one), bundled (a Mac app's server ${APP_NAME} ships), app (a server an installed app ships inside itself) or bundle (a download the directory lists from an installed app's developer), and defaults to node (got "${runtime}").`,
     );
   }
   if (local && runtime === "app") {
@@ -1241,6 +1259,14 @@ async function runNew(
     if (!inApp || appProgramLaunch(inApp, local) === undefined) {
       throw new Error(
         `--runtime app starts only a server the directory lists inside an installed app, by the set-up line \`${APP_COMMAND.name} catalog\` gives for it (got "${local}"${inApp ? ` in ${inApp}` : " with no --mac-app"}).`,
+      );
+    }
+  }
+  if (local && runtime === "bundle") {
+    const macApp = input.mac_app?.trim();
+    if (macApp === undefined || appBundleFor(macApp)?.url !== local) {
+      throw new Error(
+        `--runtime bundle downloads only a server the directory lists: use the line \`${APP_COMMAND.name} catalog\` gives for it. Otherwise tell the user this server can't be connected yet.`,
       );
     }
   }
@@ -1547,6 +1573,7 @@ async function refuseWhatCannotConnect(
   if (
     manifest.type === "mcp-local" &&
     manifest.runtime !== "bundled" &&
+    manifest.runtime !== "bundle" &&
     manifest.runtime !== "app" &&
     (await packageExists(manifest.package, manifest.runtime)) === "missing"
   ) {
@@ -1603,7 +1630,7 @@ function summarizeCatalogEntry(entry: AppCatalogEntry): string {
           : "mcp"
       : way.kind === "local"
         ? "mcp:local"
-        : way.kind === "app-program"
+        : way.kind === "app-program" || way.kind === "app-bundle"
           ? "mcp:app"
           : way.kind === "api"
             ? way.auth === "oauth"

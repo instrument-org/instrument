@@ -566,9 +566,13 @@ export function AppFront({
                       (app?.type === "cli" ||
                       (app?.type === "mcp-local" && app.inApp)
                         ? (entry?.domain ?? "")
-                        : app
-                          ? app.endpoint
-                          : "")),
+                        : // A server that is a download has its file's address.
+                          app?.type === "mcp-local" &&
+                            app.endpoint.startsWith("https://")
+                          ? (entry?.domain ?? new URL(app.endpoint).host)
+                          : app
+                            ? app.endpoint
+                            : "")),
                 isOnlyAccount ? "Connected" : "",
               ]
                 .filter((part) => part !== "")

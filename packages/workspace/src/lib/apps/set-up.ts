@@ -2,6 +2,7 @@ import { type WorkspaceAppsConfig } from "../../types";
 import {
   type AppCatalogEntry,
   catalogEndpointNeedsClient,
+  catalogEntryAppBundle,
   catalogEntryAppProgram,
   catalogEntryForApp,
   catalogEntryScriptedApp,
@@ -49,6 +50,7 @@ import { catalogWays } from "./ways";
 import { wayOfApp } from "./app-way";
 import { type CommandSignIn } from "./command-sign-ins";
 import {
+  appBundleWayIn,
   appProgramWayIn,
   catalogKeyPlacement,
   catalogKeyWayIn,
@@ -602,7 +604,8 @@ export async function switchWayIn(
 
 /**
  * The app on this computer as a way in to its service, where the directory
- * lists a server the app ships inside itself or serves while it runs, or
+ * lists a server the app ships (inside itself or as a download) or serves
+ * while it runs, or
  * has scripts for it.
  */
 function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
@@ -614,6 +617,10 @@ function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
       kind: "app-scripts",
       name: scripted.name,
     };
+  }
+  if (reach?.bundle !== undefined) {
+    const bundle = catalogEntryAppBundle(entry);
+    return bundle && appBundleWayIn(bundle);
   }
   if (reach?.program !== undefined) {
     const inApp = catalogEntryAppProgram(entry);

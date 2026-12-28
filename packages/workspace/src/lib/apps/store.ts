@@ -755,21 +755,29 @@ export function guideSkeleton(
       manifest.type === "mcp-local"
         ? manifest.runtime === "app"
           ? `Reached through the server inside the app on this computer, which answers only while the app is installed: ${tools}`
-          : `Runs on this machine from the ${manifest.runtime === "node" ? "npm" : "PyPI"} package ${manifest.package}: ${tools}`
+          : manifest.runtime === "bundle"
+            ? `Reached through the server ${entry?.name ?? "the app"}'s developer ships for it, which runs on this machine and works in the installed app: ${tools}`
+            : `Runs on this machine from the ${manifest.runtime === "node" ? "npm" : "PyPI"} package ${manifest.package}: ${tools}`
         : isXApp(manifest)
           ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser, and searched with ${APP_NAME}'s own X tools on the user's Grok subscription: \`${APP_COMMAND.name} tools ${slug}\` lists them, \`${APP_COMMAND.name} call ${slug} search '{"query": "..."}'\` runs one.`
           : manifest.type === "web"
             ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there.${NO_CALL_REACHES_IT}`
             : `Reached through its MCP server at ${manifest.url}: ${tools}${ownHome}`;
     const limits =
-      manifest.type === "mcp"
+      manifest.type === "mcp-local" && manifest.runtime === "bundle"
         ? entry?.interfaces.find(
             (surface) =>
-              surface.format === "mcp" &&
-              surface.endpoint?.replace(/\/+$/, "") ===
-                manifest.url.replace(/\/+$/, ""),
+              surface.format === "mcp-bundle" &&
+              surface.bundleId === manifest.macApp,
           )?.limits
-        : undefined;
+        : manifest.type === "mcp"
+          ? entry?.interfaces.find(
+              (surface) =>
+                surface.format === "mcp" &&
+                surface.endpoint?.replace(/\/+$/, "") ===
+                  manifest.url.replace(/\/+$/, ""),
+            )?.limits
+          : undefined;
     return `${entry ? `${entry.description}\n\n` : ""}${reach}${limits ? `\n\n${limits}` : ""}\n`;
   }
   const guide = (entry && catalogApiAt(entry, manifest.url)) ?? entry?.apiGuide;

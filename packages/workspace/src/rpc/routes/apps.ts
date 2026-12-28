@@ -1052,6 +1052,7 @@ const packagePublished = appBase
     if (
       manifest.type !== "mcp-local" ||
       manifest.runtime === "app" ||
+      manifest.runtime === "bundle" ||
       manifest.runtime === "bundled"
     ) {
       return null;

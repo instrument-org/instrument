@@ -22,6 +22,7 @@ import {
   catalogEntryForApp,
   catalogKeyHelp,
   isListedAddress,
+  appBundleFor,
   isPackageInDirectory,
 } from "./catalog";
 import { directoryKeyWay } from "./catalog-setups";
@@ -477,10 +478,13 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
             inDirectory:
               manifest.runtime === "app" ||
               manifest.runtime === "bundled" ||
-              isPackageInDirectory({
-                package: manifest.package,
-                runtime: manifest.runtime,
-              }),
+              (manifest.runtime === "bundle"
+                ? manifest.macApp !== undefined &&
+                  appBundleFor(manifest.macApp) !== undefined
+                : isPackageInDirectory({
+                    package: manifest.package,
+                    runtime: manifest.runtime,
+                  })),
             ...keyHelpFor(app.slug, manifest),
             runs: describeLocalLaunch(manifest, app.name),
             type: manifest.type,

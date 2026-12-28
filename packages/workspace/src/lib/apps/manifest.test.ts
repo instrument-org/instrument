@@ -180,3 +180,35 @@ it.each([
       .success,
   ).toBe(takes);
 });
+
+// The person allowed a server signed by one app's developer, so naming
+// another app has to ask them again.
+it("digests a server bundle's Mac app, which says whose signature it needs", () => {
+  const bundle = (macApp: string) =>
+    manifestHash(
+      AppManifestSchema.parse({
+        auth: { kind: "none" },
+        macApp,
+        package: "https://downloads.example.com/calendar.mcpb",
+        runtime: "bundle",
+        type: "mcp-local",
+      }),
+    );
+  expect(bundle("com.example.calendar")).not.toBe(bundle("com.example.notes"));
+});
+
+it.each([
+  ["over plain http", "http://downloads.example.com/calendar.mcpb"],
+  ["that is another kind of file", "https://downloads.example.com/run.sh"],
+  ["with a sign-in in it", "https://me:key@downloads.example.com/a.mcpb"],
+])("refuses a server bundle at an address %s", (_case, address) => {
+  expect(
+    AppManifestSchema.safeParse({
+      auth: { kind: "none" },
+      macApp: "com.example.calendar",
+      package: address,
+      runtime: "bundle",
+      type: "mcp-local",
+    }).success,
+  ).toBe(false);
+});

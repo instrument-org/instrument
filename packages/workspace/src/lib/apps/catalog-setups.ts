@@ -64,39 +64,48 @@ export function manifestFor(
             ...fields,
             type: "mcp-local",
           }
-        : way.kind === "api" && way.test !== undefined
+        : way.kind === "app-bundle"
           ? {
-              auth: parseAuth(way.auth, "api"),
+              auth: serverAuth(way),
+              macApp: way.bundleId,
+              package: way.url,
+              runtime: "bundle",
               ...fields,
-              test: { path: way.test },
-              type: "api",
-              url: way.endpoint,
+              type: "mcp-local",
             }
-          : way.kind === "web"
+          : way.kind === "api" && way.test !== undefined
             ? {
+                auth: parseAuth(way.auth, "api"),
                 ...fields,
-                type: "web",
-                url: way.url,
+                test: { path: way.test },
+                type: "api",
+                url: way.endpoint,
               }
-            : way.kind === "cli"
+            : way.kind === "web"
               ? {
-                  command: way.command,
-                  ...(entry.macBundleIds?.[0] && {
-                    macApp: entry.macBundleIds[0],
-                  }),
                   ...fields,
-                  type: "cli",
+                  type: "web",
+                  url: way.url,
                 }
-              : macApp
+              : way.kind === "cli"
                 ? {
-                    auth: { kind: "none" },
-                    macApp: macApp.bundleId,
-                    package: macApp.server,
-                    runtime: "bundled",
+                    command: way.command,
+                    ...(entry.macBundleIds?.[0] && {
+                      macApp: entry.macBundleIds[0],
+                    }),
                     ...fields,
-                    type: "mcp-local",
+                    type: "cli",
                   }
-                : undefined;
+                : macApp
+                  ? {
+                      auth: { kind: "none" },
+                      macApp: macApp.bundleId,
+                      package: macApp.server,
+                      runtime: "bundled",
+                      ...fields,
+                      type: "mcp-local",
+                    }
+                  : undefined;
 }
 
 /** What a server that runs on this machine takes: a key in the variable its way in names, or nothing. */

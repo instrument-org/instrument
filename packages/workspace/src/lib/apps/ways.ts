@@ -86,7 +86,8 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
     add(signInWay(entry, signedInApi));
   }
   // The app on this computer, beside whatever else reaches the service:
-  // a server it ships inside itself, or one it serves while it runs.
+  // a server it ships inside itself or as a download, or one it serves
+  // while it runs.
   const inApp = catalogEntryAppServer(entry);
   const local = entry.interfaces.find(
     (surface) => surface.format === "mcp-local" && surface.package,
@@ -203,7 +204,7 @@ function keyStep(reach: CatalogInterface): AppStep[] {
 
 /**
  * The app on this computer as the way in: the steps its interface writes,
- * then, for a server it ships inside itself, the go-ahead to run it, and
+ * then, for a server it ships inside itself or as a download, the go-ahead to run it, and
  * for the directory's scripts, the go-ahead to use the app, which is when
  * macOS asks about controlling it.
  */
@@ -215,7 +216,7 @@ function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
     reach,
     steps: [
       ...(reach.steps ?? []),
-      ...(reach.program !== undefined
+      ...(reach.program !== undefined || reach.bundle !== undefined
         ? [
             ...keyStep(reach),
             {

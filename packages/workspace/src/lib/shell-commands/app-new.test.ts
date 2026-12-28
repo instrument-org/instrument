@@ -1519,3 +1519,36 @@ describe("app new for a service already here", () => {
     expect(named.stdout).not.toContain("names no account yet");
   });
 });
+
+describe("app new --runtime bundle", () => {
+  const TWO_DO = "com.guidedways.TodoMac";
+  const newApp = (...args: string[]) =>
+    app("new", "2do", "--name", "2Do", "--runtime", "bundle", ...args);
+
+  it("writes the app the line in the directory gives", async () => {
+    const shown = await app("catalog", "2do");
+    const address = /--local (\S+) --runtime bundle/.exec(shown.stdout)?.[1];
+    const result = await newApp("--local", address ?? "", "--mac-app", TWO_DO);
+    expect(result.stderr).toBe("");
+    expect(await manifestOf("2do")).toMatchObject({
+      macApp: TWO_DO,
+      package: address,
+      runtime: "bundle",
+      type: "mcp-local",
+    });
+  });
+
+  it.each([
+    ["at another address than the directory's", TWO_DO],
+    ["for an app the directory lists no server of", "com.example.notes"],
+  ])("refuses a server %s", async (_case, macApp) => {
+    const result = await newApp(
+      "--local",
+      "https://example.com/server.mcpb",
+      "--mac-app",
+      macApp,
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("only a server the directory lists");
+  });
+});

@@ -133,7 +133,7 @@ export function closeGroupTab(
 /**
  * A whole tab group closed, on the window's closed list beside its own
  * tabs: at the group's address, holding every tab it had, which of them
- * were up (`ups`, by their places among them), its project, pin and name,
+ * were up (`ups`, by their places among them), its project, pin, side panel and name,
  * whether a link gave the name or the draft it stood for, and its place in the sidebar, so a reopen brings the group back as it was.
  */
 export function closeTabGroup(
@@ -147,6 +147,7 @@ export function closeTabGroup(
     pinned,
     project,
     sidebarPlace,
+    sidePanel,
     tabs,
     ups,
   }: {
@@ -158,6 +159,7 @@ export function closeTabGroup(
     pinned?: boolean;
     project?: string;
     sidebarPlace?: ClosedSidebarPlace;
+    sidePanel?: boolean;
     tabs: readonly WindowTab[];
     ups?: { active: number; beside?: number };
   },
@@ -176,6 +178,7 @@ export function closeTabGroup(
         pinned,
         project,
         ...(sidebarPlace === undefined ? {} : { sidebarPlace }),
+        ...(sidePanel === undefined ? {} : { sidePanel }),
         ups,
       },
       ...model.recentlyClosed,

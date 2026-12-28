@@ -145,6 +145,9 @@ export function useReopenClosed({
           reopening.tabs.map((each) => ({ ...each, group })),
           reopening.ups,
         );
+        if (reopening.isWholeGroup && entry.sidePanel !== undefined) {
+          windowTabs.setGroupOwn(group, { sidePanel: entry.sidePanel });
+        }
         if (reopening.name !== undefined) {
           windowTabs.setGroupOwn(group, {
             name: reopening.name,

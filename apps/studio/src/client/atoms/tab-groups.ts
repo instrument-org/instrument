@@ -2,7 +2,7 @@ import { keptAtom } from "@/client/lib/kept-state";
 import { SIDEBAR_OPEN_KEY, WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { atom } from "jotai";
 
-/** Whether the sidebar of tab groups is out, in this window alone: a new window opens with it out. */
+/** Whether the sidebar of tab groups is out, in this window alone: a new window opens with it out, so a person who lost it finds it there. */
 export const sidebarOpenAtom = keptAtom<boolean>(
   WINDOW_KEPT_FILE,
   SIDEBAR_OPEN_KEY,

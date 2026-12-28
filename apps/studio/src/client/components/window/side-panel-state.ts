@@ -34,7 +34,7 @@ function isSidePanelOpen(own: GroupOwn | undefined): boolean {
  * sides, which the window decides as a resize, a zoom, the sidebar or the
  * group up's count of sides crosses the line (`sidePanelRoomOf`). Without
  * room an open panel steps out of the way and comes back once there is room
- * again; one shown without room floats. Kept for a group of either count,
+ * again, unless it is held back (`heldBackAtom`); one shown without room floats. Kept for a group of either count,
  * so a group coming up draws its panel where the window's room leaves it.
  */
 export const sidePanelRoomAtomOf = atomFamily((_sides: number) => atom(true));
@@ -56,6 +56,30 @@ export const sidesResizingAtom = atom(false);
 
 /** The groups whose panel the person showed while the window had no room for it, floating until the room changes. */
 const shownWithoutRoomAtom = atom<ReadonlySet<string>>(new Set<string>());
+
+/**
+ * The groups whose panel stays out of the way though the window has room for
+ * it: hiding the sidebar made that room, and the room goes to the group.
+ * Showing the panel, or a window wide enough for it beside the sidebar too,
+ * brings it back.
+ */
+export const heldBackAtom = atom<ReadonlySet<string>>(new Set<string>());
+
+/** Holds a group's panel back (`heldBackAtom`), as the sidebar hides. One the person has floating is not held: it goes beside the group. */
+export const holdBackAtom = atom(null, (get, set, group: string) => {
+  if (!get(shownWithoutRoomAtom).has(group)) {
+    set(heldBackAtom, new Set(get(heldBackAtom)).add(group));
+  }
+});
+
+/** Lets a group's panel show wherever there is room for it again, as one is opened. */
+export const releaseHeldBackAtom = atom(null, (get, set, group: string) => {
+  if (get(heldBackAtom).has(group)) {
+    const held = new Set(get(heldBackAtom));
+    held.delete(group);
+    set(heldBackAtom, held);
+  }
+});
 
 /** The window's room for the side panel beside the group up, of `sides` sides, changed: a panel shown without room for it follows the room again. */
 export const sidePanelRoomChangedAtom = atom(
@@ -210,6 +234,9 @@ export function useSidePanel(group: string | undefined) {
       return next;
     });
   };
+  const heldBack = useAtomValue(heldBackAtom);
+  const isHeldBack = group !== undefined && heldBack.has(group);
+  const releaseHeldBack = useSetAtom(releaseHeldBackAtom);
   const [view, setView] = useAtom(sidePanelViewAtom(group ?? ""));
   const setChatFilters = useSetAtom(sidePanelChatFiltersAtom(group ?? ""));
   const setSearchAsked = useSetAtom(sidePanelSearchAskedAtom(group ?? ""));
@@ -230,7 +257,7 @@ export function useSidePanel(group: string | undefined) {
     group !== undefined && isSidePanelOpen(windowTabs.groupOwn[group]);
   const isOpen =
     (group !== undefined && extensionPanel !== undefined) ||
-    (isGroupOpen && isRoomy);
+    (isGroupOpen && isRoomy && !isHeldBack);
   const isFloating = !isOpen && isGroupOpen && !isRoomy && isShownWithoutRoom;
   // Put away, the panel opens next on its sections.
   const setOpen = (open: boolean) => {
@@ -239,6 +266,7 @@ export function useSidePanel(group: string | undefined) {
     }
     if (group !== undefined) {
       setShownWithoutRoom(open && !isRoomy);
+      releaseHeldBack(group);
       windowTabs.setGroupOwn(group, { sidePanel: open });
       if (!open) {
         setView("home");
@@ -276,14 +304,10 @@ export function useSidePanel(group: string | undefined) {
     /** Whether the panel shows an extension's page rather than the group's own sections. */
     showsExtension: extensionPanel !== undefined,
     setOpen,
-    /** Puts a floating panel away and leaves the group's panel as it was. */
-    dismissFloat: () => {
-      setShownWithoutRoom(false);
-    },
     /**
      * Keeps the panel open through a pick from it that lands in the tab
      * up, a new tab's included, which would otherwise put it away. A
-     * floating panel goes once the pick lands (`SidePanelFloat`).
+     * floating panel closes once the pick lands (`SidePanelFloat`).
      */
     keepForPick: () => {
       if (group !== undefined) {

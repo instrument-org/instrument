@@ -183,5 +183,6 @@ export function agentCloseOnList(
       ...place,
       ...(own?.pinned === true ? { pinned: true } : {}),
       project: own?.project,
+      sidePanel: own?.sidePanel === true,
     });
 }

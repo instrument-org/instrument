@@ -545,7 +545,8 @@ let exceptionsVersion = 0;
 
 const live = {
   // How many distinct problems were captured since this process started, as
-  // many as the list has rows, for the developer indicator, and a version that moves with each change, at which its list reads the events
+  // many as the list has rows, for the developer indicator, and a version
+  // that moves with each change, at which its list reads the events
   // themselves (`exceptionEvents`). An event carries its stack and up to 100
   // breadcrumbs, tens of kilobytes, so the list is not sent on each capture.
   // The store also keeps earlier sessions', for reports.

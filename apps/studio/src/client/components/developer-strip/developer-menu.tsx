@@ -35,7 +35,8 @@ import { useBuildFacts } from "./use-build-facts";
 /**
  * What a developer reaches for, from the build's version: the errors the app
  * has captured, the API server where it isn't production, the debug pages,
- * the developer tools and the window's captures. The errors and the captures open over the same button.
+ * the developer tools and the window's captures. The errors and the captures
+ * open over the same button.
  */
 export function DeveloperMenu({
   children,

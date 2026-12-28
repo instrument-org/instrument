@@ -1745,7 +1745,7 @@ function SidebarFoot() {
             aria-hidden
             className={cn(
               "pointer-events-none invisible absolute left-0 h-0",
-              showsVersion ? "w-34" : "w-28",
+              showsVersion ? "w-40" : "w-28",
             )}
             ref={accountNeedRef}
           />

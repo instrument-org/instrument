@@ -52,14 +52,14 @@ describe("DeveloperVersion", () => {
     await expect.element(version).toHaveTextContent("3.1.17");
   });
 
-  it("leaves another API server and the app's errors to its menu", async () => {
+  it("counts the app's errors before the version, and names another API server in its menu", async () => {
     answers.current["preferences.platformApiServer"] = { label: "Staging" };
     answers.current["utils.live.exceptions"] = { total: 2, version: 1 };
     const screen = await renderInBrowser(<DeveloperVersion />);
     const version = screen.getByRole("button", {
       name: "Version 3.1.17, 2 errors, staging API server",
     });
-    await expect.element(version).toHaveTextContent("3.1.17");
+    await expect.element(version).toHaveTextContent("23.1.17");
     await version.click();
     await expect
       .element(screen.getByRole("menuitem", { name: "2 Errors" }))

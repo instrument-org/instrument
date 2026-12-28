@@ -919,15 +919,27 @@ export function startAgentCompletionNotifications({
 
 /**
  * Tells the person a chat's scheduled run stopped short of what its schedule
- * is for, after nudging it on didn't help.
+ * is for: nudging it on didn't help, or a turn of it could not start
+ * (`notStarted`). Where only chats that need the person are told of, a turn
+ * that could not start is left to the chat's settling, which tells of it as
+ * of any turn that broke off (`needsYouNotice`).
  */
-export async function notifyRunStalled({
+export async function notifyRunStopped({
+  ended,
   id,
   revealChat,
 }: {
+  ended: "notStarted" | "stalled";
   id: ChatId;
   revealChat: (id: ChatId) => void;
 }) {
+  if (
+    ended === "notStarted" &&
+    getWorkspacePreferences().get("agentCompletionNotifications") ===
+      "needs-you"
+  ) {
+    return;
+  }
   const inFront = await isAppInFront();
   if (
     !canShowAgentCompletionNotification({ canRevealChat: () => true, inFront })

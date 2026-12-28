@@ -50,10 +50,13 @@ export type AgentNews =
   | { chatId: ChatId; draft: string; type: "messageTakenBack" }
   /** A project's folder was renamed with the project, so what the app keeps by path follows it. */
   | { from: string; to: string; type: "projectFolderMoved" }
-  /** A scheduled run ended on the person: `stalled` after every nudge, or `waiting` on them. */
+  /**
+   * A scheduled run ended on the person: `stalled` after every nudge,
+   * `notStarted` where a turn of it could not start, or `waiting` on them.
+   */
   | {
       chatId: ChatId;
-      ended: "stalled" | "waiting";
+      ended: "notStarted" | "stalled" | "waiting";
       type: "scheduledRunEnded";
     }
   /**

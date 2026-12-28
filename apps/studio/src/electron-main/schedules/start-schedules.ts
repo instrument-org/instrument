@@ -5,7 +5,7 @@ import { type HostClient } from "@instrument-org/workspace/workspace-host-protoc
 import { powerMonitor } from "electron";
 import ms from "ms";
 
-import { notifyRunStalled } from "../lib/agent-completion-notifications";
+import { notifyRunStopped } from "../lib/agent-completion-notifications";
 import { captureServerException } from "../lib/capture-server-exception";
 import { createScopedLogger } from "../lib/electron-logger";
 import { type AgentReader } from "../lib/follow-agent";
@@ -61,7 +61,7 @@ const cutOff = new Map<ChatId, RunUnderWay>();
  * Starts this computer's scheduled chats in each run of the workspace's
  * host process, and answers the reader of what the workspace says of them:
  * it has the scheduler of the host's next run take up a run the last one
- * ended with; tells the person of a run that stalled after every nudge;
+ * ended with; tells the person of a run that could not start or stalled after every nudge;
  * lists the chat of a run that ended waiting on them in the sidebar; and
  * notes whether the workspace has a scheduled chat, which the app runs in
  * the background for (`noteScheduledChats`). Tells the scheduler when the
@@ -119,10 +119,11 @@ export function startSchedules({
       if (news.type !== "scheduledRunEnded") {
         return;
       }
-      if (news.ended === "stalled") {
-        void notifyRunStalled({ id: news.chatId, revealChat });
+      const { chatId, ended } = news;
+      if (ended === "waiting") {
+        listChatFromPhone(chatId);
       } else {
-        listChatFromPhone(news.chatId);
+        void notifyRunStopped({ ended, id: chatId, revealChat });
       }
     },
     opened: (host) => {

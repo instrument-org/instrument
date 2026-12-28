@@ -79,6 +79,7 @@ function harness({
     listSchedules: () => Promise.resolve(chats),
     log: () => undefined,
     memoryLow: () => Promise.resolve(state.memoryLow),
+    notifyNotStarted: vi.fn(),
     notifyStalled: vi.fn(),
     showChat: vi.fn(),
     readSchedule: (chatId) =>
@@ -351,6 +352,51 @@ describe("the scheduler", () => {
     expect(runs().map((run) => run.nudge)).toEqual([undefined, 1, 2, 3, 4]);
     expect(deps.notifyStalled).toHaveBeenCalledWith(NEWS);
     expect(scheduler.isRunning(NEWS)).toBe(false);
+  });
+
+  it.each([
+    { cannotStart: "run", turns: 1 },
+    { cannotStart: "nudge", turns: 2 },
+  ])(
+    "tells the person once of a run whose $cannotStart can't start",
+    async ({ turns }) => {
+      vi.setSystemTime(at("08:00:10"));
+      const { awake, deps, runs, scheduler, state } = harness({
+        lastRunDue: at("07:00:00"),
+      });
+      state.verdict = "stalled";
+      const { startRun } = deps;
+      deps.startRun = async (chatId, part) => {
+        await startRun(chatId, part);
+        if (runs().length === turns) {
+          throw new Error("The chat has no model chosen");
+        }
+      };
+      await scheduler.start();
+      await vi.advanceTimersByTimeAsync(0);
+      // The chat settles on each turn, the failed one included.
+      await scheduler.settled(NEWS);
+      await scheduler.settled(NEWS);
+      expect(runs()).toHaveLength(turns);
+      expect(deps.notifyNotStarted).toHaveBeenCalledExactlyOnceWith(NEWS);
+      expect(awake.held).toBe(0);
+    },
+  );
+
+  it("says nothing of a run the person stopped while it waited to start", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    let fail = (_: Error): void => undefined;
+    deps.startRun = () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(0);
+    await scheduler.settled(NEWS, "person");
+    fail(new Error("The model could not be reached"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.notifyNotStarted).not.toHaveBeenCalled();
   });
 
   it("nudges on a run a host process that ended cut off, counting the nudges it had", async () => {

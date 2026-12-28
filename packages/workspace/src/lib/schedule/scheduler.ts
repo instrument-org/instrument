@@ -103,6 +103,11 @@ export interface SchedulerDeps {
   listSchedules: () => Promise<ScheduledChat[]>;
   log: (message: string) => void;
   memoryLow: () => Promise<boolean>;
+  /**
+   * Tells the person a run failed as its turn, or a nudge's, could not
+   * start: the chat has no model, or its model can't be reached.
+   */
+  notifyNotStarted: (chatId: ChatId) => void;
   /** Tells the person a run stopped short and nudging it didn't help. */
   notifyStalled: (chatId: ChatId) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
@@ -363,23 +368,39 @@ export function createScheduler(deps: SchedulerDeps) {
     if (running.has(chatId)) {
       return false;
     }
-    const release = deps.holdAwake({ chatId, due: part.due });
-    running.set(chatId, {
+    const run: Running = {
       checks: 0,
       lastWriteAt: Date.now(),
       nudges: 0,
       part,
-      release,
-    });
+      release: deps.holdAwake({ chatId, due: part.due }),
+    };
+    running.set(chatId, run);
     // The timer is what notices a run that stops writing.
     arm();
+    await startTurn(run, chatId, part);
+    return true;
+  }
+
+  /**
+   * Starts a turn of a run, its own or a nudge's. One that can't be started
+   * ends the run, which the person is told of unless it ended while the
+   * turn waited to start: its chat went, or the person stopped it.
+   */
+  async function startTurn(
+    run: Running,
+    chatId: ChatId,
+    part: ScheduledRunPart,
+  ) {
     try {
       await deps.startRun(chatId, part);
     } catch (error) {
-      deps.log(`Could not start ${chatId}'s run: ${String(error)}`);
-      finish(chatId);
+      deps.log(`Could not start a turn of ${chatId}'s run: ${String(error)}`);
+      if (running.get(chatId) === run) {
+        finish(chatId);
+        deps.notifyNotStarted(chatId);
+      }
     }
-    return true;
   }
 
   /** Starts what the queue holds, first in first out, one at a time. */
@@ -499,12 +520,7 @@ export function createScheduler(deps: SchedulerDeps) {
     run.nudges += 1;
     run.lastWriteAt = Date.now();
     const { skipped: _skipped, ...part } = run.part;
-    try {
-      await deps.startRun(chatId, { ...part, nudge: run.nudges });
-    } catch (error) {
-      deps.log(`Could not nudge ${chatId}'s run: ${String(error)}`);
-      finish(chatId);
-    }
+    await startTurn(run, chatId, { ...part, nudge: run.nudges });
   }
 
   return {

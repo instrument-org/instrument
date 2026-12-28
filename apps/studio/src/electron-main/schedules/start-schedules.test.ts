@@ -25,7 +25,7 @@ vi.mock("electron", () => ({
   powerMonitor: { on: vi.fn() },
 }));
 vi.mock("../lib/agent-completion-notifications", () => ({
-  notifyRunStalled: vi.fn(),
+  notifyRunStopped: vi.fn(),
 }));
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),

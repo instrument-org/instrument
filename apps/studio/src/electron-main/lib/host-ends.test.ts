@@ -36,6 +36,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -61,6 +62,10 @@ const notifications = vi.hoisted(() => ({
   up: new Set<{ body: string; chat: string }>(),
 }));
 const reported = vi.hoisted((): unknown[] => []);
+/** Which chats the person is notified of. */
+const preference = vi.hoisted(() => ({
+  mode: "always" as "always" | "needs-you",
+}));
 
 vi.mock("electron", () => ({
   app: { isPackaged: true, on: () => undefined },
@@ -119,7 +124,7 @@ vi.mock("./trash-journaled", () => ({
   trashAndLocate: () => Promise.resolve(),
 }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getWorkspacePreferences: () => ({ get: () => "always" }),
+  getWorkspacePreferences: () => ({ get: () => preference.mode }),
 }));
 vi.mock("@/electron-main/tray/keeps-running", () => ({
   noteScheduledChats: () => undefined,
@@ -160,7 +165,7 @@ const { serveHostRuns } = await import("./workspace-host-process");
 
 /** The steps each journey's host ends at, which name what a reply is scripted and held by. */
 const SENDS = ["written", "asked", "partway", "queued", "waiting"] as const;
-const RUNS = ["due", "begins", "asked", "checked", "over"] as const;
+const RUNS = ["due", "begins", "asked", "checked", "lost", "over"] as const;
 const SIGN_INS = [
   "pressed",
   "waiting",
@@ -190,7 +195,7 @@ const SCRIPTS: Record<string, StubReply[]> = {
       [
         {
           ...(step === "asked" && { hold: "run-asked" }),
-          text: `Watered. [sb:${step === "checked" ? "held" : "done"}]`,
+          text: `Watered. [sb:${step === "checked" ? "held" : step === "lost" ? "lost" : "done"}]`,
         },
       ],
     ]),
@@ -215,6 +220,7 @@ const SCRIPTS: Record<string, StubReply[]> = {
 const SIDE_SCRIPTS: Record<string, StubReply[]> = {
   done: ["It watered.\ndone"],
   held: [{ hold: "run-checked", text: "It watered.\ndone" }],
+  lost: [{ hold: "run-lost", text: "Hard to say." }],
 };
 
 const device = newDeviceId();
@@ -853,6 +859,34 @@ describe("a person's send, the host ending", { timeout: 30_000 }, () => {
 const dayBefore = (days: number) =>
   new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+/** Schedules a chat for a time the day before, as one set the day before that, and ends the run of the host: the next one catches the time up. */
+async function missRun(chat: Chat, step: (typeof RUNS)[number]): Promise<void> {
+  await window_.chats.changeSchedule({
+    change: {
+      kind: "restore",
+      schedule: {
+        name: `[sb:run-${step}] Every morning`,
+        paused: false,
+        rule: { start: `${dayBefore(1)}T08:00:00`, timeZone: "UTC" },
+        runsOn: device,
+      },
+    },
+    id: chat.id,
+  });
+  await endRun();
+  const settings = path.join(
+    localRecordsLayout(machineDir()).chatsDir,
+    chat.id,
+    `settings.${device}.jsonl`,
+  );
+  fs.writeFileSync(
+    settings,
+    fs
+      .readFileSync(settings, "utf8")
+      .replaceAll(`"at":"${dayBefore(0)}`, `"at":"${dayBefore(2)}`),
+  );
+}
+
 describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
   it.each<{
     at: string;
@@ -882,6 +916,11 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
       until: () => stub.reached("run-checked"),
     },
     {
+      at: "as its reply is checked, with an answer that can’t be read",
+      step: "lost",
+      until: () => stub.reached("run-lost"),
+    },
+    {
       at: "once it is over",
       step: "over",
       until: async ({ id }) => {
@@ -899,31 +938,7 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
     const settled = newsOf((news) => news.type === "chatSettled");
     await send(chat, await addDraft("Water the garden"));
     await settled;
-    await window_.chats.changeSchedule({
-      change: {
-        kind: "restore",
-        schedule: {
-          name: `[sb:run-${step}] Every morning`,
-          paused: false,
-          rule: { start: `${dayBefore(1)}T08:00:00`, timeZone: "UTC" },
-          runsOn: device,
-        },
-      },
-      id: chat.id,
-    });
-    await endRun();
-    // Set the day before the time it missed.
-    const settings = path.join(
-      localRecordsLayout(machineDir()).chatsDir,
-      chat.id,
-      `settings.${device}.jsonl`,
-    );
-    fs.writeFileSync(
-      settings,
-      fs
-        .readFileSync(settings, "utf8")
-        .replaceAll(`"at":"${dayBefore(0)}`, `"at":"${dayBefore(2)}`),
-    );
+    await missRun(chat, step);
     const reached = until?.(chat);
     await startNextRun();
     if (reached) {
@@ -949,6 +964,48 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
       });
   });
 });
+
+it.each([
+  {
+    says: "Scheduled run stopped before it finished",
+    tells: "always" as const,
+  },
+  { says: "Stopped before it finished", tells: "needs-you" as const },
+])(
+  "says once that a scheduled run in a chat with no model stopped, notified $tells",
+  { timeout: 30_000 },
+  async ({ says, tells }) => {
+    preference.mode = tells;
+    onTestFinished(() => {
+      preference.mode = "always";
+    });
+    const chat = await openChat("Water the garden");
+    await missRun(chat, "due");
+    const settled = newsOf((news) => news.type === "chatSettled");
+    await startNextRun();
+    await settled;
+    const failed = {
+      messages: ["user: run", "assistant"],
+      notifications: [says],
+      status: "failed",
+      working: false,
+    };
+    await expect.poll(() => seen(chat), SOON).toEqual(failed);
+
+    // Nor again in the next run of the host, whose own send settles after it looked.
+    await endRun();
+    await startNextRun();
+    const other = await openChat("Plan the paths");
+    const answered = newsOf((news) => news.type === "chatSettled");
+    await send(other, await addDraft("Plan the paths"));
+    await answered;
+
+    expect(await seen(chat)).toEqual(failed);
+    expect(
+      notifications.shown.filter((one) => one.chat === chat.id),
+    ).toHaveLength(1);
+  },
+);
 
 describe("an app sign-in, the host ending", { timeout: 30_000 }, () => {
   /** Settles with how the window's apps have an app, once it is as `when` says. */

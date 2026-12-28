@@ -164,8 +164,23 @@ const { expectHostRuns, hostClient } = await import("./workspace-host-client");
 const { serveHostRuns } = await import("./workspace-host-process");
 
 /** The steps each journey's host ends at, which name what a reply is scripted and held by. */
-const SENDS = ["written", "asked", "partway", "queued", "waiting"] as const;
-const RUNS = ["due", "begins", "asked", "checked", "lost", "over"] as const;
+const SENDS = [
+  "written",
+  "unheard",
+  "asked",
+  "partway",
+  "queued",
+  "waiting",
+] as const;
+const RUNS = [
+  "due",
+  "begins",
+  "asked",
+  "unheard",
+  "checked",
+  "lost",
+  "over",
+] as const;
 const SIGN_INS = [
   "pressed",
   "waiting",
@@ -194,7 +209,9 @@ const SCRIPTS: Record<string, StubReply[]> = {
       `run-${step}`,
       [
         {
-          ...(step === "asked" && { hold: "run-asked" }),
+          ...((step === "asked" || step === "unheard") && {
+            hold: `run-${step}`,
+          }),
           text: `Watered. [sb:${step === "checked" ? "held" : step === "lost" ? "lost" : "done"}]`,
         },
       ],
@@ -244,8 +261,15 @@ const newsOf = (when: (news: AgentNews) => boolean) =>
     };
     waits.add(hear);
   });
+/** The facts as main last heard them in the run up. */
+let heard: KnownFacts | undefined;
+/** Settles once the facts are as `when` says, which they may be already. */
 const factsOf = (when: (facts: KnownFacts) => boolean) =>
   new Promise<void>((resolve) => {
+    if (heard && when(heard)) {
+      resolve();
+      return;
+    }
     const hear: Parameters<typeof waits.add>[0] = (word) => {
       if ("facts" in word && when(word.facts)) {
         waits.delete(hear);
@@ -273,6 +297,8 @@ let next: HostProcess | undefined;
 
 const rootDir = () => path.join(place.dir, "workspace");
 const machineDir = () => path.join(rootDir(), "machine");
+/** While this file is there, a scheduled run that began starts no turn. */
+const runsHeld = () => path.join(place.dir, "runs-held");
 
 async function firstModel() {
   const [listed] = await fetchModelResultsForProviders([provider], {
@@ -327,6 +353,7 @@ async function endRun(): Promise<void> {
     throw new Error("No run is up");
   }
   current = undefined;
+  heard = undefined;
   run.kill();
   await run.ended;
   emitHostEnd({ cutOff: true, pid: run.pid, reason: "crashed", run: run.run });
@@ -498,6 +525,7 @@ function startReaders() {
     startSchedules({ deviceId: device, revealChat: () => undefined }),
     {
       facts: (facts) => {
+        heard = facts;
         for (const hear of waits) {
           hear({ facts });
         }
@@ -538,6 +566,20 @@ beforeAll(async () => {
         file: "lib/schedule/run-schedules.ts",
         from: "createScheduler({",
         to: "createScheduler({ syncWaitMs: 0,",
+      },
+      // A run that began waits there while the test holds it (`runsHeld`).
+      {
+        file: "lib/schedule/run-schedules.ts",
+        from: "startRun: (chatId, part) =>",
+        to: `startRun: (chatId, part) =>
+          process.getBuiltinModule("node:fs").existsSync(${JSON.stringify(runsHeld())})
+            ? new Promise(() => {}) :`,
+      },
+      // Main never hears that the chats of the "unheard" steps are at work.
+      {
+        file: "lib/agent-facts.ts",
+        from: "chatsAtWorkOf(chats)",
+        to: 'chatsAtWorkOf(chats.filter((chat) => !JSON.stringify(chat).includes("unheard")))',
       },
       // The host ends at the "connected" step before it tells of the connection.
       {
@@ -633,6 +675,38 @@ async function send(
   }
 }
 
+let rests = 0;
+
+/**
+ * Settles once main has heard that every chat that settled is at rest, with
+ * the runs of schedules over where `runsToo`: the facts follow the news of
+ * it, and an end between the two reads as cutting the chat off. A chat of its
+ * own is at work until main hears that it alone is, and then at rest.
+ */
+async function allAtRest({ runsToo = false } = {}): Promise<void> {
+  const marker = `rest-${String((rests += 1))}`;
+  SCRIPTS[marker] = [{ hold: marker, text: "Rested." }];
+  const words = `[sb:${marker}] Rest`;
+  const chat = await openChat(words);
+  await send(chat, await addDraft(words));
+  await factsOf(
+    ({ atWork: { chats } }) =>
+      chats.length === 1 && chats.every(({ id }) => id === chat.id),
+  );
+  const settled = settling(chat);
+  stub.release(marker);
+  await settled;
+  await factsOf(
+    ({ atWork, schedules }) =>
+      atWork.chats.length === 0 &&
+      (!runsToo || schedules.underWay.length === 0),
+  );
+}
+
+/** Settles as main hears the chat settle. */
+const settling = ({ id }: Chat) =>
+  newsOf((news) => news.type === "chatSettled" && news.chatId === id);
+
 /** Words without the markers that script the replies. */
 const worded = (text: string) => text.replaceAll(/ ?\[sb:[\w-]+\] ?/g, "");
 
@@ -700,7 +774,8 @@ function standingOf({ id }: Pick<Draft, "id">): string {
 
 const INTERRUPTED = "Interrupted when Instrument ran into a problem";
 
-afterEach(() => {
+afterEach(async () => {
+  await allAtRest();
   expect(reported).toEqual([]);
 });
 
@@ -736,6 +811,16 @@ describe("a person's send, the host ending", { timeout: 30_000 }, () => {
       until: () => newsOf((news) => news.type === "messageWritten"),
     },
     {
+      at: "before main hears the chat is at work",
+      has: {
+        messages: ["user: Plan the beds: beds.txt", "assistant"],
+        notifications: [INTERRUPTED],
+        status: "failed",
+      },
+      marker: "unheard",
+      until: () => stub.reached("send-unheard"),
+    },
+    {
       at: "as the model is asked",
       has: {
         messages: ["user: Plan the beds: beds.txt", "assistant"],
@@ -769,11 +854,9 @@ describe("a person's send, the host ending", { timeout: 30_000 }, () => {
         notifications: ["Done."],
         status: "idle",
       },
-      until: async ({ id }) => {
-        await newsOf(
-          (news) => news.type === "chatSettled" && news.chatId === id,
-        );
-        await factsOf(({ atWork }) => atWork.chats.length === 0);
+      until: async (chat) => {
+        await settling(chat);
+        await allAtRest();
       },
     },
     {
@@ -888,6 +971,12 @@ async function missRun(chat: Chat, step: (typeof RUNS)[number]): Promise<void> {
 }
 
 describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
+  /** Settles once the run's reply is told of and at rest, and its check is held. */
+  const checked = (step: "checked" | "lost") => async (chat: Chat) => {
+    await Promise.all([settling(chat), stub.reached(`run-${step}`)]);
+    await allAtRest();
+  };
+
   it.each<{
     at: string;
     /** Whether the run is asked to go on from where it was cut off. */
@@ -899,10 +988,12 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
     {
       at: "as it begins",
       step: "begins",
-      until: ({ id }) =>
-        factsOf(({ schedules }) =>
+      until: ({ id }) => {
+        fs.writeFileSync(runsHeld(), "");
+        return factsOf(({ schedules }) =>
           schedules.underWay.some((run) => run.chatId === id),
-        ),
+        );
+      },
     },
     {
       at: "as the model is asked",
@@ -911,39 +1002,42 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
       until: () => stub.reached("run-asked"),
     },
     {
+      at: "before main hears the chat is at work",
+      nudged: true,
+      step: "unheard",
+      until: () => stub.reached("run-unheard"),
+    },
+    {
       at: "as its reply is checked",
       step: "checked",
-      until: () => stub.reached("run-checked"),
+      until: checked("checked"),
     },
     {
       at: "as its reply is checked, with an answer that can’t be read",
       step: "lost",
-      until: () => stub.reached("run-lost"),
+      until: checked("lost"),
     },
     {
       at: "once it is over",
       step: "over",
-      until: async ({ id }) => {
-        await newsOf(
-          (news) => news.type === "chatSettled" && news.chatId === id,
-        );
-        await factsOf(
-          ({ atWork, schedules }) =>
-            atWork.chats.length === 0 && schedules.underWay.length === 0,
-        );
+      until: async (chat) => {
+        await settling(chat);
+        await allAtRest({ runsToo: true });
       },
     },
   ])("$at", async ({ nudged, step, until }) => {
     const chat = await openChat("Water the garden");
-    const settled = newsOf((news) => news.type === "chatSettled");
+    const settled = settling(chat);
     await send(chat, await addDraft("Water the garden"));
     await settled;
+    await allAtRest();
     await missRun(chat, step);
     const reached = until?.(chat);
     await startNextRun();
     if (reached) {
       await reached;
       await endRun();
+      fs.rmSync(runsHeld(), { force: true });
       stub.release(`run-${step}`);
       await startNextRun();
     }
@@ -962,6 +1056,11 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
         status: "idle",
         working: false,
       });
+    expect(
+      notifications.shown.flatMap((one) =>
+        one.chat === chat.id ? [worded(one.body)] : [],
+      ),
+    ).toEqual(["Done.", ...(nudged ? [INTERRUPTED] : []), "Watered."]);
   });
 });
 
@@ -981,7 +1080,7 @@ it.each([
     });
     const chat = await openChat("Water the garden");
     await missRun(chat, "due");
-    const settled = newsOf((news) => news.type === "chatSettled");
+    const settled = settling(chat);
     await startNextRun();
     await settled;
     const failed = {
@@ -991,12 +1090,13 @@ it.each([
       working: false,
     };
     await expect.poll(() => seen(chat), SOON).toEqual(failed);
+    await allAtRest({ runsToo: true });
 
     // Nor again in the next run of the host, whose own send settles after it looked.
     await endRun();
     await startNextRun();
     const other = await openChat("Plan the paths");
-    const answered = newsOf((news) => news.type === "chatSettled");
+    const answered = settling(other);
     await send(other, await addDraft("Plan the paths"));
     await answered;
 
@@ -1129,9 +1229,10 @@ describe("an app sign-in, the host ending", { timeout: 30_000 }, () => {
   async function askToConnect(step: (typeof SIGN_INS)[number]) {
     const words = `[sb:connect-${step}] Read my notes`;
     const chat = await openChat(words);
-    const settled = newsOf((news) => news.type === "chatSettled");
+    const settled = settling(chat);
     await send(chat, await addDraft(words));
     await settled;
+    await allAtRest();
     return chat;
   }
 
@@ -1188,7 +1289,7 @@ it("does nothing twice in the runs after", async () => {
   await endRun();
   await startNextRun();
   const chat = await openChat("Plan the paths");
-  const settled = newsOf((news) => news.type === "chatSettled");
+  const settled = settling(chat);
   await send(chat, await addDraft("Plan the paths"));
   await settled;
 

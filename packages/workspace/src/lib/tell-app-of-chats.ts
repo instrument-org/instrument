@@ -5,7 +5,7 @@ import { publisher } from "../rpc/publisher";
 import { type ChatId } from "../schemas/chat-id";
 import { type Stopper } from "../schemas/stop-notice";
 import { type StoreId } from "../schemas/store-id";
-import { isAppListening, tellApp } from "./agent-news";
+import { isAppListening, tellApp, tellAppOnceListening } from "./agent-news";
 import { chatById, chatIsWorking } from "./chat/chats";
 import { latestTurnReplies, latestTurnText } from "./chat/notification-text";
 import { openAsks } from "./chat/open-asks";
@@ -62,6 +62,12 @@ export function startTellingAppOfChats(services: WorkspaceServices): void {
     void inOrder(settled.id, () =>
       tellSettled({ ...settled, scheduledRun, workspace: services.workspace }),
     );
+  });
+  // Found as the chat list is first read, which may be before the app listens.
+  publisher.subscribe("sessions.cutOff", ({ chatTurn, id }) => {
+    if (chatTurn) {
+      void inOrder(id, () => tellCutOff(services.workspace, id, chatTurn));
+    }
   });
   publisher.subscribe("ask.opened", ({ askId, byTask, id }) => {
     if (byTask && isAppListening()) {
@@ -159,6 +165,22 @@ async function tellSettled({
     ...(chat === undefined ? {} : { status: chat.status, title: chat.title }),
     ...(lastWords === undefined ? {} : { lastWords }),
   });
+}
+
+async function tellCutOff(
+  workspace: Workspace,
+  chatId: ChatId,
+  turn: { at: Date; scheduledRun: boolean },
+): Promise<void> {
+  const chat = await readOr(chatId, chatById(workspace, chatId), undefined);
+  if (chat) {
+    tellAppOnceListening({
+      ...turn,
+      chatId,
+      title: chat.title,
+      type: "turnCutOff",
+    });
+  }
 }
 
 async function tellTaskAsked(

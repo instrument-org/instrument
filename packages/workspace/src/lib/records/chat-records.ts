@@ -1832,7 +1832,8 @@ export class ChatRecords {
    * messages, on any device, reads it as interrupted. Another device's are
    * its own to settle, since that device may still be at work. Once they are
    * settled it names their sessions on `sessions.cutOff`, which is how a chat
-   * hears of a task a crash ended (`lib/chat/wake.ts`).
+   * hears of a task a crash ended (`lib/chat/wake.ts`), and the app of a turn
+   * of the chat's own (`lib/tell-app-of-chats.ts`).
    */
   #sweep(chat: OpenChat): void {
     const now = this.#now();
@@ -1848,6 +1849,18 @@ export class ChatRecords {
     };
     const isSinceLaunch = (date: Date) =>
       this.#launchedAt !== undefined && date >= this.#launchedAt;
+    let chatTurn: { at: Date; scheduledRun: boolean } | undefined;
+    const noteChatTurn = (session: FoldedSession, at: Date) => {
+      if (session.parent === undefined && isSinceLaunch(at)) {
+        const asked = session.messages.findLast(({ role }) => role === "user");
+        chatTurn = {
+          at,
+          scheduledRun:
+            asked?.parts.some(({ type }) => type === "data-scheduledRun") ===
+            true,
+        };
+      }
+    };
     const closedOn = (restarted: boolean) => ({
       error: {
         appClosed: true as const,
@@ -1912,6 +1925,7 @@ export class ChatRecords {
       }
       if (wasCutOff) {
         cutOff.push(session.id);
+        noteChatTurn(session, message.metadata.createdAt);
       }
     }
     for (const session of chat.fold.chat().sessions) {
@@ -1923,6 +1937,7 @@ export class ChatRecords {
             now,
           });
       if (unmarked) {
+        noteChatTurn(session, unmarked.at);
         if (!unmarked.hasBegun) {
           settling.push(
             this.#log(chat, id, {
@@ -1964,6 +1979,7 @@ export class ChatRecords {
       void Promise.all(settling).then(() => {
         publisher.publish("sessions.cutOff", {
           at: now,
+          ...(chatTurn && { chatTurn }),
           id: chat.id,
           sessionIds: cutOff,
         });

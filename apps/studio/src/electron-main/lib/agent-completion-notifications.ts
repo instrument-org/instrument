@@ -45,6 +45,7 @@ import { type AgentReader } from "./follow-agent";
 import { followHost } from "./follow-host";
 import { noteNotificationUp, putNotificationsBack } from "./kept-notifications";
 import { hostClient } from "./workspace-host-client";
+import { type HostRunEnd } from "./workspace-host-runs";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
 
@@ -67,7 +68,8 @@ export function noteChatOnScreen(
 }
 
 /**
- * Chats whose running turn a phone's draft started, until the chat settles.
+ * Chats whose running turn a phone's draft started, until the chat settles
+ * or the run of the workspace's host process ends.
  * The person sent it away from this computer and reads the reply there, so
  * its settling tells of a card this computer has to answer and nothing else.
  */
@@ -295,40 +297,25 @@ const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
  * Tells the person of each chat whose turn a crash of the workspace's host
  * process cut off, as its settling would have: under the same setting, with
  * the app in front only for a scheduled run, and not on this computer for a
- * turn a phone's draft started. The chats and their titles are what the
- * workspace last said was at work (`was`), since the run that could be asked
- * has ended.
+ * turn a phone's draft started.
  */
 async function notifyTurnsCutOff({
   canRevealChat,
   revealChat,
-  was,
+  turns,
 }: {
   canRevealChat: () => boolean;
   revealChat: (id: ChatId) => void;
-  was: KnownFacts;
+  turns: readonly { id: ChatId; scheduled: boolean; title: string }[];
 }) {
-  const shown = was.atWork.chats.flatMap(({ id, title }) =>
-    turnsFromPhone.delete(id)
-      ? []
-      : [
-          {
-            id,
-            scheduled: was.schedules.underWay.some(
-              ({ chatId }) => chatId === id,
-            ),
-            title,
-          },
-        ],
-  );
   if (
-    shown.length === 0 ||
+    turns.length === 0 ||
     !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
   ) {
     return;
   }
   const inFront = await isAppInFront();
-  for (const { id, scheduled, title } of shown) {
+  for (const { id, scheduled, title } of turns) {
     if (
       !canShowAgentCompletionNotification({
         canRevealChat,
@@ -815,6 +802,63 @@ export function startAgentCompletionNotifications({
     });
   }
 
+  /** When the workspace's host process last ended, in epoch ms. */
+  let hostEndedAt = 0;
+  /**
+   * When the last end of the host process that cut off a turn of each chat
+   * was, for the ones told of then, or not to be told of. What a later run
+   * finds cut off from before that end is no news, a message still unanswered
+   * behind the reply it cut off included.
+   */
+  const cutOffDealtWith = new Map<ChatId, number>();
+
+  /**
+   * Tells of the chats the workspace last said were at work, at once, since
+   * the next run may be long in coming: after an end that cut them off, and
+   * none that a phone's draft had at work.
+   */
+  function hostEnded(
+    { atWork, schedules }: KnownFacts,
+    { cutOff }: HostRunEnd,
+  ) {
+    hostEndedAt = Date.now();
+    const turns = atWork.chats
+      .filter(({ id }) => !turnsFromPhone.has(id))
+      .map(({ id, title }) => ({
+        id,
+        scheduled: schedules.underWay.some(({ chatId }) => chatId === id),
+        title,
+      }));
+    for (const id of [...turns.map((turn) => turn.id), ...turnsFromPhone]) {
+      cutOffDealtWith.set(id, hostEndedAt);
+    }
+    turnsFromPhone.clear();
+    if (cutOff) {
+      void notifyTurnsCutOff({ canRevealChat, revealChat, turns });
+    }
+  }
+
+  /**
+   * Tells of a turn a run found cut off that the workspace had not said was
+   * at work: the end came between its message and the facts.
+   */
+  async function notifyFoundCutOff({
+    at,
+    chatId: id,
+    scheduledRun: scheduled,
+    title,
+  }: Extract<AgentNews, { type: "turnCutOff" }>) {
+    if (at.getTime() <= (cutOffDealtWith.get(id) ?? 0)) {
+      return;
+    }
+    cutOffDealtWith.set(id, hostEndedAt);
+    await notifyTurnsCutOff({
+      canRevealChat,
+      revealChat,
+      turns: [{ id, scheduled, title }],
+    });
+  }
+
   const startedAt = Date.now();
   /** The other computers' notices looked at, shown or not. */
   const heard = new Set<string>();
@@ -892,14 +936,14 @@ export function startAgentCompletionNotifications({
     });
   });
   return {
-    ended: (was, { cutOff }) => {
-      if (cutOff) {
-        void notifyTurnsCutOff({ canRevealChat, revealChat, was });
-      }
-    },
+    ended: hostEnded,
     news: async (news) => {
       if (news.type === "taskAsked") {
         await showCardNotification(news);
+        return;
+      }
+      if (news.type === "turnCutOff") {
+        await notifyFoundCutOff(news);
         return;
       }
       if (news.type !== "chatSettled") {

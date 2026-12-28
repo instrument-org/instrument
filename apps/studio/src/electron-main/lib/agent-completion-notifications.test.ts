@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import ms from "ms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Ask, type ChatAtWork } from "@instrument-org/workspace/chats";
@@ -91,6 +92,7 @@ const {
   cardToAnswer,
   needsYouNotice,
   markTurnFromPhone,
+  unmarkTurnFromPhone,
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
@@ -776,5 +778,89 @@ describe("the turns a crash of the host cuts off", () => {
         cutOff: true,
       }),
     ).toEqual(["Daily: Interrupted when Instrument ran into a problem"]);
+  });
+
+  describe("found by the next run", () => {
+    const END = { pid: 4242, reason: "crashed", run: 1 };
+    const FLIGHTS = "Flights: Interrupted when Instrument ran into a problem";
+
+    /** What the next run says of the Flights chat's turn, last seen to go on a minute before now. */
+    const found = (
+      change: Partial<Extract<AgentNews, { type: "turnCutOff" }>> = {},
+    ): AgentNews => ({
+      at: new Date(Date.now() - ms("1 minute")),
+      chatId: chatAtWork("Flights").id,
+      scheduledRun: false,
+      title: "Flights",
+      type: "turnCutOff",
+      ...change,
+    });
+
+    it("tells once of one not said to be at work, and of the chat's next", async () => {
+      const reader = startReader();
+      reader.ended?.(standing([]), { ...END, cutOff: true });
+      const news = found();
+      await reader.news?.(news);
+      await reader.news?.(news);
+      // A message behind the reply, found by a run after that.
+      reader.ended?.(standing([]), { ...END, cutOff: true });
+      await reader.news?.(found({ at: new Date(Date.now() - ms("1 second")) }));
+      expect(electron.shown).toEqual([FLIGHTS]);
+
+      await reader.news?.(found({ at: new Date(Date.now() + 1) }));
+      expect(electron.shown).toEqual([FLIGHTS, FLIGHTS]);
+    });
+
+    it.each([
+      {
+        cutOff: true as const,
+        shown: [FLIGHTS],
+        was: standing([chatAtWork("Flights")]),
+        when: "it was told of as the run ended",
+      },
+      {
+        shown: [],
+        was: standing([chatAtWork("Flights")]),
+        when: "the app ended the run",
+      },
+      {
+        cutOff: true as const,
+        fromPhone: true,
+        shown: [],
+        was: standing([]),
+        when: "a phone's draft started it",
+      },
+    ])("tells nothing more where $when", async (row) => {
+      const reader = startReader();
+      const { id } = chatAtWork("Flights");
+      if (row.fromPhone) {
+        markTurnFromPhone(id);
+      }
+      reader.ended?.(row.was, {
+        ...END,
+        ...(row.cutOff && { cutOff: row.cutOff }),
+      });
+      // The draft is sent again on the next run, which finds it answered.
+      unmarkTurnFromPhone(id);
+      await reader.news?.(found());
+      expect(electron.shown).toEqual(row.shown);
+    });
+
+    it("tells of a scheduled run alone with the app in front", async () => {
+      electron.inFront = true;
+      const reader = startReader();
+      await reader.news?.(found());
+      expect(electron.shown).toEqual([]);
+      await reader.news?.(
+        found({
+          chatId: chatAtWork("Daily").id,
+          scheduledRun: true,
+          title: "Daily",
+        }),
+      );
+      expect(electron.shown).toEqual([
+        "Daily: Interrupted when Instrument ran into a problem",
+      ]);
+    });
   });
 });

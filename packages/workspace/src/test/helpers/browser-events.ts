@@ -8,9 +8,21 @@ import {
 } from "../../types";
 
 /**
- * `BrowserConfig.events`, or `attach` where `documentOf` answers the document
- * each event came in, over a test's own listeners: `subscribe` is called as
- * the stream is asked for, and what stops it when the stream's signal aborts.
+ * `BrowserConfig.attach` over a test's own listeners, as `eventsOf` is, each
+ * event with the document `documentOf` answers.
+ */
+export function attachOf(
+  subscribe: Parameters<typeof eventsOf>[0],
+  documentOf: (targetId: BrowserTargetId) => string | undefined,
+): BrowserConfig["attach"] {
+  const events = eventsOf(subscribe, documentOf);
+  return (targetId, _attachment, signal) => events(targetId, signal);
+}
+
+/**
+ * `BrowserConfig.events` over a test's own listeners: `subscribe` is called
+ * as the stream is asked for, and what stops it when the stream's signal
+ * aborts. `documentOf` answers the document each event came in (`attachOf`).
  */
 export function eventsOf(
   subscribe: (
@@ -51,8 +63,8 @@ export function eventsOf(
 /**
  * `BrowserConfig.sendCommand` over a test's own `send`, refusing a command
  * judged against another document than `documentOf` its target, as main does
- * (`DocumentChangedError`). `send` is called with the arguments a command
- * had before it was judged.
+ * (`DocumentChangedError`). `send` is called with neither the document nor
+ * the attachment a command named.
  */
 export function judgingBy(
   documentOf: (targetId: BrowserTargetId) => string | undefined,

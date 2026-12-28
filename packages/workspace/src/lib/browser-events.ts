@@ -27,20 +27,24 @@ export function watchBrowserEvents(
 }
 
 /**
- * Puts an agent at a guest (`BrowserConfig.attach`) until the answer is
- * called, hearing what the guest tells as `watchBrowserEvents` does: before
+ * Puts an agent at a guest as `attachment` (`BrowserConfig.attach`) until the
+ * answer is called, hearing what the guest tells as `watchBrowserEvents` does: before
  * each event, `onDocument` with the document of its main frame as main had it
  * then, and `onTitle` as its page sets its title.
  */
 export function attachToGuest(
   browser: Pick<BrowserConfig, "attach">,
   targetId: BrowserTargetId,
+  attachment: string,
   listener: GuestListener & {
     onDocument: (url: string | undefined) => void;
     onTitle: () => void;
   },
 ): () => void {
-  return hear((signal) => browser.attach(targetId, signal), listener);
+  return hear(
+    (signal) => browser.attach(targetId, attachment, signal),
+    listener,
+  );
 }
 
 function hear(

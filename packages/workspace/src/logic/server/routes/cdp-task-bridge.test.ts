@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   eventsOf,
+  attachOf,
   judgingBy,
   whenDestroyedOf,
 } from "../../../test/helpers/browser-events";
@@ -282,7 +283,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     personInputAt: () => undefined,
     sendCommand: judgingBy(loadedDocumentOf, sendCommand),
     setAgentFileRoots: vi.fn(() => Promise.resolve()),
-    attach: eventsOf(listen, loadedDocumentOf),
+    attach: attachOf(listen, loadedDocumentOf),
     events: eventsOf(listen),
   } as unknown as BrowserConfig;
   tabHost = {

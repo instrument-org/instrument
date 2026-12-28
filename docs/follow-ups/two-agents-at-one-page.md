@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-A chat's agent and its tasks each connect to the browser on their own, and each connection attaches to every tab the chat's agents opened. What agents leave on a page (a slowed network, an emulated place, an intercepted request) is put back when the last connection to it ends, so one that leaves first can leave the other a page it changed, and the folders a page may open files from are those the last connection to attach said. Nobody knows whether two agents ever work in one page at once, or only stand attached to it, so nothing is built for it.
+A chat's agent and its tasks each connect to the browser on their own, and each connection attaches to every tab the chat's agents opened. What an agent leaves on a page (a slowed network, an emulated place, an intercepted request) is put back when its own connection ends, but for a setting another agent still attached has set too. That one stays at the value it was given last, which can be the one the agent that left gave it, and while both are there each has the other's settings on its page. Nobody knows whether two agents ever work in one page at once, or only stand attached to it, so nothing is built for two that want different values.
 
 ## The signal
 
@@ -20,8 +20,8 @@ Diagnostic logs and problem reports from chats that ran browser tasks. Count the
 
 ## What each answer means
 
-- **Two working sessions are seen:** read what those two agents were each doing, then decide what the first to leave puts back and whose folders the page follows.
-- **Only attached:** putting back as the last connection leaves is enough.
+- **Two working sessions are seen:** read what those two agents were each doing, then decide whether a setting both made goes back to the value of the one that stays.
+- **Only attached:** putting back what each connection left as it ends is enough.
 - **None:** the same, and close this.
 
 ## Result

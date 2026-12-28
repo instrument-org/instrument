@@ -270,9 +270,9 @@ export async function leadsBesidePage(
 }
 
 /**
- * Whether a page may take its tab to `toUrl`, for a tab an agent drives whose
- * readable folders on this computer are `agentRoots` (null while no agent has
- * driven it). A page the agent can read may go to another such file and
+ * Whether a page may take its tab to `toUrl`, by every agent attached to it,
+ * each of whose readable folders on this computer are one of `agentRoots`
+ * (none while no agent is attached). A page the agent can read may go to another such file and
  * anywhere that is not a file, and never to a file outside them: a link or a
  * script in the agent's own page is otherwise a way to open, and then read,
  * any file on the computer. A file the agent cannot read is the person's own
@@ -284,22 +284,21 @@ export async function leadsBesidePage(
  * (the address bar, opening a file) are theirs.
  */
 export function mayPageNavigateTo(
-  agentRoots: null | readonly string[],
+  agentRoots: Iterable<readonly string[]>,
   fromUrl: string | undefined,
   toUrl: string,
 ): boolean {
   const to = hostPathOf(toUrl);
-  if (agentRoots === null || to === undefined) {
-    return true;
-  }
-  if (namesHost(toUrl)) {
-    return false;
-  }
-  if (isUnderAnyRoot(to, agentRoots)) {
+  if (to === undefined) {
     return true;
   }
   const from = hostPathOf(fromUrl);
-  return from !== undefined && !isUnderAnyRoot(from, agentRoots);
+  return [...agentRoots].every(
+    (roots) =>
+      !namesHost(toUrl) &&
+      (isUnderAnyRoot(to, roots) ||
+        (from !== undefined && !isUnderAnyRoot(from, roots))),
+  );
 }
 
 /**

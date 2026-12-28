@@ -1,5 +1,6 @@
 import path from "node:path";
-import { eventsOf, judgingBy } from "../../../test/helpers/browser-events";
+import { attachOf, judgingBy } from "../../../test/helpers/browser-events";
+import { createStubBrowserConfig } from "../../../test/helpers/stub-browser-config";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,7 +12,11 @@ import {
 import { workspacePlaces } from "../../../lib/workspace-places";
 import { workspaceLayout } from "../../../lib/workspace-layout";
 import { buildWorkspaceFsLayout } from "../../../lib/workspace-fs-layout";
-import { ChatDirSchema, WorkDirSchema } from "../../../schemas/paths";
+import {
+  AbsolutePathSchema,
+  ChatDirSchema,
+  WorkDirSchema,
+} from "../../../schemas/paths";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { DocumentChangedError } from "../../../lib/document-changed-error";
 import { type Bitmap, decodePng } from "../../../lib/pictures/png";
@@ -223,7 +228,7 @@ describe("openTargetSession on a local page", () => {
       listTargets: () => Promise.resolve([]),
       sendCommand: judgingBy(() => guest.url, sendCommand),
       setAgentFileRoots,
-      attach: eventsOf(
+      attach: attachOf(
         (_target, onDetach, onEvent) => {
           events.detach = onDetach;
           events.emit = onEvent;
@@ -277,6 +282,70 @@ describe("openTargetSession on a local page", () => {
     };
   }
 
+  it("names one attachment of its own in all it asks of main", async () => {
+    const attachmentsOf = async () => {
+      const named: Record<string, unknown> = {};
+      const stub = createStubBrowserConfig();
+      const sent: unknown[] = [];
+      const session = openTargetSession({
+        browser: {
+          ...stub,
+          attach: (target, attachment, signal) => {
+            named.attach = attachment;
+            return stub.attach(target, attachment, signal);
+          },
+          capture: {
+            frame: () => Promise.reject(new Error("Not asked for")),
+            hold: (_target, attachment) => {
+              named.hold = attachment;
+              return Promise.reject(new Error("No page"));
+            },
+            printToPDF: () => Promise.reject(new Error("Not asked for")),
+            release: vi.fn(),
+          },
+          getTargetMeta: () => ({
+            partitionDir: AbsolutePathSchema.parse(path.resolve("/profile")),
+          }),
+          // The overloads of sendCommand are one function at runtime.
+          sendCommand: ((...args: unknown[]) => {
+            named.sendCommand = args[5];
+            const size = { clientHeight: 1, clientWidth: 1 };
+            return Promise.resolve({ cssVisualViewport: size });
+          }) as BrowserConfig["sendCommand"],
+          setAgentFileRoots: (_target, attachment) => {
+            named.setAgentFileRoots = attachment;
+            return Promise.resolve();
+          },
+        },
+        onDetach: vi.fn(),
+        onPageChanged: vi.fn(),
+        readLayout: chatLayout,
+        send: (frame) => sent.push(frame),
+        sessionId: "session-1",
+        targetId,
+      });
+      session.run({
+        id: 1,
+        method: "Page.captureScreenshot",
+        params: { clip: { height: 1, scale: 1, width: 1, x: 0, y: 0 } },
+      });
+      await expect.poll(() => sent).toHaveLength(1);
+      session.end();
+      return named;
+    };
+
+    const one = await attachmentsOf();
+    const other = await attachmentsOf();
+
+    expect(one).toEqual({
+      attach: expect.any(String),
+      hold: one.attach,
+      sendCommand: one.attach,
+      setAgentFileRoots: one.attach,
+    });
+    expect(other.attach).not.toBe(one.attach);
+  });
+
   // The task endpoint answers the Target domain before a session sees it.
   it.each(
     Object.keys(CDP_METHODS)
@@ -303,6 +372,7 @@ describe("openTargetSession on a local page", () => {
     await command("Page.enable");
     expect(setAgentFileRoots).toHaveBeenCalledWith(
       targetId,
+      expect.any(String),
       expect.arrayContaining([TASK]),
     );
   });
@@ -706,7 +776,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
       getLoadedDocumentUrl: () => Promise.resolve(guest.url),
       sendCommand: judgingBy(() => guest.url, sendCommand),
       setAgentFileRoots: vi.fn(() => Promise.resolve()),
-      attach: eventsOf(
+      attach: attachOf(
         (_target, _onDetach, onEvent) => {
           events.emit = onEvent;
           return vi.fn();

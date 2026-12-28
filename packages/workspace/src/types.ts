@@ -78,11 +78,12 @@ export interface BrowserConfig {
     /**
      * Keeps the guest awake and the agent's pointer hidden while a capture
      * is taken a piece at a time, until `release` is given the `hold` it
-     * answers or the last agent leaves the page (`attach`); answers the
+     * answers or the agent's `attachment` ends (`attach`); answers the
      * page's zoom, which the pieces are measured under.
      */
     hold: (
       targetId: BrowserTargetId,
+      attachment: string,
     ) => Promise<{ hold: number; pageZoom: number }>;
     /**
      * The page as a PDF, printed as `Page.printToPDF`'s params ask, with
@@ -229,7 +230,10 @@ export interface BrowserConfig {
    * under (`Target.attachedToTarget`), rather than to the page. `judged` is
    * the document of the guest's main frame the command was judged against
    * (`getLoadedDocumentUrl`): where main has another loaded, the command is
-   * refused with a `DocumentChangedError` naming it.
+   * refused with a `DocumentChangedError` naming it. `attachment` is the
+   * attachment of the agent sending it (`attach`), as whose end what the
+   * command left on the page is put back; what one with none leaves is put
+   * back as it is answered.
    */
   sendCommand(
     targetId: BrowserTargetId,
@@ -237,31 +241,36 @@ export interface BrowserConfig {
     params: unknown,
     frameSession?: string,
     judged?: JudgedDocument,
+    attachment?: string,
   ): Promise<unknown>;
   /**
-   * The folders on this computer the agent attached to a guest can read, the
-   * last one said where two are. Until the last agent leaves (`attach`), a
-   * page the agent can read may not take the tab to a file outside them (a
-   * link, a script setting `location`), so the agent cannot use a page of its
-   * own to open a file it could not open itself. Resolves once they are set;
-   * does nothing for a guest no agent is attached to.
+   * The folders on this computer the agent attached to a guest as
+   * `attachment` can read. Until that ends (`attach`), a page the agent can
+   * read may not take the tab to a file outside them (a link, a script
+   * setting `location`), so the agent cannot use a page of its own to open a
+   * file it could not open itself; with several agents attached, that goes
+   * for the folders of each. Resolves once they are set; does nothing for an
+   * attachment that has ended.
    */
   setAgentFileRoots: (
     targetId: BrowserTargetId,
+    attachment: string,
     roots: readonly string[],
   ) => Promise<void>;
   /**
    * Puts an agent at a guest until `signal` aborts, its process goes away or
    * the guest does, and tells what `events` tells, each event with the
-   * document it came in, and the page setting its title. As the last agent
-   * leaves, main puts back what the commands sent to the page, by any of
-   * them, left on it, lets go of the captures it is held for, and forgets the
-   * folders they can read. A command that ends with no agent at the page is
-   * put back at once. Attached as this is called, so a command sent after it
-   * is heard.
+   * document it came in, and the page setting its title. `attachment` is an
+   * id drawn for this one, which the agent's commands, captures and folders
+   * name. As it ends, main puts back what those commands left on the page,
+   * but for what an agent still attached has set too, lets go of the
+   * captures, and forgets the folders. A command answered after that is put
+   * back at once. Attached as this is called, so a command sent after it is
+   * heard.
    */
   attach: (
     targetId: BrowserTargetId,
+    attachment: string,
     signal: AbortSignal,
   ) => Promise<AsyncIterable<BrowserEvent>>;
   /**

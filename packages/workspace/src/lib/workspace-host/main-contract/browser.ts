@@ -29,21 +29,23 @@ export function browserFromMain(
   main: FromMain,
 ): Omit<BrowserConfig, BrowserReadName> {
   const { browser } = main.client;
-  /** A stream of what a guest tells, which ends with `signal` before it opens as after. */
-  const untilStopped =
-    (open: BrowserConfig["events"]): BrowserConfig["events"] =>
-    async (targetId, signal) => {
-      try {
-        return untilAborted(await open(targetId, signal), signal);
-      } catch (error) {
-        if (signal.aborted) {
-          return untilAborted([], signal);
-        }
-        throw error;
+  /** The stream of what a guest tells `open` asks for, which ends with `signal` before it opens as after. */
+  const untilStopped = async (
+    open: () => ReturnType<BrowserConfig["events"]>,
+    signal: AbortSignal,
+  ) => {
+    try {
+      return untilAborted(await open(), signal);
+    } catch (error) {
+      if (signal.aborted) {
+        return untilAborted([], signal);
       }
-    };
+      throw error;
+    }
+  };
   return {
-    attach: untilStopped(browser.attach),
+    attach: (targetId, attachment, signal) =>
+      untilStopped(() => browser.attach(targetId, attachment, signal), signal),
     capture: {
       frame: browser.capture.frame,
       hold: browser.capture.hold,
@@ -53,7 +55,8 @@ export function browserFromMain(
       },
     },
     contentBlocking: browser.contentBlocking,
-    events: untilStopped(browser.events),
+    events: (targetId, signal) =>
+      untilStopped(() => browser.events(targetId, signal), signal),
     getLoadedDocumentUrl: browser.getLoadedDocumentUrl,
     // Main's browser has a window behind it wherever main has windows.
     hasNoWindow: !main.start.hasWindow,

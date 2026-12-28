@@ -10,6 +10,7 @@ import {
   StoreId,
 } from "@instrument-org/workspace/schemas";
 import { type HandlerDetails, type WebContents } from "electron";
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -2151,14 +2152,30 @@ describe("getBrowserViewManager", () => {
         // The manager's own link always has its capture rows.
         const capture = linked.capture!;
         return {
-          /** Attaches an agent; answers what it calls to leave. */
+          /** Attaches an agent; answers what it sends, holds and leaves with. */
           attach: async () => {
+            const attachment = randomUUID();
             const leaving = new AbortController();
-            await linked.attach(targetId, leaving.signal);
-            await linked.setAgentFileRoots(targetId, [work]);
-            return () => {
-              leaving.abort();
+            const agent = {
+              hold: () => capture.hold(targetId, attachment),
+              leaves: () => {
+                leaving.abort();
+              },
+              saysFolders: () =>
+                linked.setAgentFileRoots(targetId, attachment, [work]),
+              send: (method: string, params: unknown, frameSession?: string) =>
+                linked.sendCommand(
+                  targetId,
+                  method,
+                  params,
+                  frameSession,
+                  undefined,
+                  attachment,
+                ),
             };
+            await linked.attach(targetId, attachment, leaving.signal);
+            await agent.saysFolders();
+            return agent;
           },
           capture,
           crash: () => {
@@ -2196,31 +2213,26 @@ describe("getBrowserViewManager", () => {
         { ending: "another window takes it" },
       ])("is put back once $ending", async ({ ending }) => {
         const page = linkedPage();
-        const { capture, guest, linked, manager, targetId } = page;
-        const leaves = await page.attach();
-        await linked.sendCommand(
-          targetId,
-          "Page.addScriptToEvaluateOnNewDocument",
-          { source: "void 0" },
-        );
-        await linked.sendCommand(targetId, "Fetch.enable", {});
-        await linked.sendCommand(targetId, "Target.setAutoAttach", {
+        const { guest, manager, targetId } = page;
+        const agent = await page.attach();
+        await agent.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: "void 0",
+        });
+        await agent.send("Fetch.enable", {});
+        await agent.send("Target.setAutoAttach", {
           autoAttach: true,
         });
-        await linked.sendCommand(
-          targetId,
+        await agent.send(
           "Runtime.addBinding",
           { name: "toAgent" },
           "frame-session",
         );
-        await capture.hold(targetId);
+        await agent.hold();
         const answered = withResolvers<{ identifier: string }>();
         page.sendCommand.mockImplementationOnce(() => answered.promise);
-        void linked.sendCommand(
-          targetId,
-          "Page.addScriptToEvaluateOnNewDocument",
-          { source: "void 1" },
-        );
+        void agent.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: "void 1",
+        });
         await vi.advanceTimersByTimeAsync(0);
         page.sendCommand.mockClear();
         const isBusy = () => manager.browser.isGuestBusy(targetId);
@@ -2231,7 +2243,7 @@ describe("getBrowserViewManager", () => {
 
         let now: Pick<LinkedPage, "guest" | "sendCommand"> = page;
         if (ending === "its agent leaves") {
-          leaves();
+          agent.leaves();
         } else if (ending === "the host crashes") {
           page.crash();
         } else {
@@ -2240,7 +2252,7 @@ describe("getBrowserViewManager", () => {
           await vi.advanceTimersByTimeAsync(0);
           now = quietGuest(other, targetId, hostId * 10);
           // Its answer came after the page went, to a guest it says nothing of.
-          await linked.setAgentFileRoots(targetId, [work]);
+          await agent.saysFolders();
         }
         await vi.advanceTimersByTimeAsync(0);
 
@@ -2261,9 +2273,9 @@ describe("getBrowserViewManager", () => {
           ending === "another window takes it" ? [] : [PUT_BACK[1]],
         );
         now.sendCommand.mockClear();
-        await capture.hold(targetId);
+        await agent.hold();
         expect(isBusy()).toBe(false);
-        await linked.sendCommand(targetId, "Fetch.enable", {});
+        await agent.send("Fetch.enable", {});
         await vi.advanceTimersByTimeAsync(0);
         expect(putBack(now)).toEqual([["Fetch.disable", undefined]]);
       });
@@ -2271,12 +2283,12 @@ describe("getBrowserViewManager", () => {
       it("stays asleep as what its agent left is put back, and wakes for a command", async () => {
         const page = linkedPage();
         const { linked, manager, targetId } = page;
-        const leaves = await page.attach();
-        await linked.sendCommand(targetId, "Fetch.enable", {});
+        const agent = await page.attach();
+        await agent.send("Fetch.enable", {});
         manager.browser.sleepGuest(targetId);
         page.sendCommand.mockClear();
 
-        leaves();
+        agent.leaves();
         await vi.advanceTimersByTimeAsync(0);
 
         expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
@@ -2287,40 +2299,74 @@ describe("getBrowserViewManager", () => {
         expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
       });
 
-      it("is put back only once the last of two agents leaves", async () => {
+      it("is put back as the agent that changed it leaves, with another still attached", async () => {
         const page = linkedPage();
-        const { guest, linked, targetId } = page;
-        const firstLeaves = await page.attach();
-        const secondLeaves = await page.attach();
-        await linked.sendCommand(targetId, "Fetch.enable", {});
+        const { guest, manager, targetId } = page;
+        const stays = await page.attach();
+        const agent = await page.attach();
+        await agent.send("Network.emulateNetworkConditions", { offline: true });
+        await agent.hold();
+        await stays.hold();
         page.sendCommand.mockClear();
 
-        firstLeaves();
-        firstLeaves();
+        agent.leaves();
         await vi.advanceTimersByTimeAsync(0);
-        expect(putBack(page)).toEqual([]);
+        expect(page.sendCommand.mock.calls).toEqual([
+          [
+            "Network.emulateNetworkConditions",
+            expect.objectContaining({ offline: false }),
+          ],
+        ]);
+        // The other's own folders and hold stay with it.
         expect(mayLeave(guest)).toBe(false);
+        expect(manager.browser.isGuestBusy(targetId)).toBe(true);
 
-        secondLeaves();
+        page.sendCommand.mockClear();
+        stays.leaves();
         await vi.advanceTimersByTimeAsync(0);
-        expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
+        expect(page.sendCommand).not.toHaveBeenCalled();
         expect(mayLeave(guest)).toBe(true);
+        expect(manager.browser.isGuestBusy(targetId)).toBe(false);
       });
+
+      it.each([{ ending: "leaves" }, { ending: "goes with its host" }])(
+        "keeps what two agents set until the last of them $ending",
+        async ({ ending }) => {
+          const page = linkedPage();
+          const first = await page.attach();
+          const second = await page.attach();
+          await first.send("Fetch.enable", {});
+          await second.send("Fetch.enable", {});
+          page.sendCommand.mockClear();
+
+          if (ending === "leaves") {
+            first.leaves();
+            first.leaves();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(putBack(page)).toEqual([]);
+            second.leaves();
+          } else {
+            page.crash();
+          }
+          await vi.advanceTimersByTimeAsync(0);
+          expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
+        },
+      );
 
       it("takes the next agent while it answers nothing that puts it back", async () => {
         const page = linkedPage();
         const { guest, linked, targetId } = page;
-        const leaves = await page.attach();
+        const agent = await page.attach();
         const answers = page.sendCommand.getMockImplementation();
         page.sendCommand.mockImplementation((method, params) =>
           method.startsWith("Fetch.")
             ? new Promise(() => undefined)
             : answers!(method, params),
         );
-        void linked.sendCommand(targetId, "Fetch.enable", {});
+        void agent.send("Fetch.enable", {});
         await vi.advanceTimersByTimeAsync(0);
 
-        leaves();
+        agent.leaves();
         await vi.advanceTimersByTimeAsync(0);
         expect(putBack(page)).toEqual([["Fetch.disable", undefined]]);
 
@@ -2334,11 +2380,10 @@ describe("getBrowserViewManager", () => {
       it("has a late release of one agent's capture leave another's held", async () => {
         const page = linkedPage();
         const { capture, manager, targetId } = page;
-        const leaves = await page.attach();
-        const { hold: first } = await capture.hold(targetId);
-        leaves();
-        await page.attach();
-        const { hold: second } = await capture.hold(targetId);
+        const one = await page.attach();
+        const { hold: first } = await one.hold();
+        one.leaves();
+        const { hold: second } = await (await page.attach()).hold();
         const isBusy = () => manager.browser.isGuestBusy(targetId);
 
         capture.release(targetId, first);
@@ -2379,7 +2424,7 @@ describe("getBrowserViewManager", () => {
             url: "https://a.example/",
           }),
         ),
-        hold: await tells(() => linked.capture?.hold(targetId)),
+        hold: await tells(() => linked.capture?.hold(targetId, "agent")),
         release: await tells(() => linked.capture?.release(targetId, 0)),
       }).toEqual({
         evaluate: false,

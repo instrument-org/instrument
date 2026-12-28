@@ -94,6 +94,7 @@ async function atPageWidth<T>(
  * joining the pieces and the base64 of the answer are done here.
  */
 export async function answerCapture({
+  attachment,
   capture,
   frameSession,
   judged,
@@ -102,6 +103,8 @@ export async function answerCapture({
   send,
   targetId,
 }: {
+  /** The attachment of the agent that asked (`BrowserConfig.attach`). */
+  attachment: string;
   capture: NonNullable<BrowserConfig["capture"]>;
   frameSession: string | undefined;
   judged: JudgedDocument | undefined;
@@ -150,7 +153,7 @@ export async function answerCapture({
     }
     // A long page is many captures, each of which the guest has to draw:
     // held, so it is not put to sleep between two of them.
-    const { hold, pageZoom } = await capture.hold(targetId);
+    const { hold, pageZoom } = await capture.hold(targetId, attachment);
     try {
       return await atPageWidth(send, () =>
         captureClip({

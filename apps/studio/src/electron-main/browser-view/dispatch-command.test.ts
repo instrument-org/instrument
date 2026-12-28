@@ -671,8 +671,8 @@ describe("sendCommand", () => {
     it("answers the page's zoom and holds the page until its last hold is let go", async () => {
       const entry = makeEntry({ pageZoom: 0.5 });
 
-      const first = await holdCapture(entry);
-      const second = await holdCapture(entry);
+      const first = await holdCapture(entry, "agent");
+      const second = await holdCapture(entry, "agent");
       releaseCapture(entry, first.hold);
       releaseCapture(entry, first.hold);
       const one = entry.captureHolds.size;

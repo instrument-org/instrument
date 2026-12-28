@@ -684,14 +684,16 @@ const pointerHeld = new WeakMap<BrowserEntry, Promise<() => void>>();
 /**
  * Holds a guest for a capture taken a piece at a time: kept on the entry, so
  * it is not put to sleep between two pieces, and with the agent's pointer
- * hidden until `releaseCapture` lets go of its last hold. Answers the hold,
- * and the page's zoom, which the pieces are measured under.
+ * hidden until `releaseCapture` lets go of its last hold. `attachment` is that
+ * of the agent taking it. Answers the hold, and the page's zoom, which the
+ * pieces are measured under.
  */
 export async function holdCapture(
   entry: BrowserEntry,
+  attachment: string,
 ): Promise<{ hold: number; pageZoom: number }> {
   const hold = ++lastHold;
-  entry.captureHolds.add(hold);
+  entry.captureHolds.set(hold, attachment);
   const hidden = pointerHeld.get(entry) ?? hideAgentPointer(entry);
   pointerHeld.set(entry, hidden);
   await hidden;

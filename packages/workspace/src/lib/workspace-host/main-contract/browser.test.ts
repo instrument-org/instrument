@@ -4,6 +4,7 @@ import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  attachOf,
   eventsOf,
   judgingBy,
   whenDestroyedOf,
@@ -87,7 +88,7 @@ function makeMain() {
         task: blocking ?? targets.length > 0,
         workspace: true,
       }),
-    attach: eventsOf(listen, () => guest.url),
+    attach: attachOf(listen, () => guest.url),
     events: eventsOf(listen),
     getLoadedDocumentUrl: (target) =>
       Promise.resolve(target === targetId ? guest.url : undefined),
@@ -122,8 +123,8 @@ function makeMain() {
     pageSight: (target) => ({ drawn: target === targetId, leftAloneAt: 0 }),
     personInputAt: (target) => (target === targetId ? 1_700_000 : undefined),
     sendCommand: judgingBy(() => guest.url, send),
-    setAgentFileRoots: (target, roots) => {
-      told.push({ setAgentFileRoots: [target, roots] });
+    setAgentFileRoots: (target, attachment, roots) => {
+      told.push({ setAgentFileRoots: [target, attachment, roots] });
       return Promise.resolve();
     },
     tabSound: (_target, muted) =>
@@ -230,15 +231,19 @@ describe("the in-app browser across a port", () => {
       expect(await asked).toEqual(await inProcess);
     }
 
-    await host.setAgentFileRoots(targetId, [TASK]);
-    expect(told).toEqual([{ setAgentFileRoots: [targetId, [TASK]] }]);
+    await host.setAgentFileRoots(targetId, "agent", [TASK]);
+    expect(told).toEqual([{ setAgentFileRoots: [targetId, "agent", [TASK]] }]);
   });
 
   it("streams what a guest tells an attached agent, each event with its document, until the debugger lets go", async () => {
     const { main, guest, listeners } = makeMain();
     const { host } = linked(main);
 
-    const events = await host.attach(targetId, new AbortController().signal);
+    const events = await host.attach(
+      targetId,
+      "agent",
+      new AbortController().signal,
+    );
     const items = heard(events);
     listeners.emit?.("Page.loadEventFired", { timestamp: 1 });
     guest.url = "https://example.com/next";

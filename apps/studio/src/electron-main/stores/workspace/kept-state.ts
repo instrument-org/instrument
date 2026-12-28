@@ -32,6 +32,7 @@ import {
   type ProjectWellCommand,
 } from "@/shared/project-wells";
 import { chatOfAddress } from "@/shared/tab-identity";
+import type { TabOp } from "@/shared/window/tab-ops";
 import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
@@ -66,6 +67,7 @@ import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
 import { removeExtraCopies } from "@instrument-org/workspace/launch";
+import { noteStateWrite } from "../../lib/state-writes";
 import { type ClosedEntry, closedListOf } from "./closed-list";
 import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
 
@@ -87,6 +89,26 @@ export const PHONE_CHATS_KEY = "phone-chats.v1";
 
 /** How long writes gather before a file is written: a burst of navigation is one write. */
 const WRITE_DELAY_MS = 250;
+
+/**
+ * The least time since the last write where all that changed is where a tab
+ * stands, as for the tabs' histories (`saved-histories.ts`). A page can
+ * change its own address and title many times a minute, and each would write
+ * the whole file, a third of a megabyte with a long closed list.
+ */
+export const STANDING_WRITES_APART_MS = 30_000;
+
+/** The changes to a window's own tabs that move only where one of them stands. */
+const STANDING_APP_TAB_OPS: ReadonlySet<string> = new Set<AppTabCommand["op"]>([
+  "setTabPathname",
+]);
+
+/** The changes to tab groups that move only where a tab stands, or what it is called. */
+const STANDING_TAB_OPS: ReadonlySet<string> = new Set<TabOp>([
+  "pageNavigated",
+  "patchPage",
+  "screenMoved",
+]);
 
 /**
  * The windows' kept state as JSON files, one object of keys per file, each in
@@ -113,6 +135,10 @@ export function createKeptStateStore(
   /** Files that are there and could not be read, left as they are on disk. */
   const unreadable = new Set<KeptFile>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** When `timer` goes off. */
+  let writesAt = 0;
+  /** When a file was last written. */
+  let writtenAt = -Infinity;
   /** Each file's latest write, so an earlier one still on its way never lands over it. */
   const latest = new Map<KeptFile, number>();
   const nextWrite = (file: KeptFile) => {
@@ -155,6 +181,9 @@ export function createKeptStateStore(
       return [{ file, keys: loaded().get(file) ?? {}, target }];
     });
     const isWhole = waiting.length === dirty.size;
+    if (waiting.length > 0) {
+      writtenAt = performance.now();
+    }
     dirty.clear();
     return { isWhole, waiting };
   };
@@ -185,6 +214,9 @@ export function createKeptStateStore(
       const write = nextWrite(file);
       writing.add(file);
       writeObjectLater(target, keys, () => latest.get(file) === write)
+        .then((bytes) => {
+          noteStateWrite(`window state (${file})`, bytes);
+        })
         .catch((error: unknown) => {
           logger.error(`Could not write kept state to ${target}`, error);
         })
@@ -214,7 +246,13 @@ export function createKeptStateStore(
       loaded();
       return unreadable.size > 0;
     },
-    set: (file: KeptFile, key: string, value: unknown) => {
+    /** Keeps a value; `isStanding` where all it changes is where a tab stands, which waits `STANDING_WRITES_APART_MS` from the last write unless another change goes sooner. */
+    set: (
+      file: KeptFile,
+      key: string,
+      value: unknown,
+      { isStanding = false }: { isStanding?: boolean } = {},
+    ) => {
       const current = loaded().get(file) ?? {};
       if (value === undefined) {
         const { [key]: _removed, ...rest } = current;
@@ -223,7 +261,16 @@ export function createKeptStateStore(
         loaded().set(file, { ...current, [key]: value });
       }
       dirty.add(file);
-      timer ??= setTimeout(flushLater, WRITE_DELAY_MS);
+      const now = performance.now();
+      const at = Math.max(
+        now + WRITE_DELAY_MS,
+        isStanding ? writtenAt + STANDING_WRITES_APART_MS : 0,
+      );
+      if (timer === undefined || at < writesAt) {
+        clearTimeout(timer);
+        writesAt = at;
+        timer = setTimeout(flushLater, at - now);
+      }
       onSet?.(file, key);
     },
     /** Every file's keys, for a window loading. */
@@ -254,13 +301,14 @@ function writeObject(target: string, keys: Record<string, unknown>) {
 /**
  * {@link writeObject} off the main thread. The rename happens only while
  * `isLatest` says no later write has started, and in the same turn as that
- * check, so a later write, synchronous or not, is never overtaken.
+ * check, so a later write, synchronous or not, is never overtaken. Answers
+ * how many bytes it wrote.
  */
 async function writeObjectLater(
   target: string,
   keys: Record<string, unknown>,
   isLatest: () => boolean,
-) {
+): Promise<number> {
   const text = `${JSON.stringify(keys)}\n`;
   const temporary = temporaryOf(target);
   await fs.promises.mkdir(path.dirname(target), { recursive: true });
@@ -270,6 +318,7 @@ async function writeObjectLater(
   } else {
     await fs.promises.rm(temporary, { force: true });
   }
+  return Buffer.byteLength(text);
 }
 
 let temporaries = 0;
@@ -545,8 +594,9 @@ export function setWindowKeptState(
   windowId: string,
   key: string,
   value: unknown,
+  options?: { isStanding?: boolean },
 ) {
-  windowStoreOf(windowId).set(WINDOW_KEPT_FILE, key, value);
+  windowStoreOf(windowId).set(WINDOW_KEPT_FILE, key, value, options);
 }
 
 /** A value a window keeps, written from outside it and told to its page as it runs. */
@@ -643,7 +693,9 @@ export function changeAppTabs(
   if (JSON.stringify(value) === JSON.stringify(stored)) {
     return [];
   }
-  setWindowKeptState(windowId, APP_TABS_KEY, value);
+  setWindowKeptState(windowId, APP_TABS_KEY, value, {
+    isStanding: STANDING_APP_TAB_OPS.has(command.op),
+  });
   return [[WINDOW_KEPT_FILE, APP_TABS_KEY, value]];
 }
 
@@ -1423,16 +1475,18 @@ export function everyKeptTabs() {
   ];
 }
 
-/** Keeps what an ask changed, the window's own tabs in the window's file. */
+/** Keeps what an ask of `op` changed, the window's own tabs in the window's file. */
 export function keepTabChanges(
   windowId: string | undefined,
   changes: TabsChanged["changes"],
+  op: string,
 ) {
+  const options = { isStanding: STANDING_TAB_OPS.has(op) };
   for (const [file, key, value] of changes) {
     if (file !== WINDOW_KEPT_FILE) {
-      getStore().set(file, key, value);
+      getStore().set(file, key, value, options);
     } else if (windowId !== undefined) {
-      windowStoreOf(windowId).set(file, key, value);
+      windowStoreOf(windowId).set(file, key, value, options);
     }
   }
 }

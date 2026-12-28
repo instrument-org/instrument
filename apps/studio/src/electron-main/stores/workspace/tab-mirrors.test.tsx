@@ -1367,7 +1367,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
     } catch (error) {
       fail("throws", `${ask.command.op}: ${String(error)}`);
     }
-    kept.keepTabChanges(windowId, changes);
+    kept.keepTabChanges(windowId, changes, ask.command.op);
     const shared = changes.filter(([file]) => file !== WINDOW_KEPT_FILE);
     for (const slot of openSlots()) {
       if (slot === asker) {

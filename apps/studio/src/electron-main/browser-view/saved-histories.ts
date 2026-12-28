@@ -12,6 +12,7 @@ import {
   copyUnreadable,
   removeUnreadableCopies,
 } from "@instrument-org/workspace/launch";
+import { noteStateWrite } from "../lib/state-writes";
 import { log } from "./log";
 
 /**
@@ -218,11 +219,20 @@ export function rewriteSavedHistories(
 const WRITE_DELAY_MS = 1000;
 
 /**
+ * The least time between two writes. Every tab's history is in the one file,
+ * over a megabyte with a couple of hundred tabs, and a page can change its
+ * own address many times a minute. A crash loses at most this much of Back
+ * and Forward; a quit writes at once.
+ */
+export const WRITES_APART_MS = 30_000;
+
+/**
  * The tabs' histories kept on this computer across launches, in the
  * workspace's browser folder. Read once, as the first tab comes back; written
- * a beat after a page settles, off the main thread and replaced by rename, so
- * a crash or a power loss mid-write leaves the last whole file. `writeNow`
- * writes at once, for a quit. A file there that the read could not open
+ * a beat after a page settles, or `WRITES_APART_MS` after the last write, off
+ * the main thread and replaced by rename, so a crash or a power loss
+ * mid-write leaves the last whole file. `writeNow` writes at once, for a
+ * quit. A file there that the read could not open
  * (another program holding it, a folder that refuses) is never written over,
  * since what this launch would write lacks every history in it. A damaged one
  * is copied aside (`copyUnreadable`) before the first write over it, but where
@@ -240,6 +250,7 @@ export function createSavedHistories({
   let isDamaged = false;
   let writes = 0;
   let temporaries = 0;
+  let writtenAt = -Infinity;
   const temporaryOf = (file: string) => {
     temporaries += 1;
     return `${file}.${process.pid.toString()}.${temporaries.toString()}.tmp`;
@@ -276,38 +287,45 @@ export function createSavedHistories({
         return [];
       }
     },
-    /** Writes what `histories` answers a beat from now, once for every call before then; nothing where it answers nothing. */
+    /** Writes what `histories` answers a beat from now, or once `WRITES_APART_MS` have passed since the last write; once for every call before then, and nothing where it answers nothing. */
     writeLater: (
       histories: () => Iterable<[BrowserTargetId, SavedHistory]> | undefined,
     ) => {
       if (isUnread) {
         return;
       }
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        void (async () => {
-          const saved = histories();
-          if (saved === undefined) {
-            return;
-          }
-          writes += 1;
-          const write = writes;
-          const file = fileOf();
-          copyDamaged(file);
-          const temporary = temporaryOf(file);
-          await fs.promises.mkdir(path.dirname(file), { recursive: true });
-          await fs.promises.writeFile(temporary, savedHistoriesText(saved), {
-            flush: true,
+      timer ??= setTimeout(
+        () => {
+          timer = undefined;
+          void (async () => {
+            const saved = histories();
+            if (saved === undefined) {
+              return;
+            }
+            writtenAt = performance.now();
+            writes += 1;
+            const write = writes;
+            const file = fileOf();
+            copyDamaged(file);
+            const temporary = temporaryOf(file);
+            await fs.promises.mkdir(path.dirname(file), { recursive: true });
+            const text = savedHistoriesText(saved);
+            await fs.promises.writeFile(temporary, text, { flush: true });
+            noteStateWrite("tab histories", Buffer.byteLength(text));
+            if (write === writes) {
+              fs.renameSync(temporary, file);
+            } else {
+              await fs.promises.rm(temporary, { force: true });
+            }
+          })().catch((error: unknown) => {
+            log.warn(`Could not write the tabs' histories: ${String(error)}`);
           });
-          if (write === writes) {
-            fs.renameSync(temporary, file);
-          } else {
-            await fs.promises.rm(temporary, { force: true });
-          }
-        })().catch((error: unknown) => {
-          log.warn(`Could not write the tabs' histories: ${String(error)}`);
-        });
-      }, WRITE_DELAY_MS);
+        },
+        Math.max(
+          WRITE_DELAY_MS,
+          writtenAt + WRITES_APART_MS - performance.now(),
+        ),
+      );
     },
     /** Writes `histories` at once, or nothing where there is none to write. */
     writeNow: (

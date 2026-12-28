@@ -1,3 +1,7 @@
+import {
+  tallyWrites,
+  WRITES_EVERY_MS,
+} from "@instrument-org/shared/tally-writes";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,11 +30,15 @@ import {
   type ToCopier,
 } from "./copier-protocol";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
-import { tallyWrites, WRITES_EVERY_MS } from "./copy-writes";
 import { DEVICES_KINDS } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
-import { type CopiedKind, GOING_MS, RecordsCopy } from "./records-copy";
+import {
+  type CopiedKind,
+  type CopyWrite,
+  GOING_MS,
+  RecordsCopy,
+} from "./records-copy";
 import { watchGroups } from "./watch-groups";
 import {
   rowsInDatabase,
@@ -180,6 +188,9 @@ export function runCopier(
   const chatOf = (file: string | undefined) => file?.split("/")[0];
 
   const writes = tallyWrites();
+  const noteWrite = ({ bytes, kind, why }: CopyWrite) => {
+    writes.add(`${why} ${kind}`, bytes);
+  };
   const devices = new RecordsCopy({
     device,
     download,
@@ -191,7 +202,7 @@ export function runCopier(
     kinds: DEVICES_KINDS,
     localDir: local.devicesDir,
     onError,
-    onWrote: (write) => writes.add(write),
+    onWrote: noteWrite,
     positions: rows.positions,
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
@@ -237,7 +248,7 @@ export function runCopier(
       }
       onError(error);
     },
-    onWrote: (write) => writes.add(write),
+    onWrote: noteWrite,
     positions: rowsUnder(rows.positions, "chats/"),
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,

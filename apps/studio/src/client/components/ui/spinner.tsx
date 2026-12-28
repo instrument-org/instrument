@@ -9,6 +9,20 @@ import { LOADER_DELAY_MS } from "./delayed";
 const DEFAULT_THICKNESS = 2;
 
 /**
+ * Plays an element's CSS animations from the page's own clock, as `WorkingMark`
+ * plays its motion, so all the spinners on screen are at the same angle.
+ */
+function playFromPageClock(element: HTMLElement | null) {
+  // jsdom has no Web Animations.
+  if (!element || !("getAnimations" in element)) {
+    return;
+  }
+  for (const animation of element.getAnimations()) {
+    animation.startTime = 0;
+  }
+}
+
+/**
  * A ring turning while something loads. It holds its place but stays
  * undrawn for `delay` ms, so a wait that ends sooner shows nothing rather
  * than a spinner that flashes up and away. `delay={0}` draws it at once,
@@ -61,6 +75,11 @@ function Spinner({
       />
       <span
         className="absolute inset-0 animate-spinner rounded-full"
+        // An element hidden and shown again gets a new animation.
+        onAnimationStart={(event) => {
+          playFromPageClock(event.currentTarget);
+        }}
+        ref={playFromPageClock}
         style={{
           background:
             "conic-gradient(from 0deg, transparent 0deg, currentColor 270deg, transparent 270deg)",

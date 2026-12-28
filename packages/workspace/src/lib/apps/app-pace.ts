@@ -1,3 +1,10 @@
+import { readRetryAfterMs } from "@instrument-org/shared/retry-after";
+import {
+  createServicePace,
+  HeldTooLongError,
+  type Place,
+  type ServicePace,
+} from "@instrument-org/shared/service-pace";
 import ms from "ms";
 import { noop } from "radashi";
 
@@ -12,8 +19,8 @@ import { type StoreId } from "../../schemas/store-id";
  * At most `CALLS_AT_ONCE` calls to an app run together and the rest wait in
  * line. When the service refuses a request as too many (HTTP 429), every call
  * to that app holds for as long as it asked, then one request goes first and
- * the others follow once it is taken. A refused request was not carried out,
- * so sending it again repeats nothing.
+ * the others follow once it is taken (`ServicePace`). A refused request was
+ * not carried out, so sending it again repeats nothing.
  *
  * A call never waits without an end: past `HOLD_LIMIT_MS` it fails with the
  * reason, and past `LINE_LIMIT_MS` in line it goes anyway, since that limit is
@@ -27,12 +34,6 @@ const HOLD_LIMIT_MS = ms("45 seconds");
 
 /** The pause after a refusal that names none, doubled for each one in a row. */
 const UNNAMED_PAUSE_MS = ms("10 seconds");
-
-/** The longest pause kept, so a service that asks for hours is still tried again. */
-const MAX_PAUSE_MS = ms("1 minute");
-
-/** How long the others wait on the first request after a pause. A refusal comes back well within it. */
-const FIRST_REQUEST_MS = ms("5 seconds");
 
 /** Waits shorter than this are not told to the agent. */
 const TOLD_WAIT_MS = ms("3 seconds");
@@ -73,34 +74,20 @@ export class AppPausedError extends Error {
   }
 }
 
-interface OneTime {
-  done: Promise<void>;
-  finish: () => void;
-}
-
-interface Pause {
-  /** Set while one request finds out whether the pause is over. */
-  first?: OneTime;
-  /** When the service said to come back, which may be past `until`. */
-  asked: number;
-  /** How many refusals in a row, each after waiting the one before it out. */
-  refusals: number;
-  until: number;
-}
-
-interface Pace {
+interface AppPace {
+  /** Each call waiting for one of the places, oldest first. */
   line: (() => void)[];
-  pause?: Pause;
+  requests: ServicePace;
   running: number;
 }
 
-const paces = new Map<string, Pace>();
+const paces = new Map<string, AppPace>();
 const waits: (AppWait & { at: number; sessionId: StoreId.Session })[] = [];
 
-function paceOf(slug: string): Pace {
+function paceOf(slug: string): AppPace {
   let pace = paces.get(slug);
   if (!pace) {
-    pace = { line: [], running: 0 };
+    pace = { line: [], requests: createServicePace(), running: 0 };
     paces.set(slug, pace);
   }
   return pace;
@@ -121,7 +108,8 @@ export async function atAppPace<T>(
   if (!call.waits) {
     return run({
       ...call,
-      send: async (request) => (await sendOnce(pace, request)).response,
+      send: async (request) =>
+        (await sendOnce(pace.requests.enterNow(), request)).response,
     });
   }
   const cameAt = Date.now();
@@ -138,13 +126,24 @@ export async function atAppPace<T>(
         const signal = AbortSignal.any(signals);
         for (;;) {
           const from = Date.now();
+          let place: Place;
           try {
-            await pauseOver(pace, call.slug, HOLD_LIMIT_MS - heldMs, signal);
+            place = await pace.requests.enter({
+              longestHoldMs: HOLD_LIMIT_MS - heldMs,
+              signal,
+            });
+          } catch (error) {
+            throw error instanceof HeldTooLongError
+              ? new AppPausedError(call.slug, error.leftMs)
+              : error;
           } finally {
             heldMs += Date.now() - from;
           }
-          const { pause, response } = await sendOnce(pace, request);
-          if (!pause || pause.until - Date.now() > HOLD_LIMIT_MS - heldMs) {
+          const { pausedUntil, response } = await sendOnce(place, request);
+          if (
+            pausedUntil === undefined ||
+            pausedUntil - Date.now() > HOLD_LIMIT_MS - heldMs
+          ) {
             return response;
           }
         }
@@ -202,7 +201,7 @@ function noteWait(
   }
 }
 
-async function standInLine(pace: Pace, signal?: AbortSignal): Promise<void> {
+async function standInLine(pace: AppPace, signal?: AbortSignal): Promise<void> {
   if (pace.running < CALLS_AT_ONCE) {
     pace.running++;
     return;
@@ -225,7 +224,7 @@ async function standInLine(pace: Pace, signal?: AbortSignal): Promise<void> {
 }
 
 /** Takes a call out of the line, or answers false where its place already came up. */
-function stepOut(pace: Pace, goes: () => void): boolean {
+function stepOut(pace: AppPace, goes: () => void): boolean {
   const at = pace.line.indexOf(goes);
   if (at === -1) {
     return false;
@@ -235,7 +234,7 @@ function stepOut(pace: Pace, goes: () => void): boolean {
 }
 
 /** Gives a finished call's place to the next in line. */
-function leaveLine(pace: Pace): void {
+function leaveLine(pace: AppPace): void {
   const next = pace.running <= CALLS_AT_ONCE ? pace.line.shift() : undefined;
   if (next) {
     next();
@@ -244,113 +243,41 @@ function leaveLine(pace: Pace): void {
   }
 }
 
-/**
- * Waits until the app takes requests again. The first caller after a pause
- * goes ahead alone, and the rest wait for what it finds out.
- */
-async function pauseOver(
-  pace: Pace,
-  slug: string,
-  timeLeft: number,
-  signal: AbortSignal,
-): Promise<void> {
-  const giveUpAt = Date.now() + timeLeft;
-  for (;;) {
-    const { pause } = pace;
-    if (!pause) {
-      return;
-    }
-    const now = Date.now();
-    if (pause.until > now) {
-      if (pause.until > giveUpAt) {
-        throw new AppPausedError(slug, pause.asked - now);
-      }
-      await waited(undefined, pause.until - now, signal);
-    } else if (pause.first) {
-      await waited(pause.first.done, FIRST_REQUEST_MS, signal);
-      // No refusal in that long means the request was taken and is slow.
-      if (pace.pause === pause && pause.until <= Date.now()) {
-        endPause(pace, pause);
-      }
-    } else {
-      pause.first = oneTime();
-      return;
-    }
-  }
-}
-
-function endPause(pace: Pace, pause: Pause): void {
-  if (pace.pause === pause) {
-    pace.pause = undefined;
-  }
-  pause.first?.finish();
-}
-
-/** Sends a request now, and starts or ends the app's pause by its answer. */
+/** Sends a request in its place, and tells the pace of the app's answer. */
 async function sendOnce(
-  pace: Pace,
+  place: Place,
   request: () => Promise<Response>,
-): Promise<{ pause?: Pause; response: Response }> {
-  const sentAt = Date.now();
-  const before = pace.pause;
-  let response: Response;
+): Promise<{ pausedUntil?: number; response: Response }> {
   try {
-    response = await request();
-  } catch (error) {
-    // A request that failed some other way says nothing of the pause, so the
-    // others are let go to find out for themselves.
-    if (before && before.until <= sentAt) {
-      endPause(pace, before);
+    const response = await request();
+    if (response.status !== 429) {
+      place.taken();
+      return { response };
     }
-    throw error;
+    const body = await response.text().catch(() => "");
+    const named = namedPause(response.headers, body);
+    const pausedUntil = place.refused({
+      waitMs: (inARow) =>
+        Math.max(
+          named ?? UNNAMED_PAUSE_MS,
+          inARow === 1 ? 0 : UNNAMED_PAUSE_MS * 2 ** (inARow - 1),
+        ),
+      why: "too-many-lately",
+    });
+    return { pausedUntil, response: new Response(body, response) };
+  } finally {
+    place.leave();
   }
-  if (response.status !== 429) {
-    // One sent before the refusal can still be answered after it.
-    if (before) {
-      endPause(pace, before);
-    }
-    return { response };
-  }
-  const body = await response.text().catch(() => "");
-  const now = Date.now();
-  const named = namedPause(response.headers, body, now);
-  // One that ended long ago says nothing of this refusal.
-  const last =
-    pace.pause && pace.pause.until + MAX_PAUSE_MS >= sentAt
-      ? pace.pause
-      : undefined;
-  // Requests out together are refused together, which is one refusal.
-  const again = last !== undefined && last.until <= sentAt;
-  const refusals = last === undefined ? 1 : last.refusals + (again ? 1 : 0);
-  const floor = refusals === 1 ? 0 : UNNAMED_PAUSE_MS * 2 ** (refusals - 1);
-  const pauseMs = Math.max(named ?? UNNAMED_PAUSE_MS, floor);
-  const pause: Pause = {
-    asked: Math.max(now + pauseMs, last?.asked ?? 0),
-    refusals,
-    until: Math.max(now + Math.min(pauseMs, MAX_PAUSE_MS), last?.until ?? 0),
-  };
-  pace.pause?.first?.finish();
-  pace.pause = pause;
-  return { pause, response: new Response(body, response) };
 }
 
 /**
- * How long a refusal asks for: its `Retry-After` header, in seconds or as a
- * date, or the `retry_after` seconds some services put in the body.
+ * How long a refusal asks for: its headers, or the `retry_after` seconds some
+ * services put in the body.
  */
-function namedPause(
-  headers: Headers,
-  body: string,
-  now: number,
-): number | undefined {
-  const header = headers.get("retry-after")?.trim();
-  if (header) {
-    const until = /^\d+(\.\d+)?$/.test(header)
-      ? now + Number(header) * 1000
-      : Date.parse(header);
-    if (!Number.isNaN(until)) {
-      return Math.max(0, until - now);
-    }
+function namedPause(headers: Headers, body: string): number | undefined {
+  const named = readRetryAfterMs(headers);
+  if (named !== undefined) {
+    return named;
   }
   const seconds = /"retry_after"\s*:\s*"?(\d+(?:\.\d+)?)/.exec(body)?.[1];
   return seconds === undefined ? undefined : Number(seconds) * 1000;
@@ -358,7 +285,7 @@ function namedPause(
 
 /** Waits for a promise or a time, whichever is first, and throws when called off. */
 async function waited(
-  done: Promise<void> | undefined,
+  done: Promise<void>,
   timeMs: number,
   signal: AbortSignal | undefined,
 ): Promise<void> {
@@ -367,7 +294,7 @@ async function waited(
   const timer = setTimeout(over.finish, timeMs);
   signal?.addEventListener("abort", over.finish, { once: true });
   try {
-    await Promise.race([over.done, ...(done ? [done] : [])]);
+    await Promise.race([over.done, done]);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", over.finish);
@@ -376,7 +303,7 @@ async function waited(
 }
 
 /** Something others wait for that happens once. */
-function oneTime(): OneTime {
+function oneTime(): { done: Promise<void>; finish: () => void } {
   let finish: () => void = noop;
   const done = new Promise<void>((resolve) => {
     finish = resolve;

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import fs from "node:fs/promises";
 import path from "node:path";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
@@ -9,20 +8,22 @@ import { type AbsolutePath } from "../../schemas/paths";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { MEMORY_FOLDER_NAME } from "../../constants";
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { ownFolder } from "../own-file";
 import { rewriteFileSync } from "../rewrite-file";
-import {
-  FileNotAtHand,
-  isWorkspaceThere,
-  nameBehindPlaceholder,
-  readTextPromptly,
-} from "../workspace-files";
+import { FileNotAtHand, readTextPromptly } from "../workspace-files";
 import { utcStamp } from "../utc-stamp";
-import { chatIdNamedBy, splitFrontMatter } from "@instrument-org/shared";
+import { chatIdNamedBy } from "@instrument-org/shared";
 
-import { isRecord } from "../is-record";
 import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceTrash } from "../workspace-trash";
+import {
+  FILE_EXTENSION,
+  isMemoryFileName,
+  MEMORY_READ_MS,
+  memoryFileNames,
+  readMemoryText,
+  refuseLinked,
+  splitMemoryFile,
+} from "./memory-files";
 import {
   type MemoryRecord,
   readMemoryRecords,
@@ -45,19 +46,10 @@ import {
  * one file operation the user can also do by hand.
  */
 
-const FILE_EXTENSION = ".md";
-
 /** How long a memory's name may be. A name is a slug saying what it is about. */
 const MEMORY_NAME_MAX = 48;
 /** How much one memory may hold. A memory is a fact, not a document. */
 export const MEMORY_TEXT_MAX = 2000;
-
-/**
- * How long a memory's file may take to read. `Memory/` is the person's,
- * where a cloud service may keep a file by name only, and a turn reads
- * every memory before it runs.
- */
-const MEMORY_READ_MS = 3000;
 
 /**
  * A memory whose file is not on this computer to read at once: kept in the
@@ -233,33 +225,15 @@ export async function listMemoriesAtHand(
   notAtHand: string[];
   unreadable: string[];
 }> {
-  let entries;
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true });
-  } catch (error) {
-    if (await isGone(dir, error)) {
-      return { memories: [], notAtHand: [], unreadable: [] };
-    }
-    throw error;
+  const fileNames = await memoryFileNames(dir);
+  if (fileNames.length === 0) {
+    return { memories: [], notAtHand: [], unreadable: [] };
   }
-  if (!(await isWorkspaceThere(path.dirname(dir)))) {
-    throw new Error("The workspace is away, so its memories can't be listed");
-  }
-  const fileNames = new Set(
-    entries.flatMap((entry) => {
-      if (!entry.isFile()) {
-        return [];
-      }
-      // Before macOS 14, iCloud Drive keeps an evicted file as a hidden placeholder.
-      const name = nameBehindPlaceholder(entry.name) ?? entry.name;
-      return isMemoryFileName(name) ? [name] : [];
-    }),
-  );
   const records = await readMemoryRecords(dir);
   const notAtHand: string[] = [];
   const unreadable: string[] = [];
   const memories = await Promise.all(
-    [...fileNames].map((fileName) =>
+    fileNames.map((fileName) =>
       readMemoryFile(dir, fileName, records, withinMs).catch(
         (error: unknown) => {
           (error instanceof FileNotAtHand ? notAtHand : unreadable).push(
@@ -396,24 +370,6 @@ export async function saveMemory(
 }
 
 /**
- * Refuses a memory file where the memory folder or the file is a link. The
- * app reads and writes memories outside every sandbox, in a folder a chat
- * may write, so a link there could lead it to a file the chat may not reach.
- */
-async function refuseLinked(
-  dir: AbsolutePath,
-  filePath: string,
-  { make = false }: { make?: boolean } = {},
-): Promise<void> {
-  ownFolder({ dir, folder: dir, make });
-  if ((await fs.lstat(filePath).catch(() => undefined))?.isSymbolicLink()) {
-    throw Object.assign(new Error(`ELOOP: ${filePath} is a symbolic link`), {
-      code: "ELOOP",
-    });
-  }
-}
-
-/**
  * The file a memory by this name is in, or nothing for a name no file in the
  * memory folder can have. The name is joined onto the folder, so one with a
  * path in it, which could lead out of it, has none.
@@ -423,23 +379,6 @@ function fileNamed(name: string): string | undefined {
   return isMemoryFileName(fileName) && path.basename(fileName) === fileName
     ? fileName
     : undefined;
-}
-
-/**
- * Whether a failure to read the memory folder `dir`, or a file in it, says
- * that nothing is there, and not that the whole workspace is away.
- */
-async function isGone(dir: AbsolutePath, error: unknown): Promise<boolean> {
-  return isCode(error, "ENOENT") && (await isWorkspaceThere(path.dirname(dir)));
-}
-
-function isCode(error: unknown, code: string): boolean {
-  return error instanceof Error && "code" in error && error.code === code;
-}
-
-/** Whether a name in the memory folder is a memory's: Markdown, and not hidden. */
-function isMemoryFileName(name: string): boolean {
-  return name.endsWith(FILE_EXTENSION) && !name.startsWith(".");
 }
 
 /**
@@ -456,58 +395,19 @@ async function readMemoryFile(
   records: ReadonlyMap<string, MemoryRecord>,
   withinMs: number,
 ): Promise<Memory | undefined> {
-  const filePath = path.join(dir, fileName);
-  let raw: string;
-  let modifiedAt: number;
-  try {
-    await refuseLinked(dir, filePath);
-    raw = await readTextPromptly(filePath, withinMs);
-    modifiedAt = (await fs.stat(filePath)).mtimeMs;
-  } catch (error) {
-    if (isCode(error, "ELOOP") || (await isGone(dir, error))) {
-      return undefined;
-    }
-    throw error;
-  }
-  const name = fileName.slice(0, -FILE_EXTENSION.length);
-  // A file the user wrote by hand has no front matter, and it is a memory
-  // all the same.
-  const { front, text } = splitMemoryFile(raw);
-  if (!text) {
+  const file = await readMemoryText(dir, fileName, withinMs);
+  if (!file) {
     return undefined;
   }
+  const { front, modifiedAt, text } = file;
   const record = records.get(fileName) ?? recordInFront(front);
   const at = record ? Date.parse(record.updated) : modifiedAt;
   return {
     at,
     ...(record?.chat ? { chat: record.chat } : {}),
-    name,
-    path: filePath,
+    name: fileName.slice(0, -FILE_EXTENSION.length),
+    path: path.join(dir, fileName),
     text,
-  };
-}
-
-/**
- * A memory file's front matter, where it has some that is YAML, and its
- * text. A file with none is all text.
- */
-function splitMemoryFile(raw: string): {
-  front: Record<string, unknown> | undefined;
-  text: string;
-} {
-  const split = splitFrontMatter(raw);
-  if (!split.ok) {
-    return { front: undefined, text: raw.trim() };
-  }
-  let data: unknown;
-  try {
-    data = parseYaml(split.block) as unknown;
-  } catch {
-    data = {};
-  }
-  return {
-    front: isRecord(data) ? data : undefined,
-    text: split.body.replaceAll("\r\n", "\n").trim(),
   };
 }
 

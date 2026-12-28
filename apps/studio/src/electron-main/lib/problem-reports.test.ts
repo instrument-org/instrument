@@ -32,6 +32,7 @@ const {
   stored,
   systemProxy,
   userData,
+  workspaceFolder,
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as.
   appAccounts: [] as string[],
@@ -40,10 +41,11 @@ const {
     deleted: [] as string[],
     dir: "",
     ids: [] as string[],
-    memories: [] as { name: string; text: string }[],
     /** Whether main has no host process at all, as before setup places a workspace. */
     notStarted: false,
     stopped: false,
+    /** Whether the host process is up and answers nothing. */
+    stuck: false,
   },
   electronApp: { isPackaged: true },
   preferences: { sendErrorReportsAutomatically: false },
@@ -60,6 +62,7 @@ const {
   // The proxy the system names for the app's server; none goes direct.
   systemProxy: { uri: undefined as string | undefined },
   userData: { dir: "" },
+  workspaceFolder: { dir: "" },
 }));
 
 // The worker runs what it is handed here, in the test's own thread.
@@ -82,50 +85,59 @@ vi.mock("./exception-store", () => ({
 /** What every call to the workspace meets while chats are stopped. */
 class ChatsStoppedError extends Error {}
 // The running workspace, as the host client answers for it; while
-// `chats.stopped`, no run answers any call, and while `chats.notStarted`,
-// asking for it throws.
+// `chats.stopped`, no run answers any call, while `chats.notStarted`, asking
+// for it throws, and while `chats.stuck`, a call ends only by its signal.
 vi.mock("./workspace-host-client", () => ({
-  hostClient: () => ({
-    internal:
-      chats.stopped || chats.notStarted
-        ? stoppedHost()
-        : {
-            activity: {
-              chatDir: () => {
-                if (!chats.dir) {
-                  return Promise.reject(new Error("No chat in this test"));
-                }
-                return Promise.resolve(chats.dir);
+  startedHost: async () => ({
+    client: {
+      internal:
+        chats.stopped || chats.notStarted || chats.stuck
+          ? silentHost()
+          : {
+              activity: {
+                chatDir: () => {
+                  if (!chats.dir) {
+                    return Promise.reject(new Error("No chat in this test"));
+                  }
+                  return Promise.resolve(chats.dir);
+                },
+                chatIds: () => Promise.resolve(chats.ids),
+                chatSessions: () => Promise.resolve([]),
+                deletedChats: () => Promise.resolve(chats.deleted),
+                readActions: () => Promise.resolve([]),
               },
-              chatIds: () => Promise.resolve(chats.ids),
-              chatSessions: () => Promise.resolve([]),
-              deletedChats: () => Promise.resolve(chats.deleted),
-              memories: () => Promise.resolve(chats.memories),
-              readActions: () => Promise.resolve([]),
+              appConnections: {
+                namedAppAccounts: () => Promise.resolve([...appAccounts]),
+              },
+              chatInfo: {
+                chatModelURI: () => Promise.resolve(undefined),
+                chatStartedWithApp: () => Promise.resolve(undefined),
+              },
             },
-            appConnections: {
-              namedAppAccounts: () => Promise.resolve([...appAccounts]),
-            },
-            chatInfo: {
-              chatModelURI: () => Promise.resolve(undefined),
-              chatStartedWithApp: () => Promise.resolve(undefined),
-            },
-          },
+    },
   }),
   isWorkspaceNotStarted: (error: unknown) => error instanceof ChatsStoppedError,
 }));
 
-/** Every group's every call rejecting as no run answers it, or no groups at all while `chats.notStarted`. */
-function stoppedHost(): unknown {
+/** Every group's every call as no run answers it, or no groups at all while `chats.notStarted`. */
+function silentHost(): unknown {
   if (chats.notStarted) {
     throw new ChatsStoppedError();
   }
-  const call = () => Promise.reject(new ChatsStoppedError());
+  const call = (_input: unknown, options?: { signal?: AbortSignal }) =>
+    chats.stuck
+      ? new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener("abort", () => {
+            reject(new Error("The call was given up"));
+          });
+        })
+      : Promise.reject(new ChatsStoppedError());
   return new Proxy({}, { get: () => new Proxy(call, { get: () => call }) });
 }
 
 // `now` is who is known without asking, `later` who asking adds.
 vi.mock("./get-workspace-folder", () => ({
+  getWorkspaceFolder: () => workspaceFolder.dir,
   workspaceMachineDir: () => userData.dir,
 }));
 vi.mock("@/electron-main/lib/get-signed-in-user", () => ({
@@ -983,18 +995,54 @@ describe("feedback", () => {
     }
   });
 
-  it("leaves the workspace's memories out of the diagnostics", async () => {
+  describe("of a workspace with a memory the errors repeat", () => {
     const text = "Water the tomatoes before the heat comes";
-    chats.memories = [{ name: "garden-watering", text }];
-    stored.events = [crashEvent(THROW, `Couldn’t save ${text}`)];
-    try {
+
+    beforeEach(() => {
+      workspaceFolder.dir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "feedback-workspace-"),
+      );
+      const own = path.join(workspaceFolder.dir, ".instrument");
+      fs.mkdirSync(own);
+      fs.writeFileSync(path.join(own, "workspace.json"), "{}");
+      const memories = path.join(workspaceFolder.dir, "Memory");
+      fs.mkdirSync(memories);
+      fs.writeFileSync(path.join(memories, "garden-watering.md"), `${text}\n`);
+      stored.events = [crashEvent(THROW, `Couldn’t save ${text}`)];
+      return () => {
+        chats.stopped = false;
+        chats.stuck = false;
+        stored.events = [];
+        fs.rmSync(workspaceFolder.dir, { force: true, recursive: true });
+        workspaceFolder.dir = "";
+        vi.restoreAllMocks();
+      };
+    });
+
+    it("leaves it out of the diagnostics while chats are stopped", async () => {
+      chats.stopped = true;
       const { diagnostics } = await reports.describeFeedback(undefined);
       expect(JSON.stringify(diagnostics.events)).not.toContain(text);
       expect(JSON.stringify(diagnostics.events)).toContain("[memory-1 text]");
-    } finally {
-      chats.memories = [];
-      stored.events = [];
-    }
+    });
+
+    it("describes it without the chat where the workspace is up and never answers", async () => {
+      chats.stuck = true;
+      vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+        const controller = new AbortController();
+        setImmediate(() => {
+          controller.abort();
+        });
+        return controller.signal;
+      });
+      const described = await reports.describeFeedback(
+        "2026-11-17-give-me-five-names-for-zbe0" as ChatId,
+      );
+      expect(described.chat).toBe(undefined);
+      expect(JSON.stringify(described.diagnostics.events)).toContain(
+        "[memory-1 text]",
+      );
+    });
   });
 
   it("offers a chat as one item, its sessions in order and its settings last", () => {

@@ -251,9 +251,10 @@ export function FilesGrid({
                 data-slot="files-grid-media"
                 key={pendingKey(file)}
               >
+                {/* The tile's box, and the room of the line under it. */}
                 <Skeleton
                   className={cn(
-                    "w-full rounded-2xl",
+                    "mb-7 w-full rounded-2xl",
                     MEDIA_CARD_ASPECT[mediaTileShape],
                   )}
                 />

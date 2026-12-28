@@ -27,7 +27,6 @@ export function OpenFileButton({
   groupClassName,
   iconClassName,
   labeled = false,
-  onClick,
   size = "sm",
   variant = "default",
 }: {
@@ -38,7 +37,6 @@ export function OpenFileButton({
   groupClassName?: string;
   iconClassName?: string;
   labeled?: boolean;
-  onClick?: ComponentProps<typeof Button>["onClick"];
   size?: ComponentProps<typeof Button>["size"];
   variant?: ButtonVariant;
 }) {
@@ -46,8 +44,7 @@ export function OpenFileButton({
     return null;
   }
 
-  const handleOpen: ComponentProps<typeof Button>["onClick"] = (event) => {
-    onClick?.(event);
+  const handleOpen = () => {
     control.open();
   };
 
@@ -56,7 +53,6 @@ export function OpenFileButton({
       <OpenWithDropdown file={file} tooltip={control.openLabel}>
         <Button
           className={cn("gap-0.5", className)}
-          onClick={onClick}
           size={size}
           type="button"
           variant={variant}
@@ -108,7 +104,6 @@ export function OpenFileButton({
             // `has-[>svg]:px-*`, whose `:has()` specificity would beat these
             // paddings.
             className="w-auto rounded-lg rounded-l-none px-1.5"
-            onClick={onClick}
             size="icon-sm"
             type="button"
             variant={variant}

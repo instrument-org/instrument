@@ -40,8 +40,8 @@ which is the second reason the composer's slash menu now uses `Popover`.
 
 `isolate` marks the owner of a purely internal stack in:
 
-- `components/media-card-shell.tsx` -- scrim, overlay actions, expand button,
-  and the video progress bar and duration
+- `components/media-card-shell.tsx` -- the open button, the badge of a file
+  that isn't here, and the version
 - `components/file-drop-region.tsx` -- the drag-and-drop overlay
 - `components/code-block.tsx` -- the copy button over a code block
 - `components/developer-strip/developer-errors.tsx` -- the per-row copy button

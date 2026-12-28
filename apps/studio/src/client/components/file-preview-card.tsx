@@ -4,18 +4,15 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import {
   type FileAbsence,
   fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { type NamedCloudService } from "@/shared/icloud-file";
-import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";
-import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -32,9 +29,7 @@ import { FileThumbnail } from "./file-thumbnail";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { type MediaCardShape } from "./media-card-shape";
 import { MediaCardShell } from "./media-card-shell";
-import { MediaOverlayButton } from "./media-overlay-button";
-import { OpenFileButton } from "./open-file-button";
-import { PictureCard } from "./picture-card";
+import { PictureCard, PictureLine } from "./picture-card";
 import { VideoCard } from "./video-card";
 import {
   ContextMenu,
@@ -126,6 +121,7 @@ function PresentFileCard({
           percent={percent}
           service={service}
           shape={shape}
+          size={size}
         />
       ) : (
         <FileRowCard
@@ -454,8 +450,8 @@ function FileRowCard({
 
 /**
  * A drawing as a media tile: the picture Excalidraw draws of it, which is what
- * a reply naming one is handing over. It opens on a click like an image; its
- * canvas is where it is edited.
+ * a reply naming one is handing over, over the line a picture has. It opens on
+ * a click like an image; its canvas is where it is edited.
  */
 function DrawingPreviewCard({
   absence,
@@ -464,6 +460,7 @@ function DrawingPreviewCard({
   percent,
   service,
   shape,
+  size,
 }: {
   /** Why the file isn't here, said over the tile; a file on its way still opens. */
   absence?: FileAbsence;
@@ -474,12 +471,11 @@ function DrawingPreviewCard({
   /** The service the file is on its way from (`fileAbsenceLabel`). */
   service: NamedCloudService;
   shape?: MediaCardShape;
+  /** In bytes, once it is known. */
+  size?: number;
 }) {
   const isMissing = absence === "missing";
-  const fileActions = useFileActionVisibility(file);
   const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
-  const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
-  const hasActions = fileActions.showDownload || openControl.showOpen;
 
   return (
     <MediaCardShell
@@ -491,36 +487,19 @@ function DrawingPreviewCard({
       className={cn(absence !== undefined && "opacity-60")}
       disabled={isMissing}
       file={file}
+      line={
+        <PictureLine
+          file={file}
+          name={file.filename}
+          resolveOpenTarget={resolveOpenTarget}
+          size={size}
+          title={file.hostPath}
+        />
+      }
       onClick={onClick}
-      onMouseEnter={() => {
+      onReach={() => {
         setResolveOpenTarget(true);
       }}
-      overlayActions={
-        hasActions && !isMissing ? (
-          <>
-            {fileActions.showDownload && (
-              <MediaOverlayButton
-                icon={<ArrowLineDownIcon className="size-3.5 shrink-0" />}
-                label="Save as…"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void downloadFile(file);
-                }}
-              />
-            )}
-            <OpenFileButton
-              control={openControl}
-              file={file}
-              iconClassName="size-3.5 shrink-0"
-              onClick={(e) => {
-                e.stopPropagation();
-              }}
-              size="xs"
-            />
-          </>
-        ) : undefined
-      }
-      scrim={<div className="absolute inset-0 bg-black/20" />}
       shape={shape}
     >
       <DrawingPicture
@@ -537,8 +516,8 @@ function DrawingPreviewCard({
 
 /**
  * What a media tile says of a file that isn't here (`fileAbsenceLabel`),
- * over whatever the thumbnail fell back to. Always on, unlike the tile's
- * hover chrome: it is the state, not a control.
+ * over whatever the thumbnail fell back to. Always on: it is the state, not a
+ * control.
  */
 function AbsenceBadge({
   absence,

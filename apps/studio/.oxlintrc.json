@@ -253,7 +253,6 @@
             "src/client/components/extend/file-thumbnail.browser.test.tsx": 1,
             "src/client/components/folder-row-card.browser.test.tsx": 1,
             "src/client/components/image-viewer.browser.test.tsx": 1,
-            "src/client/components/media-card-shell.browser.test.tsx": 1,
             "src/client/components/mermaid-diagram.browser.test.tsx": 4,
             "src/client/components/message-part/tool-choose.browser.test.tsx": 2,
             "src/client/components/message-part/tool-connect-app.test.tsx": 1,

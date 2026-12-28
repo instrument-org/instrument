@@ -1,0 +1,15 @@
+{
+  "slug": "dexcom-clarity",
+  "name": "Dexcom Clarity",
+  "tagline": "Glucose trends and reports.",
+  "benefit": "see your glucose trends",
+  "description": "Dexcom Clarity, the reports for Dexcom glucose monitors: daily glucose readings, trends, statistics, and reports to download. Reached on the web: the user signs in to clarity.dexcom.com in Instrument's browser.",
+  "domain": "dexcom.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://clarity.dexcom.com",
+  "category": "health",
+  "aliases": ["dexcom"],
+  "tier": "listed",
+  "examples": ["How was my glucose this week?", "What's my time in range?"]
+}

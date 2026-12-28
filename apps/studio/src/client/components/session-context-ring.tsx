@@ -4,18 +4,34 @@ import { type StoreId, type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
-import {
-  NEARLY_FULL,
-  SessionContextBreakdown,
-} from "./session-context-breakdown";
+import { SessionContextBreakdown } from "./session-context-breakdown";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { WindowContext } from "./window/context";
 import { contextHref } from "./window/tab-location";
 
-const SIZE = 20;
+const SIZE = 16;
 const CENTER = SIZE / 2;
-const RADIUS = 8;
+const RADIUS = 6.25;
+const STROKE = 1.5;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+// The shortest arc, so a new chat's is a line and not a dot, and the gap left
+// until the ring is full, so its two ends never touch.
+const SHORTEST_ARC = 4;
+const SMALLEST_GAP = 3.5;
+
+/**
+ * The dash that shows `ratio` of the ring. The arc grows evenly between its
+ * shortest and all but the gap, and closes only at the limit. The round caps
+ * add half a stroke at each end, so the dash is a stroke shorter than the arc.
+ */
+function arcDash(ratio: number) {
+  if (ratio >= 1) {
+    return undefined;
+  }
+  const longest = CIRCUMFERENCE - SMALLEST_GAP;
+  const arc = SHORTEST_ARC + (longest - SHORTEST_ARC) * ratio;
+  return `${arc - STROKE} ${CIRCUMFERENCE}`;
+}
 
 export function SessionContextRing({
   id,
@@ -48,14 +64,6 @@ export function SessionContextRing({
   }
 
   const ratio = limit === undefined ? 0 : Math.min(tokens / limit, 1);
-  const dashOffset = CIRCUMFERENCE * (1 - ratio);
-
-  let strokeColor = "text-foreground/30";
-  if (ratio >= NEARLY_FULL) {
-    strokeColor = "text-destructive";
-  } else if (ratio >= 0.7) {
-    strokeColor = "text-foreground/70";
-  }
 
   return (
     <HoverCard
@@ -72,7 +80,7 @@ export function SessionContextRing({
           type="button"
         >
           <svg
-            className={strokeColor}
+            className="text-muted-foreground"
             fill="none"
             height={SIZE}
             viewBox={`0 0 ${SIZE} ${SIZE}`}
@@ -81,12 +89,12 @@ export function SessionContextRing({
             {/* With no limit there is nothing to fill toward, so the ring
               is its empty track alone. */}
             <circle
-              className="opacity-20"
+              className="opacity-25"
               cx={CENTER}
               cy={CENTER}
               r={RADIUS}
               stroke="currentColor"
-              strokeWidth={2.5}
+              strokeWidth={STROKE}
             />
             {limit !== undefined && (
               <circle
@@ -94,10 +102,10 @@ export function SessionContextRing({
                 cy={CENTER}
                 r={RADIUS}
                 stroke="currentColor"
-                strokeDasharray={CIRCUMFERENCE}
-                strokeDashoffset={dashOffset}
+                strokeDasharray={arcDash(ratio)}
+                strokeDashoffset={-STROKE / 2}
                 strokeLinecap="round"
-                strokeWidth={2.5}
+                strokeWidth={STROKE}
                 style={{
                   transform: "rotate(-90deg)",
                   transformOrigin: "center",

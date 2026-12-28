@@ -1,0 +1,16 @@
+{
+  "slug": "simplepractice",
+  "name": "SimplePractice Client Portal",
+  "tagline": "Appointments with your practitioner.",
+  "benefit": "see your appointments and messages",
+  "description": "The client portal of therapists and other practitioners on SimplePractice: appointments, messages, and bills. Each practice's portal has its own address on clientsecure.me. Reached on the web: the user signs in to their practitioner's portal in Instrument's browser, with a link SimplePractice emails them.",
+  "domain": "simplepractice.com",
+  "homePathOnly": true,
+  "interfaces": [],
+  "home": "https://www.simplepractice.com/client-portal-sign-in/",
+  "addresses": ["https://*.clientsecure.me"],
+  "category": "health",
+  "aliases": ["clientsecure"],
+  "tier": "listed",
+  "examples": ["When is my next appointment?", "What do I owe?"]
+}

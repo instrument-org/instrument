@@ -1,0 +1,16 @@
+{
+  "slug": "hims-and-hers",
+  "name": "Hims & Hers",
+  "tagline": "Treatments, refills, and messages.",
+  "benefit": "check your treatments and shipments",
+  "description": "Hims & Hers's online clinic: treatments and subscriptions, orders, and messages with a provider. Reached on the web: the user signs in to hims.com or forhers.com in Instrument's browser.",
+  "domain": "hims.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hims.com",
+  "addresses": ["https://www.forhers.com"],
+  "category": "health",
+  "aliases": ["hims", "hers", "forhers"],
+  "tier": "listed",
+  "examples": ["When does my next refill ship?", "What treatments am I on?"]
+}

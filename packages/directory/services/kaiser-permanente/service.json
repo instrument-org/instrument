@@ -1,0 +1,21 @@
+{
+  "slug": "kaiser-permanente",
+  "name": "Kaiser Permanente",
+  "tagline": "Results, visits, and prescriptions.",
+  "benefit": "see test results, visits and prescriptions",
+  "description": "Kaiser Permanente's member account: appointments, messages with doctors, test results, vaccines, past visits and letters, plan benefits, cost estimates, and bills. Reached on the web: the user signs in to healthy.kaiserpermanente.org in Instrument's browser.",
+  "domain": "kaiserpermanente.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://healthy.kaiserpermanente.org",
+  "signIn": "https://healthy.kaiserpermanente.org/myc/home",
+  "category": "health",
+  "aliases": ["kaiser", "kp"],
+  "tier": "listed",
+  "rank": 26,
+  "examples": [
+    "What do my latest test results say?",
+    "When is my next appointment?",
+    "Which vaccines have I had?"
+  ]
+}

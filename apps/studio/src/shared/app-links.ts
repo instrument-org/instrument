@@ -50,6 +50,16 @@ const NOT_APP_SCHEMES = new Set([
 ]);
 
 /**
+ * Whether a link is a place or route in Apple Maps. It is a web address, so a
+ * chat read on any system can follow it: a Mac opens it in the Maps app, as an
+ * iPhone does by itself, and elsewhere it is Maps' website. A `maps://` address
+ * opens nowhere else, and Maps on a Mac ignores the same route written as one.
+ */
+export function isMapsLink(href: string): boolean {
+  return /^https:\/\/maps\.apple\.com\/./i.test(href);
+}
+
+/**
  * Whether a link opens another app on the computer by that app's own address
  * (`slack://open`, `obsidian://open?vault=Notes`, `music://`), the way a page
  * hands one to the system. A one-letter scheme is a Windows drive, never an

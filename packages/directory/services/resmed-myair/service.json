@@ -1,0 +1,18 @@
+{
+  "slug": "resmed-myair",
+  "name": "ResMed myAir",
+  "tagline": "CPAP scores and sleep therapy.",
+  "benefit": "see how your CPAP therapy is going",
+  "description": "ResMed's myAir account for people on its CPAP machines: nightly therapy scores and progress. Reached on the web: the user signs in to myair.resmed.com in Instrument's browser.",
+  "domain": "resmed.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myair.resmed.com",
+  "category": "health",
+  "aliases": ["myair", "resmed"],
+  "tier": "listed",
+  "examples": [
+    "How was my therapy last night?",
+    "How have my scores changed this month?"
+  ]
+}

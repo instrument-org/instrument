@@ -295,13 +295,32 @@ export function analyze(p) {
           c,
           `Tool call ${c.n} (${c.name}) ran ${fmt(ran)}: ${short(c.label)}`,
         );
-      if (c.ran != null && c.dur - c.ran > 20000)
-        flag(
-          "slow-args",
-          "info",
-          c,
-          `Tool call ${c.n} (${c.name}) took the model ${fmt(c.dur - c.ran)} to write: ${short(c.label)}`,
+      if (c.ran != null) {
+        // Calls of one step run one after another, so a call written while an
+        // earlier one runs waits for it: that wait isn't the model writing.
+        const began = c.at + c.dur - c.ran;
+        const free = Math.max(
+          c.at,
+          ...e.calls
+            .slice(0, e.calls.indexOf(c))
+            .map((other) => other.at + (other.dur ?? 0)),
         );
+        const waited = Math.min(began, free) - c.at;
+        if (waited > 20000)
+          flag(
+            "queued",
+            "info",
+            c,
+            `Tool call ${c.n} (${c.name}) waited ${fmt(waited)} for an earlier call in its step: ${short(c.label)}`,
+          );
+        if (began - free > 20000)
+          flag(
+            "slow-args",
+            "info",
+            c,
+            `Tool call ${c.n} (${c.name}) took the model ${fmt(began - free)} to write: ${short(c.label)}`,
+          );
+      }
       if (r && r.chars > 25000)
         flag(
           "big-result",

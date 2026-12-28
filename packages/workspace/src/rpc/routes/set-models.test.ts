@@ -10,16 +10,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { recordAction } from "../../lib/actions/log";
 import { loadModelPicks, modelPicks } from "../../lib/settings/model-picks";
 import { closeHeldStores } from "../../lib/synced-store/held-stores";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { imageModels, models, videoModels } from "./models";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { usePlaces } from "../../test/helpers/use-places";
 
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -35,12 +34,11 @@ const HIGH = ModelChoiceSchema.parse({
   provider: "openai",
 });
 
-const previous = getWorkspaceConfig();
 const root = withTempDir("default-model-routes");
 let controller: AbortController;
 const context = (): WorkspaceRPCContext => ({
   hasStarted: true,
-  services: createMockServices(),
+  services: createMockServices({ models: NO_MODELS }),
   workspaceConfig: getWorkspaceConfig(),
   // These routes never read the workspace.
   workspaceRef: undefined as never,
@@ -52,20 +50,18 @@ beforeEach(async () => {
   vi.mocked(recordAction).mockClear();
   controller = new AbortController();
   const at = (name: string) => path.join(root.path, name);
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(at("workspace")),
     userDataDir: AbsolutePathSchema.parse(at("user-data")),
     workspaceMachineDir: AbsolutePathSchema.parse(at("machine")),
   });
-  await loadModelPicks(getWorkspaceConfig());
+  await loadModelPicks(workspacePlaces());
 });
 
 afterEach(async () => {
   controller.abort();
   modelPicks().stop();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
 });
 
 it("saves a pick and what was chosen for it, tells a window, and records only a save of another model", async () => {

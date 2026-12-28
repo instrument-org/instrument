@@ -9,7 +9,6 @@ import { publisher } from "../../rpc/publisher";
 import { updateJsonRecord } from "../json-record-file";
 import { report } from "../reporter";
 import { modelPicks, recordIn } from "../settings/model-picks";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import {
@@ -20,6 +19,7 @@ import {
 } from "./default-model";
 import { ownOrFollowedModel } from "./followed-model";
 import { claudeStatusKnown } from "./model-list";
+import { type ModelAccess } from "./model-access";
 
 /**
  * Its field in the machine folder's `agent-state.json`: when the sign-in or
@@ -54,13 +54,16 @@ const RETRY_MS = ms("1 minute");
  * here move it as they connect (`connectAccount`). `stop` settles once the
  * move under way is made.
  */
-export function startMovingDefaultModel({
-  setupAsks,
-  state,
-}: {
-  setupAsks: boolean;
-  state: { current(): HostedState };
-}): { stop: () => Promise<void> } {
+export function startMovingDefaultModel(
+  access: ModelAccess,
+  {
+    setupAsks,
+    state,
+  }: {
+    setupAsks: boolean;
+    state: { current(): HostedState };
+  },
+): { stop: () => Promise<void> } {
   const file = path.join(
     workspacePlaces().workspaceMachineDir,
     WORKSPACE_MACHINE_ENTRIES.agentState,
@@ -93,7 +96,7 @@ export function startMovingDefaultModel({
       followed = kept.at;
     }
     if (at !== followed) {
-      const isMade = await setDefaultModel({
+      const isMade = await setDefaultModel(access, {
         replacing: to === "signed-in" ? "nothing" : "ours",
       });
       if (!isMade) {
@@ -110,13 +113,16 @@ export function startMovingDefaultModel({
 
   /** Fills it as the start calls for, answering whether nothing is left to try again. */
   const fillAtStart = async (): Promise<boolean> => {
-    const isClaudeSignedIn = getWorkspaceConfig()
+    const isClaudeSignedIn = access
       .getAIProviderConfigs()
       .some(({ type }) => type === "claude-account");
-    if (isClaudeSignedIn && !(await isDefaultModelChosen("launch"))) {
-      await setAccountDefaultModel({ isFound: true, provider: "claude" });
+    if (isClaudeSignedIn && !(await isDefaultModelChosen(access, "launch"))) {
+      await setAccountDefaultModel(access, {
+        isFound: true,
+        provider: "claude",
+      });
     }
-    return setDefaultModel({
+    return setDefaultModel(access, {
       atLaunch: true,
       leavesUnset: setupAsks,
       replacing: "nothing",
@@ -137,7 +143,7 @@ export function startMovingDefaultModel({
     const isFilled =
       !account ||
       holdsBackModels(account) ||
-      (await setDefaultModel({
+      (await setDefaultModel(access, {
         accountState: account.state,
         replacing: "unset",
       }));
@@ -145,7 +151,7 @@ export function startMovingDefaultModel({
       isStartFilled = await fillAtStart();
     }
     // Kept as soon as it can be followed, before something it needs is gone.
-    await ownOrFollowedModel("chat-model");
+    await ownOrFollowedModel(access, "chat-model");
     // Knowing Claude Code's accounts moves again.
     return isFollowed && isFilled && (isStartFilled || !isClaudeKnown);
   };
@@ -182,7 +188,7 @@ export function startMovingDefaultModel({
 
   const unsubscribe = publisher.subscribe("defaultModel.changed", move);
   move();
-  void claudeStatusKnown(getWorkspaceConfig()).then(() => {
+  void claudeStatusKnown(access).then(() => {
     isClaudeKnown = true;
     move();
   });

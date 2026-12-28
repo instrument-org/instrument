@@ -115,7 +115,7 @@ const disabled = base
 
 const remove = keyBase
   .input(z.object({ id: AIProviderConfigIdSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const removed = keyConnections().find(({ id }) => id === input.id);
     if (!removed) {
       throw errors.NOT_FOUND({ message: "Provider not found" });
@@ -127,7 +127,7 @@ const remove = keyBase
     if (notSaved) {
       throw errors.BAD_REQUEST({ message: notSaved });
     }
-    await forgetMediaModelsOf(removed);
+    await forgetMediaModelsOf(context.services.models, removed);
     recordAction({
       did: "removed",
       kind: "account",
@@ -291,7 +291,9 @@ const create = keyBase
         kind: "account",
         name: providerMetadata.name,
       });
-      void setDefaultModel({ replacing: "nothing" }).catch(report);
+      void setDefaultModel(context.services.models, {
+        replacing: "nothing",
+      }).catch(report);
 
       // A server on this computer runs a model with whatever window it was
       // loaded with, often far smaller than a chat's first request.

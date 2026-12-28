@@ -19,7 +19,9 @@ export const accounts = {
    */
   check: base
     .input(type<{ accountId?: string; provider: CheckedProvider }>())
-    .handler(({ input, signal }) => checkAccount({ ...input, signal })),
+    .handler(({ context, input, signal }) =>
+      checkAccount(context.services.models, { ...input, signal }),
+    ),
   /**
    * Hands ChatGPT's redirect to the sign-in waiting for it, answering how
    * it ended once it has, and where its page opened. Undefined when no
@@ -47,7 +49,9 @@ export const accounts = {
    */
   connect: base
     .input(type<{ accountId?: string; provider: CheckedProvider }>())
-    .handler(({ input, signal }) => connectAccount({ ...input, signal })),
+    .handler(({ context, input, signal }) =>
+      connectAccount(context.services.models, { ...input, signal }),
+    ),
   /** The computer woke, so tokens whose timers slept are caught up. */
   woke: base.handler(() => {
     refreshAfterWake();

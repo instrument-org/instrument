@@ -209,6 +209,7 @@ describe("grokAccount.signOut", () => {
     await call(grokAccount.signOut, { accountId: "g1" }, options);
 
     expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(
+      models,
       expect.objectContaining({ id: "g1" }),
     );
   });

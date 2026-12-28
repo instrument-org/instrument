@@ -149,7 +149,10 @@ describe("providerConfig.remove", () => {
       { context },
     );
     expect(sealed()).toEqual([key("k2")]);
-    expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(key("k1"));
+    expect(mocks.forgetMediaModelsOf).toHaveBeenCalledWith(
+      context.services.models,
+      key("k1"),
+    );
   });
 });
 

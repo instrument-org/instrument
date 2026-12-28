@@ -9,7 +9,6 @@ import {
 } from "@instrument-org/shared";
 
 import { type AccountCheck, checkAccountWithRequest } from "../check-account";
-import { getWorkspaceConfig } from "../workspace-config";
 import {
   chatGPTAccountPlan,
   chatGPTAccountsStatus,
@@ -17,6 +16,8 @@ import {
 } from "./chatgpt-account";
 import { isDefaultModelChosen, setAccountDefaultModel } from "./default-model";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
+import { type ModelAccess } from "./model-access";
+import { report } from "../reporter";
 
 /**
  * How long a check may take before it answers `timed-out`. Claude's starts
@@ -37,22 +38,25 @@ const ACCOUNT_CHECK_DEADLINE_MS = 30_000;
  * `timed-out`, and anything else unnamed `failed`. The request itself is
  * ended either way, not only its answer dropped.
  */
-export async function checkAccount({
-  accountId,
-  deadlineMs = ACCOUNT_CHECK_DEADLINE_MS,
-  provider,
-  signal,
-}: {
-  accountId?: string;
-  deadlineMs?: number;
-  provider: CheckedProvider;
-  signal?: AbortSignal;
-}): Promise<ConnectOutcome> {
+export async function checkAccount(
+  access: ModelAccess,
+  {
+    accountId,
+    deadlineMs = ACCOUNT_CHECK_DEADLINE_MS,
+    provider,
+    signal,
+  }: {
+    accountId?: string;
+    deadlineMs?: number;
+    provider: CheckedProvider;
+    signal?: AbortSignal;
+  },
+): Promise<ConnectOutcome> {
   const deadline = AbortSignal.timeout(deadlineMs);
   const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;
   try {
     return await untilAborted(
-      CHECKS[provider]({ accountId, signal: combined }),
+      CHECKS[provider]({ access, accountId, signal: combined }),
       combined,
     );
   } catch (error) {
@@ -77,52 +81,55 @@ export async function checkAccount({
  * through the model step that follows a connection. An account with no
  * usable plan, or one signed out, never becomes the default.
  */
-export async function connectAccount(input: {
-  accountId?: string;
-  provider: CheckedProvider;
-  signal?: AbortSignal;
-}): Promise<{ modelName?: string; outcome: ConnectOutcome }> {
-  const outcome = await checkAccount(input);
+export async function connectAccount(
+  access: ModelAccess,
+  input: {
+    accountId?: string;
+    provider: CheckedProvider;
+    signal?: AbortSignal;
+  },
+): Promise<{ modelName?: string; outcome: ConnectOutcome }> {
+  const outcome = await checkAccount(access, input);
   const worthDefault =
     (outcome.kind === "ready" ||
       outcome.kind === "out-of-usage" ||
       outcome.kind === "timed-out" ||
       outcome.kind === "failed") &&
-    !(await isDefaultModelChosen("connecting"));
+    !(await isDefaultModelChosen(access, "connecting"));
   if (!worthDefault) {
     return { outcome };
   }
-  const modelName = await chooseDefaultModel(input).catch(() => undefined);
+  const modelName = await chooseDefaultModel(access, input).catch(
+    () => undefined,
+  );
   return { modelName, outcome };
 }
 
-function chooseDefaultModel({
-  accountId,
-  provider,
-}: {
-  accountId?: string;
-  provider: CheckedProvider;
-}) {
+function chooseDefaultModel(
+  access: ModelAccess,
+  { accountId, provider }: { accountId?: string; provider: CheckedProvider },
+) {
   switch (provider) {
     case "chatgpt": {
       const id = accountId ?? firstChatGPTAccount()?.id;
       return id
-        ? setAccountDefaultModel({ accountId: id, provider })
+        ? setAccountDefaultModel(access, { accountId: id, provider })
         : Promise.resolve(undefined);
     }
     case "claude": {
-      return setAccountDefaultModel({ accountId, provider });
+      return setAccountDefaultModel(access, { accountId, provider });
     }
     case "grok": {
       const id = accountId ?? firstGrokAccount()?.id;
       return id
-        ? setAccountDefaultModel({ accountId: id, provider })
+        ? setAccountDefaultModel(access, { accountId: id, provider })
         : Promise.resolve(undefined);
     }
   }
 }
 
 type Check = (input: {
+  access: ModelAccess;
   accountId?: string;
   signal: AbortSignal;
 }) => Promise<ConnectOutcome>;
@@ -139,7 +146,11 @@ const CHECKS: Record<CheckedProvider, Check> = {
  * otherwise one short request on the plan's everyday model settles it, since
  * only a request says whether the plan is eligible and has usage left.
  */
-async function checkChatGPT({ accountId, signal }: Parameters<Check>[0]) {
+async function checkChatGPT({
+  access,
+  accountId,
+  signal,
+}: Parameters<Check>[0]) {
   const id = accountId ?? firstChatGPTAccount()?.id;
   if (!id) {
     return { kind: "signed-out" } as const;
@@ -155,7 +166,7 @@ async function checkChatGPT({ accountId, signal }: Parameters<Check>[0]) {
     return { kind: "declined" } as const;
   }
   return withPlan(
-    await checkWithModel(id, signal, chatGPTAccountDefaultModel),
+    await checkWithModel(access, id, signal, chatGPTAccountDefaultModel),
     chatGPTAccountPlan(id),
   );
 }
@@ -167,8 +178,12 @@ async function checkChatGPT({ accountId, signal }: Parameters<Check>[0]) {
  * extra usage lets a plan go past a full one. A refusal that names no reset
  * takes the time the last full window resets.
  */
-async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
-  const claudeAccount = getWorkspaceConfig().claudeAccount;
+async function checkClaude({
+  access,
+  accountId,
+  signal,
+}: Parameters<Check>[0]) {
+  const claudeAccount = access.claudeAccount;
   if (!claudeAccount) {
     return { kind: "signed-out" } as const;
   }
@@ -197,7 +212,7 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
   if (account.kind === "not-a-plan") {
     return { kind: "no-plan" } as const;
   }
-  const config = getWorkspaceConfig()
+  const config = access
     .getAIProviderConfigs()
     .find((candidate) => candidate.id === account.id);
   if (!config) {
@@ -205,6 +220,7 @@ async function checkClaude({ accountId, signal }: Parameters<Check>[0]) {
   }
   const outcome = withPlan(
     await checkWithModel(
+      access,
       config.id,
       signal,
       (models) =>
@@ -268,12 +284,12 @@ function grokOutcome(
 }
 
 async function checkWithModel(
+  access: ModelAccess,
   configId: string,
   signal: AbortSignal,
   choose: (models: AIGatewayModel.Type[]) => AIGatewayModel.Type | undefined,
 ): Promise<ConnectOutcome> {
-  const workspaceConfig = getWorkspaceConfig();
-  const config = workspaceConfig
+  const config = access
     .getAIProviderConfigs()
     .find((candidate) => candidate.id === configId);
   if (!config) {
@@ -281,8 +297,8 @@ async function checkWithModel(
   }
   const [models] = await untilAborted(
     fetchModelResultsForProviders([config], {
-      captureException: workspaceConfig.captureException,
-      modelCache: workspaceConfig.modelCache,
+      captureException: report,
+      modelCache: access.modelCache,
     }),
     signal,
   );
@@ -299,7 +315,7 @@ async function checkWithModel(
   }
   return fromAccountCheck(
     await checkAccountWithRequest({
-      models: workspaceConfig,
+      models: access,
       modelURI: model.uri,
       signal,
     }),

@@ -17,8 +17,8 @@ import { recordAction } from "../actions/log";
 import { modelWords } from "../actions/model-words";
 import { report } from "../reporter";
 import { modelPicks } from "../settings/model-picks";
-import { getWorkspaceConfig } from "../workspace-config";
 import { followedModel, ownOrFollowedModel } from "./followed-model";
+import { type ModelAccess } from "./model-access";
 
 /** The kinds of media a chat makes with a model of their own. */
 export type MediaModelKind = "image-model" | "video-model";
@@ -43,11 +43,6 @@ const MEDIA = {
   },
 } as const;
 
-/** The connections that are on. */
-function connections(): AIGatewayProviderConfig.Type[] {
-  return getWorkspaceConfig().getAIProviderConfigs();
-}
-
 function namesOf(
   kind: MediaModelKind,
   modelURI: AIGatewayModelURI.Type,
@@ -63,11 +58,12 @@ function namesOf(
  * the next use would set, left unset.
  */
 export async function effectiveMediaModelURI(
+  access: ModelAccess,
   kind: MediaModelKind,
 ): Promise<AIGatewayModelURI.Type | undefined> {
   return (
-    (await ownOrFollowedModel(kind))?.model ??
-    MEDIA[kind].firstURI(connections())
+    (await ownOrFollowedModel(access, kind))?.model ??
+    MEDIA[kind].firstURI(access.getAIProviderConfigs())
   );
 }
 
@@ -80,15 +76,16 @@ export async function effectiveMediaModelURI(
  * is used and not set, since one may be set already.
  */
 export async function mediaModelURIForUse(
+  access: ModelAccess,
   kind: MediaModelKind,
 ): Promise<AIGatewayModelURI.Type | undefined> {
   const picks = modelPicks();
-  const picked = MEDIA[kind].firstURI(connections());
+  const picked = MEDIA[kind].firstURI(access.getAIProviderConfigs());
   const inUse = picks.inUse(kind);
   if ((inUse && inUse.from !== "followed") || !picked) {
     return inUse?.model;
   }
-  const followed = await followedModel(kind, { waits: true });
+  const followed = await followedModel(access, kind, { waits: true });
   if (followed || !picks.isRead(kind)) {
     return picks.inUse(kind)?.model ?? followed?.model ?? picked;
   }
@@ -111,9 +108,9 @@ export async function mediaModelURIForUse(
 }
 
 /** Sets the image and video model the app picks where none is set. */
-export async function setFirstMediaModels(): Promise<void> {
-  await mediaModelURIForUse("image-model");
-  await mediaModelURIForUse("video-model");
+export async function setFirstMediaModels(access: ModelAccess): Promise<void> {
+  await mediaModelURIForUse(access, "image-model");
+  await mediaModelURIForUse(access, "video-model");
 }
 
 /**
@@ -145,6 +142,7 @@ export async function saveMediaModelAsPerson(
  * stays, since the connection is gone all the same.
  */
 export async function forgetMediaModelsOf(
+  access: ModelAccess,
   removed: Pick<AIGatewayProviderConfig.Type, "displayName" | "id" | "type">,
 ): Promise<void> {
   for (const kind of ["image-model", "video-model"] as const) {
@@ -165,8 +163,8 @@ export async function forgetMediaModelsOf(
       report(error, { area: "settings" });
       continue;
     }
-    const configs = connections();
-    const fallback = await effectiveMediaModelURI(kind);
+    const configs = access.getAIProviderConfigs();
+    const fallback = await effectiveMediaModelURI(access, kind);
     publisher.publish(MEDIA[kind].reset, {
       fallback:
         fallback === undefined

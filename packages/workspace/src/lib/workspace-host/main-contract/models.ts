@@ -34,9 +34,11 @@ import { type FromMain, type MainClient } from "./from-main";
  */
 export function modelsFromMain(
   main: FromMain,
-): Omit<ModelAccess, keyof ModelCaches> {
+  modelCaches: ModelCaches,
+): ModelAccess {
   const rows = main.client.models;
-  return {
+  const access: ModelAccess = {
+    ...modelCaches,
     accountState: {
       lastRead: () => main.state.current().hosted.account,
       read: rows.accountState.read,
@@ -45,7 +47,7 @@ export function modelsFromMain(
       ...rows.claudeAccount,
       isRead: () => main.state.current().claudeAccountsRead,
     },
-    defaultModelURI: effectiveDefaultModelURI,
+    defaultModelURI: () => effectiveDefaultModelURI(access),
     disabledProviderConfigIds: disabledConnectionIds,
     allAIProviderConfigs: () => [
       ...main.state.current().providerConfigs,
@@ -69,7 +71,7 @@ export function modelsFromMain(
       const person = chatGPTAccountPeople().find(({ signedIn }) => signedIn);
       return user ?? (person && { email: person.email, name: person.name });
     },
-    imageModelURI: () => mediaModelURIForUse("image-model"),
+    imageModelURI: () => mediaModelURIForUse(access, "image-model"),
     keyFiles: rows.keyFiles,
     modelRoutes: {
       ...modelRoutes,
@@ -104,8 +106,9 @@ export function modelsFromMain(
       return replaced.some(Boolean);
     },
     storedModelRoutes: storedModelRoutesFromMain(main.client),
-    videoModelURI: () => mediaModelURIForUse("video-model"),
+    videoModelURI: () => mediaModelURIForUse(access, "video-model"),
   };
+  return access;
 }
 
 /** Where main keeps the routes between runs, as the host reaches it: each one remembered is a notice. */

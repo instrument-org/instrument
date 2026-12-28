@@ -18,7 +18,6 @@ import {
   settingsStore,
 } from "../settings/settings-store";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import {
   effectiveDefaultModelURI,
@@ -29,6 +28,9 @@ import {
   setDefaultModel,
   storedDefaultModelURI,
 } from "./default-model";
+import { usePlaces } from "../../test/helpers/use-places";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "./model-access";
 
 const state = vi.hoisted(() => ({
   connected: [] as string[],
@@ -136,39 +138,41 @@ const inWorkspace = async () =>
  */
 async function connectChatGPT() {
   state.connected.push("chatgpt-account");
-  if (!(await isDefaultModelChosen("connecting"))) {
-    await setAccountDefaultModel({ provider: "chatgpt" });
+  if (!(await isDefaultModelChosen(access, "connecting"))) {
+    await setAccountDefaultModel(access, { provider: "chatgpt" });
   }
 }
 
+const access: ModelAccess = {
+  ...NO_MODELS,
+  accountState: {
+    lastRead: () => (state.token ? state.lastRead : undefined),
+    read: () =>
+      Promise.resolve(
+        state.token
+          ? state.reads === "offline"
+            ? undefined
+            : state.reads
+          : "signed-out",
+      ),
+  },
+  disabledProviderConfigIds: () => new Set(state.disabled),
+  // Instrument's models are listed for any account signed in, as the API
+  // lists them, whether or not it can run them.
+  getAIProviderConfigs: () =>
+    [...(state.token ? ["instrument"] : []), ...state.connected]
+      .filter((type) => !state.disabled.includes(type))
+      .map((type) => ({ cacheIdentifier: type, id: type, type })) as never,
+};
+
 const dir = withTempDir("default-model");
-const previous = getWorkspaceConfig();
 beforeEach(async () => {
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(dir.path, "workspace")),
     userDataDir: AbsolutePathSchema.parse(path.join(dir.path, "user-data")),
     workspaceMachineDir: AbsolutePathSchema.parse(
       path.join(dir.path, "machine"),
     ),
-    accountState: {
-      lastRead: () => (state.token ? state.lastRead : undefined),
-      read: () =>
-        Promise.resolve(
-          state.token
-            ? state.reads === "offline"
-              ? undefined
-              : state.reads
-            : "signed-out",
-        ),
-    },
-    disabledProviderConfigIds: () => new Set(state.disabled),
-    // Instrument's models are listed for any account signed in, as the API
-    // lists them, whether or not it can run them.
-    getAIProviderConfigs: () =>
-      [...(state.token ? ["instrument"] : []), ...state.connected]
-        .filter((type) => !state.disabled.includes(type))
-        .map((type) => ({ cacheIdentifier: type, id: type, type })) as never,
   });
   state.connected = [];
   state.disabled = [];
@@ -177,12 +181,11 @@ beforeEach(async () => {
   state.log = [];
   state.reads = undefined;
   state.token = undefined;
-  await loadModelPicks(getWorkspaceConfig());
+  await loadModelPicks(workspacePlaces());
 });
 afterEach(async () => {
   modelPicks().stop();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
 });
 
 describe("a default the app sets that isn't saved", () => {
@@ -193,7 +196,7 @@ describe("a default the app sets that isn't saved", () => {
     fs.writeFileSync(workspacePlaces().workspaceMachineDir, "");
     for (const isFound of [true, false]) {
       await expect(
-        setAccountDefaultModel({ isFound, provider: "chatgpt" }),
+        setAccountDefaultModel(access, { isFound, provider: "chatgpt" }),
       ).resolves.toBeUndefined();
     }
     expect(defaultURI()).toBeUndefined();
@@ -206,14 +209,14 @@ describe("setDefaultModel after an Instrument sign-in", () => {
     "makes Auto the default for an account whose state is %s",
     async (accountState) => {
       signIn(accountState);
-      await setDefaultModel({ replacing: "nothing" });
+      await setDefaultModel(access, { replacing: "nothing" });
       expect(defaultURI()).toBe(auto.uri);
     },
   );
 
   it("sets nothing for an account with no plan, so ChatGPT's model becomes the default once connected", async () => {
     signIn("plan-required");
-    await setDefaultModel({ replacing: "nothing" });
+    await setDefaultModel(access, { replacing: "nothing" });
     expect(defaultURI()).toBeUndefined();
 
     await connectChatGPT();
@@ -222,7 +225,7 @@ describe("setDefaultModel after an Instrument sign-in", () => {
 
   it("sets nothing while the account's state can't be read", async () => {
     signIn(undefined);
-    await setDefaultModel({ replacing: "nothing" });
+    await setDefaultModel(access, { replacing: "nothing" });
     expect(defaultURI()).toBeUndefined();
   });
 });
@@ -233,7 +236,7 @@ describe("a default on Instrument's models when another connection is there", ()
     {
       connect: async () => {
         state.connected.push("openrouter");
-        await setDefaultModel({ replacing: "nothing" });
+        await setDefaultModel(access, { replacing: "nothing" });
       },
       to: keyModel.uri,
       way: "a key added, or a launch",
@@ -308,7 +311,7 @@ describe("effectiveDefaultModelURI with the chosen model's connection turned off
       state.connected = connected;
       await defaultSetBy("person", gpt.uri);
       state.disabled = ["chatgpt-account"];
-      expect(await effectiveDefaultModelURI()).toBe(to.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(to.uri);
     },
   );
 });
@@ -332,7 +335,7 @@ describe("an app-set Auto beside ChatGPT, by what the account's state is", () =>
     }
     await defaultSetBy("app");
     state.connected.push("chatgpt-account");
-    await setDefaultModel({ atLaunch: true, replacing: "nothing" });
+    await setDefaultModel(access, { atLaunch: true, replacing: "nothing" });
     expect(defaultURI()).toBe(launch.uri);
 
     state.connected = [];
@@ -348,16 +351,16 @@ describe("with no default stored", () => {
   });
 
   it("starts new chats on Auto while Instrument's models are all there is, and on ChatGPT's once it connects", async () => {
-    expect(await effectiveDefaultModelURI()).toBe(auto.uri);
-    expect(await storedDefaultModelURI()).toBeUndefined();
+    expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
+    expect(await storedDefaultModelURI(access)).toBeUndefined();
 
     await connectChatGPT();
-    expect(await effectiveDefaultModelURI()).toBe(gpt.uri);
-    expect(await storedDefaultModelURI()).toBe(gpt.uri);
+    expect(await effectiveDefaultModelURI(access)).toBe(gpt.uri);
+    expect(await storedDefaultModelURI(access)).toBe(gpt.uri);
   });
 
   it("keeps none stored when a message goes out on that Auto, so ChatGPT's still takes over", async () => {
-    expect(await saveDefaultModelAsPerson(auto.uri)).toBe(false);
+    expect(await saveDefaultModelAsPerson(access, auto.uri)).toBe(false);
     expect(defaultURI()).toBeUndefined();
 
     await connectChatGPT();
@@ -369,13 +372,13 @@ describe("with no default stored", () => {
     async (failing) => {
       state.connected = ["openrouter"];
       state.failing = failing;
-      expect(await effectiveDefaultModelURI()).toBeUndefined();
+      expect(await effectiveDefaultModelURI(access)).toBeUndefined();
     },
   );
 
   it("stores Auto picked over another connection's models", async () => {
     state.connected = ["openrouter"];
-    expect(await saveDefaultModelAsPerson(auto.uri)).toBe(true);
+    expect(await saveDefaultModelAsPerson(access, auto.uri)).toBe(true);
     expect(defaultURI()).toBe(auto.uri);
   });
 });
@@ -399,7 +402,7 @@ describe("a default that took Auto's place, when a plan starts", () => {
     expect(state.log.at(-1)).toMatchObject({ by: "app", value: auto.uri });
 
     // Put back once: ChatGPT picked on the plan is the person's.
-    await saveDefaultModelAsPerson(gpt.uri);
+    await saveDefaultModelAsPerson(access, gpt.uri);
     await endDefaultModelStandIn(PAID);
     expect(defaultURI()).toBe(gpt.uri);
   });
@@ -426,9 +429,11 @@ describe("a default that took Auto's place, when a plan starts", () => {
       await defaultSetBy(by);
       const before = await inWorkspace();
       expect(
-        await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri }),
+        await saveDefaultModelAsPerson(access, gpt.uri, {
+          standsInFor: auto.uri,
+        }),
       ).toBe(true);
-      expect(await saveDefaultModelAsPerson(gpt.uri)).toBe(false);
+      expect(await saveDefaultModelAsPerson(access, gpt.uri)).toBe(false);
       expect(defaultURI()).toBe(gpt.uri);
       // Used for now, and no pick of theirs.
       expect(await inWorkspace()).toEqual(before);
@@ -448,9 +453,11 @@ describe("a default that took Auto's place, when a plan starts", () => {
     async (by) => {
       await defaultSetBy(by);
       const before = await inWorkspace();
-      await saveDefaultModelAsPerson(gpt.uri);
+      await saveDefaultModelAsPerson(access, gpt.uri);
       expect(
-        await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri }),
+        await saveDefaultModelAsPerson(access, gpt.uri, {
+          standsInFor: auto.uri,
+        }),
       ).toBe(false);
       expect(defaultURI()).toBe(gpt.uri);
       expect(await inWorkspace()).toEqual(before);
@@ -464,7 +471,7 @@ describe("a default that took Auto's place, when a plan starts", () => {
   );
 
   it("goes to Auto where none was stored under the note's pick", async () => {
-    await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri });
+    await saveDefaultModelAsPerson(access, gpt.uri, { standsInFor: auto.uri });
     await endDefaultModelStandIn(PAID);
     expect(modelPicks().inUse("chat-model")).toMatchObject({
       from: "app",
@@ -474,7 +481,7 @@ describe("a default that took Auto's place, when a plan starts", () => {
 
   it("stays on a model the person chose since", async () => {
     await connectedIn("trial-ended");
-    await saveDefaultModelAsPerson(keyModel.uri);
+    await saveDefaultModelAsPerson(access, keyModel.uri);
     await endDefaultModelStandIn(PAID);
     expect(defaultURI()).toBe(keyModel.uri);
   });
@@ -486,34 +493,37 @@ describe("the default as the workspace has it", () => {
   });
 
   it("is what the person picked and what a sign-in they made chose", async () => {
-    await setAccountDefaultModel({ provider: "chatgpt" });
+    await setAccountDefaultModel(access, { provider: "chatgpt" });
     expect(await inWorkspace()).toEqual({ by: "sign-in", model: gpt.uri });
-    expect(await isDefaultModelChosen("connecting")).toBe(true);
+    expect(await isDefaultModelChosen(access, "connecting")).toBe(true);
     expect(state.log).toMatchObject([{ by: "app", value: gpt.uri }]);
 
-    await saveDefaultModelAsPerson(keyModel.uri);
+    await saveDefaultModelAsPerson(access, keyModel.uri);
     expect(await inWorkspace()).toEqual({ by: "person", model: keyModel.uri });
   });
 
   it("is none for a model the app chose, of an account it found or of what is connected", async () => {
-    await setAccountDefaultModel({ isFound: true, provider: "chatgpt" });
+    await setAccountDefaultModel(access, {
+      isFound: true,
+      provider: "chatgpt",
+    });
     expect(defaultURI()).toBe(gpt.uri);
     expect(await inWorkspace()).toBe("unset");
 
-    await setDefaultModel({ replacing: "anything" });
+    await setDefaultModel(access, { replacing: "anything" });
     expect(await inWorkspace()).toBe("unset");
   });
 
   it("stays the person's under the one the app puts in Auto's place as they sign out", async () => {
     await defaultSetBy("person");
-    await setDefaultModel({ replacing: "ours" });
+    await setDefaultModel(access, { replacing: "ours" });
     expect(defaultURI()).toBe(gpt.uri);
     expect(await inWorkspace()).toEqual({ by: "person", model: auto.uri });
 
     // It lasts until they pick one, not until a plan starts.
     await endDefaultModelStandIn({ state: "active", tier: "paid" });
     expect(defaultURI()).toBe(gpt.uri);
-    await saveDefaultModelAsPerson(auto.uri);
+    await saveDefaultModelAsPerson(access, auto.uri);
     expect(defaultURI()).toBe(auto.uri);
   });
 });
@@ -542,13 +552,13 @@ describe("a fill of the default", () => {
     if (stored) {
       await defaultSetBy("app", stored);
     }
-    await setDefaultModel(fill);
+    await setDefaultModel(access, fill);
     expect(defaultURI()).toBe(to);
   });
 
   it("is dropped where the person picks one while the models are listing", async () => {
-    const filled = setDefaultModel({ replacing: "nothing" });
-    await saveDefaultModelAsPerson(keyModel.uri);
+    const filled = setDefaultModel(access, { replacing: "nothing" });
+    await saveDefaultModelAsPerson(access, keyModel.uri);
     await filled;
     expect(defaultURI()).toBe(keyModel.uri);
     expect(state.log).toEqual([]);
@@ -561,9 +571,9 @@ describe("a fill of the default", () => {
       WORKSPACE_MACHINE_ENTRIES.agentState,
     );
     fs.writeFileSync(file, '{"chatModel":');
-    await loadModelPicks(getWorkspaceConfig());
-    expect(await isDefaultModelChosen("connecting")).toBe(true);
-    await setDefaultModel({ replacing: "anything" });
+    await loadModelPicks(workspacePlaces());
+    expect(await isDefaultModelChosen(access, "connecting")).toBe(true);
+    await setDefaultModel(access, { replacing: "anything" });
     expect(defaultURI()).toBeUndefined();
     expect(fs.readFileSync(file, "utf8")).toBe('{"chatModel":');
   });

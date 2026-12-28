@@ -7,9 +7,9 @@ import {
   readDeviceModels,
   writeDeviceModelsFile,
 } from "../records/device-models-file";
-import { getWorkspaceConfig } from "../workspace-config";
 import { effectiveDefaultModelURI } from "./default-model";
 import { listedModelsOf } from "./listed-models";
+import { type ModelAccess } from "./model-access";
 
 /** How long a change waits for the next before the file is written. */
 const SETTLE_MS = 5000;
@@ -29,16 +29,19 @@ const SETTLE_MS = 5000;
  * the connections, the lists and the default within moments of each other,
  * and each write sends the file to the sync engine again.
  */
-export function startDeviceModels({
-  deviceId,
-  devicesDir,
-  settleMs = SETTLE_MS,
-}: {
-  deviceId: DeviceId;
-  /** The local copy's devices folder (`runningDevicesFolder`). */
-  devicesDir: string;
-  settleMs?: number;
-}): void {
+export function startDeviceModels(
+  access: ModelAccess,
+  {
+    deviceId,
+    devicesDir,
+    settleMs = SETTLE_MS,
+  }: {
+    deviceId: DeviceId;
+    /** The local copy's devices folder (`runningDevicesFolder`). */
+    devicesDir: string;
+    settleMs?: number;
+  },
+): void {
   let isRead = false;
   let written: ListedModel[] | undefined;
   // One write at a time, so a slow read for one cannot land after the next.
@@ -58,13 +61,12 @@ export function startDeviceModels({
 
   const write = (reason: string) => {
     queue = queue.then(async () => {
-      const config = getWorkspaceConfig();
-      const unavailable = config.modelRoutes?.unavailable() ?? new Set();
-      const configs = config
+      const unavailable = access.modelRoutes?.unavailable() ?? new Set();
+      const configs = access
         .getAIProviderConfigs()
         .filter(({ id }) => !unavailable.has(id));
       const cached = configs.flatMap(
-        ({ cacheIdentifier }) => config.modelCache.read(cacheIdentifier) ?? [],
+        ({ cacheIdentifier }) => access.modelCache.read(cacheIdentifier) ?? [],
       );
       // Connections whose lists are not cached yet would read as none: the
       // first list written to the cache comes back here.
@@ -73,7 +75,7 @@ export function startDeviceModels({
       }
       const models = listedModelsOf(
         cached,
-        await effectiveDefaultModelURI().catch(() => undefined),
+        await effectiveDefaultModelURI(access).catch(() => undefined),
       );
       written ??= await readDeviceModels({ device: deviceId, devicesDir });
       if (written && isSameModelList(written, models)) {

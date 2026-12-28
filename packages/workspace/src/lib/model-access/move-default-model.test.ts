@@ -11,7 +11,6 @@ import { loadModelPicks, modelPicks } from "../settings/model-picks";
 import { DEVICE_B } from "../records/test-records";
 import { modelPickKey, saveModelPick } from "../settings/settings-store";
 import { closeHeldStores, heldStore } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import { connectAccount } from "./account-check";
@@ -25,6 +24,9 @@ import {
   keyConnections,
   loadProviderConnections,
 } from "./provider-connections";
+import { usePlaces } from "../../test/helpers/use-places";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "./model-access";
 
 type Provider = "claude-account" | "instrument" | "openrouter";
 
@@ -125,6 +127,8 @@ let hosted: HostedState["hosted"];
 let readClaude: () => void;
 let running: ReturnType<typeof startMovingDefaultModel> | undefined;
 
+let access: ModelAccess;
+
 /** Main tells the host the account, or a sign-in, as it is now. */
 function mainTells(changed: Partial<HostedState["hosted"]>) {
   hosted = { ...hosted, ...changed };
@@ -132,7 +136,7 @@ function mainTells(changed: Partial<HostedState["hosted"]>) {
 }
 
 function start({ setupAsks = false } = {}) {
-  running = startMovingDefaultModel({
+  running = startMovingDefaultModel(access, {
     setupAsks,
     state: { current: () => ({ hosted }) },
   });
@@ -154,7 +158,6 @@ async function defaultIs(by: "app" | "person", uri: string) {
 const defaultURI = () => modelPicks().inUse("chat-model")?.model;
 
 const dir = withTempDir("move-default-model");
-const previous = getWorkspaceConfig();
 beforeEach(async () => {
   state.connected = [];
   state.failing = [];
@@ -169,8 +172,9 @@ beforeEach(async () => {
   const claudeRead = new Promise<void>((resolve) => {
     readClaude = resolve;
   });
-  setWorkspaceConfig({
-    ...previous,
+  // Its own `claudeAccount`, whose first read is kept by the object.
+  access = {
+    ...NO_MODELS,
     accountState: {
       lastRead: () => hosted.account,
       read: () =>
@@ -203,20 +207,21 @@ beforeEach(async () => {
         ...accountConnections(),
         ...keyConnections(),
       ] as never,
+  };
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(path.join(dir.path, "workspace")),
     userDataDir: AbsolutePathSchema.parse(path.join(dir.path, "user-data")),
     workspaceMachineDir: AbsolutePathSchema.parse(
       path.join(dir.path, "machine"),
     ),
   });
-  await loadModelPicks(getWorkspaceConfig());
+  await loadModelPicks(workspacePlaces());
 });
 afterEach(async () => {
   await running?.stop();
   running = undefined;
   modelPicks().stop();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
   vi.useRealTimers();
   await Promise.all([
     loadProviderConnections(undefined),
@@ -334,7 +339,7 @@ describe("what moves the default model", () => {
       setupAsks: true,
       what: () => {
         state.connected.push("claude-account");
-        return connectAccount({ provider: "claude" });
+        return connectAccount(access, { provider: "claude" });
       },
     },
     {
@@ -344,7 +349,7 @@ describe("what moves the default model", () => {
       rule: "Claude connected leaves one the person chose",
       what: () => {
         state.connected.push("claude-account");
-        return connectAccount({ provider: "claude" });
+        return connectAccount(access, { provider: "claude" });
       },
     },
     {
@@ -438,14 +443,14 @@ describe("what moves the default model", () => {
       hosted = { ...hosted, account: PAID };
       await pickedThere(auto.uri);
       await startAndMove();
-      expect(await effectiveDefaultModelURI()).toBe(auto.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
 
       modelPicks().stop();
-      await loadModelPicks(getWorkspaceConfig());
+      await loadModelPicks(workspacePlaces());
       state.isPlatformSilent = true;
       hosted = { ...hosted, account: undefined };
       await startAndMove();
-      expect(await effectiveDefaultModelURI()).toBe(auto.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
     });
 
     it("stays on it as the trial that ran it ends", async () => {
@@ -455,7 +460,7 @@ describe("what moves the default model", () => {
       await startAndMove();
       hosted = { ...hosted, account: TRIAL_ENDED };
       await startAndMove();
-      expect(await effectiveDefaultModelURI()).toBe(auto.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(auto.uri);
     });
 
     it("goes back to it once its connection is turned off and on again", async () => {
@@ -464,10 +469,10 @@ describe("what moves the default model", () => {
       await startAndMove();
       state.connected = ["claude-account"];
       await startAndMove();
-      expect(await effectiveDefaultModelURI()).toBe(sonnet.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(sonnet.uri);
       state.connected = ["openrouter", "claude-account"];
       await startAndMove();
-      expect(await effectiveDefaultModelURI()).toBe(keyModel.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(keyModel.uri);
     });
 
     it("stays on it once one that can't run here is picked there", async () => {
@@ -476,7 +481,7 @@ describe("what moves the default model", () => {
       await startAndMove();
       await pickedThere(sonnet.uri);
       await startAndMove();
-      expect(await effectiveDefaultModelURI()).toBe(keyModel.uri);
+      expect(await effectiveDefaultModelURI(access)).toBe(keyModel.uri);
       expect(modelPicks().inUse("chat-model")?.from).toBe("followed");
     });
   });
@@ -485,7 +490,7 @@ describe("what moves the default model", () => {
     state.connected = ["openrouter"];
     expect(modelPicks().inUse("image-model")).toBeUndefined();
 
-    await setFirstMediaModels();
+    await setFirstMediaModels(access);
 
     expect(modelPicks().inUse("image-model")?.from).toBe("app");
     expect(modelPicks().inUse("video-model")?.from).toBe("app");

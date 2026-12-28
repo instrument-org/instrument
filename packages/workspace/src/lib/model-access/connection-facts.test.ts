@@ -4,13 +4,15 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
-import { type KeyFileName, type WorkspaceConfig } from "../../types";
+import { type KeyFileName } from "../../types";
 import { loadModelPicks, modelPicks } from "../settings/model-picks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { loadChatGPTAccounts } from "./chatgpt-account";
 import { connectionFacts } from "./connection-facts";
 import { loadGrokAccounts } from "./grok-account";
 import { loadProviderConnections } from "./provider-connections";
+import { usePlaces } from "../../test/helpers/use-places";
+import { workspacePlaces } from "../workspace-places";
+import { type ModelAccess } from "./model-access";
 
 const account = (id: string, addedAt: number) => ({
   accessToken: "token-secret",
@@ -30,7 +32,7 @@ const ended = (id: string, addedAt: number) => {
 };
 
 function load(files: Partial<Record<KeyFileName, unknown>>) {
-  const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+  const keyFiles: NonNullable<ModelAccess["keyFiles"]> = {
     canSave: () => Promise.resolve(true),
     read: (name) =>
       Promise.resolve(
@@ -48,17 +50,14 @@ function load(files: Partial<Record<KeyFileName, unknown>>) {
 }
 
 const dir = withTempDir("connection-facts");
-const previous = getWorkspaceConfig();
 beforeEach(async () => {
-  setWorkspaceConfig({
-    ...previous,
+  usePlaces({
     workspaceMachineDir: AbsolutePathSchema.parse(dir.path),
   });
-  await loadModelPicks(getWorkspaceConfig());
+  await loadModelPicks(workspacePlaces());
 });
 afterEach(async () => {
   modelPicks().stop();
-  setWorkspaceConfig(previous);
   await load({});
 });
 

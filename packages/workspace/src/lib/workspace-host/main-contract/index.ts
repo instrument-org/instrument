@@ -127,7 +127,7 @@ export function servicesFromMain({
 }): WorkspaceAreas {
   const parts: FromMain = { client: main, start, state };
   const hosted = hostedFromMain(parts);
-  const models = { ...modelsFromMain(parts), ...modelCaches };
+  const models = modelsFromMain(parts, modelCaches);
   return {
     apps: { ...appCredentialsFromMain(parts), ...appListsReads(state) },
     browser: { ...browserFromMain(parts), ...browserReads(state) },

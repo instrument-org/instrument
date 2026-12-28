@@ -45,8 +45,8 @@ export const debug = {
     }
   }),
   /** Picks a default model from what the connections list, whoever chose the one there is, as the developer page's sign-in does. */
-  replaceDefaultModel: base.handler(async () => {
+  replaceDefaultModel: base.handler(async ({ context }) => {
     refuseWithoutSeams("default model");
-    await setDefaultModel({ replacing: "anything" });
+    await setDefaultModel(context.services.models, { replacing: "anything" });
   }),
 };

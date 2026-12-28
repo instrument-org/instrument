@@ -208,7 +208,7 @@ export const grokAccount = {
     ),
   signOut: base
     .input(z.object({ accountId: z.string() }))
-    .handler(async ({ input }) => {
+    .handler(async ({ context, input }) => {
       const account = accountConnections().find(
         (connection) => connection.id === input.accountId,
       );
@@ -216,7 +216,7 @@ export const grokAccount = {
       await forgetTurnedOff(input.accountId);
       recordAction({ did: "signed out", kind: "account", name: "Grok" });
       if (account) {
-        await forgetMediaModelsOf(account);
+        await forgetMediaModelsOf(context.services.models, account);
       }
     }),
 };

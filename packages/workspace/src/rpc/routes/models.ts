@@ -40,6 +40,7 @@ import { MediaModelResetSchema } from "../../schemas/media-model-reset";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
+import { type ModelAccess } from "../../lib/model-access/model-access";
 
 let followsReports = false;
 
@@ -67,13 +68,15 @@ const list = base
   .handler(({ context }) => listModels(context.services.models));
 
 /** The default model, read again whenever what it is worked out from changes. */
-function liveDefault(read: () => Promise<AIGatewayModelURI.Type | undefined>) {
+function liveDefault(
+  read: (access: ModelAccess) => Promise<AIGatewayModelURI.Type | undefined>,
+) {
   return base
     .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
+    .handler(async function* ({ context, signal }) {
       yield* liveRead({
         changes: [publisher.subscribe("defaultModel.changed", { signal })],
-        read,
+        read: () => read(context.services.models),
       });
     });
 }
@@ -95,10 +98,14 @@ const setDefaultModelURI = base
     }),
   )
   .output(z.object({ changed: z.boolean() }))
-  .handler(async ({ errors, input: { modelURI, ...how } }) => {
+  .handler(async ({ context, errors, input: { modelURI, ...how } }) => {
     let changed: boolean;
     try {
-      changed = await saveDefaultModelAsPerson(modelURI, how);
+      changed = await saveDefaultModelAsPerson(
+        context.services.models,
+        modelURI,
+        how,
+      );
     } catch (error) {
       throw toORPCError(
         new TypedError.Storage("The default model was not saved", {
@@ -121,11 +128,11 @@ const live = {
   /** What was chosen for the default model when it was last picked or started with. */
   defaultModelChoice: base
     .output(eventIterator(ModelChoiceSchema.optional()))
-    .handler(async function* ({ signal }) {
+    .handler(async function* ({ context, signal }) {
       yield* distinct(
         liveRead({
           changes: [publisher.subscribe("defaultModel.changed", { signal })],
-          read: defaultModelChoice,
+          read: () => defaultModelChoice(context.services.models),
         }),
       );
     }),
@@ -206,13 +213,13 @@ function mediaModelRoutes({
     /** The one used: the one set, or with none set, the one the next use would take (`effectiveMediaModelURI`). */
     modelURI: base
       .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-      .handler(async function* ({ signal }) {
+      .handler(async function* ({ context, signal }) {
         yield* liveRead({
           changes: [
             publisher.subscribe(changed, { signal }),
             publisher.subscribe("models.changed", { signal }),
           ],
-          read: () => effectiveMediaModelURI(kind),
+          read: () => effectiveMediaModelURI(context.services.models, kind),
         });
       }),
     /** Each time it is cleared with the connection it was on. */

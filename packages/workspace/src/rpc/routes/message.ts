@@ -215,7 +215,9 @@ async function modelToSendOn(
   models: ModelAccess,
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
-  return (await chatModelURI(models, chatId)) ?? effectiveDefaultModelURI();
+  return (
+    (await chatModelURI(models, chatId)) ?? effectiveDefaultModelURI(models)
+  );
 }
 
 /** Tells the app that the message is written, with the draft it came from where it came from one. */

@@ -15,10 +15,11 @@ import {
 import { recordAction } from "../actions/log";
 import { modelWords } from "../actions/model-words";
 import { type FollowedModel, modelPicks } from "../settings/model-picks";
-import { getWorkspaceConfig } from "../workspace-config";
 import { followedModel, ownOrFollowedModel } from "./followed-model";
 import { fetchModels } from "./model-list";
 import { savedConnectionsRead } from "./provider-connections";
+import { type ModelAccess } from "./model-access";
+import { report } from "../reporter";
 
 /** The kinds of connection an account signs in to, whose sign-in brings them back. */
 const SIGN_IN_ACCOUNT_TYPES = new Set([
@@ -26,6 +27,9 @@ const SIGN_IN_ACCOUNT_TYPES = new Set([
   "claude-account",
   "grok-account",
 ]);
+
+/** What the account behind Instrument's models is known by. */
+type AccountReads = Pick<ModelAccess, "accountState">;
 
 /** The kind of model the default is, among those this computer uses. */
 const KIND = "chat-model";
@@ -36,8 +40,10 @@ function stored() {
 }
 
 /** What was chosen for the default as it is stored, or for the one followed with none stored (`followedModel`). */
-export async function defaultModelChoice(): Promise<ModelChoice | undefined> {
-  return (await ownOrFollowedModel(KIND))?.choice;
+export async function defaultModelChoice(
+  access: ModelAccess,
+): Promise<ModelChoice | undefined> {
+  return (await ownOrFollowedModel(access, KIND))?.choice;
 }
 
 /**
@@ -53,6 +59,7 @@ export async function defaultModelChoice(): Promise<ModelChoice | undefined> {
  * `signIn` chose is kept as the person's own.
  */
 async function setDefaultModelAsApp(
+  access: AccountReads,
   modelURI: AIGatewayModelURI.Type,
   {
     instead,
@@ -62,7 +69,8 @@ async function setDefaultModelAsApp(
   if (instead === modelURI) {
     return true;
   }
-  const untilPlan = !isInstrumentModel(modelURI) && givesWayUntilPlan(instead);
+  const untilPlan =
+    !isInstrumentModel(modelURI) && givesWayUntilPlan(access, instead);
   const changed =
     signIn && !untilPlan
       ? await modelPicks().pick(
@@ -96,11 +104,14 @@ async function setDefaultModelAsApp(
 }
 
 /** Whether a model put in place of `modelURI` lasts only until a plan starts: one of Instrument's, after a trial. */
-function givesWayUntilPlan(modelURI: AIGatewayModelURI.Type | undefined) {
+function givesWayUntilPlan(
+  access: AccountReads,
+  modelURI: AIGatewayModelURI.Type | undefined,
+) {
   return (
     modelURI !== undefined &&
     isInstrumentModel(modelURI) &&
-    getWorkspaceConfig().accountState?.lastRead()?.state === "trial-ended"
+    access.accountState?.lastRead()?.state === "trial-ended"
   );
 }
 
@@ -114,14 +125,15 @@ function givesWayUntilPlan(modelURI: AIGatewayModelURI.Type | undefined) {
  * Fails where taking `instead` away is not saved.
  */
 async function leaveToFollowed(
+  access: ModelAccess,
   instead: AIGatewayModelURI.Type | undefined,
   when: DefaultChoiceTime,
 ): Promise<FollowedModel | undefined> {
-  if (givesWayUntilPlan(instead)) {
+  if (givesWayUntilPlan(access, instead)) {
     return undefined;
   }
-  const followed = await followedModel(KIND, { waits: true });
-  if (!followed || (await givesWay(followed.model, when))) {
+  const followed = await followedModel(access, KIND, { waits: true });
+  if (!followed || (await givesWay(access, followed.model, when))) {
     return undefined;
   }
   const isTakenAway = await modelPicks().change(KIND, (kept) => {
@@ -197,13 +209,14 @@ type DefaultChoiceTime = keyof typeof GIVES_WAY;
 
 /** Whether a model nobody chose here gives way (`GIVES_WAY`): never while the platform can't say the account's state. */
 async function givesWay(
+  access: AccountReads,
   modelURI: AIGatewayModelURI.Type,
   when: DefaultChoiceTime,
 ): Promise<boolean> {
   if (!isInstrumentModel(modelURI)) {
     return false;
   }
-  const accountState = await getWorkspaceConfig().accountState?.read();
+  const accountState = await access.accountState?.read();
   return accountState !== undefined && GIVES_WAY[when].includes(accountState);
 }
 
@@ -217,6 +230,7 @@ async function givesWay(
  * `connecting`, when what connects may run a later pick (`leaveToFollowed`).
  */
 export async function isDefaultModelChosen(
+  access: AccountReads,
   when: DefaultChoiceTime,
 ): Promise<boolean> {
   if (!modelPicks().isRead(KIND)) {
@@ -232,7 +246,7 @@ export async function isDefaultModelChosen(
   return (
     chosen.from === "own" ||
     chosen.from === "standIn" ||
-    !(await givesWay(chosen.model, when))
+    !(await givesWay(access, chosen.model, when))
   );
 }
 
@@ -282,19 +296,21 @@ const ACCOUNT_DEFAULTS: Record<
  * account's model new chats start on, so the sign-in can say what changed, or
  * with nothing where they start on another's; a save that failed is reported.
  */
-export async function setAccountDefaultModel({
-  accountId,
-  isFound = false,
-  provider,
-}: {
-  accountId?: string;
-  isFound?: boolean;
-  provider: DefaultingAccount;
-}): Promise<string | undefined> {
-  const config = getWorkspaceConfig();
+export async function setAccountDefaultModel(
+  access: ModelAccess,
+  {
+    accountId,
+    isFound = false,
+    provider,
+  }: {
+    accountId?: string;
+    isFound?: boolean;
+    provider: DefaultingAccount;
+  },
+): Promise<string | undefined> {
   const instead = stored()?.model;
   const { choose, onlyFirst, type } = ACCOUNT_DEFAULTS[provider];
-  const ofType = config
+  const ofType = access
     .getAIProviderConfigs()
     .filter((candidate) => candidate.type === type);
   const account =
@@ -308,12 +324,13 @@ export async function setAccountDefaultModel({
   }
   try {
     const followed = await leaveToFollowed(
+      access,
       instead,
       isFound ? "launch" : "connecting",
     );
     const [result] = await fetchModelResultsForProviders([account], {
-      captureException: config.captureException,
-      modelCache: config.modelCache,
+      captureException: report,
+      modelCache: access.modelCache,
     });
     const models = result?.ok ? result.value : [];
     if (followed) {
@@ -323,14 +340,14 @@ export async function setAccountDefaultModel({
     if (!chosen) {
       return undefined;
     }
-    return (await setDefaultModelAsApp(chosen.uri, {
+    return (await setDefaultModelAsApp(access, chosen.uri, {
       instead,
       signIn: !isFound,
     }))
       ? chosen.name.trim()
       : undefined;
   } catch (error) {
-    config.captureException(error);
+    report(error);
     return undefined;
   }
 }
@@ -353,17 +370,20 @@ type DefaultReplacing = "anything" | "nothing" | "ours" | "unset";
  * whether there is a connection (Claude Code's accounts, a key file) couldn't
  * be read, and fails where the one it picks is not saved.
  */
-export async function setDefaultModel({
-  accountState,
-  atLaunch = false,
-  leavesUnset = false,
-  replacing,
-}: {
-  accountState?: string;
-  atLaunch?: boolean;
-  leavesUnset?: boolean;
-  replacing: DefaultReplacing;
-}): Promise<boolean> {
+export async function setDefaultModel(
+  access: ModelAccess,
+  {
+    accountState,
+    atLaunch = false,
+    leavesUnset = false,
+    replacing,
+  }: {
+    accountState?: string;
+    atLaunch?: boolean;
+    leavesUnset?: boolean;
+    replacing: DefaultReplacing;
+  },
+): Promise<boolean> {
   if (!modelPicks().isRead(KIND)) {
     return false;
   }
@@ -372,7 +392,7 @@ export async function setDefaultModel({
   if (
     (existingDefault === undefined && leavesUnset) ||
     (existingDefault !== undefined && replacing === "unset") ||
-    (replacing === "nothing" && (await isDefaultModelChosen(when)))
+    (replacing === "nothing" && (await isDefaultModelChosen(access, when)))
   ) {
     return true;
   }
@@ -386,21 +406,20 @@ export async function setDefaultModel({
 
   if (
     (existingDefault === undefined || replacing === "nothing") &&
-    (await leaveToFollowed(existingDefault, when))
+    (await leaveToFollowed(access, existingDefault, when))
   ) {
     return true;
   }
 
-  const config = getWorkspaceConfig();
-  const stateNow = accountState ?? (await config.accountState?.read());
+  const stateNow = accountState ?? (await access.accountState?.read());
   const canRunOurs =
     stateNow !== undefined &&
     stateNow !== "signed-out" &&
     !holdsBackModels({ state: stateNow });
   // Asked before the list, which leaves out what is read while it is made.
   const areConnectionsKnown =
-    (config.claudeAccount?.isRead() ?? true) && savedConnectionsRead();
-  const { hasFailed, models } = await fetchModels(config);
+    (access.claudeAccount?.isRead() ?? true) && savedConnectionsRead();
+  const { hasFailed, models } = await fetchModels(access);
   const selectedModel = pickDefaultModel(
     canRunOurs
       ? models
@@ -411,7 +430,9 @@ export async function setDefaultModel({
   if (!selectedModel) {
     return areConnectionsKnown && !hasFailed;
   }
-  await setDefaultModelAsApp(selectedModel.uri, { instead: existingDefault });
+  await setDefaultModelAsApp(access, selectedModel.uri, {
+    instead: existingDefault,
+  });
   return true;
 }
 
@@ -425,6 +446,7 @@ export async function setDefaultModel({
  * until a plan starts.
  */
 export async function saveDefaultModelAsPerson(
+  access: ModelAccess,
   modelURI: AIGatewayModelURI.Type,
   {
     choice,
@@ -441,11 +463,11 @@ export async function saveDefaultModelAsPerson(
   const pick = { by: "person" as const, choice, model: modelURI };
   if (
     isInstrumentModel(modelURI) &&
-    (await ownOrFollowedModel(KIND)) === undefined
+    (await ownOrFollowedModel(access, KIND)) === undefined
   ) {
     // A model picked while this one is worked out is the later pick.
     return (
-      modelURI !== (await effectiveDefaultModelURI()) &&
+      modelURI !== (await effectiveDefaultModelURI(access)) &&
       modelPicks().pick(KIND, pick, { instead: { model: undefined } })
     );
   }
@@ -460,14 +482,14 @@ export async function saveDefaultModelAsPerson(
  * trial. A connection whose list failed may have models, so Auto doesn't
  * stand in beside one.
  */
-export async function effectiveDefaultModelURI(): Promise<
-  AIGatewayModelURI.Type | undefined
-> {
-  const chosen = await storedDefaultModelURI();
+export async function effectiveDefaultModelURI(
+  access: ModelAccess,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  const chosen = await storedDefaultModelURI(access);
   if (chosen !== undefined || stored() !== undefined) {
     return chosen;
   }
-  const { hasFailed, models } = await fetchModels(getWorkspaceConfig());
+  const { hasFailed, models } = await fetchModels(access);
   return !hasFailed && models.every((model) => isInstrumentModel(model.uri))
     ? pickDefaultModel(models)?.uri
     : undefined;
@@ -483,11 +505,10 @@ export async function effectiveDefaultModelURI(): Promise<
  * kinds (`routeModel`). The choice itself is kept, so turning the connection
  * back on, or adding a key of its kind, brings it back.
  */
-export async function storedDefaultModelURI(): Promise<
-  AIGatewayModelURI.Type | undefined
-> {
-  const config = getWorkspaceConfig();
-  const chosen = (await ownOrFollowedModel(KIND))?.model;
+export async function storedDefaultModelURI(
+  access: ModelAccess,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  const chosen = (await ownOrFollowedModel(access, KIND))?.model;
   if (chosen === undefined) {
     return undefined;
   }
@@ -502,9 +523,9 @@ export async function storedDefaultModelURI(): Promise<
     provider !== OUR_PROVIDER_CONFIG.type &&
     !SIGN_IN_ACCOUNT_TYPES.has(provider);
   const reachable =
-    !(config.disabledProviderConfigIds?.().has(providerConfigId) ?? false) &&
+    !(access.disabledProviderConfigIds?.().has(providerConfigId) ?? false) &&
     (!isKey ||
-      config
+      access
         .getAIProviderConfigs()
         .some(
           (each) => each.id === providerConfigId || each.type === provider,
@@ -512,8 +533,8 @@ export async function storedDefaultModelURI(): Promise<
   if (reachable) {
     return chosen;
   }
-  const { models } = await fetchModels(config);
-  const lastRead = config.accountState?.lastRead();
+  const { models } = await fetchModels(access);
+  const lastRead = access.accountState?.lastRead();
   const runnable =
     lastRead !== undefined && holdsBackModels(lastRead)
       ? models.filter((model) => !isInstrumentModel(model.uri))

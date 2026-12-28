@@ -8,7 +8,8 @@ import { publisher } from "../../rpc/publisher";
 import { newDeviceId } from "../records/device-id";
 import { writeDeviceFile } from "../records/device-file";
 import { readDeviceModels } from "../records/device-models-file";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "./model-access";
 
 const kept = vi.hoisted(() => ({
   defaultURI: undefined as string | undefined,
@@ -70,15 +71,15 @@ const model = (canonicalId: string) =>
 let devicesDir: string;
 const file = () => path.join(devicesDir, HERE, "models.json");
 
+const access: ModelAccess = {
+  ...NO_MODELS,
+  getAIProviderConfigs: () =>
+    [{ cacheIdentifier: "key-a", id: "key-a" }] as never,
+  modelCache: { read: () => kept.models as never, write: () => undefined },
+};
+
 beforeEach(() => {
   devicesDir = fs.mkdtempSync(path.join(os.tmpdir(), "device-models-"));
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    getAIProviderConfigs: () =>
-      [{ cacheIdentifier: "key-a", id: "key-a" }] as never,
-    modelCache: { read: () => kept.models as never, write: () => undefined },
-    modelRoutes: undefined,
-  });
   kept.defaultReads = 0;
   kept.writes = 0;
   kept.defaultURI = uriOf("sonnet");
@@ -101,7 +102,7 @@ describe("this computer's models.json", () => {
     await describeComputer(HERE, "Studio");
     await describeComputer(THERE, "Laptop");
 
-    startDeviceModels({ deviceId: HERE, devicesDir, settleMs: 0 });
+    startDeviceModels(access, { deviceId: HERE, devicesDir, settleMs: 0 });
 
     await vi.waitFor(() => {
       expect(fs.existsSync(file())).toBe(true);
@@ -145,7 +146,7 @@ describe("this computer's models.json", () => {
   it("writes nothing while this computer is alone in the workspace", async () => {
     await describeComputer(HERE, "Studio");
 
-    startDeviceModels({ deviceId: HERE, devicesDir, settleMs: 0 });
+    startDeviceModels(access, { deviceId: HERE, devicesDir, settleMs: 0 });
     listWritten();
     // oxlint-disable-next-line studio/no-real-wait -- a change heard while alone queues nothing to wait for; with settleMs 0 a wrong write lands within this, and a slow machine can only let a break pass, never fail a correct build
     await new Promise((resolve) => setTimeout(resolve, 50));

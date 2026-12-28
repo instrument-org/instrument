@@ -207,14 +207,14 @@ export async function startInHost(): Promise<void> {
     }),
   });
   setHostContext(started);
-  startMovingDefaultModel({ setupAsks, state: mainState });
-  void setFirstMediaModels();
+  const { apps, models } = started.services;
+  startMovingDefaultModel(models, { setupAsks, state: mainState });
+  void setFirstMediaModels(models);
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
-  const { apps } = started.services;
   void forgetThenPublish(apps);
   startAppSignInChecks(apps);
-  startDeviceModels({
+  startDeviceModels(models, {
     deviceId: thisDevice(),
     devicesDir: runningDevicesFolder().devicesDir,
   });

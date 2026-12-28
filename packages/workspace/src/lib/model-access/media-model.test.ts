@@ -17,7 +17,6 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { recordAction } from "../actions/log";
 import { loadModelPicks, modelPicks } from "../settings/model-picks";
 import { closeHeldStores } from "../synced-store/held-stores";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import {
   effectiveMediaModelURI,
@@ -25,6 +24,9 @@ import {
   mediaModelURIForUse,
   saveMediaModelAsPerson,
 } from "./media-model";
+import { usePlaces } from "../../test/helpers/use-places";
+import { NO_MODELS } from "../../test/helpers/no-models";
+import { type ModelAccess } from "./model-access";
 
 vi.mock(import("../actions/log"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -51,9 +53,13 @@ const grokImage = (id: string) =>
     `x-ai/grok-imagine-image-2.0?provider=grok-account&providerConfigId=${id}`,
   );
 
-const previous = getWorkspaceConfig();
 const root = withTempDir("media-model");
 let connected: AIGatewayProviderConfig.Type[] = [];
+const access: ModelAccess = {
+  ...NO_MODELS,
+  getAIProviderConfigs: () => connected,
+};
+
 /** The image model `agent-state.json` has. */
 const agentState = () =>
   path.join(
@@ -68,35 +74,34 @@ beforeEach(async () => {
   vi.mocked(recordAction).mockClear();
   connected = [];
   const at = (name: string) => path.join(root.path, name);
-  setWorkspaceConfig({
-    ...previous,
-    getAIProviderConfigs: () => connected,
+  usePlaces({
     rootDir: WorkspaceDirSchema.parse(at("workspace")),
     userDataDir: AbsolutePathSchema.parse(at("user-data")),
     workspaceMachineDir: AbsolutePathSchema.parse(at("machine")),
   });
-  await loadModelPicks(getWorkspaceConfig());
+  await loadModelPicks(workspacePlaces());
 });
 
 afterEach(async () => {
   modelPicks().stop();
   await closeHeldStores();
-  setWorkspaceConfig(previous);
 });
 
 describe("the image model an image is made with, with none set", () => {
   it("is the app's first pick, set once as the app's change", async () => {
     connected = [OURS, GROK_A];
     // Shown before it is needed, and not set for that.
-    expect(await effectiveMediaModelURI(KIND)).toBe(grokImage("grok-a"));
+    expect(await effectiveMediaModelURI(access, KIND)).toBe(
+      grokImage("grok-a"),
+    );
     expect(modelPicks().inUse(KIND)).toBeUndefined();
 
     const [first, second] = await Promise.all([
-      mediaModelURIForUse(KIND),
-      mediaModelURIForUse(KIND),
+      mediaModelURIForUse(access, KIND),
+      mediaModelURIForUse(access, KIND),
     ]);
     connected = [OURS];
-    expect([first, second, await mediaModelURIForUse(KIND)]).toEqual(
+    expect([first, second, await mediaModelURIForUse(access, KIND)]).toEqual(
       Array.from({ length: 3 }, () => grokImage("grok-a")),
     );
     expect(kept()).toEqual({ app: { model: grokImage("grok-a") } });
@@ -111,10 +116,10 @@ describe("the image model an image is made with, with none set", () => {
   it("is used without being set while what this computer keeps can't be read", async () => {
     fs.mkdirSync(path.dirname(agentState()), { recursive: true });
     fs.writeFileSync(agentState(), "{");
-    await loadModelPicks(getWorkspaceConfig());
+    await loadModelPicks(workspacePlaces());
     const reports = spyOnReports();
     connected = [GROK_A];
-    expect(await mediaModelURIForUse(KIND)).toBe(grokImage("grok-a"));
+    expect(await mediaModelURIForUse(access, KIND)).toBe(grokImage("grok-a"));
     expect(fs.readFileSync(agentState(), "utf8")).toBe("{");
     // `settle` says so, rather than each image.
     expect(reports).not.toHaveBeenCalled();
@@ -125,7 +130,7 @@ describe("the image model an image is made with, with none set", () => {
     // A file where this computer's folder goes, so nothing is written there.
     fs.writeFileSync(workspacePlaces().workspaceMachineDir, "");
     connected = [GROK_A];
-    expect(await mediaModelURIForUse(KIND)).toBe(grokImage("grok-a"));
+    expect(await mediaModelURIForUse(access, KIND)).toBe(grokImage("grok-a"));
     expect(reports).toHaveBeenCalledTimes(1);
     expect(recordAction).not.toHaveBeenCalled();
   });
@@ -156,7 +161,7 @@ describe("removing a connection", () => {
     {
       set: () => {
         connected = [GROK_A];
-        return mediaModelURIForUse(KIND);
+        return mediaModelURIForUse(access, KIND);
       },
       whose: "the app",
     },
@@ -166,7 +171,7 @@ describe("removing a connection", () => {
       await set();
       connected = [OURS, GROK_B];
       const { said, stop } = resets();
-      await forgetMediaModelsOf(GROK_A);
+      await forgetMediaModelsOf(access, GROK_A);
       stop();
 
       expect(said.mock.calls).toEqual([
@@ -181,7 +186,7 @@ describe("removing a connection", () => {
           },
         ],
       ]);
-      const picks = await loadModelPicks(getWorkspaceConfig());
+      const picks = await loadModelPicks(workspacePlaces());
       await picks.settle();
       expect(picks.inUse(KIND)).toBeUndefined();
     },
@@ -190,7 +195,7 @@ describe("removing a connection", () => {
   it("keeps a model on another connection", async () => {
     await saveMediaModelAsPerson(KIND, grokImage("grok-b"));
     const { said, stop } = resets();
-    await forgetMediaModelsOf(GROK_A);
+    await forgetMediaModelsOf(access, GROK_A);
     stop();
     expect(modelPicks().inUse(KIND)?.model).toBe(grokImage("grok-b"));
     expect(said).not.toHaveBeenCalled();
@@ -201,7 +206,7 @@ describe("removing a connection", () => {
     const reports = spyOnReports();
     vi.spyOn(modelPicks(), "forget").mockRejectedValue(new Error("no space"));
     const { said, stop } = resets();
-    await forgetMediaModelsOf(GROK_A);
+    await forgetMediaModelsOf(access, GROK_A);
     stop();
     expect(reports).toHaveBeenCalledTimes(1);
     expect(said).not.toHaveBeenCalled();

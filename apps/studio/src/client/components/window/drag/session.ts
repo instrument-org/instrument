@@ -175,14 +175,17 @@ export function setLander(next: Lander | undefined) {
 
 /**
  * A drag that main carries past the window's edges as well, a tab's, a
- * split's side's or a whole group's: told of every move, and asked at the release whether what
- * is held went to another window or a window of its own.
+ * split's side's, a whole group's or a link's: told of every move, and asked
+ * at the release whether what is held went to another window or a window of
+ * its own.
  */
 export interface Carry {
   cancel: () => void;
+  /** Whether another window draws what is held, for a link, which this one draws at its edge until then; none for what main draws anywhere off the window. */
+  isDrawnElsewhere?: () => boolean;
   /** The window goes with the pointer, as a window's only tab takes it: nothing in it can take what is held. */
   followsPointer: boolean;
-  move: (event: PointerEvent, isOff: boolean) => void;
+  move: (event: PointerEvent, isPast: boolean) => void;
   /** Let go past the window, or with the window following: main says whether it went (`gone`) or stays. */
   release: (event: PointerEvent) => Promise<"gone" | "stays">;
 }
@@ -253,25 +256,19 @@ function publish(drag: Drag | undefined) {
 /** How long a drag whose pointer moved with no button down waits for the release before it ends with nothing landing. */
 const RELEASE_WAIT_MS = 100;
 
-/** Letting go in a window of its own. */
-const WINDOW_LANDING: Landing = { kind: "window" };
-
 /**
  * Where what is held lands let go where nothing takes it, in the window or
- * past its edge: a place of Favorites out of Favorites, as Finder's sidebar lets
- * go of one; past the edge, any other link in a window of its own. Any
- * other place, and anything over nothing in the window, lands nowhere.
+ * past its edge: a place of Favorites out of Favorites, as Finder's sidebar
+ * lets go of one, which only the window it was pressed in does. Anything
+ * else lands nowhere.
  */
-function landingOverNothing(held: Held, isPast: boolean): Landing | undefined {
-  if (held.kind !== "link") {
-    return undefined;
-  }
-  if (held.place) {
-    return held.place.favorites
-      ? { kind: "unfavorite", path: held.place.path }
-      : undefined;
-  }
-  return isPast ? WINDOW_LANDING : undefined;
+function landingOverNothing({
+  held,
+  input,
+}: Pick<Drag, "held" | "input">): Landing | undefined {
+  return held.kind === "link" && held.place?.favorites && input === "pointer"
+    ? { kind: "unfavorite", path: held.place.path }
+    : undefined;
 }
 
 /** Every target under a point for what is held, the innermost first. */
@@ -361,22 +358,35 @@ export function steadyAt(
   return pick;
 }
 
-/** Measures the session where the pointer is now, and shows what it found. */
-function evaluate(current: Session) {
-  current.steadyAsked.clear();
-  const { drag } = current;
-  const isPast =
+/** Whether a drag the pointer holds is past every edge of the window. */
+function isPastWindow({ drag }: Session) {
+  return (
     drag.input === "pointer" &&
     isOffWindow(dragPoint, {
       height: window.innerHeight,
       width: window.innerWidth,
-    });
-  // Past the window main carries a tab, a side or a group, and the window draws
-  // nothing of it; a link stays drawn at the window's edge, and letting go
-  // there opens it in a window of its own.
+    })
+  );
+}
+
+/** Whether main has what is held, which it does past the window or with the window following the pointer. */
+function isCarried(current: Session) {
+  return (
+    current.carry !== undefined &&
+    (current.carry.followsPointer || isPastWindow(current))
+  );
+}
+
+/** Measures the session where the pointer is now, and shows what it found. */
+function evaluate(current: Session) {
+  current.steadyAsked.clear();
+  const { drag } = current;
+  const isPast = isPastWindow(current);
+  // Past the window main carries a tab, a side or a group, and the window
+  // draws nothing of it; a link stays drawn at the window's edge until
+  // another window draws it.
   const isOff =
-    current.carry?.followsPointer === true ||
-    (isPast && current.carry !== undefined);
+    isCarried(current) && (current.carry?.isDrawnElsewhere?.() ?? true);
   const measured: ReturnType<typeof measure> =
     isOff || isPast ? {} : measure(dragPoint, drag);
   const { by, refused } = measured;
@@ -386,8 +396,7 @@ function evaluate(current: Session) {
     measured.native !== true &&
     refused !== true;
   const landing =
-    measured.landing ??
-    (isOverNothing ? landingOverNothing(drag.held, isPast) : undefined);
+    measured.landing ?? (isOverNothing ? landingOverNothing(drag) : undefined);
   for (const key of current.steady.keys()) {
     if (!current.steadyAsked.has(key)) {
       current.steady.delete(key);
@@ -671,7 +680,7 @@ function startPointerDrag(
     dragPoint.x = move.clientX;
     dragPoint.y = move.clientY;
     evaluate(current);
-    current.carry?.move(move, current.drag.isOff);
+    current.carry?.move(move, isCarried(current));
   };
   const onUp = (up: PointerEvent) => {
     if (!up.isPrimary || session !== current) {
@@ -797,27 +806,36 @@ function cancel(current: Session) {
   end(current, { isCanceled: true });
 }
 
+/** Lands what is held where it stands: by the target it is in, where that lands what it takes itself, and else by the window's lander. */
+function landHeld({ drag, landedBy }: Session) {
+  const { held, isRefused, landing } = drag;
+  if (landing && landedBy?.land) {
+    landedBy.land(held, landing);
+  } else if (isRefused !== true) {
+    lander?.(held, landing);
+  }
+}
+
 /** Let go: main says where something carried past the window went, and anything else lands where it is. */
 async function release(current: Session, event: PointerEvent) {
   evaluate(current);
   if (session !== current) {
     return;
   }
-  const { carry, drag } = current;
+  const { carry } = current;
   current.stop();
-  if (carry && (drag.isOff || carry.followsPointer)) {
+  if (carry && isCarried(current)) {
     // What the window drew for the drag stays until main has said.
-    await carry.release(event).catch(() => "stays" as const);
+    const went = await carry.release(event).catch(() => "stays" as const);
+    // A row of Favorites that went nowhere leaves Favorites, as shown.
+    if (went === "stays" && session === current) {
+      landHeld(current);
+    }
     end(current);
     return;
   }
   carry?.cancel();
-  const land = drag.landing ? current.landedBy?.land : undefined;
-  if (land && drag.landing) {
-    land(drag.held, drag.landing);
-  } else if (drag.isRefused !== true) {
-    lander?.(drag.held, drag.landing);
-  }
+  landHeld(current);
   end(current);
   // What landed may have moved the keyboard to another side or group, and
   // the press left the caret where it was, or on nothing.
@@ -825,9 +843,9 @@ async function release(current: Session, event: PointerEvent) {
 }
 
 /**
- * Another window's tab, or whole group, held over this one by main, which
- * says where the pointer is: measured here as any drag is, and answered with
- * where it lands. None once main says it has gone.
+ * Another window's tab, whole group or link, held over this one by main,
+ * which says where the pointer is: measured here as any drag is, and
+ * answered with where it lands. None once main says it has gone.
  */
 export function followRemote(
   next: undefined | { grab: Point; held: Held; point: Point },
@@ -835,7 +853,7 @@ export function followRemote(
 ): Landing | undefined {
   if (!next) {
     if (session?.drag.input === "remote") {
-      end(session);
+      end(session, { isCanceled: true });
     }
     return undefined;
   }
@@ -849,6 +867,15 @@ export function followRemote(
   current.onLanding = onLanding;
   evaluate(current);
   return current.drag.landing;
+}
+
+/** Lands what another window holds over this one where it stands, let go there, and ends the drag. */
+export function landRemote() {
+  if (session?.drag.input === "remote") {
+    const current = session;
+    landHeld(current);
+    end(current);
+  }
 }
 
 /**
@@ -944,10 +971,14 @@ export function releaseNative(
     : undefined;
 }
 
-/** Ends a drag that came from elsewhere, the system's or another window's, with nothing landing. */
+/**
+ * Ends a drag that came from elsewhere, landing nothing itself: the system's
+ * has left the window or been called off, and another window's was let go
+ * where main has this one take it (`receive`).
+ */
 export function endFromElsewhere(input: "native" | "remote") {
   if (session?.drag.input === input) {
-    end(session);
+    end(session, { isCanceled: input === "native" });
   }
 }
 

@@ -171,9 +171,8 @@ function DropLine({ line }: { line: Rect }) {
 /**
  * What goes with the pointer: a tab, files or a link as a raised chip;
  * a whole group as its row, keeping to the sidebar's list until it is
- * pulled free; a whole group pulled free, where letting go makes a
- * window of its own, as a picture of that window; and a well as its head,
- * folded, which keeps to the list throughout. Under it, what letting
+ * pulled free; and a well as its head, folded, which keeps to the list
+ * throughout. Under it, what letting
  * go does (`outcomeOf`), alone under the system's own picture of a drag.
  */
 function AtPointer({
@@ -216,7 +215,6 @@ function AtPointer({
   const isOwnLink = drag.input === "native" && ownLinkInAir() !== undefined;
   const isNative = drag.input === "native" && !isOwnLink;
   const isDocked = isGroup && landing?.kind === "sidebar";
-  const isWindow = landing?.kind === "window";
   // Over a strip or the list that stands still, it rides below the pointer,
   // so the tabs or rows under the pointer and the line between them stay in
   // sight.
@@ -234,14 +232,12 @@ function AtPointer({
       return;
     }
     // Between keeping to the list and riding free it glides rather than jumps.
-    const now = isDocked
-      ? "docked"
-      : isWindow
-        ? "window"
-        : isBelow && !isNative
-          ? "below"
-          : "free";
-    if (mode.current !== undefined && mode.current !== now) {
+    const now = isDocked ? "docked" : isBelow && !isNative ? "below" : "free";
+    if (
+      mode.current !== undefined &&
+      mode.current !== now &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       element.style.transition = `left ${PULL_FREE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1), top ${PULL_FREE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
       window.clearTimeout(gliding.current);
       gliding.current = window.setTimeout(() => {
@@ -276,8 +272,9 @@ function AtPointer({
               x: Math.min(drag.grab.x, CHIP_GRAB_PX.x),
               y: Math.min(drag.grab.y, CHIP_GRAB_PX.y),
             };
-    element.style.width =
-      isGroup && !isWindow ? `${list ? list.width - 16 : ROW_WIDTH_PX}px` : "";
+    element.style.width = isGroup
+      ? `${list ? list.width - 16 : ROW_WIDTH_PX}px`
+      : "";
     keepInWindow(element, {
       left: dragPoint.x - grab.x,
       pointer: dragPoint.x,
@@ -296,6 +293,8 @@ function AtPointer({
       const entry = entries.find((each) => each.group === group);
       return entry?.kind === "tabs" ? undefined : entry?.title || undefined;
     },
+    // The pointer is the other window's to show.
+    isPointerElsewhere: drag.input === "remote",
     tabCount:
       held.kind === "group"
         ? layoutOf(held.group).sides.reduce(
@@ -327,17 +326,6 @@ function AtPointer({
     const entry = entries.find((each) => each.group === held.group);
     if (!entry) {
       return null;
-    }
-    if (isWindow) {
-      return (
-        <Riding line={line} riderRef={ref}>
-          <WindowPicture
-            chatTitles={chatTitles}
-            group={held.group}
-            half={held.half}
-          />
-        </Riding>
-      );
     }
     return (
       <Riding
@@ -433,62 +421,6 @@ function Riding({
           {line}
         </span>
       )}
-    </div>
-  );
-}
-
-/**
- * A whole group pulled free of the sidebar where letting go makes a window
- * of its own, drawn as that window: a small sidebar beside the group's tab
- * up, its page under it.
- */
-function WindowPicture({
-  chatTitles,
-  group,
-  half,
-}: {
-  chatTitles: Map<ChatId, string>;
-  group: string;
-  /** The half of its row it was pressed by, whose tab up the picture shows. */
-  half: 0 | 1 | undefined;
-}) {
-  const { layoutOf } = useWindowTabs();
-  const appsBySlug = useAppsBySlug();
-  const titleOf = useTabTitle(chatTitles);
-  const layout = layoutOf(group);
-  const side = layout.sides[half ?? layout.focused];
-  const up = side?.tabs.find((tab) => tab.id === side.up);
-  return (
-    <div
-      className="flex h-28 w-44 animate-in gap-1 overflow-hidden rounded-[10px] bg-ground p-1 shadow-[0_16px_40px_rgb(0_0_0/0.28)] ring-1 ring-black/15 duration-150 fade-in-0 zoom-in-90 dark:ring-white/10"
-      data-held-window=""
-    >
-      <div className="flex w-9 shrink-0 flex-col gap-1 px-0.5 pt-3">
-        <span className="h-2.5 rounded-[3px] bg-card shadow-xs ring-1 ring-black/[0.04]" />
-        <span className="h-1.5 w-4/5 rounded-full bg-foreground/10" />
-        <span className="h-1.5 w-3/5 rounded-full bg-foreground/10" />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-md bg-card ring-1 ring-black/[0.05]">
-        <div className="flex h-5 shrink-0 items-center gap-1 border-b border-foreground/[0.06] px-1.5 text-[9.5px] font-medium text-foreground/80">
-          {up && (
-            <>
-              <span className="grid size-3 shrink-0 place-items-center [&_svg]:size-3 [&>*]:size-3">
-                <TabMark
-                  appsBySlug={appsBySlug}
-                  chatTitles={chatTitles}
-                  tab={up}
-                />
-              </span>
-              <span className="min-w-0 truncate">{titleOf(up)}</span>
-            </>
-          )}
-        </div>
-        <div className="flex flex-col gap-1 p-2">
-          <span className="h-1.5 w-11/12 rounded-full bg-foreground/[0.08]" />
-          <span className="h-1.5 w-4/5 rounded-full bg-foreground/[0.08]" />
-          <span className="h-1.5 w-2/3 rounded-full bg-foreground/[0.08]" />
-        </div>
-      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { type TabCarryView, type TabId } from "@/shared/tabs";
 import { atom, getDefaultStore } from "jotai";
 import { useEffect } from "react";
+import { landRemote } from "./drag/session";
 import { leftInList } from "./tab-strip-layout";
 
 /**
@@ -9,12 +10,16 @@ import { leftInList } from "./tab-strip-layout";
  * strip is only drawn here until it is let go, which is what makes taking it away
  * again cost nothing.
  */
-export const tabCarryViewAtom = atom<TabCarryView>({ kind: "row" });
+export const tabCarryViewAtom = atom<Exclude<TabCarryView, { kind: "letGo" }>>({
+  kind: "row",
+});
 
 /** Where the tab held over this window's strip stands along it. */
 const tabCarryIndexAtom = atom<number | undefined>(undefined);
 
-export function showTabCarryView(view: TabCarryView) {
+export function showTabCarryView(
+  view: Exclude<TabCarryView, { kind: "letGo" }>,
+) {
   const store = getDefaultStore();
   store.set(tabCarryViewAtom, view);
   if (view.kind !== "incoming") {
@@ -28,7 +33,12 @@ async function followTabCarry(signal: AbortSignal) {
       signal,
     });
     for await (const view of views) {
-      showTabCarryView(view);
+      // Landed as it is heard, before what comes next takes away what is held.
+      if (view.kind === "letGo") {
+        landRemote();
+      } else {
+        showTabCarryView(view);
+      }
     }
   } catch {
     // The window closing ends the stream.

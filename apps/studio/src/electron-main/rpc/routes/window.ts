@@ -45,7 +45,7 @@ import {
   tabCarryViewOf,
 } from "@/electron-main/windows/tab-carry";
 import {
-  GroupTabLandingSchema,
+  HeldLandingSchema,
   TabMoveDestinationSchema,
   TabSchema,
   TabStandingSchema,
@@ -474,9 +474,7 @@ const startTabCarry = base
 
 const noteTabCarry = base
   .input(PointSchema.extend({ isOffRow: z.boolean() }))
-  .handler(({ input }) => {
-    noteCarry(input);
-  });
+  .handler(({ input }) => noteCarry(input));
 
 /** Where the tab stands in the strip it is held over, from the window showing it. */
 const placeTabCarry = base
@@ -526,7 +524,7 @@ const pressMenuBar = base
 
 /** Where a tab group's tab held over this window lands here, from the window: none where it lands nowhere. */
 const placeGroupTabCarry = base
-  .input(z.object({ landing: GroupTabLandingSchema.nullable() }))
+  .input(z.object({ landing: HeldLandingSchema.nullable() }))
   .handler(({ context, input }) => {
     placeGroupCarry(context.webContentsId, input.landing ?? undefined);
   });

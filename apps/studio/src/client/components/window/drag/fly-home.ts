@@ -1,6 +1,6 @@
 import { getDefaultStore } from "jotai";
 
-import { LIST_GAP_PX, roomSnapsAtom } from "../sidebar-drop";
+import { filledRoomAtom, LIST_GAP_PX, roomSnapsAtom } from "../sidebar-drop";
 import { holds, type Rect } from "./landing";
 import { HELD_LOOK } from "./tone";
 import { type Drag } from "./session";
@@ -12,6 +12,8 @@ const FLY_MS = 200;
 const FADE_MS = 90;
 /** How long it takes to grow into the side it makes, in ms, as a split's side let go does (`SidePicture`). */
 const GROW_MS = 180;
+/** How long the row of a group made where something was let go has to come up in the sidebar's list, in ms. */
+const ROW_LIMIT_MS = 200;
 /** The tilt a row is held at (`Riding`), in degrees, which it loses on the way. */
 const HELD_TILT = 1;
 
@@ -29,7 +31,8 @@ export function landNow() {
  * before the drag layer stops drawing it: a sidebar row or a project's well
  * into the room it was let go in, or back to its place where nothing took
  * it, a tab's chip back to its tab, and a bookmark's, a folder's or any
- * other link's back to what was pressed for it. What makes a side of its own
+ * other link's back to what was pressed for it; and a chip let go between the
+ * list's rows into the row of the group made there. What makes a side of its own
  * grows into the place standing open for it (`growInto`). A drop that opened
  * or moved it anywhere else draws it there at once.
  */
@@ -48,11 +51,16 @@ export function flyHome(drag: Drag, isCanceled: boolean) {
   }
   const isChip =
     held.kind === "tab" || held.kind === "link" || held.kind === "folder";
-  if (
-    drag.input !== "pointer" ||
-    (!isRow && !isChip) ||
-    !(staysPut || (isRow && landing.kind === "sidebar"))
-  ) {
+  const goesHome =
+    drag.input === "pointer" &&
+    (isRow || isChip) &&
+    (staysPut || (isRow && landing.kind === "sidebar"));
+  const makesRow =
+    !staysPut &&
+    !isRow &&
+    landing.kind === "sidebar" &&
+    landing.drop.kind === "between";
+  if (!goesHome && !makesRow) {
     return;
   }
   const settleRows = isRow && staysPut ? followRows() : undefined;
@@ -71,8 +79,6 @@ export function flyHome(drag: Drag, isCanceled: boolean) {
     return;
   }
   const { drawn, from } = rider;
-  // A window's picture shrinks and fades into the row it is of.
-  const isWindow = drawn.dataset.heldWindow !== undefined;
   const isTilted = drawn.dataset.heldRow !== undefined;
   const picture = pictureOf(drawn);
   const layer = layerOf(picture);
@@ -110,15 +116,25 @@ export function flyHome(drag: Drag, isCanceled: boolean) {
   };
   land = finish;
 
+  const calledAt = performance.now();
   let startedAt: number | undefined;
   const step = (now: number) => {
+    // Read on every frame, since its place moves too: the list closes its
+    // room, and a strip opens again where the tab was.
+    const home = makesRow ? madeRowFor(from) : homeOf(held, drag, from);
+    if (
+      makesRow &&
+      !home &&
+      startedAt === undefined &&
+      now - calledAt < ROW_LIMIT_MS
+    ) {
+      frame = requestAnimationFrame(step);
+      return;
+    }
     if (startedAt === undefined) {
       startedAt = now;
       settleRows?.();
     }
-    // Read on every frame, since its place moves too: the list closes its
-    // room, and a strip opens again where the tab was.
-    const home = homeOf(held, drag, from);
     if (!home) {
       finish();
       return;
@@ -131,16 +147,10 @@ export function flyHome(drag: Drag, isCanceled: boolean) {
       left: between(from.left, home.rect.left),
       top: between(from.top, home.rect.top),
     });
-    if (isWindow) {
-      const scale = between(1, home.rect.height / from.height);
-      picture.style.transform = `scale(${scale})`;
-      picture.style.opacity = String(1 - done);
-    } else {
-      // Late, since a strip opens again from nothing where the tab was.
-      const width = home.element ? home.rect.width : from.width;
-      picture.style.width = `${from.width + (width - from.width) * t ** 3}px`;
-      picture.style.rotate = `${isTilted ? HELD_TILT * (1 - done) : 0}deg`;
-    }
+    // Late, since a strip opens again from nothing where the tab was.
+    const width = home.element ? home.rect.width : from.width;
+    picture.style.width = `${from.width + (width - from.width) * t ** 3}px`;
+    picture.style.rotate = `${isTilted ? HELD_TILT * (1 - done) : 0}deg`;
     if (t < 1) {
       frame = requestAnimationFrame(step);
       return;
@@ -150,10 +160,10 @@ export function flyHome(drag: Drag, isCanceled: boolean) {
     if (held.kind === "well") {
       home.element?.animate([{ opacity: 0 }, { opacity: 1 }], FADE_MS);
     }
-    const fade = picture.animate(
-      [{ opacity: isWindow ? 0 : 1 }, { opacity: 0 }],
-      { duration: FADE_MS, fill: "forwards" },
-    );
+    const fade = picture.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: FADE_MS,
+      fill: "forwards",
+    });
     fade.addEventListener("finish", finish, { once: true });
   };
   frame = requestAnimationFrame(step);
@@ -162,7 +172,7 @@ export function flyHome(drag: Drag, isCanceled: boolean) {
 /** What rides at the pointer, as the drag layer draws it, and where; nothing under the system's own picture of a drag. */
 function riderNow(): undefined | { drawn: HTMLElement; from: Rect } {
   const drawn = document.querySelector<HTMLElement>(
-    "[data-drag-layer] :is([data-held-row], [data-held-chip], [data-held-window])",
+    "[data-drag-layer] :is([data-held-row], [data-held-chip])",
   );
   const rider = drawn?.closest("[data-held]")?.getBoundingClientRect();
   return drawn && rider
@@ -311,25 +321,46 @@ function homeOf(
       }
     );
   }
-  const id =
-    held.kind === "group"
-      ? held.group
-      : held.kind === "well"
-        ? held.project
-        : undefined;
-  const list = document.querySelector("[data-group-list]");
-  if (id === undefined || !list) {
-    return undefined;
+  if (held.kind === "group") {
+    return listed(`[data-group-row="${CSS.escape(held.group)}"]`);
   }
-  const named = CSS.escape(id);
-  const element = list.querySelector<HTMLElement>(
-    held.kind === "group"
-      ? `[data-group-row="${named}"]`
-      : `:is([data-well="${named}"], [data-unpinned-well="${named}"])`,
+  if (held.kind === "well") {
+    const named = CSS.escape(held.project);
+    return listed(
+      `:is([data-well="${named}"], [data-unpinned-well="${named}"])`,
+    );
+  }
+  return undefined;
+}
+
+/** Where the row of the group that has just filled a room stands (`fillRoom`), for a chip `height` tall, level with its middle; nothing until the list shows it. */
+function madeRowFor({ height }: Pick<Rect, "height">) {
+  const group = getDefaultStore().get(filledRoomAtom);
+  const row =
+    group === undefined
+      ? undefined
+      : listed(`[data-group-row="${CSS.escape(group)}"]`);
+  return (
+    row && {
+      element: row.element,
+      rect: {
+        height: row.rect.height,
+        left: row.rect.left,
+        top: row.rect.top + (row.rect.height - height) / 2,
+        width: row.rect.width,
+      },
+    }
   );
+}
+
+/** What the sidebar's list has by a selector, and where it stands; nothing where it does not show. */
+function listed(selector: string) {
+  const list = document.querySelector("[data-group-list]");
+  const element = list?.querySelector<HTMLElement>(selector);
   const rect = element?.getBoundingClientRect();
   // Scrolled out of the list, or in a folded well, it shows nowhere.
-  return element &&
+  return list &&
+    element &&
     rect &&
     rect.height > 0 &&
     holds(list.getBoundingClientRect(), {

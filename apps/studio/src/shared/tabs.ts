@@ -109,6 +109,37 @@ export function neighborAt<T>(tabs: readonly T[], at: number): T | undefined {
   return tabs[at + 1] ?? tabs[at - 1];
 }
 
+/**
+ * A link or a folder of the bookmarks bar held by the pointer and carried to
+ * another window, whole, since no record every window shares names it: that
+ * window opens it or keeps it there, and it stays where it was pressed.
+ */
+const CarriedLinkSchema = z.discriminatedUnion("kind", [
+  z.object({
+    bookmark: z.string().optional(),
+    id: z.string(),
+    kind: z.literal("link"),
+    place: z
+      .object({
+        favorites: z.array(z.string()).readonly().optional(),
+        path: z.string(),
+      })
+      .optional(),
+    shortcut: z.literal(true).optional(),
+    title: z.string(),
+    url: z.string(),
+  }),
+  z.object({
+    folder: z.string(),
+    kind: z.literal("folder"),
+    links: z
+      .array(z.object({ id: z.string(), title: z.string(), url: z.string() }))
+      .readonly(),
+    title: z.string(),
+  }),
+]);
+export type CarriedLink = z.output<typeof CarriedLinkSchema>;
+
 /** A tab as another window would take it: the tab, the pages that go with it, and those of the tab that comes up in its place. */
 export const TabStandingSchema = z.object({
   /** Pages drawn inside the tab's screens, which are this window's and go nowhere, but can make it stay with the tab. */
@@ -119,6 +150,8 @@ export const TabStandingSchema = z.object({
    * (`GroupTabLanding`) rather than its strip.
    */
   isGroupTab: z.boolean().optional(),
+  /** What is carried, where it is no tab: it lands as a tab group's tab does, over another window alone. */
+  link: CarriedLinkSchema.optional(),
   neighborPages: z.array(BrowserTargetIdSchema),
   pages: z.array(BrowserTargetIdSchema),
   tab: TabSchema,
@@ -182,7 +215,7 @@ export type SidebarPlace = z.output<typeof SidebarPlaceSchema>;
  * a group of its own, at a place in the sidebar (`at`, the top when none is
  * named), which a window come up for it (`isWindowOfItsOwn`) lists alone.
  */
-export const GroupTabLandingSchema = z.discriminatedUnion("kind", [
+const GroupTabLandingSchema = z.discriminatedUnion("kind", [
   z.object({
     index: z.number().optional(),
     kind: z.literal("tabs"),
@@ -202,12 +235,25 @@ export const GroupTabLandingSchema = z.discriminatedUnion("kind", [
 ]);
 export type GroupTabLanding = z.output<typeof GroupTabLandingSchema>;
 
+/**
+ * Where a window says what is held over it from another lands: where main
+ * passes it on to land, or "here", which that window lands itself as it is
+ * let go (`letGo`), with nothing leaving the window it was pressed in: a tab
+ * kept as a bookmark, or a link.
+ */
+export const HeldLandingSchema = z.discriminatedUnion("kind", [
+  ...GroupTabLandingSchema.options,
+  z.object({ kind: z.literal("here") }),
+]);
+export type HeldLanding = z.output<typeof HeldLandingSchema>;
+
 /** A tab held over a window's strip, which stands among its tabs at the pointer until it is let go. */
 export interface IncomingTab {
   clientX: number;
   /** How far down the window the pointer is, which a tab group's tab lands by. */
   clientY: number;
   kind: "incoming";
+  link?: CarriedLink | undefined;
   pointInTab: number;
   tab: { id: TabId; pathname: string };
 }
@@ -217,10 +263,12 @@ export interface IncomingTab {
  * tabs. A spare window waiting for the release shows its tabs with nobody looking at
  * them. A window being given other tabs out of sight does not animate them, and one
  * coming up in place of a strip showing a tab held over it draws that tab where the
- * strip it replaces has it.
+ * strip it replaces has it. One that said what is held over it lands "here" lands it
+ * once it is let go (`letGo`).
  */
 export type TabCarryView =
   | IncomingTab
   | { kind: "beneath" }
+  | { kind: "letGo" }
   | { held?: IncomingTab; kind: "reshaping" }
   | { kind: "row" };

@@ -612,6 +612,19 @@ function ownDiagnosticsDir() {
 
 // --- clean rooms -------------------------------------------------------
 
+/**
+ * What a new workspace says of its shape, as the app marks one
+ * (`NEW_WORKSPACE_MARKS` in the workspace package's `launch/workspaces.ts`).
+ */
+const NEW_WORKSPACE_MARKS = {
+  chatRecordsConverted: true,
+  chatSettingsConverted: true,
+  formatVersion: 2,
+  layoutVersion: 10,
+  legacyProjectsMigrated: true,
+  settingsVersion: 2,
+};
+
 const CLEAN_ROOMS_ROOT = path.join(WORKSPACE_CACHE_ROOT, "clean-rooms");
 
 // The sign-in stores a clean room can start from, as the app names them in a
@@ -651,30 +664,18 @@ function workspaceMachineDir(userDataDir, workspaceDir) {
   return !existsSync(current) && existsSync(former) ? former : current;
 }
 
-function readIdentity(workspaceDir) {
-  try {
-    return JSON.parse(
-      readFileSync(
-        path.join(workspaceDir, ".instrument", "workspace.json"),
-        "utf8",
-      ),
-    );
-  } catch {
-    return {};
-  }
-}
-
 /**
- * Where a workspace's sign-ins are: in its machine folder from format 1 on,
- * registered or about to be, and in its settings folder before.
+ * Where a workspace's sign-ins are: in its machine folder, registered or
+ * about to be. The one in the application data is `default` either way.
  */
 function keysDirOf(userDataDir, workspaceDir) {
-  if (!(readIdentity(workspaceDir).formatVersion >= 1)) {
-    return path.join(workspaceDir, ".instrument", "settings");
-  }
+  const isDefault =
+    path.resolve(workspaceDir) === path.resolve(userDataDir, "workspace");
   return path.join(
     workspaceMachineDir(userDataDir, workspaceDir) ??
-      unclaimedMachineDir(userDataDir, workspaceDir),
+      (isDefault
+        ? path.join(userDataDir, "machine", "default")
+        : unclaimedMachineDir(userDataDir, workspaceDir)),
     "keys",
   );
 }
@@ -827,13 +828,10 @@ function prepareCleanRoom(name, { keepTabs, purpose, withSignIns }) {
         {
           color: "purple",
           createdBy: { kind: "agent", purpose },
-          // A blank workspace is in the format this build keeps
-          // (WORKSPACE_FORMAT_VERSION in Studio's workspaces.ts), so the
-          // launch moves nothing of the person's out of it. Developer mode,
-          // which the developer strip and `rpc` need, is a dev build's default.
-          formatVersion: 2,
+          // Developer mode, which the developer strip and `rpc` need, is a
+          // dev build's default.
           name: `Clean room: ${name}`,
-          settingsVersion: 1,
+          ...NEW_WORKSPACE_MARKS,
         },
         undefined,
         2,
@@ -1074,12 +1072,11 @@ function prepareScenario(name, { keepTabs }) {
   } else if (placed) {
     // What Continue on setup's first step makes (`placeWorkspace`): a new
     // workspace at the current format in the folder it offers in Documents,
-    // registered as the default and opened next. The versions are
-    // `WORKSPACE_FORMAT_VERSION` and `CURRENT_SETTINGS_VERSION`.
+    // registered as the default and opened next.
     mkdirSync(path.join(workspaceDir, ".instrument"), { recursive: true });
     writeFileSync(
       path.join(workspaceDir, ".instrument", "workspace.json"),
-      `${JSON.stringify({ formatVersion: 2, name: "Default", settingsVersion: 2 })}\n`,
+      `${JSON.stringify({ name: "Default", ...NEW_WORKSPACE_MARKS })}\n`,
     );
     writeFileSync(
       path.join(userDataDir, "workspaces.json"),

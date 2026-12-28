@@ -366,9 +366,14 @@ async function runExec({
   runs.set(id, controller);
   // Sent as each new row appears, so a command that moves to the background
   // reports what it started before it finishes.
-  const commandRuns: CommandRuns = new CommandRuns(() => {
-    post({ id, rows: commandRuns.rows(), type: "ran" });
-  });
+  const reportRuns = () =>
+    post({
+      id,
+      rows: commandRuns.rows(),
+      type: "ran",
+      usedPaths: commandRuns.usedPaths(),
+    });
+  const commandRuns: CommandRuns = new CommandRuns(reportRuns);
   // One config per process on main, so the latest snapshot is the only one.
   setWorkspaceConfig(workerConfig(config));
   // A worker's environment is a copy taken when it started, which is during
@@ -398,10 +403,10 @@ async function runExec({
     const result = await currentExec.run(id, () =>
       stream ? withShellOutputSink((text) => sendChunk(id, text), run) : run(),
     );
-    post({ id, rows: commandRuns.rows(), type: "ran" });
+    reportRuns();
     post({ id, result: toWireResult(result), type: "result" });
   } catch (error) {
-    post({ id, rows: commandRuns.rows(), type: "ran" });
+    reportRuns();
     post({ error: toWireError(error), id, type: "error" });
   } finally {
     runs.delete(id);

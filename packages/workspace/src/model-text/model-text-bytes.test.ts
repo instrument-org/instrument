@@ -52,6 +52,7 @@ import * as pageTakeover from "./notes/page-takeover-model-text";
 import * as permissionAnswer from "./notes/permission-answer-model-text";
 import * as pickedFiles from "./notes/picked-files-model-text";
 import * as project from "./notes/project-model-text";
+import * as repoInstructions from "./notes/repo-instructions-model-text";
 import * as questionAnswer from "./notes/question-answer-model-text";
 import { ChatWrites } from "../lib/chat-writes";
 import { cutOffElsewhereNote } from "./notes/cut-off-elsewhere-model-text";
@@ -260,6 +261,7 @@ const MODULES = {
   permissionAnswer,
   project,
   questionAnswer,
+  repoInstructions,
   setupNews,
   signInProgress,
   signedIn,

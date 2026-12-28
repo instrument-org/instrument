@@ -34,7 +34,11 @@ import {
   walkOp,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
-import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
+import {
+  recordBuiltinAnswered,
+  recordRefusals,
+  recordUsedPath,
+} from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput, wasKilled } from "./exec-shim";
 import {
   curlProgramArgs,
@@ -1061,6 +1065,8 @@ function operandRefusals(
         at,
         message: `${route.name}: ${arg}: Permission denied\n${refusal}`,
       });
+    } else {
+      recordUsedPath(hostPathOf(resolved));
     }
   }
   return refusals;

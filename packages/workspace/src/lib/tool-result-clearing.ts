@@ -227,7 +227,9 @@ function isClearable(
   return !(
     typeof output === "object" &&
     output !== null &&
-    ("browserSkill" in output || "appGuides" in output)
+    ("browserSkill" in output ||
+      "appGuides" in output ||
+      "repoInstructions" in output)
   );
 }
 

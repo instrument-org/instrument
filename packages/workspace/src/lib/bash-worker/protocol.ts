@@ -117,7 +117,7 @@ export type FromWorker =
    * What answered each command so far, whole: sent when a run adds a row,
    * and once more before the exec's result or error.
    */
-  | { id: number; rows: CommandRun[]; type: "ran" }
+  | { id: number; rows: CommandRun[]; type: "ran"; usedPaths: string[] }
   | { id: number; seq: number; text: string; type: "chunk" }
   | {
       /** The exec that started it, whose run on main is told its pid. */

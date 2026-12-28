@@ -6,7 +6,7 @@ import { withoutUnseen } from "@instrument-org/shared";
  * them is named so the rest is a read away.
  */
 
-/** How much of one set of instructions is inlined, the budget a 1.x project had. */
+/** How much of one set of instructions is inlined unless the caller says, the budget a 1.x project had. */
 const INSTRUCTIONS_MAX = 20_000;
 
 /**
@@ -19,6 +19,7 @@ const INSTRUCTIONS_MAX = 20_000;
 export function instructionsInContext({
   file,
   instructions,
+  max = INSTRUCTIONS_MAX,
 }: {
   /**
    * Where the whole of them is, read as "the rest is in …": the file they
@@ -27,15 +28,17 @@ export function instructionsInContext({
    */
   file: string;
   instructions: string | undefined;
+  /** The most characters inlined. */
+  max?: number;
 }): string | undefined {
   const trimmed = withoutUnseen(instructions ?? "").trim();
   if (!trimmed) {
     return undefined;
   }
-  if (trimmed.length <= INSTRUCTIONS_MAX) {
+  if (trimmed.length <= max) {
     return trimmed;
   }
-  const within = trimmed.slice(0, INSTRUCTIONS_MAX);
+  const within = trimmed.slice(0, max);
   const lastBreak = within.lastIndexOf("\n\n");
   const kept = lastBreak > 0 ? within.slice(0, lastBreak) : within.trimEnd();
   return `${kept}\n\n[Cut off here: the rest is in ${file}.]`;

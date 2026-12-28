@@ -115,6 +115,11 @@ import { systemNote } from "../model-text/notes/system-note";
 import { sessionToolFs } from "../lib/tool-fs";
 import { truncateMiddle } from "../lib/truncate-buffer";
 import { RelativePathSchema } from "../schemas/paths";
+import {
+  RepoInstructionsSchema,
+  repoInstructionsToDeliver,
+} from "../lib/repo-instructions";
+import { repoInstructionsNote } from "../model-text/notes/repo-instructions-model-text";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { skillInstructions } from "./load-skill";
@@ -327,6 +332,8 @@ const bashOutputSchema = z.object({
       more: z.number().int(),
     })
     .optional(),
+  /** The instructions of a repository the call worked in, where it is the first to. */
+  repoInstructions: RepoInstructionsSchema.optional(),
   /**
    * What the call's agent-browser commands had to say past their own output,
    * where the call's output does not show it: who else used a tab, a popup a
@@ -802,6 +809,11 @@ const bashCapability = defineCapability({
                 model: model.canonicalId,
               })
             : undefined;
+        const repoInstructions = await repoInstructionsToDeliver({
+          call: { chatId, messageId, model, partId, sessionId },
+          paths: commandRuns.usedPaths(),
+          output: shownOutput,
+        });
         const guidesShown = appGuidesShown(appGuides, outcome.output);
         const jobsEnded = endedJobsOf(sessionId);
         const pageDownloads =
@@ -841,6 +853,7 @@ const bashCapability = defineCapability({
           ...(pageAfter ? { pageAfter } : {}),
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
+          ...(repoInstructions ? { repoInstructions } : {}),
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
           ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
           ...(screenshot ? { screenshot } : {}),
@@ -1031,9 +1044,14 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.tabPlace ? ["", tabPlaceText(output.tabPlace)] : []),
       ...(output.pageAfter ? ["", pageAfterText(output.pageAfter)] : []),
     ];
-    const browserSkillSection = output.browserSkill
-      ? ["", browserSkillText(output.browserSkill)]
-      : [];
+    const instructionsSection = [
+      ...(output.repoInstructions
+        ? [repoInstructionsNote(output.repoInstructions)]
+        : []),
+      ...(output.browserSkill
+        ? ["", browserSkillText(output.browserSkill)]
+        : []),
+    ];
 
     // Say that the command printed nothing rather than leaving a gap where the
     // output would be. Silence otherwise reads as a swallowed result, and the
@@ -1049,7 +1067,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
           "",
           durationLine,
           ...pageAfterSection,
-          ...browserSkillSection,
+          ...instructionsSection,
         ].join("\n"),
       };
     }
@@ -1077,7 +1095,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
         "",
         durationLine,
         ...pageAfterSection,
-        ...browserSkillSection,
+        ...instructionsSection,
       ].join("\n"),
     };
   }

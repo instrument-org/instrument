@@ -25,6 +25,7 @@ import {
 
 import { watchSubprocessTree } from "../subprocess-tree";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
+import { recordUsedPath } from "./command-runs";
 import {
   collectAndForward,
   currentShellOutputSink,
@@ -90,6 +91,9 @@ export function launchWithChannel(
   tokenLine?: Buffer;
 } {
   const { stderrToStdout, ...launchContext } = context;
+  if (context.cwd !== undefined) {
+    recordUsedPath(context.cwd);
+  }
   const handOver = channel?.handOver;
   const programEnv = {
     ...withSystemCertificates(withSystemProxy(env)),

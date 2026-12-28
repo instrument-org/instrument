@@ -16,6 +16,11 @@ import {
 } from "../lib/add-line-numbers";
 import { executeError } from "../lib/execute-error";
 import { isMissing, sessionToolFs } from "../lib/tool-fs";
+import {
+  repoInstructionsForFile,
+  RepoInstructionsSchema,
+} from "../lib/repo-instructions";
+import { repoInstructionsNote } from "../model-text/notes/repo-instructions-model-text";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { TOOL_NAMES } from "./name";
@@ -1130,7 +1135,15 @@ const editFileCapability = defineCapability({
     - The edit fails if \`${INPUT_PARAMS.oldString}\` is not unique in the file. Either provide a larger string with more surrounding context to make it unique, or use \`${INPUT_PARAMS.replaceAll}\` to change every instance. \`${INPUT_PARAMS.replaceAll}\` matches literal text, not symbols, so a rename also hits the name inside comments, strings, and longer identifiers -- check the returned diff.
     - Edits apply one at a time in the order you send them, so several edits to the same file in one response land cleanly.
   `,
-      execute: async ({ input, partId, sessionId, signal, chatId }) => {
+      execute: async ({
+        input,
+        messageId,
+        model,
+        partId,
+        sessionId,
+        signal,
+        chatId,
+      }) => {
         if (input.oldString === input.newString) {
           return executeError("oldString and newString must be different");
         }
@@ -1237,12 +1250,19 @@ const editFileCapability = defineCapability({
           lines,
           modifiedAt,
           replacements,
+          ...(await repoInstructionsForFile(
+            { chatId, messageId, model, partId, sessionId },
+            await files.hostPath(target),
+          )),
         });
       },
       readOnly: false,
       timeoutMs: () => ms("30 seconds"),
       toModelOutput: ({ input, output }) => {
         const { lines, replacements } = output;
+        const note = output.repoInstructions
+          ? `\n${repoInstructionsNote(output.repoInstructions)}`
+          : "";
         // A result stored before the counts were kept reads as it did then.
         if (lines === undefined || replacements === undefined) {
           return {
@@ -1253,7 +1273,7 @@ const editFileCapability = defineCapability({
         if (input.oldString === "") {
           return {
             type: "text",
-            value: `Created file ${output.filePath}, ${lines.end} ${lines.end === 1 ? "line" : "lines"}.`,
+            value: `Created file ${output.filePath}, ${lines.end} ${lines.end === 1 ? "line" : "lines"}.${note}`,
           };
         }
         const range =
@@ -1264,7 +1284,7 @@ const editFileCapability = defineCapability({
               : "no line changed";
         return {
           type: "text",
-          value: `Edited file ${output.filePath}: ${replacements} ${replacements === 1 ? "replacement" : "replacements"}, ${range}.`,
+          value: `Edited file ${output.filePath}: ${replacements} ${replacements === 1 ? "replacement" : "replacements"}, ${range}.${note}`,
         };
       },
       name: "edit_file",
@@ -1277,6 +1297,8 @@ const editFileCapability = defineCapability({
           .optional(),
         modifiedAt: z.number(),
         replacements: z.number().optional(),
+        /** The instructions of the repository the file is in, where this call is the first there. */
+        repoInstructions: RepoInstructionsSchema.optional(),
       }),
     },
   },

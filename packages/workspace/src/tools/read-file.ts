@@ -64,6 +64,11 @@ import {
   sessionToolFs,
   type ToolFs,
 } from "../lib/tool-fs";
+import {
+  repoInstructionsForFile,
+  RepoInstructionsSchema,
+} from "../lib/repo-instructions";
+import { repoInstructionsNote } from "../model-text/notes/repo-instructions-model-text";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { TOOL_NAMES } from "./name";
@@ -615,6 +620,7 @@ async function readOpenedFile({
   model,
   modifiedAt,
   opened,
+  repoInstructions,
   room,
   signal,
   target,
@@ -634,6 +640,8 @@ async function readOpenedFile({
    * file open for reading.
    */
   opened: { bytes: Buffer } | { handle: FileHandle };
+  /** The instructions of the repository the file is in, for a result to carry. */
+  repoInstructions: () => ReturnType<typeof repoInstructionsForFile>;
   /** Tokens a read may take of the chat's room, at most `wanted`. */
   room: (wanted: number) => Promise<number>;
   signal: AbortSignal;
@@ -705,6 +713,8 @@ async function readOpenedFile({
       state: "exists" as const,
       totalLines: page.totalLines,
       truncatedByBytes: page.truncatedByBytes,
+      // An empty file is answered in one line, which has no place for them.
+      ...(page.lines.join("") !== "" && (await repoInstructions())),
     });
   }
 
@@ -935,6 +945,11 @@ const readFileCapability = defineCapability({
                 sessionId,
                 wanted,
               }),
+            repoInstructions: async () =>
+              repoInstructionsForFile(
+                { chatId, messageId, model, partId, sessionId },
+                await files.hostPath(target),
+              ),
             signal,
             target,
           });
@@ -1198,7 +1213,12 @@ const readFileCapability = defineCapability({
 
         return {
           type: "text",
-          value: result + regionNote,
+          value:
+            result +
+            regionNote +
+            (output.repoInstructions
+              ? repoInstructionsNote(output.repoInstructions)
+              : ""),
         };
       },
       name: "read_file",
@@ -1225,6 +1245,9 @@ const readFileCapability = defineCapability({
           // Set when a region aimed at a place came with a file that is not an
           // image, which is read as usual instead.
           regionIgnored: z.literal("not-an-image").optional(),
+          // The instructions of the repository the file is in, where this call
+          // is the first there.
+          repoInstructions: RepoInstructionsSchema.optional(),
           state: z.literal("exists"),
           totalLines: z.number(),
           truncatedByBytes: z.boolean().default(false),

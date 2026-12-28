@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
+import { PAGE_ON_SCREEN } from "@/client/lib/keyboard-place";
 import { renderInBrowser } from "@/tests/render-browser";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -176,4 +177,64 @@ it("gives the keyboard back to where it was before a menu, popover, select or di
   await userEvent.keyboard("{Escape}");
   await settled();
   expect(focusedName()).toBe("Chat menu");
+});
+
+function PageScreen() {
+  const [isEditing, setEditing] = useState(false);
+  return (
+    <>
+      <webview aria-label="Page" tabIndex={0} {...{ [PAGE_ON_SCREEN]: "" }} />
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <button type="button">Project</button>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem
+            onSelect={() => {
+              setEditing(true);
+            }}
+          >
+            Edit…
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      <Dialog onOpenChange={setEditing} open={isEditing}>
+        <DialogContent>
+          <DialogTitle>Edit</DialogTitle>
+          <input aria-label="Name" />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+it("leaves the keyboard in a dialog chosen from a right-click menu opened over a page", async () => {
+  // The window hears no event as a page takes the keyboard, so a dialog's
+  // focus trap can't take it back.
+  const isPage = (target: EventTarget | null) =>
+    target instanceof Element && target.tagName === "WEBVIEW";
+  const muffle = (event: FocusEvent) => {
+    if (isPage(event.target) || isPage(event.relatedTarget)) {
+      event.stopImmediatePropagation();
+    }
+  };
+  window.addEventListener("focusin", muffle, true);
+  window.addEventListener("focusout", muffle, true);
+  try {
+    await renderInBrowser(<PageScreen />);
+    document.querySelector<HTMLElement>("webview")?.focus();
+    expect(focusedName()).toBe("Page");
+    await userEvent.click(page.getByRole("button", { name: "Project" }), {
+      button: "right",
+    });
+    await userEvent.click(page.getByRole("menuitem", { name: "Edit…" }));
+    await settled();
+    expect(focusedName()).toBe("Name");
+    await userEvent.keyboard("{Escape}");
+    await settled();
+    expect(focusedName()).toBe("Page");
+  } finally {
+    window.removeEventListener("focusin", muffle, true);
+    window.removeEventListener("focusout", muffle, true);
+  }
 });

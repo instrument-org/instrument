@@ -54,10 +54,16 @@ export interface RunUnderWay {
   due?: number;
 }
 
+/** A schedule's instructions, as a run's part takes them. */
+function instructionsOf({ instructions }: Schedule) {
+  return instructions === undefined ? {} : { instructions };
+}
+
 /** What a run's turn starts with (the `scheduledRun` part's data). */
 export interface ScheduledRunPart {
   by: "person" | "schedule";
   due?: number;
+  instructions?: string;
   name: string;
   nudge?: number;
   skipped?: number[];
@@ -344,6 +350,7 @@ export function createScheduler(deps: SchedulerDeps) {
         part: {
           by: "schedule",
           due,
+          ...instructionsOf(schedule),
           name: runTitle(schedule.rule, due) ?? schedule.name,
           ...(skipped.length > 0 ? { skipped } : {}),
           timeZone: schedule.rule.timeZone,
@@ -644,6 +651,7 @@ export function createScheduler(deps: SchedulerDeps) {
       }
       return begin(chatId, {
         by: "person",
+        ...instructionsOf(chat.schedule),
         name: chat.schedule.name,
         timeZone: chat.schedule.rule.timeZone,
       });

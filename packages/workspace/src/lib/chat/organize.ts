@@ -142,6 +142,15 @@ async function undoChatChange(
       }
       return setChatProject(chatId, change.before);
     }
+    case "created": {
+      // Put away rather than deleted, so nothing said in it since is lost;
+      // an archived chat runs no schedule.
+      const made = await chatById(services.workspace, chatId);
+      return (
+        made?.archived === false &&
+        (await archiveChatAndTabs(chatId, services)).archived
+      );
+    }
     case "schedule": {
       const read = await chatSchedule(chatId).then(
         (found) => ({ now: found?.schedule ?? null }),

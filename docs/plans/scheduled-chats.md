@@ -94,7 +94,7 @@ More than one computer is still new ground and needs its own review before a sch
 
 ## What the agent is told
 
-- The system prompt's line that nothing of the agent's runs later than a command it left running changes to name scheduled chats, and the agent gets `instrument chats schedule` to set, change, pause and remove its chat's schedule, which draws the step with Undo. It takes the JSCalendar rule and the name, and refuses a rule more often than hourly with no end, or more often than every 5 minutes.
+- The system prompt's line that nothing of the agent's runs later than a command it left running changes to name scheduled chats, and the agent gets `instrument chats schedule` to set, change, pause, skip, run and remove any chat's schedule, which draws the step with Undo, and `instrument chats new --schedule` to make a chat for each job the person asks for ([decision](../decisions/2026-12-28-an-agent-starts-and-schedules-other-chats.md)). It takes the JSCalendar rule, the name and what each run does, and refuses a rule more often than hourly with no end, or more often than every 5 minutes.
 - The shell keeps refusing `cron`, `launchctl` and the rest: a schedule goes through the app, never the computer's own scheduler.
 
 ## Not in phase one

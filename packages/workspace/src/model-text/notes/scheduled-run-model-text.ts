@@ -59,6 +59,7 @@ export function scheduledRunModelNote(
   {
     by,
     due,
+    instructions,
     name,
     nudge,
     skipped = [],
@@ -83,5 +84,5 @@ export function scheduledRunModelNote(
     ? ` ${lateAt(startedAt, due, timeZone)}, most likely because the computer was asleep or ${APP_NAME} was closed.`
     : "";
   const job = isLate ? `${LEAVE_OUT_A_PASSED_JOB} Otherwise do` : "Do";
-  return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.`;
+  return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.${instructions === undefined ? "" : `\n\nWhat each run does, as the schedule has it:\n${instructions}`}`;
 }

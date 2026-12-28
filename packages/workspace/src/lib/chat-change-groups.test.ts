@@ -22,6 +22,26 @@ describe("chatChangesHeading", () => {
     ["two archived", [archived("a"), archived("b")]],
     ["one archived", [archived("a")]],
     [
+      "started, one on a schedule",
+      [
+        {
+          after: true,
+          before: false,
+          chat: chat("a"),
+          field: "created",
+          schedule: "Mondays at 9:00 AM",
+          title: "Grant watch",
+        },
+        {
+          after: true,
+          before: false,
+          chat: chat("b"),
+          field: "created",
+          title: "Fare check",
+        },
+      ],
+    ],
+    [
       "one unarchived",
       [{ after: false, before: true, chat: chat("a"), field: "archived" }],
     ],
@@ -82,6 +102,7 @@ describe("chatChangesHeading", () => {
         "one starred": "Starred a chat",
         "one taken out": "Removed a chat from its project",
         "one unarchived": "Unarchived a chat",
+        "started, one on a schedule": "Started 2 chats",
         "two archived": "Archived 2 chats",
         "two filed": "Moved 2 chats",
         "two marked read": "Marked 2 chats as read",

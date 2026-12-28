@@ -62,6 +62,7 @@ export async function newMessage({
   services,
   sessionId,
   chatId,
+  startedFrom,
   suggestions,
   viewing,
   without,
@@ -105,6 +106,8 @@ export async function newMessage({
   services: WorkspaceServices;
   sessionId: StoreId.Session;
   chatId: ChatId;
+  /** The chat whose agent opens this one with the message; see the started-from-chat part. */
+  startedFrom?: SessionMessageDataPart.StartedFromChatDataPart;
   /** The next messages suggested when it was sent, and the one pressed; see the suggestions part. */
   suggestions?: SessionMessageDataPart.SuggestionsDataPart;
   /** What the sending surface had on screen; see the view-context part. */
@@ -181,6 +184,19 @@ export async function newMessage({
         sessionId,
       },
       type: "data-fromChat",
+    });
+  }
+
+  if (startedFrom) {
+    parts.push({
+      data: startedFrom,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-startedFromChat",
     });
   }
 

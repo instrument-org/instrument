@@ -87,6 +87,7 @@ export namespace SessionMessageDataPart {
     "requestFailure",
     "requestNote",
     "scheduledRun",
+    "startedFromChat",
     "unknown",
     "viewContext",
     "workSummary",
@@ -278,6 +279,9 @@ export namespace SessionMessageDataPart {
     // A run of a scheduled chat: the line that opens the turn in place of a
     // message, saying when it was due or that the person started it.
     scheduledRun: { author: "app", cadence: "event", shown: "always" },
+    // On the message a chat's agent opened another chat with, which chat that
+    // was: the line over the message, and the agent's word that nobody typed it.
+    startedFromChat: { author: "any", cadence: "event", shown: "always" },
     // What the turn's `settings` commands set in the app, with Undo.
     settingChanges: { author: "any", cadence: "event", shown: "always" },
     // What the turn did to the person's skills, apps and memories, from its own
@@ -912,6 +916,16 @@ export namespace SessionMessageDataPart {
       before: ScheduleSchema.nullable(),
       chat: ChatIdSchema,
       field: z.literal("schedule"),
+    }),
+    z.object({
+      after: z.literal(true),
+      before: z.literal(false),
+      chat: ChatIdSchema,
+      /** The chat itself, made by the turn; Undo archives it. */
+      field: z.literal("created"),
+      /** The name of the schedule it was made with. */
+      schedule: z.string().optional(),
+      title: z.string(),
     }),
   ]);
 
@@ -1970,6 +1984,8 @@ export namespace SessionMessageDataPart {
     by: z.enum(["schedule", "person"]),
     /** The run time it was for, in epoch ms; absent for one the person started. */
     due: z.number().optional(),
+    /** What the schedule says each run is to do, as it said then. */
+    instructions: z.string().optional(),
     /** The name it ran under: its date's own title, else the schedule's name. */
     name: z.string(),
     /** Which nudge of a run that stopped this is, from 1; absent on the run itself. */
@@ -1982,6 +1998,22 @@ export namespace SessionMessageDataPart {
 
   export type ScheduledRunDataPart = z.output<
     typeof ScheduledRunDataPartSchema
+  >;
+
+  /**
+   * The chat whose agent started this one with `instrument chats new`, on the
+   * message it wrote to open it.
+   */
+  export const StartedFromChatDataPartSchema = z.object({
+    chat: ChatIdSchema,
+    /** That chat's title when it did. */
+    title: z.string(),
+    /** Set where the message starts no turn: the chat's schedule runs it. */
+    waits: z.literal(true).optional(),
+  });
+
+  export type StartedFromChatDataPart = z.output<
+    typeof StartedFromChatDataPartSchema
   >;
 
   /**
@@ -2824,6 +2856,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.requestFailure]: RequestFailureDataPartSchema,
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,
     [NameSchema.enum.scheduledRun]: ScheduledRunDataPartSchema,
+    [NameSchema.enum.startedFromChat]: StartedFromChatDataPartSchema,
     [NameSchema.enum.contextRollover]: ContextRolloverDataPartSchema,
     [NameSchema.enum.dateChange]: DateChangeDataPartSchema,
     [NameSchema.enum.diskSpace]: DiskSpaceDataPartSchema,

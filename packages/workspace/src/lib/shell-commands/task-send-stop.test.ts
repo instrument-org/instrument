@@ -370,10 +370,11 @@ describe("task send", () => {
     });
   });
 
-  it("refuses --answer when no card of the chat's has an answer", async () => {
-    await expect(send(["--answer"])).rejects.toThrow(
-      /none of your cards has an answer yet/,
-    );
+  it("sends the message alone, saying so, when --answer finds no answered card", async () => {
+    const result = await send(["--answer"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("None of your cards has an answer");
+    expect(sent.events).toHaveLength(1);
   });
 
   // A send leaves the card up, so the person's answer wakes the task again.

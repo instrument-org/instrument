@@ -27,6 +27,7 @@ import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
+import { startedFromChatModelNote } from "../../model-text/notes/started-from-chat-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
 import { videoEventModelNote } from "../../model-text/notes/video-event-model-text";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
@@ -1053,6 +1054,7 @@ const USER_TURN_NOTES = [
   noted("scheduledRun", ({ data, metadata }) =>
     scheduledRunModelNote(data, metadata.createdAt),
   ),
+  noted("startedFromChat", ({ data }) => startedFromChatModelNote(data)),
   noted("appEvent", ({ data }, _context, parts) =>
     appEventModelNote(data, {
       inRun: parts.some((part) => part.type === "data-scheduledRun"),

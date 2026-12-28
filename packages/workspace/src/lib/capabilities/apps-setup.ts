@@ -494,9 +494,6 @@ async function runGuide(
   }
   const app = await requireApp(slug);
   if (written) {
-    if (role !== "chat") {
-      throw new CapabilityFailure(APP_SETUP_IS_THE_CHATS, "refused");
-    }
     // Every later chat reads the guide, so a key written into it would be
     // in front of every one of them; refused here rather than found later by
     // `test`.
@@ -510,11 +507,25 @@ async function runGuide(
     }
     // One guide for the app, whichever of its ways was named.
     const { app: base } = splitWay(app.slug);
-    await writeAppGuide(app.slug, written);
+    // A task adds what it learned and takes nothing out: the guide is every
+    // chat's, and nobody watches a task rewrite it.
+    const had = role === "chat" ? "" : ((await readAppGuide(app.slug)) ?? "");
+    const adds = had.trim() !== "" && !written.includes(had.trim());
+    await writeAppGuide(
+      app.slug,
+      adds ? `${had.trimEnd()}\n\n${written}` : written,
+    );
     recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
     const stored = await readAppGuide(app.slug);
     if (stored !== null) {
       recordAppGuideHandOff({ app: base, guide: stored });
+    }
+    if (role !== "chat") {
+      return {
+        text: adds
+          ? `Added to the end of ${app.slug}'s guide, below what it had.\n`
+          : `Wrote ${app.slug}'s guide.\n`,
+      };
     }
     const left = guideToWrite(app, written).prompts;
     return {
@@ -1769,7 +1780,7 @@ export const appsGuide = defineCapability({
     "The app's guide: what it is for, and what a request or a tool call has to get right.",
   surfaces: {
     cli: {
-      help: "With the whole guide on stdin through a quoted heredoc (<<'EOF' ... EOF),\nwrite it instead, leaving the setup alone: how an API app's\nprompts get answered.",
+      help: "With the whole guide on stdin through a quoted heredoc (<<'EOF' ... EOF),\nwrite it instead, leaving the setup alone: how an API app's\nprompts get answered. From a task, stdin is only what to add to the end.",
       positional: ["app"],
       stdin: "text",
       words: ["app", "guide"],

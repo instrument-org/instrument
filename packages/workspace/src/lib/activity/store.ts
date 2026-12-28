@@ -10,7 +10,7 @@ import {
   rewriteOwnFile,
 } from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
-import { getWorkspaceConfig } from "../workspace-config";
+import { mayKeepHistory } from "../may-keep-history";
 import { workspacePlaces } from "../workspace-places";
 import { report } from "../reporter";
 import { versionMatches, workspaceTables } from "../workspace-db";
@@ -348,9 +348,8 @@ function totalOf(entry: ActivityEntry): null | number {
  * request it describes.
  */
 export function insertActivity(entry: ActivityEntry): void {
-  const { mayKeepHistory } = getWorkspaceConfig();
   const { deviceId } = workspacePlaces();
-  if (mayKeepHistory?.() !== true) {
+  if (mayKeepHistory() !== true) {
     return;
   }
   const db = openStore();

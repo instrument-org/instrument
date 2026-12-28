@@ -1,6 +1,7 @@
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatTitle } from "../chat-info";
 import { readablePermissionSettings } from "../permissions/rules";
+import { mayKeepHistory } from "../may-keep-history";
 import { getWorkspaceConfig } from "../workspace-config";
 import { actionLog, recordAction } from "./log";
 import { type Action, type HistoryAction } from "./schema";
@@ -189,7 +190,7 @@ export async function recordAnswer(
  * reset), so its past stays in History.
  */
 export async function keepAnswersOf(chats: readonly string[]): Promise<void> {
-  if (getWorkspaceConfig().mayKeepHistory?.() !== true) {
+  if (mayKeepHistory() !== true) {
     return;
   }
   const wanted = new Set(chats);

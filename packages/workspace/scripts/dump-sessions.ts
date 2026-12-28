@@ -25,7 +25,9 @@ const workspaceConfig = createStubWorkspaceConfig({
 });
 setWorkspaceConfig(workspaceConfig);
 installReporter(() => undefined);
-installProcessWide({ services: { files: workspaceConfig } });
+installProcessWide({
+  services: { files: workspaceConfig, preferences: workspaceConfig },
+});
 await loadChatIndex();
 
 const tasks = await getChatInfos({

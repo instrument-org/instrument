@@ -31,13 +31,10 @@
         "scripts/run-bash.ts": 1,
         "scripts/try-local-app.ts": 1,
         "src/lib/actions/actions-part.test.ts": 2,
-        "src/lib/actions/log.test.ts": 4,
-        "src/lib/actions/log.ts": 1,
         "src/lib/actions/read.test.ts": 4,
-        "src/lib/actions/read.ts": 2,
+        "src/lib/actions/read.ts": 1,
         "src/lib/actions/sharing.ts": 1,
         "src/lib/activity/activity.test.ts": 3,
-        "src/lib/activity/store.ts": 1,
         "src/lib/app-data-rules.test.ts": 3,
         "src/lib/apps/account-look.ts": 3,
         "src/lib/apps/account.test.ts": 3,
@@ -568,6 +565,9 @@
             },
             "src/lib/local-records/held-copies.ts": {
               "installRecordsCopier": "The one copier of the workspace this process runs."
+            },
+            "src/lib/may-keep-history.ts": {
+              "installMayKeepHistory": "Whether the person keeps a history, read for every line logged."
             },
             "src/lib/model-access/chatgpt-account.ts": {
               "signInWithChatGPT": "Where the one sign-in under way opens, the module's own state."

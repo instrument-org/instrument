@@ -22,7 +22,7 @@ const config = buildReportWorkspaceConfig(
 );
 setWorkspaceConfig(config);
 installReporter(() => undefined);
-installProcessWide({ services: { files: config } });
+installProcessWide({ services: { files: config, preferences: config } });
 
 /**
  * The tool half of what the chat's first turn actually sends.

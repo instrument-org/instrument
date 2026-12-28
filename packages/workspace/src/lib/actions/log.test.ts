@@ -1,9 +1,17 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type PersonChoice } from "../../types";
+import { installMayKeepHistory } from "../may-keep-history";
 import {
   ActionLog,
   actionLog,
@@ -313,16 +321,12 @@ describe("ActionLog", () => {
 
 describe("recordAction", () => {
   it("writes nothing until the person is known to keep a history", async () => {
-    const config = getWorkspaceConfig();
+    let isKept: PersonChoice = "not read";
+    onTestFinished(installMayKeepHistory({ mayKeepHistory: () => isKept }));
     const theme = { kind: "setting", name: "Theme" } as const;
-    try {
-      setWorkspaceConfig({ ...config, mayKeepHistory: () => "not read" });
-      recordAction({ ...theme, value: "Dark" });
-      setWorkspaceConfig({ ...config, mayKeepHistory: () => true });
-      recordAction({ ...theme, value: "Light" });
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    recordAction({ ...theme, value: "Dark" });
+    isKept = true;
+    recordAction({ ...theme, value: "Light" });
 
     expect(await actionLog().read({ since: 0 })).toMatchObject([
       { value: "Light" },

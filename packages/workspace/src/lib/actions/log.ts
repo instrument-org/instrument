@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { getWorkspaceConfig } from "../workspace-config";
+import { mayKeepHistory } from "../may-keep-history";
 import { workspacePlaces } from "../workspace-places";
 import {
   type ActionInput,
@@ -581,7 +581,7 @@ export function actionLog(): ActionLog {
 export function recordAction(input: ActionInput): boolean {
   let log: ActionLog;
   try {
-    if (getWorkspaceConfig().mayKeepHistory?.() !== true) {
+    if (mayKeepHistory() !== true) {
       return true;
     }
     log = actionLog();

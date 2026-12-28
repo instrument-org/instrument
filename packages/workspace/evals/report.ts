@@ -276,7 +276,9 @@ export async function generateReport({
   if (!hasWorkspaceConfig()) {
     setWorkspaceConfig(workspaceConfig);
     installReporter(workspaceConfig.captureException);
-    installProcessWide({ services: { files: workspaceConfig } });
+    installProcessWide({
+      services: { files: workspaceConfig, preferences: workspaceConfig },
+    });
     await loadChatIndex();
   }
   // Every read of a chat goes through the records a workspace puts in place

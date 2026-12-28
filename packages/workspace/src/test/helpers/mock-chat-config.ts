@@ -178,7 +178,9 @@ export function createMockChatConfig(
   // the whole process does alike.
   mockProviderConfigs.set(config.id, config);
   setWorkspaceConfig(workspaceConfig);
-  installProcessWide({ services: { files: workspaceConfig } });
+  installProcessWide({
+    services: { files: workspaceConfig, preferences: workspaceConfig },
+  });
   installReporter(workspaceConfig.captureException);
   if (!options.unplaced) {
     knowChat(id);

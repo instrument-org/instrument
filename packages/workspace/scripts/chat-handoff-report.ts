@@ -36,7 +36,9 @@ const absolute = path.resolve(workspaceRootDir);
 const workspaceConfig = buildReportWorkspaceConfig(absolute);
 setWorkspaceConfig(workspaceConfig);
 installReporter(() => undefined);
-installProcessWide({ services: { files: workspaceConfig } });
+installProcessWide({
+  services: { files: workspaceConfig, preferences: workspaceConfig },
+});
 await loadChatIndex();
 
 const chats = await getChatInfos({

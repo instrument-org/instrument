@@ -70,15 +70,15 @@ function dropZone() {
     top: "200px",
     width: "400px",
   });
-  const dropped: { title: string; uri: string }[] = [];
+  const dropped: { link: string; types: string[] }[] = [];
   zone.addEventListener("dragover", (event) => {
     event.preventDefault();
   });
   zone.addEventListener("drop", (event) => {
     event.preventDefault();
     dropped.push({
-      title: event.dataTransfer?.getData("text/html") ?? "",
-      uri: event.dataTransfer?.getData("text/uri-list") ?? "",
+      link: event.dataTransfer?.getData("application/x-instrument-link") ?? "",
+      types: [...(event.dataTransfer?.types ?? [])],
     });
   });
   document.body.append(zone);
@@ -86,7 +86,7 @@ function dropZone() {
   return { dropped, zone };
 }
 
-it("carries the chat's address out of its title by the system's drag", async () => {
+it("carries the chat's address by its title in the system's drag, for this app alone", async () => {
   const { title } = await renderHeader();
   const { dropped, zone } = dropZone();
 
@@ -94,8 +94,11 @@ it("carries the chat's address out of its title by the system's drag", async () 
 
   expect(dropped).toEqual([
     {
-      title: expect.stringContaining(">Roofer quotes</a>"),
-      uri: "instrument://chat/2026-11-14-roofer-quotes",
+      link: JSON.stringify({
+        title: "Roofer quotes",
+        url: "instrument://chat/2026-11-14-roofer-quotes",
+      }),
+      types: ["application/x-instrument-link"],
     },
   ]);
   expect(currentDrag()).toBeUndefined();

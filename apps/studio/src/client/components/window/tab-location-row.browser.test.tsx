@@ -114,6 +114,29 @@ it("carries nothing out of a web page's field, even from a held press: its site 
   expect(currentDrag()).toBeUndefined();
 });
 
+it("carries a folder out of its field as a link only the app opens, never as the folder", async () => {
+  const screen = await renderInBrowser(
+    <TabLocationRow
+      address="file:///Users/mac-user/Reports/"
+      location={{ kind: "folder", path: "/Users/mac-user/Reports" }}
+      title="Reports"
+    />,
+  );
+  const field = screen.container.querySelector(
+    "[data-tab-location] .group\\/field",
+  );
+  if (!(field instanceof HTMLElement)) {
+    throw new Error("no field");
+  }
+  const { dropped, zone } = dropZone();
+
+  await holdAndDrag(page.elementLocator(field), page.elementLocator(zone));
+
+  expect(dropped).toEqual([
+    { types: ["application/x-instrument-link"], uri: "" },
+  ]);
+});
+
 it("selects no text from a press dragged off the field's words at rest", async () => {
   const field = await renderSiteField();
   const { zone } = dropZone();

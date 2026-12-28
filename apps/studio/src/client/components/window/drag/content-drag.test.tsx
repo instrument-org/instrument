@@ -135,6 +135,26 @@ describe("a content drag's start", () => {
     expect(ownLinkInAir()).toBeUndefined();
   });
 
+  it.each(["instrument://chat/abc", "file:///Users/mac-user/Reports/"])(
+    "gives other apps nothing to read of %s, which only the app opens",
+    (url) => {
+      renderWithProviders(
+        <Handle content={{ kind: "link", title: "Example", url }} />,
+      );
+      const { data, dataTransfer } = transfer();
+
+      fireEvent.dragStart(screen.getByText("Handle"), { dataTransfer });
+
+      expect(Object.fromEntries(data)).toEqual({
+        "application/x-instrument-link": JSON.stringify({
+          title: "Example",
+          url,
+        }),
+      });
+      fireEvent.dragEnd(screen.getByText("Handle"));
+    },
+  );
+
   it("hands a file to the system as the file once the pointer means it", () => {
     renderWithProviders(
       <Handle

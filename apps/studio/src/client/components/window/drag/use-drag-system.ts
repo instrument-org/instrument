@@ -96,6 +96,9 @@ import {
 } from "./session";
 import {
   endTabInAir,
+  appLinkOfDrop,
+  carriesAppLink,
+  dropAppLinkInEditor,
   isOwnLinkSlip,
   ownLinkInAir,
   ownTabInAir,
@@ -1138,7 +1141,9 @@ export function useSystemDrags() {
     /** Whether the drag carries files, or else a link, which is all it takes. */
     const carries = (event: DragEvent) =>
       carriesFiles(event) ||
-      (event.dataTransfer?.types.includes("text/uri-list") ?? false);
+      (event.dataTransfer !== null &&
+        (carriesAppLink(event.dataTransfer) ||
+          event.dataTransfer.types.includes("text/uri-list")));
 
     /** A tab of this window by its address field, which moves as its strip's tab would, so it is never opened again beside itself. */
     const ownTab = (): Extract<Held, { kind: "tab" }> | undefined => {
@@ -1296,6 +1301,7 @@ export function useSystemDrags() {
       held = undefined;
       entered.clear();
       if (!was || !released || !event.dataTransfer) {
+        dropAppLinkInEditor(event);
         return;
       }
       // Taken here and nowhere else, so the window's last resort leaves it.
@@ -1362,6 +1368,10 @@ export function useSystemDrags() {
 function linkOfDrop(
   transfer: DataTransfer,
 ): { title: string; url: string } | undefined {
+  const appLink = appLinkOfDrop(transfer);
+  if (appLink) {
+    return opensWhenDropped(appLink.url) ? appLink : undefined;
+  }
   const url = transfer
     .getData("text/uri-list")
     .split(/\r?\n/)

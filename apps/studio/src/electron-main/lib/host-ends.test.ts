@@ -177,6 +177,7 @@ const RUNS = [
   "begins",
   "asked",
   "unheard",
+  "twice",
   "checked",
   "lost",
   "over",
@@ -209,7 +210,7 @@ const SCRIPTS: Record<string, StubReply[]> = {
       `run-${step}`,
       [
         {
-          ...((step === "asked" || step === "unheard") && {
+          ...((step === "asked" || step === "unheard" || step === "twice") && {
             hold: `run-${step}`,
           }),
           text: `Watered. [sb:${step === "checked" ? "held" : step === "lost" ? "lost" : "done"}]`,
@@ -1062,6 +1063,49 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
         one.chat === chat.id ? [worded(one.body)] : [],
       ),
     ).toEqual(["Done.", ...(nudged ? [INTERRUPTED] : []), "Watered."]);
+  });
+
+  it("as the model is asked, and again as its nudge asks it", async () => {
+    const chat = await openChat("Water the garden");
+    const settled = settling(chat);
+    await send(chat, await addDraft("Water the garden"));
+    await settled;
+    await allAtRest();
+    await missRun(chat, "twice");
+    const asked = stub.reached("run-twice");
+    await startNextRun();
+    await asked;
+    await endRun();
+    await startNextRun();
+    await expect
+      .poll(async () => (await readChat(chat)).messages, SOON)
+      .toContain("user: nudge");
+    await factsOf(({ atWork: { chats } }) =>
+      chats.some(({ id }) => id === chat.id),
+    );
+    await endRun();
+    await startNextRun();
+
+    const stopped = "Scheduled run stopped before it finished";
+    await expect
+      .poll(() => seen(chat), SOON)
+      .toMatchObject({
+        messages: [
+          "user: Water the garden: beds.txt",
+          "assistant: Done.",
+          "user: run",
+          "assistant",
+          "user: nudge",
+          "assistant",
+        ],
+        notifications: ["Done.", stopped],
+        working: false,
+      });
+    expect(
+      notifications.shown.flatMap((one) =>
+        one.chat === chat.id ? [worded(one.body)] : [],
+      ),
+    ).toEqual(["Done.", INTERRUPTED, INTERRUPTED, stopped]);
   });
 });
 

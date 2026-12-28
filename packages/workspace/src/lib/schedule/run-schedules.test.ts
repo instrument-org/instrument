@@ -95,5 +95,5 @@ it("fails where the chats can't be read, and asked again settles once the runs i
   await start();
 
   stop();
-  expect(noted[0]).toEqual([{ chatId, due: DUE }]);
+  expect(noted[0]).toEqual([{ chatId, cutOffBefore: true, due: DUE }]);
 });

@@ -8,6 +8,7 @@ import { type RunVerdict } from "./run-verdict";
 import {
   createScheduler,
   HUNG_MS,
+  type RunUnderWay,
   type ScheduledChat,
   type ScheduledRunPart,
   type SchedulerDeps,
@@ -59,11 +60,12 @@ function harness({
     working: new Set<ChatId>(),
     workingElsewhere: new Set<ChatId>(),
   };
-  const awake = { held: 0 };
+  const awake = { held: 0, runs: [] as RunUnderWay[] };
   const deps: SchedulerDeps = {
     deviceId: THIS_DEVICE,
-    holdAwake: () => {
+    holdAwake: (run) => {
       awake.held += 1;
+      awake.runs.push(run);
       return () => {
         awake.held -= 1;
       };
@@ -447,6 +449,32 @@ describe("the scheduler", () => {
       },
     ]);
     expect(awake.held).toBe(1);
+  });
+
+  it("ends a run a host process that ended cut off a second time, and tells the person", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const first = harness({ lastRunDue: at("08:00:00") });
+    first.state.verdict = "stalled";
+    first.state.lastRunPart = {
+      by: "schedule",
+      due: at("08:00:00"),
+      name: "Every hour",
+      timeZone: "America/New_York",
+    };
+    await first.scheduler.start([{ chatId: NEWS, due: at("08:00:00") }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.runs().map(({ nudge }) => nudge)).toEqual([1]);
+    expect(first.deps.notifyStalled).not.toHaveBeenCalled();
+
+    // What the first said was under way as it ended, for the one after it.
+    const second = harness({ lastRunDue: at("08:00:00") });
+    second.state.verdict = "stalled";
+    second.state.lastRunPart = { ...first.state.lastRunPart, nudge: 1 };
+    await second.scheduler.start(first.awake.runs);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(second.runs()).toEqual([]);
+    expect(second.awake.held).toBe(0);
+    expect(second.deps.notifyStalled).toHaveBeenCalledExactlyOnceWith(NEWS);
   });
 
   it("lets go of a run a host process that ended cut off once it had finished", async () => {

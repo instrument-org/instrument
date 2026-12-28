@@ -51,6 +51,8 @@ export interface ScheduledChat {
 /** A run under way, by its chat and the run time it is for (none for Run Now). */
 export interface RunUnderWay {
   chatId: ChatId;
+  /** Whether it was taken up from a run of the workspace's host process that ended, which it may have crashed. */
+  cutOffBefore?: true;
   due?: number;
 }
 
@@ -114,7 +116,7 @@ export interface SchedulerDeps {
    * start: the chat has no model, or its model can't be reached.
    */
   notifyNotStarted: (chatId: ChatId) => void;
-  /** Tells the person a run stopped short and nudging it didn't help. */
+  /** Tells the person a run stopped short and is nudged no more. */
   notifyStalled: (chatId: ChatId) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
   showChat: (chatId: ChatId) => void;
@@ -481,12 +483,13 @@ export function createScheduler(deps: SchedulerDeps) {
   /**
    * Checks how a run whose chat settled ended, and nudges it on or lets it
    * go; `cutOff` for a run taken up from a run of the host process that
-   * ended.
+   * ended, which is nudged on only the `first` time: one whose own work ends
+   * the host would otherwise use up every start of it.
    */
   async function checkRun(
     chatId: ChatId,
     by: Stopper | undefined,
-    cutOff: boolean,
+    cutOff?: "again" | "first",
   ) {
     const run = running.get(chatId);
     if (!run) {
@@ -502,7 +505,9 @@ export function createScheduler(deps: SchedulerDeps) {
     // The run ended while its check was read (its chat went, or the person
     // stopped it), or its chat settled again, which has a check of its own.
     const isPast = () => running.get(chatId) !== run || run.checks !== check;
-    const verdict = await deps.verdict(chatId, cutOff).catch(() => undefined);
+    const verdict = await deps
+      .verdict(chatId, cutOff !== undefined)
+      .catch(() => undefined);
     if (isPast()) {
       return;
     }
@@ -513,8 +518,12 @@ export function createScheduler(deps: SchedulerDeps) {
       }
       return;
     }
-    if (run.nudges >= SCHEDULED_RUN_NUDGES) {
-      deps.log(`${chatId}'s run stalled after every nudge`);
+    if (cutOff === "again" || run.nudges >= SCHEDULED_RUN_NUDGES) {
+      deps.log(
+        cutOff === "again"
+          ? `${chatId}'s run was cut off a second time`
+          : `${chatId}'s run stalled after every nudge`,
+      );
       finish(chatId);
       deps.notifyStalled(chatId);
       return;
@@ -537,8 +546,9 @@ export function createScheduler(deps: SchedulerDeps) {
      * that ended: each whose chat's latest run is for the same run time, as
      * a run whose chat just settled, its check told it was cut off, so one
      * that stopped short is nudged on, its nudges counted from where it
-     * was, and one that finished is let go. One whose turn never began is
-     * owed, and caught up as any run time no run started for.
+     * was, or ended if it was cut off before (`cutOffBefore`), and one that
+     * finished is let go. One whose turn never began is owed, and caught up
+     * as any run time no run started for.
      */
     async start(cutOff: readonly RunUnderWay[] = []) {
       startsAfter = performance.now() + syncWaitMs;
@@ -546,7 +556,7 @@ export function createScheduler(deps: SchedulerDeps) {
         chats.set(chat.chatId, { ...chat, skipped: [] });
       }
       const takenUp = await Promise.all(
-        cutOff.map(async ({ chatId, due }) => {
+        cutOff.map(async ({ chatId, cutOffBefore, due }) => {
           const chat = chats.get(chatId);
           const part =
             chat?.schedule.runsOn === deps.deviceId
@@ -563,16 +573,19 @@ export function createScheduler(deps: SchedulerDeps) {
             lastWriteAt: Date.now(),
             nudges: part.nudge ?? 0,
             part,
-            release: deps.holdAwake({ chatId, due }),
+            release: deps.holdAwake({ chatId, cutOffBefore: true, due }),
           });
-          return chatId;
+          return { chatId, cutOff: cutOffBefore ? "again" : "first" } as const;
         }),
       );
-      for (const chatId of takenUp) {
-        if (chatId !== undefined) {
-          void checkRun(chatId, undefined, true).catch((error: unknown) => {
-            deps.log(`Could not settle ${chatId}'s run: ${String(error)}`);
-          });
+      for (const run of takenUp) {
+        if (run !== undefined) {
+          const { chatId } = run;
+          void checkRun(chatId, undefined, run.cutOff).catch(
+            (error: unknown) => {
+              deps.log(`Could not settle ${chatId}'s run: ${String(error)}`);
+            },
+          );
         }
       }
       await tick();
@@ -620,7 +633,7 @@ export function createScheduler(deps: SchedulerDeps) {
     },
     /** The chat came to rest: a run of it is over, or nudged on. */
     settled(chatId: ChatId, by?: Stopper) {
-      return checkRun(chatId, by, false);
+      return checkRun(chatId, by);
     },
     /** Something of the chat was written, which a run under way counts as alive. */
     wrote(chatId: ChatId) {

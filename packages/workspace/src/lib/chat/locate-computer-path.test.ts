@@ -90,20 +90,24 @@ describe("locateComputerPath", () => {
       await fs.mkdtemp(path.join(os.tmpdir(), "locate-")),
     );
     await fs.writeFile(path.join(dir, "note.txt"), "hi");
-    expect(await locateComputerPath(dir)).toEqual({
+    expect(await locateComputerPath({}, dir)).toEqual({
       kind: "folder",
       path: dir,
     });
-    expect(await locateComputerPath(path.join(dir, "note.txt"))).toEqual({
+    expect(await locateComputerPath({}, path.join(dir, "note.txt"))).toEqual({
       kind: "file",
       path: path.join(dir, "note.txt"),
     });
-    expect(await locateComputerPath(path.join(dir, "gone", "deeper"))).toEqual({
+    expect(
+      await locateComputerPath({}, path.join(dir, "gone", "deeper")),
+    ).toEqual({
       kind: "missing",
       nearest: dir,
       path: path.join(dir, "gone", "deeper"),
     });
-    expect(await locateComputerPath(path.join(dir, "note.txt", "x"))).toEqual({
+    expect(
+      await locateComputerPath({}, path.join(dir, "note.txt", "x")),
+    ).toEqual({
       kind: "missing",
       nearest: dir,
       path: path.join(dir, "note.txt", "x"),
@@ -111,7 +115,7 @@ describe("locateComputerPath", () => {
   });
 
   it("fails words that are no path without reading anything", async () => {
-    expect(await locateComputerPath(" r/rust ")).toEqual({
+    expect(await locateComputerPath({}, " r/rust ")).toEqual({
       kind: "failed",
       path: "r/rust",
     });

@@ -10,7 +10,7 @@ import { getMimeType } from "../get-mime-type";
 import { pathIsWithin } from "../path-is-within";
 import { type ReadRefusal, readRefusalOf } from "../read-refusal";
 import { compareEntries } from "./computer-entry-order";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type HostFiles } from "../host-files";
 import { cloudFileChecksHere, fileChecks } from "../workspace-files";
 import { effectiveFolderAccess, shellPath } from "../workspace-fs-layout";
 import { finderEntriesOf, resolveThroughAliases } from "./finder-entries";
@@ -240,6 +240,7 @@ export function accessIn(
  * come back half-loaded under the new answer.
  */
 export async function listComputerFolder(options: {
+  files: FinderReads;
   path: string;
   chatId: ChatId;
   maxEntries?: number;
@@ -259,21 +260,23 @@ export interface FolderNotes {
 
 const NO_NOTES: FolderNotes = { finder: new Map(), hiddenNames: new Set() };
 
+/** What the Finder is asked of a folder: its entries, and where an alias among them leads. */
+export type FinderReads = Pick<HostFiles, "finderEntries" | "resolveAlias">;
+
 /** A folder as `listComputerFolder` answers it, with the notes its read took. */
 export async function readComputerFolder({
+  files,
   path: input,
   chatId,
   maxEntries = MAX_ENTRIES,
 }: {
+  files: FinderReads;
   path: string;
   chatId: ChatId;
   maxEntries?: number;
 }): Promise<{ folder: ComputerFolder; notes: FolderNotes }> {
   const asked = await resolveICloudPath(expandHomePath(input), exists);
-  const hostPath = await resolveThroughAliases(
-    asked,
-    getWorkspaceConfig().resolveAlias,
-  );
+  const hostPath = await resolveThroughAliases(asked, files.resolveAlias);
   if ((await isAppData(asked)) || (await isAppData(hostPath))) {
     return {
       folder: {
@@ -292,16 +295,16 @@ export async function readComputerFolder({
     [dirents, hiddenNames, finder] = await Promise.all([
       fs.readdir(hostPath, { withFileTypes: true }),
       hiddenEntryNames(hostPath),
-      finderEntriesOf(hostPath),
+      finderEntriesOf(files, hostPath),
     ]);
   } catch (error) {
     const reason = readRefusalOf(error);
     if (reason === undefined) {
       throw error;
     }
-    const isPackage = (await finderEntriesOf(path.dirname(hostPath))).get(
-      path.basename(hostPath).normalize("NFC"),
-    )?.package;
+    const isPackage = (
+      await finderEntriesOf(files, path.dirname(hostPath))
+    ).get(path.basename(hostPath).normalize("NFC"))?.package;
     const refusedBy =
       reason === "account"
         ? await shutFolderAbove(hostPath)
@@ -324,12 +327,7 @@ export async function readComputerFolder({
     : dirents;
   const entries = await Promise.all(
     kept.map((entry) =>
-      describeEntry(
-        hostPath,
-        entry.name,
-        hiddenNames.has(entry.name),
-        finder.get(entry.name.normalize("NFC")),
-      ),
+      describeEntry(files, hostPath, entry.name, { finder, hiddenNames }),
     ),
   );
   const appFolders =
@@ -339,6 +337,7 @@ export async function readComputerFolder({
   if (appFolders) {
     entries.push(
       ...(await iCloudAppEntries(
+        files,
         appFolders,
         new Set(dirents.map((d) => d.name)),
       )),
@@ -371,9 +370,10 @@ export async function readComputerFolder({
  * to the folder has no notes yet and is read with its folder instead.
  */
 export async function describeNamedEntries(
+  files: FinderReads,
   hostPath: string,
   names: readonly string[],
-  { finder, hiddenNames }: FolderNotes,
+  notes: FolderNotes,
 ): Promise<(ComputerEntry | undefined)[]> {
   return Promise.all(
     names.map(async (name) => {
@@ -382,12 +382,7 @@ export async function describeNamedEntries(
       } catch {
         return undefined;
       }
-      return describeEntry(
-        hostPath,
-        name,
-        hiddenNames.has(name),
-        finder.get(name.normalize("NFC")),
-      );
+      return describeEntry(files, hostPath, name, notes);
     }),
   );
 }
@@ -431,6 +426,7 @@ async function newestOf(
  * where it lives. A name iCloud Drive itself holds keeps that name.
  */
 async function iCloudAppEntries(
+  files: FinderReads,
   { folders }: ICloudAppFolders,
   taken: ReadonlySet<string>,
 ): Promise<ComputerEntry[]> {
@@ -439,10 +435,10 @@ async function iCloudAppEntries(
       .filter((folder) => !taken.has(folder.name))
       .map(async (folder) => ({
         ...(await describeEntry(
+          files,
           path.dirname(folder.path),
           path.basename(folder.path),
-          false,
-          undefined,
+          NO_NOTES,
         )),
         name: folder.name,
       })),
@@ -495,12 +491,14 @@ async function computerAccess(
  * is a file, by the Finder's name and kind for it.
  */
 async function describeEntry(
+  files: FinderReads,
   folder: string,
   name: string,
-  hidden: boolean,
-  finder: FinderEntry | undefined,
+  notes: FolderNotes,
 ): Promise<ComputerEntry> {
   const entryPath = path.join(folder, name);
+  const hidden = notes.hiddenNames.has(name);
+  const finder = notes.finder.get(name.normalize("NFC"));
   const isHidden =
     hidden || (finder?.hidden && !name.startsWith(".")) ? { hidden: true } : {};
   const extensionAt = name.lastIndexOf(".");
@@ -511,7 +509,7 @@ async function describeEntry(
   // An alias is what it leads to, as a symbolic link is, while the entry
   // stays the alias: renaming or throwing it away is of the alias.
   const target = finder?.alias
-    ? await resolveThroughAliases(entryPath, getWorkspaceConfig().resolveAlias)
+    ? await resolveThroughAliases(entryPath, files.resolveAlias)
     : entryPath;
   let stats;
   try {

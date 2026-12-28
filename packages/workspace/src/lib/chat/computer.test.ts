@@ -113,6 +113,7 @@ describe("listComputerFolder", () => {
     );
 
     const listing = await listComputerFolder({
+      files: {},
       path: folder,
       chatId,
       maxEntries: 10,
@@ -148,7 +149,11 @@ describe("listComputerFolder", () => {
       await fs.mkdir(shut, { mode: 0o000 });
 
       try {
-        const refusal = await listComputerFolder({ path: shut, chatId });
+        const refusal = await listComputerFolder({
+          files: {},
+          path: shut,
+          chatId,
+        });
         expect(refusal).toMatchObject({
           kind: "refused",
           path: shut,
@@ -180,7 +185,7 @@ describe("listComputerFolder", () => {
           path.join(shut, "nothing", "here"),
         ]) {
           expect(
-            await listComputerFolder({ path: asked, chatId }),
+            await listComputerFolder({ files: {}, path: asked, chatId }),
           ).toMatchObject({
             kind: "refused",
             path: asked,
@@ -235,7 +240,11 @@ describe("listComputerFolder", () => {
           : opendir(...args)) as typeof opendir);
 
       try {
-        const refusal = await listComputerFolder({ path: chatFolder, chatId });
+        const refusal = await listComputerFolder({
+          files: {},
+          path: chatFolder,
+          chatId,
+        });
         expect(refusal).toMatchObject({
           kind: "refused",
           path: chatFolder,
@@ -275,8 +284,13 @@ describe("listComputerFolder", () => {
       });
 
       try {
-        const top = await listComputerFolder({ path: drive, chatId });
+        const top = await listComputerFolder({
+          files: {},
+          path: drive,
+          chatId,
+        });
         const inside = await listComputerFolder({
+          files: {},
           path: path.join(drive, "Obsidian"),
           chatId,
         });
@@ -325,13 +339,13 @@ describe("listComputerFolder", () => {
       });
 
       try {
-        expect(await listComputerFolder({ path: drive, chatId })).toMatchObject(
-          {
-            appFoldersLocked: true,
-            entries: [{ name: "Books" }],
-            kind: "listing",
-          },
-        );
+        expect(
+          await listComputerFolder({ files: {}, path: drive, chatId }),
+        ).toMatchObject({
+          appFoldersLocked: true,
+          entries: [{ name: "Books" }],
+          kind: "listing",
+        });
       } finally {
         vi.unstubAllEnvs();
       }
@@ -394,7 +408,11 @@ describe("the app's own data", () => {
       listed: () => at("machine", "work"),
     },
   ])("$label", async ({ expected, listed }) => {
-    const listing = await listComputerFolder({ path: listed(), chatId });
+    const listing = await listComputerFolder({
+      files: {},
+      path: listed(),
+      chatId,
+    });
     expect(
       listing.kind === "listing"
         ? {

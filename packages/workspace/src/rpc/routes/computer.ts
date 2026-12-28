@@ -57,9 +57,13 @@ const ListInputSchema = z.object({ id: ChatIdSchema, path: z.string() });
 const list = listErrors
   .input(ListInputSchema)
   .output(ComputerFolderSchema)
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     try {
-      return await listComputerFolder({ path: input.path, chatId: input.id });
+      return await listComputerFolder({
+        files: context.services.files,
+        path: input.path,
+        chatId: input.id,
+      });
     } catch (error) {
       throw listError(error, errors, input.path);
     }
@@ -74,10 +78,11 @@ const list = listErrors
 const liveList = listErrors
   .input(ListInputSchema)
   .output(eventIterator(ComputerFolderEventSchema))
-  .handler(async function* ({ errors, input, signal }) {
+  .handler(async function* ({ context, errors, input, signal }) {
     try {
       yield* liveComputerFolder({
         chatId: input.id,
+        files: context.services.files,
         path: input.path,
         signal: signal ?? new AbortController().signal,
       });
@@ -117,7 +122,9 @@ function errorCode(error: unknown) {
 const locate = base
   .input(z.object({ path: z.string() }))
   .output(LocatedPathSchema)
-  .handler(({ input }) => locateComputerPath(input.path));
+  .handler(({ context, input }) =>
+    locateComputerPath(context.services.files, input.path),
+  );
 
 /**
  * The folders the computer is entered from, and its volumes. A window can

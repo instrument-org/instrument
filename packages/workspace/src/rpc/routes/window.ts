@@ -31,7 +31,7 @@ const ensure = base
     // other is left alone rather than asked about at startup.
     if (made || workspacePlaces().outputDir !== undefined) {
       // Folder decoration must not prevent a conversation from opening.
-      void context.workspaceConfig
+      void context.services.files
         .ensureOutputFolderIcon?.(outputFolderPath())
         .catch((error: unknown) => {
           report(error);

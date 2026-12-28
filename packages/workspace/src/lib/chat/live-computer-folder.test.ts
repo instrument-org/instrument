@@ -69,6 +69,7 @@ async function follow(
   let reported = 0;
   const events = liveComputerFolder({
     chatId,
+    files: {},
     path: folder,
     signal: controller.signal,
     timing: QUIET,

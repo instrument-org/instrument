@@ -7,10 +7,11 @@ import { promisify } from "node:util";
 import { unique } from "radashi";
 import { z } from "zod";
 
-import { type KnownFolder, type WorkspaceConfig } from "../../types";
+import { type KnownFolder } from "../../types";
 import { type HostFiles } from "../host-files";
 import { isSystemClutter } from "../system-clutter";
 import { watch as fsWatch } from "../watcher-worker/client";
+import { type WorkspacePlaces } from "../workspace-places";
 import { iCloudContainersPath, iCloudDrivePath } from "./icloud-drive";
 
 const ComputerPlaceSchema = z.object({
@@ -87,8 +88,8 @@ export async function computerPlaces({
   knownFolders: known,
   outputDir,
 }: {
-  driveNames?: WorkspaceConfig["driveNames"] | undefined;
-  knownFolders?: WorkspaceConfig["knownFolders"] | undefined;
+  driveNames?: HostFiles["driveNames"] | undefined;
+  knownFolders?: WorkspacePlaces["knownFolders"] | undefined;
   outputDir: string;
 }): Promise<ComputerPlaces> {
   const home = os.homedir();
@@ -382,7 +383,7 @@ async function cloudStoragePlaces(home: string): Promise<ComputerPlace[]> {
  */
 async function drivePlaces(
   home: string,
-  driveNames: WorkspaceConfig["driveNames"],
+  driveNames: HostFiles["driveNames"],
 ): Promise<ComputerPlace[]> {
   if (process.platform === "darwin") {
     // The boot volume is a link to `/`; the others are themselves.
@@ -516,7 +517,7 @@ async function hasDrive(root: string): Promise<boolean> {
  */
 async function windowsDriveNames(
   roots: string[],
-  ask: WorkspaceConfig["driveNames"],
+  ask: HostFiles["driveNames"],
 ): Promise<Record<string, string>> {
   return (await ask?.(roots).catch(() => undefined)) ?? {};
 }

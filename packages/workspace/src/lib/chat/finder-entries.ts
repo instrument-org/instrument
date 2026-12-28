@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type FinderEntry } from "../../schemas/finder-entry";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type HostFiles } from "../host-files";
 import { keptByNameOnly } from "../workspace-files";
 
 /**
@@ -15,9 +15,10 @@ import { keptByNameOnly } from "../workspace-files";
  * decomposed and the two halves of the bridge need not agree on which.
  */
 export async function finderEntriesOf(
+  files: Pick<HostFiles, "finderEntries">,
   folder: string,
 ): Promise<ReadonlyMap<string, FinderEntry>> {
-  const ask = getWorkspaceConfig().finderEntries;
+  const ask = files.finderEntries;
   if (!ask) {
     return new Map();
   }

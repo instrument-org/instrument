@@ -22,7 +22,6 @@ import { resolveChat } from "./record-folders";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { SKILL_NAMES } from "./skill-names";
 import { findSkill } from "./skills";
-import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 
 /** A link in a reply that opens nothing, as the reply wrote it, and why. */
@@ -212,7 +211,6 @@ async function missingThing({
   name: string;
   noun: string;
 }): Promise<string | undefined> {
-  const config = getWorkspaceConfig();
   switch (noun) {
     case "app": {
       const { apps } = await listApps();
@@ -248,7 +246,7 @@ async function missingThing({
         : `no ${noun === "screen" ? "screen" : "setting"} by that name`;
     }
     case "skill": {
-      return (await findSkill(config, name)).skill
+      return (await findSkill(workspacePlaces(), name)).skill
         ? undefined
         : "no skill by that name";
     }

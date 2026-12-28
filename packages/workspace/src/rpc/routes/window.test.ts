@@ -4,10 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
@@ -24,13 +21,6 @@ beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "window-route-"));
   vi.spyOn(os, "homedir").mockReturnValue(home);
   decorated = [];
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    ensureOutputFolderIcon: (folder) => {
-      decorated.push(folder);
-      return Promise.resolve();
-    },
-  });
 });
 
 afterEach(() => {
@@ -42,6 +32,12 @@ async function ensure() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({
+      files: {
+        ensureOutputFolderIcon: (folder) => {
+          decorated.push(folder);
+          return Promise.resolve();
+        },
+      },
       workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     }),
     workspaceConfig: getWorkspaceConfig(),

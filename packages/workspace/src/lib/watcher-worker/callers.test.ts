@@ -115,7 +115,12 @@ describe("the app's folder watches, with a watcher worker", () => {
       () => {
         const stop = new AbortController();
         return following(
-          liveComputerFolder({ chatId, path: dir, signal: stop.signal }),
+          liveComputerFolder({
+            chatId,
+            files: {},
+            path: dir,
+            signal: stop.signal,
+          }),
           stop,
         );
       },

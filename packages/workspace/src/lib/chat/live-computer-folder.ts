@@ -8,6 +8,7 @@ import {
   type ComputerFolder,
   type ComputerFolderEvent,
   describeNamedEntries,
+  type FinderReads,
   type FolderNotes,
   readComputerFolder,
 } from "./computer";
@@ -62,12 +63,14 @@ type Watch = (
  */
 export async function* liveComputerFolder({
   chatId,
+  files,
   path: asked,
   signal,
   timing = {},
   watch = fsWatch,
 }: {
   chatId: ChatId;
+  files: FinderReads;
   path: string;
   signal: AbortSignal;
   timing?: {
@@ -85,7 +88,7 @@ export async function* liveComputerFolder({
     settleMs = SETTLE_MS,
   } = timing;
   const startedAt = Date.now();
-  let read = await readComputerFolder({ chatId, path: asked });
+  let read = await readComputerFolder({ chatId, files, path: asked });
 
   const heard = {
     firstAt: 0,
@@ -163,7 +166,7 @@ export async function* liveComputerFolder({
   let canWatch = true;
   let wholeAt = Date.now();
   const readWhole = async () => {
-    const next = await readComputerFolder({ chatId, path: asked });
+    const next = await readComputerFolder({ chatId, files, path: asked });
     wholeAt = Date.now();
     return next;
   };
@@ -255,7 +258,7 @@ export async function* liveComputerFolder({
       const next =
         replaced || missed || taken.itself || taken.unnamed
           ? await readWhole()
-          : await reread(read, taken.names, readWhole);
+          : await reread(files, read, taken.names, readWhole);
       yield* changed(read.folder, next.folder);
       read = next;
       seen = at;
@@ -311,6 +314,7 @@ function* changed(previous: ComputerFolder, next: ComputerFolder) {
  * added or gone changes which ones are kept).
  */
 async function reread(
+  files: FinderReads,
   read: { folder: ComputerFolder; notes: FolderNotes },
   names: readonly string[],
   readWhole: () => Promise<{ folder: ComputerFolder; notes: FolderNotes }>,
@@ -325,6 +329,7 @@ async function reread(
   // An entry already listed is looked at under the name the folder's read
   // gave it, which its notes are kept by.
   const described = await describeNamedEntries(
+    files,
     folder.path,
     names.map((name) => listed.get(name.normalize("NFC"))?.name ?? name),
     notes,

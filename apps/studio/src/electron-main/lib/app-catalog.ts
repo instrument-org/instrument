@@ -1,13 +1,17 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import { getSessionStore } from "@/electron-main/stores/workspace/session";
-import { applyServedAppCatalog } from "@instrument-org/workspace/electron";
+import {
+  applyServedAppCatalog,
+  setAppCatalogCountry,
+} from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
+import { systemCountry } from "./system-country";
 
 /**
  * The app directory as our API serves it, so a fix to the directory (a moved
@@ -119,6 +123,7 @@ export function fetchAppCatalog(): Promise<void> {
  * every few hours, and when the window comes back after that long.
  */
 export function startAppCatalog() {
+  setAppCatalogCountry(systemCountry());
   const { document } = readState();
   if (document !== undefined) {
     const outcome = applyServedAppCatalog(document);

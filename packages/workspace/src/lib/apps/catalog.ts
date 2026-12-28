@@ -473,6 +473,21 @@ const AppCatalogEntryFieldsSchema = z.object({
     })
     .optional(),
   category: z.literal(APP_CATEGORY_IDS),
+  /**
+   * The service's own site for a country, by its two-letter code, where the
+   * one at `home` is another country's (Amazon's for Germany, amazon.de):
+   * `home` and `signIn` there, on a computer whose region setting names that
+   * country (`catalogEntryInCountry`). A country's site with no `signIn` is
+   * signed in to from its `home`. A site on a host of its own is in
+   * `addresses` as well, where a build that doesn't know this field, and a
+   * computer set to another country, recognize it.
+   */
+  countries: z
+    .record(
+      z.string().regex(/^[A-Z]{2}$/),
+      z.object({ home: z.string(), signIn: z.string().optional() }),
+    )
+    .optional(),
   description: z.string(),
   docsUrl: z.string().optional(),
   domain: z.string(),
@@ -596,7 +611,7 @@ const AppCatalogEntryFieldsSchema = z.object({
  * app's scripts (`format: "app-scripts"`), `app_key` for one whose server on
  * this machine reads a key from its environment.
  */
-const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
+export const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
   (entry) =>
     entry.interfaces.every(
       (surface) => surface.format !== APP_SCRIPTS_FORMAT,
@@ -1452,6 +1467,37 @@ function catalogEntryOn(
 }
 
 /**
+ * An entry as a computer set to a country reaches it: at that country's own
+ * site where the directory names one (`countries`), and as listed anywhere
+ * else. The site at the listed `home` joins `addresses`, so the service is
+ * still recognized there and can be added from it.
+ */
+function catalogEntryInCountry(
+  entry: AppCatalogEntry,
+  country: string | undefined,
+): AppCatalogEntry {
+  const { countries, ...listed } = entry;
+  const site = country === undefined ? undefined : countries?.[country];
+  if (site === undefined) {
+    return listed;
+  }
+  const listedOrigin = URL.parse(
+    entry.home ?? `https://${entry.domain}`,
+  )?.origin;
+  const own = URL.parse(site.home)?.origin;
+  const addresses = [
+    ...(listedOrigin === undefined ? [] : [listedOrigin]),
+    ...(entry.addresses ?? []),
+  ].filter((address) => address !== own);
+  return {
+    // The listed site's page for a second account signs in to nothing here.
+    ...omit(listed, ["addAccount", "signIn"]),
+    ...site,
+    ...(addresses.length > 0 && { addresses }),
+  };
+}
+
+/**
  * Whether an entry is offered on a platform: what setup, the Apps page and
  * the agent's directory suggest. Off the Mac, a Mac-only entry is offered
  * only where it has a web app (`catalogEntryOn`); an app already set up
@@ -1540,25 +1586,43 @@ export function getAppCatalog(): AppCatalogEntry[] {
   return reachedHere(listedCatalog());
 }
 
+let personCountry: string | undefined;
+
+/**
+ * The country this computer's region setting names, by its two-letter code,
+ * which picks a service's own site for it (`catalogEntryInCountry`).
+ * Undefined, as before it is set, is every service as listed.
+ */
+export function setAppCatalogCountry(country: string | undefined): void {
+  personCountry = country;
+}
+
 /** The directory's entries as listed, before `catalogEntryOn`. */
 function listedCatalog(): AppCatalogEntry[] {
   return served?.entries ?? builtInCatalog().entries;
 }
 
-/** Each listing's entries as a platform reaches them, worked out once. */
+/** Each listing's entries as a platform and country reach them, worked out once. */
 const reachedOf = new WeakMap<
   AppCatalogEntry[],
-  { entries: AppCatalogEntry[]; platform: NodeJS.Platform }
+  {
+    country: string | undefined;
+    entries: AppCatalogEntry[];
+    platform: NodeJS.Platform;
+  }
 >();
 
 function reachedHere(listed: AppCatalogEntry[]): AppCatalogEntry[] {
   const { platform } = process;
   const known = reachedOf.get(listed);
-  if (known?.platform === platform) {
+  const country = personCountry;
+  if (known?.platform === platform && known.country === country) {
     return known.entries;
   }
-  const entries = listed.map((entry) => catalogEntryOn(entry, platform));
-  reachedOf.set(listed, { entries, platform });
+  const entries = listed.map((entry) =>
+    catalogEntryInCountry(catalogEntryOn(entry, platform), country),
+  );
+  reachedOf.set(listed, { country, entries, platform });
   return entries;
 }
 

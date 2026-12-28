@@ -45,6 +45,7 @@ export {
   isListedAddress,
   catalogKeyHelp,
   applyServedAppCatalog,
+  setAppCatalogCountry,
   findCatalogEntry,
   getAppCatalog,
   isPackageInDirectory,

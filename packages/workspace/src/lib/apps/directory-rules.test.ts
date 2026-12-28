@@ -12,6 +12,7 @@ import { stubPlatform } from "../../test/helpers/stub-platform";
 import { macAppWithBundleId } from "../mac-apps/bundled-apps";
 import {
   type AppCatalogEntry,
+  AppCatalogEntrySchema,
   type AppStep,
   type CatalogInterface,
   getAppCatalog,
@@ -501,6 +502,34 @@ describe("every directory entry", () => {
           ? ["a money service is listed, never featured"]
           : [],
       ),
+    ).toEqual([]);
+  });
+
+  // `getAppCatalog` gives each entry as one country reaches it, so this reads
+  // the document.
+  it("names a country's site the app can open and recognize", () => {
+    expect(
+      seed.entries.flatMap((raw) => {
+        const entry = AppCatalogEntrySchema.parse(raw);
+        const listed = URL.parse(entry.home ?? `https://${entry.domain}`);
+        return Object.entries(entry.countries ?? {}).flatMap(
+          ([country, { home, signIn }]) => {
+            const at = URL.parse(home);
+            const found: string[] = [];
+            if (!isHttps(home) || !isHttps(signIn ?? home)) {
+              found.push("is not on https");
+            }
+            if (
+              at?.host !== listed?.host &&
+              at?.host !== entry.domain &&
+              knownAddressAt(entry, home) === undefined
+            ) {
+              found.push(`is at ${at?.origin}, which addresses leaves out`);
+            }
+            return found.map((what) => `${entry.slug}: ${country} ${what}`);
+          },
+        );
+      }),
     ).toEqual([]);
   });
 

@@ -4,7 +4,8 @@
 // before `ready`, the first window, then the rest. Whatever this file imports
 // statically loads before any of those, so it imports nothing of the app's
 // but the launch's clock, where its data goes, the crash capture, how the
-// launches before this one went and the keyring's check.
+// launches before this one went, the keyring's check and the temp folder's
+// name.
 import { app, safeStorage } from "electron";
 
 import { hasKeyring } from "./lib/keyring";
@@ -22,6 +23,7 @@ import {
   startCrashCapture,
   waitForAnswer,
 } from "./lib/startup-stages";
+import { writeTempFolderInFull } from "./lib/temp-folder-in-full";
 import { configureUserDataDirectory } from "./lib/user-data-dir";
 import { startedByShellPathProbe } from "@instrument-org/workspace/shell-path-probe";
 import { testCopy } from "@instrument-org/workspace/test-copy";
@@ -32,6 +34,11 @@ import { testCopy } from "@instrument-org/workspace/test-copy";
 // An orderly exit, so the startup log never counts it as a launch that failed.
 if (startedByShellPathProbe()) {
   process.exit(0);
+}
+
+// Before the rest of the app, some of which reads the temp folder as it loads.
+if (process.platform === "win32") {
+  writeTempFolderInFull();
 }
 
 void app.whenReady().then(noteReady);

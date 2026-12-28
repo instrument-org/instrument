@@ -5,6 +5,7 @@ import {
   type WebFrameMain,
 } from "electron";
 import { EventEmitter } from "node:events";
+import { realpathSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -537,6 +538,64 @@ describe("a symlink beside the page", () => {
     expect(
       isAllowedLocalDownload(at("site/data.json"), "https://example.com/"),
     ).toBe(false);
+  });
+});
+
+// On Windows a folder also answers to a short name, which `realpathSync` keeps
+// and its native form writes out. Stood in for here by a folder of that name.
+describe("a short name beside the page on Windows", () => {
+  let root: string;
+  const at = (...segments: string[]) =>
+    pathToFileURL(path.join(root, ...segments)).href;
+
+  beforeAll(async () => {
+    root = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), "short-name-")),
+    );
+    for (const file of [
+      "page.html",
+      "INSTRU~1/keys.json",
+      "REPORT~1/page.html",
+      "REPORT~1/data.json",
+      "UNREAD~1/keys.json",
+    ]) {
+      await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await fs.writeFile(path.join(root, file), "");
+    }
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    vi.spyOn(realpathSync, "native").mockImplementation((asked) => {
+      const name = String(asked);
+      if (name.includes("UNREAD~1")) {
+        throw new Error("EISDIR");
+      }
+      return name
+        .replace("INSTRU~1", ".instrument")
+        .replace("REPORT~1", "report-pages");
+    });
+  });
+
+  afterAll(async () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    await fs.rm(root, { force: true, recursive: true });
+  });
+
+  it.each([
+    ["a record", "INSTRU~1/keys.json", "page.html", false],
+    [
+      "a file whose name can't be resolved",
+      "UNREAD~1/keys.json",
+      "page.html",
+      false,
+    ],
+    [
+      "a file beside a page in a short folder",
+      "REPORT~1/data.json",
+      "REPORT~1/page.html",
+      true,
+    ],
+  ])("downloads %s, %s from %s: %s", (_case, file, page, expected) => {
+    expect(isAllowedLocalDownload(at(file), at(page))).toBe(expected);
   });
 });
 

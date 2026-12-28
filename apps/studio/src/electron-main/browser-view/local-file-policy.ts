@@ -5,7 +5,7 @@ import {
   type Session,
   type WebContents,
 } from "electron";
-import fs, { realpathSync } from "node:fs";
+import fs, { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import { downloadToRead } from "../lib/cloud-download";
@@ -389,18 +389,33 @@ async function realpathOrNothing(hostPath: string) {
   }
 }
 
-function realpathOrSelf(hostPath: string) {
+function realpathOrSelf(
+  hostPath: string,
+  realpath: (hostPath: string) => string = realpathSync,
+) {
   try {
-    return realpathSync(hostPath);
+    return realpath(hostPath);
   } catch {
     return hostPath;
   }
 }
 
 /**
+ * Where a name really leads, on Windows with a short name in it (`INSTRU~1`
+ * for `.instrument`) written out in full, which plain `realpathSync` keeps.
+ */
+function realpathInFull(hostPath: string) {
+  return process.platform === "win32"
+    ? realpathSync.native(hostPath)
+    : realpathSync(hostPath);
+}
+
+/**
  * In the page's folder or below it, by name and by where the name really
  * leads: a symlink beside the page could otherwise point anywhere. A file that
- * does not exist has nothing to give, so its name alone decides.
+ * does not exist has nothing to give, so its name alone decides. On Windows
+ * one that exists and can't be resolved is refused, since its name could be a
+ * short one.
  */
 function sitsBesidePage(requested: string, page: string | undefined) {
   if (page === undefined) {
@@ -416,13 +431,13 @@ function sitsBesidePage(requested: string, page: string | undefined) {
   }
   let realRequested: string;
   try {
-    realRequested = realpathSync(requested);
+    realRequested = realpathInFull(requested);
   } catch {
-    return true;
+    return process.platform !== "win32" || !existsSync(requested);
   }
   let realFolder: string;
   try {
-    realFolder = realpathSync(folder);
+    realFolder = realpathInFull(folder);
   } catch {
     return false;
   }
@@ -430,10 +445,10 @@ function sitsBesidePage(requested: string, page: string | undefined) {
     downloads !== undefined &&
     isInDownloads(
       path.join(realFolder, path.basename(page)),
-      realpathOrSelf(downloads),
+      realpathOrSelf(downloads, realpathInFull),
     )
   ) {
-    return realRequested === realpathOrSelf(page);
+    return realRequested === realpathOrSelf(page, realpathInFull);
   }
   return (
     realRequested.startsWith(`${realFolder}${path.sep}`) &&

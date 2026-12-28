@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { showDrop } from "../sidebar-drop";
 import { standInTabsAtom } from "../stand-in-tabs";
+import { flyHome, landNow } from "./fly-home";
 import {
   FILE_GRAB_PX,
   holds,
@@ -456,11 +457,15 @@ function scrollLists(current: Session, now: number) {
   }
 }
 
-/** Ends the session where it stands: nothing lands, and everything it drew goes. */
-function end(current: Session) {
+/**
+ * Ends the session where it stands: nothing lands, and everything it drew
+ * goes, but for what flies to its place (`flyHome`).
+ */
+function end(current: Session, { isCanceled = false } = {}) {
   if (session !== current) {
     return;
   }
+  flyHome(current.drag, isCanceled);
   session = undefined;
   current.stop();
   clearTimeout(current.wake);
@@ -633,6 +638,7 @@ function startPointerDrag(
   event: PointerEvent,
   press: { at: number; from: Point; pressed: HTMLElement | null },
 ) {
+  landNow();
   const { from } = press;
   if (session) {
     end(session);
@@ -788,7 +794,7 @@ function cancel(current: Session) {
     return;
   }
   current.carry?.cancel();
-  end(current);
+  end(current, { isCanceled: true });
 }
 
 /** Let go: main says where something carried past the window went, and anything else lands where it is. */

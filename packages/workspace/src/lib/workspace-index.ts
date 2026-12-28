@@ -18,7 +18,7 @@ import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 42;
+const INDEX_VERSION = 43;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -27,6 +27,7 @@ const INDEX_VERSION = 42;
 export type IndexTable =
   | "app_uses"
   | "chat_digests"
+  | "chat_histories"
   | "task_hosts"
   | "task_statuses";
 
@@ -40,6 +41,7 @@ const DELETIONS_TABLE = "chat_deletions";
 const TABLES = [
   "app_uses",
   "chat_digests",
+  "chat_histories",
   "task_hosts",
   "task_statuses",
   DELETIONS_TABLE,

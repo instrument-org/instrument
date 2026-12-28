@@ -10,6 +10,7 @@ import {
   THIS_CHAT_LEFT_OUT,
 } from "../../model-text/commands/chats-command";
 import { type ChatId } from "../../schemas/chat-id";
+import { type StoreId } from "../../schemas/store-id";
 import { recordChatChange } from "../chat-changes";
 import { ChatReads } from "../chat-reads";
 import { cappedTitle } from "../folder-name";
@@ -22,6 +23,7 @@ import {
   listChats,
   markChatRead,
   markChatUnread,
+  mayBeWorking,
   renameChat,
   setChatProject,
   setChatStarred,
@@ -64,6 +66,12 @@ import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
 import { type Workspace } from "../workspace";
+import {
+  type Derived,
+  indexedByRecords,
+  kept,
+  unkept,
+} from "../workspace-index";
 
 const NAME = CHATS_COMMAND.name;
 
@@ -559,22 +567,49 @@ const HistoryChat = z.object({
   turns: z.array(HistoryTurn),
 });
 
+/** A chat as `history` reads it, its times in epoch ms. */
+interface ChatHistory {
+  archived: boolean;
+  createdAt: number;
+  title: string;
+  /** Oldest first, each with the user's whole message for matching. */
+  turns: { did?: string; startedAt: number; text: string }[];
+  updatedAt: number;
+}
+
+/** What `history` reads of each chat, kept in the index so only a chat that changed is read again. */
+const chatHistories = indexedByRecords<ChatHistory | undefined>(
+  "chat_histories",
+);
+
 /**
  * A chat as `history` reads it, from its own session alone: its title and
- * marks, and its turns oldest first, each with the user's whole message for
- * matching. None for a chat whose records do not read.
+ * marks, and its turns. None for a chat whose records do not read.
  */
-async function chatHistoryOf(chatId: ChatId) {
+async function chatHistoryOf(workspace: Workspace, chatId: ChatId) {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return undefined;
   }
+  const history = await chatHistories(
+    chatId,
+    sessionId,
+    () => readChatHistory(chatId, sessionId),
+    { isSettled: () => !mayBeWorking(workspace, chatId) },
+  );
+  return history && { ...history, id: chatId };
+}
+
+async function readChatHistory(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<Derived<ChatHistory | undefined>> {
   const [session, transcript] = await Promise.all([
     ChatReads.chatSession({ chatId, sessionId }),
     ChatReads.transcript({ chatId, live: false, sessionId }),
   ]);
   if (session.isErr() || transcript.isErr()) {
-    return undefined;
+    return unkept(undefined);
   }
   const turns = turnsOf(
     transcript.value.flatMap((message) => transcriptMessage(message) ?? []),
@@ -591,25 +626,23 @@ async function chatHistoryOf(chatId: ChatId) {
     }
     return [
       {
-        day: day(turn.startedAt.getTime()),
         ...(turn.summary === undefined ? {} : { did: turn.summary }),
-        ...(text === "" ? {} : { said: clipLine(text, ASKED_SHOWN) }),
+        startedAt: turn.startedAt.getTime(),
         text,
-      } satisfies HistoryTurn & { text: string },
+      },
     ];
   });
   const last = turns.at(-1);
-  return {
+  return kept({
     archived: session.value.archivedAt !== undefined,
     createdAt: session.value.createdAt.getTime(),
-    id: chatId,
     title: shownTitleFrom(session.value.title, lines[0]?.text ?? ""),
     turns: lines,
     updatedAt: Math.max(
       (session.value.updatedAt ?? session.value.createdAt).getTime(),
       (last?.endedAt ?? last?.startedAt)?.getTime() ?? 0,
     ),
-  };
+  });
 }
 
 /** Whether every word is somewhere in the texts, whatever its case. */
@@ -644,7 +677,7 @@ export const chatsHistory = defineCapability({
     const read = await parallel(
       HISTORY_READ_LIMIT,
       listChatIds().filter((id) => id !== ctx.chatId),
-      chatHistoryOf,
+      (id) => chatHistoryOf(ctx.services.workspace, id),
     );
     const matched = read
       .filter((chat) => chat !== undefined)
@@ -660,7 +693,7 @@ export const chatsHistory = defineCapability({
       const bearing = turns.filter((turn) =>
         wanted.some((word) => hasEvery([word], [turn.text, turn.did ?? ""])),
       );
-      const kept = new Set(
+      const shown = new Set(
         [...bearing.toReversed(), ...turns.toReversed()].slice(
           0,
           HISTORY_TURNS_SHOWN,
@@ -669,13 +702,19 @@ export const chatsHistory = defineCapability({
       return {
         archived: chat.archived,
         began: day(chat.createdAt),
-        hidden: turns.length - kept.size,
+        hidden: turns.length - shown.size,
         id: chat.id,
         last_activity: day(chat.updatedAt),
         title: chat.title,
         turns: turns
-          .filter((turn) => kept.has(turn))
-          .map(({ text: _text, ...turn }) => turn),
+          .filter((turn) => shown.has(turn))
+          .map(
+            ({ did, startedAt, text }): HistoryTurn => ({
+              day: day(startedAt),
+              ...(did === undefined ? {} : { did }),
+              ...(text === "" ? {} : { said: clipLine(text, ASKED_SHOWN) }),
+            }),
+          ),
       };
     });
     return { chats, omitted: matched.length - chats.length };

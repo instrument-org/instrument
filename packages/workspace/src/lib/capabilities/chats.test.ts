@@ -7,7 +7,15 @@ import { errAsync } from "neverthrow";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -779,6 +787,17 @@ describe("instrument chats history", () => {
         This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
         "
       `);
+  });
+
+  it("reads again only the chat that changed", async () => {
+    await one("instrument chats history");
+    const read = vi.spyOn(ChatReads, "transcript");
+    onTestFinished(() => read.mockRestore());
+    await worked("lisbon", "Booked castle tickets");
+    read.mockClear();
+    const { stdout } = await one("instrument chats history castle");
+    expect(stdout).toContain("did: Booked castle tickets");
+    expect(read.mock.calls.map(([input]) => input.chatId)).toEqual(["lisbon"]);
   });
 
   it("runs in a task's shell too", async () => {

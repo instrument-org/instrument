@@ -169,3 +169,14 @@ it.each([
 ])("digests a setup as earlier builds do: %s", (hash, setup) => {
   expect(manifestHash(AppManifestSchema.parse(setup))).toBe(hash);
 });
+
+it.each([
+  ["DYLD_INSERT_LIBRARIES", false],
+  ["NODE_OPTIONS", false],
+  ["NODE_AUTH_TOKEN", true],
+])("takes %s as the variable for a local server's key: %s", (envVar, takes) => {
+  expect(
+    AppManifestSchema.safeParse({ ...local, auth: { envVar, kind: "env" } })
+      .success,
+  ).toBe(takes);
+});

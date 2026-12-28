@@ -17,9 +17,22 @@ export { type AppSlug, AppSlugSchema } from "../../schemas/app-slug";
 // takes several.
 const KeyLabelSchema = z.string().trim().min(1).max(40);
 
-const EnvVarSchema = z.string().regex(/^[a-z_]\w*$/i, {
-  message: "envVar must be an environment variable name",
-});
+/**
+ * Variables that decide what code a program loads or how it starts. A key in
+ * one would change what the server the person allowed runs.
+ */
+const LOADER_VARIABLE =
+  /^(?:(?:DYLD|LD)_\w*|ELECTRON_RUN_AS_NODE|NODE_(?:OPTIONS|PATH)|PATH|PYTHON(?:HOME|PATH|STARTUP))$/i;
+
+const EnvVarSchema = z
+  .string()
+  .regex(/^[a-z_]\w*$/i, {
+    message: "envVar must be an environment variable name",
+  })
+  .refine((name) => !LOADER_VARIABLE.test(name), {
+    error: ({ input }) =>
+      `${String(input)} decides what a program loads, so no key goes in it. Name the variable the server's own docs give for its key.`,
+  });
 
 const MAX_KEYS = 6;
 

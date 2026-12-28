@@ -251,6 +251,15 @@ jobs:
           sudo apt-get install -y xvfb
           Xvfb :99 -screen 0 1024x768x24 > /dev/null 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux'
+        name: Start a keyring
+        # A person's desktop has one, and without it the app saves no provider's
+        # key, which the smoke test's stand-in model needs. On the user's session
+        # bus, where the app looks for it (setup-dbus-env.ts).
+        run: |
+          sudo apt-get install -y gnome-keyring
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+          printf 'smoke-test' | gnome-keyring-daemon --unlock --components=secrets --daemonize
       # See smoke-test.yml: a runner can never show the Command Line Tools
       # dialog, so this asserts the reachable invariant instead.
       - if: runner.os == 'macOS'

@@ -5,6 +5,7 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { type Browser, chromium, type Page } from "playwright";
 import { noop } from "radashi";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -79,6 +80,15 @@ async function connectWhenListening(
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
+}
+
+/**
+ * Lets go of the app's DevTools endpoint. Waits a second at most for the app
+ * to close its end: on Linux it never does, and Playwright alone waits 30
+ * seconds for it. The socket goes with the app either way.
+ */
+async function disconnect(browser: Browser) {
+  await Promise.race([browser.close().catch(noop), delay(1000)]);
 }
 
 /** The archive the packaged app actually loads its dependencies from. */
@@ -176,7 +186,9 @@ describe("Studio Smoke Test", () => {
         ELECTRON_BUILDER_OUTPUT_DIR: distPath,
       },
     });
-  }, 300_000);
+    // GitHub's Mac runner takes about five minutes to build and package, and
+    // more on a slow day.
+  }, 600_000);
 
   afterAll(async () => {
     // Windows keeps a handle on the packaged executable for a moment after the
@@ -486,7 +498,7 @@ describe("Studio Smoke Test", () => {
       }),
     );
 
-    await browser.close();
+    await disconnect(browser);
     childProcess.kill();
     await exited;
 
@@ -809,8 +821,9 @@ describe("Studio Smoke Test", () => {
         .toEqual({ onTop: true, opacity: "1" });
       stepDone("page");
 
-      // The stand-in is added as a person adds a provider of their own, and
-      // a new tab's box offers it before anything is sent.
+      // The stand-in is added as a person adds a provider of their own, which
+      // on Linux takes a keyring for its key, and a new tab's box offers it
+      // before anything is sent.
       await registerStub(
         (route, input) => debugRpc(window, route, input),
         model,
@@ -1103,7 +1116,7 @@ async function logEnd(app: LaunchedApp) {
  * crash of its own, or when a quit had to be forced after `QUIT_LIMIT_MS`.
  */
 async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
-  await app.browser.close().catch(noop);
+  await disconnect(app.browser);
   const { child } = app;
   if (child.exitCode === null && child.signalCode === null) {
     child.kill(signal);

@@ -116,7 +116,8 @@ export function MarkdownDocument({
     >
       <div className="relative flex min-w-0 flex-1">
         <div
-          className="relative min-w-0 flex-1 overflow-auto scroll-fade-none"
+          // The caret comes to rest above the fade.
+          className="relative min-w-0 flex-1 scroll-pb-6 overflow-auto scroll-fade-b"
           ref={scrollElementRef}
         >
           {hasOutline && !column && (
@@ -376,7 +377,7 @@ function MarkdownOutline({
             on. The active bar is kept in view by hand. */}
         <div
           aria-hidden
-          className="flex h-full flex-col overflow-hidden py-4"
+          className="flex h-full flex-col overflow-hidden py-6"
           ref={railRef}
         >
           {/* Flush on the right and ragged on the left, so the column reads as

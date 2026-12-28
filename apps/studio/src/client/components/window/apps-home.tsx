@@ -744,7 +744,7 @@ export function AppsHome({
 
   return (
     <div
-      className="@container/apps h-full min-h-0 overflow-y-auto outline-none scroll-fade-b"
+      className="@container/apps h-full min-h-0 overflow-y-auto scroll-fade-b outline-none"
       data-find-surface
       // The search takes the keyboard as the page comes up, since finding an
       // app is what the page is for; the page itself is where the keyboard

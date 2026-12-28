@@ -578,7 +578,7 @@ function QuestionStep({
           <span className="flex items-start gap-2">
             <textarea
               aria-label="Your own answer"
-              className="field-sizing-content max-h-32 min-w-0 flex-1 resize-none scroll-fade-y bg-transparent text-foreground outline-none placeholder:text-faint-foreground"
+              className="field-sizing-content max-h-32 min-w-0 flex-1 resize-none scroll-py-[min(1.5rem,25%)] bg-transparent scroll-fade-y text-foreground outline-none placeholder:text-faint-foreground"
               onChange={(event) => {
                 onOwn(event.target.value);
               }}

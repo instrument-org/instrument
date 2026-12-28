@@ -433,7 +433,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
                 <Textarea
                   // Grows with what is pasted, up to a point, so a long export
                   // scrolls inside the box rather than pushing the page away.
-                  className="max-h-60 min-h-24 overflow-y-auto scroll-fade-y font-mono text-xs bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent"
+                  className="max-h-60 min-h-24 scroll-py-[min(1.5rem,25%)] overflow-y-auto bg-none scroll-fade-y font-mono text-xs shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent"
                   onChange={(event) => {
                     setAnswer(event.target.value);
                   }}

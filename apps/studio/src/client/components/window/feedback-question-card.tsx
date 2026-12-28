@@ -241,7 +241,7 @@ function NoteBox({
         <Textarea
           aria-label={label}
           className={cn(
-            "max-h-40 min-h-18.5 rounded-lg scroll-fade-y px-2.5 pt-1.5 pb-10 text-[13px] leading-[18px] md:text-[13px]",
+            "max-h-40 min-h-18.5 scroll-py-[min(1.5rem,25%)] rounded-lg scroll-fade-y px-2.5 pt-1.5 pb-10 text-[13px] leading-[18px] md:text-[13px]",
             "bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent",
             startsAsRow &&
               "not-group-focus-within/note:not-group-data-open/note:h-8 not-group-focus-within/note:not-group-data-open/note:min-h-0 not-group-focus-within/note:not-group-data-open/note:pb-1.5",

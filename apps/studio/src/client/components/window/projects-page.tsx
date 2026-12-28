@@ -99,7 +99,7 @@ export function ProjectsPage({
   });
   return (
     <div
-      className="h-full min-h-0 overflow-y-auto outline-none scroll-fade-b"
+      className="h-full min-h-0 overflow-y-auto scroll-fade-b outline-none"
       data-find-surface
       data-keyboard-home
       tabIndex={-1}
@@ -119,7 +119,7 @@ export function ProjectsPage({
         ) : (
           <>
             {/* Stays at the top as the page scrolls, over the page's own surface. */}
-            <div className="sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3 [container-type:scroll-state]">
+            <div className="[container-type:scroll-state] sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3">
               <div className="group/search relative">
                 <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground group-focus-within/search:text-foreground" />
                 <input

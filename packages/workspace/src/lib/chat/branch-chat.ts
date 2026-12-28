@@ -27,7 +27,7 @@ import { chatDir, sessionOfChat } from "../record-folders";
 import { BLOBS_FOLDER_NAME, blobPath, isBlobName } from "../records/blobs";
 import { writingChatRecords } from "../records/chat-records";
 import { report } from "../reporter";
-import { chatPlaces } from "./chat-for-agent";
+import { chatPlaces } from "./chat-places";
 import { ensureChat } from "./chat-records";
 import { listChats, renameChat, setChatProject } from "./chats";
 import { type Workspace } from "../workspace";

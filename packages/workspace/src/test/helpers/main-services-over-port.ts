@@ -5,8 +5,8 @@ import { setMainClient } from "../../lib/workspace-host/main-client";
 import {
   mainClientOver,
   mainLinkOver,
-  serveMain,
 } from "../../lib/workspace-host/main-contract";
+import { serveMain } from "../../lib/workspace-host/main-contract/serve-main";
 import {
   rethrowWireErrors,
   throwWireErrors,

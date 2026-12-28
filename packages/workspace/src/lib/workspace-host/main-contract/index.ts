@@ -1,5 +1,3 @@
-import { type AnyRouter, os, type } from "@orpc/server";
-
 import { tellApp } from "../../agent-news";
 import { type ModelCaches } from "../../model-access/model-caches";
 import { platformWebSearch } from "../../platform-web-search";
@@ -15,57 +13,16 @@ import { modelsFromMain } from "./models";
 import { personDataFromMain } from "./person-data";
 import { preferencesFromMain } from "./preferences";
 import { printingFromMain } from "./printing";
-import {
-  applyNotices,
-  noticeHandlers,
-  noticeLane,
-  rowsFromMain,
-  serveRows,
-} from "../crossing";
+import { noticeLane, rowsFromMain } from "../crossing";
 import { MAIN_ROWS, type MainServices, type Notice } from "../protocol";
 import { tabHostFromMain } from "./tab-host";
-import { captureFromHost, reportUnseenFromHost } from "./telemetry";
 import { trashFromMain } from "./trash";
 
 export type { MainClient } from "./from-main";
 
 /**
- * The router main serves the host over the link's `main` port: the rows of
- * each of `services`, and the notice lane, which applies each notice in
- * order and hands one that fails to the telemetry service's
- * `captureException`. An exception the host captured or reports is rebuilt
- * from how it crossed before main has it (`captureFromHost`,
- * `reportUnseenFromHost`).
- */
-export function serveMain(services: MainServices): AnyRouter {
-  const { captureException, reportUnseenError } = services.telemetry;
-  const served = {
-    ...services,
-    telemetry: {
-      ...services.telemetry,
-      captureException: captureFromHost(captureException),
-      reportUnseenError: reportUnseenFromHost(reportUnseenError),
-    },
-  };
-  const handlers = noticeHandlers(MAIN_ROWS, { services: served });
-  return {
-    notices: {
-      post: os.input(type<Notice[]>()).handler(({ input }) => {
-        applyNotices(input, handlers, (error, notice) => {
-          captureException(error, {
-            area: "notice",
-            data: { row: notice.row },
-          });
-        });
-      }),
-    },
-    services: serveRows(MAIN_ROWS.services, served, ["services"]),
-  };
-}
-
-/**
  * The host's link to main: oRPC's client of what main serves
- * (`serveMain`), and the link's one notice lane, so notices keep the order
+ * (`serveMain`, `serve-main.ts`), and the link's one notice lane, so notices keep the order
  * they were said in.
  */
 export interface MainLink {

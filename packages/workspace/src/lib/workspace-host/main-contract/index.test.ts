@@ -9,7 +9,8 @@ import {
   mainServicesOf,
   standInMain,
 } from "../../../test/helpers/stand-in-main";
-import { mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver } from ".";
+import { serveMain } from "./serve-main";
 import { type MainServices } from "../protocol";
 
 const channels: MessageChannel[] = [];

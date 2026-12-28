@@ -11,7 +11,8 @@ import {
   mainServicesOf,
   standInMain,
 } from "../../../test/helpers/stand-in-main";
-import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
+import { mainClientOver, mainLinkOver, servicesFromMain } from ".";
+import { serveMain } from "./serve-main";
 import { type HostServices, type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 

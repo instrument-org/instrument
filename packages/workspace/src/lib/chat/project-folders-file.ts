@@ -36,10 +36,8 @@ type FolderEntry = JsonRecord & { path: string };
 /** The file's `projects`, by project id, each folder list as written. */
 type FolderLists = Record<string, FolderEntry[]>;
 
-/** Where the file is, for a machine folder named outright or this workspace's. */
-export function projectFoldersFileIn(
-  machineDir: string = workspaceMachineDir(),
-): string {
+/** Where the file is in a machine folder. */
+export function projectFoldersFileIn(machineDir: string): string {
   return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.projectFolders);
 }
 

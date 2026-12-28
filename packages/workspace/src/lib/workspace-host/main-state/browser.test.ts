@@ -24,9 +24,9 @@ import {
 import {
   mainClientOver,
   mainLinkOver,
-  serveMain,
   servicesFromMain,
 } from "../main-contract";
+import { serveMain } from "../main-contract/serve-main";
 import { mainState, mainStateOf } from ".";
 import { browserReads, browserStateOf } from "./browser";
 import { type InboxBatch } from "../protocol";

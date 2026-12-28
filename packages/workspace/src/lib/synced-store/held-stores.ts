@@ -1,17 +1,16 @@
 import path from "node:path";
 
-import { kindOfDomain } from "../local-records/device-files";
 import {
   closeRecordsCopies,
   recordsCopyOf,
 } from "../local-records/held-copies";
-import { type DevicesCopy } from "../local-records/records-copy";
 import { type DeviceId } from "../records/device-id";
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { type SyncedDomain } from "./domains";
 import {
   openSyncedStore,
+  storeFoldersInCopy,
   type SyncedStore,
   type SyncedStoreOptions,
 } from "./synced-store";
@@ -61,17 +60,6 @@ export function storeFolders(
   return records
     ? storeFoldersInCopy(domain, records)
     : { devicesDir: workspaceLayout(rootDir).devicesDir };
-}
-
-/** Where a store reads and writes in the local copy `records` keeps of a devices folder. */
-export function storeFoldersInCopy(
-  domain: SyncedDomain,
-  records: DevicesCopy,
-): Pick<SyncedStoreOptions, "copy" | "devicesDir"> {
-  return {
-    copy: { kind: kindOfDomain(domain), records },
-    devicesDir: records.localDir,
-  };
 }
 
 /**

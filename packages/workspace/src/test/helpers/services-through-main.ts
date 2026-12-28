@@ -6,9 +6,9 @@ import {
   type MainClient,
   mainClientOver,
   mainLinkOver,
-  serveMain,
   servicesFromMain,
 } from "../../lib/workspace-host/main-contract";
+import { serveMain } from "../../lib/workspace-host/main-contract/serve-main";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
 import { mainStateOf } from "../../lib/workspace-host/main-state";
 import { browserStateOf } from "../../lib/workspace-host/main-state/browser";

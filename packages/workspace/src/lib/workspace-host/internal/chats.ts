@@ -4,7 +4,7 @@ import { unique } from "radashi";
 import { type ChatId } from "../../../schemas/chat-id";
 import { base } from "../../../rpc/base";
 import { appUseInChats } from "../../chat/app-use";
-import { chatPlaces } from "../../chat/chat-for-agent";
+import { chatPlaces } from "../../chat/chat-places";
 import { chatAskStatesOf } from "../../chat/chats";
 import { openAsks } from "../../chat/open-asks";
 import { listProjects } from "../../chat/projects";

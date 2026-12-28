@@ -7,7 +7,6 @@ import { promisify } from "node:util";
 import { APP_NAME } from "@instrument-org/shared";
 
 import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
-import { workspacePlaces } from "../workspace-places";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 import {
   windowsPowerShell,
@@ -238,14 +237,14 @@ export function isOurProgram(
 export async function awaitOurBlocks({
   path,
   ran,
-  runtimeDir = workspacePlaces().runtimeDir,
+  runtimeDir,
   since,
   waitMs = BLOCK_EVENT_WAIT_MS,
 }: {
   path?: string;
   ran?: readonly string[];
-  /** The app's runtime folder (`isOurProgram`), the running workspace's when not given. */
-  runtimeDir?: string;
+  /** The app's runtime folder (`isOurProgram`). */
+  runtimeDir: string;
   since: Date;
   waitMs?: number;
 }): Promise<ProtectionBlock[]> {

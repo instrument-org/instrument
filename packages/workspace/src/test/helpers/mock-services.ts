@@ -90,6 +90,7 @@ export const WHOLE_APP: {
   printing: { pdfOfPage: neverCalled, printSilently: neverCalled },
   tabHost: {
     guideStepOf: neverCalled,
+    isChatInFront: neverCalled,
     pages: { close: neverCalled, open: neverCalled },
     tablessPages: { list: neverCalled },
     tabs: { act: neverCalled, read: neverCalled },

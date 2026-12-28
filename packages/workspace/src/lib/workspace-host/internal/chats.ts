@@ -8,9 +8,11 @@ import { chatPlaces } from "../../chat/chat-places";
 import { chatAskStatesOf } from "../../chat/chats";
 import { openAsks } from "../../chat/open-asks";
 import { listProjects } from "../../chat/projects";
+import { replyQuestion } from "../../chat/reply-check";
 import { chatTitle } from "../../chat-info";
 import { draftMessagesIn } from "../../drafts/send";
 import { draftsUnderWayIn } from "../../drafts/under-way";
+import { sessionOfChat } from "../../record-folders";
 import { workDir } from "../../work-dir";
 import { type Workspace } from "../../workspace";
 
@@ -91,6 +93,19 @@ export const chats = {
   openAsks: base
     .input(type<{ chatId: ChatId }>())
     .handler(({ input }) => openAsks(input.chatId)),
+  /**
+   * What the reply the chat came to rest on waits on the person for in its
+   * own words, once its check has answered (`replyQuestion`).
+   */
+  replyQuestion: base
+    .input(type<{ chatId: ChatId }>())
+    .handler(async ({ context, input: { chatId } }) => {
+      const sessionId = sessionOfChat(chatId);
+      const { models, tabHost } = context.services;
+      return sessionId === undefined
+        ? undefined
+        : replyQuestion({ id: chatId, models, sessionId, tabHost });
+    }),
   /** The chat's work folder on this computer (`workDir`). */
   workDir: base
     .input(type<{ chatId: ChatId }>())

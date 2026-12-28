@@ -46,6 +46,7 @@ function makeMain() {
             }
           : undefined,
       ),
+    isChatInFront: (id) => Promise.resolve(id === chat),
     pages: {
       close: () => Promise.resolve(),
       open: (page, signal) => {
@@ -185,6 +186,8 @@ describe("the tab host across a port", () => {
         prompt: "Set up",
       }),
     );
+    await expect(host.tabHost.isChatInFront?.(chat)).resolves.toBe(true);
+    await expect(host.tabHost.isChatInFront?.(otherChat)).resolves.toBe(false);
     await expect(host.tabHost.windowCamera?.capture(3)).resolves.toEqual({
       frameId: "f1",
       pointer: { x: 0.5, y: 0.25 },
@@ -278,5 +281,6 @@ describe("the tab host across a port", () => {
     expect(host.tabHost).not.toHaveProperty("pages");
     expect(host.tabHost).not.toHaveProperty("tablessPages");
     expect(host.tabHost).not.toHaveProperty("guideStepOf");
+    expect(host.tabHost).not.toHaveProperty("isChatInFront");
   });
 });

@@ -916,6 +916,7 @@ const DID: Record<Purpose, string> = {
   "project-backfill": "Sorted chats into projects",
   "project-suggestion": "Suggested a project",
   "page-check": "Checked a page you were asked to finish",
+  "reply-check": "Checked if a reply needs an answer",
   "run-check": "Checked a scheduled run",
   "settings-search": "Searched Settings",
   task: "Worked on a task",

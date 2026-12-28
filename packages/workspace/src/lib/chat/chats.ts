@@ -676,6 +676,8 @@ interface ChatDigest {
   tasks: StoreId.Session[];
   /** The last reply with words: when it finished and its first line. */
   spoken?: { at: number; text: string };
+  /** The question the chat's last reply left with the person (`data-replyQuestion`), and when that reply finished; none once anything starts another turn. */
+  replyQuestion?: { at: number; text: string };
   /** Where each of the chat's asks stood when the digest was read (`askStates`). */
   asks: AskState[];
   /** The step the chat's current turn is on, from its own calls since the newest message that started a turn. */
@@ -763,12 +765,8 @@ async function chatFor(
     ownWorking,
     status,
     working,
-  } = statusOf(
-    workspace,
-    chatId,
-    digest,
-    filed,
-    asksOf(
+  } = statusOf(workspace, chatId, digest, filed, [
+    ...asksOf(
       sortAsks(
         // A sign-in waits on the person while an app on it does, and a
         // question once the turn that asked it is over.
@@ -782,7 +780,12 @@ async function chatFor(
         ),
       ),
     ),
-  );
+    // Opening the chat shows the person the question, which has no card to
+    // answer, so it waits only while they haven't.
+    ...(digest.replyQuestion && session.unreadAt !== undefined
+      ? [digest.replyQuestion]
+      : []),
+  ]);
   const ask = status === "working" ? undefined : anyAsk;
   noteLimited(chatId, status === "limited" ? digest.limit : undefined);
   const usageBack =
@@ -1012,6 +1015,9 @@ function digestOf(
     messages.lastIndexOf(lastAssistant) >
       (lastOpener ? messages.lastIndexOf(lastOpener) : -1);
   const error = lastAssistant?.metadata.error;
+  const replyQuestion = endsLastTurn
+    ? lastAssistant.parts.findLast((part) => part.type === "data-replyQuestion")
+    : undefined;
   const endedInError =
     endsLastTurn &&
     (error === undefined
@@ -1096,6 +1102,16 @@ function digestOf(
         text: firstLine(textOf(spoken)),
       },
     }),
+    ...(replyQuestion &&
+      lastAssistant && {
+        replyQuestion: {
+          at: (
+            lastAssistant.metadata.finishedAt ??
+            lastAssistant.metadata.createdAt
+          ).getTime(),
+          text: replyQuestion.data.question,
+        },
+      }),
     ...(stepInTurn !== undefined && { stepInTurn }),
     stopped,
     ...(stoppedShortAt && { stoppedShortAt: stoppedShortAt.getTime() }),

@@ -1,9 +1,15 @@
+import type { ChatId } from "../schemas/chat-id";
 import type { SessionMessageDataPart } from "../schemas/session/message-data-part";
 import type { AgentTabs } from "../schemas/window-tab";
 import type { AgentPages, TablessPage, WindowCamera } from "../types";
 
 /** The app's windows, tabs and pages, as an agent reads and changes them. */
 export interface TabHost {
+  /**
+   * Whether the person has the chat in front of them: up in the window that
+   * has the keyboard. Absent where there is no window.
+   */
+  isChatInFront?: (chatId: ChatId) => Promise<boolean>;
   /** Opens pages for agents to work in with no tab in the window. Absent where the app keeps no tabs. */
   pages?: AgentPages;
   /**

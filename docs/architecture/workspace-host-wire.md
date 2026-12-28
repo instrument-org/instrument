@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-85 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+86 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -93,6 +93,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.signInPages.expectPage` | call | electron |
 | `services.signInPages.listen` | stream | electron |
 | `services.tabHost.guideStepOf` | call | main-store |
+| `services.tabHost.isChatInFront` | call | electron |
 | `services.tabHost.pages.close` | call | electron |
 | `services.tabHost.pages.open` | call | electron |
 | `services.tabHost.tabs.act` | call | person |
@@ -178,7 +179,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-69 procedures only main may call, and the 237 of the window port below.
+70 procedures only main may call, and the 237 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -218,6 +219,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.chats.draftMessagesIn` | call |
 | `internal.chats.listProjects` | call |
 | `internal.chats.openAsks` | call |
+| `internal.chats.replyQuestion` | call |
 | `internal.chats.workDir` | call |
 | `internal.control.bootMigrations.adoptProjectFolders` | call |
 | `internal.control.bootMigrations.projectFoldersAdopted` | call |

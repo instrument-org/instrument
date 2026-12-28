@@ -610,11 +610,12 @@ const signInPagesRows = {
  */
 export type TabHostService = Pick<
   TabHost,
-  "guideStepOf" | "pages" | "tabs" | "windowCamera"
+  "guideStepOf" | "isChatInFront" | "pages" | "tabs" | "windowCamera"
 >;
 
 const tabHostRows = {
   guideStepOf: "call",
+  isChatInFront: "call",
   pages: { close: "call", open: "call" },
   tabs: { act: "call", read: "call" },
   windowCamera: { capture: "call", frame: "call", pageShows: "call" },
@@ -969,6 +970,7 @@ export const WHY_IN_MAIN = {
   "services.signInPages.expectPage": "electron",
   "services.signInPages.listen": "electron",
   "services.tabHost.guideStepOf": "main-store",
+  "services.tabHost.isChatInFront": "electron",
   "services.tabHost.pages.close": "electron",
   "services.tabHost.pages.open": "electron",
   "services.tabHost.tabs.act": "person",

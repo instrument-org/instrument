@@ -91,6 +91,7 @@ export namespace SessionMessageDataPart {
     "startedFromChat",
     "unknown",
     "viewContext",
+    "replyQuestion",
     "workSummary",
     "workspaceInstructions",
   ]);
@@ -299,6 +300,9 @@ export namespace SessionMessageDataPart {
     // What a shell call did, and the line a turn folds to: the transcript reads
     // both to draw its rows, and neither is a row of its own.
     stepFacts: { author: "any", cadence: "event", shown: "hidden" },
+    // What a finished reply waits on the person for, which the chat's row and
+    // its notification say.
+    replyQuestion: { author: "any", cadence: "event", shown: "hidden" },
     // The next messages suggested under the reply when the person sent theirs,
     // and which one they pressed: a record of uptake the model never hears,
     // and a developer's peek.
@@ -1246,6 +1250,19 @@ export namespace SessionMessageDataPart {
   });
 
   export type WorkSummaryDataPart = z.output<typeof WorkSummaryDataPartSchema>;
+
+  /**
+   * The question a finished reply put to the person in its own words, with the
+   * work they asked for waiting on the answer, as a side call read it
+   * (`reply-check.ts`). Kept on that reply. Never sent to the model.
+   */
+  export const ReplyQuestionDataPartSchema = z.object({
+    question: z.string().trim().min(1).max(300),
+  });
+
+  export type ReplyQuestionDataPart = z.output<
+    typeof ReplyQuestionDataPartSchema
+  >;
 
   /**
    * A summary of the conversation being written before the next request
@@ -2931,6 +2948,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.toolResultsCleared]: ToolResultsClearedDataPartSchema,
     [NameSchema.enum.unknown]: UnknownDataPartSchema,
     [NameSchema.enum.viewContext]: ViewContextDataPartSchema,
+    [NameSchema.enum.replyQuestion]: ReplyQuestionDataPartSchema,
     [NameSchema.enum.workSummary]: WorkSummaryDataPartSchema,
     [NameSchema.enum.workspaceInstructions]:
       WorkspaceInstructionsDataPartSchema,

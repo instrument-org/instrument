@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
@@ -9,6 +9,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { computerCommandsText } from "../create-bash-env";
 import { NO_APP } from "../../test/helpers/mock-services";
 import { usePlaces } from "../../test/helpers/use-places";
+import { installReporter } from "../reporter";
 import { workDir } from "../work-dir";
 import { type CapabilityContext } from "./define";
 import { mapsOrder, mapsPicture, mapsSearch, mapsTimes } from "./maps";
@@ -157,6 +158,19 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
     expect(found.minutes).toBe(16);
     expect(found.map).toBeUndefined();
     expect(mapsOrder.text(found)).not.toContain("files fence");
+  });
+
+  it("reports a map whose answer can't be read, and still answers the order", async () => {
+    const captureException = vi.fn();
+    onTestFinished(installReporter(captureException));
+    helperTimes({});
+    const found = await mapsOrder.run(
+      { ...errands, stop: [...errands.stop] },
+      ctx,
+    );
+    expect(found.minutes).toBe(16);
+    expect(found.map).toBeUndefined();
+    expect(captureException).toHaveBeenCalledOnce();
   });
 
   it.each([

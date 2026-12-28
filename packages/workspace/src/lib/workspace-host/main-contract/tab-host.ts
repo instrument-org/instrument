@@ -18,6 +18,7 @@ export function tabHostFromMain(main: FromMain): TabHost {
     ...(hasWindow && {
       ...tabHostReads(main.state),
       guideStepOf: rows.guideStepOf,
+      isChatInFront: rows.isChatInFront,
       pages: rows.pages,
     }),
   };

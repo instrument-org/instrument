@@ -35,12 +35,6 @@ export interface WebSearchFailure {
     | "no-search-backend"
     | "not-authenticated"
     | "payment-required";
-  /**
-   * Our endpoint turned the search away because too many of the user's
-   * requests were running at once, or ran in the last minute. It clears as
-   * they end.
-   */
-  busy?: boolean;
   /** The platform refused the search for the account's plan. */
   refusal?: PlatformSearchRefusal;
   responseBody?: string;
@@ -58,29 +52,6 @@ const USER_ACTIONABLE = new Set<WebSearchFailure["errorType"]>([
 // once. One short retry usually gets it back rather than moving the rest of
 // the task to the fallback.
 const RETRY_DELAY_MS = 250;
-
-// Waits before asking our endpoint again after it said the user has too many
-// requests running, about four seconds in all. Each is stretched by up to half
-// again at random, so the searches of one batch do not all ask at once.
-const BUSY_RETRY_DELAYS_MS = [500, 1000, 2000];
-
-// The codes our endpoint answers a busy user with, in `{ error: { code } }`.
-const BusyResponseSchema = z.object({
-  error: z.object({
-    code: z.enum(["concurrency-limit", "rate-limit-exceeded"]),
-  }),
-});
-
-function isBusyResponse(body: string | undefined) {
-  if (!body) {
-    return false;
-  }
-  try {
-    return BusyResponseSchema.safeParse(JSON.parse(body)).success;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * The two backends return genuinely different things, so they stay separate all
@@ -172,10 +143,6 @@ export async function* webSearch({
       sessionId,
       signal,
       chatId,
-      // The fallback for a model on our provider runs through the same
-      // gateway and limits, so it waits for our endpoint first; a model on
-      // the person's own provider falls back to a backend that is not busy.
-      waitWhenBusy: ours,
       hosted,
     });
     if (
@@ -187,7 +154,7 @@ export async function* webSearch({
     }
   }
   // A model on our provider has no search of its own to fall back to, since
-  // the gateway forwards no search tool, so a busy or failed endpoint falls
+  // the gateway forwards no search tool, so a failed endpoint falls
   // back to the keyless search, which reads real pages.
   if (ours) {
     yield await searchWithKeyless({ prompt, signal });
@@ -225,7 +192,6 @@ export async function* webSearch({
           sessionId,
           signal,
           chatId,
-          waitWhenBusy: true,
           hosted,
         }));
       // A signed-out user cannot reach our endpoint, so a keyless search gives
@@ -348,7 +314,6 @@ async function requestPlatformSearch({
           ? "api-call"
           : response.errorType,
       ...(response.refusal && { refusal: response.refusal }),
-      ...(isBusyResponse(response.responseBody) && { busy: true }),
       responseBody: response.responseBody,
     });
   }
@@ -385,8 +350,6 @@ async function searchWithPlatform(args: {
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
-  /** Ask again over a few seconds when the endpoint says the user is busy. */
-  waitWhenBusy: boolean;
   hosted: Pick<HostedFeatures, "webSearch">;
 }): Promise<Result<WebSearchResults, WebSearchFailure>> {
   const first = await requestPlatformSearch(args);
@@ -398,24 +361,6 @@ async function searchWithPlatform(args: {
     first.error.refusal
   ) {
     return first;
-  }
-
-  if (first.error.busy) {
-    if (!args.waitWhenBusy) {
-      return first;
-    }
-    let latest: Result<WebSearchResults, WebSearchFailure> = first;
-    for (const ms of BUSY_RETRY_DELAYS_MS) {
-      await delay(ms * (1 + Math.random() / 2), args.signal);
-      if (args.signal.aborted) {
-        return latest;
-      }
-      latest = await requestPlatformSearch(args);
-      if (latest.isOk() || !latest.error.busy) {
-        return latest;
-      }
-    }
-    return latest;
   }
 
   await delay(RETRY_DELAY_MS, args.signal);

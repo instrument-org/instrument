@@ -139,27 +139,6 @@ describe("getErrorAction", () => {
       expected: { type: "retry" },
     },
     {
-      case: "waits when too many of the user's requests run at once on our provider",
-      error: apiCall({
-        classification: "rate-limit",
-        responseBody:
-          '{"error":{"code":"concurrency-limit","message":"Too many requests are running at once.","retryable":true}}',
-        statusCode: 429,
-      }),
-      expected: { type: "wait" },
-      provider: ours,
-    },
-    {
-      case: "retries another provider's concurrency code as a throttle",
-      error: apiCall({
-        classification: "rate-limit",
-        responseBody: '{"error":{"code":"concurrency-limit"}}',
-        statusCode: 429,
-      }),
-      expected: { type: "retry" },
-      provider: "openai",
-    },
-    {
       case: "retries our provider with no response body",
       error: apiCall(),
       expected: { type: "retry" },

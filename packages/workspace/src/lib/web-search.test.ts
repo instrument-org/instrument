@@ -99,20 +99,6 @@ const unavailable = {
   ok: false as const,
 };
 
-/** What our endpoint answers when the user has too many requests running. */
-const busy = {
-  errorMessage: "Web search failed with status 429.",
-  errorType: "request-failed" as const,
-  ok: false as const,
-  responseBody: JSON.stringify({
-    error: {
-      code: "concurrency-limit",
-      message: "Too many requests are running at once.",
-      retryable: true,
-    },
-  }),
-};
-
 /** Stands in where the provider path must not be reached. */
 function neverCalledSearchModel() {
   return new MockLanguageModelV4({
@@ -343,35 +329,14 @@ describe("webSearch", () => {
       expect(results.at(-1)?._unsafeUnwrap().kind).toBe("excerpts");
     });
 
-    it("waits for our endpoint when the user has too many requests running", async () => {
+    it("falls back to the keyless search when our endpoint keeps failing", async () => {
       const model = createMockAIGatewayModel();
-      const searchWeb = vi
-        .fn<WebSearchClient>()
-        .mockResolvedValueOnce(busy)
-        .mockResolvedValueOnce(busy)
-        .mockResolvedValue({ data: { results: [] }, ok: true });
-
-      const { services } = createMockChatConfig(
-        ChatIdSchema.parse("2026-11-17-web-search-busy"),
-        {
-          model,
-          webSearch: searchWeb,
-          webSearchModel: { model: neverCalledSearchModel() },
-        },
+      const searchWeb = vi.fn<WebSearchClient>(() =>
+        Promise.resolve(unavailable),
       );
 
-      const results = await collect(model, services);
-
-      expect(searchWeb).toHaveBeenCalledTimes(3);
-      expect(results.at(-1)?._unsafeUnwrap().kind).toBe("excerpts");
-    });
-
-    it("falls back to the keyless search when our endpoint stays busy", async () => {
-      const model = createMockAIGatewayModel();
-      const searchWeb = vi.fn<WebSearchClient>(() => Promise.resolve(busy));
-
       const { services } = createMockChatConfig(
-        ChatIdSchema.parse("2026-11-17-web-search-stays-busy"),
+        ChatIdSchema.parse("2026-11-17-web-search-keeps-failing"),
         {
           model,
           webSearch: searchWeb,
@@ -397,7 +362,7 @@ describe("webSearch", () => {
       const results = await collect(model, services);
       fetchSpy.mockRestore();
 
-      expect(searchWeb).toHaveBeenCalledTimes(4);
+      expect(searchWeb).toHaveBeenCalledTimes(2);
       expect(results.at(-1)?._unsafeUnwrap()).toMatchObject({
         kind: "excerpts",
         sources: [{ url: "https://one.test" }],
@@ -526,11 +491,6 @@ describe("webSearch", () => {
         situation: "the person signed out",
       },
       { failure: unavailable, platformCalls: 2, situation: "it is down" },
-      {
-        failure: busy,
-        platformCalls: 1,
-        situation: "the person has too many requests running",
-      },
     ] satisfies {
       failure: Awaited<ReturnType<WebSearchClient>>;
       platformCalls: number;

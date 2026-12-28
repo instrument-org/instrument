@@ -40,8 +40,9 @@ const classificationOf = (error: StoredError) =>
 const spelled = (name: string) => name.replaceAll("-", " ");
 
 /**
- * Whether our own platform turned the request away for too many at once. The
- * reply box waits that out, so one the turn went on past has nothing to say.
+ * Whether our own platform turned the request away for too many at once, as
+ * chats from builds that left the wait to the turn have stored. A turn that
+ * went on past one has nothing to say of it.
  */
 function isConcurrencyRefusal(
   metadata: SessionMessage.Assistant["metadata"],

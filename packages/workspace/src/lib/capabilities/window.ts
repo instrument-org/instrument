@@ -1612,7 +1612,7 @@ async function watchHandedPage(
   ctx: CapabilityContext,
   asked: { reason: string; title: string },
 ): Promise<"check" | "finished" | undefined> {
-  const { browser, models, tabHost } = ctx.services;
+  const { browser, tabHost } = ctx.services;
   const targetId = pageOfTab(tabId) ?? parseBrowserTargetId(tabId);
   if (targetId === null) {
     return undefined;
@@ -1623,7 +1623,13 @@ async function watchHandedPage(
       return undefined;
     }
     closeOncePageFinished(
-      { askId, browser, chatId: ctx.chatId, models, tabHost },
+      {
+        askId,
+        browser,
+        chatId: ctx.chatId,
+        models: ctx.services.models,
+        tabHost,
+      },
       targetId,
       asked,
     ).catch(report);

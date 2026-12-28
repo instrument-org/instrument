@@ -234,6 +234,7 @@ describe("editing a message", () => {
         ),
         prompt: "again",
         services: createMockServices({
+          models: NO_MODELS,
           personData: {},
           preferences: PERSON_ALLOWS,
           browser,

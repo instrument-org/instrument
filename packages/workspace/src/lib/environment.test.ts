@@ -23,8 +23,9 @@ import {
   NO_IMAGE_MODEL_TEXT,
   NO_VIDEO_MODEL_TEXT,
 } from "../model-text/context/environment-model-text";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "./model-access/model-access";
 
 const MAC: Environment = {
   computer: "macOS (darwin 25.6.0)",
@@ -153,19 +154,12 @@ describe("currentEnvironment", () => {
   // What the image model takes depends on the setting on this computer, so it
   // is told here rather than in the tool's definition.
   it("names the image model Settings picks and what it takes", async () => {
-    const { chatId, services } = createMockChatConfig(
-      ChatIdSchema.parse("env-image"),
-    );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      getAIProviderConfigs: () => [],
-      imageModelURI: undefined,
-    });
+    const services = createMockServices(NO_APP);
     expect(
-      (await currentEnvironment(chatId, undefined, services)).imageOptions,
+      (await currentEnvironment({ models: NO_MODELS, services })).imageOptions,
     ).toBe(NO_IMAGE_MODEL_TEXT);
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    const models: ModelAccess = {
+      ...NO_MODELS,
       getAIProviderConfigs: () => [
         AIGatewayProviderConfig.Schema.parse({
           apiKey: "key",
@@ -180,8 +174,8 @@ describe("currentEnvironment", () => {
             "openai/gpt-image-2.6-sunburst?provider=openai&providerConfigId=image-capable",
           ),
         ),
-    });
-    expect((await currentEnvironment(chatId, undefined, services)).imageOptions)
+    };
+    expect((await currentEnvironment({ models, services })).imageOptions)
       .toMatchInlineSnapshot(`
       "The image model is GPT Image 2.6 Sunburst on OpenAI, which the user picks at [Image model](instrument://settings/image-model).
       The selected image model takes:
@@ -194,7 +188,9 @@ describe("currentEnvironment", () => {
 });
 
 describe("the video options where the models come from a provider's catalog", () => {
+  const services = createMockServices(NO_APP);
   let connections = 0;
+  let models: ModelAccess;
   const catalog = (durations: number[]) =>
     Response.json({
       data: [
@@ -214,8 +210,8 @@ describe("the video options where the models come from a provider's catalog", ()
     const lists = new Map<string, never[]>();
     const cache = {
       read: (id: string) => lists.get(id),
-      write: (id: string, models: unknown[]) => {
-        lists.set(id, models as never[]);
+      write: (id: string, list: unknown[]) => {
+        lists.set(id, list as never[]);
       },
     };
     // A key of its own, since a list read with one is kept in memory for it.
@@ -225,8 +221,8 @@ describe("the video options where the models come from a provider's catalog", ()
       id: "openrouter-config",
       type: "openrouter",
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
+    models = {
+      ...NO_MODELS,
       getAIProviderConfigs: () => [openrouter],
       imageModelCache: cache,
       imageModelURI: () => Promise.resolve(undefined),
@@ -237,20 +233,12 @@ describe("the video options where the models come from a provider's catalog", ()
             "x-ai/grok-imagine-video-1.5?provider=openrouter&providerConfigId=openrouter-config",
           ),
         ),
-    });
+    };
     return lists;
   }
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      getAIProviderConfigs: () => [],
-      imageModelCache: undefined,
-      imageModelURI: undefined,
-      videoModelCache: undefined,
-      videoModelURI: undefined,
-    });
   });
 
   it("are told without waiting for the provider, from the list last read", async () => {
@@ -267,37 +255,23 @@ describe("the video options where the models come from a provider's catalog", ()
     );
 
     // Never read: what the app knows of the model stands in.
-    const first = await currentEnvironment(
-      undefined,
-      undefined,
-      createMockServices(NO_APP),
-    );
+    const first = await currentEnvironment({ models, services });
     expect(first.videoOptions).toContain("- duration: 1 to 15 seconds");
 
     // The read that send started is there for the next one.
     answer(catalog([4, 8]));
     await vi.waitFor(() => expect(lists.size).toBe(1));
     expect(
-      (
-        await currentEnvironment(
-          undefined,
-          undefined,
-          createMockServices(NO_APP),
-        )
-      ).videoOptions,
+      (await currentEnvironment({ models, services })).videoOptions,
     ).toContain("- duration: 4, 8 seconds");
   });
 
   it("stay as a chat was told them while the list is not read yet", async () => {
     connect();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(catalog([4, 8])));
-    await currentEnvironment(undefined, undefined, createMockServices(NO_APP));
+    await currentEnvironment({ models, services });
     const told = await vi.waitFor(async () => {
-      const environment = await currentEnvironment(
-        undefined,
-        undefined,
-        createMockServices(NO_APP),
-      );
+      const environment = await currentEnvironment({ models, services });
       expect(environment.videoOptions).toContain("4, 8 seconds");
       return environment;
     });
@@ -310,21 +284,18 @@ describe("the video options where the models come from a provider's catalog", ()
     expect(
       environmentChange(
         told,
-        await currentEnvironment(undefined, told, createMockServices(NO_APP)),
+        await currentEnvironment({ models, services, told }),
       ),
     ).toBeUndefined();
     // What it was told of another model says nothing about this one.
     expect(
       environmentChange(
         { ...told, videoOptions: NO_VIDEO_MODEL_TEXT },
-        await currentEnvironment(
-          undefined,
-          {
-            ...told,
-            videoOptions: NO_VIDEO_MODEL_TEXT,
-          },
-          createMockServices(NO_APP),
-        ),
+        await currentEnvironment({
+          models,
+          services,
+          told: { ...told, videoOptions: NO_VIDEO_MODEL_TEXT },
+        }),
       )?.videoOptions,
     ).toContain("Grok Imagine Video 1.5 on OpenRouter");
   });
@@ -422,14 +393,14 @@ describe("detectEnvironmentChange", () => {
       createdAt: new Date(),
       id: sessionId,
     });
-    const here = await currentEnvironment(undefined, undefined, services);
+    const here = await currentEnvironment({ models: NO_MODELS, services });
     for (const message of history(here)) {
       await ChatWrites.saveMessageWithParts(message, chatId);
     }
     const result = await detectEnvironmentChange({
       history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
-      chatId,
       messageId: StoreId.newMessageId(),
+      models: NO_MODELS,
       services,
       sessionId,
     });

@@ -637,6 +637,7 @@ async function computerNoteParts({
       createdAt,
       history,
       messageId,
+      models: services.models,
       services,
       sessionId,
     })),

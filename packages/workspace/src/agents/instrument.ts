@@ -124,7 +124,10 @@ export const instrumentAgent = setupAgent({
           })
         : NO_FOLDERS_TEXT;
 
-    const environment = await currentEnvironment(chatId, undefined, services);
+    const environment = await currentEnvironment({
+      models: services.models,
+      services,
+    });
     const userMessage = createContextMessage({
       agentName: name,
       environment,

@@ -33,6 +33,8 @@ import { workspacePlaces } from "./workspace-places";
 import { workspaceLayout } from "./workspace-layout";
 import { writeUploadedAttachments } from "./write-uploaded-attachments";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { NO_MODELS } from "../test/helpers/no-models";
+import { type ModelAccess } from "./model-access/model-access";
 
 /**
  * The bytes a request sends for everything before the newest user turn, and
@@ -57,6 +59,7 @@ interface Computer {
   config: WorkspaceConfig;
   home: string;
   platform: NodeJS.Platform;
+  models: ModelAccess;
   /** The window the provider reported for the model, if it did. */
   reportedWindow?: number;
   root: string;
@@ -70,6 +73,7 @@ interface Rendered {
 const base = getWorkspaceConfig();
 const originalPlatform = process.platform;
 let records: ChatRecords | undefined;
+let models: ModelAccess = NO_MODELS;
 let rootA = "";
 let rootB = "";
 let machineA = "";
@@ -83,7 +87,7 @@ const renders: Record<"edited" | "first" | "moved", Rendered> = {
 function computer(
   root: string,
   machine: string,
-  rest: Omit<Computer, "config" | "root"> & {
+  rest: Omit<Computer, "config" | "models" | "root"> & {
     providers: AIGatewayProviderConfig.Type[];
   },
 ): Computer {
@@ -92,7 +96,6 @@ function computer(
     config: {
       ...base,
       chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
-      getAIProviderConfigs: () => rest.providers,
       legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
       registryDir: AbsolutePathSchema.parse(path.join(root, "registry")),
       rootDir: WorkspaceDirSchema.parse(root),
@@ -105,6 +108,7 @@ function computer(
       workspaceMachineDir: AbsolutePathSchema.parse(machine),
     },
     home: rest.home,
+    models: { ...NO_MODELS, getAIProviderConfigs: () => rest.providers },
     platform: rest.platform,
     ...(rest.reportedWindow !== undefined && {
       reportedWindow: rest.reportedWindow,
@@ -116,6 +120,7 @@ function computer(
 /** Puts `computer` in place as a freshly started app would find it. */
 function boot(on: Computer) {
   setWorkspaceConfig(on.config);
+  models = on.models;
   vi.spyOn(os, "homedir").mockReturnValue(on.home);
   Object.defineProperty(process, "platform", {
     configurable: true,
@@ -145,11 +150,10 @@ const agent: AnyAgent = {
   ...instrumentAgent,
   getMessages: async ({ sessionId: id }) => {
     const now = new Date(0);
-    const environment = await currentEnvironment(
-      chatId,
-      undefined,
-      createMockServices(NO_APP),
-    );
+    const environment = await currentEnvironment({
+      models,
+      services: createMockServices(NO_APP),
+    });
     return [
       createContextMessage({
         agentName: "instrument",

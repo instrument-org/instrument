@@ -499,6 +499,7 @@ export async function saveNote(
             createdAt,
             history,
             messageId,
+            models: services.models,
             services,
             sessionId,
           }).catch((error: unknown) => {

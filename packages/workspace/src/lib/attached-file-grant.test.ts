@@ -29,6 +29,7 @@ import { usePlaces } from "../test/helpers/use-places";
 import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { NO_MODELS } from "../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -113,6 +114,7 @@ describe("sending a file from the disk", () => {
       ),
       prompt: "Tighten this up.",
       services: createMockServices({
+        models: NO_MODELS,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,
@@ -319,6 +321,7 @@ describe("sending a file from the disk", () => {
       ),
       prompt: "Have a look in here.",
       services: createMockServices({
+        models: NO_MODELS,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,
@@ -380,6 +383,7 @@ describe("sending a file from the disk", () => {
       ),
       prompt: "Have a look in here.",
       services: createMockServices({
+        models: NO_MODELS,
         personData: {},
         preferences: PERSON_ALLOWS,
         browser,

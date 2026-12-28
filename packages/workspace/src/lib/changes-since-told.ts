@@ -11,6 +11,7 @@ import { type SessionHistory } from "./records/fold";
 import { createSetupNewsPart } from "./setup-news";
 import { type AvailabilityServices } from "./capabilities/define";
 import { type WorkspaceAppsConfig } from "../types";
+import { type ModelAccess } from "./model-access/model-access";
 
 /**
  * What changed since the session was last told, for the message that starts
@@ -25,6 +26,7 @@ export async function changesSinceTold({
   createdAt,
   history,
   messageId,
+  models,
   services,
   sessionId,
 }: {
@@ -33,6 +35,7 @@ export async function changesSinceTold({
   createdAt: Date;
   history: SessionHistory;
   messageId: StoreId.Message;
+  models: ModelAccess;
   services: AvailabilityServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type[]> {
@@ -46,7 +49,7 @@ export async function changesSinceTold({
   // The session context names the computer it started on and is never
   // rewritten, so a chat that moved to another computer, or whose computer
   // changed under it, is told here instead.
-  parts.push(await detectEnvironmentChange({ chatId, services, ...at }));
+  parts.push(await detectEnvironmentChange({ models, services, ...at }));
 
   if (sessionRole(chatId, sessionId) === "chat") {
     // What the agent remembers about the user, told once and again only when

@@ -57,8 +57,6 @@
         "src/lib/create-bash-env-unsandboxed-uutils.test.ts": 2,
         "src/lib/create-bash-env.test.ts": 3,
         "src/lib/deleted-chat-readers.test.ts": 3,
-        "src/lib/environment.test.ts": 8,
-        "src/lib/environment.ts": 2,
         "src/lib/folder-changes.test.ts": 3,
         "src/lib/follow-agent.test.ts": 2,
         "src/lib/memory/move.test.ts": 3,

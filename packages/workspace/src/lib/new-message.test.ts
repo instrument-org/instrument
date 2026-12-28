@@ -26,6 +26,7 @@ import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
 import { STUB_TRASH } from "../test/helpers/stub-trash";
+import { NO_MODELS } from "../test/helpers/no-models";
 
 const browser = createStubBrowserConfig();
 
@@ -33,6 +34,7 @@ const apps = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
 const services = createMockServices({
+  models: NO_MODELS,
   personData: {},
   preferences: PERSON_ALLOWS,
   browser,

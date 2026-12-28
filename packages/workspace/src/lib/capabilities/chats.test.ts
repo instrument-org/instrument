@@ -55,6 +55,7 @@ import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const apps = createMemoryAppsConfig();
 const browser = createStubBrowserConfig();
@@ -250,6 +251,7 @@ async function turn(...commands: string[]) {
     ...own,
     role: "chat",
     services: createMockServices({
+      models: NO_MODELS,
       ...NO_APP,
       preferences: PERSON_ALLOWS,
       apps,
@@ -757,6 +759,7 @@ describe("instrument chats history", () => {
       chatId: own.chatId,
       role: "task",
       services: createMockServices({
+        models: NO_MODELS,
         ...NO_APP,
         browser,
         tabHost,
@@ -1042,6 +1045,7 @@ describe("instrument chats mark-read and mark-unread", () => {
       await undoChatChanges(
         changes,
         createMockServices({
+          models: NO_MODELS,
           browser,
           tabHost,
           apps,
@@ -1251,6 +1255,7 @@ describe("a task's instrument chats", () => {
       chatId: own.chatId,
       role: "task",
       services: createMockServices({
+        models: NO_MODELS,
         ...NO_APP,
         browser,
         tabHost,
@@ -1283,6 +1288,7 @@ describe("undoChatChanges", () => {
       await undoChatChanges(
         changes,
         createMockServices({
+          models: NO_MODELS,
           browser,
           tabHost,
           apps,
@@ -1317,6 +1323,7 @@ describe("undoChatChanges", () => {
       await undoChatChanges(
         changes,
         createMockServices({
+          models: NO_MODELS,
           browser,
           tabHost,
           apps,
@@ -1353,6 +1360,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
         ),
         prompt: "Hello",
         services: createMockServices({
+          models: NO_MODELS,
           ...NO_APP,
           browser,
           tabHost,
@@ -1381,6 +1389,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
       folders,
       role: "chat",
       services: createMockServices({
+        models: NO_MODELS,
         ...NO_APP,
         browser,
         tabHost,
@@ -1470,6 +1479,7 @@ describe("instrument chats schedule", () => {
       await undoChatChanges(
         set.changes,
         createMockServices({
+          models: NO_MODELS,
           browser,
           tabHost,
           apps,

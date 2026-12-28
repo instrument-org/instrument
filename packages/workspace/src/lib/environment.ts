@@ -35,10 +35,10 @@ import {
   selectImageModel,
   selectVideoModel,
 } from "./select-media-model";
-import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
 import { type AvailabilityServices } from "./capabilities/define";
+import { type ModelAccess } from "./model-access/model-access";
 
 /**
  * The computer this process runs on, as a session's model is told it.
@@ -54,11 +54,15 @@ import { type AvailabilityServices } from "./capabilities/define";
  * at all, a chat keeps what it was `told` of the same model, so the first
  * read is no news to it.
  */
-export async function currentEnvironment(
-  _chatId: ChatId | undefined,
-  told: Environment | undefined,
-  services: AvailabilityServices,
-): Promise<Environment> {
+export async function currentEnvironment({
+  models,
+  services,
+  told,
+}: {
+  models: ModelAccess;
+  services: AvailabilityServices;
+  told?: Environment;
+}): Promise<Environment> {
   // Imported when asked: the shell's module reaches this one through the
   // commands that send a task a message.
   const { computerCommandsText } = await import("./create-bash-env");
@@ -66,19 +70,22 @@ export async function currentEnvironment(
     commands: computerCommandsText(services),
     computer: await getSystemInfo(),
     homeFolder: shellPath(os.homedir()),
-    imageOptions: await imageOptions(told?.imageOptions),
+    imageOptions: await imageOptions(models, told?.imageOptions),
     localNetwork: localNetworkText(await readLocalNetworkAccess(APP_BUNDLE_ID)),
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    videoOptions: await videoOptions(told?.videoOptions),
+    videoOptions: await videoOptions(models, told?.videoOptions),
     workspaceSkillsFolder: shellPath(getWorkspaceSkillsDir()),
   };
 }
 
 /** What `generate_image` takes from the image model Settings names. */
-async function imageOptions(told: string | undefined): Promise<string> {
-  const selected = await selectImageModel(getWorkspaceConfig(), {
+async function imageOptions(
+  models: ModelAccess,
+  told: string | undefined,
+): Promise<string> {
+  const selected = await selectImageModel(models, {
     lastRead: true,
   });
   if (selected.isOk()) {
@@ -104,8 +111,11 @@ function isSameModel(
 }
 
 /** What `generate_video` takes from the video model Settings names. */
-async function videoOptions(told: string | undefined): Promise<string> {
-  const selected = await selectVideoModel(getWorkspaceConfig(), {
+async function videoOptions(
+  models: ModelAccess,
+  told: string | undefined,
+): Promise<string> {
+  const selected = await selectVideoModel(models, {
     lastRead: true,
   });
   if (selected.isOk()) {
@@ -234,16 +244,16 @@ export function lastToldEnvironment(
  * byte-stable and cached.
  */
 export async function detectEnvironmentChange({
-  chatId,
   history,
   messageId,
+  models,
   services,
   sessionId,
 }: {
-  chatId: ChatId;
   /** The session's history the note is worked out from; see `newMessage`. */
   history: SessionHistory;
   messageId: StoreId.Message;
+  models: ModelAccess;
   services: AvailabilityServices;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
@@ -253,7 +263,7 @@ export async function detectEnvironmentChange({
       ? undefined
       : environmentChange(
           told,
-          await currentEnvironment(chatId, told, services),
+          await currentEnvironment({ models, services, told }),
         );
   if (change === undefined) {
     return undefined;

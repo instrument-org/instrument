@@ -16,7 +16,7 @@ import { createMemoryAppsConfig } from "../apps/memory-config";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { findAppIcon, setAppIcon } from "../apps/icon";
 import { loadApp, readAppGuide, removeApp } from "../apps/store";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -31,6 +31,7 @@ vi.mock("../apps/preflight", () => ({
 const chatId = ChatIdSchema.parse("app-new-task");
 const CHAT_FOLDER = "/Users/me/chat";
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+let personData: PersonData = {};
 
 beforeEach(() => {
   knowChat(chatId);
@@ -48,7 +49,7 @@ async function appWithStdin(stdin: string | undefined, ...args: string[]) {
   return createAppCommand({
     chatId,
     role: "chat",
-    services: createMockServices({ apps }),
+    services: createMockServices({ apps, personData }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -820,7 +821,7 @@ describe("app icon", () => {
     return createAppCommand({
       chatId,
       role: "chat",
-      services: createMockServices({ apps }),
+      services: createMockServices({ apps, personData }),
       sessionId: StoreId.newSessionId(),
     }).execute(
       ["icon", slug, file],
@@ -920,10 +921,7 @@ describe("app new --web", () => {
   });
 
   it("says to ask at once, and lists it so, where the browser keeps nothing for the site", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      browserHasSiteData: () => Promise.resolve(false),
-    });
+    personData = { browserHasSiteData: () => Promise.resolve(false) };
     try {
       const result = await app(
         "new",
@@ -944,8 +942,7 @@ describe("app new --web", () => {
         "not signed in on this computer. Instrument's browser has no cookies or site data for zoom.us yet",
       );
     } finally {
-      const { browserHasSiteData: _, ...rest } = getWorkspaceConfig();
-      setWorkspaceConfig(rest);
+      personData = {};
     }
   });
 

@@ -46,6 +46,7 @@ import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
 import { commandCannotConnect } from "../../model-text/commands/command-sign-in-model-text";
 import { wayOfApp } from "./app-way";
+import { type PersonData } from "../person-data";
 import {
   canGiveSignIn,
   type CommandSignIn,
@@ -112,11 +113,17 @@ export function formatAppTestReport(report: AppTestReport): string {
  */
 export async function runAppTest({
   apps,
+  personData,
   signal,
   slug,
   trying,
 }: {
   apps: WorkspaceAppsConfig;
+  /**
+   * What says whether the browser keeps anything for a web app's site, which
+   * the report then says. Left out where nobody reads the report.
+   */
+  personData?: Pick<PersonData, "browserHasSiteData">;
   signal: AbortSignal;
   slug: string;
   /**
@@ -166,6 +173,7 @@ export async function runAppTest({
         apps,
         app: { ...app, manifest: app.manifest },
         checks,
+        personData,
       }),
     );
   }
@@ -729,10 +737,12 @@ async function testWebApp({
   apps,
   app,
   checks,
+  personData,
 }: {
   apps: Pick<WorkspaceAppsConfig, "connections">;
   app: AppInfo & { manifest: WebAppManifest };
   checks: AppTestCheck[];
+  personData: Pick<PersonData, "browserHasSiteData"> | undefined;
 }): Promise<AppTestReport> {
   const { manifest, slug } = app;
   const guide = await readAppGuide(app.slug);
@@ -745,7 +755,7 @@ async function testWebApp({
     status: "pass",
   });
   const connection = await apps.connections.get(slug);
-  checks.push(await webCredentialCheck({ app, connection }));
+  checks.push(await webCredentialCheck({ app, connection, personData }));
   const findings = scanAppRecord({
     keys: [],
     guide: guide ?? "",
@@ -788,11 +798,18 @@ async function testWebApp({
 async function webCredentialCheck({
   app: { manifest, name, slug },
   connection,
+  personData = {},
 }: {
   app: AppInfo & { manifest: WebAppManifest };
   connection: AppConnection | undefined;
+  personData: Pick<PersonData, "browserHasSiteData"> | undefined;
 }): Promise<AppTestCheck> {
-  const standing = await webSignInStanding(slug, manifest, connection);
+  const standing = await webSignInStanding(
+    personData,
+    slug,
+    manifest,
+    connection,
+  );
   if (standing === "connected") {
     return {
       detail: connection?.seenSignedIn

@@ -44,7 +44,7 @@ describe("app commands and the turn's setup changes", () => {
     const result = await createAppCommand({
       chatId,
       role: "chat",
-      services: createMockServices({ apps }),
+      services: createMockServices({ apps, personData: {} }),
       sessionId,
     }).execute(
       args,

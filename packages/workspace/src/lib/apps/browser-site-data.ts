@@ -1,4 +1,4 @@
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import { type AppConnection, isConnected } from "./connection";
 import { manifestHash, type WebAppManifest } from "./manifest";
 import { appSiteFor } from "./site";
@@ -11,6 +11,7 @@ import { appSiteFor } from "./site";
  * where the site says. Without a connection, the browser alone says.
  */
 export async function webSignInStanding(
+  personData: Pick<PersonData, "browserHasSiteData">,
   slug: string,
   manifest: WebAppManifest,
   connection?: AppConnection,
@@ -18,7 +19,7 @@ export async function webSignInStanding(
   if (isConnected(connection, manifestHash(manifest))) {
     return "connected";
   }
-  const read = getWorkspaceConfig().browserHasSiteData;
+  const read = personData.browserHasSiteData;
   if (!read) {
     return "unknown";
   }

@@ -21,6 +21,7 @@ import {
   macosRefusalError,
 } from "../../lib/apps/bundled-mac-app";
 import { splitWay } from "../../lib/apps/app-ways";
+import { type PersonData } from "../../lib/person-data";
 import { appChanged } from "../../lib/apps/changed";
 import {
   disconnectApp,
@@ -146,7 +147,8 @@ const allow = appBase
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
-    return allowApp(context.services.apps, input.slug, app, signal);
+    const { apps, personData } = context.services;
+    return allowApp(apps, personData, input.slug, app, signal);
   });
 
 /**
@@ -156,6 +158,7 @@ const allow = appBase
  */
 async function allowApp(
   apps: WorkspaceAppsConfig,
+  personData: Pick<PersonData, "browserHasSiteData">,
   slug: string,
   { manifest, manifestHash }: { manifest: AppManifest; manifestHash: string },
   signal: AbortSignal | undefined,
@@ -179,6 +182,7 @@ async function allowApp(
   });
   const report = await runAppTest({
     apps,
+    personData,
     // An install from a registry runs the first time, so this waits on the
     // network rather than on a request to a service that is already up.
     signal: withDeadline(signal, 180_000),
@@ -288,7 +292,13 @@ const setUp = appBase
         // and pressing Connect is that: macOS is asked and the app connected
         // now. One that waits on steps (a Mac app to install first) is asked
         // for on its card once they are done.
-        await allowApp(apps, result.slug, loaded.value, signal);
+        await allowApp(
+          apps,
+          context.services.personData,
+          result.slug,
+          loaded.value,
+          signal,
+        );
       }
     }
     const status = (await apps.connections.get(result.slug))?.status;
@@ -1008,6 +1018,7 @@ const test = appBase
   .handler(async ({ context, input, signal }) => {
     const report = await runAppTest({
       apps: context.services.apps,
+      personData: context.services.personData,
       signal: withDeadline(signal, 60_000),
       slug: input.slug,
     });

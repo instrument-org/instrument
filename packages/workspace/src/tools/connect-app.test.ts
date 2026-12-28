@@ -7,6 +7,7 @@ import { recordConnection } from "../lib/apps/connection";
 import { signInProgress } from "../lib/apps/sign-in-group";
 import { type StepProbes } from "../lib/apps/step-checks";
 import { type AppManifest } from "../lib/apps/manifest";
+import { type PersonData } from "../lib/person-data";
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import {
   appsStore,
@@ -44,8 +45,14 @@ import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
 
 let apps: WorkspaceAppsConfig;
+let personData: PersonData = {};
 const services = () =>
-  createMockServices({ ...NO_APP, apps, workspace: recordingWorkspace() });
+  createMockServices({
+    ...NO_APP,
+    apps,
+    personData,
+    workspace: recordingWorkspace(),
+  });
 
 // The apps this computer has installed, in place of the ones really on it.
 const here = vi.hoisted(() => ({
@@ -941,19 +948,17 @@ describe("connect_app for a web app", () => {
     /** The browser's answer to whether it keeps anything for a site, and the addresses it was asked about. */
     function browserAnswers(answer: () => Promise<boolean>) {
       const asked: (readonly string[])[] = [];
-      setWorkspaceConfig({
-        ...getWorkspaceConfig(),
+      personData = {
         browserHasSiteData: (addresses) => {
           asked.push(addresses);
           return answer();
         },
-      });
+      };
       return asked;
     }
 
     afterEach(() => {
-      const { browserHasSiteData: _, ...rest } = getWorkspaceConfig();
-      setWorkspaceConfig(rest);
+      personData = {};
     });
 
     it("puts the card up where the browser keeps nothing for any of the app's sites", async () => {

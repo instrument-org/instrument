@@ -32,6 +32,7 @@ import {
   recordActions,
 } from "../../test/helpers/recorded-actions";
 import { type HistoryAction } from "../actions/schema";
+import { type PersonData } from "../person-data";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
 import { configOverPort } from "../../test/helpers/config-over-port";
@@ -46,6 +47,7 @@ import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const apps = createMemoryAppsConfig();
+let personData: PersonData = {};
 
 const workspace = recordingWorkspace();
 
@@ -643,7 +645,7 @@ function run(
     chatId,
     layout,
     role: options.role ?? "chat",
-    services: createMockServices({ ...NO_APP, apps, workspace }),
+    services: createMockServices({ ...NO_APP, apps, personData, workspace }),
     sessionId: options.sessionId ?? StoreId.newSessionId(),
   }).execute(
     args,
@@ -2540,12 +2542,12 @@ describe("sites", () => {
       name: "Not Tasky",
       setup: { type: "web", url: "https://nottasky.example/" },
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      readBrowserSites: () => Promise.resolve(sites),
-    });
+    personData = { readBrowserSites: () => Promise.resolve(sites) };
   });
-  afterEach(forgetApps);
+  afterEach(async () => {
+    personData = {};
+    await forgetApps();
+  });
 
   it("lists the sites used, most recently first, and how many only set cookies", async () => {
     const result = await run({ role: "task" }, "sites");

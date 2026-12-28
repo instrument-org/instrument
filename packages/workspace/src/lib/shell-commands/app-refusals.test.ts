@@ -249,7 +249,7 @@ async function inChat(role: "chat" | "task") {
       createAppCommand({
         chatId,
         role,
-        services: createMockServices({ apps }),
+        services: createMockServices({ apps, personData: {} }),
         sessionId,
       }).execute(
         args,

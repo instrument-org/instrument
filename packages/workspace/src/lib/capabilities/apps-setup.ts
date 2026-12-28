@@ -1,4 +1,5 @@
 import { type WorkspaceAppsConfig } from "../../types";
+import { type PersonData } from "../person-data";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 import { findSecrets } from "@instrument-org/shared/secrets";
@@ -1065,6 +1066,7 @@ function newAppEntry({
 
 async function runNew(
   apps: WorkspaceAppsConfig,
+  personData: Pick<PersonData, "browserHasSiteData">,
   input: z.output<typeof NewInput>,
 ) {
   const { force } = input;
@@ -1372,7 +1374,8 @@ async function runNew(
       : await lookupAppKeys(apps, slug, manifest);
   const next =
     manifest.type === "web"
-      ? (await webSignInStanding(slug, manifest)) === "nothing-in-browser"
+      ? (await webSignInStanding(personData, slug, manifest)) ===
+        "nothing-in-browser"
         ? `${noSignInInBrowser(manifest.url)}. The card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
         : `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
       : manifest.type === "cli"
@@ -1543,12 +1546,14 @@ function mcpEndpointListed(url: string) {
 
 async function runTest(
   apps: WorkspaceAppsConfig,
+  personData: Pick<PersonData, "browserHasSiteData">,
   slug: string,
   signal: AbortSignal | undefined,
 ) {
   const app = await requireApp(slug);
   const report = await runAppTest({
     apps,
+    personData,
     signal: withTimeout(signal, TEST_TIMEOUT_MS),
     slug: app.slug,
   });
@@ -1674,7 +1679,8 @@ export const appsNew = defineCapability({
   input: NewInput,
   name: "apps.new",
   output: Said,
-  run: (input, { services }) => runNew(services.apps, input),
+  run: (input, { services }) =>
+    runNew(services.apps, services.personData, input),
   summary:
     "Set an app up, from the directory's entry for the service when it has one: its setup, and a guide for what it is for.",
   surfaces: {
@@ -1733,7 +1739,8 @@ export const appsTest = defineCapability({
     passed
       ? { stdout: `${report}\n` }
       : { exitCode: 1, stderr: `${report}\n`, stdout: "" },
-  run: ({ app }, ctx) => runTest(ctx.services.apps, app, ctx.signal),
+  run: ({ app }, { services, signal }) =>
+    runTest(services.apps, services.personData, app, signal),
   summary:
     "The red/green loop: manifest, guide, key or sign-in, a scan of the setup and guide for secrets, then the service for real.",
   surfaces: {

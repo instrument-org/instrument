@@ -2418,14 +2418,14 @@ export const windowSites = defineCapability({
   }),
   name: "window.sites",
   output: SitesSchema,
-  async run({ all }) {
+  async run({ all }, { services: { personData } }) {
     // Each site's visits and when it was last used are the person's history,
     // which "Share recent activity with chats" keeps from every chat.
     const notShared = whyActionsNotShared();
     if (notShared !== undefined) {
       throw new Error(notShared);
     }
-    const read = getWorkspaceConfig().readBrowserSites;
+    const read = personData.readBrowserSites;
     if (!read) {
       throw new Error("there is no in-app browser here to read.");
     }

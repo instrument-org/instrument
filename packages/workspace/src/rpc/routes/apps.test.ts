@@ -112,7 +112,7 @@ function options() {
   return {
     context: {
       hasStarted: true,
-      services: createMockServices({ apps: appsConfig }),
+      services: createMockServices({ apps: appsConfig, personData: {} }),
       workspaceConfig: {
         ...getWorkspaceConfig(),
         keyFiles: {

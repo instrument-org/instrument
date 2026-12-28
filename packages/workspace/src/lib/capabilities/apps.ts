@@ -1909,8 +1909,12 @@ export const appsList = defineCapability({
     const noSignInAt = await Promise.all(
       apps.map(async ({ manifest, slug }) =>
         manifest.type === "web" &&
-        (await webSignInStanding(slug, manifest, connections[slug])) ===
-          "nothing-in-browser"
+        (await webSignInStanding(
+          services.personData,
+          slug,
+          manifest,
+          connections[slug],
+        )) === "nothing-in-browser"
           ? manifest.url
           : undefined,
       ),

@@ -5,7 +5,7 @@ import http from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceAppsConfig } from "../../types";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type PersonData } from "../person-data";
 import seed from "@instrument-org/directory/catalog-seed.json";
 import { applyServedAppCatalog, resetServedAppCatalog } from "./catalog";
 import { type AppManifest, AppSlugSchema } from "./manifest";
@@ -132,9 +132,10 @@ async function putApp(slug: string, name: string, manifest: AppManifest) {
   });
 }
 
-function testApp(slug: string) {
+function testApp(slug: string, personData?: PersonData) {
   return runAppTest({
     apps,
+    personData,
     signal: AbortSignal.timeout(10_000),
     slug,
   });
@@ -491,21 +492,14 @@ describe("a web app", () => {
 
   it("says to ask at once where the browser keeps nothing for the site", async () => {
     await putApp(slug, "Google Drive", manifest);
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
+    const report = await testApp(slug, {
       browserHasSiteData: () => Promise.resolve(false),
     });
-    try {
-      const report = await testApp(slug);
-      expect(
-        report.checks.find((check) => check.name === "credential")?.detail,
-      ).toMatchInlineSnapshot(
-        `"Instrument's browser has no cookies or site data for drive.google.com yet, so the user is not signed in there: ask with connect_app now, without opening the site to check; the card opens https://drive.google.com in Instrument's browser."`,
-      );
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    expect(
+      report.checks.find((check) => check.name === "credential")?.detail,
+    ).toMatchInlineSnapshot(
+      `"Instrument's browser has no cookies or site data for drive.google.com yet, so the user is not signed in there: ask with connect_app now, without opening the site to check; the card opens https://drive.google.com in Instrument's browser."`,
+    );
   });
 
   it("passes once the sign-in is recorded, saying it cannot check the session and how to work the site", async () => {

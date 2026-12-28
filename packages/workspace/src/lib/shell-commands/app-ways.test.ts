@@ -138,7 +138,7 @@ async function inChat(role: "chat" | "task" = "chat", stdin?: string) {
     createAppCommand({
       chatId,
       role,
-      services: createMockServices({ apps }),
+      services: createMockServices({ apps, personData: {} }),
       sessionId,
     }).execute(
       args,
@@ -447,7 +447,7 @@ describe("one app with several ways", () => {
         {
           chatId: ChatIdSchema.parse(`app-ways-${++chats}`),
           role: "chat",
-          services: createMockServices({ apps }),
+          services: createMockServices({ apps, personData: {} }),
           sessionId: StoreId.newSessionId(),
         },
         "script",

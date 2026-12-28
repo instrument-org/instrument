@@ -48,7 +48,7 @@ async function app(
   return createAppCommand({
     chatId,
     role,
-    services: createMockServices({ apps }),
+    services: createMockServices({ apps, personData: {} }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,

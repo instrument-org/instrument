@@ -1,5 +1,7 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { toast } from "@/client/lib/toast";
+import { pageZoom } from "@/client/lib/page-zoom";
+import { noteSiteArea } from "@/client/lib/site-areas";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ExtensionSidePanel,
@@ -206,6 +208,13 @@ export function ExtensionSidePanelView({
           visibility: "visible",
           width: `${rect.width}px`,
         } satisfies Partial<CSSStyleDeclaration>);
+        const zoom = pageZoom();
+        noteSiteArea(key, {
+          height: rect.height * zoom,
+          width: rect.width * zoom,
+          x: rect.x * zoom,
+          y: rect.y * zoom,
+        });
       }
       frame = still < STILL_FRAMES ? requestAnimationFrame(place) : 0;
     };
@@ -223,6 +232,7 @@ export function ExtensionSidePanelView({
       cancelAnimationFrame(frame);
       observer.disconnect();
       hide(webview);
+      noteSiteArea(key, null);
     };
   }, [key, url]);
   return (

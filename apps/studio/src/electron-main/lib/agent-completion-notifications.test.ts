@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import ms from "ms";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Ask, type ChatAtWork } from "@instrument-org/workspace/chats";
 import { newDeviceId } from "@instrument-org/workspace/device";
@@ -19,6 +19,26 @@ const electron = vi.hoisted(() => ({
   idleState: "active" as "active" | "locked",
   mode: "unfocused" as "always" | "needs-you" | "never" | "unfocused",
   shown: [] as string[],
+}));
+
+/** The notices saved for the person's phone, and whether the host reads a chat. */
+const phone = vi.hoisted(() => ({
+  readsChats: true,
+  removed: [] as string[],
+  saved: [] as { body?: string; kind?: string; title?: string }[],
+}));
+vi.mock("./mac-native", () => ({
+  deleteNotice: (name: string) => {
+    phone.removed.push(name);
+    return Promise.resolve({});
+  },
+  saveNotice: (
+    _name: string,
+    { body, kind, title }: Record<string, string>,
+  ) => {
+    phone.saved.push({ body, kind, title });
+    return Promise.resolve({});
+  },
 }));
 
 vi.mock("electron", () => ({
@@ -47,7 +67,19 @@ vi.mock("electron", () => ({
       electron.shown.push(this.#shows);
     }
   },
-  powerMonitor: { getSystemIdleState: () => electron.idleState },
+  powerMonitor: {
+    getSystemIdleState: () => electron.idleState,
+    getSystemIdleTime: () => 0,
+  },
+}));
+vi.mock("@/electron-main/lib/electron-logger", () => {
+  const quiet = { info: () => undefined, warn: () => undefined };
+  return { logger: { scope: () => quiet } };
+});
+vi.mock("@/electron-main/lib/main-place", () => ({
+  mainDevicesFolder: () => ({
+    devicesDir: path.join(os.tmpdir(), "no-devices-of-this-test"),
+  }),
 }));
 vi.mock("./follow-host", () => ({
   followHost: (
@@ -73,9 +105,19 @@ vi.mock("./kept-notifications", () => ({
 vi.mock("./workspace-host-client", () => ({
   hostClient: () => {
     electron.asked += 1;
+    const read = <T>(what: T) =>
+      phone.readsChats
+        ? Promise.resolve(what)
+        : Promise.reject(new Error("The run of the host ended"));
     return {
-      internal: { chats: { openAsks: () => Promise.resolve(kept.asks) } },
-      workspace: { chats: { byId: () => Promise.resolve(kept.chat) } },
+      internal: { chats: { openAsks: () => read(kept.asks) } },
+      workspace: {
+        chats: { byId: () => read(kept.chat) },
+        devices: {
+          inUseElsewhere: () => Promise.resolve(false),
+          phoneInUse: () => Promise.resolve(false),
+        },
+      },
     };
   },
 }));
@@ -405,31 +447,34 @@ const CHAT = ChatIdSchema.parse("2026-12-23-flights");
 
 /** The notifications' reader of what the workspace tells main, started afresh. */
 function startReader({
+  hasPhone = false,
   onFinished = () => undefined,
-}: { onFinished?: () => void } = {}) {
+}: { hasPhone?: boolean; onFinished?: () => void } = {}) {
   return startAgentCompletionNotifications({
     canRevealChat: () => true,
     deviceId: newDeviceId(),
     onFinished,
     revealChat: () => undefined,
-    whenOtherDevice: () => Promise.resolve(false),
-    whenPhone: () => Promise.resolve(false),
+    whenOtherDevice: () => Promise.resolve(hasPhone),
+    whenPhone: () => Promise.resolve(hasPhone),
   });
 }
 
+type Settled = Extract<AgentNews, { type: "chatSettled" }>;
+/** What the workspace says of the Flights chat settling. */
+const settled = (change: Partial<Settled> = {}): Settled => ({
+  asks: [],
+  askedByPhone: false,
+  chatId: CHAT,
+  lastWords: "Two flights fit.",
+  scheduledRun: false,
+  status: "idle",
+  title: "Flights",
+  type: "chatSettled",
+  ...change,
+});
+
 describe("what the workspace tells of a chat", () => {
-  type Settled = Extract<AgentNews, { type: "chatSettled" }>;
-  const settled = (change: Partial<Settled> = {}): Settled => ({
-    asks: [],
-    askedByPhone: false,
-    chatId: CHAT,
-    lastWords: "Two flights fit.",
-    scheduledRun: false,
-    status: "idle",
-    title: "Flights",
-    type: "chatSettled",
-    ...change,
-  });
   beforeEach(() => {
     electron.asked = 0;
     electron.shown = [];
@@ -489,6 +534,59 @@ describe("what the workspace tells of a chat", () => {
       "Flights: Two flights fit.",
     ]);
     expect(electron.asked).toBe(0);
+  });
+});
+
+describe("the phone's notice of a chat the host can't read", () => {
+  /** Past the next look at the notices, every 15 seconds. */
+  const nextLook = () => vi.advanceTimersByTimeAsync(ms("16 seconds"));
+  const QUESTION = {
+    body: "Which flight should I book?",
+    kind: "needs-you",
+    title: "Flights",
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    kept.asks = [questionAsk()];
+    kept.chat = { status: "waiting", unread: true };
+    phone.readsChats = true;
+    phone.removed = [];
+    phone.saved = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    phone.readsChats = true;
+  });
+
+  /** Tells of the Flights chat settling on a question a phone's message led to. */
+  const ask = async () => {
+    const reader = startReader({ hasPhone: true });
+    await vi.advanceTimersByTimeAsync(0);
+    await reader.news?.(settled({ askedByPhone: true, asks: [questionAsk()] }));
+  };
+
+  it("goes once the chat can be read", async () => {
+    phone.readsChats = false;
+    await ask();
+    await nextLook();
+    expect(phone.saved).toEqual([]);
+    phone.readsChats = true;
+    await nextLook();
+    expect(phone.saved).toEqual([QUESTION]);
+  });
+
+  it("stays once sent", async () => {
+    await ask();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(phone.saved).toEqual([QUESTION]);
+    phone.readsChats = false;
+    await nextLook();
+    expect(phone.removed).toEqual([]);
+    // Answered, and found so by the next run of the host.
+    phone.readsChats = true;
+    kept.asks = [];
+    await nextLook();
+    expect(phone.removed).toHaveLength(1);
   });
 });
 

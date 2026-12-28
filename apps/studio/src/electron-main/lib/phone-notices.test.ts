@@ -110,6 +110,8 @@ describe("phoneNoticeStep", () => {
 describe("createPhoneNotices", () => {
   let place: Whereabouts;
   let standings: Map<string, ChatStanding>;
+  /** The chats that can't be read. */
+  let unreadable: Set<string>;
   let saved: { name: string; title: string | undefined }[];
   let removed: string[];
   let shownElsewhere: string[];
@@ -137,7 +139,11 @@ describe("createPhoneNotices", () => {
         return Promise.resolve();
       },
       standingOf: (chat) =>
-        Promise.resolve(standings.get(chat) ?? { open: true, unread: true }),
+        Promise.resolve(
+          unreadable.has(chat)
+            ? undefined
+            : (standings.get(chat) ?? { open: true, unread: true }),
+        ),
       whereabouts: () => Promise.resolve(place),
     });
 
@@ -145,6 +151,7 @@ describe("createPhoneNotices", () => {
     vi.useFakeTimers();
     place = AWAY;
     standings = new Map();
+    unreadable = new Set();
     saved = [];
     removed = [];
     shownElsewhere = [];
@@ -251,6 +258,31 @@ describe("createPhoneNotices", () => {
       "four",
       "2 more chats finished",
     ]);
+  });
+
+  it("tells of a question whose chat can't be read once it can", async () => {
+    unreadable.add("folder");
+    await create().offer(news("folder", "needs-you"), {
+      fromPhone: true,
+      question: "ask-1",
+    });
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved).toEqual([]);
+    unreadable.clear();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["folder"]);
+  });
+
+  it("gathers a finished chat once it can be read", async () => {
+    const phone = create();
+    await phone.offer(news("one"), { fromPhone: false });
+    await phone.offer(news("two"), { fromPhone: false });
+    unreadable.add("two");
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["one"]);
+    unreadable.clear();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["one", "two"]);
   });
 
   it("takes a notice back once its chat is read", async () => {

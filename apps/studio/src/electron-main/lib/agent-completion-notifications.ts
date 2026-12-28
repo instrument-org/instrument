@@ -480,14 +480,24 @@ export function startAgentCompletionNotifications({
         phoneLog.warn("Could not give a notice to another computer", error);
       }
     },
-    standingOf: async (id, question) => ({
-      open:
-        question !== undefined &&
-        cardsAtRest(await asksOf(id)).some(
-          (ask) => ask.id === question && cardNotice(ask) !== undefined,
-        ),
-      unread: (await chatOf(id))?.unread === true,
-    }),
+    standingOf: async (id, question) => {
+      const { internal, workspace } = hostClient();
+      try {
+        const [asks, chat] = await Promise.all([
+          question === undefined ? [] : internal.chats.openAsks({ chatId: id }),
+          workspace.chats.byId({ id }),
+        ]);
+        return {
+          open: cardsAtRest(asks).some(
+            (ask) => ask.id === question && cardNotice(ask) !== undefined,
+          ),
+          unread: chat?.unread === true,
+        };
+      } catch (error) {
+        phoneLog.warn("Could not read a chat for its notice", error);
+        return undefined;
+      }
+    },
     whereabouts: async () => {
       const { devices } = hostClient().workspace;
       const [inUseElsewhere, phoneInUse] = await Promise.all([
@@ -691,18 +701,6 @@ export function startAgentCompletionNotifications({
     });
   }
 
-  /** The cards the chat waits on the person for, oldest first. */
-  async function asksOf(id: ChatId): Promise<Ask[]> {
-    try {
-      return await hostClient().internal.chats.openAsks({ chatId: id });
-    } catch (error) {
-      logger
-        .scope("agentCompletionNotifications")
-        .warn("Failed to read the chat's cards for notification", error);
-      return [];
-    }
-  }
-
   /**
    * A folder card's buttons, each answering it through the route the
    * card's own button takes, so the chat goes on as if it were clicked.
@@ -728,18 +726,6 @@ export function startAgentCompletionNotifications({
           });
       },
     };
-  }
-
-  /** The chat as the inbox lists it, for the title its reply is filed under. */
-  async function chatOf(id: ChatId): Promise<Chat | undefined> {
-    try {
-      return await hostClient().workspace.chats.byId({ id });
-    } catch (error) {
-      logger
-        .scope("agentCompletionNotifications")
-        .warn("Failed to read the chat for notification", error);
-      return undefined;
-    }
   }
 
   /**

@@ -342,13 +342,17 @@ const rename = base
       }
       throw renamed.error;
     }
-    await followMoves([{ from: input.path, to: moved }]);
-    await record(moved, (identity) => ({
-      from: input.path,
-      identity,
-      kind: "rename",
-      to: moved,
-    }));
+    // In the journal while the permissions are waited for, so an undo then
+    // takes this back rather than the action before it.
+    await Promise.all([
+      followMoves([{ from: input.path, to: moved }]),
+      record(moved, (identity) => ({
+        from: input.path,
+        identity,
+        kind: "rename",
+        to: moved,
+      })),
+    ]);
     return { path: moved };
   });
 
@@ -527,6 +531,10 @@ function placeRoute(op: "copy" | "move") {
             runtimeDir: getRuntimeDir(),
           }).catch(() => undefined)) ?? null)
         : null;
+      // Ahead of the wait for the permissions, as a rename's is.
+      const journalId = outcome.journal
+        ? fileJournal.record(outcome.journal).id
+        : null;
       await followMoves(
         outcome.placed.flatMap((each) =>
           each.how === "moved" ? [{ from: each.from, to: each.path }] : [],
@@ -534,9 +542,7 @@ function placeRoute(op: "copy" | "move") {
       );
       return {
         failure: outcome.failure,
-        journalId: outcome.journal
-          ? fileJournal.record(outcome.journal).id
-          : null,
+        journalId,
         placed: outcome.placed,
         protection,
         skipped: outcome.skipped,

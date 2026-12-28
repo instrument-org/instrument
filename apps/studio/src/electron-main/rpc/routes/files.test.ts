@@ -58,9 +58,14 @@ vi.mock("@/electron-main/lib/follow-move", () => ({
 // a turn after it was asked.
 const permissions = vi.hoisted(() => ({
   followed: [] as { from: string; to: string }[],
+  // Whether the host is stuck, so that it never answers.
+  isHeld: false,
 }));
 vi.mock("@/electron-main/lib/permission-moves", () => ({
   followInPermissions: async (moves: { from: string; to: string }[]) => {
+    if (permissions.isHeld) {
+      await new Promise(() => undefined);
+    }
     await new Promise((resolve) => setImmediate(resolve));
     permissions.followed.push(...moves);
   },
@@ -220,6 +225,7 @@ afterEach(async () => {
   protection.letThrough.length = 0;
   listed.projects = [];
   permissions.followed.length = 0;
+  permissions.isHeld = false;
   await fs.rm(dir, { force: true, recursive: true });
 });
 
@@ -260,6 +266,41 @@ it("answers a rename, a move and the undo of each once the permissions have foll
   await call(files.undo, undefined, options);
   expect(permissions.followed.at(-1)).toEqual({ from: renamed, to: taxes });
 });
+
+it.each([
+  {
+    act: (from: string) =>
+      call(files.rename, { name: "Old taxes", path: from }, options),
+    does: "rename",
+  },
+  {
+    act: (from: string, into: string) =>
+      call(files.moveInto, { folder: into, paths: [from] }, options),
+    does: "move",
+  },
+])(
+  "undoes a $does while the permissions are still being followed",
+  async ({ act }) => {
+    const real = await fs.realpath(dir);
+    const taxes = path.join(real, "Taxes");
+    const into = path.join(real, "Papers");
+    await fs.mkdir(taxes);
+    await fs.mkdir(into);
+    const latest = () => fileJournal.latest()?.id;
+    const before = latest();
+
+    permissions.isHeld = true;
+    void act(taxes, into);
+    await vi.waitFor(() => {
+      expect(latest()).not.toBe(before);
+    });
+    permissions.isHeld = false;
+    await call(files.undo, undefined, options);
+
+    expect((await fs.readdir(real)).toSorted()).toEqual(["Papers", "Taxes"]);
+    expect(await fs.readdir(into)).toEqual([]);
+  },
+);
 
 it("neither reads nor writes the app's own data", async () => {
   const keys = path.join(dir, "keys");

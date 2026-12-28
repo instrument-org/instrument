@@ -12,7 +12,6 @@ import { confirmPendingUse, hasPendingUse } from "./person-used-tabs";
 import { type Workspace } from "../workspace";
 
 export {
-  agentTabIdOf,
   type ChatPageTab,
   chatPageTabs,
   type ChatTabs,

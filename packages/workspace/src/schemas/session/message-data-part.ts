@@ -488,11 +488,9 @@ export namespace SessionMessageDataPart {
 
   /**
    * The tabs of the user's chat, every session's to drive, each by the id
-   * `agent-browser tab` takes, with where each stands, who opened and works
-   * in it, and what it costs. The figures are coarse (memory to 100 MB, CPU
-   * to 10 percent and left out under 10) and kept for the developer card;
-   * the model is not told them. Earlier builds wrote finer ones and the time
-   * left.
+   * `agent-browser tab` takes, with where each stands and who opened and
+   * works in it. Earlier builds also wrote what each page cost (`cpuPercent`,
+   * `memoryMb`, `sharedWith`), which is dropped as the part is read.
    */
   const BrowserStatusDataPartSchema = z.object({
     /** Tabs the app closed since the session was last told, and why. */
@@ -511,17 +509,13 @@ export namespace SessionMessageDataPart {
       z.object({
         /** Its page stopped drawing until the next command or the user looking. */
         asleep: z.boolean().optional(),
-        cpuPercent: z.number().optional(),
         id: z.string(),
-        memoryMb: z.number().optional(),
         /** Whether the user's window draws it now. */
         onScreen: z.boolean().optional(),
         /** `task` for a tab an agent of the chat opened; `handed` only in notes earlier builds wrote. */
         openedBy: z.enum(["handed", "task"]).optional(),
         /** With `openedBy`: the session that opened it, by its task's handle (`t1`); without one, the chat's own. */
         openedIn: SessionRefSchema.optional(),
-        /** The other tabs its process draws too, whose cost this is as well. */
-        sharedWith: z.array(z.string()).optional(),
         /** A page an agent opened with no tab in the window, out of the user's sight until it gets one. */
         tabless: z.literal(true).optional(),
         title: z.string().optional(),

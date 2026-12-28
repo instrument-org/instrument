@@ -135,7 +135,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `apps.storedFor` | host |
 | `browser.getTargetAddress` | mirror |
 | `browser.getTargetMeta` | mirror |
-| `browser.guestCost` | mirror |
 | `browser.isGuestAsleep` | mirror |
 | `browser.pageSight` | mirror |
 | `browser.personInputAt` | mirror |

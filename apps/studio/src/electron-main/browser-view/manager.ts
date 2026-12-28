@@ -51,6 +51,7 @@ import {
   READ_PAGE_WORDS,
 } from "@/shared/page-words";
 import {
+  app,
   BrowserWindow,
   type BrowserWindowConstructorOptions,
   type Event as ElectronEvent,
@@ -132,7 +133,6 @@ import {
   createSignInRequests,
   guardGuestSecurity,
 } from "./guest-security";
-import { guestCost } from "./guest-cost";
 import { configureGuestSession } from "./guest-session";
 import {
   mayGuestRest,
@@ -2649,9 +2649,10 @@ function createBrowserViewManager(): BrowserViewManager {
         if (entries.get(targetId) !== entry || !entry.spare) {
           return;
         }
-        const cost = guestCost(entries, targetId);
+        const pid = entry.webContents?.getOSProcessId();
+        const metric = app.getAppMetrics().find((each) => each.pid === pid);
         log.info(
-          `spare guest idle targetId=${targetId} pid=${entry.webContents?.getOSProcessId() ?? "none"} memoryMB=${cost ? (cost.memoryBytes / (1024 * 1024)).toFixed(1) : "unread"} cpuPercent=${cost ? cost.cpuPercent.toFixed(1) : "unread"}`,
+          `spare guest idle targetId=${targetId} pid=${pid ?? "none"} memoryMB=${metric ? (metric.memory.workingSetSize / 1024).toFixed(1) : "unread"} cpuSeconds=${metric?.cpu.cumulativeCPUUsage?.toFixed(2) ?? "unread"}`,
         );
       }, SPARE_COST_AFTER_MS);
     }, noop);
@@ -3134,7 +3135,6 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       return { partitionDir: entry.partitionDir };
     },
-    guestCost: (targetId) => guestCost(entries, targetId),
     isGuestAsleep: (targetId) => entries.get(targetId)?.asleep ?? false,
     memoryLevel: readMemoryLevel,
     pageTabCount,

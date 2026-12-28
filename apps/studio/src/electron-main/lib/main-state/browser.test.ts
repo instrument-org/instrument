@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const manager = vi.hoisted(() => ({
   asleep: false,
   changed: new Set<() => void>(),
-  costReads: 0,
+  reads: 0,
   sight: { drawn: true } as PageSight,
   sightChanged: new Set<() => void>(),
 }));
@@ -31,10 +31,6 @@ vi.mock("@/electron-main/browser-view/manager", () => {
           // What a guest's partition folder is named, unread here.
           partitionDir: "/profiles/one" as AbsolutePath,
         }),
-        guestCost: () => {
-          manager.costReads += 1;
-          return null;
-        },
         isGuestAsleep: () => manager.asleep,
         personInputAt: () => undefined,
         tabsWithSoundNews: () => [],
@@ -43,7 +39,10 @@ vi.mock("@/electron-main/browser-view/manager", () => {
         manager.changed.add(changed);
         return () => manager.changed.delete(changed);
       },
-      targetIds: () => [targetId],
+      targetIds: () => {
+        manager.reads += 1;
+        return [targetId];
+      },
     }),
   };
 });
@@ -59,7 +58,7 @@ function guestsChanged() {
 describe("main's state of the in-app browser views", () => {
   beforeEach(() => {
     manager.asleep = false;
-    manager.costReads = 0;
+    manager.reads = 0;
     manager.sight = { drawn: true };
     vi.useFakeTimers();
   });
@@ -127,13 +126,24 @@ describe("main's state of the in-app browser views", () => {
     stop();
   });
 
-  it("reads the guests again on a clock, for what no guest announces", async () => {
-    const stop = browserState.changes(() => undefined);
-    const before = manager.costReads;
+  it("pushes an agent's work in a page out of sight on a clock, since no guest announces it", async () => {
+    const pushed: unknown[] = [];
+    manager.sight = { drawn: false, leftAloneAt: 1_600_000 };
+    const stop = browserState.changes((changed) => pushed.push(changed));
+
+    manager.sight = { drawn: false, leftAloneAt: 1_700_000 };
     vi.advanceTimersByTime(GUESTS_READ_AGAIN_MS);
     await Promise.resolve();
 
-    expect(manager.costReads - before).toBe(1);
+    expect(pushed).toMatchObject([
+      {
+        guests: {
+          tab_00000000018888888888888888: {
+            sight: { drawn: false, leftAloneAt: 1_700_000 },
+          },
+        },
+      },
+    ]);
     stop();
   });
 
@@ -145,12 +155,12 @@ describe("main's state of the in-app browser views", () => {
     guestsChanged();
     stop();
     await Promise.resolve();
-    const before = manager.costReads;
+    const before = manager.reads;
     vi.advanceTimersByTime(GUESTS_READ_AGAIN_MS);
     await Promise.resolve();
 
     expect(pushed).toEqual([]);
-    expect(manager.costReads).toBe(before);
+    expect(manager.reads).toBe(before);
     expect([manager.changed.size, manager.sightChanged.size]).toEqual([0, 0]);
   });
 });

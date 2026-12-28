@@ -72,10 +72,6 @@ function managerLike(): {
             : undefined,
       getTargetMeta: (targetId) =>
         kept.has(targetId) ? { partitionDir } : null,
-      guestCost: (targetId) =>
-        targetId === spare || !kept.has(targetId)
-          ? null
-          : { cpuPercent: 4, memoryBytes: 2048, sharedWith: [] },
       isGuestAsleep: (targetId) => targetId === asleep,
       pageSight: (targetId) =>
         targetId === awake
@@ -103,14 +99,12 @@ describe("the host's copy of main's browser views", () => {
       expect({
         address: host.getTargetAddress(targetId),
         asleep: host.isGuestAsleep(targetId),
-        cost: host.guestCost(targetId),
         meta: host.getTargetMeta(targetId),
         personInputAt: host.personInputAt(targetId),
         sight: host.pageSight(targetId),
       }).toEqual({
         address: main.browser.getTargetAddress(targetId),
         asleep: main.browser.isGuestAsleep(targetId),
-        cost: main.browser.guestCost(targetId),
         meta: main.browser.getTargetMeta(targetId),
         personInputAt: main.browser.personInputAt(targetId),
         sight: main.browser.pageSight(targetId),

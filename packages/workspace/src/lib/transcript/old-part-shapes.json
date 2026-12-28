@@ -179,6 +179,24 @@
   },
   {
     "data": {
+      "status": "tabs",
+      "tabs": [
+        {
+          "cpuPercent": 20,
+          "id": "t1",
+          "memoryMb": 300,
+          "onScreen": true,
+          "sharedWith": ["t2"],
+          "url": "https://example.com"
+        }
+      ]
+    },
+    "note": "with what each page cost, as written from 2026-10-23",
+    "reads": "data-browserStatus",
+    "type": "data-browserStatus"
+  },
+  {
+    "data": {
       "chats": [],
       "sentAt": 0
     },

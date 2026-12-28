@@ -47,11 +47,11 @@ const list = base
   )
   .output(ActivityListedSchema.array())
   .handler(async ({ context, input }) => {
-    const rows = await listActivity(input);
-    // As before the workspace has started, when there is no one to ask for titles.
-    if (rows.length === 0) {
+    // Before the workspace has started there is no one to ask for titles.
+    if (!context.hasStarted) {
       return [];
     }
+    const rows = await listActivity(input);
     const titles = await chatTitles(
       context.services.workspace,
       rows.map((row) => row.chatId),
@@ -67,6 +67,9 @@ const byId = base
   .input(z.object({ id: z.string() }))
   .output(ActivityListedSchema.optional())
   .handler(async ({ context, input }) => {
+    if (!context.hasStarted) {
+      return undefined;
+    }
     const row = await getActivity(input.id);
     if (!row) {
       return undefined;

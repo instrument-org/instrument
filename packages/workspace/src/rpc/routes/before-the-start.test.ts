@@ -1,9 +1,16 @@
 import { call } from "@orpc/server";
-import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
 
+import { insertActivity, listActivity } from "../../lib/activity/store";
+import { closeWorkspaceDb } from "../../lib/workspace-db";
 import { chats as hostChats } from "../../lib/workspace-host/internal/chats";
 import { WorkspaceNotStartedError } from "../../lib/workspace-not-started-error";
+import { installPlaces, workspacePlaces } from "../../lib/workspace-places";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { AbsolutePathSchema } from "../../schemas/paths";
 import { type WorkspaceRPCContext } from "../base";
 import { activity } from "./activity";
 import { browser } from "./browser";
@@ -55,19 +62,41 @@ describe("a call before the workspace has started", () => {
     ).toEqual([]);
   });
 
-  it("lists no activity", async () => {
+  it("reads no request logged by an earlier run", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "before-the-start-"));
+    const places = workspacePlaces();
+    onTestFinished(() => {
+      closeWorkspaceDb();
+      installPlaces(places);
+      fs.rmSync(dir, { force: true, recursive: true });
+    });
+    installPlaces({
+      ...places,
+      workspaceDbFile: AbsolutePathSchema.parse(path.join(dir, "workspace.db")),
+    });
+    insertActivity({
+      chatId,
+      connectionType: "openai",
+      kind: "language",
+      purpose: "chat",
+      startedAt: Date.now(),
+      status: "finished",
+    });
+    const page = {
+      filter: {},
+      limit: 10,
+      offset: 0,
+      sort: { column: "startedAt", direction: "desc" },
+    } as const;
+    const [logged] = await listActivity(page);
+    if (!logged) {
+      throw new Error("The request was not logged");
+    }
+
+    expect(await call(activity.list, page, { context })).toEqual([]);
     expect(
-      await call(
-        activity.list,
-        {
-          filter: {},
-          limit: 10,
-          offset: 0,
-          sort: { column: "startedAt", direction: "desc" },
-        },
-        { context },
-      ),
-    ).toEqual([]);
+      await call(activity.byId, { id: logged.id }, { context }),
+    ).toBeUndefined();
   });
 
   it("finds no ask raised", async () => {

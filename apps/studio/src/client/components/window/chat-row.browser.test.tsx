@@ -194,6 +194,14 @@ const MONEY: Project = {
   name: "Money",
 };
 
+const CABIN: Project = {
+  color: "#3b82f6",
+  created: new Date(3),
+  emoji: "🌲",
+  id: "cabin",
+  name: "The cabin by the lake and its leaking roof",
+};
+
 /** The row's own action, by name, wherever on the row it stands. */
 function actionOf(row: HTMLElement, label: string) {
   const action = row.querySelector<HTMLButtonElement>(
@@ -402,7 +410,7 @@ async function renderRows(
           onNewProject={vi.fn()}
           onOpen={onOpen}
           onSetProject={onSetProject}
-          projects={[HOUSE, MONEY]}
+          projects={[HOUSE, MONEY, CABIN]}
         />
       </div>
     ));
@@ -535,16 +543,58 @@ describe("ChatRow", () => {
     expect(heights.size).toBe(1);
   });
 
-  it("gives the latest line one line", async () => {
-    const { row } = await renderRow(
-      chat({
-        latest: { at: MOVED_AT.getTime(), kind: "reply", text: LONG_REPLY },
-      }),
-    );
-    const peek = peekOf(row);
-    expect(peek?.querySelector(".truncate")).not.toBeNull();
-    expect(peek?.getBoundingClientRect().height).toBeLessThan(24);
-  });
+  it.each<[string, Partial<Chat>]>([
+    [
+      "its latest line",
+      { latest: { at: MOVED_AT.getTime(), kind: "reply", text: LONG_REPLY } },
+    ],
+    [
+      "its step",
+      {
+        latest: { at: MOVED_AT.getTime(), kind: "step", text: LONG_REPLY },
+        status: "working",
+      },
+    ],
+    ["its project", { project: "cabin" }],
+  ])(
+    "fades out the title and %s where they run out of room, on one line before the marks",
+    async (_case, overrides) => {
+      const { rows } = await renderRows(
+        [
+          chat({
+            ...overrides,
+            holds: { apps: ["github", "gmail"], files: [], sites: [] },
+          }),
+        ],
+        { panelWidth: 240 },
+      );
+      const [row] = rows;
+      if (!row) {
+        throw new Error("no row");
+      }
+      const line = peekOf(row)?.closest(".h-5") ?? row;
+      const fading = () =>
+        [...row.querySelectorAll<HTMLElement>("span")].filter((span) =>
+          getComputedStyle(span).maskImage.includes("to right"),
+        );
+      await vi.waitFor(() => {
+        expect(fading()).toHaveLength(2);
+      });
+      const [title, second] = fading();
+      expect(title?.textContent).toBe(TITLE);
+      expect(line.contains(second ?? null)).toBe(true);
+      expect(second?.getBoundingClientRect().height).toBeLessThan(24);
+      expect(second?.getBoundingClientRect().right).toBeLessThanOrEqual(
+        marksOf(row)[0]?.getBoundingClientRect().left ?? 0,
+      );
+      // Nothing on the row ends in an ellipsis.
+      expect(
+        [...row.querySelectorAll("*")].filter(
+          (element) => getComputedStyle(element).textOverflow === "ellipsis",
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it("shows a path in the latest line without its quotes", async () => {
     const { row } = await renderRow(

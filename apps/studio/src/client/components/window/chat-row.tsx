@@ -16,6 +16,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { PlaceItems } from "./place-items";
 import { DraftWord } from "./draft-word";
+import { FadeTitle } from "./fade-title";
 import { withoutPathQuotes } from "@/client/lib/path-text";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { cn } from "@/client/lib/utils";
@@ -222,9 +223,12 @@ export function ChatRow({
   // The project the chat is filed under, by name in its ink; filing is the
   // control in the corner's bar.
   const shownProject = isProjectShown ? filed : undefined;
-  const projectWords = shownProject && <ProjectWords project={shownProject} />;
+  const projectWords = shownProject && (
+    // The whole of its line, up to the marks.
+    <ProjectWords className="max-w-full shrink" project={shownProject} />
+  );
   // The title takes only its own width, so the draft's word stands right
-  // after it and keeps its place as the title truncates before it.
+  // after it and keeps its place as the title fades out before it.
   const title = rename.isEditing ? (
     // Clicks and keys in the field are the field's, not the row's door.
     <span
@@ -243,20 +247,25 @@ export function ChatRow({
     </span>
   ) : (
     <>
-      <span
+      <FadeTitle
         className={cn(
-          "min-w-0 truncate text-[13px] leading-5 tracking-[-0.005em]",
+          "min-w-0 text-[13px] leading-5 tracking-[-0.005em]",
           isUnseen ? "font-semibold" : "font-medium",
           isUnseen ? "text-foreground" : "text-foreground/85",
-          titleArrival.className,
         )}
-        onAnimationEnd={titleArrival.onAnimationEnd}
       >
-        <FuzzyHighlight
-          ranges={wordRanges(chat.title, search)}
-          text={chat.title}
-        />
-      </span>
+        {/* The arrival's sweep is a mask, so it is on the words inside the
+            one that fades their end. */}
+        <span
+          className={titleArrival.className}
+          onAnimationEnd={titleArrival.onAnimationEnd}
+        >
+          <FuzzyHighlight
+            ranges={wordRanges(chat.title, search)}
+            text={chat.title}
+          />
+        </span>
+      </FadeTitle>
       {hasDraft && <DraftWord />}
     </>
   );
@@ -473,26 +482,30 @@ function isBusy(chat: Chat) {
 /**
  * The project a chat is filed under, as its name in the project's ink. Folded
  * to the mark, it is the project's mark alone until its container is `@sm`
- * wide, for a line the title shares, with the name on hover.
+ * wide, for a line the title shares, with the name on hover. A name too long
+ * for its room fades out at its end.
  */
 export function ProjectWords({
+  className,
   foldsToMark = false,
   project,
 }: {
+  className?: string;
   foldsToMark?: boolean;
   project: Project;
 }) {
   const words = (
-    <span
+    <FadeTitle
       className={cn(
-        "max-w-32 shrink-0 truncate text-[12px] leading-5 font-medium text-(--project-tint-ink) project-tint",
+        "max-w-32 shrink-0 text-[12px] leading-5 font-medium text-(--project-tint-ink) project-tint",
         foldsToMark && "hidden @sm:inline",
+        className,
       )}
       data-slot="project-words"
       style={projectTint(projectColor(project))}
     >
       {project.name}
-    </span>
+    </FadeTitle>
   );
   if (!foldsToMark) {
     return words;
@@ -615,8 +628,8 @@ function HoldsInChat({
  * it waits, in gray; and otherwise, a chat the user stopped included, the last
  * reply's first words, in muted. Nothing when an idle or stopped chat has said
  * nothing yet. Words alone, since the chat's mark already has the state's
- * badge. One line that truncates, rolling on to each new line as the
- * transcript's do.
+ * badge. One line that fades out at its end when it runs long, rolling on to
+ * each new line as the transcript's do.
  */
 export function Peek({
   chat,
@@ -654,22 +667,22 @@ export function Peek({
         ) : isFailed ? (
           // The turn never got its reply out, which nothing else on the row
           // would put in words: the latest line is whatever came before it.
-          <span className="min-w-0 truncate text-error-700 dark:text-error-300">
+          <FadeTitle className="min-w-0 text-error-700 dark:text-error-300">
             Stopped on an error
-          </span>
+          </FadeTitle>
         ) : isStoppedShort ? (
-          <span className="min-w-0 truncate text-muted-foreground">
+          <FadeTitle className="min-w-0 text-muted-foreground">
             {stoppedForText(chat)}
-          </span>
+          </FadeTitle>
         ) : isWaiting ? (
-          <span className="min-w-0 truncate text-foreground/80">
+          <FadeTitle className="min-w-0 text-foreground/80">
             <Marked
               search={search}
               text={chat.latest?.text || "Waiting on you"}
             />
-          </span>
+          </FadeTitle>
         ) : (
-          <span className="min-w-0 truncate text-muted-foreground">
+          <FadeTitle className="min-w-0 text-muted-foreground">
             <Marked
               search={search}
               text={withoutPathQuotes(
@@ -677,7 +690,7 @@ export function Peek({
                 window.electron.process.platform,
               )}
             />
-          </span>
+          </FadeTitle>
         )}
       </span>
     </RollingText>
@@ -764,12 +777,10 @@ function ProjectControl({
  */
 function WorkingPeek({ chat }: { chat: Chat }) {
   const step = chat.latest?.kind === "step" ? chat.latest.text : undefined;
-  // `brand-shiny-text` is an inline-block, which a parent's truncate cannot
-  // shrink, so it carries its own.
   return (
-    <span className="brand-shiny-text min-w-0 truncate">
+    <FadeTitle className="brand-shiny-text min-w-0">
       {step ?? "Instrument is working"}
       <ShimmerSweep text={step ?? "Instrument is working"} />
-    </span>
+    </FadeTitle>
   );
 }

@@ -177,6 +177,16 @@ describe("the generated image card", () => {
     await expect.element(rendered.getByText("high")).toBeInTheDocument();
   });
 
+  it("counts from the call's start, not from when it was opened", async () => {
+    const part = generating();
+    part.metadata.startedAt = new Date(Date.now() - 90_000);
+    const rendered = await renderInBrowser(
+      <ToolGenerateImage id={TASK_ID} onRetry={vi.fn()} part={part} />,
+    );
+
+    await expect.element(rendered.getByText(/^1m \d+s$/)).toBeInTheDocument();
+  });
+
   // Auto has always shown as ChatGPT images, which old chats keep.
   it.each([
     ["instrument/auto-image", "ChatGPT images"],

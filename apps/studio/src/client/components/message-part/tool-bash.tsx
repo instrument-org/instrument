@@ -4,7 +4,6 @@ import {
   toolLabel,
 } from "@instrument-org/workspace/client";
 
-import { useNow } from "../../hooks/use-now";
 import { useStopBackgroundProcess } from "../../hooks/use-stop-background-process";
 import { useChatSession } from "../../hooks/use-chat-session";
 import { formatElapsed } from "../../lib/format-time";
@@ -12,6 +11,7 @@ import { getToolStreamingLabel } from "../../lib/tool-display";
 import { cn } from "../../lib/utils";
 import { StopProcessButton } from "../task/stop-process-button";
 import { ImageWithFallback } from "../image-with-fallback";
+import { useTicking } from "../transcript/time";
 import { BashCommandSection } from "./bash-command-section";
 import { isFailedBashExitCode } from "./bash-exit-status";
 import { useToolCallSession } from "./tool-call-session";
@@ -24,12 +24,9 @@ import {
 
 type BashPart = Extract<SessionMessagePart.ToolPart, { type: "tool-bash" }>;
 
-/** Matches the task header's list, the other place this duration appears. */
-const ELAPSED_TICK_MS = 1000;
-
 export function ToolBash({ part }: { part: BashPart }) {
   const { backgroundProcess, isStreaming } = useToolCallSession();
-  const now = useNow(ELAPSED_TICK_MS);
+  const now = useTicking(backgroundProcess !== undefined);
   const { chatId } = useChatSession();
   const { busy, stop } = useStopBackgroundProcess(
     chatId,

@@ -1,20 +1,27 @@
+import { clockSubscriber } from "@/client/lib/relative-time";
 import { useEffect, useState } from "react";
 
-/** The time now, ticking once a second while `active`. */
+const SECOND_MS = 1000;
+
+/** The whole second the clock is in, which is the same wherever it is read during it. */
+const thisSecond = () => Math.floor(Date.now() / SECOND_MS) * SECOND_MS;
+
+/**
+ * The time now, ticking once a second while `active` and still once it is not.
+ * Every caller ticks at once, on the app's shared clock, and reads a whole
+ * second, so two places timing the same thing always say the same.
+ */
 export function useTicking(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(thisSecond);
   useEffect(() => {
     if (!active) {
       return;
     }
     // oxlint-disable-next-line react/set-state-in-effect -- reads the clock as ticking starts, which rendering can't
-    setNow(Date.now());
-    const interval = window.setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      window.clearInterval(interval);
-    };
+    setNow(thisSecond());
+    return clockSubscriber(SECOND_MS)(() => {
+      setNow(thisSecond());
+    });
   }, [active]);
   return now;
 }

@@ -71,8 +71,7 @@ export function DragLayer({
   const lit =
     row?.lit ??
     ((landing?.kind === "side" && !landing.isMiddle) ||
-    landing?.kind === "newTab" ||
-    landing?.kind === "swap"
+    landing?.kind === "newTab"
       ? landing.lit
       : undefined);
   // The place last lit, which the light fades out over.

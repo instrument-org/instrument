@@ -8,7 +8,11 @@ import { page, userEvent } from "vitest/browser";
 
 import { currentDrag } from "./drag/session";
 import { runWindowCommand } from "./use-window-commands";
-import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+import {
+  groupOnScreenAtom,
+  tabsChangeAtom,
+  windowTabsAtom,
+} from "./window-tabs";
 
 const up = () => getDefaultStore().get(groupOnScreenAtom) ?? "";
 
@@ -50,6 +54,16 @@ async function dragSide(
   to: { x: number; y: number },
   landing: object,
 ) {
+  await holdSide(side, to, landing);
+  pointer(window, "pointerup", to);
+  await settled();
+}
+
+async function holdSide(
+  side: 0 | 1,
+  to: { x: number; y: number },
+  landing: object,
+) {
   const at = middleOf("[data-group-up] [data-side-gripper]", side);
   const gripper = document.elementFromPoint(at.x, at.y);
   if (!gripper?.closest("[data-side-gripper]")) {
@@ -59,9 +73,18 @@ async function dragSide(
   pointer(window, "pointermove", { x: at.x, y: at.y + 20 });
   pointer(window, "pointermove", to);
   await expect.poll(() => currentDrag()?.landing).toMatchObject(landing);
-  pointer(window, "pointerup", to);
-  await settled();
 }
+
+/** Where the side showing a tab stands, once nothing glides. */
+const standsAt = async (tab: string | undefined) => {
+  await Promise.all(
+    document.getAnimations().map((each) => each.finished.catch(() => {})),
+  );
+  const rect = document
+    .querySelector(`[data-group-up] [data-tab-up="${tab ?? ""}"]`)
+    ?.getBoundingClientRect();
+  return [Math.round(rect?.left ?? NaN), Math.round(rect?.width ?? NaN)];
+};
 
 it("carries all of a side's tabs by its gripper, to the other side and into a group in the sidebar", async () => {
   await renderAppWindow();
@@ -97,6 +120,52 @@ it("carries all of a side's tabs by its gripper, to the other side and into a gr
     { tabs: [...(was?.tabs ?? []), ...(right?.tabs ?? [])], up: right?.up },
   ]);
   expect(up()).toBe(other);
+});
+
+it("shows the sides swapped while one is held over the other, where letting go leaves them", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  const split = up();
+  runWindowCommand("newTabInSplit");
+  await settled();
+  getDefaultStore().set(tabsChangeAtom, {
+    args: [split, { share: 0.4 }],
+    op: "withGroupOwn",
+  });
+  await settled();
+  const [left, right] = sidesOf(split);
+  const leftAtRest = await standsAt(left?.up);
+  const rightAtRest = await standsAt(right?.up);
+  expect(leftAtRest[1]).not.toBe(rightAtRest[1]);
+  const overLeft = middleOf("[data-group-up] [data-group-side]", 0);
+
+  await holdSide(1, overLeft, { kind: "swap", side: 0 });
+  await settled();
+  const leftSwapped = await standsAt(left?.up);
+  const rightSwapped = await standsAt(right?.up);
+  expect(rightSwapped).toEqual([leftAtRest[0], rightAtRest[1]]);
+  // The side held stands under the pointer, and the swap holds.
+  pointer(window, "pointermove", { x: overLeft.x + 1, y: overLeft.y });
+  await settled();
+  expect(currentDrag()?.landing).toMatchObject({ kind: "swap", side: 0 });
+  pointer(window, "pointerup", overLeft);
+  await settled();
+  expect(sidesOf(split)).toEqual([right, left]);
+  expect(await standsAt(left?.up)).toEqual(leftSwapped);
+  expect(await standsAt(right?.up)).toEqual(rightSwapped);
+
+  // Taken back over its own place, nothing is swapped.
+  const own = middleOf("[data-group-up] [data-side-gripper]", 0);
+  await holdSide(0, middleOf("[data-group-up] [data-group-side]", 1), {
+    kind: "swap",
+    side: 1,
+  });
+  pointer(window, "pointermove", { x: own.x, y: own.y + 40 });
+  await expect.poll(() => currentDrag()?.landing).toBeUndefined();
+  pointer(window, "pointerup", own);
+  await settled();
+  expect(await standsAt(right?.up)).toEqual(rightSwapped);
 });
 
 it("opens a menu at a click on the gripper, which swaps the sides or moves the side to a new group", async () => {

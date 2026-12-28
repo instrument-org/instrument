@@ -143,7 +143,7 @@ const LANDINGS: Record<string, Landing | undefined> = {
     side: 1,
     split: false,
   },
-  "other side of the split": { group: "g1", kind: "swap", lit: LIT, side: 1 },
+  "other side of the split": { group: "g1", kind: "swap", side: 1 },
   "new tab's page": { group: "g1", kind: "newTab", lit: LIT, tab: "n1" },
   "page's middle, held link": {
     group: "g1",

@@ -47,19 +47,38 @@ const SIDE_HEAD_PX = 40;
 const HEAD_LINE_INSET_PX = 8;
 const HEAD_LINE_PX = 2;
 
-/** Where a split's side held lands on the side `on` is in: it trades places with the other side, and stays put on its own. */
+/**
+ * Where a split's side held lands: anywhere over the other side's place it
+ * trades places with it, and over its own it stays put. Read from where the
+ * sides are laid out, not where they are shown, since they show the trade
+ * while it is held there (`useSideTrade`).
+ */
 function swapLandingOf(
   held: Extract<Held, { kind: "side" }>,
   {
     group,
-    on,
-    side,
-  }: { group: string; on: Element | null | undefined; side: 0 | 1 },
+    point,
+    row,
+  }: { group: string; point: Point; row: HTMLElement | null | undefined },
 ): Landing | undefined {
-  const lit = rectOf(on?.closest("[data-group-side]"));
-  return lit && held.group === group && held.side !== side
-    ? { group, kind: "swap", lit, side }
-    : undefined;
+  const [left, right] = row?.children ?? [];
+  if (
+    !row ||
+    !(left instanceof HTMLElement) ||
+    !right ||
+    held.group !== group
+  ) {
+    return undefined;
+  }
+  const side =
+    point.x < row.getBoundingClientRect().left + left.offsetWidth ? 0 : 1;
+  return side === held.side ? undefined : { group, kind: "swap", side };
+}
+
+/** Whether a group's sides show swapped, one held over the other's place. */
+export function useSidesTraded(group: string) {
+  const landing = useAtomValue(dragAtom)?.landing;
+  return landing?.kind === "swap" && landing.group === group;
 }
 
 /** The part of a rect inside another, if any. */
@@ -268,8 +287,9 @@ export function useStripTarget({
       ? {
           landingAt: (point, { grab, held }) => {
             const root = strip();
+            // The row the sides stand in takes a side (`useSidePagesTarget`).
             if (held.kind === "side") {
-              return swapLandingOf(held, { group, on: root ?? page(), side });
+              return undefined;
             }
             // A group lands its tabs in another group's strip, as at a
             // split target, from this window or another.
@@ -536,14 +556,18 @@ export function useSidePagesTarget({
             if (held.kind === "group" && held.group === group) {
               return undefined;
             }
+            if (held.kind === "side") {
+              return swapLandingOf(held, {
+                group,
+                point: reached,
+                row: scroller()?.querySelector<HTMLElement>(
+                  "[data-group-sides]",
+                ),
+              });
+            }
             const sides = pages();
             const point = onPages(reached, sides);
             const at = sides.findIndex((rect) => holds(rect, point));
-            if (held.kind === "side") {
-              return at === 0 || at === 1
-                ? swapLandingOf(held, { group, on: pageOf(at), side: at })
-                : undefined;
-            }
             const up = upOf(at);
             const was = currentDrag()?.landing;
             const heldIn = heldInGroup(held, group, layout);
@@ -595,6 +619,10 @@ export function useSidePagesTarget({
           // waiting at an edge it came free inside sees the pointer leave
           // it over the strip or past the pages too.
           rect: ({ held }) => {
+            if (held.kind === "side") {
+              const row = rectOf(scroller());
+              return row && pagesReach([row], window.innerWidth);
+            }
             const sides = pages();
             const reach = pagesReach(sides, window.innerWidth);
             if (held.kind === "group") {

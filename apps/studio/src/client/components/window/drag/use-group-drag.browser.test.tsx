@@ -81,21 +81,22 @@ function Pages({ left = 0, sides }: { left?: number; sides: 1 | 2 }) {
     <div
       data-pages=""
       style={{
-        display: "flex",
         height: 600,
         left,
         position: "fixed",
         top: 100,
       }}
     >
-      {layout.sides.map((_, side) => (
-        <div
-          data-group-side=""
-          data-side-page={side}
-          key={side}
-          style={{ height: 600, width: 400 }}
-        />
-      ))}
+      <div data-group-sides="" style={{ display: "flex" }}>
+        {layout.sides.map((_, side) => (
+          <div
+            data-group-side=""
+            data-side-page={side}
+            key={side}
+            style={{ height: 600, width: 400 }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -692,7 +693,6 @@ it("trades a split's side with the other one, anywhere on its page, and lands it
   const swap = {
     group: "up",
     kind: "swap",
-    lit: { height: 600, left: 400, top: 100, width: 400 },
     side: 1,
   };
   for (const x of [410, 600, 795]) {

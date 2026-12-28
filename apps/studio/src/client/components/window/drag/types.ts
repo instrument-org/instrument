@@ -168,8 +168,8 @@ export type Landing =
       side: 0 | 1;
       split: boolean;
     }
-  /** The side a side held trades places with, `lit` its whole card. */
-  | { group: string; kind: "swap"; lit: Rect; side: 0 | 1 }
+  /** The side a side held trades places with, which the sides show while it is held there (`useSidesTraded`). */
+  | { group: string; kind: "swap"; side: 0 | 1 }
   | {
       /** Where among Favorites' rows it stands, from the top. */
       index: number;

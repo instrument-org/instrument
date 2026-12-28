@@ -101,6 +101,7 @@ import {
   pressSideGripper,
   pressSideTab,
   useSidePagesTarget,
+  useSidesTraded,
   useSideStrip,
   useStripLandsHere,
   useStripTarget,
@@ -110,6 +111,7 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { ShellContext, useShell } from "./shell-context";
 import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
+import { useSideTrade } from "./use-side-trade";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
@@ -476,6 +478,20 @@ function GroupSides({
     const left = leftWidthAt(share, room);
     return at === 0 ? left : room - left;
   };
+  // One side held over the other shows them swapped, where letting go puts
+  // them.
+  const isTraded = useSidesTraded(group) && hasGutter;
+  const farLeft = {
+    own: widthAt(0) + WINDOW_CARD_GAP,
+    traded: widthAt(1) + WINDOW_CARD_GAP,
+  };
+  useSideTrade({
+    isTraded,
+    keys: isUp && hasGutter ? motionSides.keys : [],
+    lefts: { own: [0, farLeft.own], traded: [farLeft.traded, 0] },
+    onTop: layout.focused,
+    row: rowRef,
+  });
   // The sides as drawn, in their places, with a side closing still in its
   // place as it shrinks away.
   const drawnSides: {
@@ -827,6 +843,13 @@ function GroupSides({
               }}
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
+              tradedBy={
+                isTraded
+                  ? each.at === 0
+                    ? farLeft.traded
+                    : -farLeft.own
+                  : undefined
+              }
             >
               {each.leaving || each.side === undefined ? (
                 <div
@@ -839,9 +862,9 @@ function GroupSides({
                   group={group}
                   drawsSidePanel={drawsSidePanel}
                   hasKeyboard={isUp && layout.focused === each.at}
-                  isFirst={each.at === 0}
+                  isFirst={each.at === (isTraded ? 1 : 0)}
                   isUp={isUp}
-                  isLast={each.at === layout.sides.length - 1}
+                  isLast={each.at === (isTraded ? 0 : layout.sides.length - 1)}
                   layout={layout}
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
@@ -877,7 +900,7 @@ function GroupSides({
             label="Resize sides"
             // On the handle alone: a property the row's every screen
             // inherited would style them all again as the row changes width.
-            left={gutterAt}
+            left={isTraded ? room - gutterAt : gutterAt}
             max={Math.max(room - SIDE_WIDTH_MIN, SIDE_WIDTH_MIN)}
             min={SIDE_WIDTH_MIN}
             onReset={() => {
@@ -1011,6 +1034,7 @@ function SideMotion({
   onEnd,
   opensFrom,
   to,
+  tradedBy,
 }: {
   /** Its place at a width in px, as CSS, or the place beside one taking the rest (`SIDE_PLACE_FIXED`). */
   fixedPlace: { basis: string } | "rest" | undefined;
@@ -1026,6 +1050,8 @@ function SideMotion({
   /** The end of the row the side opens from and closes into. */
   opensFrom: "end" | "start";
   to: SidePlace;
+  /** How far it stands from its place while shown in the other side's, in px. */
+  tradedBy: number | undefined;
 }) {
   // A side opening is drawn where it lands, so no animation ends its move:
   // it lands the frame after.
@@ -1060,6 +1086,7 @@ function SideMotion({
         ...(fixedPlace === undefined || fixedPlace === "rest"
           ? {}
           : { "--fixed-basis": fixedPlace.basis }),
+        ...(tradedBy === undefined ? {} : { translate: `${tradedBy}px` }),
         minWidth:
           isMoving || glides
             ? 0

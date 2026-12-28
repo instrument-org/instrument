@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode, Ref } from "react";
 
 import { MiddleTruncate } from "./middle-truncate";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
@@ -68,6 +68,7 @@ export function ChipPresence({ children }: { children: ReactNode }) {
 export function AttachedItemPreview({
   className,
   extension = false,
+  buttonRef,
   hostPath,
   icon,
   isSelected = false,
@@ -83,6 +84,8 @@ export function AttachedItemPreview({
   className?: string;
   /** Whether the label is a file name, whose extension stays whole when the name is cut in its middle. */
   extension?: boolean;
+  /** The chip's own button, for a caller that keeps track of where it is. */
+  buttonRef?: Ref<HTMLButtonElement>;
   /** Where it is on disk, which dragging it out of the window carries; none for words pasted in. */
   hostPath?: string;
   icon: ReactNode;
@@ -111,6 +114,7 @@ export function AttachedItemPreview({
       onClick={onClick}
       onContextMenu={target && gesturesFor(target).onContextMenu}
       {...(onAuxClick ? { onMouseDown: keepMiddleButtonFromScrolling } : {})}
+      ref={buttonRef}
       type="button"
     >
       <span className="grid size-4 shrink-0 place-items-center overflow-hidden rounded-[3px] [&_img]:size-4 [&_svg]:size-4">

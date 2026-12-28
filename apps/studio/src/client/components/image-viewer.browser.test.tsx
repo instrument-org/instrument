@@ -143,6 +143,47 @@ describe("ImageViewer", () => {
       expect(transformOf(image)).not.toBe(before);
     });
 
+    it("steps with ← and → while the file's frame around it has the keyboard, as when it opens", async () => {
+      const next = vi.fn();
+      const screen = await renderInBrowser(
+        <div data-testid="frame" tabIndex={-1}>
+          <Viewer steps={{ at: 3, count: 9, next }} />
+        </div>,
+      );
+      await expect
+        .element(screen.getByRole("button", { name: "Zoom: Fit" }))
+        .toBeVisible();
+      const frame = screen.getByTestId("frame").element();
+      if (!(frame instanceof HTMLElement)) {
+        throw new Error("the frame should be an element");
+      }
+      frame.focus();
+      expect(pressArrow("ArrowRight")).toBe(true);
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it("fits its bar in the narrowest side, and keeps the next arrow in place as the count grows", async () => {
+      const step = () => {};
+      const at = (place: number) => (
+        <Viewer
+          steps={{ at: place, count: 12, next: step, previous: step }}
+          width={320}
+        />
+      );
+      const screen = await renderInBrowser(at(9));
+      const zoom = screen.getByRole("button", { name: "Zoom: Fit" });
+      await expect.element(zoom).toBeVisible();
+      const pane = screen.getByTestId("pane").element().getBoundingClientRect();
+      expect(zoom.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+        pane.right,
+      );
+      const next = screen.getByRole("button", { name: "Next picture" });
+      const before = next.element().getBoundingClientRect().left;
+      await screen.rerender(at(10));
+      await expect.element(screen.getByText("10 of 12")).toBeVisible();
+      expect(next.element().getBoundingClientRect().left).toBe(before);
+    });
+
     it("hands the keyboard to the picture it steps to, drawn afresh, only when it had it", async () => {
       function Stepping() {
         const [at, setAt] = useState(1);

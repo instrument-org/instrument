@@ -285,16 +285,17 @@ export function FilesScreen({
   // A picture of the chat beside the tab steps through the chat's pictures
   // in the tab's place, and the chat marks the one shown while it is on
   // screen. Only the pictures the chat has drawn: one it has not loaded is
-  // not counted.
+  // not counted. A copy shown over its file is the picture on screen, as the
+  // card for that version is drawn from it.
+  const picturePath = isVersionOver ? version : activeFile?.hostPath;
   const pictureChat =
-    activeFile !== undefined &&
-    !isVersionOver &&
-    getFileType({ filename: activeFile.name }) === "image"
+    picturePath !== undefined &&
+    getFileType({ filename: shownName(picturePath) }) === "image"
       ? versionsOf
       : undefined;
   const chatPictures = useChatPictures(pictureChat);
   const pictureAt =
-    activeFile === undefined ? -1 : chatPictures.indexOf(activeFile.hostPath);
+    picturePath === undefined ? -1 : chatPictures.indexOf(picturePath);
   const stepTo = (index: number) => {
     const hostPath = chatPictures[index];
     return hostPath === undefined
@@ -308,7 +309,7 @@ export function FilesScreen({
   const before = stepTo(pictureAt - 1);
   const after = stepTo(pictureAt + 1);
   const pictureSteps: null | PictureSteps =
-    pictureAt === -1
+    pictureAt === -1 || chatPictures.length < 2
       ? null
       : {
           at: pictureAt + 1,
@@ -317,8 +318,8 @@ export function FilesScreen({
           ...(before.step ? { previous: before.step } : {}),
         };
   const shownPicture =
-    pictureSteps && isActiveTab && (groupTab?.isShown ?? true)
-      ? activeFile?.hostPath
+    pictureAt !== -1 && isActiveTab && (groupTab?.isShown ?? true)
+      ? picturePath
       : undefined;
   useEffect(() => {
     if (pictureChat === undefined || shownPicture === undefined) {
@@ -717,16 +718,18 @@ export function FilesScreen({
     >
       {versionsOf && (
         <ShownVersion chatId={versionsOf} copy={copy}>
-          <FileViewer
-            actionsInto={null}
-            className={FULL_BLEED}
-            editable={false}
-            file={{
-              filename: shownName(copy),
-              hostPath: copy,
-              url: getComputerFileUrl({ hostPath: copy, version: KEPT_COPY }),
-            }}
-          />
+          <PictureStepsContext value={isUnder ? null : pictureSteps}>
+            <FileViewer
+              actionsInto={null}
+              className={FULL_BLEED}
+              editable={false}
+              file={{
+                filename: shownName(copy),
+                hostPath: copy,
+                url: getComputerFileUrl({ hostPath: copy, version: KEPT_COPY }),
+              }}
+            />
+          </PictureStepsContext>
         </ShownVersion>
       )}
     </div>
@@ -795,7 +798,9 @@ export function FilesScreen({
             <LinkSurface base={folderOf(activeFile.hostPath)}>
               <div className="contents" inert={isVersionOver}>
                 {refusedView ?? (
-                  <PictureStepsContext value={pictureSteps}>
+                  <PictureStepsContext
+                    value={isVersionOver ? null : pictureSteps}
+                  >
                     <FileViewer
                       actionsInto={isVersionOver ? null : rowMenu}
                       // A tab opened behind waits to be looked at.

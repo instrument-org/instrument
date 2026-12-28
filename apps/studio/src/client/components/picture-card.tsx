@@ -1,13 +1,10 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
+import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import {
-  registerChatPicture,
-  useIsChatPictureShown,
-} from "@/client/lib/chat-pictures";
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
@@ -28,8 +25,6 @@ import {
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
 import { formatByteSize } from "./extend/file-system-format";
-import { useBringBackIntoView } from "./ui/message-scroller";
-import { useGroupTab } from "./window/group-tab";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import {
@@ -292,13 +287,10 @@ export function PictureCard({
     useFilePresence<HTMLSpanElement>(url);
   // A chat's picture in its pane is one of the pictures a tab beside the chat
   // steps through, and is marked while that tab shows it.
-  const chatId = chatFile?.chatId;
-  const isInGroup = useGroupTab() !== null;
-  const bringBackIntoView = useBringBackIntoView();
-  const isShownBeside = useIsChatPictureShown(
-    isInGroup ? chatId : undefined,
+  const { isShownBeside, ref: chatPictureRef } = useChatPicture({
+    chatId: chatFile?.chatId,
     hostPath,
-  );
+  });
   // A file still on its way from iCloud Drive takes the missing card's room
   // and says where it stands, until it is here to draw.
   const isAbsent = absence !== undefined;
@@ -400,16 +392,7 @@ export function PictureCard({
               "outline-2 -outline-offset-2 outline-ring [outline-style:solid]",
           )}
           onClick={onOpen}
-          ref={(element) =>
-            chatId === undefined || !isInGroup || !element
-              ? undefined
-              : registerChatPicture({
-                  bringBackIntoView,
-                  chatId,
-                  element,
-                  hostPath,
-                })
-          }
+          ref={chatPictureRef}
           type="button"
         />
         {version && (

@@ -1,3 +1,4 @@
+import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import {
@@ -5,6 +6,8 @@ import {
   CHAT_FOLDER_NAMES,
   type ChatId,
 } from "@instrument-org/workspace/client";
+
+import { getFileType } from "@/shared/get-file-type";
 
 import { AttachedFilePreview } from "./attached-file-preview";
 import { useTranscriptHostPaths } from "./transcript/transcript-data";
@@ -29,7 +32,6 @@ export function SentFileChips({
   chatId: ChatId;
   files: SessionMessageDataPart.FileAttachmentDataPart[];
 }) {
-  const showChatFile = useShowChatFile();
   const attachments = files.map((file) => ({
     ...file,
     filePath: normalizeAttachmentFilePath(file.filePath),
@@ -44,22 +46,53 @@ export function SentFileChips({
       return [];
     }
     return [
-      <AttachedFilePreview
-        filename={file.filename}
+      <SentFileChip
+        chatId={chatId}
+        file={file}
+        hostPath={hostPath}
         key={file.filePath}
-        mimeType={file.mimeType}
-        onClick={() => {
-          showChatFile(file.filePath);
-        }}
-        // Until its place on the computer is known, the chip is its name and
-        // icon, at the size it keeps.
-        {...(hostPath !== undefined && {
-          hostPath,
-          url: getComputerFileUrl({ hostPath, version: file.modifiedAt }),
-        })}
       />,
     ];
   });
+}
+
+function SentFileChip({
+  chatId,
+  file,
+  hostPath,
+}: {
+  chatId: ChatId;
+  file: Pick<
+    SessionMessageDataPart.FileAttachmentDataPart,
+    "filename" | "mimeType" | "modifiedAt"
+  > & { filePath: string };
+  hostPath: string | undefined;
+}) {
+  const showChatFile = useShowChatFile();
+  const { isShownBeside, ref } = useChatPicture({
+    chatId,
+    hostPath:
+      hostPath !== undefined && getFileType({ filename: hostPath }) === "image"
+        ? hostPath
+        : undefined,
+  });
+  return (
+    <AttachedFilePreview
+      buttonRef={ref}
+      filename={file.filename}
+      isSelected={isShownBeside}
+      mimeType={file.mimeType}
+      onClick={() => {
+        showChatFile(file.filePath);
+      }}
+      // Until its place on the computer is known, the chip is its name and
+      // icon, at the size it keeps.
+      {...(hostPath !== undefined && {
+        hostPath,
+        url: getComputerFileUrl({ hostPath, version: file.modifiedAt }),
+      })}
+    />
+  );
 }
 
 export function normalizeAttachmentFilePath(filePath: string): string {

@@ -17,6 +17,7 @@ import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { useState } from "react";
 
 import { useHostPaths } from "../../hooks/use-host-paths";
+import { useChatPicture } from "@/client/hooks/use-chat-picture";
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getComputerFileUrl } from "../../lib/computer-file-url";
 import { copyFileToClipboard } from "../../lib/file-actions";
@@ -294,6 +295,8 @@ function GeneratedImage({
 }) {
   const filename = shownName(filePath);
   const src = useChatImageSrc(id, filePath, modifiedAt);
+  const hostPath = useHostPaths(id, [filePath])[filePath] ?? undefined;
+  const { isShownBeside, ref } = useChatPicture({ chatId: id, hostPath });
   const [undrawableSrc, setUndrawableSrc] = useState<null | string>(null);
 
   const image = (
@@ -323,10 +326,14 @@ function GeneratedImage({
         image
       ) : (
         <button
-          className="block size-full cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={cn(
+            "block size-full cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            isShownBeside && "ring-2 ring-ring ring-inset",
+          )}
           onClick={() => {
             onOpen({ filePath, modifiedAt });
           }}
+          ref={ref}
           type="button"
         >
           {image}

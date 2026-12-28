@@ -118,6 +118,7 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
       1. Baker, Baker, Springfield · 7 min, 7.0 km (4.3 mi)
       2. Bank, Bank, Springfield · 4 min, 4.0 km (2.5 mi)
       Back to Home, Home, Springfield · 5 min, 5.0 km (3.1 mi)
+      Link the user to the whole route in your reply. This opens it in Maps:
       https://maps.apple.com/directions?source=Home&source-place-id=IHome&waypoint=Baker&waypoint-place-id=IBaker&waypoint=1%2C2.5&destination=Home&destination-place-id=IHome&mode=driving
       A map of it, its pins numbered as above, is part of the answer. The user sees it as a picture where your reply has this:
       \`\`\`files
@@ -146,6 +147,27 @@ describe.runIf(process.platform === "darwin")("instrument maps", () => {
       "--places",
       '["IHome","IBaker","1,2.5","IHome"]',
     ]);
+  });
+
+  it("links each stop of a walk, whose later stops Maps drops from a route's link", async () => {
+    helperTimes();
+    const found = await mapsOrder.run(
+      { ...errands, mode: "walking", stop: [...errands.stop] },
+      ctx,
+    );
+    expect(found.link).toBeUndefined();
+    expect(mapsOrder.text(found)).toMatchInlineSnapshot(`
+      "walking, leaving 2027-01-09T10:00: 16 min, 16.0 km (9.9 mi) in all, stops not included
+      Start: Home, Home, Springfield
+        https://maps.apple.com/place
+      1. Baker, Baker, Springfield · 7 min, 7.0 km (4.3 mi)
+        https://maps.apple.com/place
+      2. Bank, Bank, Springfield · 4 min, 4.0 km (2.5 mi)
+        https://maps.apple.com/place
+      Back to Home, Home, Springfield · 5 min, 5.0 km (3.1 mi)
+        https://maps.apple.com/place
+      Link each stop's name in your reply to its address above, which opens it in Maps. Maps can't open a walking route with several stops, so don't link one."
+    `);
   });
 
   it("answers an order without a map where none can be saved", async () => {

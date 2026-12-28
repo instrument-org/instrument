@@ -21,7 +21,7 @@ import {
 } from "@/electron-main/lib/file-open-target";
 import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolve-darwin";
 import { openExternal } from "@/electron-main/lib/open-external";
-import { isOtherAppLink } from "@/shared/app-links";
+import { isMapsLink, isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { isTooLargeToReadWhole } from "@/electron-main/lib/whole-read-limit";
 import { openedAppEnv } from "@/electron-main/lib/opened-app-env";
@@ -140,12 +140,20 @@ async function appForUrl(
 
 /**
  * The app a reply's link to another app opens (`slack://open`), for its chip
- * to wear that app's name and icon; null when no app here opens it.
+ * to wear that app's name and icon; null when no app here opens it. A Maps
+ * link's app is found by Maps' own scheme, since its web address is the
+ * browser's.
  */
 const appForLink = base
-  .input(z.object({ url: z.string().refine(isOtherAppLink) }))
+  .input(
+    z.object({
+      url: z.string().refine((url) => isOtherAppLink(url) || isMapsLink(url)),
+    }),
+  )
   .output(SendTargetSchema.nullable())
-  .handler(({ input }) => appForUrl(input.url));
+  .handler(({ input }) =>
+    appForUrl(isMapsLink(input.url) ? "maps://" : input.url),
+  );
 
 /**
  * Hands text to the OS's share menu, drawn where the pointer is, so it goes to

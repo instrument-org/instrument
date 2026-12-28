@@ -17,7 +17,7 @@ import {
   webUrl,
 } from "@/client/lib/link-target";
 import { type TidyLink, tidyLink, titleLabel } from "@/client/lib/tidy-link";
-import { cn } from "@/client/lib/utils";
+import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
 import {
@@ -28,7 +28,7 @@ import { SETTINGS_TAB_ICONS } from "@/client/components/settings/settings-tab-ic
 import { ScreenMark } from "@/client/components/window/app-chip";
 import { isScreenName } from "@/shared/instrument-screens";
 import { settingsLinkPlatform } from "@/shared/settings-links";
-import { isOtherAppLink } from "@/shared/app-links";
+import { isMapsLink, isOtherAppLink } from "@/shared/app-links";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
@@ -377,7 +377,7 @@ export function InlineLink({
     );
   }
 
-  if (isOtherAppLink(href)) {
+  if (isOtherAppLink(href) || (isMacOS() && isMapsLink(href))) {
     return (
       <OtherAppLink className={className} href={href}>
         {children}
@@ -400,6 +400,9 @@ export function InlineLink({
  * the label is plain text, as a link to nothing. A click asks before opening
  * unless the person chose to always open the link's scheme, which the main
  * process decides.
+ *
+ * A Maps link is a web address as well, so it has a web link's menu, which
+ * opens Maps' website, and stays a web link where Maps is missing.
  */
 function OtherAppLink({
   children,
@@ -417,7 +420,18 @@ function OtherAppLink({
   const { data: target, isPending } = useQuery(appQuery);
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
+  const gesturesFor = useGesturesFor();
+  const isMaps = isMapsLink(href);
+  const label = textOf(children);
+  const tidy = label === undefined ? undefined : tidyLink(href, label);
   if (!isPending && !target) {
+    if (isMaps) {
+      return (
+        <WebLink className={className} href={href}>
+          {children}
+        </WebLink>
+      );
+    }
     return <span className={className}>{children}</span>;
   }
   const open = async (answer?: "always" | "once") => {
@@ -454,6 +468,14 @@ function OtherAppLink({
           void open();
         }
       }}
+      onContextMenu={
+        isMaps
+          ? gesturesFor(
+              { kind: "page", url: href },
+              { addReferral: false, isLink: true },
+            ).onContextMenu
+          : undefined
+      }
       onMouseDown={keepMiddleButtonFromScrolling}
     >
       <ChipBody
@@ -466,7 +488,7 @@ function OtherAppLink({
         }
         leavesApp
       >
-        {children}
+        {tidy ? <TidyLabel tidy={tidy} /> : children}
       </ChipBody>
     </ChipButton>
   );

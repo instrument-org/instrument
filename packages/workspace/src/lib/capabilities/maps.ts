@@ -399,6 +399,7 @@ export const mapsRoute = defineCapability({
             `  ${index + 1}. ${step.instruction} (${far(step.meters)})`,
         ),
       ]),
+      "Link the user to it in your reply. This opens it in Maps:",
       link,
     ].join("\n"),
   where: WHERE,
@@ -465,7 +466,8 @@ export const mapsOrder = defineCapability({
         to: z.string(),
       }),
     ),
-    link: z.string(),
+    /** Opens the whole route in Maps, which takes stops only when driving. */
+    link: z.string().optional(),
     /** The picture of the route on a map, where one could be saved. */
     map: z.string().optional(),
     meters: z.number(),
@@ -512,7 +514,7 @@ export const mapsOrder = defineCapability({
     );
     return {
       legs,
-      link: routeLink(visited, mode),
+      link: mode === "driving" ? drivingLink(visited) : undefined,
       map: await orderPicture(visited, mode, ctx),
       meters: legs.reduce((sum, { meters }) => sum + meters, 0),
       minutes: legs.reduce((sum, { minutes }) => sum + minutes, 0),
@@ -522,7 +524,7 @@ export const mapsOrder = defineCapability({
     };
   },
   summary:
-    "The order to visit several stops in that takes the least travel, with each leg, a link that opens the whole route in Maps, and a map of it to show in your reply.",
+    "The order to visit several stops in that takes the least travel, with each leg, links that open it in Maps, and a map of it to show in your reply.",
   surfaces: {
     cli: {
       help: "It doesn't know when a stop is open or how long it takes, and times every leg for the hour the day starts.",
@@ -533,11 +535,19 @@ export const mapsOrder = defineCapability({
   text: ({ legs, link, map, meters, minutes, mode, places, timed }) =>
     [
       `${mode}, ${timed}: ${minutes} min, ${far(meters)} in all, stops not included`,
-      ...wayLines(places, (index) => {
+      ...wayLines(places, (index, place) => {
         const leg = legs[index - 1];
-        return leg ? ` · ${leg.minutes} min, ${far(leg.meters)}` : "";
+        const time = leg ? ` · ${leg.minutes} min, ${far(leg.meters)}` : "";
+        return link === undefined ? `${time}\n  ${place.link}` : time;
       }),
-      link,
+      ...(link === undefined
+        ? [
+            `Link each stop's name in your reply to its address above, which opens it in Maps. Maps can't open a ${mode} route with several stops, so don't link one.`,
+          ]
+        : [
+            "Link the user to the whole route in your reply. This opens it in Maps:",
+            link,
+          ]),
       ...(map === undefined
         ? []
         : [
@@ -554,7 +564,7 @@ const isSamePlace = (one: Place, other: Place) =>
 /** The places of a way, numbered as the pins of its picture are: the start has none, and neither does a return to it. */
 function wayLines(
   places: Place[],
-  after: (index: number) => string = () => "",
+  after: (index: number, place: Place) => string = () => "",
 ): string[] {
   const [start] = places;
   return places.map((place, index) => {
@@ -564,16 +574,17 @@ function wayLines(
         : start !== undefined && isSamePlace(place, start)
           ? "Back to "
           : `${index}. `;
-    return `${label}${named(place)}${after(index)}`;
+    return `${label}${named(place)}${after(index, place)}`;
   });
 }
 
 /**
- * A link that opens a route through the places, in order, in Maps. Each is its
- * name and the Place ID that settles which one, without its address: a long
- * link is one a model miscopies.
+ * A link that opens a drive through the places, in order, in Maps, which keeps
+ * only the first leg of a walk or a ride. Each place is its name and the Place
+ * ID that settles which one, without its address: a long link is one a model
+ * miscopies.
  */
-function routeLink(places: Place[], mode: string): string {
+function drivingLink(places: Place[]): string {
   const query: string[] = [];
   const add = (name: string, value: string) =>
     query.push(`${name}=${encodeURIComponent(value)}`);
@@ -594,7 +605,7 @@ function routeLink(places: Place[], mode: string): string {
       add(`${role}-place-id`, place.id);
     }
   }
-  add("mode", mode);
+  add("mode", "driving");
   return `https://maps.apple.com/directions?${query.join("&")}`;
 }
 

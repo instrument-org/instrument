@@ -1,3 +1,4 @@
+import { installWindowStubs } from "@/tests/window-stubs";
 import {
   type PromptDraftKey,
   storedWordsAtom,
@@ -99,13 +100,15 @@ vi.mock("@/client/rpc/client", async () => {
         },
       },
       utils: {
-        // Only Visual Studio Code is installed, and it has no icon to show.
+        // Only Visual Studio Code and Maps are installed, with no icons to show.
         appForLink: {
           queryOptions: ({ input }: { input: { url: string } }) => ({
             queryFn: () =>
               input.url.startsWith("vscode:")
                 ? { iconUrl: null, name: "Visual Studio Code" }
-                : null,
+                : input.url.startsWith("https://maps.apple.com/")
+                  ? { iconUrl: null, name: "Maps" }
+                  : null,
             queryKey: ["appForLink", input],
           }),
         },
@@ -464,6 +467,27 @@ describe("Markdown links", () => {
       expect(APP_LINKS.opened).toHaveLength(3);
     });
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("draws a Maps link as Maps' chip on a Mac, and a web link elsewhere", async () => {
+    const reply =
+      "Start at [City Lights](https://maps.apple.com/place?place-id=I1).";
+    renderMarkdown(reply);
+    expect(
+      await screen.findByRole("button", { name: "City Lights" }),
+    ).toBeTruthy();
+    cleanup();
+
+    Object.defineProperty(window, "electron", {
+      configurable: true,
+      value: { process: { platform: "win32" } },
+    });
+    try {
+      renderMarkdown(reply);
+      expect(screen.getByRole("link", { name: "City Lights" })).toBeTruthy();
+    } finally {
+      installWindowStubs();
+    }
   });
 
   it("leaves a link no app here opens as plain text", async () => {

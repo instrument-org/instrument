@@ -6,11 +6,18 @@ import { forgetAlwaysOpenAppLinks, openAppLink } from "./app-links";
 
 const mocks = vi.hoisted(() => ({
   opened: [] as string[],
+  openedIn: [] as unknown[],
   preferences: new Map<string, string[]>(),
 }));
 
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 vi.mock("@/electron-main/lib/held-opens", () => ({ opensHeld: () => false }));
+vi.mock("@/electron-main/lib/open-path", () => ({
+  openPathOnComputer: (target: string, options: unknown) => {
+    mocks.openedIn.push([target, options]);
+    return Promise.resolve("");
+  },
+}));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   getWorkspacePreferences: () => ({
     get: (key: string) => mocks.preferences.get(key) ?? [],
@@ -34,6 +41,7 @@ const openLink = (input: { answer?: "always" | "once"; url: string }) =>
 
 beforeEach(() => {
   mocks.opened.length = 0;
+  mocks.openedIn.length = 0;
   mocks.preferences.clear();
 });
 
@@ -73,6 +81,15 @@ describe("openAppLink", () => {
       "SLACK://channel",
       "slack://user?id=U1",
     ]);
+  });
+
+  it("opens a Maps link in Maps unasked, and never through the browser", async () => {
+    const url = "https://maps.apple.com/place?place-id=I123";
+    expect(await openLink({ url })).toEqual({ opened: true });
+    expect(mocks.openedIn).toEqual([
+      [url, { appPath: "/System/Applications/Maps.app" }],
+    ]);
+    expect(mocks.opened).toEqual([]);
   });
 
   it("refuses a link that is not another app's", async () => {

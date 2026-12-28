@@ -1,9 +1,12 @@
 import { opensHeld } from "@/electron-main/lib/held-opens";
+import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { base } from "@/electron-main/rpc/base";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import { isOtherAppLink } from "@/shared/app-links";
+import { isMapsLink, isOtherAppLink } from "@/shared/app-links";
 import { shell } from "electron";
 import { z } from "zod";
+
+const MAPS_APP_PATH = "/System/Applications/Maps.app";
 
 /** The scheme a link to another app is remembered by, as its URL protocol (`slack:`). */
 function schemeOf(url: string): string {
@@ -17,16 +20,28 @@ function schemeOf(url: string): string {
  * to ask. `always` remembers the scheme on this computer before opening.
  * Apart from `openExternalLink`, whose allowlist also guards what a page
  * navigates to without a click.
+ *
+ * A Maps link opens unasked, since all it can do is show a place or route. It
+ * is handed to Maps by name: the system gives a web address to the browser.
  */
 export const openAppLink = base
   .input(
     z.object({
       answer: z.enum(["once", "always"]).optional(),
-      url: z.string().refine(isOtherAppLink),
+      url: z.string().refine((url) => isOtherAppLink(url) || isMapsLink(url)),
     }),
   )
   .output(z.object({ opened: z.boolean() }))
   .handler(async ({ input }) => {
+    if (isMapsLink(input.url)) {
+      const failure = await openPathOnComputer(input.url, {
+        appPath: MAPS_APP_PATH,
+      });
+      if (failure) {
+        throw new Error(failure);
+      }
+      return { opened: true };
+    }
     const preferences = getWorkspacePreferences();
     const scheme = schemeOf(input.url);
     const always = preferences.get("alwaysOpenAppLinkSchemes");

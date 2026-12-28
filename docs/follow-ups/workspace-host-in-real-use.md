@@ -33,7 +33,7 @@ Main's log on the team's Macs (Apple silicon and Intel) and Windows computers ru
 - **Quits past 2 s or a kill at quit, more than once a week on one computer:** profile that computer's quit under its own memory pressure and fix what holds it.
 - **`hostDelayMaxMs` over 1000 more than a few times a day:** find the call that held it from the `Host thread stalled` lines around it (the host inspector, `studio-drive boot --inspect-host`, on the case they show) and move that work off the host's thread, the way picture encoding and file watching were.
 - **A `Host thread held` line, or a stall past 10 s:** treat it as a near kill (the budget is 30 s, `HOST_UNANSWERED_PINGS_LIMIT`), and bound the work its stack or calls name.
-- **A `leaving it up to 5m` line:** find what it waited on from the held line's stack. One that answered again is a kill avoided; one killed at 5 minutes, or more than one a week, means that lookup belongs off the host's thread.
+- **A `leaving it up to 5m` line:** find what it waited on from the calls and the stack of the `Host thread stalled` line logged once it was back; one killed while waiting has neither, since a thread outside JavaScript answers no question. One that answered again is a kill avoided; one killed at 5 minutes, or more than one a week, means that lookup belongs off the host's thread.
 - **Host heap growing with chats working, past 1 GB:** build the seven-chat fixture and measure; the heap cap is 2 GB (`HOST_HEAP_LIMIT_MB`).
 - **A Windows start or turn slower than the Mac's by more than Defender's usual scan:** measure with Defender on and off on the Windows test host.
 - **Nothing:** close it, and leave code signing, the fuse and the event-queue input for a time a change needs them.

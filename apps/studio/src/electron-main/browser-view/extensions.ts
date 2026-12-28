@@ -1462,16 +1462,23 @@ export function registerExtensionTab(
 export function registerPopupTab(
   popup: WebContents,
   window: BaseWindow,
+  targetId: BrowserTargetId,
 ): () => void {
   if (!extensions) {
     return noop;
   }
   asApp(() => extensions?.addTab(popup, window));
+  tabTargets.set(popup, targetId);
   return () => {
     if (!popup.isDestroyed()) {
       asApp(() => extensions?.removeTab(popup));
     }
   };
+}
+
+/** Tells the extensions a popup's tab (`registerPopupTab`) went to another window, its page with it. */
+export function movePopupTab(popup: WebContents, window: BaseWindow): void {
+  asApp(() => extensions?.moveTab(popup, window));
 }
 
 /**
@@ -1622,8 +1629,9 @@ async function openWindowAsked(
 
 /**
  * Closes a tab for an extension: a window's tab through the window's own
- * close, and a page's popup or an extension's window, which no window tab
- * shows, by closing its page, as Chrome's `contents->Close()` does.
+ * close, and a page's popup in a window of its own
+ * (`registerExtensionWindow`), which no window tab shows, by closing its
+ * page, as Chrome's `contents->Close()` does.
  */
 function closeTabAsked(tab: WebContents): void {
   if (tab.isDestroyed()) {

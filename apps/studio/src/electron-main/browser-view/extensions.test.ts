@@ -3,7 +3,7 @@ import {
   browserTargetOf,
   StoreId,
 } from "@instrument-org/workspace/electron";
-import { type Session, type WebContents } from "electron";
+import { type BaseWindow, type Session, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,6 +14,7 @@ import {
   enableBrowserExtensions,
   listenForExtensionCommands,
   registerExtensionTab,
+  registerPopupTab,
   selectExtensionTab,
 } from "./extensions";
 import { guests } from "./guest-registry";
@@ -21,6 +22,8 @@ import { guests } from "./guest-registry";
 /** What the app answers the library with, as it hands it over. */
 type Answers = {
   createWindow: (details: object) => Promise<unknown>;
+  removeTab: (tab: WebContents) => void;
+  selectTab: (tab: WebContents) => void;
 };
 
 const library = vi.hoisted(() => ({
@@ -191,6 +194,17 @@ describe("a page in a window an extension opened", () => {
 });
 
 describe("a popup shown as a tab", () => {
+  it("is shown and closed in its window as an extension asks", () => {
+    const { page, targetId } = makePage();
+    // The library alone reads the window.
+    registerPopupTab(page, {} as BaseWindow, targetId);
+
+    answers.selectTab(page);
+    expect(published("browser.show-page")).toEqual([{ targetId }]);
+    answers.removeTab(page);
+    expect(published("browser.close-page")).toEqual([{ targetId }]);
+  });
+
   it("has an extension's button and its sign-in open in the popup's window", () => {
     guestSession.extensions.emit("extension-loaded", {}, vault);
     hosts.set(901, { id: 901, isDestroyed: () => false });

@@ -198,6 +198,14 @@ project.
 
 Makes the tab accessible from the `chrome.tabs` API.
 
+##### `extensions.moveTab(tab, window)`
+
+- `tab` Electron.WebContents - A tab added with `addTab`.
+- `window` Electron.BrowserWindow - The window the tab was moved to.
+
+Notify the extension system that a tab, its page as it was, is in another
+window. It is not the active tab there until `selectTab`.
+
 ##### `extensions.selectTab(tab)`
 
 - `tab` Electron.WebContents

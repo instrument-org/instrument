@@ -92,6 +92,7 @@ import { printPageToPDF } from "./print-to-pdf";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
 import {
   activateExtensionTab,
+  movePopupTab,
   registerExtensionTab,
   registerPopupTab,
   selectExtensionTab,
@@ -1844,7 +1845,7 @@ function createBrowserViewManager(): BrowserViewManager {
     if (!entry.spare) {
       entry.disposers.add(
         popupWindow
-          ? registerPopupTab(guest, popupWindow)
+          ? registerPopupTab(guest, popupWindow, targetId)
           : registerPageTab(entry, guest),
       );
     }
@@ -2519,6 +2520,9 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.popupSlot = null;
     window.contentView.addChildView(view);
     entry.hostId = webContentsId;
+    if (entry.webContents && !entry.webContents.isDestroyed()) {
+      movePopupTab(entry.webContents, window);
+    }
     notifyEntriesChanged();
   }
 

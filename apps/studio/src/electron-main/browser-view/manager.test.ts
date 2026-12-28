@@ -25,7 +25,7 @@ import {
   vi,
 } from "vitest";
 
-import { registerExtensionTab } from "./extensions";
+import { movePopupTab, registerExtensionTab } from "./extensions";
 import { checkWheel } from "./wheel-check";
 import {
   getBrowserViewManager,
@@ -158,6 +158,7 @@ vi.mock("../lib/key-file", () => ({
   }),
 }));
 vi.mock("./extensions", () => ({
+  movePopupTab: vi.fn(),
   registerExtensionTab: vi.fn(() => () => {}),
   registerPopupTab: () => () => {},
   activateExtensionTab: vi.fn(),
@@ -1156,6 +1157,15 @@ describe("getBrowserViewManager", () => {
       await closed;
 
       expect(close).toHaveBeenLastCalledWith();
+    });
+
+    it("tells the extensions of the window a popup's tab went to", () => {
+      const { page } = popupInAnotherWindow(1263, 1264);
+
+      // By identity: the stand-ins answer anything, and cannot be printed.
+      const [popup, window] = vi.mocked(movePopupTab).mock.lastCall ?? [];
+      expect(popup === (page as unknown)).toBe(true);
+      expect(window === windowsOfHosts.get(1264)).toBe(true);
     });
 
     it("brings a page's named popup up when the page opens it again", () => {

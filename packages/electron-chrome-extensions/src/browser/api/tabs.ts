@@ -33,6 +33,7 @@ export class TabsAPI {
     handle('tabs.goBack', this.goBack.bind(this))
 
     this.ctx.store.on('tab-added', this.observeTab.bind(this))
+    this.ctx.store.on('tab-moved', this.createTabDetails.bind(this))
   }
 
   private observeTab(tab: TabContents) {

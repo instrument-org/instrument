@@ -5,6 +5,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { atom } from "jotai";
 
 const defaultFeatures: Features = {
+  chat_files: false,
   chat_times: false,
   context_ring: false,
   frame_profiler: false,

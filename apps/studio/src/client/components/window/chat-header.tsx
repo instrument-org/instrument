@@ -60,7 +60,6 @@ import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
  * menu. At the right, whatever the place it is shown in adds.
  */
 export function ChatHeader({
-  afterTitle,
   chat,
   className,
   fallbackTitle = "Chat",
@@ -73,8 +72,6 @@ export function ChatHeader({
   projects,
   trailing,
 }: {
-  /** What of the chat's own follows its title. */
-  afterTitle?: ReactNode;
   chat: Chat | undefined;
   /** Sets the head's height and inset where it shares a line with what is beside it. */
   className?: string;
@@ -115,7 +112,6 @@ export function ChatHeader({
         <div className="flex h-8 min-w-0 flex-1 items-center gap-x-1">
           {chat ? (
             <ChatHeading
-              afterTitle={afterTitle}
               chat={chat}
               menu={{ onArchived }}
               onDelete={() => {
@@ -180,7 +176,6 @@ function HeadMark({ chat }: { chat: Chat }) {
  * address, and the caret after it opens the chat's menu.
  */
 function ChatHeading({
-  afterTitle,
   chat,
   menu,
   onDelete,
@@ -191,7 +186,6 @@ function ChatHeading({
   titleClassName,
   projects,
 }: {
-  afterTitle: ReactNode;
   chat: Chat;
   /** What the menu offers beyond what every head's does. */
   menu: Pick<ComponentProps<typeof ChatMenu>, "onArchived">;
@@ -345,7 +339,6 @@ function ChatHeading({
           </div>
         )}
       </h2>
-      {afterTitle}
     </div>
   );
 }

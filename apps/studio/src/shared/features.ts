@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const FeatureNameSchema = z.enum([
+  "chat_files",
   "chat_times",
   "context_ring",
   "frame_profiler",
@@ -37,6 +38,16 @@ export const FEATURE_METADATA: Record<
     title: string;
   }
 > = {
+  chat_files: {
+    description:
+      "Show the files, apps and links of each chat in a card beside it.",
+    labs: {
+      description:
+        "Show the files, apps and links of each chat in a card beside it.",
+      title: "Chat files",
+    },
+    title: "Chat Files",
+  },
   chat_times: {
     description:
       "Show how long each chat has been working, waiting, stopped or done under its icon in the sidebar.",

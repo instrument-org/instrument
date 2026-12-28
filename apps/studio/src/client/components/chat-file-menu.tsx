@@ -30,13 +30,7 @@ import { WindowContext } from "./window/context";
 import { type FileAt } from "./window/open-ask";
 
 /** The ⋮ on a chat's file card. */
-export function ChatFileMenu({
-  extras,
-  file,
-}: {
-  extras?: FileMenuExtras | undefined;
-  file: ViewerFile;
-}) {
+export function ChatFileMenu({ file }: { file: ViewerFile }) {
   const fileActions = useFileActionVisibility(file);
   const { showOpen } = useFileOpenTarget(file);
 
@@ -65,7 +59,6 @@ export function ChatFileMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <ChatFileMenuItems
-          {...extras}
           file={file}
           menuComponents={dropdownMenuComponents}
         />

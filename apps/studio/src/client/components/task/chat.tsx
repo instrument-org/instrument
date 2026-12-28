@@ -1,6 +1,7 @@
 import { useModelList } from "@/client/hooks/use-model-list";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { featuresAtom } from "@/client/atoms/features";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { copyTranscriptSelection } from "@/client/lib/clean-html";
 import { feedbackReport } from "@/client/lib/problem-reports";
@@ -202,6 +203,7 @@ import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
 import { setArchived, trashChat } from "../window/chat-actions";
+import { CARD_ROOM, CARD_TABLE_ROOM, ChatCard } from "../window/chat-card";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { type ChatBadge, chatBadgeOf } from "../window/chat-mark";
 import { askChatHead } from "../window/chat-head-requests";
@@ -428,6 +430,10 @@ export function ChatConversation({
   const contentRef = useRef<HTMLDivElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const [isFindOpen, setFindOpen] = useState(false);
+  const isCardOn = useAtomValue(featuresAtom).chat_files;
+  // The files card is open at the right, and the conversation and the
+  // composer keep out from under it.
+  const [isCardBeside, setCardBeside] = useState(false);
   const [foldsOpenedByFind, setFoldsOpenedByFind] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -2153,10 +2159,13 @@ export function ChatConversation({
             signal={`${selectedSessionId}:${isLoadingMessages ? "loading" : "loaded"}`}
           />
           <div
-            className="flex h-full min-h-0 flex-col"
+            className="@container/chat-pane relative flex h-full min-h-0 flex-col"
             data-find-surface
             ref={conversationRef}
           >
+            {isCardOn && (
+              <ChatCard chatId={id} key={id} onBesideChange={setCardBeside} />
+            )}
             <MessageScroller className="min-h-0 flex-1">
               {/* Named so a block inside a message can measure the pane rather
               than the column it sits in, and `--transcript-room` declared one
@@ -2166,6 +2175,7 @@ export function ChatConversation({
                 className="@container/transcript"
                 data-transcript
                 onCopy={copyTranscriptSelection}
+                style={isCardBeside ? CARD_ROOM : undefined}
               >
                 <MessageScrollerContent
                   className={cn(
@@ -2176,7 +2186,10 @@ export function ChatConversation({
                     isFindOpen && "pt-15",
                   )}
                   ref={contentRef}
-                  style={{ gap: TURN_GAP }}
+                  style={{
+                    gap: TURN_GAP,
+                    ...(isCardBeside && CARD_TABLE_ROOM),
+                  }}
                 >
                   {sentPrompt !== undefined && messages.length === 0 ? (
                     <SentPrompt
@@ -2359,35 +2372,37 @@ export function ChatConversation({
             </MessageScroller>
 
             {/* isolate: keep the prompt input's z-10 contained to the composer. */}
-            <div
-              className="isolate mx-auto w-full max-w-3xl px-3 pb-3"
-              data-composer-column=""
-              ref={composerRef}
-            >
-              {/* Inside the column rather than above it, so it is exactly as wide
+            <div style={isCardBeside ? CARD_ROOM : undefined}>
+              <div
+                className="isolate mx-auto w-full max-w-3xl px-3 pb-3"
+                data-composer-column=""
+                ref={composerRef}
+              >
+                {/* Inside the column rather than above it, so it is exactly as wide
               as the composer it belongs to. */}
-              <PermissionAsksFoot
-                chatId={id}
-                sendMessage={sendNextStep}
-                sendPicked={sendPicked}
-              />
-              <QuestionDock dock={questionDock} />
-              {isArchived ? (
-                <ArchivedFoot chatId={id} />
-              ) : (
-                <>
-                  <ProjectOffer chatId={id} />
-                  {draftKey.scope === "chat" && (
-                    <RepliesWaiting
-                      chatId={draftKey.chatId}
-                      disabled={composerDictating}
-                      onSwapIn={swapInReply}
-                    />
-                  )}
-                  <UnsentAskNote draftId={replyDraft?.id} />
-                  {promptInput}
-                </>
-              )}
+                <PermissionAsksFoot
+                  chatId={id}
+                  sendMessage={sendNextStep}
+                  sendPicked={sendPicked}
+                />
+                <QuestionDock dock={questionDock} />
+                {isArchived ? (
+                  <ArchivedFoot chatId={id} />
+                ) : (
+                  <>
+                    <ProjectOffer chatId={id} />
+                    {draftKey.scope === "chat" && (
+                      <RepliesWaiting
+                        chatId={draftKey.chatId}
+                        disabled={composerDictating}
+                        onSwapIn={swapInReply}
+                      />
+                    )}
+                    <UnsentAskNote draftId={replyDraft?.id} />
+                    {promptInput}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </MessageScrollerProvider>

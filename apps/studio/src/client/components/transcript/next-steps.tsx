@@ -3,6 +3,7 @@ import { createContext, use, useLayoutEffect, useRef } from "react";
 
 import { MESSAGE_FOOTER_ICON_SIZE } from "../../lib/styles";
 import { cn } from "../../lib/utils";
+import { SettingsContextMenu } from "../settings-context-menu";
 import { ShortcutKeys } from "../shortcut-keys";
 import { useMessageScroller } from "../ui/message-scroller";
 
@@ -85,42 +86,47 @@ function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
   }, []);
 
   return (
-    <div
-      aria-label="Suggested next messages"
-      className={cn(
-        "flex animate-in flex-col items-start transition-opacity duration-150 fade-in-0 select-none",
-        !isBoxEmpty && "opacity-60 hover:opacity-100",
-      )}
-      ref={ref}
-      role="group"
+    <SettingsContextMenu
+      label="Suggestion Settings"
+      request={{ setting: "suggest-next-message" }}
     >
-      {lines.map((line, index) => (
-        <button
-          className="group/next-step -mx-1 flex h-7 max-w-full items-center gap-1 text-left text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
-          key={line}
-          onClick={() => {
-            onSend(line);
-          }}
-          // The reply box keeps the caret: a press here never takes focus.
-          onMouseDown={(event) => {
-            event.preventDefault();
-          }}
-          type="button"
-        >
-          {/* The footer's copy button is this box: its padding, its icon size. */}
-          <span className="shrink-0 p-1 text-faint-foreground group-hover/next-step:text-foreground/70">
-            <ArrowBendDownRightIcon size={MESSAGE_FOOTER_ICON_SIZE} />
-          </span>
-          <span className="min-w-0 truncate rounded-md px-1.5 py-0.5 group-hover/next-step:bg-muted/50 group-focus-visible/next-step:bg-muted/50">
-            {line}
-          </span>
-          {index === 0 && isBoxEmpty && isChordHere && (
-            <span className="shrink-0 opacity-80">
-              <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+      <div
+        aria-label="Suggested next messages"
+        className={cn(
+          "flex animate-in flex-col items-start transition-opacity duration-150 fade-in-0 select-none",
+          !isBoxEmpty && "opacity-60 hover:opacity-100",
+        )}
+        ref={ref}
+        role="group"
+      >
+        {lines.map((line, index) => (
+          <button
+            className="group/next-step -mx-1 flex h-7 max-w-full items-center gap-1 text-left text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
+            key={line}
+            onClick={() => {
+              onSend(line);
+            }}
+            // The reply box keeps the caret: a press here never takes focus.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            type="button"
+          >
+            {/* The footer's copy button is this box: its padding, its icon size. */}
+            <span className="shrink-0 p-1 text-faint-foreground group-hover/next-step:text-foreground/70">
+              <ArrowBendDownRightIcon size={MESSAGE_FOOTER_ICON_SIZE} />
             </span>
-          )}
-        </button>
-      ))}
-    </div>
+            <span className="min-w-0 truncate rounded-md px-1.5 py-0.5 group-hover/next-step:bg-muted/50 group-focus-visible/next-step:bg-muted/50">
+              {line}
+            </span>
+            {index === 0 && isBoxEmpty && isChordHere && (
+              <span className="shrink-0 opacity-80">
+                <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </SettingsContextMenu>
   );
 }

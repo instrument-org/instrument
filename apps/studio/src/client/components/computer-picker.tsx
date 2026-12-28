@@ -12,10 +12,13 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
+import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -25,8 +28,10 @@ import {
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue } from "jotai";
+import { useRef } from "react";
 
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import {
@@ -531,7 +536,7 @@ export function ComputerPicker({
 /**
  * The person's computers and how each stands, as a menu: a pick is where
  * the next message goes, and with `move` where the message under way goes
- * too.
+ * too. Manage Computers opens their page in Settings.
  */
 export function ComputerMenu({
   choice,
@@ -546,13 +551,19 @@ export function ComputerMenu({
   onReturnFocus: () => void;
 }) {
   const now = useMinuteClock().getTime();
+  const openSettings = useOpenSettings();
+  // Settings takes the keyboard, so the box does not call it back.
+  const isManaging = useRef(false);
   return (
     <DropdownMenuContent
       align="start"
       className="w-64"
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        onReturnFocus();
+        if (!isManaging.current) {
+          onReturnFocus();
+        }
+        isManaging.current = false;
       }}
       side="top"
     >
@@ -603,6 +614,16 @@ export function ComputerMenu({
           </DropdownMenuCheckboxItem>
         );
       })}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        onSelect={() => {
+          isManaging.current = true;
+          openSettings({ tab: "Computers" });
+        }}
+      >
+        <GearSixIcon />
+        Manage Computers
+      </DropdownMenuItem>
     </DropdownMenuContent>
   );
 }

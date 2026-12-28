@@ -1,9 +1,11 @@
+import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
   AIGatewayModel,
   AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/schemas";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
 import { page } from "vitest/browser";
 
@@ -59,4 +61,24 @@ it("names the model asked for when the provider served it", async () => {
   );
 
   await expect.element(page.getByText("Fable 5")).toBeVisible();
+});
+
+it("opens the settings of the provider that ran it from a right-click", async () => {
+  await renderInBrowser(
+    <ModelUsageChip
+      usage={{
+        kind: "ordinary",
+        modelId: "fable-5",
+        provider: "anthropic",
+        requested: fable,
+        served: [],
+      }}
+    />,
+  );
+
+  await page.getByText("Fable 5").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Manage Anthropic" }).click();
+  expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+    settings: { setting: "provider:browser-test", tab: "Providers" },
+  });
 });

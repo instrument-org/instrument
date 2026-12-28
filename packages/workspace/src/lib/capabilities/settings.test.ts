@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { type AppSetting, type AppSettings } from "../app-settings";
 import {
@@ -7,12 +7,11 @@ import {
   undoSettingChanges,
 } from "../setting-changes";
 import { beginTurn, withTurnContext } from "../turn-context";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type PreferenceReads } from "../settings/preference-reads";
+import { createMockServices } from "../../test/helpers/mock-services";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { settingsGet, settingsList, settingsSet } from "./settings";
-
-vi.mock(import("../workspace-config"));
 
 const key = {
   id: ChatIdSchema.parse("settings-chat"),
@@ -50,15 +49,15 @@ const settings: AppSettings = {
   },
 };
 
-// The settings capabilities read nothing of the call's context.
-const ctx = {} as Parameters<typeof settingsSet.run>[1];
+const preferences: PreferenceReads = { appSettings: settings };
+// Of the call's context, the settings capabilities read the services alone.
+const ctx = {
+  services: createMockServices({ preferences }),
+} as Parameters<typeof settingsSet.run>[1];
 const set = (id: string, value: string) => settingsSet.run({ id, value }, ctx);
 
 beforeEach(() => {
   theme = "system";
-  vi.mocked(getWorkspaceConfig).mockReturnValue({
-    appSettings: settings,
-  } as ReturnType<typeof getWorkspaceConfig>);
 });
 
 async function turn(work: () => Promise<unknown>) {
@@ -156,14 +155,14 @@ describe("instrument settings", () => {
 
   it("undoes what still stands and skips what changed since", async () => {
     const changes = await turn(() => set("theme", "dark"));
-    expect(await undoSettingChanges(changes)).toEqual({
+    expect(await undoSettingChanges(preferences, changes)).toEqual({
       skipped: 0,
       undone: 1,
       undoneChanges: changes,
     });
     expect(theme).toBe("system");
     theme = "light";
-    expect(await undoSettingChanges(changes)).toEqual({
+    expect(await undoSettingChanges(preferences, changes)).toEqual({
       skipped: 1,
       undone: 0,
       undoneChanges: [],

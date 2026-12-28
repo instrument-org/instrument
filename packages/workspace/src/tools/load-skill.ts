@@ -94,9 +94,12 @@ const loadSkillCapability = defineCapability({
 
     Note: a skill is read where it is, and the dependencies it declares are set up the first time it is loaded.
   `.trim(),
-      execute: async ({ input, sessionId, signal, chatId }) => {
+      execute: async ({ input, sessionId, signal, chatId }, services) => {
         const places = workspacePlaces();
-        const all = offeredSkills(await chatSkills(chatId, places));
+        const all = offeredSkills(
+          services.preferences,
+          await chatSkills(chatId, places),
+        );
         const resolved = resolveSkillName(all, input.name);
 
         if (!("skill" in resolved)) {

@@ -4,13 +4,13 @@ import { type DeviceId } from "../schemas/device-id";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type AppSetting, type AppSettings } from "./app-settings";
 import { thisDevice } from "./chat/asks";
+import { type PreferenceReads } from "./settings/preference-reads";
 import {
   setSuggestsNextMessage,
   suggestsNextMessage,
 } from "./settings/suggest-next-message";
 import { WORKSPACE_SETTINGS } from "./settings/workspace-settings";
 import { type TurnKey, TurnTrackers } from "./turn-context";
-import { getWorkspaceConfig } from "./workspace-config";
 
 export type SettingChange = SessionMessageDataPart.SettingChange;
 
@@ -62,8 +62,9 @@ function nextMessageSetting(): AppSetting {
 }
 
 /** Every setting a chat reads and sets: the app's, where there is one, and the workspace's own. */
-export function appSettings(): AppSettings {
-  const app = getWorkspaceConfig().appSettings;
+export function appSettings({
+  appSettings: app,
+}: Pick<PreferenceReads, "appSettings">): AppSettings {
   return {
     list: async () => [...((await app?.list()) ?? []), nextMessageSetting()],
     set: async (id, value) => {
@@ -103,6 +104,7 @@ export function canSetBackHere(
  * stands. Answers how many went back.
  */
 export async function undoSettingChanges(
+  preferences: Pick<PreferenceReads, "appSettings">,
   changes: readonly SettingChange[],
 ): Promise<{
   skipped: number;
@@ -110,7 +112,7 @@ export async function undoSettingChanges(
   /** The changes taken back, each now at its value from before. */
   undoneChanges: SettingChange[];
 }> {
-  const settings = appSettings();
+  const settings = appSettings(preferences);
   const now = new Map(
     (await settings.list()).map((each) => [each.id, each.value.value]),
   );

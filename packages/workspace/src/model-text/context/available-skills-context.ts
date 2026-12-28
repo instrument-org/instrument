@@ -2,6 +2,7 @@ import { dedent } from "radashi";
 
 import { TOOL_NAMES } from "../../tools/name";
 import { renderSkillCatalog } from "../../lib/skill-catalog";
+import { type PreferenceReads } from "../../lib/settings/preference-reads";
 import { offeredSkills } from "../../lib/skill-features";
 import { findSkills, getSkillSources, type SkillInfo } from "../../lib/skills";
 import { workspacePlaces } from "../../lib/workspace-places";
@@ -16,8 +17,11 @@ import { workspacePlaces } from "../../lib/workspace-places";
  * left alone, and a skill that appears later is announced as a correction on a
  * later turn rather than by rewriting this block.
  */
-export async function buildAvailableSkillsContext() {
+export async function buildAvailableSkillsContext(
+  preferences: Pick<PreferenceReads, "isFeatureOn">,
+) {
   const skills = offeredSkills(
+    preferences,
     await findSkills(getSkillSources(workspacePlaces())),
   );
   return renderAvailableSkillsContext(skills);

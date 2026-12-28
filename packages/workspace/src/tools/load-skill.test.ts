@@ -11,10 +11,6 @@ import { runtimeLayout } from "../lib/runtime-dir";
 import { SKILL_CONTENT_LIMIT } from "../lib/skills";
 import { getWorkspaceSkillsDir } from "../lib/workspace-skills-dir";
 import { shellPath } from "../lib/workspace-fs-layout";
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../lib/workspace-config";
 import { installFileChecks } from "../lib/workspace-files";
 import { workspacePlaces } from "../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -22,7 +18,9 @@ import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { stuckFile } from "../test/helpers/stuck-file";
+import { createMockServices } from "../test/helpers/mock-services";
 import { runTool } from "../test/helpers/run-tool";
+import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { LoadSkill } from "./load-skill";
 import { usePlaces } from "../test/helpers/use-places";
 
@@ -248,38 +246,31 @@ describe("LoadSkill", () => {
     await createSkill({ name: "existing-skill" });
     await createSkill({ name: "guide-page" });
     const args = baseExecuteArgs();
+    let preferences: PreferenceReads = {};
     const catalog = async () => {
       const { buildAvailableSkillsContext } =
         await import("../model-text/context/available-skills-context");
-      return buildAvailableSkillsContext();
+      return buildAvailableSkillsContext(preferences);
     };
+    const loadGuidePage = () =>
+      runTool(
+        LoadSkill,
+        { ...args, input: { explanation: "loading", name: "guide-page" } },
+        createMockServices({ preferences }),
+      );
 
     expect(await catalog()).not.toContain("guide-page");
-    expect(
-      (
-        await runTool(LoadSkill, {
-          ...args,
-          input: { explanation: "loading", name: "guide-page" },
-        })
-      )._unsafeUnwrap(),
-    ).toMatchObject({
+    expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
       available: [{ name: "instrument:existing-skill" }],
       state: "not-found",
     });
 
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      isFeatureOn: (feature) => feature === "guides",
-    });
+    preferences = { isFeatureOn: (feature) => feature === "guides" };
     expect(await catalog()).toContain(`name="instrument:guide-page"`);
-    expect(
-      (
-        await runTool(LoadSkill, {
-          ...args,
-          input: { explanation: "loading", name: "guide-page" },
-        })
-      )._unsafeUnwrap(),
-    ).toMatchObject({ skillName: "guide-page", state: "success" });
+    expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
+      skillName: "guide-page",
+      state: "success",
+    });
   });
 
   it("lists and loads no skill meant for agents outside the app, bundled or in another agent's folder", async () => {

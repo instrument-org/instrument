@@ -106,13 +106,11 @@
         "src/lib/run-uv.test.ts": 5,
         "src/lib/schedule/run-schedules.ts": 1,
         "src/lib/schedule/run-verdict.ts": 1,
-        "src/lib/setting-changes.ts": 1,
         "src/lib/settings/settings-store.test.ts": 3,
         "src/lib/shell-commands/app-catalog.test.ts": 6,
         "src/lib/shell-commands/app-x.test.ts": 3,
         "src/lib/shell-commands/git.test.ts": 3,
         "src/lib/shell-commands/python.test.ts": 3,
-        "src/lib/skill-features.ts": 1,
         "src/lib/skills-move.test.ts": 3,
         "src/lib/workspace-fs-layout.test.ts": 6,
         "src/lib/workspace-host/copier-from-main.test.ts": 1,
@@ -181,8 +179,7 @@
         "src/test/setup.ts": 3,
         "src/tools/connect-app.test.ts": 2,
         "src/tools/generate-image.ts": 1,
-        "src/tools/generate-video.ts": 1,
-        "src/tools/load-skill.test.ts": 2
+        "src/tools/generate-video.ts": 1
       }
     ]
   },

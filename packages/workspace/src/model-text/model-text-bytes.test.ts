@@ -345,7 +345,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
         model,
         sessionId,
       },
-      createMockServices({ apps, models }),
+      createMockServices({ apps, models, preferences: {} }),
     );
     return messages.map((message) =>
       message.parts

@@ -145,7 +145,7 @@ export const instrumentAgent = setupAgent({
         pythonBaseText(),
         foldersText,
         await buildAppsContextText(services.apps),
-        await buildAvailableSkillsContext(),
+        await buildAvailableSkillsContext(services.preferences),
       ],
     });
 

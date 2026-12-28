@@ -41,7 +41,7 @@ let controller: AbortController;
 let stop: () => void;
 const context = (): WorkspaceRPCContext => ({
   hasStarted: true,
-  services: createMockServices(),
+  services: createMockServices({ preferences: {} }),
   workspaceConfig: getWorkspaceConfig(),
   // These routes never read the workspace.
   workspaceRef: undefined as never,
@@ -52,7 +52,6 @@ beforeEach(async () => {
   const machineDir = path.join(root.path, "machine");
   setWorkspaceConfig({
     ...previous,
-    appSettings: undefined,
     rootDir: WorkspaceDirSchema.parse(root.path),
     workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
   });
@@ -148,12 +147,12 @@ it("says a choice that did not save was not saved, and records no press", async 
 });
 
 it("is listed and set by a chat with no app behind the workspace, and undone from its card", async () => {
-  await appSettings().set(NAME, "Off");
+  await appSettings({}).set(NAME, "Off");
   const device = thisDevice();
   const now = () =>
     call(settings.values, { device, ids: [NAME] }, { context: context() });
   expect(await now()).toEqual({ [NAME]: "off" });
-  await expect(appSettings().set(NAME, "sometimes")).rejects.toThrow(
+  await expect(appSettings({}).set(NAME, "sometimes")).rejects.toThrow(
     'suggest-next-message takes on, off, not "sometimes".',
   );
 

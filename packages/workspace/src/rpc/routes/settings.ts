@@ -37,12 +37,13 @@ const undoChanges = base
     }),
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     const ids = input.changes.map(({ id }) => id);
     if (!canSetBackHere(ids, input.device)) {
       return { skipped: input.changes.length, undone: 0 };
     }
     const { undoneChanges, ...outcome } = await undoSettingChanges(
+      context.services.preferences,
       input.changes,
     );
     // Recorded before the card is marked, which can fail with the settings
@@ -73,13 +74,12 @@ const values = base
     }),
   )
   .output(z.record(z.string(), z.string()).nullable())
-  .handler(async ({ input }) =>
+  .handler(async ({ context, input }) =>
     canSetBackHere(input.ids, input.device)
       ? Object.fromEntries(
-          (await appSettings().list()).map((each) => [
-            each.id,
-            each.value.value,
-          ]),
+          (await appSettings(context.services.preferences).list()).map(
+            (each) => [each.id, each.value.value],
+          ),
         )
       : null,
   );

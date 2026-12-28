@@ -44,6 +44,7 @@ import {
 } from "@/client/components/connect-button";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
 import { type LastConnection } from "@/client/components/setup/last-connection";
+import { DefaultModelPage } from "@/client/components/studio-modals/default-model-modal";
 import { isShortList } from "@/client/components/setup/model-choices";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
@@ -87,13 +88,7 @@ import {
 } from "@/client/lib/media-models";
 import { takePlanStep } from "@/client/lib/take-plan-step";
 import { toast } from "@/client/lib/toast";
-import {
-  LongList,
-  MAIN_MODEL_TITLE,
-  MainModelList,
-  ShortList,
-  useMainModelChoice,
-} from "@/client/components/setup/steps/model";
+import { LongList, ShortList } from "@/client/components/setup/steps/model";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ConnectOutcome,
@@ -309,7 +304,11 @@ export function AddProviderSheet({
         flows[other].cancel();
       }
     }
-    void flows[provider].start().then((result) => {
+    const started =
+      provider === "instrument"
+        ? flows.instrument.start()
+        : flows[provider].start({ asksDefaultModel: makes === undefined });
+    void started.then((result) => {
       if (result) {
         settle(provider, result);
       }
@@ -394,7 +393,7 @@ export function AddProviderSheet({
 
   if (view.kind === "model") {
     return (
-      <ModelView
+      <DefaultModelPage
         connection={view.connection}
         forStoppedChat={forStoppedChat}
         onSaved={onComplete}
@@ -494,6 +493,22 @@ export function AddProviderSheet({
             <Button onClick={showList} variant="ghost">
               Back
             </Button>
+            {/* The account is connected all the same, so it can be the default. */}
+            {view.outcome.kind === "out-of-usage" && !makes && (
+              <Button
+                className="ml-auto"
+                onClick={() => {
+                  retrying.cancel();
+                  setView({
+                    kind: "model",
+                    connection: { kind: "sign-in", provider: view.provider },
+                  });
+                }}
+                variant="outline"
+              >
+                Continue
+              </Button>
+            )}
             <BrowserHandoffButton
               {...(!retrying.waiting && DEFAULT_ANSWER)}
               onCancel={retrying.cancel}
@@ -770,52 +785,6 @@ function mediaModelGroups(models: MediaModel[], query: string) {
     { label: "Recommended", models: recommended },
     { label: recommended.length > 0 ? "More models" : "Models", models: more },
   ].filter((group) => group.models.length > 0);
-}
-
-/**
- * Setup's main model step in the sheet: the same list and line, with Skip
- * leaving the default where it is and Done making the one picked the
- * default for new chats.
- */
-function ModelView({
-  connection,
-  forStoppedChat,
-  onSaved,
-  onSkip,
-}: {
-  /** What was just connected, whose models the list holds to. */
-  connection?: LastConnection;
-  forStoppedChat: boolean;
-  /** The model made the default, absent when none was listed to pick. */
-  onSaved: (modelURI?: AIGatewayModelURI.Type) => void;
-  onSkip: () => void;
-}) {
-  const choice = useMainModelChoice(connection, {
-    startsOnNew: forStoppedChat,
-  });
-  return (
-    <SheetFrame
-      footer={
-        <>
-          <Button onClick={onSkip} variant="ghost">
-            Skip
-          </Button>
-          <DefaultButton
-            disabled={choice.isLoading || choice.isSaving}
-            onClick={() => {
-              choice.save(onSaved);
-            }}
-          >
-            {choice.doneLabel("Done")}
-          </DefaultButton>
-        </>
-      }
-      line={choice.subtitle}
-      title={MAIN_MODEL_TITLE}
-    >
-      <MainModelList choice={choice} className="mt-5" />
-    </SheetFrame>
-  );
 }
 
 /**

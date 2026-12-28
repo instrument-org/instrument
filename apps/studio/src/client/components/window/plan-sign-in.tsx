@@ -1,3 +1,4 @@
+import { openDefaultModelModal } from "@/client/atoms/default-model-modal";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { InstrumentGlyph } from "@/client/components/wordmark";
@@ -40,6 +41,8 @@ export interface PlanSignInAttempt {
   accountId: string | undefined;
   /** Adds an account beside those signed in, rather than using one. */
   another?: boolean;
+  /** Asks for the default model once it connects, for one pressed to use the plan in chats. */
+  asksDefaultModel?: boolean;
   /** The chat whose card the row asking for the plan is on. */
   askedIn?: ChatId;
   /** The app whose sign-in card row asked for the plan. */
@@ -213,6 +216,11 @@ function usePlanSignIn(
     }
     setAttempt(undefined);
   };
+  const askDefaultModel = () => {
+    if (attempt?.asksDefaultModel) {
+      openDefaultModelModal({ kind: "sign-in", provider });
+    }
+  };
   const finish = () => {
     if (attempt === undefined) {
       return;
@@ -225,6 +233,7 @@ function usePlanSignIn(
       windowTabs.close(tab);
     }
     setAttempt(undefined);
+    askDefaultModel();
   };
 
   // Closing the page gives the sign-in up, while it still waits there.
@@ -232,6 +241,9 @@ function usePlanSignIn(
   const onDropped = useEffectEvent(() => {
     if (phase === "signing-in") {
       flow.cancel();
+    } else if (phase === "idle" && outcome?.kind === "ready") {
+      // Closed in place of Done.
+      askDefaultModel();
     }
     setAttempt((current) => {
       if (current === undefined) {
@@ -272,6 +284,9 @@ function usePlanSignIn(
           start(attempt);
         },
       );
+    }
+    if (settled.kind === "ready") {
+      askDefaultModel();
     }
   });
   useEffect(() => {

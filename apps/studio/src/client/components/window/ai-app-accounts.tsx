@@ -291,6 +291,8 @@ function usePlan({
   const start = (where: SignInDestinationOrLink, accountId?: string) => {
     signIn.start({
       accountId,
+      // One signed in to again leaves the default where it was.
+      asksDefaultModel: accountId === undefined,
       openPage,
       slug,
       where: where === "app" && !browser ? "external" : where,

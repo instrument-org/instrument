@@ -47,6 +47,8 @@ export function usePlanConnect() {
       signIns[provider].start({
         accountId,
         ...(another === true && { another }),
+        // One signed in to again leaves the default where it was.
+        asksDefaultModel: accountId === undefined,
         openPage: appWindow.openPage,
         where: where === "app" && !canSignInHere ? "external" : where,
       });

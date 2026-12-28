@@ -52,6 +52,12 @@ export const loginModalAtom = studioModalAtom<LoginModalState>();
 
 let opened = 0;
 
+/** Whether the opening `state`, if it is still the one open, is for a stopped chat. */
+export function isLoginForStoppedChat(state: unknown) {
+  const open = getDefaultStore().get(loginModalAtom);
+  return open !== null && open === state && open.props?.forStoppedChat === true;
+}
+
 /** Finishes the opening `state`, if it is still the one open. */
 export function completeLogin(state: unknown) {
   const store = getDefaultStore();

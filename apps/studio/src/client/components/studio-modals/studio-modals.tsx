@@ -2,6 +2,7 @@ import { AccountStopModal } from "@/client/components/studio-modals/account-stop
 import { AddBookmarkModal } from "@/client/components/studio-modals/add-bookmark-modal";
 import { ConnectAnswers } from "@/client/components/studio-modals/connect-answers";
 import { ClearBrowsingDataModal } from "@/client/components/studio-modals/clear-browsing-data-modal";
+import { DefaultModelModal } from "@/client/components/studio-modals/default-model-modal";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { DeleteProjectModal } from "@/client/components/studio-modals/delete-project-modal";
 import { ExtensionInstallModal } from "@/client/components/studio-modals/extension-install-modal";
@@ -29,6 +30,7 @@ export function StudioModals() {
       <AccountStopModal />
       <AddBookmarkModal />
       <ClearBrowsingDataModal />
+      <DefaultModelModal />
       <DeleteChatModal />
       <DeleteProjectModal />
       <ExtensionInstallModal />

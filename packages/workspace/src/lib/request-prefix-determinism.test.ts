@@ -20,6 +20,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { type ToolName } from "../tools/types";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
+import { type AvailabilityServices } from "./capabilities/define";
 import { usableContextTokens } from "./context-budget";
 import { currentEnvironment } from "./environment";
 import { initializeChat } from "./initialize-chat";
@@ -31,7 +32,11 @@ import { workspacePlaces, type WorkspacePlaces } from "./workspace-places";
 import { useOnlyPlaces } from "../test/helpers/use-places";
 import { workspaceLayout } from "./workspace-layout";
 import { writeUploadedAttachments } from "./write-uploaded-attachments";
-import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import {
+  createMockServices,
+  NO_APP,
+  WHOLE_APP,
+} from "../test/helpers/mock-services";
 import { NO_MODELS } from "../test/helpers/no-models";
 import { type ModelAccess } from "./model-access/model-access";
 
@@ -39,14 +44,16 @@ import { type ModelAccess } from "./model-access/model-access";
  * The bytes a request sends for everything before the newest user turn, and
  * its tool definitions, are a function of the chat's records alone: the same
  * on another computer, after the workspace moves, after a provider is
- * connected, after a restart, and after the files the agent reads live
- * (handoff notes, a project, a skill, an app, a memory) are edited.
+ * connected, after a restart, after the files the agent reads live (handoff
+ * notes, a project, a skill, an app, a memory) are edited, and whether the
+ * app has a camera, tabs, a window and printing or has none.
  *
  * One chat is written on one computer and its request rendered there, then
  * the workspace is copied to another computer (another root, home folder,
  * platform, provider list and reported context window, and a fresh records
  * service, as a restart has) and rendered again, and once more after those
- * files change. Each letter checks the part of the request one cause of
+ * files change. On the first, the app also gains everything a command can
+ * need and loses it again within the one session. Each letter checks the part of the request one cause of
  * drift used to reach.
  */
 
@@ -77,7 +84,12 @@ let rootA = "";
 let rootB = "";
 let machineA = "";
 let machineB = "";
-const renders: Record<"edited" | "first" | "moved", Rendered> = {
+const renders: Record<
+  "appGained" | "appLost" | "edited" | "first" | "moved",
+  Rendered
+> = {
+  appGained: { prefix: [], tools: "" },
+  appLost: { prefix: [], tools: "" },
   edited: { prefix: [], tools: "" },
   first: { prefix: [], tools: "" },
   moved: { prefix: [], tools: "" },
@@ -147,12 +159,9 @@ async function shutDown() {
 /** A baseline as the agent writes one: the computer it was written on, in its own words. */
 const agent: AnyAgent = {
   ...instrumentAgent,
-  getMessages: async ({ sessionId: id }) => {
+  getMessages: async ({ sessionId: id }, services) => {
     const now = new Date(0);
-    const environment = await currentEnvironment({
-      models,
-      services: createMockServices(NO_APP),
-    });
+    const environment = await currentEnvironment({ models, services });
     return [
       createContextMessage({
         agentName: "instrument",
@@ -165,13 +174,11 @@ const agent: AnyAgent = {
   },
 };
 
-async function render(): Promise<Rendered> {
+async function render(has: AvailabilityServices = NO_APP): Promise<Rendered> {
+  const services = createMockServices(has);
   const toolDefinitions = await Promise.all(
     (await agent.getTools()).map(async (tool) => {
-      const definition = await tool.aiSDKTool(
-        { chatId, model },
-        createMockServices(NO_APP),
-      );
+      const definition = await tool.aiSDKTool({ chatId, model }, services);
       return {
         description: definition.description,
         name: tool.name,
@@ -184,7 +191,7 @@ async function render(): Promise<Rendered> {
       agent,
       chatId,
       model,
-      services: createMockServices(NO_APP),
+      services,
       sessionId,
       signal: AbortSignal.timeout(30_000),
     })
@@ -522,6 +529,8 @@ beforeAll(async () => {
   await writeChat();
   await writeLiveFiles(rootA, "first");
   renders.first = await render();
+  renders.appGained = await render(WHOLE_APP);
+  renders.appLost = await render();
   await shutDown();
 
   await fs.rm(rootB, { force: true, recursive: true });
@@ -582,6 +591,11 @@ describe("the request prefix", () => {
   it("D: sends the same tool definitions", () => {
     expect(renders.moved.tools).toEqual(renders.first.tools);
     expect(renders.edited.tools).toEqual(renders.first.tools);
+  });
+
+  it("stays as it was while the app gains and loses what commands need", () => {
+    expect(renders.appGained).toEqual(renders.first);
+    expect(renders.appLost).toEqual(renders.first);
   });
 
   it("is byte-identical as a whole", () => {

@@ -35,7 +35,11 @@ import {
 } from "./stub";
 import { openStepFacts, recordAppCall } from "../transcript/step-facts";
 import { workspacePlaces } from "../workspace-places";
-import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import {
+  createMockServices,
+  NO_APP,
+  WHOLE_APP,
+} from "../../test/helpers/mock-services";
 
 const scope: CapabilityScope = {
   chatId: ChatIdSchema.parse("capabilities-test"),
@@ -548,7 +552,13 @@ describe("dispatch", () => {
 });
 
 describe("the registry", () => {
-  const script = capabilityContexts(scope, "script")();
+  // The tabs and nothing else an app has, so the lists are the same on every
+  // platform: printing is some platforms' alone.
+  const services = createMockServices({
+    ...NO_APP,
+    tabHost: WHOLE_APP.tabHost,
+  });
+  const script = capabilityContexts({ ...scope, services }, "script")();
 
   // Setting an app up is the agent's own step, with its output in front of
   // it, and the turn-enders are model tools that end the turn: neither is a
@@ -586,7 +596,7 @@ describe("the registry", () => {
   it("gives a task's script the reads alone", () => {
     expect(
       describeCapabilities(
-        capabilityContexts({ ...scope, role: "task" }, "script")(),
+        capabilityContexts({ ...scope, role: "task", services }, "script")(),
       )
         .map(({ name }) => name)
         .toSorted(),
@@ -619,11 +629,7 @@ describe("the registry", () => {
     expect(
       Object.fromEntries(
         CAPABILITIES.flatMap((capability) => {
-          const refused = unavailableReason(
-            capability,
-            "task",
-            createMockServices(NO_APP),
-          );
+          const refused = unavailableReason(capability, "task", services);
           return refused === undefined ? [] : [[capability.name, refused]];
         }),
       ),

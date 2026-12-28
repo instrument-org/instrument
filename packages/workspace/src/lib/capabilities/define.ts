@@ -319,11 +319,21 @@ export interface ToolSpec<
 /** The services that say what this computer has: `Where.available` reads no other. */
 export type AvailabilityServices = Pick<
   WorkspaceServices,
-  "personData" | "preferences" | "printing"
+  "personData" | "preferences" | "printing" | "tabHost"
 >;
 
 /** Where a capability exists: the platforms, the roles, and a build check. */
 export interface Where {
+  /**
+   * Whether what it needs is there, asked at each call: a call without it is
+   * refused in one sentence (`unavailableReason`), and its command's help and
+   * a script's list leave it out. All of those come at the end of the
+   * conversation, and nothing before the end may change with the answer: not
+   * the system prompt, a tool's description or the list of tools, which open
+   * the prefix a provider caches. What a chat should know without asking is
+   * told as its session starts and in a note once it changes
+   * (`computerCommandsText`).
+   */
   available?: (services: AvailabilityServices) => boolean;
   platforms?: readonly NodeJS.Platform[];
   roles?: readonly Role[];

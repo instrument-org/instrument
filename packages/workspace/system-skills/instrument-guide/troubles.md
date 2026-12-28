@@ -39,6 +39,7 @@ A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage
 - No reset time, hours later: “Stopped: <provider> usage limit reached.” Over the reply box: **<provider> stopped this chat at your usage limit earlier today.** [Change model, Try again]
 - Once the reset time has passed: “Stopped: <provider> usage limit reached.” Over the reply box: **Your <provider> usage limit has reset.** [Continue]
 - Out of usage credits (Claude): “Stopped: out of Claude usage credits.” Over the reply box: **You’re out of Claude usage credits.** Your usage limit resets at 3:40 PM. [Try again, Add credits, Change model]
+- Close to a Claude plan's limit, no error: **You’ve used 86% of your Claude plan for this session. It resets at 3:40 PM.** [Manage usage]
 - Running on Claude extra usage, no error: **You’re using Claude extra usage.** Your usage limit resets at 3:40 PM. [Manage usage]
 - Account has no plan that works here (ChatGPT): “Stopped: this ChatGPT account needs a paid plan.” Over the reply box: **Your ChatGPT account doesn’t have a paid plan.** [[Use another account](instrument://settings/chatgpt-account), Change model]
 - Account has no plan that works here (Claude): “Stopped: this Claude account needs a paid plan.” Over the reply box: **Your Claude account doesn’t have a paid plan.** [[Use another account](instrument://settings/claude-account), Change model]

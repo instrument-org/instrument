@@ -19,6 +19,8 @@ export const dismissalKey = {
   modelOffer: (offer: string) => `model-offer/${offer}`,
   /** Not now, or a no to macOS's prompt, on the offer over the reply box to turn on notifications: never made again. */
   notificationsOffer: "notifications-offer",
+  /** The 80% note for one limit of a Claude plan, by `PlanUsageWarning.key`, with its reset as `about`: hidden until the limit next reaches 80%. */
+  planUsage: (limit: string) => `plan-usage/${limit}`,
   /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */
   projectOffer: (chat: string) => `project-offer/${chat}`,
   /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */

@@ -40,7 +40,7 @@ import {
   unfinishedReply,
 } from "../lib/unfinished-reply";
 import { describeErrorCause } from "../lib/describe-error-cause";
-import { extraUsageOf } from "../lib/extra-usage";
+import { extraUsageOf, planUsageOf } from "../lib/extra-usage";
 import { getCurrentDate } from "../lib/get-current-date";
 import { onLeftHostedLine } from "../lib/hosted-line";
 import { savedReplyFile } from "../lib/reply-files";
@@ -776,6 +776,9 @@ export const llmRequestLogic = fromPromise<
           if (extraUsage) {
             assistantMessage.metadata.extraUsage = extraUsage;
           }
+          assistantMessage.metadata.planUsage = planUsageOf(
+            part.providerMetadata,
+          );
           break;
         }
         case "ping": {

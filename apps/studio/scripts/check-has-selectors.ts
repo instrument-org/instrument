@@ -9,12 +9,13 @@
 // descendant or `~` combinator somewhere to its right. Matching the rule's
 // subject walks its ancestors, the bare compound is tried on each of them, and
 // every one it is tried on is marked as depending on what it contains, up to
-// the root. Tailwind's `group-has-*` rules make such a mark mean "restyle
-// everything under this element", and a `:has()` argument any element can
-// match (`:has(+ *)`) makes every insert count. The app's sheet has both, so
-// one rule of this shape is all it takes: `.prose-custom > div:first-child:has(pre) pre`
-// restyled about 1,300 elements per streamed word where the same rule without
-// `:has(pre)` restyles 60.
+// the root. A Tailwind `group-has-*` with `[&>*]` makes such a mark mean
+// "restyle everything under this element", and a `:has()` argument any element
+// can match (`:has(+ *)`) makes every insert count. The app's sheet has the
+// second, and one class anywhere in the app brings the first, so a rule of this
+// shape is refused whether or not that class is there. With both in the sheet,
+// `.prose-custom > div:first-child:has(pre) pre` restyled about 1,300 elements
+// per streamed word where the same rule without `:has(pre)` restyles 60.
 //
 // A `:has()` whose argument reaches siblings only (`:has(+ * + *:hover)`)
 // passes: an insert inside a sibling is not something it depends on.

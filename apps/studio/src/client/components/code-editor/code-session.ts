@@ -241,6 +241,7 @@ export function createCodeSession(options: CodeSessionOptions) {
   // Up first, empty, so everything below can refer to it; its document and
   // extensions are set once they are all defined.
   const view = new EditorView({ parent });
+  view.scrollDOM.classList.add("scroll-fade-b");
 
   const language = new Compartment();
   const wrap = new Compartment();
@@ -554,6 +555,8 @@ export function createCodeSession(options: CodeSessionOptions) {
         language.of([]),
         wrap.of(options.wrapLines ? EditorView.lineWrapping : []),
         studioEditorTheme,
+        // Keeps the caret's line above the 24px fade at the bottom.
+        EditorView.scrollMargins.of(() => ({ bottom: 24 })),
         flashField,
         askMarksField,
         options.readOnly ? [] : askTooltip(ask),

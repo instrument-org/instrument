@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import {
   Popover,
@@ -181,26 +182,25 @@ export function FileVersionsButton({
       >
         {isTooBig ? "Versions" : `${String(versions.length)} versions`}
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-87 overflow-y-auto p-1 scroll-fade-none"
-      >
-        {isTooBig ? (
-          <p className="p-2 text-[13px]">
-            Versions aren’t available for files this large.
-          </p>
-        ) : (
-          history.data && (
-            <VersionsList
-              history={history.data}
-              onPick={(version) => {
-                setOpen(false);
-                openVersion(version);
-              }}
-              path={path}
-            />
-          )
-        )}
+      <PopoverContent align="start" className="flex w-87 flex-col p-0">
+        <MenuScrollArea>
+          {isTooBig ? (
+            <p className="p-2 text-[13px]">
+              Versions aren’t available for files this large.
+            </p>
+          ) : (
+            history.data && (
+              <VersionsList
+                history={history.data}
+                onPick={(version) => {
+                  setOpen(false);
+                  openVersion(version);
+                }}
+                path={path}
+              />
+            )
+          )}
+        </MenuScrollArea>
       </PopoverContent>
     </Popover>
   );
@@ -495,18 +495,17 @@ function VersionModeRow({
             </span>
             <CaretDownIcon className="size-3 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-87 overflow-y-auto p-1 scroll-fade-none"
-          >
-            <VersionsList
-              history={history}
-              onPick={(version) => {
-                setListOpen(false);
-                openVersion(version);
-              }}
-              path={copy}
-            />
+          <PopoverContent align="start" className="flex w-87 flex-col p-0">
+            <MenuScrollArea>
+              <VersionsList
+                history={history}
+                onPick={(version) => {
+                  setListOpen(false);
+                  openVersion(version);
+                }}
+                path={copy}
+              />
+            </MenuScrollArea>
           </PopoverContent>
         </Popover>
       </div>

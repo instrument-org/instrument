@@ -1019,7 +1019,7 @@ export function FeedbackDialogContent({
                 <Textarea
                   aria-label="Your note"
                   autoFocus
-                  className="min-h-24 bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
+                  className="min-h-24 scroll-py-[min(1.5rem,25%)] bg-none scroll-fade-y shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
                   maxLength={NOTE_MAX_LENGTH}
                   onChange={(event) => {
                     setNote(event.target.value);

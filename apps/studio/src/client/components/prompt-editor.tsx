@@ -44,6 +44,7 @@ import {
   foldsIntoToken,
   renderPastedAsText,
 } from "@instrument-org/shared/pasted-text";
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { PastedTextChip } from "@/client/components/pasted-text-chip";
 import {
   closeHistory,
@@ -1679,7 +1680,7 @@ export function PromptEditor({
           align="start"
           alignOffset={alignOffset}
           avoidCollisions={false}
-          className="overflow-y-auto rounded-[20px] p-1 shadow-float-lg scroll-fade-none"
+          className="flex flex-col rounded-[20px] p-0 shadow-float-lg"
           maxHeight="18rem"
           onCloseAutoFocus={preventDefault}
           // The popover's layer takes Escape on the document before the editor
@@ -1697,61 +1698,63 @@ export function PromptEditor({
           sideOffset={sideOffset}
           style={{ width }}
         >
-          {isUnanswered && (
-            <div className="px-3 py-1.5 text-sm text-muted-foreground">
-              No projects or apps match
-            </div>
-          )}
-          {entries.map((entry, index) => (
-            <Fragment
-              key={
-                entry.type === "skill"
-                  ? `skill:${entry.match.skill.id}`
-                  : entry.type === "command"
-                    ? `command:${entry.command.id}`
-                    : entry.type === "app"
-                      ? `app:${entry.app.slug}`
-                      : `project:${entry.project.id}`
-              }
-            >
-              {entries[index - 1]?.type !== entry.type && (
-                <MenuGroupHeader
-                  className={index === 0 ? "mt-0 border-t-0" : undefined}
-                  label={GROUP_LABELS[entry.type]}
-                />
-              )}
-              <MenuEntryButton
-                onHover={() => {
-                  dispatchToMenu((state) => hoverSlashMenu(state, index));
-                }}
-                onSelect={() => {
-                  selectEntry(entry);
-                }}
-                ref={(element) => {
-                  if (index === selectedIndex && scroll) {
-                    element?.scrollIntoView({ block: "nearest" });
-                  }
-                }}
-                selected={index === selectedIndex}
+          <MenuScrollArea>
+            {isUnanswered && (
+              <div className="px-3 py-1.5 text-sm text-muted-foreground">
+                No projects or apps match
+              </div>
+            )}
+            {entries.map((entry, index) => (
+              <Fragment
+                key={
+                  entry.type === "skill"
+                    ? `skill:${entry.match.skill.id}`
+                    : entry.type === "command"
+                      ? `command:${entry.command.id}`
+                      : entry.type === "app"
+                        ? `app:${entry.app.slug}`
+                        : `project:${entry.project.id}`
+                }
               >
-                {entry.type === "skill" ? (
-                  <SkillMenuRow
-                    match={entry.match}
-                    showSource={sharedSkillNames.has(entry.match.skill.name)}
-                  />
-                ) : entry.type === "command" ? (
-                  <CommandMenuRow command={entry.command} name={entry.name} />
-                ) : entry.type === "app" ? (
-                  <AppMenuRow app={entry.app} ranges={entry.labelRanges} />
-                ) : (
-                  <ProjectMenuRow
-                    project={entry.project}
-                    ranges={entry.labelRanges}
+                {entries[index - 1]?.type !== entry.type && (
+                  <MenuGroupHeader
+                    className={index === 0 ? "mt-0 border-t-0" : undefined}
+                    label={GROUP_LABELS[entry.type]}
                   />
                 )}
-              </MenuEntryButton>
-            </Fragment>
-          ))}
+                <MenuEntryButton
+                  onHover={() => {
+                    dispatchToMenu((state) => hoverSlashMenu(state, index));
+                  }}
+                  onSelect={() => {
+                    selectEntry(entry);
+                  }}
+                  ref={(element) => {
+                    if (index === selectedIndex && scroll) {
+                      element?.scrollIntoView({ block: "nearest" });
+                    }
+                  }}
+                  selected={index === selectedIndex}
+                >
+                  {entry.type === "skill" ? (
+                    <SkillMenuRow
+                      match={entry.match}
+                      showSource={sharedSkillNames.has(entry.match.skill.name)}
+                    />
+                  ) : entry.type === "command" ? (
+                    <CommandMenuRow command={entry.command} name={entry.name} />
+                  ) : entry.type === "app" ? (
+                    <AppMenuRow app={entry.app} ranges={entry.labelRanges} />
+                  ) : (
+                    <ProjectMenuRow
+                      project={entry.project}
+                      ranges={entry.labelRanges}
+                    />
+                  )}
+                </MenuEntryButton>
+              </Fragment>
+            ))}
+          </MenuScrollArea>
         </PopoverContent>
       </Popover>
     </>

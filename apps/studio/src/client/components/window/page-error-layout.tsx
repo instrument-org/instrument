@@ -122,44 +122,43 @@ export function PageErrorLayout({
 }) {
   const { place, rootRef } = useColumnPlace();
   return (
-    <div
-      className="absolute inset-0 overflow-y-auto bg-card scroll-fade-none"
-      ref={rootRef}
-    >
-      <div
-        className={cn(
-          "flex flex-col items-start pt-24 pb-6 text-sm",
-          !place && "mx-auto max-w-[40rem] px-6",
-        )}
-        style={
-          place ? { marginLeft: place.left, width: place.width } : undefined
-        }
-      >
-        <IconOf
+    <div className="absolute inset-0 bg-card">
+      <div className="h-full overflow-y-auto scroll-fade-y" ref={rootRef}>
+        <div
           className={cn(
-            "size-8 shrink-0",
-            isWarning ? "text-destructive" : "text-muted-foreground",
+            "flex flex-col items-start pt-24 pb-6 text-sm",
+            !place && "mx-auto max-w-[40rem] px-6",
           )}
-        />
-        <h2 className="mt-4 max-w-full text-xl/7 font-semibold break-words text-foreground select-text">
-          {heading}
-        </h2>
-        {children && (
-          <div className="mt-2 max-w-full space-y-2 break-words text-muted-foreground select-text">
-            {children}
+          style={
+            place ? { marginLeft: place.left, width: place.width } : undefined
+          }
+        >
+          <IconOf
+            className={cn(
+              "size-8 shrink-0",
+              isWarning ? "text-destructive" : "text-muted-foreground",
+            )}
+          />
+          <h2 className="mt-4 max-w-full text-xl/7 font-semibold break-words text-foreground select-text">
+            {heading}
+          </h2>
+          {children && (
+            <div className="mt-2 max-w-full space-y-2 break-words text-muted-foreground select-text">
+              {children}
+            </div>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {actions.map(({ key, ...action }, index) => (
+              <Button
+                key={key}
+                size="sm"
+                variant={index === 0 ? "brand" : "ghost-muted"}
+                {...action}
+              />
+            ))}
           </div>
-        )}
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          {actions.map(({ key, ...action }, index) => (
-            <Button
-              key={key}
-              size="sm"
-              variant={index === 0 ? "brand" : "ghost-muted"}
-              {...action}
-            />
-          ))}
+          {more}
         </div>
-        {more}
       </div>
     </div>
   );

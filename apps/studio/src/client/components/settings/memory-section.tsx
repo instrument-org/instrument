@@ -1,3 +1,4 @@
+import { fieldSurface } from "@/client/components/ui/field-surface";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { SelectionBar } from "@/client/components/selection-bar";
 import { settingAnchor } from "@/client/components/settings/settings-index";
@@ -441,22 +442,29 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
                 Paste its answer below. If it says there&rsquo;s more, ask it to
                 keep going and paste that too.
               </p>
-              <Textarea
-                // Grows with what is pasted, up to a point, so a long export
-                // scrolls inside the box rather than pushing the page away.
-                className="max-h-60 min-h-24 overflow-y-auto scroll-fade-y font-mono text-xs"
-                onChange={(event) => {
-                  setAnswer(event.target.value);
-                }}
-                // Return starts a line; the command key with it imports.
-                onKeyDown={(event) => {
-                  if (takeSendKey(event)) {
-                    start();
-                  }
-                }}
-                placeholder="Paste the answer here"
-                value={answer}
-              />
+              <div
+                className={cn(
+                  fieldSurface,
+                  "rounded-xl focus-within:outline-[3px] focus-within:outline-offset-0 focus-within:outline-ring/50 focus-within:[outline-style:solid] dark:focus-within:border-ring dark:focus-within:outline-ring/25",
+                )}
+              >
+                <Textarea
+                  // Grows with what is pasted, up to a point, so a long export
+                  // scrolls inside the box rather than pushing the page away.
+                  className="max-h-60 min-h-24 scroll-py-[min(1.5rem,25%)] overflow-y-auto bg-none scroll-fade-y font-mono text-xs shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent"
+                  onChange={(event) => {
+                    setAnswer(event.target.value);
+                  }}
+                  // Return starts a line; the command key with it imports.
+                  onKeyDown={(event) => {
+                    if (takeSendKey(event)) {
+                      start();
+                    }
+                  }}
+                  placeholder="Paste the answer here"
+                  value={answer}
+                />
+              </div>
               <div className="flex justify-end">
                 <Button onClick={start} size="sm" type="button">
                   Import

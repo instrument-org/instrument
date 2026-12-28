@@ -7,6 +7,7 @@ import { z } from "zod";
 import { type MountedFolder } from "../../schemas/mounted-folder";
 import { type ChatId } from "../../schemas/chat-id";
 import { getMimeType } from "../get-mime-type";
+import { canonicalizeThroughMissing } from "../host-path";
 import { pathIsWithin } from "../path-is-within";
 import { type ReadRefusal, readRefusalOf } from "../read-refusal";
 import { compareEntries } from "./computer-entry-order";
@@ -206,25 +207,42 @@ export function accessIn(
   roots: FolderRoot[],
   hostPath: string,
 ): ComputerAccess | undefined {
-  let best: FolderRoot | undefined;
-  for (const candidate of roots) {
-    const { root } = candidate;
-    if (
-      pathIsWithin(hostPath, root) &&
-      (best === undefined || root.length > best.root.length)
-    ) {
-      best = candidate;
+  let best: undefined | { at: string; folder: FolderRoot; root: string };
+  const spellings = withLongSpelling(hostPath);
+  for (const folder of roots) {
+    for (const root of withLongSpelling(folder.root)) {
+      const at = spellings.find((spelled) => pathIsWithin(spelled, root));
+      if (
+        at !== undefined &&
+        (best === undefined || root.length > best.root.length)
+      ) {
+        best = { at, folder, root };
+      }
     }
   }
   if (!best) {
     return undefined;
   }
-  const rest = path.relative(best.root, hostPath).split(path.sep).join("/");
+  const { at, folder, root } = best;
+  const rest = path.relative(root, at).split(path.sep).join("/");
   return {
-    access: effectiveFolderAccess({ access: best.grant, path: hostPath }),
-    shellPath: rest === "" ? best.shellRoot : `${best.shellRoot}/${rest}`,
-    root: best.root,
+    access: effectiveFolderAccess({ access: folder.grant, path: hostPath }),
+    shellPath: rest === "" ? folder.shellRoot : `${folder.shellRoot}/${rest}`,
+    root: folder.root,
   };
+}
+
+/**
+ * A path as given and, where it may hold a Windows short name (`SAMANT~1`),
+ * where it really is, with its long names. Any other is not looked up, since
+ * a folder on a drive that does not answer would hold up the whole list.
+ */
+function withLongSpelling(hostPath: string): string[] {
+  const real =
+    process.platform === "win32" && hostPath.includes("~")
+      ? canonicalizeThroughMissing(hostPath)
+      : null;
+  return real === null || real === hostPath ? [hostPath] : [hostPath, real];
 }
 
 /**

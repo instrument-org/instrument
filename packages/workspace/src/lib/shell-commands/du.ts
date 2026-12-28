@@ -1,5 +1,5 @@
 import { defineCommand } from "just-bash";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import fs from "node:fs/promises";
 import nodePath from "node:path";
 import { Worker } from "node:worker_threads";
@@ -442,13 +442,25 @@ function resolveOperand(
 /**
  * A path as the walk spells it, where the folder holding it really is, so
  * what it walks below compares with the app's own data as the rules do. The
- * path itself is not followed: `du` measures a link as a link.
+ * path itself is not followed: `du` measures a link as a link. One that is no
+ * link is resolved whole, since its own name can be a Windows short name.
  */
 function whereItIs(hostPath: string): string {
+  if (process.platform === "win32" && !isLink(hostPath)) {
+    return realHostPath(hostPath);
+  }
   return nodePath.join(
     realHostPath(nodePath.dirname(hostPath)),
     nodePath.basename(hostPath),
   );
+}
+
+function isLink(hostPath: string): boolean {
+  try {
+    return lstatSync(hostPath).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 /**

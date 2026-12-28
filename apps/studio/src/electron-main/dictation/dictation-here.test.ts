@@ -144,6 +144,19 @@ describe("downloadDictationModel", () => {
     });
   });
 
+  it("loads the model once it is here, before anything is recorded", async () => {
+    const { started } = await start();
+    engine.say(ready);
+    engine.end(0);
+    await started;
+    // Only the start that asked whether the engine runs so far.
+    engine.start = "";
+    model.arrive(true);
+    await vi.waitFor(() => {
+      expect(engine.start).not.toBe("");
+    });
+  });
+
   it("leaves a language picked while it downloaded", async () => {
     const { started } = await start();
     preferences.set("dictationLanguage", "de");

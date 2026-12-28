@@ -4,6 +4,7 @@ import {
   type EngineStart,
 } from "@/dictation-engine/protocol";
 import { type DictationHereEvent } from "@/shared/dictation";
+import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type EngineMemory, SpeechEngine } from "./speech-engine";
@@ -108,6 +109,18 @@ describe("SpeechEngine", () => {
     processes[1]?.text("a", "Hello.");
     expect(events).toEqual([{ text: "Hello.", type: "text" }]);
     expect(memory).toEqual({ chipFailures: 1 });
+  });
+
+  it("lets a model loaded ahead of any take go once idle, and reads the next take with it", async () => {
+    const engine = setup();
+    engine.warm();
+    processes[0]?.ready();
+    processes[0]?.say({ type: "idle" });
+    dictate(engine);
+    expect(processes).toHaveLength(1);
+    processes[0]?.text("a", "Hello.");
+    await vi.advanceTimersByTimeAsync(ms("1 hour"));
+    expect(types(processes[0])?.at(-1)).toBe("quit");
   });
 
   /** A take the chip fails and the processor then reads, as the `n`th of the processes. */

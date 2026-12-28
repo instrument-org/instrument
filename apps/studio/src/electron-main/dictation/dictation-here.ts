@@ -266,10 +266,11 @@ export function engineRunsHere(): Promise<boolean> {
 
 /**
  * Starts downloading a model, and settles with whether this computer can run
- * what reads with it: a download nothing here could use is taken back. The
- * engine is tried alongside, so what makes its first load on a computer slow
- * is over before the first recording. Once the model is here, the language it
- * was offered for is picked, unless the person changed the language meanwhile.
+ * what reads with it: a download nothing here could use is taken back. Once
+ * the model is here it is loaded, since its first load on a Mac compiles for
+ * the graphics chip for seconds, which the first recording would wait out. The
+ * language it was offered for is picked, unless the person changed the
+ * language meanwhile.
  */
 export async function downloadDictationModel(
   model: SpeechModelId,
@@ -300,6 +301,11 @@ export async function downloadDictationModel(
       return isReady;
     });
   if (await engineRunsHere()) {
+    void download.then((isReady) => {
+      if (isReady) {
+        getEngine(model).warm();
+      }
+    });
     return true;
   }
   isTakenBack = true;

@@ -88,6 +88,14 @@ export class SpeechEngine {
     return usesGraphics && (memory.get().chipFailures ?? 0) < CHIP_FAILURES;
   }
 
+  /** Loads the model before there is a take, and lets it go like after one. */
+  warm(): void {
+    if (!this.#running) {
+      this.#running = this.#begin();
+      this.#expectAnswer(this.#running);
+    }
+  }
+
   /** Begins a take. Its audio can be given at once, while the model loads. */
   start(
     id: string,

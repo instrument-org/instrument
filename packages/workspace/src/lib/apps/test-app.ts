@@ -121,9 +121,10 @@ export async function runAppTest({
   apps: WorkspaceAppsConfig;
   /**
    * What says whether the browser keeps anything for a web app's site, which
-   * the report then says. Left out where nobody reads the report.
+   * decides the report's words alone: a caller whose report nobody reads
+   * gives none of it.
    */
-  personData?: Pick<PersonData, "browserHasSiteData">;
+  personData: Pick<PersonData, "browserHasSiteData">;
   signal: AbortSignal;
   slug: string;
   /**
@@ -742,7 +743,7 @@ async function testWebApp({
   apps: Pick<WorkspaceAppsConfig, "connections">;
   app: AppInfo & { manifest: WebAppManifest };
   checks: AppTestCheck[];
-  personData: Pick<PersonData, "browserHasSiteData"> | undefined;
+  personData: Pick<PersonData, "browserHasSiteData">;
 }): Promise<AppTestReport> {
   const { manifest, slug } = app;
   const guide = await readAppGuide(app.slug);
@@ -798,11 +799,11 @@ async function testWebApp({
 async function webCredentialCheck({
   app: { manifest, name, slug },
   connection,
-  personData = {},
+  personData,
 }: {
   app: AppInfo & { manifest: WebAppManifest };
   connection: AppConnection | undefined;
-  personData: Pick<PersonData, "browserHasSiteData"> | undefined;
+  personData: Pick<PersonData, "browserHasSiteData">;
 }): Promise<AppTestCheck> {
   const standing = await webSignInStanding(
     personData,

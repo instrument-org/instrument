@@ -942,6 +942,9 @@ describe("app new --web", () => {
       expect((await app("list")).stdout).toContain(
         "not signed in on this computer. Instrument's browser has no cookies or site data for zoom.us yet",
       );
+      expect((await app("test", "zoom-site")).stdout).toContain(
+        "so the user is not signed in there: ask with connect_app now",
+      );
     } finally {
       personData = {};
     }

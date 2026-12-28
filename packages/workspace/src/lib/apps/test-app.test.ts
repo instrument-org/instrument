@@ -132,7 +132,7 @@ async function putApp(slug: string, name: string, manifest: AppManifest) {
   });
 }
 
-function testApp(slug: string, personData?: PersonData) {
+function testApp(slug: string, personData: PersonData = {}) {
   return runAppTest({
     apps,
     personData,
@@ -209,6 +209,7 @@ describe("an API app's key", () => {
 
     const report = await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: "wrong-key" }],
@@ -250,6 +251,7 @@ describe("an API app's key", () => {
 
     const report = await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: "n3w" }],
@@ -362,6 +364,7 @@ describe("the account an API's test names", () => {
 
     const report = await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: KEY }],

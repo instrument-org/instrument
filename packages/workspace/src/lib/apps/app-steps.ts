@@ -76,7 +76,12 @@ export async function appSteps(
     const test =
       testing.get(app.slug) ??
       (async () => {
-        const { passed } = await runAppTest({ apps, signal, slug });
+        const { passed } = await runAppTest({
+          apps,
+          personData: {},
+          signal,
+          slug,
+        });
         // The last step done is the person connecting the app, which a chat
         // waiting on its card hears as it hears a sign-in.
         if (passed) {
@@ -123,7 +128,9 @@ export async function stepUndoneAfterFailedCall(
   const deadline = AbortSignal.timeout(AFTER_FAILED_CALL_MS);
   const lookSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   if (reason === "connect" && (await hasStepTakenOnTrust(slug))) {
-    await runAppTest({ apps, signal: lookSignal, slug }).catch(() => undefined);
+    await runAppTest({ apps, personData: {}, signal: lookSignal, slug }).catch(
+      () => undefined,
+    );
   }
   const states = await appSteps(apps, slug, lookSignal).catch(() => undefined);
   if ((await apps.connections.get(slug))?.status === "connected") {

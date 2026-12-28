@@ -787,6 +787,7 @@ async function tryApiApp({
     connection &&
     (await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(API_PROBE_TIMEOUT_MS),
       slug,
     }));

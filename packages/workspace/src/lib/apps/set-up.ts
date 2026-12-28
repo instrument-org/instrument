@@ -236,6 +236,7 @@ async function startConnecting({
     // on what it needs once they are.
     await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.any([
         AbortSignal.timeout(OPEN_TEST_TIMEOUT_MS),
         ...(signal ? [signal] : []),

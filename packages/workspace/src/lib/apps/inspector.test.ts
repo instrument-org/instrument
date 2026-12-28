@@ -215,6 +215,7 @@ describe("an app's key the service refuses", () => {
       () =>
         runAppTest({
           apps: apps,
+          personData: {},
           signal: AbortSignal.timeout(10_000),
           slug: "keyed",
         }),

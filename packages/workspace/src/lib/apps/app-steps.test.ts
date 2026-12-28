@@ -228,7 +228,7 @@ it("runs a server an app ships once its steps are done, on a go-ahead given whil
     status: "needs-steps",
   });
   // A look at the steps while one is still undone keeps the go-ahead.
-  await runAppTest({ apps, signal, slug: "fantastical" });
+  await runAppTest({ apps, personData: {}, signal, slug: "fantastical" });
   expect(await statusOf("fantastical")).toBe("needs-steps");
   expect(vi.mocked(prepareLocalServer)).not.toHaveBeenCalled();
 
@@ -275,7 +275,7 @@ it("keeps a step the person marked done, through the go-ahead to run and a look 
   expect(await statusOf("busycontacts")).toBe("needs-approval");
 
   // Neither the test the go-ahead runs nor another window names the step.
-  await runAppTest({ apps, signal, slug: "busycontacts" });
+  await runAppTest({ apps, personData: {}, signal, slug: "busycontacts" });
   expect(await statusOf("busycontacts")).toBe("needs-approval");
   expect(
     (await appSteps(apps, "busycontacts", signal))?.map((each) => each.state),

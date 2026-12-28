@@ -280,6 +280,7 @@ describe("a Mac app the directory has scripts for", () => {
     );
     await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(5000),
       slug: app.slug,
     });

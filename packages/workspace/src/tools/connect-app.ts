@@ -329,6 +329,7 @@ async function askFor(
       (
         await runAppTest({
           apps,
+          personData: {},
           signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
           slug,
         })

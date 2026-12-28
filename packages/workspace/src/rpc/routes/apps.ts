@@ -517,6 +517,7 @@ const setCredential = appBase
     const tried = replaces
       ? await runAppTest({
           apps,
+          personData: {},
           signal: withDeadline(signal, 60_000),
           slug,
           trying: keys,
@@ -554,6 +555,7 @@ const setCredential = appBase
       await forgetAccount(apps, slug);
       report = await runAppTest({
         apps,
+        personData: {},
         signal: withDeadline(signal, 60_000),
         slug,
       });
@@ -664,6 +666,7 @@ const replaceCredential = appBase
     });
     const report = await runAppTest({
       apps,
+      personData: {},
       signal: withDeadline(signal, 60_000),
       slug,
       trying: [key],

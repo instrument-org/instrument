@@ -295,6 +295,7 @@ describe.skipIf(process.platform === "win32")(
         (
           await runAppTest({
             apps: services.apps,
+            personData: {},
             signal: AbortSignal.timeout(30_000),
             slug,
           })
@@ -311,6 +312,7 @@ describe.skipIf(process.platform === "win32")(
         (
           await runAppTest({
             apps: services.apps,
+            personData: {},
             signal: AbortSignal.timeout(30_000),
             slug,
           })

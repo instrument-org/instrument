@@ -156,6 +156,7 @@ export async function answerSignIn(
     ]);
     const report = await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(30_000),
       slug,
     });
@@ -176,6 +177,7 @@ export async function answerSignIn(
     });
     const report = await runAppTest({
       apps,
+      personData: {},
       signal: AbortSignal.timeout(30_000),
       slug,
     });

@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
-import { type WorkspaceConfig } from "../../types";
 import { type WorkspaceRPCContext } from "../base";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { type ModelAccess } from "../../lib/model-access/model-access";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NOOP_MODEL_CACHES } from "../../test/helpers/noop-model-caches";
+import { spyOnReports } from "../../test/helpers/report-spy";
 import { grokAccount } from "./plan-accounts";
 
 const mocks = vi.hoisted(() => ({
@@ -78,9 +78,6 @@ const models: ModelAccess = {
 const options = {
   context: {
     services: createMockServices({ apps, models }),
-    workspaceConfig: {
-      captureException: vi.fn(),
-    } as Partial<WorkspaceConfig> as WorkspaceConfig,
   } as WorkspaceRPCContext,
 };
 
@@ -167,6 +164,26 @@ describe("grokAccount.signIn", () => {
     expect(mocks.recordAction.mock.calls).toEqual([
       [{ did: "signed in", kind: "account", name: "Grok" }],
       [{ did: "sign-in failed", kind: "account", name: "Grok" }],
+    ]);
+  });
+
+  it("answers what went wrong with a sign-in that failed, and reports it", async () => {
+    const reports = spyOnReports();
+    const denied = new Error("denied");
+    mocks.signInWithGrok.mockRejectedValue(denied);
+
+    expect(await call(grokAccount.signIn, { opensIn: "app" }, options)).toEqual(
+      { error: "denied", outcome: "failed" },
+    );
+
+    expect(reports.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          cause: denied,
+          message: "Grok sign-in failed",
+        }),
+        { area: "auth" },
+      ],
     ]);
   });
 

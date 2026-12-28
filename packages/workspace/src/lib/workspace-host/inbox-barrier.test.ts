@@ -27,17 +27,14 @@ function channel(): MessageChannel {
   return made;
 }
 
-/** The host's context: only `captureException` is read, where a message fails. */
+/** The host's context, whose config and workspace nothing here reads. */
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   services: createMockServices({
     workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   }),
-  workspaceConfig: {
-    captureException: (error: unknown) => {
-      throw error;
-    },
-  } as unknown as WorkspaceRPCContext["workspaceConfig"],
+  workspaceConfig:
+    undefined as unknown as WorkspaceRPCContext["workspaceConfig"],
   workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
 };
 

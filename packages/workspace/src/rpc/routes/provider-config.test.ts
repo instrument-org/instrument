@@ -16,6 +16,7 @@ import { type WorkspaceRPCContext } from "../base";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { providerConfig } from "./provider-config";
+import { spyOnReports } from "../../test/helpers/report-spy";
 import { NO_MODELS } from "../../test/helpers/no-models";
 import { type ModelAccess } from "../../lib/model-access/model-access";
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
@@ -122,6 +123,28 @@ describe("providerConfig.setEnabled", () => {
       { context },
     );
     expect(mocks.grokPlanSwitchedOnHere).toHaveBeenCalledOnce();
+  });
+
+  it("turns the account on all the same where telling X fails, and reports it", async () => {
+    const reports = spyOnReports();
+    await call(
+      providerConfig.setEnabled,
+      { enabled: false, id: grokAccount.id },
+      { context },
+    );
+    const full = new Error("The disk is full");
+    mocks.grokPlanSwitchedOnHere.mockRejectedValueOnce(full);
+
+    await call(
+      providerConfig.setEnabled,
+      { enabled: true, id: grokAccount.id },
+      { context },
+    );
+
+    expect([...disabledConnectionIds()]).toEqual([]);
+    expect(reports.mock.calls).toEqual([
+      [expect.objectContaining({ cause: full }), { area: "auth" }],
+    ]);
   });
 
   it("tells X nothing for another provider, or a Grok account turned off", async () => {

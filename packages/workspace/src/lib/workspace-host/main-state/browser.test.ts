@@ -135,13 +135,8 @@ describe("the host's copy of main's browser views", () => {
 
     // The host's inbox, as main posts it on the run's host port.
     const toHost = channel();
-    serveOnPort({ inbox }, toHost.port1, {
-      workspaceConfig: {
-        captureException: (error: unknown) => {
-          throw error;
-        },
-      },
-    } as unknown as WorkspaceRPCContext);
+    // Nothing of the context is read as main's state arrives.
+    serveOnPort({ inbox }, toHost.port1, {} as WorkspaceRPCContext);
     const hostInbox = overPort<{
       inbox: { post: (batch: InboxBatch) => Promise<void> };
     }>(toHost.port2).client;

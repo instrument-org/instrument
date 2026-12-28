@@ -532,6 +532,8 @@ export interface WorkspaceConfig {
   isFeatureOn?: (feature: SkillFeature | "other_computers") => boolean;
   /** The app's own settings, which `instrument settings` reads and sets. Absent where no app is behind the workspace. */
   appSettings?: AppSettings;
+  /** Whether the app may add the card asking how a chat went (`rating-card.ts`). Absent means it may. */
+  mayAskForRating?: () => boolean;
   /**
    * Whether the person lets the agent offer to send the team a problem it
    * found in the app (`offer_feedback`). Absent means it may.

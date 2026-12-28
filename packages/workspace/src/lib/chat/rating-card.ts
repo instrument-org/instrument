@@ -164,7 +164,7 @@ export function startRatingCards(): void {
     for await (const settle of publisher.subscribe("chat.settled")) {
       if (
         settle.by !== undefined ||
-        getWorkspaceConfig().mayOfferFeedback?.() === false
+        getWorkspaceConfig().mayAskForRating?.() === false
       ) {
         continue;
       }

@@ -165,6 +165,7 @@ import {
 import { unchosenOutputFolder, workspaceDbFileOf } from "./workspaces";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
+import { mayAskForFeedback } from "./feedback-question";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
 import { isRefusedFile } from "./refused-files";
 import {
@@ -364,6 +365,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       isPlatformSearchForEveryModel,
       isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
       guideStepOf,
+      mayAskForRating: mayAskForFeedback,
       mayOfferFeedback: () => getMachinePreferences().get("offerFeedback"),
       mayShareActions: () =>
         getWorkspacePreferences().get("shareActionsWithChats"),

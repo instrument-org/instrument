@@ -53,6 +53,7 @@ import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
 import { computerTabOf } from "@/shared/window/file-tabs";
+import { TabFileInfo } from "./file-info";
 import { FileVersionsButton, FileVersionRows } from "./file-versions";
 import { versionHref } from "./named-path";
 import {
@@ -540,6 +541,7 @@ export function GroupItem({
             tab={up}
           />
         </div>
+        {ofThisTab(<TabFileInfo />)}
       </Bare>
     );
   }
@@ -708,6 +710,7 @@ export function GroupItem({
                     </ActiveTabProvider>
                   </div>
                 </KeptScrolls>
+                {isShown && !isFiles && <TabFileInfo />}
               </PageOpenContext>
             </FileOpenContext>
           </WindowContext>

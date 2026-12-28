@@ -787,7 +787,7 @@ export function FilesScreen({
         // first: a field being typed in, or a menu or Quick Look, which sit
         // outside this element.
         onKeyDown={(event) => {
-          fileInfo.closeOnEscape(event);
+          fileInfo.closeOnEscape(event.nativeEvent);
         }}
         ref={setLayout}
       >

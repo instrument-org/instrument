@@ -61,7 +61,7 @@ import { useHeldChordHints } from "./held-chord-hints";
 import { PlanSignInsWindow } from "./plan-sign-in";
 import { useSiteSignInsEnd } from "./site-sign-in";
 import { useSignInLanding } from "./use-sign-in-landing";
-import { WindowFileInfo } from "./file-info";
+import { useFileInfoAsksUpkeep } from "./file-info-asks";
 import { WindowLook } from "./look-panel";
 import {
   ListedDraftsContext,
@@ -178,6 +178,7 @@ export function WindowShell({
   useStarterNoteUpkeep();
   useMoveDismissalsFromThisComputer();
   useCloseStrandedHostedPages();
+  useFileInfoAsksUpkeep();
   // The window shows one group at a time, in one tab: tabs restored from
   // the strip a build before this one kept fold into the one up.
   const foldRestoredTabs = useEffectEvent(() => {
@@ -755,8 +756,6 @@ export function WindowShell({
             </WindowFrame>
             {/* Quick Look for what a message or the reply box asks to see large. */}
             <WindowLook />
-            {/* Info for a file or folder a menu outside Files asks about. */}
-            <WindowFileInfo />
             {stopping.dialog}
           </PageOpenContext>
         </FileOpenContext>

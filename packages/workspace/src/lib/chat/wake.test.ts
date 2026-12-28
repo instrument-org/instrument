@@ -1,5 +1,6 @@
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import ms from "ms";
+import { ResultAsync } from "neverthrow";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1580,6 +1581,43 @@ describe("a task a crash cut off", () => {
 
     expect(await notesIn(chatId)).toEqual([]);
     expect((await childTask(chatId, taskSession))?.stoppedBy).toBe("agent");
+  });
+});
+
+describe("a task cut off by a crash whose note was never written", () => {
+  it("is told to its chat at the next start, once, and marked as stopped by the app", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    // As a start's sweep leaves it where that start ended too, before the
+    // note it queued.
+    const begun = await ChatWrites.turnBegan(chatId, taskSession, {
+      after: await writtenTo(chatId, taskSession, "List the notes."),
+    });
+    begun._unsafeUnwrap();
+    const ended = await ChatWrites.turnEnded(chatId, taskSession, "cutOff");
+    ended._unsafeUnwrap();
+    const stopped = ChatWrites.stopped;
+    const notesAsMarked: number[] = [];
+    const marking = vi
+      .spyOn(ChatWrites, "stopped")
+      .mockImplementation((...args) =>
+        ResultAsync.fromSafePromise(notesIn(chatId)).andThen((notes) => {
+          notesAsMarked.push(notes.length);
+          return stopped(...args);
+        }),
+      );
+    onTestFinished(() => {
+      marking.mockRestore();
+    });
+
+    await noteTasksLeftUntold(nextStart());
+    await noteTasksLeftUntold(nextStart());
+
+    expect(await partsIn(chatId, 1)).toMatchObject([
+      { events: [{ sessionId: taskSession, stoppedBy: "app" }] },
+    ]);
+    expect((await childTask(chatId, taskSession))?.stoppedBy).toBe("app");
+    // A start that ends between the two leaves the note.
+    expect(notesAsMarked).toEqual([1]);
   });
 });
 

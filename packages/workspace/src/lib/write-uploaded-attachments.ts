@@ -16,6 +16,7 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { absolutePathJoin } from "./absolute-path-join";
+import { cloneOrCopyFile } from "./clone-or-copy-file";
 import { TypedError } from "./errors";
 import { findAvailableName } from "./find-available-name";
 import { getMimeType } from "./get-mime-type";
@@ -95,9 +96,9 @@ export async function writeUploadedAttachments({
         if (!preparedFile.inPlace && "path" in preparedFile.input) {
           const from = preparedFile.input.path;
           yield* ResultAsync.fromPromise(
-            placeWhole(preparedFile.filePath, (temp) =>
-              fs.copyFile(from, temp),
-            ),
+            placeWhole(preparedFile.filePath, async (temp) => {
+              await cloneOrCopyFile(from, temp);
+            }),
             (error) =>
               new TypedError.FileSystem(
                 error instanceof Error ? error.message : "Unknown error",

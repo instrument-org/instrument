@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { FileUpload } from "../schemas/file-upload";
@@ -12,6 +12,7 @@ import {
   WorkspaceDirSchema,
 } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
+import { cloneOrCopyFile } from "./clone-or-copy-file";
 import { shellPath } from "./workspace-fs-layout";
 import { workspaceHostPath } from "./workspace-relative-path";
 import {
@@ -19,6 +20,8 @@ import {
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
 import { usePlaces } from "../test/helpers/use-places";
+
+vi.mock("./clone-or-copy-file", { spy: true });
 
 const CONTENT = "a photo, as far as the record is concerned";
 
@@ -249,6 +252,11 @@ describe("writeUploadedAttachments", () => {
     ).resolves.toBe(CONTENT);
     // The draft's own copy is left for the draft to take away.
     await expect(fs.readFile(pasted, "utf8")).resolves.toBe(CONTENT);
+    // Cloned where the disk can, since the message box is shut meanwhile.
+    expect(cloneOrCopyFile).toHaveBeenCalledWith(
+      pasted,
+      expect.stringContaining("photo.jpg"),
+    );
   });
 
   it("copies a folder in a draft into the chat's attachments and leaves one elsewhere where it lies", async () => {

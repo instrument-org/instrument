@@ -1209,6 +1209,18 @@ describe("a file copied into a draft", () => {
     expect(first.size).toBe(7);
   });
 
+  it("keeps a name as long as a file's name can be", async () => {
+    const { from, store } = await lent();
+    const name = `${"a".repeat(251)}.mov`;
+    const { path: at } = await store.stage({
+      content: { path: from },
+      draftId: "c1",
+      itemId: "b",
+      name,
+    });
+    expect(path.basename(at)).toBe(name);
+  });
+
   it("leaves nothing in the workspace when its draft is thrown away partway through", async () => {
     const { apply, stage } = await lent();
     const copy = fs.promises.copyFile;

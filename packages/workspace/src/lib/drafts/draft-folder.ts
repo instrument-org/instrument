@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { unique } from "radashi";
@@ -315,12 +316,17 @@ const UNFINISHED = /^\.~.+\.tmp$/;
 /**
  * The temp name a file going into a draft's folder is written under before
  * it is renamed into place: one no sync engine carries, and which goes with
- * no message.
+ * no message. The file's own name is in it as a hash, so it is short however
+ * long that name is, and is another for each file in the folder.
  */
 export function unfinishedPath(file: string): string {
+  const name = createHash("sha256")
+    .update(path.basename(file))
+    .digest("hex")
+    .slice(0, 16);
   return path.join(
     path.dirname(file),
-    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
+    `.~${name}.${process.pid.toString()}.tmp`,
   );
 }
 

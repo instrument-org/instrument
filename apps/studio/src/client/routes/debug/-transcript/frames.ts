@@ -255,6 +255,7 @@ class Playback {
   }
 
   private beginStep() {
+    this.finishReply();
     this.messages = [
       ...this.messages,
       {
@@ -365,6 +366,22 @@ class Playback {
     ];
     this.running = false;
     this.snapshot({ detail: error.kind, kind: "turn", phase: "failed" });
+  }
+
+  // The last reply's request is over before anything follows it, which is what
+  // tells a message sent after it from one sent while it was still out.
+  private finishReply() {
+    const message = this.messages.at(-1);
+    if (message?.role !== "assistant") {
+      return;
+    }
+    this.messages = [
+      ...this.messages.slice(0, -1),
+      {
+        ...message,
+        metadata: { ...message.metadata, finishedAt: new Date(this.clock) },
+      },
+    ];
   }
 
   private maxSteps(maxStepCount: number) {
@@ -521,6 +538,7 @@ class Playback {
   }
 
   private user(text: string, parts: DataPart[]) {
+    this.finishReply();
     const messageId = StoreId.newMessageId();
     // A message can be nothing but its attachments, which is what dropping a
     // file in and pressing send produces.

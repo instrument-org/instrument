@@ -7,7 +7,19 @@ import { commandTarget } from "@/client/lib/keyboard-place";
 
 import { type FileInfoItem, useFileInfo } from "./file-info";
 
-const { isActive } = vi.hoisted(() => ({ isActive: { current: true } }));
+const { isActive, unusedEscape } = vi.hoisted(() => ({
+  isActive: { current: true },
+  unusedEscape: new Set<() => boolean>(),
+}));
+
+vi.mock("@/client/lib/browser-pool", () => ({
+  onUnusedEscape: (handler: () => boolean) => {
+    unusedEscape.add(handler);
+    return () => {
+      unusedEscape.delete(handler);
+    };
+  },
+}));
 
 vi.mock("@/client/hooks/use-active-tab", () => ({
   useIsActiveTab: () => isActive.current,
@@ -169,6 +181,17 @@ describe("the info card", () => {
     document.body.removeEventListener("keydown", used);
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(card()).toBeNull();
+  });
+
+  it("goes on an Esc the page behind it had no use for, and is offered none once gone", () => {
+    renderWithProviders(<Screen selection={[note]} />);
+    expect(unusedEscape.size).toBe(0);
+    press();
+    act(() => {
+      expect([...unusedEscape].map((offer) => offer())).toEqual([true]);
+    });
+    expect(card()).toBeNull();
+    expect(unusedEscape.size).toBe(0);
   });
 
   it("is about the open file from its own menu, until the selection moves", () => {

@@ -22,6 +22,7 @@ import { useTheme } from "@/client/components/theme-provider";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { getFileType } from "@/shared/get-file-type";
+import { onUnusedEscape } from "@/client/lib/browser-pool";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { cn, currentOs } from "@/client/lib/utils";
@@ -175,8 +176,13 @@ export function useFileInfo({
       closeOnEscape(event);
     };
     window.addEventListener("keydown", onKeyDown);
+    const stopHearingPages = onUnusedEscape(() => {
+      setOpen(false);
+      return true;
+    });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      stopHearingPages();
     };
   });
 
@@ -230,8 +236,13 @@ export function WindowFileInfo() {
       }
     };
     window.addEventListener("keydown", onKeyDown);
+    const stopHearingPages = onUnusedEscape(() => {
+      setAsked(null);
+      return true;
+    });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      stopHearingPages();
     };
   }, [asked, setAsked]);
   if (!asked) {

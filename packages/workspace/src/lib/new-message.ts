@@ -31,7 +31,7 @@ import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
 import { filedAs, type ListedProject, listProjects } from "./chat/projects";
 import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
-import { openAdminCommands } from "./chat/asks";
+import { cardsClosedBy, openAdminCommands } from "./chat/asks";
 import { chatDir, resolveChat } from "./record-folders";
 import { setChatModel, setChatModelChoice } from "./chat-settings";
 import { grantFile, grantFolder } from "./chat/grants";
@@ -72,8 +72,8 @@ export async function newMessage({
   /**
    * The message runs on another computer, which writes what it says about
    * itself in a message of its own (`computerNotesMessage`): this one writes
-   * only what the person chose, with copies of their files, and grants and
-   * sets nothing.
+   * only what the person chose, with copies of their files, and the cards it
+   * closed, and grants and sets nothing.
    */
   elsewhere?: boolean;
   /** Files the user sent with the message, each from the disk granted to the chat where it is. */
@@ -377,6 +377,21 @@ export async function newMessage({
   }
 
   const isChat = sessionRole(chatId, sessionId) === "chat";
+  if (isChat) {
+    // Every card of the chat's but one to run a command as an administrator
+    // goes once the person writes, which only this message tells the agent.
+    // Whichever computer sends knows it: the chat's records have every ask.
+    const closedCardsPart = await createClosedCardsPart({
+      answers: picked?.ask,
+      chatId,
+      createdAt,
+      messageId,
+      sessionId,
+    });
+    if (closedCardsPart) {
+      parts.push(closedCardsPart);
+    }
+  }
   if (!elsewhere) {
     parts.push(
       ...(await computerNoteParts({
@@ -776,6 +791,51 @@ async function createAdminAskOpenPart({
         data: { commands },
         metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
         type: "data-adminAskOpen",
+      };
+}
+
+/** The cards the message closes unanswered, if any. */
+async function createClosedCardsPart({
+  answers,
+  chatId,
+  createdAt,
+  messageId,
+  sessionId,
+}: {
+  answers: string | undefined;
+  chatId: ChatId;
+  createdAt: Date;
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type | undefined> {
+  // What to tell the agent is best-effort; never block sending.
+  const closed = await cardsClosedBy(chatId, {
+    ...(answers !== undefined && { answers }),
+    at: createdAt,
+    id: messageId,
+    session: sessionId,
+  }).catch((error: unknown) => {
+    report(error);
+    return [];
+  });
+  const cards = closed.flatMap(
+    (ask): SessionMessageDataPart.ClosedCardsDataPart["cards"] => {
+      if (ask.kind === "pick") {
+        return [{ for: "files", target: ask.what }];
+      }
+      if (ask.on === "admin") {
+        return [];
+      }
+      const title = ask.askers.find((asker) => asker.title)?.title;
+      return [{ for: ask.on, target: ask.target, ...(title && { title }) }];
+    },
+  );
+  return cards.length === 0
+    ? undefined
+    : {
+        data: { cards },
+        metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+        type: "data-closedCards",
       };
 }
 

@@ -145,6 +145,46 @@ export async function openAdminCommands(chatId: ChatId): Promise<string[]> {
   );
 }
 
+/**
+ * The chat's own cards a message the person is sending closes unanswered,
+ * by the rule that closes them (`askStates`), oldest first: a card asking
+ * for a folder, an app, the location, a page or files. `answers` is the ask
+ * the message itself answers, by the files chosen on its card.
+ */
+export async function cardsClosedBy(
+  chatId: ChatId,
+  message: {
+    answers?: string;
+    at: Date;
+    id: StoreId.Message;
+    session: StoreId.Session;
+  },
+): Promise<Extract<AskRecord, { kind: "permission" | "pick" }>[]> {
+  const records = await askRecords(chatId);
+  const now = Date.now();
+  const left = new Set(
+    askStates({
+      ...records,
+      movedPast: {
+        ...records.movedPast,
+        session: message.session,
+        typed: message.id,
+        typedAt: message.at,
+      },
+      now,
+    }).flatMap(({ ask, live }) => (live ? [ask.id] : [])),
+  );
+  return askStates({ ...records, now }).flatMap(({ ask, live, pending }) =>
+    live &&
+    pending === undefined &&
+    (ask.kind === "permission" || ask.kind === "pick") &&
+    ask.id !== message.answers &&
+    !left.has(ask.id)
+      ? [ask]
+      : [],
+  );
+}
+
 /** Where each of the chat's asks stands now, every computer's, oldest first. */
 export async function chatAskStates(chatId: ChatId): Promise<AskState[]> {
   return askStates({ ...(await askRecords(chatId)), now: Date.now() });

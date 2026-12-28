@@ -1,6 +1,16 @@
 [
   {
     "data": {
+      "cards": [
+        { "for": "page", "target": "tab_a1", "title": "Sign in to Shopify" }
+      ]
+    },
+    "note": "as written on 2026-12-28",
+    "reads": "data-closedCards",
+    "type": "data-closedCards"
+  },
+  {
+    "data": {
       "questions": [
         {
           "ask": "prt_01M0000000000000000000000A",

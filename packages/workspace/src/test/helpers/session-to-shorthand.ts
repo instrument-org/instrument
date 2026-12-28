@@ -98,6 +98,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-adminAskOpen": {
       return `<data-adminAskOpen commands="${part.data.commands.join(", ")}" />`;
     }
+    case "data-closedCards": {
+      return `<data-closedCards for="${part.data.cards.map((card) => `${card.for} ${card.target}`).join(", ")}" />`;
+    }
     case "data-openQuestions": {
       return `<data-openQuestions questions="${part.data.questions.map(({ question }) => question).join(", ")}" />`;
     }

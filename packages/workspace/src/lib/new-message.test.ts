@@ -4,7 +4,7 @@ import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { AbsolutePathSchema } from "../schemas/paths";
 
@@ -14,7 +14,7 @@ import { chatFor } from "../test/helpers/chat-record";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { ChatIdSchema } from "../schemas/chat-id";
-import { closeAsksOf, recordAsk } from "./chat/asks";
+import { closeAsksOf, recordAsk, recordPick } from "./chat/asks";
 import { chatGrants } from "./chat/grants";
 import { ChatWrites } from "./chat-writes";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
@@ -85,6 +85,62 @@ it("tells the agent a card to run a command as administrator is still up", async
   );
   await closeAsksOf(chatId, undefined);
   expect(await send()).not.toContain("is still up");
+});
+
+it("tells the agent which of its cards the message closed", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  createMockChatConfig(ChatIdSchema.parse("new-message-closed-cards"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const closed = async (picked?: string) => {
+    const message = (
+      await newMessage({
+        chatId,
+        modelURI,
+        ...(picked && {
+          picked: { ask: picked, card: "pick" as const, of: "files" as const },
+        }),
+        prompt: "Why do I have to sign in?",
+        services,
+        sessionId,
+      })
+    )._unsafeUnwrap();
+    if (!message || !("role" in message)) throw new Error("expected a message");
+    return message.parts.flatMap((part) =>
+      part.type === "data-closedCards" ? part.data.cards : [],
+    );
+  };
+  const asker = { chatId, sessionId, signal: undefined };
+
+  expect(await closed()).toEqual([]);
+
+  await recordAsk({ ...asker, reason: "Changes the time zone." }, "admin", "x");
+  // A task's card stays up past what the person writes.
+  await recordAsk(
+    { ...asker, sessionId: StoreId.newSessionId() },
+    "app",
+    "Photos",
+  );
+  await recordAsk({ ...asker, title: "Sign in to Shopify" }, "page", "tab_a1", {
+    page: { title: "Log in", url: "https://shopify.com/login" },
+  });
+  const partId = StoreId.newPartId();
+  await recordPick(
+    { ...asker, messageId: StoreId.newMessageId(), partId },
+    { of: "files", what: "the receipts", why: "To add them up." },
+  );
+  vi.setSystemTime(Date.now() + 1000);
+
+  const page = { for: "page", target: "tab_a1", title: "Sign in to Shopify" };
+  expect(await closed()).toEqual([
+    page,
+    { for: "files", target: "the receipts" },
+  ]);
+  // Choosing the files on the card answers it.
+  expect(await closed(partId)).toEqual([page]);
 });
 
 it.each([

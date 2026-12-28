@@ -2882,6 +2882,23 @@ In the checklists of your replies, the user ticked "Book the venue".
 ]
 `;
 
+exports[`the notes a stored data part renders > closedCards 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-closedCards",
+    "</user_message>",
+    "
+<instrument-system-note>
+The user sent this instead of answering your card, which took the card down, so they have no button to press now:
+- "Sign in to Shopify", on tab tab_a1. \`instrument window wait tab_a1\` puts it up again.
+Answer their message. Then, if the work still needs them there, put the card up again before your turn ends, rather than pointing them to the one that is gone. If they settled it or moved on, leave it down.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > contextRollover 1`] = `
 [
   [

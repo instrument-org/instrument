@@ -30,6 +30,7 @@ export namespace SessionMessageDataPart {
   export const NameSchema = z.enum([
     "actions",
     "adminAskOpen",
+    "closedCards",
     "openQuestions",
     "appEvent",
     "asks",
@@ -160,6 +161,7 @@ export namespace SessionMessageDataPart {
     // The card to run a command as an administrator was still up when the
     // person wrote: the card is theirs to see, the note the agent's.
     adminAskOpen: { author: "any", cadence: "event", shown: "dev" },
+    closedCards: { author: "any", cadence: "event", shown: "dev" },
     appEvent: { author: "app", cadence: "event", shown: "always" },
     // The chat's questions still open as a wake reached it: the card is the
     // person's to see, the note the agent's.
@@ -2474,6 +2476,26 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
+   * The chat's own cards this message closed unanswered, since a card goes
+   * once the person writes instead of pressing its buttons: what each was
+   * for, with the title of one that handed them a page.
+   */
+  const ClosedCardsDataPartSchema = z.object({
+    cards: z
+      .array(
+        z.object({
+          for: z.enum(["app", "files", "folder", "location", "page"]),
+          /** The app's name, the folder's path, the page's tab id, or what they were asked to choose. */
+          target: z.string(),
+          title: z.string().optional(),
+        }),
+      )
+      .min(1),
+  });
+
+  export type ClosedCardsDataPart = z.output<typeof ClosedCardsDataPartSchema>;
+
+  /**
    * The questions on the chat's own cards the person had not answered as a
    * wake about something else reached it, each by its ask's id, which the
    * agent takes one down by.
@@ -2846,6 +2868,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.folderSkills]: FolderSkillsDataPartSchema,
     [NameSchema.enum.pageTakeover]: PageTakeoverDataPartSchema,
     [NameSchema.enum.adminAskOpen]: AdminAskOpenDataPartSchema,
+    [NameSchema.enum.closedCards]: ClosedCardsDataPartSchema,
     [NameSchema.enum.openQuestions]: OpenQuestionsDataPartSchema,
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,
     [NameSchema.enum.printAnswer]: PrintAnswerDataPartSchema,

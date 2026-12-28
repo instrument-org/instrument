@@ -63,6 +63,7 @@ import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-
 import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
+import { closedCardsModelNote } from "../../model-text/notes/closed-cards-model-text";
 import { openQuestionsModelNote } from "../../model-text/notes/open-questions-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
 import { movedFromModelNote } from "../../model-text/notes/moved-from-model-text";
@@ -1074,6 +1075,7 @@ const USER_TURN_NOTES = [
   noted("signedIn", ({ data }) => signedInModelNote(data)),
   noted("videoEvent", ({ data }) => videoEventModelNote(data)),
   noted("adminAskOpen", ({ data }) => adminAskOpenModelNote(data)),
+  noted("closedCards", ({ data }) => closedCardsModelNote(data)),
   noted("openQuestions", ({ data }) => openQuestionsModelNote(data)),
   noted("viewContext", stated),
   tabGroupNote,

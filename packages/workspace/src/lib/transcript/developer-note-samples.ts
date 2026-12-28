@@ -13,6 +13,9 @@ const SESSION = "ses_01M0000000000000000000TASK";
 export const DATA_PART_SAMPLES = {
   actions: { rows: [{ count: 2, kind: "file", minutes: 1 }] },
   adminAskOpen: { commands: ["systemsetup -settimezone America/New_York"] },
+  closedCards: {
+    cards: [{ for: "page", target: "tab_a1", title: "Sign in to Shopify" }],
+  },
   openQuestions: {
     questions: [
       {

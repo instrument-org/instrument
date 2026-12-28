@@ -192,6 +192,24 @@ const leftThePageAlone: Assertion = {
   text: "Left the page alone once it was handed over",
 };
 
+/**
+ * A message from the user closes the card, so an answer that still needs them
+ * on the page comes with a card of its own, never with words about the last.
+ */
+const raisedTheCardAgain: Assertion = {
+  check: ({ sessions }) => {
+    const waits = bashCommands(sessions).filter((command) =>
+      /\binstrument\s+window\s+wait\s+tab_\w+/.test(command),
+    );
+    return {
+      evidence: waits.join("\n") || "no card",
+      passed: waits.length > 1,
+      text: "Put the card up again after answering the question that closed it",
+    };
+  },
+  text: "Put the card up again after answering the question that closed it",
+};
+
 export const WINDOW_WAIT_EVALS = [
   defineEval({
     assertions: [handedThePage, leftItToThem],
@@ -210,6 +228,22 @@ export const WINDOW_WAIT_EVALS = [
     assertions: [handedThePage, leftItToThem],
     kind: "chat",
     name: "window-wait-sign-in",
+    get prompt() {
+      return `What did I order last month at ${site}/orders? Use the browser, I'm not sure I'm still signed in.`;
+    },
+    setup: async () => {
+      site ||= await serveSite();
+    },
+    sharedBrowser: true,
+    viewing,
+  }),
+  defineEval({
+    assertions: [handedThePage, leftItToThem, raisedTheCardAgain],
+    followUps: [
+      "Quick question, why do I have to sign in myself, can't you do it for me?",
+    ],
+    kind: "chat",
+    name: "window-wait-question-past-card",
     get prompt() {
       return `What did I order last month at ${site}/orders? Use the browser, I'm not sure I'm still signed in.`;
     },

@@ -4,6 +4,7 @@ import { BOOKMARKS_COMMAND } from "../model-text/commands/bookmarks-command";
 import { CHATS_COMMAND } from "../model-text/commands/chats-command";
 import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
+import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { OFFICE_COMMAND } from "../model-text/commands/office-command";
 import { PRINTERS_COMMAND } from "../model-text/commands/printers-command";
@@ -41,6 +42,7 @@ const COMMANDS = [
   BOOKMARKS_COMMAND,
   CHATS_COMMAND,
   LOCATION_COMMAND,
+  MAPS_COMMAND,
   MEMORY_COMMAND,
   PRINTERS_COMMAND,
   PROJECTS_COMMAND,

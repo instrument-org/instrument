@@ -2472,6 +2472,17 @@ exports[`the exported text constants > locationModelText 1`] = `
 
 exports[`the exported text constants > macAppGuide 1`] = `{}`;
 
+exports[`the exported text constants > mapsCommand 1`] = `
+{
+  "MAPS_COMMAND": {
+    "computerLine": "\`instrument maps\` (search, place, route, times, order, picture, street) answers from Apple Maps: businesses and other places near anywhere, with address, phone and website; travel times by car, foot, bike or transit, now or at a day and hour, with the traffic expected then; and the quickest order for several stops. Use it before a web search when a request turns on where something is, what is near it, how long it takes to get there, when to leave, or what order to go in. It has no opening hours, ratings, prices or reviews: get those from the web.",
+    "name": "instrument maps",
+    "summary": "Apple Maps: places with address, phone and website, travel times and directions, the quickest order for several stops, and pictures of a map or a street.",
+    "word": "maps",
+  },
+}
+`;
+
 exports[`the exported text constants > maxSteps 1`] = `{}`;
 
 exports[`the exported text constants > memory 1`] = `{}`;

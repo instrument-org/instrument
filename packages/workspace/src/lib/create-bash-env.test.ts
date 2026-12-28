@@ -183,8 +183,8 @@ describe("instrument", () => {
   });
 
   // The Mac's own apps are apps in Apps, so `instrument` has no words of
-  // its own for them, on a Mac with the helper as anywhere.
-  it("lists no Mac app commands on macOS", async () => {
+  // its own for them. Maps is nobody's data, so it is a command.
+  it("lists maps and no Mac app commands on macOS", async () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
     const chatId = createMockChatConfig(
       ChatIdSchema.parse("instrument-mac-apps"),
@@ -209,6 +209,7 @@ describe("instrument", () => {
         "app",
         "bookmarks",
         "chats",
+        "maps",
         "memory",
         "projects",
         "settings",

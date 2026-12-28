@@ -24,6 +24,15 @@ import {
 import { activityList } from "./activity";
 import { locationGet } from "./location";
 import {
+  mapsOrder,
+  mapsPicture,
+  mapsPlace,
+  mapsRoute,
+  mapsSearch,
+  mapsStreet,
+  mapsTimes,
+} from "./maps";
+import {
   bookmarksAdd,
   bookmarksAddress,
   bookmarksList,
@@ -151,6 +160,13 @@ export const CAPABILITIES: readonly Capability[] = [
   chatsSchedule,
   generateImageCapability,
   locationGet,
+  mapsSearch,
+  mapsPlace,
+  mapsRoute,
+  mapsTimes,
+  mapsOrder,
+  mapsPicture,
+  mapsStreet,
   memoryList,
   memorySave,
   memoryShow,

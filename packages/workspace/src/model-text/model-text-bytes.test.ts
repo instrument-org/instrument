@@ -65,6 +65,7 @@ import * as computersCommand from "./commands/computers-command";
 import * as darklineCommand from "./commands/darkline-command";
 import * as instrumentCommand from "./commands/instrument-command";
 import * as locationCommand from "./commands/location-command";
+import * as mapsCommand from "./commands/maps-command";
 import * as locationModelText from "./commands/location-model-text";
 import * as memoryCommand from "./commands/memory-command";
 import * as messageCommand from "./commands/message-command";
@@ -246,6 +247,7 @@ const MODULES = {
   jobEvent,
   locationCommand,
   locationModelText,
+  mapsCommand,
   macAppGuide,
   maxSteps,
   memory,

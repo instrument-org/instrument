@@ -1990,6 +1990,35 @@ describe("a task the app's quit cut off", () => {
     `);
   });
 
+  it("is told to its chat at the next start where the quit ended before its note was saved", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const begun = await ChatWrites.turnBegan(chatId, taskSession, {
+      after: await writtenTo(chatId, taskSession, "List the notes."),
+    });
+    begun._unsafeUnwrap();
+    // Stands in for the process going as the note is saved.
+    const saving = vi
+      .spyOn(ChatWrites, "sendMessage")
+      .mockImplementationOnce(() => {
+        throw new Error("The process ended");
+      });
+    onTestFinished(() => {
+      saving.mockRestore();
+    });
+    await expect(
+      noteTasksInterruptedByQuit([{ chatId, sessionId: taskSession }]),
+    ).rejects.toThrow("The process ended");
+    // As the next start's sweep leaves it.
+    const ended = await ChatWrites.turnEnded(chatId, taskSession, "cutOff");
+    ended._unsafeUnwrap();
+
+    await noteTasksLeftUntold(nextStart());
+
+    expect(await notesIn(chatId)).toMatchObject([
+      { sessionId: taskSession, stoppedBy: "app" },
+    ]);
+  });
+
   // A loop writing a line a second for two minutes is one call open the
   // whole time: the run is the step that asked for it and the call, up to
   // the quit, not the step alone.

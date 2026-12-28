@@ -380,8 +380,8 @@ export async function wakeAskers(
 /**
  * What a quit writes for the sessions it is about to stop
  * (`stopAgentsForQuit`): settles the call each one that is a task had in
- * flight as cut off now, marks the task as stopped by the app, which the
- * task list reads, and writes its chat the note, one per chat.
+ * flight as cut off now, writes its chat the note, one per chat, and marks
+ * the task as stopped by the app, which the task list reads.
  */
 export async function noteTasksInterruptedByQuit(
   sessions: readonly { chatId: ChatId; sessionId: StoreId.Session }[],
@@ -407,16 +407,17 @@ export async function noteTasksInterruptedByQuit(
       const events = await Promise.all(
         (await reportedHere(chatTasks)).map(interruptedEvent),
       );
-      await Promise.all(
-        chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
-      );
       const sessionId = sessionOfChat(chatId);
+      // Ahead of the mark, which the next start takes as told.
       if (sessionId !== undefined && events.length > 0) {
         await saveNote(chatId, sessionId, {
           data: { events },
           type: "data-taskEvent",
         });
       }
+      await Promise.all(
+        chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
+      );
     }),
   );
 }

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 
+import { createDownloadRate } from "@/electron-main/lib/download-rate";
 import { type DictationModelStatus } from "@/shared/dictation";
 import {
   SPEECH_MODEL_IDS,
@@ -61,6 +62,8 @@ type Options = {
   onChange: () => void;
   releaseWaitMs?: number;
   stallMs?: number;
+  /** How long nothing arrives before the download says it is waiting. */
+  waitAfterMs?: number;
 };
 
 /**
@@ -70,7 +73,9 @@ type Options = {
  */
 export class ModelDownload {
   #abort: AbortController | undefined;
-  readonly #options: Required<Options>;
+  readonly #options: Required<Omit<Options, "waitAfterMs">> &
+    Pick<Options, "waitAfterMs">;
+  readonly #rate = createDownloadRate();
   #status: DictationModelStatus = { kind: "absent" };
   /** Settles once what an earlier run left has been looked at. */
   readonly #looked: Promise<void>;
@@ -297,11 +302,13 @@ export class ModelDownload {
     part: Part,
     signal: AbortSignal,
   ): Promise<void> {
-    const { model, stallMs } = this.#options;
+    const { model, stallMs, waitAfterMs } = this.#options;
     const stalled = new AbortController();
     const timer = setTimeout(() => {
       stalled.abort(new Error(`nothing arrived for ${ms(stallMs)}`));
     }, stallMs);
+    this.#rate.reset();
+    let waitTimer: NodeJS.Timeout | undefined;
     try {
       const response = await fetch(url, {
         headers: part.received > 0 ? { Range: `bytes=${part.received}-` } : {},
@@ -333,9 +340,20 @@ export class ModelDownload {
           const receivedMb = Math.floor(part.received / MB);
           if (
             this.#status.kind !== "downloading" ||
+            this.#status.waiting ||
             this.#status.receivedMb !== receivedMb
           ) {
-            this.#set({ kind: "downloading", receivedMb });
+            this.#rate.add(performance.now(), part.received);
+            const speed = this.#rate.bytesPerSecond();
+            this.#set({
+              kind: "downloading",
+              receivedMb,
+              ...(speed !== undefined && { speed }),
+            });
+            clearTimeout(waitTimer);
+            waitTimer = setTimeout(() => {
+              this.#set({ kind: "downloading", receivedMb, waiting: true });
+            }, waitAfterMs ?? this.#rate.waitAfterMs());
           }
         }
       } finally {
@@ -346,6 +364,7 @@ export class ModelDownload {
       }
     } finally {
       clearTimeout(timer);
+      clearTimeout(waitTimer);
     }
   }
 }

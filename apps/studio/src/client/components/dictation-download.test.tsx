@@ -4,15 +4,19 @@ import {
   type DictationModelStatus,
 } from "@/shared/dictation";
 import { renderWithProviders } from "@/tests/render";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
   DictationDownloadPopover,
-  DictationReadyToast,
+  DictationDownloadToast,
 } from "./dictation-download";
 
 const mocks = vi.hoisted(() => ({
+  dismiss: vi.fn(),
+  download: vi.fn(),
+  error: vi.fn(),
+  loading: vi.fn(),
   openSettings: vi.fn(),
   preferences: {} as Record<string, unknown>,
   state: {} as DictationHereState,
@@ -32,7 +36,14 @@ vi.mock(import("@/client/rpc/client"), async () => {
       dictation: {
         here: {
           cancelDownload: { mutationOptions: () => ({}) },
-          download: { mutationOptions: () => ({}) },
+          download: {
+            mutationOptions: () => ({
+              mutationFn: (input: unknown) => {
+                mocks.download(input);
+                return Promise.resolve();
+              },
+            }),
+          },
           live: { state: live("state", () => mocks.state) },
         },
       },
@@ -43,8 +54,13 @@ vi.mock(import("@/client/rpc/client"), async () => {
   };
 });
 vi.mock(import("@/client/lib/toast"), () => ({
-  // `as`: only the call the component makes.
-  toast: { success: mocks.success } as never,
+  // `as`: only the calls the component makes.
+  toast: {
+    dismiss: mocks.dismiss,
+    error: mocks.error,
+    loading: mocks.loading,
+    success: mocks.success,
+  } as never,
 }));
 vi.mock(import("@/client/atoms/settings-modal"), () => ({
   openSettings: mocks.openSettings,
@@ -60,12 +76,20 @@ const german = (european: DictationModelStatus): DictationHereState => ({
 
 beforeEach(() => {
   mocks.preferences = {};
-  mocks.success.mockReset();
+  for (const mock of [
+    mocks.dismiss,
+    mocks.download,
+    mocks.error,
+    mocks.loading,
+    mocks.success,
+  ]) {
+    mock.mockReset();
+  }
 });
 
 it("names the language that is ready, picked by the download or not, and opens its setting", async () => {
   mocks.state = german({ kind: "downloading", receivedMb: 700 });
-  const { queryClient } = renderWithProviders(<DictationReadyToast />);
+  const { queryClient } = renderWithProviders(<DictationDownloadToast />);
   await waitFor(() => {
     expect(queryClient.getQueryData(["preferences"])).toBeDefined();
     expect(queryClient.getQueryData(["state"])).toBeDefined();
@@ -126,4 +150,98 @@ it("says a download a quit cut short can be picked up, without blaming the conne
   ).toBeDefined();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+});
+
+/** Presses Download at the microphone, with nothing here yet. */
+async function pressDownload() {
+  mocks.state = german(absent);
+  const close = vi.fn();
+  // `as`: the popover reads the offer alone.
+  const dictation = {
+    download: { close, isOpen: true, onDownload: vi.fn() },
+  } as unknown as Dictation;
+  const { queryClient } = renderWithProviders(
+    <>
+      <DictationDownloadPopover dictation={dictation}>
+        <button type="button">Dictate</button>
+      </DictationDownloadPopover>
+      <DictationDownloadToast />
+    </>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /^Download \(/ }));
+  expect(close).toHaveBeenCalled();
+  return {
+    become: (status: DictationModelStatus) => {
+      act(() => {
+        queryClient.setQueryData(["state"], german(status));
+      });
+    },
+  };
+}
+
+it("follows a download pressed at the microphone in one toast, to its end", async () => {
+  const { become } = await pressDownload();
+  become({ kind: "downloading", receivedMb: 100, speed: 5_000_000 });
+  await waitFor(() => {
+    expect(mocks.loading).toHaveBeenCalledOnce();
+  });
+  const [title, { id, line }] = mocks.loading.mock.calls[0] ?? [];
+  expect(title).toBe("Downloading dictation");
+  expect(line).toContain("5.0 MB/s");
+  become({ kind: "downloading", receivedMb: 100, waiting: true });
+  await waitFor(() => {
+    expect(mocks.loading.mock.lastCall?.[1].line).toBe("Waiting for network");
+  });
+  become({ kind: "ready" });
+  await waitFor(() => {
+    expect(mocks.success).toHaveBeenCalledOnce();
+  });
+  expect(mocks.success.mock.lastCall?.[1].id).toBe(id);
+});
+
+it("says why a download stopped before any of it showed, and follows the next try", async () => {
+  const { become } = await pressDownload();
+  become({ kind: "stopped", needsMb: 300, reason: "space" });
+  await waitFor(() => {
+    expect(mocks.error).toHaveBeenCalledOnce();
+  });
+  mocks.download.mockReset();
+  const [, options] = mocks.error.mock.calls[0] ?? [];
+  act(() => {
+    options.action.onClick({ preventDefault: vi.fn() });
+  });
+  await waitFor(() => {
+    expect(mocks.download).toHaveBeenCalledWith({ model: "european" });
+  });
+  become({ kind: "downloading", receivedMb: 1 });
+  await waitFor(() => {
+    expect(mocks.loading).toHaveBeenCalled();
+  });
+  become(absent);
+  await waitFor(() => {
+    expect(mocks.dismiss).toHaveBeenCalled();
+  });
+});
+
+it("leaves a download started elsewhere to where it was started", async () => {
+  mocks.state = german(absent);
+  const { queryClient } = renderWithProviders(<DictationDownloadToast />);
+  await waitFor(() => {
+    expect(queryClient.getQueryData(["state"])).toBeDefined();
+  });
+  await act(async () => {
+    queryClient.setQueryData(
+      ["state"],
+      german({ kind: "downloading", receivedMb: 1 }),
+    );
+    // The query tells its readers on a later tick.
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  act(() => {
+    queryClient.setQueryData(["state"], german({ kind: "ready" }));
+  });
+  await waitFor(() => {
+    expect(mocks.success).toHaveBeenCalled();
+  });
+  expect(mocks.loading).not.toHaveBeenCalled();
 });

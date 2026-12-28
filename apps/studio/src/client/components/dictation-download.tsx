@@ -1,5 +1,6 @@
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
+import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import { Button } from "@/client/components/ui/button";
 import {
   Popover,
@@ -9,6 +10,8 @@ import {
 import { Progress } from "@/client/components/ui/progress";
 import { type Dictation } from "@/client/hooks/use-dictation";
 import { toast } from "@/client/lib/toast";
+import { downloadLine } from "@/client/lib/update-progress";
+import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   DICTATION_LANGUAGES,
@@ -100,6 +103,53 @@ export function useDictationDownload() {
 }
 
 export const downloadLabel = (mb: number) => `Download (${mb} MB)`;
+
+const DOWNLOADING = "Downloading dictation";
+
+type Downloading = Extract<DictationModelStatus, { kind: "downloading" }>;
+
+/** How far along a download is: its bar's percent, and the line an update's download has too. */
+export function downloadProgress(
+  status: Downloading,
+  mb: number,
+): { line: string; percent: number } {
+  const { receivedMb, speed, waiting } = status;
+  return {
+    line: downloadLine({
+      progress: { total: mb * 1e6, transferred: receivedMb * 1e6 },
+      speed,
+      waiting,
+    }),
+    percent: (receivedMb / mb) * 100,
+  };
+}
+
+/** A download's bar, gray while it waits for the network. */
+export function DownloadBar({
+  className,
+  mb,
+  status,
+}: {
+  className?: string;
+  mb: number;
+  status: Downloading;
+}) {
+  return (
+    <Progress
+      aria-label={DOWNLOADING}
+      className={cn(
+        "h-1.5",
+        status.waiting &&
+          "[&>[data-slot=progress-indicator]]:bg-muted-foreground/40",
+        className,
+      )}
+      value={downloadProgress(status, mb).percent}
+    />
+  );
+}
+
+/** The download started at this window's microphone, which its toast follows. */
+let followed: SpeechModelId | undefined;
 
 /** What a stopped download says, at the microphone and in Settings. */
 export function stoppedWords(
@@ -206,6 +256,8 @@ function DownloadState({
           <Button
             onClick={() => {
               offer.onDownload();
+              offer.close();
+              followed = model;
               download(model);
             }}
             size="sm"
@@ -219,15 +271,9 @@ function DownloadState({
     case "downloading": {
       return (
         <DownloadWords
-          line={`${status.receivedMb} of ${mb} MB`}
-          meter={
-            <Progress
-              aria-label="Downloading dictation"
-              className="mt-3 h-1.5"
-              value={(status.receivedMb / mb) * 100}
-            />
-          }
-          title="Downloading dictation"
+          line={downloadProgress(status, mb).line}
+          meter={<DownloadBar className="mt-3" mb={mb} status={status} />}
+          title={DOWNLOADING}
         >
           <Button onClick={cancelAndClose} size="sm" variant="outline">
             Cancel
@@ -284,13 +330,90 @@ function DownloadWords({
   );
 }
 
+const TOAST_ID = "dictation-download";
+
 /**
- * Says once that dictation is ready, since the person has likely moved on, and
- * in which language: a download can pick the computer's for someone who had
- * picked none.
+ * Follows a download started at this window's microphone, as an update's is.
+ * In every window it says once that dictation is ready, since the person has
+ * likely moved on, and in which language: a download can pick the computer's
+ * for someone who had picked none.
  */
-export function DictationReadyToast() {
+export function DictationDownloadToast() {
   const models = useDictationModels();
+  const { cancel, download } = useDictationDownload();
+  const isShown = useRef(false);
+  const follow = useEffectEvent(
+    (model: SpeechModelId, status: DictationModelStatus) => {
+      switch (status.kind) {
+        case "absent":
+        case "unavailable": {
+          // Absent until the download begins, and again once it is canceled.
+          if (isShown.current) {
+            isShown.current = false;
+            followed = undefined;
+            toast.dismiss(TOAST_ID);
+          }
+          return;
+        }
+        case "downloading": {
+          const { line, percent } = downloadProgress(
+            status,
+            dictationModelMb(model),
+          );
+          isShown.current = true;
+          toast.loading(DOWNLOADING, {
+            action: {
+              label: "Cancel",
+              onClick: () => {
+                isShown.current = false;
+                followed = undefined;
+                cancel(model);
+              },
+            },
+            description: undefined,
+            id: TOAST_ID,
+            lead: <InstrumentLead />,
+            line,
+            progress: percent,
+          });
+          return;
+        }
+        case "ready": {
+          isShown.current = false;
+          followed = undefined;
+          return;
+        }
+        case "stopped": {
+          isShown.current = false;
+          followed = undefined;
+          const { line, title } = stoppedWords(status);
+          toast.error(title, {
+            action: {
+              label: "Try again",
+              onClick: (event) => {
+                // Stays until the download shows in it.
+                event.preventDefault();
+                followed = model;
+                download(model);
+              },
+            },
+            description: line,
+            id: TOAST_ID,
+            // Its red mark takes the lead's place.
+            lead: undefined,
+            line: undefined,
+            progress: undefined,
+          });
+          return;
+        }
+      }
+    },
+  );
+  useEffect(() => {
+    if (followed !== undefined && models) {
+      follow(followed, models[followed]);
+    }
+  }, [models]);
   const offered = useOfferedDownload();
   const before = useRef({ models, offered });
   useEffect(() => {
@@ -314,7 +437,11 @@ export function DictationReadyToast() {
             openSettings({ setting: "dictation-language", tab: "General" });
           },
         },
-        id: "dictation-ready",
+        description: undefined,
+        id: TOAST_ID,
+        lead: <InstrumentLead />,
+        line: undefined,
+        progress: undefined,
       },
     );
   }, [models, offered]);

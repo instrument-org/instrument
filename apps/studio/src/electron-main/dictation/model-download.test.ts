@@ -1,3 +1,4 @@
+import { type DictationModelStatus } from "@/shared/dictation";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -135,6 +136,33 @@ describe("ModelDownload", () => {
       kind: "stopped",
       reason: "interrupted",
     });
+  });
+
+  it("says it is waiting while nothing arrives, and stops saying so once more does", async () => {
+    let more: () => void = () => undefined;
+    answer = (response) => {
+      response.writeHead(200);
+      response.write(CONTENT.subarray(0, 1_000_000));
+      more = () => response.end(CONTENT.subarray(1_000_000));
+    };
+    const seen: DictationModelStatus[] = [];
+    const model = open({
+      onChange: () => {
+        void model.status().then((status) => seen.push(status));
+      },
+      waitAfterMs: 20,
+    });
+    const download = model.download();
+    await vi.waitFor(() => {
+      expect(seen.at(-1)).toEqual({
+        kind: "downloading",
+        receivedMb: 1,
+        waiting: true,
+      });
+    });
+    more();
+    expect(await download).toBe(true);
+    expect(await model.status()).toEqual({ kind: "ready" });
   });
 
   it("starts over when the host sends the whole file again", async () => {

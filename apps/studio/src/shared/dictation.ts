@@ -101,7 +101,14 @@ export type DictationStreamEvent =
 /** Where one speech model stands on this computer. */
 export type DictationModelStatus =
   | { kind: "absent" }
-  | { kind: "downloading"; receivedMb: number }
+  | {
+      kind: "downloading";
+      receivedMb: number;
+      /** Bytes a second, once known. */
+      speed?: number;
+      /** Nothing has arrived for a while. */
+      waiting?: true;
+    }
   | { kind: "ready" }
   /** `needsMb` is how much more room the disk has to have. */
   | { kind: "stopped"; needsMb: number; reason: "space" }

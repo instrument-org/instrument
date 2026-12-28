@@ -1,14 +1,15 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   dictateIn,
+  DownloadBar,
   downloadLabel,
+  downloadProgress,
   type OfferedDownload,
   stoppedWords,
   useDictationDownload,
   useDictationModels,
   useOfferedDownload,
 } from "@/client/components/dictation-download";
-import { Progress } from "@/client/components/ui/progress";
 import { Button } from "@/client/components/ui/button";
 import {
   SettingsCard,
@@ -410,15 +411,11 @@ function DownloadRow({
         return {
           control: (
             <>
-              <Progress
-                aria-label="Downloading dictation"
-                className="h-1.5 w-30"
-                value={(status.receivedMb / mb) * 100}
-              />
+              <DownloadBar className="w-30" mb={mb} status={status} />
               {cancelButton}
             </>
           ),
-          description: `Downloading ${status.receivedMb} of ${mb} MB`,
+          description: downloadProgress(status, mb).line,
         };
       }
       case "ready": {

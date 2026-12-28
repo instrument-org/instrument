@@ -136,6 +136,8 @@ function makeMain() {
   const folderDataDir = workspaceLayout(rootDir).dataDir;
   /** What main captured of what the host reported. */
   const captured: { context?: CaptureContext; error: unknown }[] = [];
+  /** What main was told of that the person has no sign of. */
+  const unseen: unknown[] = [];
 
   const copiers: Copier[] = [];
   const copier = new CopierClient({
@@ -204,6 +206,9 @@ function makeMain() {
       captureException: (error, context) => {
         captured.push({ context, error });
       },
+      reportUnseenError: (error) => {
+        unseen.push(error);
+      },
     },
   });
   standIn.main = main;
@@ -230,7 +235,7 @@ function makeMain() {
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),
   };
-  return { ...main, captured, copier, machineDir, rootDir, services };
+  return { ...main, captured, copier, machineDir, rootDir, services, unseen };
 }
 
 type Main = ReturnType<typeof makeMain>;
@@ -389,7 +394,7 @@ describe("the host's boot", () => {
 
     // A report in the host reaches main's `captureException` over the
     // link, with the host's last calls as its breadcrumbs.
-    const { report } = await import("../reporter");
+    const { report, reportUnseenError } = await import("../reporter");
     report(new Error("lost the turn"), { area: "chat", chatId: id });
     await expect.poll(() => main.captured).toHaveLength(1);
     expect(main.captured[0]?.error).toMatchObject({ message: "lost the turn" });
@@ -399,6 +404,12 @@ describe("the host's boot", () => {
         expect.objectContaining({ message: "workspace.chats.byId ok" }),
       ]),
       chatId: id,
+    });
+    // An error the person has no sign of reaches main's `reportUnseenError`.
+    reportUnseenError(new Error("left out some of the chat"), {});
+    await expect.poll(() => main.unseen).toHaveLength(1);
+    expect(main.unseen[0]).toMatchObject({
+      message: "left out some of the chat",
     });
   });
 

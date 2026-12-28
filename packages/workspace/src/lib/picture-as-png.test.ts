@@ -9,10 +9,14 @@ import { FFMPEG_PATH } from "./ffmpeg";
 import { pictureAsPng } from "./picture-as-png";
 import { measureImage } from "./render-image";
 
-const HEIC_GRID = path.resolve(
-  import.meta.dirname,
-  "../../fixtures/assets/photo.heic",
-);
+const asset = (name: string) =>
+  path.resolve(import.meta.dirname, "../../fixtures/assets", name);
+
+const HEIC_GRID = asset("photo.heic");
+/** Two tiles on their side, clear in the upper half and red below, as macOS writes one. */
+const CLEAR_HEIC = asset("cutout.heic");
+/** Clear on the left and red on the right. */
+const CLEAR_AVIF = asset("cutout.avif");
 
 /** The size of the PNG read from `file`, or why there is none. */
 async function sizeRead(
@@ -25,6 +29,31 @@ async function sizeRead(
   }
   const size = measureImage(result.png);
   return `${size?.format} ${size?.width}x${size?.height}`;
+}
+
+/** What shows at a share of a picture's width and height, once read: nothing, red or black. */
+async function shownAt(file: string, x: number, y: number) {
+  const result = await pictureAsPng(file);
+  const { stdout } = await execa(
+    FFMPEG_PATH,
+    [
+      "-v",
+      "error",
+      "-i",
+      "pipe:0",
+      "-vf",
+      `format=rgba,crop=1:1:iw*${x}:ih*${y}`,
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ],
+    {
+      encoding: "buffer",
+      input: result.state === "read" ? result.png : Buffer.alloc(0),
+    },
+  );
+  const [red = 0, , , alpha] = stdout;
+  return alpha === 0 ? "clear" : red > 200 ? "red" : "black";
 }
 
 describe("pictureAsPng", () => {
@@ -109,6 +138,23 @@ describe("pictureAsPng", () => {
     loose.write("grix", grid, "latin1");
     await fs.writeFile(at("loose.heic"), loose);
     expect(await sizeRead(at("loose.heic"))).toBe("unreadable");
+  });
+
+  it("keeps what is clear in a HEIC or an AVIF, tiled and turned", async () => {
+    expect(await sizeRead(CLEAR_HEIC)).toBe("png 512x1024");
+    expect(await shownAt(CLEAR_HEIC, 0.5, 0.25)).toBe("clear");
+    expect(await shownAt(CLEAR_HEIC, 0.5, 0.75)).toBe("red");
+    expect(await shownAt(CLEAR_AVIF, 0.25, 0.5)).toBe("clear");
+    expect(await shownAt(CLEAR_AVIF, 0.75, 0.5)).toBe("red");
+  });
+
+  // A phone's portrait keeps how far away everything is as a second picture.
+  it("does not take a HEIC photo's depth for what is clear in it", async () => {
+    const depth = await fs.readFile(CLEAR_HEIC);
+    const alpha = "urn:mpeg:hevc:2015:auxid:1";
+    depth.write("2", depth.indexOf(alpha) + alpha.length - 1);
+    await fs.writeFile(at("depth.heic"), depth);
+    expect(await shownAt(at("depth.heic"), 0.5, 0.25)).toBe("black");
   });
 
   it("refuses more pixels than asked for, in a format its head does not measure", async () => {

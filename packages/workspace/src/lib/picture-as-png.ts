@@ -1,6 +1,9 @@
+import { execa } from "execa";
 import fs from "node:fs/promises";
 import { crc32, deflateSync } from "node:zlib";
+import { z } from "zod";
 
+import { FFPROBE_PATH } from "./ffmpeg";
 import { type ImageSize } from "./image-view-size";
 import {
   exceedsDecodeBudget,
@@ -67,6 +70,11 @@ export async function pictureAsPng(
     return { state: "unreadable" };
   }
   const input = await pictureInput(file, isHeif ? "heif" : size?.format);
+  const alpha = isHeif ? await alphaInput(file, head, input) : undefined;
+  const whole =
+    alpha === undefined
+      ? input
+      : `${input}format=rgba[color];${alpha}format=gray[alpha];[color][alpha]alphamerge,`;
   const scale = longest === undefined ? "" : `${scaleWithin(longest)},`;
   const png = await pictureFromFfmpeg(
     [
@@ -79,7 +87,7 @@ export async function pictureAsPng(
       "-i",
       file,
       "-filter_complex",
-      `${input}${scale}format=rgb24|rgba`,
+      `${whole}${scale}format=rgb24|rgba`,
       "-frames:v",
       "1",
       "-f",
@@ -110,6 +118,81 @@ function scaleWithin(longest: number) {
   const side = (name: "ih" | "iw") =>
     `'max(1,round(${name}*min(1,${longest}/max(iw,ih))))'`;
   return `scale=${side("iw")}:${side("ih")}:flags=lanczos`;
+}
+
+/** What a HEIF file calls the picture in it that says what is clear in another. */
+const HEIF_ALPHA =
+  /urn:mpeg:(?:hevc:2015:auxid:1|mpegB:cicp:systems:auxiliary:alpha)\0/;
+
+const SizeSchema = z.object({ height: z.number(), width: z.number() });
+
+/** What ffprobe says of a HEIF file's pictures: those in tiles, and every one by itself, a tile among them. */
+const HeifPicturesSchema = z.object({
+  stream_groups: z.array(
+    z.object({ components: z.array(SizeSchema), index: z.number() }),
+  ),
+  streams: z.array(
+    SizeSchema.extend({
+      disposition: z.object({ dependent: z.number() }),
+      index: z.number(),
+    }),
+  ),
+});
+
+/**
+ * The filtergraph input for what is clear in a HEIF file's picture, which it
+ * keeps as a second, gray picture: the only other one of the same size, in
+ * tiles or not as `input`, the picture itself, is. Looked for only where the
+ * file names one, since a phone's photo keeps gray pictures of other things
+ * too, how far away everything is or how bright.
+ */
+async function alphaInput(file: string, head: Buffer, input: string) {
+  if (!HEIF_ALPHA.test(head.toString("latin1"))) {
+    return;
+  }
+  const probe = await execa(
+    FFPROBE_PATH,
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "stream_group=index:stream_group_component=width,height:stream=index,width,height:stream_disposition=dependent",
+      "-of",
+      "json",
+      file,
+    ],
+    { reject: false, stdin: "ignore" },
+  );
+  let found;
+  try {
+    found = HeifPicturesSchema.parse(JSON.parse(probe.stdout));
+  } catch {
+    // Not a file ffprobe reads, or one laid out some other way.
+    return;
+  }
+  const isInTiles = input !== "[0:v]";
+  const pictures = isInTiles
+    ? found.stream_groups.flatMap(({ components, index }) =>
+        components.map((size) => ({ ...size, input: `[0:g:${index}]` })),
+      )
+    : found.streams
+        .filter(({ disposition }) => disposition.dependent === 0)
+        .map(({ height, index, width }) => ({
+          height,
+          input: `[0:${index}]`,
+          width,
+        }));
+  // `[0:v]` is the first of them.
+  const main = isInTiles
+    ? pictures.find((picture) => picture.input === input)
+    : pictures[0];
+  const others = pictures.filter(
+    (picture) =>
+      picture !== main &&
+      picture.height === main?.height &&
+      picture.width === main.width,
+  );
+  return others.length === 1 ? others[0]?.input : undefined;
 }
 
 /**
